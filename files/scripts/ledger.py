@@ -502,10 +502,11 @@ def prose_waits(ledger: str, archive: str = "") -> dict[str, list[tuple[str, str
 
 def prose_wait_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     """--check's ℹ per prose wait (kind prose-wait); with ``old``, one already there at REF is standing."""
-    then = {_num(t): {(f, _ref_key(r)) for f, r in w} for t, w in prose_waits(old, archive).items()} \
+    then = {t: {(f, _ref_key(r)) for f, r in w} for t, w in prose_waits(old, archive).items()} \
         if old is not None else {}
+    base = _base_ids(ledger, old)
     return [{"level": "info", "id": tid, "field": field, "kind": "prose-wait",
-             "standing": (field, _ref_key(ref)) in then.get(_num(tid), set()),
+             "standing": (field, _ref_key(ref)) in then.get(base.get(tid), set()),
              "text": (f"ℹ {tid}: its {field.capitalize()} field waits on {ref}, which its Blocked by does not name — "
                       "name it in Blocked by, where --pickable sees it archived (cadence.md §2.4)")}
             for tid, waits in prose_waits(ledger, archive).items() for field, ref in waits]
@@ -517,8 +518,12 @@ def prose_wait_flags(ledger: str, archive: str, old: str | None = None) -> list[
 _ID_IN_TEXT_RE = re.compile(r"\bTD-0*(\d+)\b")
 
 
-def _by_num(d: dict[str, str]) -> dict[int, str]:
-    return {_num(k): v for k, v in d.items()}
+def _base_ids(ledger: str, old: str | None) -> dict[str, str]:
+    """id now -> its id in the ledger at REF: the same spelling where REF has it, else the one of the same number
+    that is gone now (a rename). One still here is another entry, so a new TD-007 beside TD-7 has no base."""
+    now, was = [e["id"] for e in LB.entries(ledger)], [e["id"] for e in LB.entries(old or "")]
+    gone = {_num(t): t for t in was if t not in now}
+    return {t: t if t in was else gone[_num(t)] for t in now if t in was or _num(t) in gone}
 
 
 def _same_body(a: str | None, b: str | None) -> bool:
@@ -572,10 +577,11 @@ def ask_missing(ledger: str, archive: str = "") -> dict[str, str]:
 def ask_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     """ℹ per entry waiting on the person with no Ask: line (kind no-ask); with ``old``, one whose text is
     unchanged since REF is standing — the cadence check's ``ledger`` row warns on the rest, never fails."""
-    then = _by_num(_bodies(old)) if old is not None else {}
+    then = _bodies(old) if old is not None else {}
+    base = _base_ids(ledger, old)
     now = _bodies(ledger)
     return [{"level": "info", "id": tid, "field": "ask", "kind": "no-ask",
-             "standing": _same_body(then.get(_num(tid)), now.get(tid)),
+             "standing": _same_body(then.get(base.get(tid)), now.get(tid)),
              "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one sentence a cold "
                      "reader can decide from (cadence.md §2.3)"}
             for tid, why in ask_missing(ledger, archive).items()]
@@ -606,12 +612,13 @@ def ungated_flags(ledger: str, archive: str, old: str | None = None) -> list[dic
     standing and ℹ where the ledger at REF flagged the entry too, or where the entry carried a decision gate
     there: only its person can drop one (TD-218), so a lift that leaves the wait is their answer, never the
     writer's slip. An edit is judged on the waits it makes unseen."""
-    then = _by_num(ungated_waits(old, archive)) if old is not None else {}
-    decided = {_num(e["id"]) for e in LB.entries(old)
+    then = ungated_waits(old, archive) if old is not None else {}
+    base = _base_ids(ledger, old)
+    decided = {e["id"] for e in LB.entries(old)
                if LB.parse_blocked(e["blocked_raw"] or "")[1]} if old is not None else set()
     out = []
     for tid, why in ungated_waits(ledger, archive).items():
-        standing = _num(tid) in then or _num(tid) in decided  # by number: a padding rename stands (TD-302)
+        standing = base.get(tid) in then or base.get(tid) in decided
         out.append({"level": "info" if standing else "error", "id": tid, "field": "blocked by", "kind": "no-gate",
                     "standing": standing,
                     "text": f"{'ℹ' if standing else '⚠'} {tid} waits on the person ({why}) but its Blocked by has no "

@@ -77,6 +77,15 @@ out=$(row "$V" docs/technical_debt.md)
 [ "${out%%|*}" = fail ] && grep -q "TD-016" <<<"$out" && ! grep -q "⚠ TD-012" <<<"$out" \
   && ok "v1: the ledger row fails on TD-016 alone" || bad "v1 new row: $out"
 
+# a new TD-007 beside a TD-7 that stays is another entry, never TD-7 renamed
+out=$(cd "$DC/files/scripts" && python3 -B -c "
+import ledger as L
+was = '## TD-7: x\n\n**Priority:** Low\n**Owner:** person\n**Status:** Open\n\n**Why:** x.\n\n'
+now = was + was.replace('TD-7', 'TD-007')
+print([[r['id'] for r in f(now, '', was) if not r['standing']] for f in (L.ungated_flags, L.ask_flags)])")
+[ "$out" = "[['TD-007'], ['TD-007']]" ] \
+  && ok "a new TD-007 beside a standing TD-7 is not read as its rename" || bad "twin: $out"
+
 # 2. v2: one file per entry, each file renamed with its heading (the consumer's shape)
 W=$TMP/v2; L="$W/docs/ledger"; mkdir -p "$L/archive"; git -C "$W" init -q -b main
 printf '# Ledger\n\nLedgerboard: 2\n' > "$L/README.md"
