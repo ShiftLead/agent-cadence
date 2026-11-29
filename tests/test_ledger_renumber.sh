@@ -96,8 +96,9 @@ out=$(lp "$W" --check --since "$BASE" --json 2>&1)
 python3 -c "
 import json, sys; d = json.loads(sys.argv[1]); f = {(r['id'], r['kind']): r for r in d['flags']}
 assert d['errors'] == 0, d
-assert f[('TD-012', 'no-gate')]['standing'] and f[('TD-012', 'no-gate')]['level'] == 'info', f" "$out" \
-  && ok "v2: --json — no-gate on TD-012 is standing ℹ, no errors" || bad "v2 json: $out"
+assert f[('TD-012', 'no-gate')]['standing'] and f[('TD-012', 'no-gate')]['level'] == 'info', f
+assert f[('TD-015', 'prose-wait')]['standing'], f" "$out" \
+  && ok "v2: --json — no-gate on TD-012 and the prose wait on TD-015 are standing, no errors" || bad "v2 json: $out"
 files=$(git -C "$W" diff --name-only "$BASE" HEAD | tr '\n' ' ')
 # shellcheck disable=SC2086
 out=$(row "$W" $files)
