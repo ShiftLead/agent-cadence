@@ -21,8 +21,9 @@ canary watches the registry); gemini (TD-109: ~/.gemini's projects.json and its
 tmp/<slug>/chats/*.jsonl, liveness from /proc — Gemini CLI keeps no live registry); codex
 (TD-102: the rollouts under ${CODEX_HOME:-~/.codex}/sessions/, found by the cwd their first
 record names, liveness from /proc — the process holds its rollout open, which names it); grok
-(TD-252: the session directories under ${GROK_HOME:-~/.grok}/sessions/, grouped by the cwd
-their group's name encodes, liveness from /proc — the process holds no session file open).
+(TD-252: the session directories under ${GROK_HOME:-~/.grok}/sessions/ and each running grok's
+own home, grouped by the cwd their group's name encodes, liveness from /proc and a live id from
+the home's active_sessions.json, TD-278).
 
 Stdlib only; imported by the scripts beside it.
 """
@@ -234,7 +235,7 @@ def ever_ran(repo: Path) -> "bool | None":
                 continue
             me = str(Path(repo).resolve())
             try:  # os.listdir, never glob(): an unreadable group or session is blind, not "never ran"
-                for cwd, group in groups.items():
+                for cwd, group in groups:
                     if (cwd == me or cwd.startswith(me + "/")) and any(
                             GROK_LOG in os.listdir(group / s) for s in os.listdir(group) if (group / s).is_dir()):
                         return True
@@ -706,19 +707,36 @@ def codex_format_note() -> "str | None":
 # ----------------------------------------------------------------------------------------
 # The Grok Build backend (TD-252), on the facts read off grok 1.0.77 on 2026-11-15 (its
 # user guide's *Session Management*, a real install's ~/.grok, and a live `grok agent stdio`
-# under a scratch GROK_HOME): one directory per session at
-# ${GROK_HOME:-~/.grok}/sessions/<the cwd, URL-encoded>/<session id>/ — a group name over
+# under a scratch GROK_HOME) and on 2026-11-29 off live interactive TUI sessions (TD-278:
+# `grok` and `grok --session-id <uuid>` in a pty in a scratch directory, one given a prompt,
+# with /proc, active_sessions.json and the unified log read while each ran): one directory per session at
+# <its home>/sessions/<the cwd, URL-encoded>/<session id>/ — a group name over
 # 255 bytes is a slug and a hash instead, the path in a .cwd file inside the group — each
 # holding summary.json (created_at, updated_at, last_active_at, session_summary, …) and updates.jsonl
 # (one ACP update a line, {timestamp: epoch seconds, method, params: {sessionId, update:
 # {sessionUpdate, content}}}). The process (comm grok, its exe downloads/grok-linux-x86_64)
-# holds no session file open and active_sessions.json's rows were not seen (it was empty), so
-# a live session's id is not knowable: like Gemini's, it is grok:<pid>.
+# holds no session file open. As read live (TD-278):
+# - a TUI runs as one process in its cwd and connects "embedded": no `grok agent leader`
+#   started, in all 78 interactive launches the machine's three homes had logged by then
+#   (the person's and two ShiftLead profiles', TD-278's probes among them); a leader runs only under `--leader` or
+#   `[cli] use_leader = true` (off by default, the user guide's *Authentication*). So a
+#   running leader is rare and stays blind: the sessions it holds name no cwd /proc shows.
+# - <home>/active_sessions.json holds one row per open session, {session_id, pid,
+#   pid_start (field 22 of /proc/<pid>/stat, clock ticks), cwd, opened_at}, written when
+#   the session opens (its first prompt; a TUI sitting at an empty composer has none yet)
+#   and removed when grok quits. A live process a row names by pid and pid_start is that
+#   session: its id is the row's, so it matches its transcript. One with no row (not yet
+#   opened) is grok:<pid>, like Gemini's; a row whose process /proc does not show is blind.
+# - a ShiftLead profile launches with its own GROK_HOME (and HOME), so its transcripts and
+#   its active_sessions.json are in that home, not ${GROK_HOME:-~/.grok}: every live grok
+#   process's home (GROK_HOME, else HOME/.grok, from /proc/<pid>/environ) is read beside
+#   the default one. A profile's home with no grok running is not known here (TD-301).
 # ----------------------------------------------------------------------------------------
 
 GROK_COMM = "grok"
 GROK_LOG = "updates.jsonl"
 GROK_SUMMARY = "summary.json"
+GROK_OPEN = "active_sessions.json"
 
 
 def _grok_dir(*parts: str) -> Path:
@@ -738,34 +756,95 @@ def _grok_group_cwd(group: Path) -> "str | None":
     return _codex_key(path) if path.startswith("/") else None
 
 
-def grok_groups() -> "tuple[dict[str, Path], str | None]":
-    """cwd -> its session group dir, and why the store could not be read (None when it could).
-    A home with no sessions/ yet (installed, never run) is empty."""
-    root = _grok_dir("sessions")
-    why = _unreadable(_grok_dir())
-    out: dict[str, Path] = {}
-    if why is None and root.exists():
+def _grok_proc_home(pid: int) -> "Path | None":
+    """The home a grok process uses: its GROK_HOME (a relative one from its cwd), else its
+    HOME's .grok — from /proc/<pid>/environ, the environment it was started with. None when
+    that cannot be read."""
+    try:
+        env = dict(e.split(b"=", 1) for e in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0") if b"=" in e)
+    except OSError:
+        return None
+    if env.get(b"GROK_HOME"):
+        home = os.fsdecode(env[b"GROK_HOME"])
+        if not home.startswith("/"):
+            try:
+                home = os.path.join(os.readlink(f"/proc/{pid}/cwd"), home)
+            except OSError:
+                return None
+        return Path(os.path.normpath(home))
+    return Path(os.fsdecode(env[b"HOME"])) / ".grok" if env.get(b"HOME") else None
+
+
+def _grok_procs() -> "tuple[dict[int, list[str]], list[int]] | None":
+    """The running grok session processes (pid -> argv) and leaders, or None when /proc is unreadable."""
+    procs: dict[int, list[str]] = {}
+    leaders: list[int] = []
+    try:
+        for name in os.listdir("/proc"):
+            if name.isdigit():
+                argv = _grok_argv(int(name))
+                if argv is None:
+                    continue
+                role = _grok_role(argv)
+                if role == "session":
+                    procs[int(name)] = argv
+                elif role == "leader":
+                    leaders.append(int(name))
+    except OSError:
+        return None
+    return procs, sorted(leaders)
+
+
+def grok_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] | None" = None) -> list[Path]:
+    """The Grok homes to read: ${GROK_HOME:-~/.grok} first, then each running grok process's
+    own (a ShiftLead profile's), each once. A process whose environ cannot be read adds nothing:
+    its liveness still counts, from /proc."""
+    if procs is None:
+        procs, leaders = _grok_procs() or ({}, [])
+    out = [_grok_dir()]
+    seen = {os.path.normpath(str(out[0]))}
+    for pid in sorted(procs) + list(leaders or ()):
+        home = _grok_proc_home(pid)
+        if home is not None and str(home) not in seen:
+            seen.add(str(home))
+            out.append(home)
+    return out
+
+
+def grok_groups() -> "tuple[list[tuple[str, Path]], str | None]":
+    """(cwd, its session group dir) in every home grok_homes() names, and why one could not
+    be read (None when all could). A home with no sessions/ yet (installed, never run) is empty."""
+    out: list[tuple[str, Path]] = []
+    why = None
+    for home in grok_homes():
+        root = home / "sessions"
+        bad = _unreadable(home)
+        if bad is not None:
+            why = why or bad
+            continue
+        if not root.exists():
+            continue
         try:
             for name in sorted(os.listdir(root)):
                 group = root / name
                 if group.is_dir():
                     cwd = _grok_group_cwd(group)
                     if cwd:
-                        out[cwd] = group
+                        out.append((cwd, group))
                     else:  # a .cwd unreadable or gone: its sessions could be anyone's
                         why = why or f"{group} names no working directory"
         except OSError as e:
-            why = f"{root} unreadable ({e.strerror or e})"
+            why = why or f"{root} unreadable ({e.strerror or e})"
     return out, why
 
 
 def _grok_cwds(repo: "Path | str") -> list[tuple[Path, "str | None"]]:
     """(group dir, worktree name or None) for the repo itself and each Claude-layout worktree
-    under it — the dirs the other backends find."""
+    under it — the dirs the other backends find — in every Grok home."""
     me = str(Path(repo).resolve())
     wt_dir = me + "/.claude/worktrees/"
     out = []
-    for cwd, group in sorted(grok_groups()[0].items()):
+    for cwd, group in sorted(grok_groups()[0]):
         if cwd == me:
             out.append((group, None))
         elif cwd.startswith(wt_dir) and "/" not in cwd[len(wt_dir):]:
@@ -821,48 +900,72 @@ def _grok_cwd(pid: int, argv: list[str]) -> str:
     return here
 
 
+def _grok_open_rows(homes: list[Path]) -> "tuple[list[tuple[Path, dict]], list[str]]":
+    """Each home's active_sessions.json rows, as (the file, row), and its blind lines: a file
+    that cannot be read, is not JSON, or is not a list. A missing file is no open session."""
+    rows: list[tuple[Path, dict]] = []
+    blind: list[str] = []
+    for home in homes:
+        reg = home / GROK_OPEN
+        try:
+            listed = json.loads(reg.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as e:
+            blind.append(f"grok sessions: {reg} unreadable ({e})")
+            continue
+        if not isinstance(listed, list):
+            blind.append(f"grok sessions: {reg} is not a list of open sessions")
+            continue
+        rows += [(reg, r) for r in listed]
+    return rows, blind
+
+
 def grok_live() -> "tuple[list[dict], list[str]]":
     """Running Grok Build sessions, from /proc, and what keeps the answer partial. A session
     is each grok process (a grok child of one in the same cwd folded into it); comm and the
     binary are the identity test, so another program named grok reads as a session — the
-    guard then warns once too often, never too seldom. A running leader may hold sessions
-    whose clients have quit, in directories /proc does not show, and the home's
-    active_sessions.json (grok's own list of open sessions, its rows unread on 1.0.77, where
-    it was empty) naming sessions while no grok process runs means the same: both are blind."""
-    procs: dict[int, list[str]] = {}
-    blind: list[str] = []
-    try:
-        for name in os.listdir("/proc"):
-            if name.isdigit():
-                argv = _grok_argv(int(name))
-                if argv is None:
-                    continue
-                role = _grok_role(argv)
-                if role == "session":
-                    procs[int(name)] = argv
-                elif role == "leader":
-                    blind.append(f"grok sessions: a leader (pid {name}) is running, and the sessions it holds name no directory /proc shows")
-    except OSError:
+    guard then warns once too often, never too seldom. Its id and cwd are the row its home's
+    active_sessions.json holds for it (same pid and pid_start), else grok:<pid> and /proc's.
+    A running leader may hold sessions whose clients have quit, in directories /proc does not
+    show, and a row naming a process /proc does not show running means the same: both are blind."""
+    found = _grok_procs()
+    if found is None:
         return [], ["grok sessions: /proc unreadable"]
-    out = []
+    procs, leaders = found
+    blind = [f"grok sessions: a leader (pid {p}) is running, and the sessions it holds name no directory /proc shows"
+             for p in leaders]
+    rows, partial = _grok_open_rows(grok_homes(procs, leaders))
+    blind += partial
+    by_proc: dict[tuple[int, int], dict] = {}
+    for reg, row in rows:
+        pid, start = (row.get("pid"), row.get("pid_start")) if isinstance(row, dict) else (None, None)
+        if not (isinstance(pid, int) and isinstance(start, int)):
+            blind.append(f"grok sessions: {reg} holds a row naming no pid and pid_start ({str(row)[:80]})")
+        elif pid in procs and _proc_start_ticks(pid) == start:
+            by_proc.setdefault((pid, start), row)
+        elif pid not in leaders:  # a leader's own rows are its line's
+            blind.append(f"grok sessions: {reg} lists session {row.get('session_id')} (pid {pid}), "
+                         "which /proc does not show running")
+    roots: dict[int, list[int]] = {}
     for pid in sorted(procs):
-        cwd, parent = _grok_cwd(pid, procs[pid]), _ppid(pid)
-        if parent in procs and _grok_cwd(parent, procs[parent]) == cwd:
-            continue
-        started = _proc_start_epoch(pid)
-        out.append({"tool": "grok", "id": f"grok:{pid}", "pid": pid, "cwd": cwd,
+        root, cwd = pid, _grok_cwd(pid, procs[pid])
+        while (parent := _ppid(root)) in procs and parent != root and _grok_cwd(parent, procs[parent]) == cwd:
+            root = parent
+        roots.setdefault(root, []).append(pid)
+    out = []
+    for root in sorted(roots):
+        row = next((by_proc[k] for p in sorted(roots[root], key=lambda p: p != root)
+                    if (k := (p, _proc_start_ticks(p))) in by_proc), None)
+        sid, cwd = f"grok:{root}", _grok_cwd(root, procs[root])
+        if row is not None:
+            if isinstance(row.get("session_id"), str) and row["session_id"]:
+                sid = row["session_id"]
+            if isinstance(row.get("cwd"), str) and row["cwd"].startswith("/"):
+                cwd = _codex_key(row["cwd"])
+        started = _proc_start_epoch(root)
+        out.append({"tool": "grok", "id": sid, "pid": root, "cwd": cwd,
                     **({"startedAt": started * 1000} if started is not None else {})})
-    if not out:
-        reg = _grok_dir("active_sessions.json")
-        try:
-            listed = json.loads(reg.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            listed = None
-        except (OSError, ValueError) as e:
-            listed = None
-            blind.append(f"grok sessions: {reg} unreadable ({e})")
-        if listed:
-            blind.append(f"grok sessions: {reg} lists open sessions and no grok process is running")
     return out, blind
 
 
