@@ -53,8 +53,8 @@ and a link can be skipped:
   roster, another repo's checkout, GitHub repo settings (`gh api -X PATCH`, `adopt_repo_settings.sh
   --apply`), or anything under `~/.shiftlead`, `~/.claude` or systemd.
 - **Edits to the system go under `files/**`**; `docs/**` is this repo's own board, ledger and
-  plans. `docs/ledger/` is the live ledger (one file per entry, TD-160); `files/docs/technical_debt.md` is the empty
-  template that seeds consumers. Same trap for `user_attention.md`.
+  plans. `docs/ledger/` is the live ledger (one file per entry, TD-160); `files/docs/ledger/README.md` is the empty
+  template that seeds consumers (TD-299). Same trap for `user_attention.md`.
 - **A PR that changes a convention adds an entry to `files/docs/cadence-changes.md`**; a PR that
   adds or removes a payload file edits both the array in `sync.sh` and the table in `README.md`.
 - **Coordinate through ShiftLead, never Claude Code's peer channel.** `ao progress claim` / `done`,

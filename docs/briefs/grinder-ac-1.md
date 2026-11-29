@@ -4,7 +4,7 @@ This is agent-cadence's part of the grinder brief (ShiftLead design §4.8, its T
 
 **What this repo is.** agent-cadence is the **canonical source** of the cadence system that other repos run from a pinned commit (`agent-cadence`, cadence.md §9.19), and that shapes every fix:
 
-- **The system lives under `files/**`**; the scripts you edit are in `files/scripts/`, not `scripts/` (which does not exist here). `docs/**` is this repo's *own* board, ledger and plans: `docs/ledger/` is the live ledger you work, `files/docs/technical_debt.md` the empty template that seeds consumers — never file an entry there. Same trap for `user_attention.md`.
+- **The system lives under `files/**`**; the scripts you edit are in `files/scripts/`, not `scripts/` (which does not exist here). `docs/**` is this repo's *own* board, ledger and plans: `docs/ledger/` is the live ledger you work, `files/docs/ledger/README.md` the empty template that seeds consumers (TD-299) — never file an entry there. Same trap for `user_attention.md`.
 - **The SYNCED FILE header does not bind you here.** The template says files carrying it are not yours to edit; that is a rule for *consumers*. Under `files/**` this repo holds the canonical copy the header points at, and editing it is the job.
 - **A SYNC file change reaches every consumer on its next bump.** A convention change gets an entry in `files/docs/cadence-changes.md` (append-only, ≤3 lines, newest first); adding or removing a payload file edits both the array in `sync.sh` and the file-class table in `README.md` (`tests/test_readme_sync_table.sh` checks it); repo-specific behaviour stays out of SYNC files. Scripts stay **stdlib-only** Python 3 and bash.
 

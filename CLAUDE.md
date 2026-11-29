@@ -38,7 +38,7 @@ Tests are plain bash: each is self-contained, overrides `HOME`/`XDG_CONFIG_HOME`
 ## Layout that matters
 
 - `files/**` — the canonical payload that consumers run from their pin. **All edits to the system happen here.**
-- `docs/**` — this repo's *own* live board/ledger/plans (dogfooding). Do not confuse `docs/ledger/` (live) with `files/docs/technical_debt.md` (the empty template that seeds consumers). Same trap for `user_attention.md`.
+- `docs/**` — this repo's *own* live board/ledger/plans (dogfooding). Do not confuse `docs/ledger/` (live) with `files/docs/ledger/README.md` (the empty template that seeds consumers, TD-299). Same trap for `user_attention.md`.
 - `tests/**`, `ruff.toml`, `sync.sh`, `launcher/` — tooling; nothing here is copied anywhere (`launcher/agent_cadence.py` is installed once per machine by hand). `tests/fixtures/legacy_sync.sh` is the retired copy mode, kept only to make `sync.sh --pin`'s input in a test.
 - This clone's hooks are TD-055 shims in `.git/hooks` (`files/scripts/install_git_hooks.sh`, installed 2026-09-27; `core.hooksPath` is unset), so every worktree runs the main checkout's `files/scripts/git-hooks/` — the shipped pre-push main guard runs against its own canonical copy whatever branch a worktree is on.
 

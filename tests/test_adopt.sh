@@ -27,7 +27,7 @@ git clone -q --bare "$TMP/build" "$ORIGIN"
 git clone -q "$ORIGIN" "$CL"
 HEAD1=$(git -C "$CL" rev-parse HEAD)
 adopt() { (cd "$CL" && python3 "$DC/launcher/agent_cadence.py" -C "$CL" adopt "$@" 2>&1); }
-newrepo() { git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m init; }
+newrepo() { git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m init && git -C "$1" config user.name t; }   # the board's People: (TD-299)
 pinval() { python3 -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb"))["agent-cadence"][sys.argv[2]])' "$1/docs/cadence.toml" "$2"; }
 mapfile -t SEEDS < <(bash -c 'eval "$(sed -n "/^SEED_FILES=(/,/^)/p" "$1")"; printf "%s\n" "${SEED_FILES[@]}"' _ "$DC/sync.sh")
 
@@ -72,8 +72,59 @@ out=$(adopt "$T"); rc=$?
 T="$TMP/t3b"; newrepo "$T"; mkdir -p "$T/docs/ledger"; printf '# Technical Debt\n\nLedgerboard: 2\n' > "$T/docs/ledger/README.md"
 out=$(adopt "$T"); rc=$?
 [ $rc -eq 0 ] && [ ! -e "$T/docs/technical_debt.md" ] && [ ! -e "$T/docs/technical_debt_archive.md" ] && [ -e "$T/docs/user_attention.md" ] \
-    && grep -q "skip  docs/technical_debt.md (the ledger is docs/ledger/, a directory: never created)" <<< "$out" \
-    && ok "a v2 ledger: adopt seeds no v1 ledger or archive beside it, the rest as usual" || bad "v2 adopt rc=$rc: $out"
+    && grep -q "keep  docs/ledger/README.md" <<< "$out" && [ "$(cat "$T/docs/ledger/README.md")" = "$(printf '# Technical Debt\n\nLedgerboard: 2')" ] \
+    && ok "a v2 ledger: its README kept, no v1 ledger or archive beside it, the rest as usual" || bad "v2 adopt rc=$rc: $out"
+
+# --- 3b2) TD-299: a new repo's ledger is seeded split — docs/ledger/README.md, no one-file ledger, so it passes
+# ledger.py --check with no --split step; its board README names the person on a People: line
+T="$TMP/t1"; lc() { (cd "$1" && python3 "$DC/files/scripts/ledger.py" "${@:2}" 2>&1); }
+people() { python3 -c 'import sys; sys.path.insert(0, sys.argv[2]); import ledgerboard as LB
+from ledgerboard import board as LBB
+print(LB.board_people(LB.load_board(sys.argv[1] + "/docs/user_attention.md", LBB.fs_ls, LBB.fs_read)))' "$1" "$DC/files/scripts"; }
+[ -f "$T/docs/ledger/README.md" ] && [ ! -e "$T/docs/technical_debt.md" ] && [ ! -e "$T/docs/technical_debt_archive.md" ] \
+    && grep -q '^Ledgerboard: 2$' "$T/docs/ledger/README.md" && grep -q '^An entry.s fields .*Fields: Owner = ' "$T/docs/ledger/README.md" \
+    && out=$(lc "$T" --check) && grep -q "0 error(s)" <<< "$out" \
+    && ok "a new repo's ledger is split from the start: docs/ledger/README.md (Ledgerboard: 2, the Fields: hint) passes ledger.py --check" \
+    || bad "split seed: $(ls "$T/docs") / $out"
+[ "$(people "$T")" = "['t']" ] && [ "$(grep -c '^People:' "$T/docs/user_attention/README.md")" = 1 ] \
+    && ok "the seeded board README names the repo's git config user.name on its one People: line" || bad "People: $(people "$T") / $(tail -2 "$T/docs/user_attention/README.md")"
+T="$TMP/t3p1"; newrepo "$T"; out=$(adopt --person alex.b "$T"); rc=$?
+[ $rc -eq 0 ] && [ "$(people "$T")" = "['alex.b']" ] && ok "--person names the board's person over the git config" || bad "--person rc=$rc $(people "$T") $out"
+T="$TMP/t3p2"; newrepo "$T"; out=$(adopt --person "alex, sam" "$T"); rc=$?
+[ $rc -eq 0 ] && [ "$(people "$T")" = "['alex', 'sam']" ] && ok "--person takes several names, comma-separated" || bad "--person list rc=$rc $(people "$T") $out"
+T="$TMP/t3p3"; newrepo "$T"; git -C "$T" config --unset user.name; out=$(adopt "$T"); rc=$?
+[ $rc -eq 2 ] && [[ "$out" == *"no person to name: give --person <name>"* ]] && [ ! -e "$T/AGENTS.md" ] && [ ! -e "$T/docs" ] \
+    && ok "no --person and no git config user.name: refused, nothing written" || bad "no person rc=$rc: $out"
+T="$TMP/t3p4"; newrepo "$T"; git -C "$T" config user.name "Alex Smith"; out=$(adopt "$T"); rc=$?
+[ $rc -eq 2 ] && [[ "$out" == *"git config user.name gives 'Alex Smith', not a name"* ]] && [ ! -e "$T/AGENTS.md" ] \
+    && out=$(adopt --person=alex "$T") && [ "$(people "$T")" = "['alex']" ] \
+    && ok "a configured name the People: line cannot read is refused, and --person=<name> cures it" || bad "spaced name rc=$rc: $out"
+T="$TMP/t3p5"; newrepo "$T"; out=$(adopt --person "bad name" "$T"); rc=$?
+[ $rc -eq 2 ] && [[ "$out" == *"--person gives 'bad name'"* ]] && [ ! -e "$T/AGENTS.md" ] && ok "a --person outside the person grammar is refused" || bad "bad --person rc=$rc: $out"
+T="$TMP/t3p6"; newrepo "$T"; git -C "$T" config --unset user.name; mkdir -p "$T/docs"
+printf '[skip-seed]\n"docs/user_attention.md" = "docs/plans/own-board.md"\n' > "$T/docs/cadence.toml"
+out=$(adopt --person alex "$T"); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$T/docs/user_attention" ] && grep -q "WARN  --person alex is not written" <<< "$out" \
+    && ok "no board seeded: no person needed, and a --person given is said to go unwritten" || bad "no board rc=$rc: $out"
+
+# --- 3b3) TD-299: a repo that already holds a one-file ledger still adopts — it is kept, no docs/ledger/ is
+# seeded beside it (the readers would take the directory first) — and still converts with --split
+T="$TMP/t3v1"; newrepo "$T"; mkdir -p "$T/docs"; cp "$DC/tests/fixtures/v1_ledger_seed/"*.md "$T/docs/"
+printf '\n## TD-001: a thing to fix\n\n**Priority:** Low\n**Added:** %s\n**Status:** Open\n\n**Why:** x\n' "$(date +%F)" >> "$T/docs/technical_debt.md"
+sed -i 's/^|----|-------|----------|--------|$/&\n| TD-001 | a thing to fix | Low | Open |/' "$T/docs/technical_debt.md"
+out=$(adopt "$T"); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$T/docs/ledger" ] && grep -q "skip  docs/ledger/README.md (the ledger is docs/technical_debt.md, one file: kept" <<< "$out" \
+    && cmp -s "$T/docs/technical_debt_archive.md" "$DC/tests/fixtures/v1_ledger_seed/technical_debt_archive.md" \
+    && ok "a one-file ledger still adopts: kept, and no docs/ledger/ seeded beside it" || bad "v1 adopt rc=$rc: $out"
+git -C "$T" add -A && git -C "$T" commit -qm adopt
+out=$(lc "$T" --split); rc=$?
+[ $rc -eq 0 ] && [ -f "$T/docs/ledger/TD-001.md" ] && [ ! -e "$T/docs/technical_debt.md" ] && out=$(lc "$T" --check) && grep -q "0 error(s)" <<< "$out" \
+    && ok "and still converts with ledger.py --split, then passes --check" || bad "v1 split rc=$rc: $out"
+T="$TMP/t3v2"; newrepo "$T"; mkdir -p "$T/docs"
+printf '[skip-seed]\n"docs/technical_debt.md" = "docs/plans/own-ledger.md"\n' > "$T/docs/cadence.toml"
+out=$(adopt "$T"); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$T/docs/ledger" ] && grep -q "skip  docs/ledger/README.md (skip-seed: " <<< "$out" \
+    && ok "a skip-seed of the old one-file ledger seed still skips the ledger seed" || bad "skip v1 rc=$rc: $out"
 
 # --- 3c) TD-168 (TD-133, as the retired copy's first sync): the repo's own ledger and board are read by the
 # pinned readers first; one they cannot read is refused with the list, and nothing is written

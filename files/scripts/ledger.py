@@ -732,7 +732,8 @@ def _code_spans(text: str) -> list[tuple[int, int]]:
     return spans
 ANCHOR_RE = re.compile(r"td-0*(\d+)(?:-|$)", re.IGNORECASE)   # an entry heading's GitHub slug: `## TD-21: x` → td-21-x
 FROZEN_SUMMARY = "summary-at-split.md"   # the archive's v1 `## Summary`, kept as it stood (TD-185)
-# TD-183: the seed preamble's v1 sentences (files/docs/technical_debt.md), each with what --split writes in its place
+# TD-183: the old seed preamble's v1 sentences (tests/fixtures/v1_ledger_seed/technical_debt.md, the seed until TD-299,
+# whose own seed is files/docs/ledger/README.md), each with what --split writes in its place
 # when a repo kept it word for word — a README that names a summary table and an archive file it no longer has
 # misdirects the next session. tests/test_ledger_v2.sh holds them to the seed, so a seed edit changes both.
 SEED_V1_TO_V2 = (

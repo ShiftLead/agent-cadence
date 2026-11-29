@@ -25,11 +25,13 @@ the launcher (docs/plans/2026-10-25-pinned-not-synced.md, *Decision* 3).
     agent-cadence bump [<tag|commit>]   the repo's pin: with no argument, the newer tags of its
                                       source; with one, move the pin there — the ref line and its
                                       tag comment alone — and print what the bump PR's body carries
-    agent-cadence -C <clone> adopt <repo>
+    agent-cadence -C <clone> adopt [--person <name>] <repo>
                                       adopt a NEW repo at this clone's HEAD: the missing SEED files and
                                       skill pointers, the [agent-cadence] pin, the git hook shims, the
                                       roster line — committed by nobody; <repo> is relative to <clone>
-                                      like any -C (a synced repo moves by `sync.sh --pin <repo>`)
+                                      like any -C (a synced repo moves by `sync.sh --pin <repo>`).
+                                      The board it seeds names --person on its People: line, else the
+                                      repo's `git config user.name` (TD-299); with neither it refuses
 
 A script `run` finds its repo from the directory it is run in (git, from the cwd), or — the two
 that found it from their own path — from CADENCE_REPO_ROOT. For `hook` the launcher reads the
@@ -44,7 +46,8 @@ in the shim, *Decision* 6).
 nowhere): the clone must be clean and its HEAD on origin's default branch as last fetched, and the
 pin names origin's URL and that commit, with the tag as a comment only when HEAD is exactly at one.
 It refuses a repo that carries synced copies, an agent-cadence clone, and a repo whose own ledger or board the
-pinned readers cannot read (TD-168: `ledger.py --check`, a shape they skip, a newer format major); it seeds what is missing
+pinned readers cannot read (TD-168: `ledger.py --check`, a shape they skip, a newer format major), and one whose
+board it would seed with no person to name (TD-299: `--person`, else `git config user.name`); it seeds what is missing
 (sync.sh's SEED_FILES, less the repo's `[skip-seed]`, and the skill pointers, which are SEED
 once pinned — *Decision* 5 — and lose their synced-file header), appends the pin under a header
 written exactly `[agent-cadence]` (the form the shims and the SessionStart line detect), installs the
@@ -72,7 +75,8 @@ import sys
 
 TREE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PAYLOAD = os.path.join(TREE, "files")
-V1_LEDGER = ("docs/technical_debt.md", "docs/technical_debt_archive.md")   # seeds a v2 ledger (docs/ledger/) holds (TD-160)
+V1_LEDGER = ("docs/technical_debt.md", "docs/technical_debt_archive.md")   # a one-file ledger, read but no longer seeded (TD-299)
+LEDGER_README = "docs/ledger/README.md"   # the ledger seed: a split ledger's preamble (ledgerboard v2, TD-299)
 BOARD_STUB, BOARD_README = "docs/user_attention.md", "docs/user_attention/README.md"   # one v3 board seed (TD-263)
 INSTALL_LINE = ("clone agent-cadence at its latest tag, then run: "
                 "install -m 755 launcher/agent_cadence.py ~/.local/bin/agent-cadence")
@@ -91,7 +95,9 @@ agent-cadence hook session-start    the SessionStart runner
 agent-cadence hook <git-hook> [args…]  a shipped git hook (fails open)
 agent-cadence gc [--apply]          the cached trees nothing on the roster pins (--apply removes them)
 agent-cadence bump [<tag|commit>]   the newer tags; with one, move the repo's pin there
-agent-cadence -C <clone> adopt <repo>  pin a NEW repo to the clone's HEAD: seeds, pin, hook shims, roster"""
+agent-cadence -C <clone> adopt [--person <name>] <repo>
+                                    pin a NEW repo to the clone's HEAD: seeds, pin, hook shims, roster
+                                    (--person: the board's People:, else the repo's git config user.name)"""
 
 
 def w_words(args):
@@ -949,6 +955,35 @@ def _home_siblings(dest, root):
     return out
 
 
+def _board_people(dest, given, migrate=False):
+    """TD-299: (the People: value the seeded board README carries, None) or (None, why it cannot be written).
+    ``given`` is --person's value (one name, or several separated by `,`); without it, the repo's own
+    ``git config user.name``. Each name must be in ledgerboard's person grammar, which has no spaces, so a
+    configured name like `Alex Smith` is refused with the line to give instead. A migration (``sync.sh --pin``)
+    takes no --person, so its refusal names the git config alone."""
+    cure = "set the repo's git config user.name to one" if migrate else "give --person <name>"
+    scripts = os.path.join(PAYLOAD, "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    sys.dont_write_bytecode = True
+    import ledgerboard as LB
+    src = "--person"
+    if given is None:
+        rc, given = _git("-C", dest, "config", "user.name")
+        given, src = (given.strip() if rc == 0 else ""), "git config user.name"
+        if not given:
+            return None, ("the board it seeds names whose board it is on a People: line, and there is no person "
+                          "to name: " + (cure if migrate else cure + ", or set the repo's git config user.name"))
+    names = [n.strip() for n in given.split(",")]
+    bad = [n for n in names if not LB.is_person(n)]
+    if bad:
+        return None, (f"{src} gives {', '.join(repr(n) for n in bad)}, not a name the board's People: line reads "
+                      f"(letters, digits, `_`, `-` and `.`, no spaces): {cure}")
+    if len({n.lower() for n in names}) != len(names):
+        return None, f"{src} names a person twice ({given!r})"
+    return ", ".join(names), None
+
+
 def _format_problems(dest, adopt, skip):
     """TD-133, as the retired copy's first sync did (TD-168): what in the repo's own ledger and board the
     pinned readers cannot read — [problem], empty when nothing. Any one declaring a newer major of the
@@ -1052,8 +1087,18 @@ def w_adopt(args):
     moved = migrate and "--siblings-moved" in args
     if moved:
         args = [a for a in args if a != "--siblings-moved"]
+    person, rest = None, []   # TD-299: the board's People:, given; else the repo's git config user.name
+    it = iter(args)
+    for a in it:
+        if a == "--person" or a.startswith("--person="):
+            person = a.split("=", 1)[1] if "=" in a else next(it, "")
+            if not person.strip():
+                return fail("--person takes a name: agent-cadence -C <clone> adopt --person <name> <repo>")
+        else:
+            rest.append(a)
+    args = rest
     if len(args) != 1 or args[0].startswith("-"):
-        return fail("adopt takes the repo to adopt: agent-cadence -C <an agent-cadence clone> adopt <repo>")
+        return fail("adopt takes the repo to adopt: agent-cadence -C <an agent-cadence clone> adopt [--person <name>] <repo>")
     word = "sync.sh --pin" if migrate else "adopt"
     # the source: this tree, as a clean checkout whose HEAD is on origin's default branch — never a
     # commit that exists only here (a pin the source cannot serve resolves nowhere else)
@@ -1160,6 +1205,8 @@ def w_adopt(args):
             print(f"  WARN  {val}")
         elif kind == "skip-seed" and val in seed_files and val != "docs/cadence.toml":
             skip_seed[val] = f"skip-seed: {why or 'no ADR named'} — {src}"
+        elif kind == "skip-seed" and val in V1_LEDGER:   # TD-299: the one-file seed a repo skipped is the ledger's
+            skip_seed[val] = skip_seed.setdefault(LEDGER_README, f"skip-seed: {why or 'no ADR named'} — {src} ({val})")
         elif kind == "not-adopted" and val.lstrip("§") == "4":
             skip_hooks.append("pre-push")   # §4's teeth: its only opt-out
     # TD-263: the board's two seeds are one — a skip of the stub covers its README; the README alone is refused
@@ -1176,6 +1223,15 @@ def w_adopt(args):
                     "a ledger or board it keeps declares a format the pinned scripts cannot read:")
                     + "".join(f"\n    {p}" for p in problems)
                     + "\n  convert or fix them (the list above is where to start), then run it again — nothing was written")
+    # TD-299: the board README it seeds names a person on its People: line — checked before anything is written
+    people = None
+    if (BOARD_README in seed_files and BOARD_README not in skip_seed and BOARD_STUB not in skip_seed
+            and not os.path.lexists(os.path.join(dest, BOARD_STUB)) and not os.path.lexists(os.path.join(dest, BOARD_README))):
+        people, why = _board_people(dest, person, migrate)
+        if why:
+            return fail(f"{word} refuses {dest}: {why} — nothing was written")
+    elif person is not None:
+        print(f"  WARN  --person {person} is not written: the board's README is not seeded by this run (it is the repo's)")
     print(("migrating" if migrate else "adopting") + f" {dest}: agent-cadence {source} at {ref}" + (f" ({tag})" if tag else ""))
     # every seed's body read before anything is removed, so a commit missing one fails here, not
     # half-way through a migration
@@ -1213,8 +1269,9 @@ def w_adopt(args):
         dst = os.path.join(dest, f)
         if f in skip_seed:
             print(f"  skip  {f} ({skip_seed[f]}; never created)")
-        elif f in V1_LEDGER and not os.path.lexists(dst) and os.path.isdir(os.path.join(dest, "docs", "ledger")):
-            print(f"  skip  {f} (the ledger is docs/ledger/, a directory: never created)")   # TD-160, as the retired copy did
+        elif f == LEDGER_README and not os.path.lexists(dst) and any(os.path.lexists(os.path.join(dest, v)) for v in V1_LEDGER):
+            # TD-299: the readers take docs/ledger/ before a one-file ledger beside it, so none is seeded there
+            print(f"  skip  {f} (the ledger is {V1_LEDGER[0]}, one file: kept — `ledger.py --split` converts it)")
         elif f == BOARD_README and BOARD_STUB not in seeded:   # TD-263: written only where the stub is
             print(f"  skip  {f} (the board {BOARD_STUB} was kept, so its directory is not seeded beside it)")
         elif os.path.lexists(dst):
@@ -1226,6 +1283,8 @@ def w_adopt(args):
             body = bodies[f]
             if f in pointers:
                 body = SYNCED_HEADER_RE.sub("\n", body.decode("utf-8"), count=1).encode("utf-8")
+            elif f == BOARD_README and people:   # TD-299: the People: line, written, not left to the reader
+                body = body.rstrip(b"\n") + f"\n\nPeople: {people}\n".encode("utf-8")
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, "wb") as out:
                 out.write(body)

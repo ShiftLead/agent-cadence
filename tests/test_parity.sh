@@ -91,7 +91,7 @@ for f in ("files/docs/cadence.md", "files/docs/procedures/stranded-work.md", "fi
           not re.search(r"\d+ or more closed", read(f)), "a '<N> or more closed' phrase")
 
 # --- 3b) TD-064 Blocked by: the seed template's field line and §2's example -> ledger.py
-tmpl = read("files/docs/technical_debt.md")
+tmpl = read("files/docs/ledger/README.md")   # the ledger seed since TD-299: a split ledger's preamble
 g = LG.BLOCKED_RE.search(tmpl)
 check("seed ledger template carries a **Blocked by:** line BLOCKED_RE reads", g, "no **Blocked by:** line")
 sec2 = read("files/docs/cadence.md")
