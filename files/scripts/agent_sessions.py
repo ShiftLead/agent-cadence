@@ -707,9 +707,10 @@ def codex_format_note() -> "str | None":
 # ----------------------------------------------------------------------------------------
 # The Grok Build backend (TD-252), on the facts read off grok 1.0.77 on 2026-11-15 (its
 # user guide's *Session Management*, a real install's ~/.grok, and a live `grok agent stdio`
-# under a scratch GROK_HOME) and on 2026-11-29 off live interactive TUI sessions (TD-278:
-# `grok` and `grok --session-id <uuid>` in a pty in a scratch directory, one given a prompt,
-# with /proc, active_sessions.json and the unified log read while each ran): one directory per session at
+# under a scratch GROK_HOME) and on 2026-11-29 UTC off live interactive TUI sessions (TD-278:
+# `grok` left idle on 1.0.77, then, grok having updated itself, `grok --session-id <uuid>`
+# on 1.0.92, once idle and once given a prompt, each in a pty in a scratch directory, with
+# /proc, active_sessions.json and the unified log read): one directory per session at
 # <its home>/sessions/<the cwd, URL-encoded>/<session id>/ — a group name over
 # 255 bytes is a slug and a hash instead, the path in a .cwd file inside the group — each
 # holding summary.json (created_at, updated_at, last_active_at, session_summary, …) and updates.jsonl
