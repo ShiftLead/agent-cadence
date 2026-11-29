@@ -13,7 +13,6 @@ docs/publish-accept.txt *
 # The person who decides is named where they decide: the ledger's `decision (Paul)` hold marker,
 # which ShiftLead's Queue reads, and the ledger and board text addressed to them (Paul, 2026-10-28).
 docs/ledger/* a name your publish-names lists (Paul)
-docs/briefs/* a name your publish-names lists (Paul)
 docs/claude-memory/* a name your publish-names lists (Paul)
 docs/user_attention/* a name your publish-names lists (Paul)
 docs/plans/* a name your publish-names lists (Paul)

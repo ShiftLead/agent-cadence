@@ -235,8 +235,7 @@ dashboard and CLI that runs teams of unattended agent sessions (a manager, an op
 pick ledger entries and take them to merged PRs) on a cadence repo. It reads a repo's ledger and board through
 the same `ledgerboard` module the cadence tools use, and this machine's roster, so a repo needs nothing beyond
 the cadence to be worked by it. agent-cadence supports it, and is used on its own just as well: nothing here
-depends on ShiftLead. This repo's own team definition is its
-`.shiftlead.yml`.
+depends on ShiftLead. This repo's own team is defined in the ShiftLead home's settings, not in the repo.
 
 ## Philosophy and non-goals
 
