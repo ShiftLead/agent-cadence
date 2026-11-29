@@ -469,6 +469,12 @@ def _wait_key(repo: str | None, n: str) -> tuple[str, int]:
     return ((repo or "").lower(), int(n))
 
 
+def _ref_key(ref: str) -> tuple[str, int]:
+    """An id as written (``TD-12``, ``repo#TD-012``) read by its number, so a padding rename is the same id (TD-302)."""
+    m = WAIT_ID_RE.fullmatch(ref)
+    return _wait_key(m["repo"], m["n"]) if m else (ref, -1)
+
+
 def prose_waits(ledger: str, archive: str = "") -> dict[str, list[tuple[str, str]]]:
     """id -> [(field, the id as written)] for each id an entry's header names as a wait — after *waits
     on/for* or *blocked by* in any field but Blocked by, up to the end of that clause — that its Blocked
@@ -496,11 +502,29 @@ def prose_waits(ledger: str, archive: str = "") -> dict[str, list[tuple[str, str
 
 def prose_wait_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     """--check's ℹ per prose wait (kind prose-wait); with ``old``, one already there at REF is standing."""
-    then = prose_waits(old, archive) if old is not None else {}
-    return [{"level": "info", "id": tid, "field": field, "kind": "prose-wait", "standing": (field, ref) in then.get(tid, []),
+    then = {_num(t): {(f, _ref_key(r)) for f, r in w} for t, w in prose_waits(old, archive).items()} \
+        if old is not None else {}
+    return [{"level": "info", "id": tid, "field": field, "kind": "prose-wait",
+             "standing": (field, _ref_key(ref)) in then.get(_num(tid), set()),
              "text": (f"ℹ {tid}: its {field.capitalize()} field waits on {ref}, which its Blocked by does not name — "
                       "name it in Blocked by, where --pickable sees it archived (cadence.md §2.4)")}
             for tid, waits in prose_waits(ledger, archive).items() for field, ref in waits]
+
+
+# TD-302: an entry is matched to its text at REF by its number, never its spelling, as ledgerboard's
+# entry_path() finds TD-007.md for TD-7 — so a rename that only pads ids (TD-12 to TD-012) reads every entry as
+# standing. Ids inside a body are read the same way when two bodies are compared (_same_body()).
+_ID_IN_TEXT_RE = re.compile(r"\bTD-0*(\d+)\b")
+
+
+def _by_num(d: dict[str, str]) -> dict[int, str]:
+    return {_num(k): v for k, v in d.items()}
+
+
+def _same_body(a: str | None, b: str | None) -> bool:
+    """Two entry bodies are the same once each id in them is read by its number."""
+    norm = lambda t: _ID_IN_TEXT_RE.sub(r"TD-\1", t)  # noqa: E731
+    return a is not None and b is not None and norm(a) == norm(b)
 
 
 # TD-122: an entry that waits on the person carries an **Ask:** line in its body, never its header
@@ -548,9 +572,10 @@ def ask_missing(ledger: str, archive: str = "") -> dict[str, str]:
 def ask_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     """ℹ per entry waiting on the person with no Ask: line (kind no-ask); with ``old``, one whose text is
     unchanged since REF is standing — the cadence check's ``ledger`` row warns on the rest, never fails."""
-    then = _bodies(old) if old is not None else {}
+    then = _by_num(_bodies(old)) if old is not None else {}
     now = _bodies(ledger)
-    return [{"level": "info", "id": tid, "field": "ask", "kind": "no-ask", "standing": then.get(tid) == now.get(tid),
+    return [{"level": "info", "id": tid, "field": "ask", "kind": "no-ask",
+             "standing": _same_body(then.get(_num(tid)), now.get(tid)),
              "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one sentence a cold "
                      "reader can decide from (cadence.md §2.3)"}
             for tid, why in ask_missing(ledger, archive).items()]
@@ -581,12 +606,12 @@ def ungated_flags(ledger: str, archive: str, old: str | None = None) -> list[dic
     standing and ℹ where the ledger at REF flagged the entry too, or where the entry carried a decision gate
     there: only its person can drop one (TD-218), so a lift that leaves the wait is their answer, never the
     writer's slip. An edit is judged on the waits it makes unseen."""
-    then = ungated_waits(old, archive) if old is not None else {}
-    decided = {e["id"] for e in LB.entries(old)
+    then = _by_num(ungated_waits(old, archive)) if old is not None else {}
+    decided = {_num(e["id"]) for e in LB.entries(old)
                if LB.parse_blocked(e["blocked_raw"] or "")[1]} if old is not None else set()
     out = []
     for tid, why in ungated_waits(ledger, archive).items():
-        standing = tid in then or tid in decided
+        standing = _num(tid) in then or _num(tid) in decided  # by number: a padding rename stands (TD-302)
         out.append({"level": "info" if standing else "error", "id": tid, "field": "blocked by", "kind": "no-gate",
                     "standing": standing,
                     "text": f"{'ℹ' if standing else '⚠'} {tid} waits on the person ({why}) but its Blocked by has no "
