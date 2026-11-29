@@ -1205,8 +1205,10 @@ def w_adopt(args):
             print(f"  WARN  {val}")
         elif kind == "skip-seed" and val in seed_files and val != "docs/cadence.toml":
             skip_seed[val] = f"skip-seed: {why or 'no ADR named'} — {src}"
-        elif kind == "skip-seed" and val in V1_LEDGER:   # TD-299: the one-file seed a repo skipped is the ledger's
-            skip_seed[val] = skip_seed.setdefault(LEDGER_README, f"skip-seed: {why or 'no ADR named'} — {src} ({val})")
+        elif kind == "skip-seed" and val in V1_LEDGER:   # TD-299: a skip of the one-file ledger seed is the ledger's
+            skip_seed[val] = f"skip-seed: {why or 'no ADR named'} — {src}"   # read by _format_problems as before
+            if val == V1_LEDGER[0]:   # the archive alone never stood for the ledger
+                skip_seed.setdefault(LEDGER_README, f"{skip_seed[val]} ({val})")
         elif kind == "not-adopted" and val.lstrip("§") == "4":
             skip_hooks.append("pre-push")   # §4's teeth: its only opt-out
     # TD-263: the board's two seeds are one — a skip of the stub covers its README; the README alone is refused
@@ -1271,7 +1273,8 @@ def w_adopt(args):
             print(f"  skip  {f} ({skip_seed[f]}; never created)")
         elif f == LEDGER_README and not os.path.lexists(dst) and any(os.path.lexists(os.path.join(dest, v)) for v in V1_LEDGER):
             # TD-299: the readers take docs/ledger/ before a one-file ledger beside it, so none is seeded there
-            print(f"  skip  {f} (the ledger is {V1_LEDGER[0]}, one file: kept — `ledger.py --split` converts it)")
+            v1 = next(v for v in V1_LEDGER if os.path.lexists(os.path.join(dest, v)))
+            print(f"  skip  {f} (a one-file ledger is here, {v1}: kept — `ledger.py --split` converts it)")
         elif f == BOARD_README and BOARD_STUB not in seeded:   # TD-263: written only where the stub is
             print(f"  skip  {f} (the board {BOARD_STUB} was kept, so its directory is not seeded beside it)")
         elif os.path.lexists(dst):

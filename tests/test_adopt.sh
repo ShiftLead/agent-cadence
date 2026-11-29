@@ -113,7 +113,7 @@ T="$TMP/t3v1"; newrepo "$T"; mkdir -p "$T/docs"; cp "$DC/tests/fixtures/v1_ledge
 printf '\n## TD-001: a thing to fix\n\n**Priority:** Low\n**Added:** %s\n**Status:** Open\n\n**Why:** x\n' "$(date +%F)" >> "$T/docs/technical_debt.md"
 sed -i 's/^|----|-------|----------|--------|$/&\n| TD-001 | a thing to fix | Low | Open |/' "$T/docs/technical_debt.md"
 out=$(adopt "$T"); rc=$?
-[ $rc -eq 0 ] && [ ! -e "$T/docs/ledger" ] && grep -q "skip  docs/ledger/README.md (the ledger is docs/technical_debt.md, one file: kept" <<< "$out" \
+[ $rc -eq 0 ] && [ ! -e "$T/docs/ledger" ] && grep -q "skip  docs/ledger/README.md (a one-file ledger is here, docs/technical_debt.md: kept" <<< "$out" \
     && cmp -s "$T/docs/technical_debt_archive.md" "$DC/tests/fixtures/v1_ledger_seed/technical_debt_archive.md" \
     && ok "a one-file ledger still adopts: kept, and no docs/ledger/ seeded beside it" || bad "v1 adopt rc=$rc: $out"
 git -C "$T" add -A && git -C "$T" commit -qm adopt
@@ -125,6 +125,10 @@ printf '[skip-seed]\n"docs/technical_debt.md" = "docs/plans/own-ledger.md"\n' > 
 out=$(adopt "$T"); rc=$?
 [ $rc -eq 0 ] && [ ! -e "$T/docs/ledger" ] && grep -q "skip  docs/ledger/README.md (skip-seed: " <<< "$out" \
     && ok "a skip-seed of the old one-file ledger seed still skips the ledger seed" || bad "skip v1 rc=$rc: $out"
+T="$TMP/t3v3"; newrepo "$T"; mkdir -p "$T/docs"
+printf '[skip-seed]\n"docs/technical_debt_archive.md" = "docs/plans/own-archive.md"\n' > "$T/docs/cadence.toml"
+out=$(adopt "$T"); rc=$?
+[ $rc -eq 0 ] && [ -f "$T/docs/ledger/README.md" ] && ok "a skip-seed of the old archive alone does not skip the ledger seed" || bad "skip v1 archive rc=$rc: $out"
 
 # --- 3c) TD-168 (TD-133, as the retired copy's first sync): the repo's own ledger and board are read by the
 # pinned readers first; one they cannot read is refused with the list, and nothing is written
