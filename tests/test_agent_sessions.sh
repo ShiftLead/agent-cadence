@@ -380,6 +380,10 @@ gi() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'impo
 [ "$(gi)" = "[('$GID', '$R')] | []" ] && ok "11r a live Grok session takes its id and cwd from its active_sessions.json row" || bad "11r: $(gi)"
 out=$(cd "$R" && echo '{"session_id":"me","cwd":"'"$R"'"}' | CADENCE_AGENTS="claude,grok" python3 "$S/check_anchor.py" --hook 2>&1)
 grep -q "grok session ${GID:0:8} " <<< "$out" && ok "11r' the anchor guard names the Grok session by its real id" || bad "11r': $out"
+# one TUI may hold several sessions: every row of the process counts, and /proc's cwd stays with them
+echo "[$(grow "$GID" "$GPID" "$(pstart "$GPID")" "$R/.claude/worktrees/gw7"),$(grow second "$GPID" "$(pstart "$GPID")" "$R/.claude/worktrees/gw8")]" > "$GROK_HOME/active_sessions.json"
+[ "$(gi)" = "[('$GID', '$R/.claude/worktrees/gw7'), ('grok:$GPID', '$R'), ('second', '$R/.claude/worktrees/gw8')] | []" ] \
+    && ok "11r'' two rows on one process: both sessions, and the process's own directory beside them" || bad "11r'': $(gi)"
 echo "[$(grow "$GID" "$GPID" 1 "$R")]" > "$GROK_HOME/active_sessions.json"
 grep -q "^\[('grok:$GPID', '$R')\] | \[.*lists session $GID (pid $GPID), which /proc does not show running" <<< "$(gi)" \
     && ok "11s a row naming a reused pid (another start): the process is grok:<pid>, the row blind" || bad "11s: $(gi)"
@@ -414,6 +418,13 @@ rm "$TMP/rel/.grok"
 [ "$out" = "$TMP/rel/gh $TMP/rel/.grok" ] && ok "11u a process's Grok home: a relative GROK_HOME from its cwd, else HOME/.grok" || bad "11u: $out"
 [ "$out2" = "1 0" ] && ok "11u' a process's home that links to the default home is read once" || bad "11u': $out2"
 kill "$GP" "$GP2" 2>/dev/null; wait "$GP" "$GP2" 2>/dev/null
+# a process whose home is not there (no HOME/.grok yet) holds no history, and hides no other home's
+mkdir -p "$TMP/nohome"; rm -f "$TMP/grok.pid"
+(cd "$TMP/nohome" && unset GROK_HOME && HOME="$TMP/nohome" PIDFILE="$TMP/grok.pid" exec timeout 20 "$NB/grok" "$NB/grok-main.py" child) & GP=$!
+sleep 1
+out=$(cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; h = A.history_dirs("."); print([b for b in h.blind if sys.argv[1] in b], any(i[0] == "grok" for i in h.items), A.ever_ran("."))' "$TMP/nohome")
+[ "$out" = "[] True True" ] && ok "11u'' a running grok whose home is not there: the other homes' history stands" || bad "11u'': $out"
+kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 # a long-named group whose .cwd is gone could be anyone's: blind, never "never ran"
 mv "$GS/gw2-slug-0123abcd/.cwd" "$TMP/cwd.off"
 out=$(cd "$R3" && CADENCE_AGENTS=grok PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A.ever_ran(sys.argv[1]), A.history_dirs(sys.argv[1]).blind)' "$R3")

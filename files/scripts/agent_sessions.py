@@ -718,16 +718,21 @@ def codex_format_note() -> "str | None":
 # {sessionUpdate, content}}}). The process (comm grok, its exe downloads/grok-linux-x86_64)
 # holds no session file open. As read live (TD-278):
 # - a TUI runs as one process in its cwd and connects "embedded": no `grok agent leader`
-#   started, in all 78 interactive launches the machine's three homes had logged by then
-#   (the person's and two ShiftLead profiles', TD-278's probes among them); a leader runs only under `--leader` or
-#   `[cli] use_leader = true` (off by default, the user guide's *Authentication*). So a
-#   running leader is rare and stays blind: the sessions it holds name no cwd /proc shows.
-# - <home>/active_sessions.json holds one row per open session, {session_id, pid,
+#   started, and all 78 launches the machine's three homes (the person's and two ShiftLead
+#   profiles') had logged by then, TD-278's probes among them, connected the same way: 37
+#   interactive, 41 headless. The user guide puts leader mode under `--leader` or `[cli]
+#   use_leader = true` (off by default, *Authentication*); its config reference also names
+#   `features.shared_daemon`, on a daemon route, which joins windows to a leader. So a
+#   running leader was not seen and stays blind: its sessions name no cwd /proc shows.
+# - <home>/active_sessions.json holds a row per open session, {session_id, pid,
 #   pid_start (field 22 of /proc/<pid>/stat, clock ticks), cwd, opened_at}, written when
-#   the session opens (its first prompt; a TUI sitting at an empty composer has none yet)
-#   and removed when grok quits. A live process a row names by pid and pid_start is that
-#   session: its id is the row's, so it matches its transcript. One with no row (not yet
-#   opened) is grok:<pid>, like Gemini's; a row whose process /proc does not show is blind.
+#   grok creates the session (in the prompted run about 4 s before the prompt was queued; the
+#   two idle runs showed no row) and removed when grok quits. A live process a row names by
+#   pid and pid_start holds that session: its id is the row's, so it matches its transcript.
+#   The user guide's *Agent Dashboard* lets one TUI start sessions in other directories, so
+#   every row of a process is read (several rows on one pid were not seen live), and /proc's
+#   cwd is kept. A process with no row is grok:<pid>, like Gemini's; a row whose process
+#   /proc does not show is blind.
 #   Removal was read on a clean quit only: a row a crash leaves behind keeps that blind line,
 #   naming the file, until grok rewrites it or a person removes the row — noisy, never unsafe.
 # - a ShiftLead profile launches with its own GROK_HOME (and HOME), so its transcripts and
@@ -823,6 +828,8 @@ def grok_groups() -> "tuple[list[tuple[str, Path]], str | None]":
         root = home / "sessions"
         bad = _unreadable(home)
         if bad is not None:
+            if bad == f"no {home}" and home != _grok_dir():
+                continue  # a process's home that is not there holds no history
             why = why or bad
             continue
         if not root.exists():
@@ -925,11 +932,12 @@ def _grok_open_rows(homes: list[Path]) -> "tuple[list[tuple[Path, dict]], list[s
 
 
 def grok_live() -> "tuple[list[dict], list[str]]":
-    """Running Grok Build sessions, from /proc, and what keeps the answer partial. A session
-    is each grok process (a grok child of one in the same cwd folded into it); comm and the
-    binary are the identity test, so another program named grok reads as a session — the
-    guard then warns once too often, never too seldom. Its id and cwd are the row its home's
-    active_sessions.json holds for it (same pid and pid_start), else grok:<pid> and /proc's.
+    """Running Grok Build sessions, from /proc, and what keeps the answer partial. A grok
+    process (a grok child of one in the same cwd folded into it) is one item for each row its
+    home's active_sessions.json holds for it (same pid and pid_start), with the row's id and
+    cwd — one TUI may hold several sessions — and a grok:<pid> item in /proc's cwd when no
+    row names that directory. comm and the binary are the identity test, so another program
+    named grok reads as a session: the guard then warns once too often, never too seldom.
     A running leader may hold sessions whose clients have quit, in directories /proc does not
     show, and a row naming a process /proc does not show running means the same: both are blind."""
     found = _grok_procs()
@@ -940,13 +948,13 @@ def grok_live() -> "tuple[list[dict], list[str]]":
              for p in leaders]
     rows, partial = _grok_open_rows(grok_homes(procs, leaders))
     blind += partial
-    by_proc: dict[tuple[int, int], dict] = {}
+    by_proc: dict[tuple[int, int], list[dict]] = {}
     for reg, row in rows:
         pid, start = (row.get("pid"), row.get("pid_start")) if isinstance(row, dict) else (None, None)
         if not (isinstance(pid, int) and isinstance(start, int)):
             blind.append(f"grok sessions: {reg} holds a row naming no pid and pid_start ({str(row)[:80]})")
         elif pid in procs and _proc_start_ticks(pid) == start:
-            by_proc.setdefault((pid, start), row)
+            by_proc.setdefault((pid, start), []).append(row)
         elif pid not in leaders:  # a leader's own rows are its line's
             blind.append(f"grok sessions: {reg} lists session {row.get('session_id')} (pid {pid}), "
                          "which /proc does not show running")
@@ -958,17 +966,23 @@ def grok_live() -> "tuple[list[dict], list[str]]":
         roots.setdefault(root, []).append(pid)
     out = []
     for root in sorted(roots):
-        row = next((by_proc[k] for p in sorted(roots[root], key=lambda p: p != root)
-                    if (k := (p, _proc_start_ticks(p))) in by_proc), None)
-        sid, cwd = f"grok:{root}", _grok_cwd(root, procs[root])
-        if row is not None:
+        held = [row for p in sorted(roots[root], key=lambda p: p != root)
+                for row in by_proc.get((p, _proc_start_ticks(p)), ())]
+        here = _grok_cwd(root, procs[root])
+        named: list[tuple[str, str]] = []  # (id, cwd), each once
+        for row in held:
+            sid, cwd = f"grok:{root}", here
             if isinstance(row.get("session_id"), str) and row["session_id"]:
                 sid = row["session_id"]
             if isinstance(row.get("cwd"), str) and row["cwd"].startswith("/"):
                 cwd = _codex_key(row["cwd"])
+            if (sid, cwd) not in named:
+                named.append((sid, cwd))
+        if not held or here and _codex_key(here) not in {cwd for _, cwd in named}:
+            named.append((f"grok:{root}", here))  # the directory /proc shows is never dropped
         started = _proc_start_epoch(root)
-        out.append({"tool": "grok", "id": sid, "pid": root, "cwd": cwd,
-                    **({"startedAt": started * 1000} if started is not None else {})})
+        out += [{"tool": "grok", "id": sid, "pid": root, "cwd": cwd,
+                 **({"startedAt": started * 1000} if started is not None else {})} for sid, cwd in named]
     return out, blind
 
 
