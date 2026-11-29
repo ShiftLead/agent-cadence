@@ -727,6 +727,8 @@ def codex_format_note() -> "str | None":
 #   and removed when grok quits. A live process a row names by pid and pid_start is that
 #   session: its id is the row's, so it matches its transcript. One with no row (not yet
 #   opened) is grok:<pid>, like Gemini's; a row whose process /proc does not show is blind.
+#   Removal was read on a clean quit only: a row a crash leaves behind keeps that blind line,
+#   naming the file, until grok rewrites it or a person removes the row — noisy, never unsafe.
 # - a ShiftLead profile launches with its own GROK_HOME (and HOME), so its transcripts and
 #   its active_sessions.json are in that home, not ${GROK_HOME:-~/.grok}: every live grok
 #   process's home (GROK_HOME, else HOME/.grok, from /proc/<pid>/environ) is read beside
@@ -802,11 +804,11 @@ def grok_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] 
     if procs is None:
         procs, leaders = _grok_procs() or ({}, [])
     out = [_grok_dir()]
-    seen = {os.path.normpath(str(out[0]))}
+    seen = {os.path.realpath(out[0])}
     for pid in sorted(procs) + list(leaders or ()):
         home = _grok_proc_home(pid)
-        if home is not None and str(home) not in seen:
-            seen.add(str(home))
+        if home is not None and os.path.realpath(home) not in seen:  # a link to a home already read is that home
+            seen.add(os.path.realpath(home))
             out.append(home)
     return out
 

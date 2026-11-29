@@ -389,7 +389,7 @@ rm "$GROK_HOME/active_sessions.json"
 # there while it runs, beside the default home's; once it quits, that home is not known (TD-301)
 PH="$TMP/profilehome"; GS0="$GS"; GS="$PH/sessions"
 gsession 01a1de5e-0000-7000-8000-000000000007 "$R/.claude/worktrees/gw6" "from a profile" "ok"; GS="$GS0"
-gh6() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; h = A.history_dirs("."); print(h.blind, [str(i[1]) for i in h.items if i[0] == "grok" and i[2] == "gw6"])'); }
+gh6() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; h = A.history_dirs("."); print([b for b in h.blind if sys.argv[1] in b], [str(i[1]) for i in h.items if i[0] == "grok" and i[2] == "gw6"])' "$TMP"); }
 [ "$(gh6)" = "[] []" ] && ok "11t a profile's home with no grok running: not read" || bad "11t: $(gh6)"
 mkdir -p "$R/.claude/worktrees/gw6"; rm -f "$TMP/grok.pid"
 (cd "$R/.claude/worktrees/gw6" && GROK_HOME="$PH" PIDFILE="$TMP/grok.pid" exec timeout 20 "$NB/grok" "$NB/grok-main.py" child) & GP=$!
@@ -408,7 +408,11 @@ mkdir -p "$TMP/rel"; rm -f "$TMP/grok.pid"
 rm -f "$TMP/grok2.pid"; (cd "$TMP/rel" && unset GROK_HOME && HOME="$TMP/rel" PIDFILE="$TMP/grok2.pid" exec timeout 20 "$NB/grok" "$NB/grok-main.py" child) & GP2=$!
 sleep 1
 out=$(PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A._grok_proc_home(int(sys.argv[1])), A._grok_proc_home(int(sys.argv[2])))' "$(cat "$TMP/grok.pid")" "$(cat "$TMP/grok2.pid")")
+ln -s "$GROK_HOME" "$TMP/rel/.grok"
+out2=$(TMP_REL="$TMP/rel/.grok" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print([str(h) for h in A.grok_homes()].count(A.os.environ["GROK_HOME"]), [str(h) for h in A.grok_homes()].count(A.os.environ["TMP_REL"]))' 2>&1)
+rm "$TMP/rel/.grok"
 [ "$out" = "$TMP/rel/gh $TMP/rel/.grok" ] && ok "11u a process's Grok home: a relative GROK_HOME from its cwd, else HOME/.grok" || bad "11u: $out"
+[ "$out2" = "1 0" ] && ok "11u' a process's home that links to the default home is read once" || bad "11u': $out2"
 kill "$GP" "$GP2" 2>/dev/null; wait "$GP" "$GP2" 2>/dev/null
 # a long-named group whose .cwd is gone could be anyone's: blind, never "never ran"
 mv "$GS/gw2-slug-0123abcd/.cwd" "$TMP/cwd.off"
