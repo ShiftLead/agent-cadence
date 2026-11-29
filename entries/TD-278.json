@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 2,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "4ae629c366f6",
+  "ask": "Build ended as other, what next?",
+  "context": "Not built: the live read was cut short. No grok process was running, so I started a scratch interactive TUI (grok 1.0.92, cwd under $SHIFTLEAD_SCRATCH). It showed one process (comm grok, exe ~/.grok/downloads/grok-1.0.92-linux-x86_64, argv 'grok', no GROK_HOME set), no 'agent leader' and active_sessions.json [] while idle with no prompt. The prompted probe was killed by Claude Code for critical memory pressure (swap 8191/8191 MB), and I did not restart it. Fact 3 is settled from ShiftLead's code, not a live session: adapters/grok launches each profile with GROK_HOME=its config_dir (~/.config/grok-conformance, ~/.config/grok-reader in ~/.shiftlead/logins.yml), each with its own sessions/, so those transcripts sit outside ~/.grok and are not indexed. Facts 1 (a leader during a prompted session) and 2 (active_sessions.json rows) are still unread. Next: rerun the prompted probe when memory allows, then build all three together.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-11-29T14:26:44Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -136,18 +149,7 @@
    "at": "2026-11-29T14:26:44Z"
   }
  ],
- "intent": {
-  "person": "Paul",
-  "ask": "Build ended as other, what next?",
-  "context": "Not built: the live read was cut short. No grok process was running, so I started a scratch interactive TUI (grok 1.0.92, cwd under $SHIFTLEAD_SCRATCH). It showed one process (comm grok, exe ~/.grok/downloads/grok-1.0.92-linux-x86_64, argv 'grok', no GROK_HOME set), no 'agent leader' and active_sessions.json [] while idle with no prompt. The prompted probe was killed by Claude Code for critical memory pressure (swap 8191/8191 MB), and I did not restart it. Fact 3 is settled from ShiftLead's code, not a live session: adapters/grok launches each profile with GROK_HOME=its config_dir (~/.config/grok-conformance, ~/.config/grok-reader in ~/.shiftlead/logins.yml), each with its own sessions/, so those transcripts sit outside ~/.grok and are not indexed. Facts 1 (a leader during a prompted session) and 2 (active_sessions.json rows) are still unread. Next: rerun the prompted probe when memory allows, then build all three together.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-11-29T14:26:44Z",
-  "nonce": "4ae629c366f6",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-278": {
