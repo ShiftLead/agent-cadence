@@ -290,11 +290,12 @@ print(K.ledger_touched(['docs/ledger/README.md', 'docs/ledger/archive/TD-1.md', 
 # --- TD-183: the seed itself through --split gives a README with no v1 wording and the template whole; an
 # edited preamble still naming the v1 layout is warned about; ledger.py's seed sentences are the seed's.
 SD="$TMP/seedsplit"; mkdir -p "$SD/docs"; git -C "$SD" init -q -b main
-cp "$DC/files/docs/technical_debt.md" "$DC/files/docs/technical_debt_archive.md" "$SD/docs/"
+V1SEED="$DC/tests/fixtures/v1_ledger_seed"   # the one-file seed adopt wrote before TD-299, as older repos carry it
+cp "$V1SEED/technical_debt.md" "$V1SEED/technical_debt_archive.md" "$SD/docs/"
 git -C "$SD" add -A; git -C "$SD" commit -qm seed
 out=$(lp "$SD" --split 2>&1); rc=$?
 RM="$SD/docs/ledger/README.md"
-tmpl_in=$(sed -n '/^<!-- Entry template:/,/^-->/p' "$DC/files/docs/technical_debt.md")
+tmpl_in=$(sed -n '/^<!-- Entry template:/,/^-->/p' "$V1SEED/technical_debt.md")
 [ "$rc" = 0 ] && ! grep -q "rewrite the line for the v2 layout" <<<"$out" \
   && ! grep -qi "summary table\|technical_debt_archive.md\|Once this file is split" "$RM" \
   && grep -qF '**This directory holds the ledger:**' "$RM" && ! grep -q '](archive/)' "$RM" && grep -qF 'Every entry is written with `scripts/ledger.py`' "$RM" \
@@ -313,12 +314,13 @@ out=$(lp "$ED" --split 2>&1); rc=$?
   && ok "an edited preamble that names the v1 layout is warned about, line by line; a reference definition relink() leaves is too, an inline link it rewrote is not (TD-183)" || bad "edited split rc=$rc '$out'"
 chk=$(python3 - "$DC" <<'PY'
 import sys; sys.path.insert(0, sys.argv[1] + "/files/scripts"); import ledger as L
-seed = open(sys.argv[1] + "/files/docs/technical_debt.md").read()
-miss = [v1[:60] for v1, _ in L.SEED_V1_TO_V2 if v1 not in seed]
-print("ok" if not miss else f"not in the seed: {miss}")
+seed = open(sys.argv[1] + "/tests/fixtures/v1_ledger_seed/technical_debt.md").read()
+now = open(sys.argv[1] + "/files/docs/ledger/README.md").read()
+miss = [v1[:60] for v1, _ in L.SEED_V1_TO_V2 if v1 not in seed] + [v2[:60] for _, v2 in L.SEED_V1_TO_V2 if v2 not in now]
+print("ok" if not miss else f"not in the old seed or the new one: {miss}")
 PY
 )
-[ "$chk" = ok ] && ok "ledger.py's SEED_V1_TO_V2 sentences are the seed's, word for word (TD-183 parity)" || bad "seed parity: $chk"
+[ "$chk" = ok ] && ok "ledger.py's SEED_V1_TO_V2 sentences: each v1 one the old seed's, each v2 one today's seed README's, word for word (TD-183, TD-299 parity)" || bad "seed parity: $chk"
 
 [ -x "$LEDGER_PY" ] && ok "ledger.py is executable" || bad "ledger.py not executable"
 echo "$PASS passed, $FAIL failed"

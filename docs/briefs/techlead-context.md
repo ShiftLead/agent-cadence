@@ -38,7 +38,7 @@ anything about a path:
 | Path | What it is |
 |---|---|
 | `files/**` | the payload consumers run from their pin — **all edits to the system happen here** |
-| `files/docs/technical_debt.md`, `files/docs/user_attention.md` + `files/docs/user_attention/README.md` | empty **templates** that seed consumers (the board's: the stub and its directory's `README.md`) |
+| `files/docs/ledger/README.md`, `files/docs/user_attention.md` + `files/docs/user_attention/README.md` | empty **templates** that seed consumers (the board's: the stub and its directory's `README.md`) |
 | `docs/ledger/`, `docs/user_attention/` | this repo's **live** ledger (one `TD-<NNN>.md` per entry, TD-160) and board (one `<id>.md` per item, closed ones in its archive, ledgerboard v3.0, TD-263; `docs/user_attention.md` is its stub) |
 | `docs/ledger/archive/` | resolved entries — the richest record of *why* |
 | `docs/plans/` | this repo's design decisions; there is no `docs/decisions/` |

@@ -24,6 +24,7 @@ ORIGIN="$TMP/origin.git"; CL="$TMP/dc-clone"
 git init -q -b main "$TMP/build"
 cp -r "$DC/launcher" "$DC/files" "$DC/sync.sh" "$TMP/build/"
 cp "$DC/tests/fixtures/legacy_sync.sh" "$TMP/build/legacy_sync.sh"   # makes the synced consumer; sync.sh no longer copies
+cp "$DC/tests/fixtures/v1_ledger_seed/"*.md "$TMP/build/files/docs/"   # the one-file ledger seed the retired copy wrote (TD-299)
 rm -rf "$TMP/build/launcher/__pycache__" "$TMP/build/files/scripts/__pycache__"
 git -C "$TMP/build" add -A && git -C "$TMP/build" commit -qm c1
 git clone -q --bare "$TMP/build" "$ORIGIN"
@@ -226,7 +227,7 @@ out=$(pin "$H2"); rc=$?
 [ $rc -eq 0 ] && ! grep -q "constellation\|docs-site" <<< "$out" && ok "TD-147: a home whose siblings no longer call its scripts/ migrates with no flag" || bad "home moved rc=$rc: $out"
 
 # --- 4) adopt (a new repo) seeds the same pointers, and a rerun of it is not refused for them
-A="$TMP/fresh"; git init -q -b main "$A"; git -C "$A" commit -q --allow-empty -m init
+A="$TMP/fresh"; git init -q -b main "$A"; git -C "$A" commit -q --allow-empty -m init; git -C "$A" config user.name t
 out=$( cd "$CL" && python3 "$DC/launcher/agent_cadence.py" -C "$CL" adopt "$A" 2>&1 ); rc=$?
 out2=$( cd "$CL" && python3 "$DC/launcher/agent_cadence.py" -C "$CL" adopt "$A" 2>&1 ); rc2=$?
 [ $rc -eq 0 ] && [ $rc2 -eq 0 ] && cmp -s "$A/.claude/skills/cadence/SKILL.md" "$R/.claude/skills/cadence/SKILL.md" \

@@ -198,7 +198,7 @@ python3 "$LEDGER_PY" --pickable --ledger "$T" --archive "$TMP/none.md" | grep -q
   && ok "text output shows the type" || bad "text type column: $(python3 "$LEDGER_PY" --pickable --ledger "$T" --archive "$TMP/none.md")"
 
 # the seed ledger's commented-out entry template is not an entry (found in a consumer, 2026-09-28)
-python3 "$LEDGER_PY" --pickable --ledger "$DC/files/docs/technical_debt.md" --archive "$TMP/none.md" --json \
+python3 "$LEDGER_PY" --pickable --ledger "$DC/files/docs/ledger" --json \
   | python3 -c 'import json,sys; r=json.load(sys.stdin); sys.exit(0 if not r["pickable"] and not r["blocked"] else 1)' \
   && ok "the seed template's commented example entry is not read as an entry" || bad "commented template entry read as live"
 printf '# l\n\n<!-- a note\n## TD-050: inside a comment\n**Priority:** High\n-->\n\n## TD-051: real\n\n**Priority:** Low\n' > "$TMP/c.md"

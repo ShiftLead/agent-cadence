@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-11-29 — `adopt` seeds a split ledger and writes the board's `People:` line
+Do: adopt a new repo with `--person <name>` (else its `git config user.name`); it gets `docs/ledger/README.md`, no `docs/technical_debt.md`, so skip the `--split` step; a one-file ledger is kept, and `--split` still converts it.
+See: cadence.md §2.1, §3.3, Adoption checklist step 1; TD-299.
+
 ## 2026-11-23 — The merge line removes its temporary directory
 Do: run step 5's line as now written, ending `; r=$?; rm -rf "$m"; (exit $r)`; a copy of the line in your own brief or docs takes the same ending once your pin carries this.
 See: procedures/cadence.md step 5; TD-298.
