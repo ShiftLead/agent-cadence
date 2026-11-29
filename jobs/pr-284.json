@@ -9,11 +9,13 @@
  "holder": null,
  "branch": "build-td-278",
  "pr": 284,
- "entered_at": "2026-11-29T16:58:02Z",
- "counts": {},
- "moves": 0,
+ "entered_at": "2026-11-29T17:02:44Z",
+ "counts": {
+  "build:refused": 1
+ },
+ "moves": 1,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "person_line": null,
  "verdicts": {},
  "history": [
@@ -25,12 +27,17 @@
    "to": "merge",
    "head": "003c3881301b32733d87af3bfe5144e22d03a52d",
    "at": "2026-11-29T16:58:02Z"
+  },
+  {
+   "from": "build",
+   "outcome": "refused",
+   "reason": "the merge gate failed on worktree",
+   "by": "home",
+   "to": "build",
+   "head": "003c3881301b32733d87af3bfe5144e22d03a52d",
+   "at": "2026-11-29T17:02:44Z"
   }
  ],
  "closed_at": null,
- "merging": {
-  "head": "003c3881301b32733d87af3bfe5144e22d03a52d",
-  "stage": "build",
-  "outcome": "work-pushed"
- }
+ "merging": null
 }
