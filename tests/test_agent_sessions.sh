@@ -322,6 +322,12 @@ rm -rf "$GS/no-cwd-here"
 ln -s "$(command -v python3)" "$NB/grok"; ln -s "$(command -v python3)" "$NB/grok-linux-x86_64"
 cat > "$NB/grok-main.py" <<'PY'
 import os, subprocess, sys, time
+if os.environ.get("PIDFILE"):  # the first of the pair writes it: the one active_sessions.json's row names
+    try:
+        with open(os.environ["PIDFILE"], "x") as f:
+            f.write(str(os.getpid()))
+    except FileExistsError:
+        pass
 if not any(a in ("child", "--cwd", "leader", "list") or a.startswith("--cwd=") for a in sys.argv[1:]):
     subprocess.Popen([os.path.join(os.path.dirname(__file__), "grok"), __file__, "child"])
 time.sleep(30)
@@ -334,7 +340,8 @@ cp "$NB/grok-main.py" "$TMP/elsewhere/agent"; cp "$NB/grok-main.py" "$TMP/tooldi
 (cd "$R/.claude/worktrees/gw5" && exec timeout 20 "$NB/grok-linux-x86_64" "$NB/grok-main.py" child) & GP4=$!
 (cd "$TMP/tooldir" && exec timeout 20 "$NB/grok" leader list) & GP5=$!
 sleep 1
-gl() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; s = A.live(); print(sorted((x["tool"], x["cwd"]) for x in s.items if x["tool"] == "grok" and x["cwd"].startswith(sys.argv[1])), "|", s.blind)' "$TMP"); }
+# a real grok on the host adds its own home, whose rows are not this run's: only the fixture's count
+gl() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; s = A.live(); print(sorted((x["tool"], x["cwd"]) for x in s.items if x["tool"] == "grok" and x["cwd"].startswith(sys.argv[1])), "|", [b for b in s.blind if "active_sessions.json" not in b or sys.argv[1] in b])' "$TMP"); }
 out=$(gl)
 [ "$out" = "[('grok', '$TMP/elsewhere/sub'), ('grok', '$R'), ('grok', '$R/.claude/worktrees/gw3'), ('grok', '$R/.claude/worktrees/gw5')] | []" ] \
     && ok "11f live(): a Grok session (its child folded in), --cwd and --cwd= ones, one by the binary's name, no tool" || bad "11f: $out"
@@ -347,15 +354,77 @@ grep -q "grok sessions: a leader (pid [0-9]*) is running" <<< "$(gl)" && ok "11m
 kill "$GP" "$GP2" "$GP3" "$GP4" "$GP5" "$GP6" 2>/dev/null; wait "$GP" "$GP2" "$GP3" "$GP4" "$GP5" "$GP6" 2>/dev/null
 out=$(PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print([A._grok_role(a) for a in (["grok", "-p", "leader"], ["grok", "agent", "leader"], ["grok", "leader", "list"], ["grok", "agent", "stdio"])])')
 [ "$out" = "['session', 'leader', 'tool', 'session']" ] && ok "11n a prompt that is the word leader is a session" || bad "11n: $out"
-# grok's own list of open sessions: rows while no grok process runs are blind; an empty list is not.
+# grok's own list of open sessions: a row naming no process /proc shows is blind; an empty list is not.
 # "No grok process" is pinned by stubbing the scan, never by hoping the machine runs none: a real
 # grok session on the host running the suite made 11o fail in a precheck (TD-276's #230).
 gn() { CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; A._grok_argv = lambda pid: None; s, b = A.grok_live(); print(s, "|", b)'; }
+# A row is {session_id, pid, pid_start, cwd, opened_at}, as read on a live TUI (TD-278).
+grow() {  # session-id pid pid-start cwd: one active_sessions.json row
+    printf '{"session_id":"%s","pid":%s,"pid_start":%s,"cwd":"%s","opened_at":"%s"}' "$1" "$2" "$3" "$4" "$CREATED"; }
+pstart() { awk '{sub(/.*\) /, ""); print $20}' "/proc/$1/stat"; }
+echo "[$(grow 01a1de5e-dead-7000-8000-000000000001 999999999 1 "$R")]" > "$GROK_HOME/active_sessions.json"
+grep -q "active_sessions.json lists session 01a1de5e-dead-7000-8000-000000000001 (pid 999999999), which /proc does not show running" <<< "$(gn)" \
+    && ok "11o active_sessions.json names a session /proc cannot find: cannot see" || bad "11o: $(gn)"
 echo '[{"id":"x"}]' > "$GROK_HOME/active_sessions.json"
-grep -q "active_sessions.json lists open sessions and no grok process" <<< "$(gn)" && ok "11o active_sessions.json names a session /proc cannot find: cannot see" || bad "11o: $(gn)"
+grep -q "active_sessions.json holds a row naming no pid and pid_start" <<< "$(gn)" && ok "11o' a row in another shape: cannot see" || bad "11o': $(gn)"
+echo '{}' > "$GROK_HOME/active_sessions.json"
+grep -q "active_sessions.json is not a list of open sessions" <<< "$(gn)" && ok "11o'' a file that is not a list: cannot see" || bad "11o'': $(gn)"
 echo '[]' > "$GROK_HOME/active_sessions.json"
 [ "$(gn)" = "[] | []" ] && ok "11p an empty active_sessions.json and no process: nobody" || bad "11p: $(gn)"
+# a live session its home's row names (pid and pid_start) has the row's id and cwd, so it matches its
+# transcript; the pair's child folds in; a row naming the pid with another start (a reused pid) is blind
+rm -f "$TMP/grok.pid"; (cd "$R" && PIDFILE="$TMP/grok.pid" exec timeout 20 "$NB/grok" "$NB/grok-main.py") & GP=$!
+sleep 1; GPID=$(cat "$TMP/grok.pid")
+echo "[$(grow "$GID" "$GPID" "$(pstart "$GPID")" "$R")]" > "$GROK_HOME/active_sessions.json"
+gi() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; s, b = A.grok_live(); print(sorted((x["id"], x["cwd"]) for x in s if x["cwd"].startswith(sys.argv[1])), "|", [x for x in b if sys.argv[1] in x])' "$TMP"); }
+[ "$(gi)" = "[('$GID', '$R')] | []" ] && ok "11r a live Grok session takes its id and cwd from its active_sessions.json row" || bad "11r: $(gi)"
+out=$(cd "$R" && echo '{"session_id":"me","cwd":"'"$R"'"}' | CADENCE_AGENTS="claude,grok" python3 "$S/check_anchor.py" --hook 2>&1)
+grep -q "grok session ${GID:0:8} " <<< "$out" && ok "11r' the anchor guard names the Grok session by its real id" || bad "11r': $out"
+# one TUI may hold several sessions: every row of the process counts, and /proc's cwd stays with them
+echo "[$(grow "$GID" "$GPID" "$(pstart "$GPID")" "$R/.claude/worktrees/gw7"),$(grow second "$GPID" "$(pstart "$GPID")" "$R/.claude/worktrees/gw8")]" > "$GROK_HOME/active_sessions.json"
+[ "$(gi)" = "[('$GID', '$R/.claude/worktrees/gw7'), ('grok:$GPID', '$R'), ('second', '$R/.claude/worktrees/gw8')] | []" ] \
+    && ok "11r'' two rows on one process: both sessions, and the process's own directory beside them" || bad "11r'': $(gi)"
+echo "[$(grow "$GID" "$GPID" 1 "$R")]" > "$GROK_HOME/active_sessions.json"
+grep -q "^\[('grok:$GPID', '$R')\] | \[.*lists session $GID (pid $GPID), which /proc does not show running" <<< "$(gi)" \
+    && ok "11s a row naming a reused pid (another start): the process is grok:<pid>, the row blind" || bad "11s: $(gi)"
+kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 rm "$GROK_HOME/active_sessions.json"
+# a ShiftLead profile's grok runs with its own GROK_HOME: its transcripts and its open-session row are read
+# there while it runs, beside the default home's; once it quits, that home is not known (TD-301)
+PH="$TMP/profilehome"; GS0="$GS"; GS="$PH/sessions"
+gsession 01a1de5e-0000-7000-8000-000000000007 "$R/.claude/worktrees/gw6" "from a profile" "ok"; GS="$GS0"
+gh6() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; h = A.history_dirs("."); print([b for b in h.blind if sys.argv[1] in b], [str(i[1]) for i in h.items if i[0] == "grok" and i[2] == "gw6"])' "$TMP"); }
+[ "$(gh6)" = "[] []" ] && ok "11t a profile's home with no grok running: not read" || bad "11t: $(gh6)"
+mkdir -p "$R/.claude/worktrees/gw6"; rm -f "$TMP/grok.pid"
+(cd "$R/.claude/worktrees/gw6" && GROK_HOME="$PH" PIDFILE="$TMP/grok.pid" exec timeout 20 "$NB/grok" "$NB/grok-main.py" child) & GP=$!
+sleep 1; GPID=$(cat "$TMP/grok.pid")
+echo "[$(grow 01a1de5e-0000-7000-8000-000000000007 "$GPID" "$(pstart "$GPID")" "$R/.claude/worktrees/gw6")]" > "$PH/active_sessions.json"
+[ "$(gh6)" = "[] ['$PH/sessions/$(enc "$R/.claude/worktrees/gw6")']" ] \
+    && ok "11t' a running grok's own GROK_HOME (from /proc/<pid>/environ): its transcripts are read" || bad "11t': $(gh6)"
+[ "$(gi)" = "[('01a1de5e-0000-7000-8000-000000000007', '$R/.claude/worktrees/gw6')] | []" ] \
+    && ok "11t'' and its open-session row there gives it its id" || bad "11t'': $(gi)"
+out=$(cd "$R" && CADENCE_AGENTS="claude,grok" python3 "$S/list_sessions.py" --repo "$R" 2>&1)
+grep -q "started: from a profile" <<< "$out" && ok "11t''' list_sessions shows the profile's session" || bad "11t''': $out"
+kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
+# a process's home: GROK_HOME (a relative one from its cwd), else HOME/.grok
+mkdir -p "$TMP/rel"; rm -f "$TMP/grok.pid"
+(cd "$TMP/rel" && GROK_HOME=gh PIDFILE="$TMP/grok.pid" exec timeout 20 "$NB/grok" "$NB/grok-main.py" child) & GP=$!
+rm -f "$TMP/grok2.pid"; (cd "$TMP/rel" && unset GROK_HOME && HOME="$TMP/rel" PIDFILE="$TMP/grok2.pid" exec timeout 20 "$NB/grok" "$NB/grok-main.py" child) & GP2=$!
+sleep 1
+out=$(PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A._grok_proc_home(int(sys.argv[1])), A._grok_proc_home(int(sys.argv[2])))' "$(cat "$TMP/grok.pid")" "$(cat "$TMP/grok2.pid")")
+ln -s "$GROK_HOME" "$TMP/rel/.grok"
+out2=$(TMP_REL="$TMP/rel/.grok" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print([str(h) for h in A.grok_homes()].count(A.os.environ["GROK_HOME"]), [str(h) for h in A.grok_homes()].count(A.os.environ["TMP_REL"]))' 2>&1)
+rm "$TMP/rel/.grok"
+[ "$out" = "$TMP/rel/gh $TMP/rel/.grok" ] && ok "11u a process's Grok home: a relative GROK_HOME from its cwd, else HOME/.grok" || bad "11u: $out"
+[ "$out2" = "1 0" ] && ok "11u' a process's home that links to the default home is read once" || bad "11u': $out2"
+kill "$GP" "$GP2" 2>/dev/null; wait "$GP" "$GP2" 2>/dev/null
+# a process whose home is not there (no HOME/.grok yet) holds no history, and hides no other home's
+mkdir -p "$TMP/nohome"; rm -f "$TMP/grok.pid"
+(cd "$TMP/nohome" && unset GROK_HOME && HOME="$TMP/nohome" PIDFILE="$TMP/grok.pid" exec timeout 20 "$NB/grok" "$NB/grok-main.py" child) & GP=$!
+sleep 1
+out=$(cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; h = A.history_dirs("."); print([b for b in h.blind if sys.argv[1] in b], any(i[0] == "grok" for i in h.items), A.ever_ran("."))' "$TMP/nohome")
+[ "$out" = "[] True True" ] && ok "11u'' a running grok whose home is not there: the other homes' history stands" || bad "11u'': $out"
+kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 # a long-named group whose .cwd is gone could be anyone's: blind, never "never ran"
 mv "$GS/gw2-slug-0123abcd/.cwd" "$TMP/cwd.off"
 out=$(cd "$R3" && CADENCE_AGENTS=grok PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A.ever_ran(sys.argv[1]), A.history_dirs(sys.argv[1]).blind)' "$R3")
