@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-304",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-11-30T04:31:31Z",
@@ -52,9 +52,76 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-11-30T04:42:28Z"
+  },
+  {
+   "from": "build",
+   "to": "build",
+   "outcome": "lost",
+   "by": "home",
+   "reason": "to-person",
+   "run": {
+    "session": "ao-agent-cadence-build-td-304",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.332 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-11-30T04:45:30Z",
+    "ended": "2026-11-30T04:57:07Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 530772,
+      "cache_write": 95447,
+      "input": 14,
+      "output": 9573,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0613
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 30,
+      "output": 2707,
+      "cache_read": 680236,
+      "cache_write": 41388,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5214
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-11-30T04:57:07Z"
+  },
+  {
+   "from": "build",
+   "to": "person",
+   "outcome": "ask",
+   "by": "home",
+   "reason": "to-person",
+   "at": "2026-11-30T04:57:07Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "Paul",
+  "ask": "Two sessions in a row were lost on this entry, what next?",
+  "context": "The sessions holding it in the stage build ended or went silent twice.",
+  "answers": {
+   "Back to Build \u2014 a session starts this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-11-30T04:57:07Z",
+  "nonce": "47e7c2175453",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-304": {
@@ -71,5 +138,6 @@
    }
   }
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "gate_after_merge": false
 }
