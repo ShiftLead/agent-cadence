@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -67,7 +67,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-11-30T00:07:45Z",
  "spent_before": {
   "ao-agent-cadence-build-td-302": {}
  },
