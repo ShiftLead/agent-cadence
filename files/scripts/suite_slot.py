@@ -25,7 +25,7 @@ A run inside a holder takes none: the holder exports `CADENCE_SUITE_SLOT=<n>:<pi
 that finds it, while that slot's file still names that live process, is nested.
 
 With no slot free a run looks again every 5 s, says so at once and each minute (*waiting for a suite
-slot, 2 of 2 held (shiftlead PR 5021, 4m; samscrape main, 1m), 3m so far*), and keeps a `wait-<pid>`
+slot, 2 of 2 held (shiftlead PR 5021, 4m; another-repo main, 1m), 3m so far*), and keeps a `wait-<pid>`
 file naming itself, read only while its pid lives. A directory that cannot be made or locked is one
 warning line, and the run goes on uncounted. Stdlib only.
 
