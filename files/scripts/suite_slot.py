@@ -284,14 +284,15 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
                 fd = _try(d, i)
                 if fd is None:
                     continue
+                # the record first, so a run taking the next slot in the same breath counts this one as young
+                os.ftruncate(fd, 0)
+                os.pwrite(fd, json.dumps({**me, "since": time.time()}).encode(), 0)
                 if i > 0:
                     short = room([h for h in holders(d) if h.get("pid") != me["pid"]])
                     if short:
+                        os.ftruncate(fd, 0)
                         os.close(fd)
                         break
-                rec = {**me, "since": time.time()}
-                os.ftruncate(fd, 0)
-                os.pwrite(fd, json.dumps(rec).encode(), 0)
                 return Slot(fd, i, d / f"slot-{i}", time.time() - t0)
             if time.time() - said >= SAY_EVERY:
                 said = time.time()

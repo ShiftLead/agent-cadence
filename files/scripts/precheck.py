@@ -416,7 +416,11 @@ def main(argv: list[str] | None = None) -> int:
             signal.signal(sig, _stopped)
     # TD-305: the command is a full suite, and at most N run at a time on this machine; the wait comes first,
     # before the clean worktree is made, and is said on stderr at once and each minute (suite_slot.py)
-    slot = S.take(what if a.commit is None else "main", repo=Path(root).name)
+    try:
+        slot = S.take(what if a.commit is None else "main", repo=Path(root).name)
+    except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
+        print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
+        slot = None
     if slot is not None and slot.waited >= 1:
         print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
     # TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are

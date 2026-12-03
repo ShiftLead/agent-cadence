@@ -112,7 +112,7 @@ out=$(run --pr 7 --no-record); rc=$?
 
 # 10. with N=1 and the slot held, precheck waits, then runs once it frees
 echo 1 > "$CADENCE_SUITE_DIR/limit"; rm -f "$TMP/h3"
-hold 3 "$TMP/h3"; H3=$!; waitfor "$TMP/h3"
+hold 8 "$TMP/h3"; H3=$!; waitfor "$TMP/h3"
 cfg 'echo ran'
 out=$(run --pr 7 --no-record); rc=$?
 wait $H3 2>/dev/null
