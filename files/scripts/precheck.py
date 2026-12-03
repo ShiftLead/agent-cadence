@@ -259,6 +259,13 @@ DRAIN = 5.0   # seconds the tee is given to read the rest once the command exits
 SUITE_MAX = 2700.0   # TD-305: a run holding a suite slot this long is ended (CADENCE_SUITE_MAX, seconds)
 
 
+def repo_name(root: str) -> str:
+    """The repo's name as its origin names it (a worktree's folder is no name), else the folder's."""
+    url = git("remote", "get-url", "origin", cwd=root, timeout=10).stdout.strip().rstrip("/")
+    name = re.split(r"[/:]", url)[-1].removesuffix(".git") if url else ""
+    return name or Path(root).name
+
+
 def suite_max() -> float:
     try:
         v = float(os.environ.get("CADENCE_SUITE_MAX", SUITE_MAX))
@@ -417,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
     # TD-305: the command is a full suite, and at most N run at a time on this machine; the wait comes first,
     # before the clean worktree is made, and is said on stderr at once and each minute (suite_slot.py)
     try:
-        slot = S.take(what if a.commit is None else "main", repo=Path(root).name)
+        slot = S.take(what if a.commit is None else "main", repo=repo_name(root))
     except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
         print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
         slot = None
