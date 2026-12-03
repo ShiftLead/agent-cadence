@@ -62,7 +62,7 @@ if [ $rc -eq 0 ] && [ "$out" = "$f" ] && [ ! -e "$L/TD-001.md" ] \
    && grep -qx "\*\*Resolved:\*\* $TODAY (PR #7) — tests/x.sh" "$f" && ! grep -q '^\*\*Fix' "$f" \
    && grep -q '(\.\./TD-004\.md)' "$f" && grep -q '(\.\./\.\./plans/p\.md)' "$f" \
    && grep -q '(archive/TD-001\.md)' "$L/TD-003.md" \
-   && git -C "$W" diff --quiet && [ "$(git -C "$W" diff --cached --name-only --no-renames | sort | tr '\n' ' ')" = "docs/ledger/TD-001.md docs/ledger/TD-003.md docs/ledger/archive/TD-001.md " ] \
+   && git -C "$W" diff --quiet && [ "$(git -C "$W" diff --cached --name-only --no-renames | LC_ALL=C sort | tr '\n' ' ')" = "docs/ledger/TD-001.md docs/ledger/TD-003.md docs/ledger/archive/TD-001.md " ] \
    && grep -q 'check — a link to the moved file.*plans/r.md' "$TMP/err" && ! grep -q 'check — .*TD-003.md' "$TMP/err"; then
   ok "archive writes the archived form, rewrites its links for archive/, repoints a ledger link to it, stages the move, and names an outside link"
 else

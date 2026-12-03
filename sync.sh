@@ -90,6 +90,7 @@ SYNC_FILES=(
     "scripts/adopt_repo_settings.sh"
     "scripts/check_cadence.py"
     "scripts/precheck.py"
+    "scripts/suite_slot.py"
     "scripts/check_base.py"
     "scripts/check_tmp.py"
     "scripts/cadence_changes.py"
