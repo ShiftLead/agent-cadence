@@ -89,6 +89,7 @@ sys.path.insert(0, str(HERE))
 import cadence_config as C  # noqa: E402
 import check_tmp as T  # noqa: E402  # sibling SYNC script: the temp dir's reaper (TD-223)
 import forge as F  # noqa: E402
+import suite_slot as S  # noqa: E402  # sibling SYNC script: at most N suites at a time (TD-305)
 
 
 def _stopped(signum: int, _frame: object) -> None:
@@ -255,6 +256,15 @@ def same_tree_pass(fg, root: str, pr: dict, sha: str, cmd: str) -> tuple[str, st
 
 
 DRAIN = 5.0   # seconds the tee is given to read the rest once the command exits (TD-227)
+SUITE_MAX = 2700.0   # TD-305: a run holding a suite slot this long is ended (CADENCE_SUITE_MAX, seconds)
+
+
+def suite_max() -> float:
+    try:
+        v = float(os.environ.get("CADENCE_SUITE_MAX", SUITE_MAX))
+    except ValueError:
+        return SUITE_MAX
+    return v if v > 0 else SUITE_MAX
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 PYTEST_FAILED_RE = re.compile(r"(?:FAILED|ERROR) (\S+?(?:\[[^\]]*\])?)(?: - .*)?$")   # pytest's short test summary
 SUITES_FAILED_RE = re.compile(r"FAILED: (.+)$")                        # run_tests.sh's last line
@@ -404,6 +414,11 @@ def main(argv: list[str] | None = None) -> int:
     for sig, was in saved.items():
         if was is not signal.SIG_IGN:
             signal.signal(sig, _stopped)
+    # TD-305: the command is a full suite, and at most N run at a time on this machine; the wait comes first,
+    # before the clean worktree is made, and is said on stderr at once and each minute (suite_slot.py)
+    slot = S.take(what if a.commit is None else "main", repo=Path(root).name)
+    if slot is not None and slot.waited >= 1:
+        print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
     # TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are
     # leftovers: removed here, and the clone's entries for them pruned
     stale, _, _ = T.reap(tempfile.gettempdir(), ("precheck-*",))
@@ -423,6 +438,10 @@ def main(argv: list[str] | None = None) -> int:
         # the launcher's CADENCE_REPO_ROOT names the checkout this ran from, not the clean worktree: a
         # suite that inherits it reads the live checkout in place of its fixtures (agent-cadence's own did)
         env = {k: v for k, v in os.environ.items() if k != "CADENCE_REPO_ROOT"}
+        if slot is not None:   # a suite run inside this one takes no second slot
+            env.update(slot.env())
+        bound = suite_max() if slot is not None else None
+        timed_out = False
         # its own session, so a stop takes the command's whole process group with it, never leaving a
         # grandchild (the suite, a `sleep`) running in a worktree that is about to be removed
         # TD-227: its output is teed (stderr merged in, every byte still printed) so a red status can
@@ -447,7 +466,19 @@ def main(argv: list[str] | None = None) -> int:
         reader = threading.Thread(target=tee, daemon=True)
         reader.start()
         try:
-            rc = p.wait()
+            try:
+                rc = p.wait(timeout=bound)
+            except subprocess.TimeoutExpired:   # TD-305: a slot is never held for good
+                timed_out = True
+                span = f"{bound / 60:.0f}-minute" if bound >= 60 else f"{bound:.0f}-second"
+                print(f"precheck: ended at the {span} bound on a suite slot "
+                      "(CADENCE_SUITE_MAX); nothing is recorded", file=sys.stderr, flush=True)
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                p.wait()
+                rc = 124
             reader.join(DRAIN)
             if reader.is_alive():   # a grandchild still holds the output open: the command is over, so it goes
                 try:
@@ -473,9 +504,13 @@ def main(argv: list[str] | None = None) -> int:
         if not T.force_rmtree(tmp):
             print(f"precheck: could not remove the clean worktree {tmp} — remove it by hand", file=sys.stderr)
         git("worktree", "prune", cwd=root)
+        if slot is not None:
+            slot.release()
         for sig, was in saved.items():
             signal.signal(sig, was)
 
+    if timed_out:
+        return 124
     ok = rc == 0
     verdict = "passed" if ok else f"failed (exit {rc})"
     print(f"precheck: {verdict} in {took:.0f}s, on {sha}")
