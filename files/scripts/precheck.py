@@ -280,6 +280,10 @@ def tree_dir() -> tuple[str, str | None]:
     on a machine whose sessions share one memory limit is the sessions' own. `tempfile.gettempdir()`,
     the place before, is kept as the fallback when the directory cannot be made or is not this user's."""
     if v := os.environ.get("CADENCE_PRECHECK_DIR"):
+        try:
+            os.makedirs(v, mode=0o700, exist_ok=True)
+        except OSError as e:
+            return tempfile.gettempdir(), f"CADENCE_PRECHECK_DIR {v}: {e.strerror or e}"
         return v, None
     d = os.path.join(DISK_TMP, f"agent-cadence-{os.getuid()}")
     try:
@@ -287,6 +291,8 @@ def tree_dir() -> tuple[str, str | None]:
         st = os.lstat(d)
         if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
             return tempfile.gettempdir(), f"{d} is not this user's own directory"
+        if st.st_mode & 0o077:   # one made before, or by hand, more open: made this user's alone
+            os.chmod(d, 0o700)
     except OSError as e:
         return tempfile.gettempdir(), f"{d}: {e.strerror or e}"
     return d, None
@@ -467,7 +473,13 @@ def main(argv: list[str] | None = None) -> int:
         git("worktree", "prune", cwd=root)
         print(f"precheck: removed {len(stale)} clean worktree(s) older than a day that an earlier run left",
               file=sys.stderr)
-    tmp = tempfile.mkdtemp(prefix=f"precheck-{a.pr if a.commit is None else sha[:7]}-", dir=base)
+    prefix = f"precheck-{a.pr if a.commit is None else sha[:7]}-"
+    try:
+        tmp = tempfile.mkdtemp(prefix=prefix, dir=base)
+    except OSError as e:   # a directory that cannot take one: the temp directory, as before TD-306
+        print(f"precheck: cannot make the clean worktree in {base}: {e.strerror or e} — it goes in "
+              f"{tempfile.gettempdir()}", file=sys.stderr)
+        tmp = tempfile.mkdtemp(prefix=prefix)
     wt = Path(tmp) / "head"
     try:
         w = git("worktree", "add", "-q", "--detach", str(wt), sha, cwd=root)

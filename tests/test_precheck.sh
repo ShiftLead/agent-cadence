@@ -203,11 +203,17 @@ assert d2 == tempfile.gettempdir() and "not this user's own directory" in why, (
 P.DISK_TMP = os.path.join(root, "file"); open(P.DISK_TMP, "w").close()   # cannot be made
 d3, why = P.tree_dir()
 assert d3 == tempfile.gettempdir() and why, (d3, why)
-os.environ["CADENCE_PRECHECK_DIR"] = "/somewhere"
-assert P.tree_dir() == ("/somewhere", None)
+os.rmdir(os.readlink(d)) if os.path.islink(d) else None
+os.unlink(d); os.mkdir(d, 0o755); P.DISK_TMP = root      # one this user made more open: made 0700
+assert P.tree_dir() == (d, None) and os.stat(d).st_mode & 0o777 == 0o700
+os.environ["CADENCE_PRECHECK_DIR"] = new = os.path.join(root, "set", "here")   # made when missing
+assert P.tree_dir() == (new, None) and os.path.isdir(new)
+os.environ["CADENCE_PRECHECK_DIR"] = os.path.join(root, "file", "x")           # cannot be made: the temp dir
+d4, why = P.tree_dir()
+assert d4 == tempfile.gettempdir() and why.startswith("CADENCE_PRECHECK_DIR"), (d4, why)
 print("ok")
 PY
-); [ "$out" = ok ] && ok "5g the worktree's directory: CADENCE_PRECHECK_DIR, else /var/tmp/agent-cadence-<uid> (0700), else the temp dir with a why" \
+); [ "$out" = ok ] && ok "5g the worktree's directory: CADENCE_PRECHECK_DIR, else /var/tmp/agent-cadence-<uid> (made or set 0700), else the temp dir with a why; a missing override is made" \
   || bad "5g $out"
 # 5h. TD-306: a run lands its worktree in CADENCE_PRECHECK_DIR, never TMPDIR; and a day-old precheck-*
 # an older run left in TMPDIR is still reaped
