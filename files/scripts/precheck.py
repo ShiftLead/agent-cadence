@@ -33,6 +33,8 @@ task; one the caller ignores, as under `nohup`, stays ignored), which then kills
 exits 128 + the signal and records nothing (TD-210). A fresh worktree has no installed dependencies, so the command sets up
 what it needs (`pdm install && pdm run test`). The worktree is made on disk, in `CADENCE_PRECHECK_DIR`, else
 `/var/tmp/agent-cadence-<uid>`, never a tmpfs temp directory, where it and its installs would be memory (TD-306).
+The command starts with its OOM score raised to 1000 (TD-307), so when memory runs out the kernel ends a
+suite's process, which can be run again, before a person's session; this process keeps its own score.
 
 The head is the forge's, and the forge sees a push seconds after it (TD-186): a precheck started
 in the same breath would test the previous head and pass it. So --pr re-reads the PR for up to
@@ -268,6 +270,27 @@ def repo_name(root: str) -> str:
     return name or Path(root).name
 
 
+OOM_ADJ = "/proc/self/oom_score_adj"   # TD-307: the command's own, written in the child before exec
+
+
+def oom_first() -> None:
+    """Run in the command's child after fork, before exec (Popen's preexec_fn): raise its OOM score to
+    the most, which the command and all it starts inherit, so a full machine's OOM killer ends a test
+    worker before a person's session (TD-307). Raising one's own score needs no privilege. A write that
+    fails (no /proc, not Linux, read-only) is ignored: the command runs as it would have. No thread of
+    this process is running at the fork (the tee starts after), so a Python preexec_fn is safe here."""
+    try:
+        fd = os.open(OOM_ADJ, os.O_WRONLY)
+    except OSError:
+        return
+    try:
+        os.write(fd, b"1000")
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 DISK_TMP = "/var/tmp"   # TD-306: where a clean worktree goes by default — a disk file system, never a tmpfs
 
 
@@ -498,8 +521,9 @@ def main(argv: list[str] | None = None) -> int:
         # its own session, so a stop takes the command's whole process group with it, never leaving a
         # grandchild (the suite, a `sleep`) running in a worktree that is about to be removed
         # TD-227: its output is teed (stderr merged in, every byte still printed) so a red status can
-        # name the failing tests
+        # name the failing tests; TD-307: it asks the OOM killer to take it first (oom_first)
         p = subprocess.Popen(["bash", "-c", cmd], cwd=wt, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+                             preexec_fn=oom_first,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         failures: list[str] = []
 
