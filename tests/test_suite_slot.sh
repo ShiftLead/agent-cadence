@@ -6,6 +6,7 @@ DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPTS="$DC/files/scripts"
 TMP=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
+export CADENCE_PRECHECK_DIR="$TMP/pre"; mkdir -p "$CADENCE_PRECHECK_DIR"   # TD-306: never the machine's /var/tmp
 export HOME="$TMP/home" CADENCE_SUITE_DIR="$TMP/suites"
 unset CADENCE_SUITE_SLOT CADENCE_SUITE_SID
 mkdir -p "$HOME"

@@ -11,6 +11,7 @@ trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 unset CADENCE_FORGE
+export CADENCE_PRECHECK_DIR="$TMP/pre"; mkdir -p "$CADENCE_PRECHECK_DIR"   # TD-306: never the machine's /var/tmp
 mkdir -p "$HOME"
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
@@ -139,7 +140,7 @@ out=$(CADENCE_REPO_ROOT="$TMP/live" run --pr 7 --no-record); rc=$?
 cfg 'sleep 30 & echo $! > $FAKE_DIR/grandchild; touch $FAKE_DIR/started; wait'
 for sig in TERM HUP; do
   : > "$FAKE/posts"; rm -f "$FAKE/started" "$FAKE/grandchild"; WT0=$(wts); T5="$TMP/tmp5c-$sig"; mkdir -p "$T5"
-  ( cd "$R" && exec env TMPDIR="$T5" python3 "$SCRIPT" --pr 7 ) > "$TMP/out5c" 2>&1 &
+  ( cd "$R" && exec env CADENCE_PRECHECK_DIR="$T5" python3 "$SCRIPT" --pr 7 ) > "$TMP/out5c" 2>&1 &
   pid=$!
   for _ in $(seq 100); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
   inrun=$(wts)
@@ -155,7 +156,7 @@ done
 # worktree and its temp dir are still removed
 T5="$TMP/tmp5e"; mkdir -p "$T5"; WT0=$(wts)
 cfg 'mkdir -p cache/m && touch cache/m/f && chmod -R a-w cache'
-out=$( cd "$R" && TMPDIR="$T5" python3 "$SCRIPT" --pr 7 --no-record 2>&1 ); rc=$?
+out=$( cd "$R" && CADENCE_PRECHECK_DIR="$T5" python3 "$SCRIPT" --pr 7 --no-record 2>&1 ); rc=$?
 [ $rc -eq 0 ] && [ -z "$(ls -A "$T5")" ] && [ "$(wts)" = "$WT0" ] && ! grep -q "could not remove" <<< "$out" \
   && ok "5e a read-only directory the command left: the worktree and its temp dir are removed all the same" \
   || { chmod -R u+w "$T5" 2>/dev/null; bad "5e rc=$rc tmp=$(ls -A "$T5") wts=$(wts)/$WT0 $out"; }
@@ -163,7 +164,7 @@ out=$( cd "$R" && TMPDIR="$T5" python3 "$SCRIPT" --pr 7 --no-record 2>&1 ); rc=$
 # day (and prunes the clone's entry), and leaves a fresh one and any other name alone
 T5="$TMP/tmp5f"; mkdir -p "$T5"; WT0=$(wts)
 cfg 'touch $FAKE_DIR/started; exec sleep 3'; rm -f "$FAKE/started"   # its own session: a bounded orphan once the parent is killed
-( cd "$R" && exec env TMPDIR="$T5" python3 "$SCRIPT" --pr 7 --no-record ) > "$TMP/out5f" 2>&1 &
+( cd "$R" && exec env CADENCE_PRECHECK_DIR="$T5" python3 "$SCRIPT" --pr 7 --no-record ) > "$TMP/out5f" 2>&1 &
 pid=$!
 for _ in $(seq 100); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
 kill -KILL "$pid"; wait "$pid" 2>/dev/null
@@ -171,7 +172,7 @@ left=$(ls -d "$T5"/precheck-* 2>/dev/null | head -1)
 mkdir -p "$T5/precheck-9-fresh" "$T5/keepme-old"; touch -d '2 days ago' "$T5/keepme-old"
 [ -n "$left" ] && find "$left" -depth -exec touch -h -d '2 days ago' {} +   # the whole tree a day old
 cfg 'true'
-out=$( cd "$R" && TMPDIR="$T5" python3 "$SCRIPT" --pr 7 --no-record 2>&1 ); rc=$?
+out=$( cd "$R" && CADENCE_PRECHECK_DIR="$T5" python3 "$SCRIPT" --pr 7 --no-record 2>&1 ); rc=$?
 [ $rc -eq 0 ] && [ -n "$left" ] && [ ! -e "$left" ] && [ -d "$T5/precheck-9-fresh" ] && [ -d "$T5/keepme-old" ] \
   && [ "$(wts)" = "$WT0" ] && grep -q "removed 1 clean worktree(s) older than a day" <<< "$out" \
   && ok "5f a SIGKILLed run's worktree is reaped by the next run once a day old, its clone entry pruned; fresh and other names kept" \
@@ -185,6 +186,38 @@ for _ in $(seq 100); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
 kill -s HUP "$pid"; wait "$pid"; rc=$?
 [ $rc -eq 0 ] && grep -q "state=success" "$FAKE/posts" && ! grep -q "stopped by signal" "$TMP/out5d" \
   && ok "5d an ignored SIGHUP (nohup) stays ignored: the run completes and records" || bad "5d rc=$rc $(cat "$TMP/out5d")"
+
+# 5g. TD-306: the clean worktree goes on disk — CADENCE_PRECHECK_DIR, else /var/tmp/agent-cadence-<uid>
+# made 0700, else (not this user's, or not makeable) the temp dir, said on stderr
+out=$(cd "$DC/files/scripts" && env -u CADENCE_PRECHECK_DIR python3 - "$TMP/disk5g" <<'PY'
+import os, sys, tempfile
+import precheck as P
+root = sys.argv[1]
+P.DISK_TMP = root; os.makedirs(root)
+d, why = P.tree_dir()
+assert d == os.path.join(root, f"agent-cadence-{os.getuid()}") and why is None, (d, why)
+assert os.stat(d).st_mode & 0o777 == 0o700
+os.rmdir(d); os.symlink(tempfile.mkdtemp(dir=root), d)          # a symlink is not this user's own directory
+d2, why = P.tree_dir()
+assert d2 == tempfile.gettempdir() and "not this user's own directory" in why, (d2, why)
+P.DISK_TMP = os.path.join(root, "file"); open(P.DISK_TMP, "w").close()   # cannot be made
+d3, why = P.tree_dir()
+assert d3 == tempfile.gettempdir() and why, (d3, why)
+os.environ["CADENCE_PRECHECK_DIR"] = "/somewhere"
+assert P.tree_dir() == ("/somewhere", None)
+print("ok")
+PY
+); [ "$out" = ok ] && ok "5g the worktree's directory: CADENCE_PRECHECK_DIR, else /var/tmp/agent-cadence-<uid> (0700), else the temp dir with a why" \
+  || bad "5g $out"
+# 5h. TD-306: a run lands its worktree in CADENCE_PRECHECK_DIR, never TMPDIR; and a day-old precheck-*
+# an older run left in TMPDIR is still reaped
+P5="$TMP/pre5h"; T5="$TMP/tmp5h"; mkdir -p "$P5" "$T5/precheck-3-old/head"; find "$T5/precheck-3-old" -depth -exec touch -h -d '2 days ago' {} +
+cfg 'pwd > $FAKE_DIR/where'
+out=$( cd "$R" && CADENCE_PRECHECK_DIR="$P5" TMPDIR="$T5" python3 "$SCRIPT" --pr 7 --no-record 2>&1 ); rc=$?
+where=$(cat "$FAKE/where" 2>/dev/null)
+[ $rc -eq 0 ] && [[ "$where" == "$P5"/precheck-7-*/head ]] && [ ! -e "$T5/precheck-3-old" ] && [ -z "$(ls -A "$P5")" ] \
+  && ok "5h the worktree is made in CADENCE_PRECHECK_DIR and removed; a day-old one left in TMPDIR is reaped" \
+  || bad "5h rc=$rc where=$where t5=$(ls -A "$T5") p5=$(ls -A "$P5") $out"
 
 # 6. a PR that is not open, and a head origin does not serve: exit 2, nothing run
 cfg 'echo SHOULD-NOT-RUN'

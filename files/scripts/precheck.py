@@ -31,7 +31,8 @@ commit must be on it (an ancestor of its tip, or the tip), stdin closed, its out
 removed afterwards, also when the precheck is stopped by SIGTERM or SIGHUP (`timeout`, a stopped background
 task; one the caller ignores, as under `nohup`, stays ignored), which then kills the command's process group,
 exits 128 + the signal and records nothing (TD-210). A fresh worktree has no installed dependencies, so the command sets up
-what it needs (`pdm install && pdm run test`).
+what it needs (`pdm install && pdm run test`). The worktree is made on disk, in `CADENCE_PRECHECK_DIR`, else
+`/var/tmp/agent-cadence-<uid>`, never a tmpfs temp directory, where it and its installs would be memory (TD-306).
 
 The head is the forge's, and the forge sees a push seconds after it (TD-186): a precheck started
 in the same breath would test the previous head and pass it. So --pr re-reads the PR for up to
@@ -77,6 +78,7 @@ import hashlib
 import os
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -266,6 +268,30 @@ def repo_name(root: str) -> str:
     return name or Path(root).name
 
 
+DISK_TMP = "/var/tmp"   # TD-306: where a clean worktree goes by default — a disk file system, never a tmpfs
+
+
+def tree_dir() -> tuple[str, str | None]:
+    """Where this run's clean worktree is made, and why not the default when it is not (TD-306).
+
+    `CADENCE_PRECHECK_DIR` when set; else `/var/tmp/agent-cadence-<uid>`, this user's own directory on
+    disk, made 0700. A worktree and the `.venv` the command builds in it are hundreds of megabytes
+    for minutes; written to a tmpfs `/tmp` they are memory charged to whoever runs the precheck, which
+    on a machine whose sessions share one memory limit is the sessions' own. `tempfile.gettempdir()`,
+    the place before, is kept as the fallback when the directory cannot be made or is not this user's."""
+    if v := os.environ.get("CADENCE_PRECHECK_DIR"):
+        return v, None
+    d = os.path.join(DISK_TMP, f"agent-cadence-{os.getuid()}")
+    try:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        st = os.lstat(d)
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+            return tempfile.gettempdir(), f"{d} is not this user's own directory"
+    except OSError as e:
+        return tempfile.gettempdir(), f"{d}: {e.strerror or e}"
+    return d, None
+
+
 def suite_max() -> float:
     try:
         v = float(os.environ.get("CADENCE_SUITE_MAX", SUITE_MAX))
@@ -432,12 +458,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
     # TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are
     # leftovers: removed here, and the clone's entries for them pruned
-    stale, _, _ = T.reap(tempfile.gettempdir(), ("precheck-*",))
+    base, why = tree_dir()
+    if why:
+        print(f"precheck: {why} — the clean worktree goes in {base}", file=sys.stderr)
+    # the temp directory too: a run before TD-306 made its worktree there
+    stale = [x for d in dict.fromkeys((base, tempfile.gettempdir())) for x in T.reap(d, ("precheck-*",))[0]]
     if stale:
         git("worktree", "prune", cwd=root)
         print(f"precheck: removed {len(stale)} clean worktree(s) older than a day that an earlier run left",
               file=sys.stderr)
-    tmp = tempfile.mkdtemp(prefix=f"precheck-{a.pr if a.commit is None else sha[:7]}-")
+    tmp = tempfile.mkdtemp(prefix=f"precheck-{a.pr if a.commit is None else sha[:7]}-", dir=base)
     wt = Path(tmp) / "head"
     try:
         w = git("worktree", "add", "-q", "--detach", str(wt), sha, cwd=root)
