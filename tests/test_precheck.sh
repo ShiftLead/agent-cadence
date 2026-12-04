@@ -225,6 +225,30 @@ where=$(cat "$FAKE/where" 2>/dev/null)
   && ok "5h the worktree is made in CADENCE_PRECHECK_DIR and removed; a day-old one left in TMPDIR is reaped" \
   || bad "5h rc=$rc where=$where t5=$(ls -A "$T5") p5=$(ls -A "$P5") $out"
 
+# 5i. TD-307: the command runs with its OOM score at 1000, inherited by what it starts; the precheck's
+# own process keeps the caller's score; a write that fails (no such file, a directory) is ignored
+if [ -e /proc/self/oom_score_adj ]; then
+  mine=$(cat /proc/self/oom_score_adj)
+  printf '%s\n' "precheck = 'echo child=\$(cat /proc/self/oom_score_adj) parent=\$(cat /proc/\$PPID/oom_score_adj)'" > "$R/docs/cadence.toml"
+  out=$(run --pr 7 --no-record); rc=$?
+  [ $rc -eq 0 ] && grep -qx "child=1000 parent=$mine" <<< "$out" \
+    && ok "5i the command (and what it starts) runs at OOM score 1000; the precheck keeps its own ($mine)" || bad "5i rc=$rc mine=$mine $out"
+else
+  echo "SKIP: 5i no /proc/self/oom_score_adj on this machine"
+fi
+cfg 'echo RAN5j'
+for bad_adj in "$TMP/no/such/oom_score_adj" "$TMP"; do
+  out=$(cd "$R" && python3 - "$DC/files/scripts" "$bad_adj" 2>&1 <<'PY5J'
+import sys
+sys.path.insert(0, sys.argv[1])
+import precheck as P
+P.OOM_ADJ = sys.argv[2]
+sys.exit(P.main(["--pr", "7", "--no-record"]))
+PY5J
+); rc=$?
+  [ $rc -eq 0 ] && grep -qx RAN5j <<< "$out" && ok "5j a failed OOM score write ($(basename "$bad_adj")): the command still runs" || bad "5j rc=$rc $bad_adj $out"
+done
+
 # 6. a PR that is not open, and a head origin does not serve: exit 2, nothing run
 cfg 'echo SHOULD-NOT-RUN'
 out=$(run --pr 8); rc=$?
