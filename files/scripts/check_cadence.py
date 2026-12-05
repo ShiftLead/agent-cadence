@@ -1382,8 +1382,10 @@ def landed(root, wt, branch, fetch=True):
 
 
 def _patch_id(root, args):
-    """`git patch-id --stable` of `git <args>`'s diff, or None."""
-    diff = git(args, cwd=root)
+    """`git patch-id --stable` of `git <args>`'s diff, or None. `args` is a porcelain `diff` or
+    `show`, given `--no-color` here: under a person's `color.ui`/`color.diff = always` git colours
+    it even into this pipe, and `git patch-id` finds no patch in coloured text (TD-310)."""
+    diff = git([args[0], "--no-color", *args[1:]], cwd=root)
     if not diff:
         return None
     p = subprocess.run(["git", "patch-id", "--stable"], input=diff, cwd=root,
@@ -1415,8 +1417,8 @@ def _main_patch_ids(root, base, ref, names):
     ids = set()
     for i in range(0, len(cands), 200):  # bounded argv
         # an explicit format: under a user's format.pretty the message is not indented, and a
-        # diff pasted into one would be patch-id'd as the commit's own
-        log = git(["log", "--no-walk=unsorted", "--no-diff-merges", "--format=commit %H", "-p",
+        # diff pasted into one would be patch-id'd as the commit's own; --no-color, see _patch_id
+        log = git(["log", "--no-color", "--no-walk=unsorted", "--no-diff-merges", "--format=commit %H", "-p",
                    *cands[i:i + 200], "--", *names], cwd=root)
         if log is None:
             return None
