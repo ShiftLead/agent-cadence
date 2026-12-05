@@ -82,6 +82,45 @@ print(S.take("y").n)' 2>&1); rc2=$?
   && ok "8 slot 1 kept only with room" || bad "8 rc=$rc $out / rc2=$rc2 $out2"
 kill $H2 2>/dev/null; wait $H2 2>/dev/null
 
+# 8b. the wait file says why it waits (TD-308): slot-1 free but refused for memory -> `short`; every slot
+# held -> no `short`; status shows it; the files are gone after
+echo 2 > "$CADENCE_SUITE_DIR/limit"; rm -f "$TMP/h4"
+hold 30 "$TMP/h4"; H4=$!; waitfor "$TMP/h4"
+out=$(timeout 10 env PYTHONPATH="$SCRIPTS" python3 -c '
+import contextlib, fcntl, io, json, os, suite_slot as S
+S.room = lambda others: "short of memory, 2.1 GB free of 4 needed"
+d = S.slot_dir(); wf = d / f"wait-{os.getpid()}"; seen = []; keep = []
+def sleep(_):
+    seen.append(json.loads(wf.read_text()))
+    if len(seen) == 1:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            S.main(["status", "--json"])
+        seen.append(json.loads(buf.getvalue())["waiters"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            S.main(["status"])
+        seen.append(buf.getvalue())
+        fd = os.open(d / "slot-1", os.O_RDWR); fcntl.flock(fd, fcntl.LOCK_EX); keep.append(fd)   # now every slot is held
+        return
+    raise KeyboardInterrupt
+try:
+    S.take("main", repo="x", sleep=sleep)
+except KeyboardInterrupt:
+    pass
+first, ws, text, second = seen
+print("first", first.get("short"))
+print("status", [w.get("short") for w in ws])
+print("text", "short of memory" in text and "waiting: x main" in text)
+print("second", "short" in second, second["since"] == first["since"])
+print("left", [p.name for p in (wf, d / f".wait-{os.getpid()}.tmp") if p.exists()])
+' 2>&1); rc=$?
+kill $H4 2>/dev/null; wait $H4 2>/dev/null
+[ $rc -eq 0 ] && grep -qx "first short of memory, 2.1 GB free of 4 needed" <<< "$out" \
+  && grep -qx "status \['short of memory, 2.1 GB free of 4 needed'\]" <<< "$out" && grep -qx "text True" <<< "$out" \
+  && grep -qx "second False True" <<< "$out" && grep -qx "left \[\]" <<< "$out" \
+  && ok "8b the wait file carries short while memory refuses, not while every slot is held" || bad "8b rc=$rc $out"
+
 # --- precheck.py around a slot: a bare origin, PR 7, gh a shim (as test_precheck.sh)
 export XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t PRECHECK_HEAD_WAIT=0
