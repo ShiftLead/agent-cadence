@@ -26,7 +26,11 @@ that finds it, while that slot's file still names that live process, is nested.
 
 With no slot free a run looks again every 5 s, says so at once and each minute (*waiting for a suite
 slot, 2 of 2 held (shiftlead PR 5021, 4m; another-repo main, 1m), 3m so far*), and keeps a `wait-<pid>`
-file naming itself, read only while its pid lives. A directory that cannot be made or locked is one
+file naming itself, read only while its pid lives: `{pid, start, sid, repo, what, since}`, `since` the
+start of the wait, and while a slot was free but memory refused it, `"short"`: what is short, in words
+(*short of memory, 2.1 GB free of 4 needed*); with every slot held it has no `short` (TD-308, read by
+another repo: shiftlead's Hosts card and `ao doctor`). It is rewritten whole (a `.wait-<pid>.tmp`
+renamed over it) only when that changes. A directory that cannot be made or locked is one
 warning line, and the run goes on uncounted. Stdlib only.
 
     suite_slot.py status        the limit, where it came from, the holders and the waiters (--json)
@@ -274,6 +278,8 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
     sid = sid if sid is not None else (os.environ.get("CADENCE_SUITE_SID") or os.environ.get("SHIFTLEAD_SESSION") or "")
     me = {"pid": os.getpid(), "start": proc_start(os.getpid()), "sid": sid, "repo": repo, "what": what}
     wait_file = d / f"wait-{os.getpid()}"
+    tmp = d / f".wait-{os.getpid()}.tmp"   # not matched by waiters()' wait-* glob
+    wrote: tuple[str | None] | None = None   # the `short` last written, once one is
     t0 = time.time()
     said = -SAY_EVERY
     try:
@@ -294,10 +300,16 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
                         os.close(fd)
                         break
                 return Slot(fd, i, d / f"slot-{i}", time.time() - t0)
+            if wrote is None or wrote[0] != short:
+                rec = {**me, "since": t0, **({"short": short} if short else {})}
+                try:
+                    tmp.write_text(json.dumps(rec), encoding="utf-8")
+                    os.replace(tmp, wait_file)   # whole, never half a record or the waiter twice
+                except OSError:
+                    pass   # unseen by others, never a reason to stop waiting
+                wrote = (short,)
             if time.time() - said >= SAY_EVERY:
                 said = time.time()
-                if not wait_file.exists():
-                    wait_file.write_text(json.dumps({**me, "since": t0}), encoding="utf-8")
                 hs = holders(d)
                 so_far = f", {int((time.time() - t0) // 60)}m so far" if time.time() - t0 >= 60 else ""
                 if short:
@@ -308,6 +320,7 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
             sleep(POLL)
     finally:
         wait_file.unlink(missing_ok=True)
+        tmp.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -325,7 +338,8 @@ def main(argv: list[str] | None = None) -> int:
     for h in hs:
         print(f"  {h['slot']}: {_who(h)} (pid {h['pid']})")
     for w in ws:
-        print(f"  waiting: {_who(w)} (pid {w['pid']})")
+        short = f", {w['short']}" if w.get("short") else ""
+        print(f"  waiting: {_who(w)} (pid {w['pid']}){short}")
     return 0
 
 
