@@ -302,8 +302,11 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
                 return Slot(fd, i, d / f"slot-{i}", time.time() - t0)
             if wrote is None or wrote[0] != short:
                 rec = {**me, "since": t0, **({"short": short} if short else {})}
-                tmp.write_text(json.dumps(rec), encoding="utf-8")
-                os.replace(tmp, wait_file)   # whole, never half a record or the waiter twice
+                try:
+                    tmp.write_text(json.dumps(rec), encoding="utf-8")
+                    os.replace(tmp, wait_file)   # whole, never half a record or the waiter twice
+                except OSError:
+                    pass   # unseen by others, never a reason to stop waiting
                 wrote = (short,)
             if time.time() - said >= SAY_EVERY:
                 said = time.time()
