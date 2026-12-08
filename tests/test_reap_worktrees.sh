@@ -727,6 +727,33 @@ git -C "$R" rm -q scripts/check_cadence.py; git -C "$R" commit -qm "drop the pre
 out=$(report r25)
 grep -q "landed=no .*keep" <<< "$(verdict_for "$out" since2)" && ok "no check_cadence.py to ask: landed=no, kept (the safe direction)" || bad "no predicate: $(verdict_for "$out" since2)"
 
+# --- 25c. TD-310: a person's git set to always colour — `color.ui = always`, and `color.diff`,
+# which outranks it — colours a diff even into a pipe, and `git patch-id` finds no patch in
+# coloured text: before the fix every since branch read landed=no on such a machine.
+mkrepo_ignoring r25c; R="$TMP/r25c"
+cp "$DC/files/scripts/check_cadence.py" "$R/scripts/"
+( cd "$R" && git add scripts/check_cadence.py && git commit -qm "the predicate" && git push -q origin main )
+git -C "$R" config color.ui always; git -C "$R" config color.diff always
+mkwt r25c csince 'echo mine > s.txt; git add s.txt; git commit -qm s'; squash r25c csince
+main_edit r25c 'echo later >> s.txt' "main edits s again"
+mkwt r25c ctwo 'echo a > a2.txt; echo b > b2.txt; git add a2.txt b2.txt; git commit -qm two'; squash r25c ctwo
+main_edit r25c 'echo later >> a2.txt' "main edits a2 again"
+[ -n "$(cd "$R" && git diff HEAD~1 HEAD | grep -F $'\e[')" ] && ok "the fixture's git colours a diff into a pipe" || bad "color.ui=always fixture does not colour"
+out=$(report r25c)
+grep -q "landed=since .*REAPABLE" <<< "$(verdict_for "$out" csince)" && ok "color.ui=always: landed, then edited on main still reads landed=since, REAPABLE" || bad "colour since: $(verdict_for "$out" csince) / $out"
+chk=$(cd "$R" && python3 - "$DC/files/scripts" <<'PY' 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+fast = {b: C.landed_since_edited(".", b) for b in ("csince", "ctwo")}
+C._main_patch_ids = lambda *a: None  # the per-commit `git show` fallback answers
+slow = {b: C.landed_since_edited(".", b) for b in fast}
+assert fast == slow == {"csince": "yes", "ctwo": "yes"}, (fast, slow)
+print("ok")
+PY
+)
+[ "$chk" = ok ] && ok "color.ui=always: landed_since_edited = yes from one pipeline and from the per-commit fallback" || bad "TD-310 predicate: $chk"
+
 # --- 26. TD-142: a checked-out submodule — reaped (with --force) only when it holds nothing
 # `git worktree remove` refuses a tree with a checked-out submodule, so before TD-142 such a
 # tree read REAPABLE and failed on every reap. And --force drops the submodule's git dir, so
