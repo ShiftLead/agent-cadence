@@ -44,7 +44,7 @@ name = {  # endpoint → fixture file
     r"projects/[^/]+/merge_requests$": "mr_create.json" if method == "POST" else "mrlist.json",
     r"projects/[^/]+/merge_requests/(\d+)$": r"mr_\1.json",
     r"projects/[^/]+/merge_requests/(\d+)/diffs$": r"diffs_\1.json",
-    r"projects/[^/]+/merge_requests/(\d+)/notes$": r"notes_\1.json",
+    r"projects/[^/]+/merge_requests/(\d+)/notes$": r"note_post_\1.json" if method == "POST" else r"notes_\1.json",
     r"projects/[^/]+/merge_requests/(\d+)/commits$": r"mrcommits_\1.json",
     r"projects/[^/]+/members/all$": "members.json",
     r"projects/[^/]+/repository/commits/([\w%.-]+)$": r"commit_\1.json",
@@ -52,6 +52,7 @@ name = {  # endpoint → fixture file
     r"projects/[^/]+/pipelines$": "pipelines.json",
     r"projects/[^/]+/pipelines/(\d+)$": r"pipeline_\1.json",
     r"projects/[^/]+/pipelines/(\d+)/jobs$": r"jobs_\1.json",
+    r"projects/[^/]+/repository/commits/(\w+)/discussions$": r"discussion_\1.json",
     r"projects/[^/]+/repository/commits/(\w+)/statuses$": r"statuses_\1.json",
     r"projects/[^/]+/statuses/(\w+)$": "status_post.json",
     r"projects/[^/]+/repository/files/([^/]+)/raw$": r"file_\1",
@@ -59,6 +60,8 @@ name = {  # endpoint → fixture file
 }
 if method == "POST" and "/statuses/" in path:
     open(f"{F}/post.args", "w").write(__import__("json").dumps(a))
+if method == "POST" and path.endswith(("/notes", "/discussions")):
+    open(f"{F}/comment.args", "w").write(__import__("json").dumps(a))
 for pat, f in name.items():
     m = re.fullmatch(pat, path)
     if m:
@@ -192,6 +195,28 @@ echo '{"id": 1, "status": "failed", "name": "cadence/precheck"}' > "$FAKE/status
 (cd "$R" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import forge; forge.backend(".").set_status(sys.argv[2], False, "cadence/precheck", "x" * 300)' "$S" "$HEAD_SHA") 2>&1
 python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); assert "-X" in a and a[a.index("-X")+1]=="POST" and f"projects/grp%2Fsub%2Fthing/statuses/{sys.argv[2]}" in a and "state=failed" in a and "name=cadence/precheck" in a and ("description=" + "x"*254 + "\u2026") in a, a' "$FAKE/post.args" "$HEAD_SHA" \
     && ok "4i set_status: POST statuses/<sha>, state=failed (GitLab's word), name, the description cut to 255 with … (TD-227)" || bad "4i: $(cat "$FAKE/post.args" 2>&1)"
+
+# 4i2. TD-303: the link on a status, and a comment on an MR and on a commit, each answering its URL
+echo '{"id": 41, "body": "b"}' > "$FAKE/note_post_6.json"; echo '{"id": "d1", "notes": [{"id": 42}]}' > "$FAKE/discussion_$HEAD_SHA.json"
+out=$(cd "$R" && python3 - "$S" "$HEAD_SHA" "$FAKE" <<'PY' 2>&1
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import forge
+g, sha, base = forge.backend("."), sys.argv[2], "https://gitlab.example.com/grp/sub/thing/-/"
+args = lambda f: json.load(open(f"{sys.argv[3]}/{f}"))
+assert g.post_pr_comment(6, "@file\nb") == base + "merge_requests/6#note_41"
+a = args("comment.args"); assert "projects/grp%2Fsub%2Fthing/merge_requests/6/notes" in a and "body=@file\nb" in a and "-f" in a, a
+assert g.post_commit_comment(sha, "b") == f"{base}commit/{sha}#note_42"
+g.set_status(sha, False, "cadence/precheck", "d", "https://x/1"); assert "target_url=https://x/1" in args("post.args")
+g.set_status(sha, False, "cadence/precheck", "d"); assert not [x for x in args("post.args") if x.startswith("target_url")]
+open(f"{sys.argv[3]}/note_post_6.json", "w").write("{}")
+try:
+    g.post_pr_comment(6, "b"); raise SystemExit("no error on an answer with no id")
+except forge.ForgeUnreadable:
+    print("OK")
+PY
+)
+[ "$out" = OK ] && ok "4i2 a status's target_url, and an MR and a commit comment each giving its URL (TD-303)" || bad "4i2: $out"
 
 # 4j. TD-118's Done when: precheck.py --pr on a GitLab MR records cadence/precheck, and the ci
 # row passes on it. A `git` shim answers only the head fetch (origin is a GitLab URL nobody
