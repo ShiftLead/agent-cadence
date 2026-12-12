@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -180,7 +180,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-12T07:23:15Z",
  "spent_before": {
   "ao-agent-cadence-build-td-304": {
    "claude-opus-5-5": {
