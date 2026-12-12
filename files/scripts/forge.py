@@ -591,12 +591,28 @@ class GitHub(_CLI):
         status, so this only re-reads them (TD-118's GitLab needs the call)."""
         return [st for st in self.statuses(sha) if st.get("name") == name]
 
-    def set_status(self, sha: str, ok: bool, context: str, description: str) -> None:
+    def set_status(self, sha: str, ok: bool, context: str, description: str, target_url: str | None = None) -> None:
         """Record a commit status on sha (TD-117): no Actions minutes, and it stays on the
-        commit after the session ends. GitHub caps the description at 140 characters."""
+        commit after the session ends. GitHub caps the description at 140 characters; `target_url`
+        is where the status links to (TD-303)."""
         self._run(["api", "-X", "POST", f"repos/{{owner}}/{{repo}}/statuses/{sha}",
                    "-f", f"state={'success' if ok else 'failure'}", "-f", f"context={context}",
-                   "-f", f"description={fit(description, self.STATUS_LIMIT)}"], env=_QUIET)
+                   "-f", f"description={fit(description, self.STATUS_LIMIT)}",
+                   *(["-f", f"target_url={target_url}"] if target_url else [])], env=_QUIET)
+
+    def _comment(self, endpoint: str, body: str) -> str:
+        url = self._object(self._run(["api", "-X", "POST", endpoint, "-f", f"body={body}"], env=_QUIET)).get("html_url")
+        if not url:
+            raise ForgeUnreadable("gh gave no html_url for the new comment")
+        return str(url)
+
+    def post_pr_comment(self, n, body: str) -> str:
+        """Post ``body`` as a comment on PR ``n``; its URL (TD-303)."""
+        return self._comment(f"repos/{{owner}}/{{repo}}/issues/{int(n)}/comments", body)
+
+    def post_commit_comment(self, sha: str, body: str) -> str:
+        """Post ``body`` as a comment on the commit ``sha``; its URL (TD-303)."""
+        return self._comment(f"repos/{{owner}}/{{repo}}/commits/{sha}/comments", body)
 
     @staticmethod
     def head_ref(n) -> str:
@@ -1182,13 +1198,34 @@ class GitLab(_CLI):
         pipeline rather than opening an external one (TD-118)."""
         return self.statuses(sha, name)
 
-    def set_status(self, sha: str, ok: bool, context: str, description: str) -> None:
+    def set_status(self, sha: str, ok: bool, context: str, description: str, target_url: str | None = None) -> None:
         """Record a commit status on sha (TD-118): `failed` is GitLab's word for failure (any
         other state is a 400), and the description is capped at 255 characters (a longer
-        one is refused, read 2026-10-15)."""
+        one is refused, read 2026-10-15). `target_url` is where the status links to (TD-303)."""
         self._run(self._api(f"{self.project}/statuses/{sha}", "-X", "POST",
                             "-f", f"state={'success' if ok else 'failed'}", "-f", f"name={context}",
-                            "-f", f"description={fit(description, self.STATUS_LIMIT)}"), env=_QUIET_GLAB)
+                            "-f", f"description={fit(description, self.STATUS_LIMIT)}",
+                            *(["-f", f"target_url={target_url}"] if target_url else [])), env=_QUIET_GLAB)
+
+    def post_pr_comment(self, n, body: str) -> str:
+        """Post ``body`` as a note on MR ``n``; its URL (TD-303). Not yet run against a real project: GitLab's
+        documented create, whose answer carries the note's id and no URL, so the URL is made from it."""
+        note = self._object(self._run(self._api(f"{self.project}/merge_requests/{int(n)}/notes", "-X", "POST",
+                                                "-f", f"body={body}"), env=_QUIET_GLAB)).get("id")
+        if not note:
+            raise ForgeUnreadable("glab gave no id for the new note")
+        return f"https://{self.host}/{self.path}/-/merge_requests/{int(n)}#note_{note}"
+
+    def post_commit_comment(self, sha: str, body: str) -> str:
+        """Post ``body`` on the commit ``sha``; its URL (TD-303). As a discussion, because a plain commit
+        comment's answer carries no id. Not yet run against a real project, as post_pr_comment()."""
+        d = self._object(self._run(self._api(f"{self.project}/repository/commits/{sha}/discussions", "-X", "POST",
+                                             "-f", f"body={body}"), env=_QUIET_GLAB))
+        notes = d.get("notes")
+        note = notes[0].get("id") if isinstance(notes, list) and notes and isinstance(notes[0], dict) else None
+        if not note:
+            raise ForgeUnreadable("glab gave no id for the new commit note")
+        return f"https://{self.host}/{self.path}/-/commit/{sha}#note_{note}"
 
     @staticmethod
     def ci_runs_registered(sha: str) -> list[dict]:

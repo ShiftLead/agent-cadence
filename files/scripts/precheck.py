@@ -66,6 +66,10 @@ The status is a commit status, not a CI run: it uses no Actions minutes, and it 
 commit after the session ends. Its description names the command's exit code, the time it
 took and the host it ran on.
 
+A red status names the failing tests (TD-227). When they do not all fit whole in the forge's
+description it ends `+N more`, and every name is in a comment on the PR (on the commit, under
+--commit) that the status's target_url links to (TD-303, cadence.md §4.12).
+
 Exit: 0 the command passed and the status is recorded (or --no-record); 1 it failed (a failure
 status is recorded); 2 nothing ran — no `precheck` set, the PR is not open, its head cannot
 be fetched, its head is a fork's without --fork-ok (TD-207), its head is not the pushed commit (TD-186), a --commit that is not on origin's default branch, or a usage error; 3 it passed but the status could not be recorded (the ci row
@@ -335,8 +339,9 @@ SUITES_FAILED_RE = re.compile(r"FAILED: (.+)$")                        # run_tes
 def failed_names(line: str) -> list[str]:
     """The failing tests one output line names (TD-227): pytest's short-summary ``FAILED <nodeid>`` (and
     ``ERROR <nodeid>``), or ``run_tests.sh``'s ``FAILED: <suite> …`` — its skip line read as one name.
-    Any other line names none, so a command of another kind records nothing extra."""
-    line = ANSI_RE.sub("", line).strip()
+    Any other line names none, so a command of another kind records nothing extra. A name is one line of
+    printable text (TD-303): a control character or a line break a reader would split on reads as `\ufffd`."""
+    line = "".join(c if c.isprintable() else "\ufffd" for c in ANSI_RE.sub("", line).strip())
     m = SUITES_FAILED_RE.fullmatch(line)
     if m:
         rest = m.group(1).strip()
@@ -344,6 +349,67 @@ def failed_names(line: str) -> list[str]:
     m = PYTEST_FAILED_RE.fullmatch(line)
     # a node id is a path: `tests/x.py` or `…::test_a[p]`, never a bare word (`ERROR retrying`)
     return [m.group(1)] if m and ("::" in m.group(1) or m.group(1).endswith(".py")) else []
+
+
+def red_desc(head: str, names: list[str], cmd: str, limit: int) -> tuple[str, bool]:
+    """(a red status's description, whether it names every failing test whole) within the forge's ``limit``
+    (TD-303): ``<head><names>; <cmd>``, where the forge's cut falls on the command, when every name survives
+    that cut; else ``<head><the names that fit>, +N more``, each name a whole id, and a comment holds them all."""
+    named = ", ".join(names)
+    full = f"{head}{named}; {cmd}" if names else head + cmd
+    if not names or len(full) <= limit or len(f"{head}{named};") < limit:   # fit() keeps limit - 1 and its `…`
+        return full, True
+    room = limit - len(f"+{len(names)} more")
+    shown = ""
+    left = len(names)
+    for n in names:
+        if len(f"{head}{shown}{n}, ") <= room:
+            shown += f"{n}, "
+            left -= 1
+    return f"{F.fit(head, room)}{shown}+{left} more", False
+
+
+PART_BYTES = 50000   # a comment's names: under GitHub's 65536 characters and one argv's 128 KiB
+
+
+def comment_parts(sha: str, rc: int, names: list[str], cmd: str) -> list[str]:
+    """The comment(s) holding every failing name of a red run (TD-303), each a whole one but for its link to
+    the next. Parity (cadence.md §4.12): a reader finds the first line and reads the first fenced block. The
+    names are the tested code's words, so each line starts `- ` inside a fence longer than any backtick run
+    in it: no name mentions an account, and none is read as a `cadence-review:` line."""
+    groups: list[list[str]] = [[]]
+    size = 0
+    for n in names:
+        k = len(n.encode("utf-8", "replace")) + 3
+        if groups[-1] and size + k > PART_BYTES:
+            groups.append([])
+            size = 0
+        groups[-1].append(n)
+        size += k
+
+    def fence(text: str, kind: str = "") -> str:
+        ticks = "`" * max(3, 1 + max(map(len, re.findall("`+", text)), default=0))
+        return f"{ticks}{kind}\n{text}\n{ticks}"
+    out = []
+    for i, g in enumerate(groups, 1):
+        part = f", part {i} of {len(groups)}" if len(groups) > 1 else ""
+        body = (f"<!-- {CONTEXT} {sha} -->\n`{CONTEXT}` failed on {sha} (exit {rc}): {len(names)} failing "
+                f"test(s){part}.\n\n" + fence("\n".join(f"- {n}" for n in g), "text"))
+        if i == 1:
+            body += "\n\nThe command:\n\n" + fence(cmd, "sh")
+        out.append(body)
+    return out
+
+
+def post_names(fg, n: int | None, sha: str, parts: list[str]) -> str:
+    """Post the parts on PR ``n`` (on the commit when None), last first so each links to the next; the
+    first one's URL, which the status links to."""
+    url = ""
+    for body in reversed(parts):
+        if url:
+            body += f"\n\nContinued: {url}"
+        url = fg.post_commit_comment(sha, body) if n is None else fg.post_pr_comment(n, body)
+    return url
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -593,14 +659,23 @@ def main(argv: list[str] | None = None) -> int:
     print(f"precheck: {verdict} in {took:.0f}s, on {sha}")
     if a.no_record:
         return 0 if ok else 1
-    named = "" if ok or not failures else ", ".join(dict.fromkeys(failures)) + "; "
+    names = [] if ok else list(dict.fromkeys(failures))
     host = C.host_name(root)   # $CADENCE_HOST, else host-alias, else no host: never the machine's own name (TD-240)
     tag = f" {cmd_tag(cmd)}" if ok else ""   # TD-245: a pass names its command past any cut; a failure keeps its room
-    desc = f"{'passed' if ok else f'exit {rc}'} in {took:.0f}s{f' on {host}' if host else ''}{tag}: {named}{cmd}"
+    head = f"{'passed' if ok else f'exit {rc}'} in {took:.0f}s{f' on {host}' if host else ''}{tag}: "
     if fork:
-        desc = f"--fork-ok, a fork's head: {desc}"
+        head = f"--fork-ok, a fork's head: {head}"
+    desc, whole = red_desc(head, names, cmd, fg.STATUS_LIMIT)
+    url = None
+    if not whole:   # TD-303: the names the description has no room for, whole and linked from the status
+        try:
+            url = post_names(fg, a.pr, sha, comment_parts(sha, rc, names, cmd))
+            print(f"precheck: all {len(names)} failing tests are listed at {url}")
+        except F.ForgeUnreadable as e:
+            print(f"precheck: the {len(names)} failing tests do not fit in the status, and their comment could "
+                  f"not be posted ({e}) — the status is recorded without it", file=sys.stderr)
     try:
-        fg.set_status(sha, ok, CONTEXT, desc)
+        fg.set_status(sha, ok, CONTEXT, desc, url)
     except F.ForgeUnreadable as e:
         print(f"precheck: {verdict}, but the {CONTEXT} status could not be recorded on {sha[:7]}: {e}",
               file=sys.stderr)
