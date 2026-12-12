@@ -94,6 +94,17 @@ rm -rf "$HOME/.claude"
 [ "$(PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(A.resume_hint("abc"))')" = "claude --resume abc" ] \
     && ok "resume_hint: claude's" || bad "resume_hint"
 
+# started: wait until each fake tool (sections 9 to 11) has written its file, at most 60 s each — never a
+# fixed sleep, which a busy machine outlasts (TD-304, TD-311). The fakes' own 300 s bound outlives the
+# waits and the cases after them. FAKE_DELAY=<s> starts each Gemini and Codex fake that much later.
+started() {  # file...
+    local f _
+    for f in "$@"; do
+        for _ in {1..600}; do [ -s "$f" ] && continue 2; sleep 0.1; done
+        bad "fixture: no process wrote $(basename "$f") within 60 s"
+    done
+}
+
 # --- 9) the Gemini CLI backend (TD-109): a fixture ~/.gemini in the shapes read off 0.64.0
 G="$HOME/.gemini"; NOW=$(date -u +%Y-%m-%dT%H:%M:%S.000Z); SID=11111111-2222-4333-8444-555555555555
 mkdir -p "$G/tmp/repo/chats" "$G/tmp/wt1/chats" "$G/tmp/other/chats" "$HOME/.claude/sessions" "$HOME/.claude/projects"
@@ -133,10 +144,12 @@ cat > "$NB/gemini" <<'PY'
 import os, subprocess, sys, time
 if len(sys.argv) < 2:
     subprocess.Popen([os.path.join(os.path.dirname(__file__), "node"), "-u", __file__, "child"])
-time.sleep(30)
+    with open(os.environ["PIDFILE"], "w") as f:  # Popen returned, so the child has exec'd: both are up
+        f.write(str(os.getpid()))
+time.sleep(300)
 PY
-(cd "$R" && exec timeout 20 "$NB/node" "$NB/gemini") & GP=$!
-sleep 1
+(cd "$R" && sleep "${FAKE_DELAY:-0}" && PIDFILE="$TMP/gemini.pid" exec timeout 300 "$NB/node" "$NB/gemini") & GP=$!
+started "$TMP/gemini.pid"
 out=$(cd "$R" && CADENCE_AGENTS="claude,gemini" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; s = A.live(); print([(x["tool"], x["cwd"]) for x in s.items if x["tool"] == "gemini" and x["cwd"].startswith(sys.argv[1])], "|", s.blind)' "$TMP")
 [ "$out" = "[('gemini', '$R')] | []" ] && ok "9f live(): the node/gemini pair is one session, its cwd read" || bad "9f: $out"
 out=$(cd "$R" && echo '{"session_id":"me","cwd":"'"$R"'"}' | CADENCE_AGENTS="claude,gemini" python3 "$S/check_anchor.py" --hook 2>&1)
@@ -147,8 +160,8 @@ kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 ( cd "$W" && git worktree add -q -b wt2 .claude/worktrees/wt2 origin/main
   ( cd .claude/worktrees/wt2 && echo x >> b.txt && git commit -qam x )
   git merge -q --squash wt2 >/dev/null && git commit -qm "wt2 (#2)" && git push -q origin main && git fetch -q origin )
-(cd "$W/.claude/worktrees/wt2" && exec timeout 20 "$NB/node" "$NB/gemini") & GP=$!
-sleep 1
+(cd "$W/.claude/worktrees/wt2" && sleep "${FAKE_DELAY:-0}" && PIDFILE="$TMP/gemini2.pid" exec timeout 300 "$NB/node" "$NB/gemini") & GP=$!
+started "$TMP/gemini2.pid"
 out=$(cd "$W" && CADENCE_AGENTS="claude,gemini" scripts/reap_worktrees.sh --reap 2>&1)
 [ -d "$W/.claude/worktrees/wt2" ] && grep -q "wt2.*idle=no" <<< "$out" \
     && ok "9g' the reaper holds off a worktree a Gemini session is in" || bad "9g': $out"
@@ -208,11 +221,13 @@ f = open(sys.argv[1])
 g = [open(a) for a in sys.argv[2:] if a.endswith(".jsonl")]  # a later rollout too (a sub-agent's)
 if "child" not in sys.argv:
     subprocess.Popen([os.path.join(os.path.dirname(__file__), "codex"), __file__, sys.argv[1], "child"])
-time.sleep(30)
+    with open(os.environ["PIDFILE"], "w") as p:  # Popen returned, so the child has exec'd: both are up
+        p.write(str(os.getpid()))
+time.sleep(300)
 PY
 LATER="$CS/rollout-9999-99-99T99-99-99-99999999-0000-0000-0000-000000000000.jsonl"; touch "$LATER"
-(cd "$R" && exec timeout 20 "$NB/codex" "$NB/codex-main.py" "$CS/rollout-$STAMP-$CID.jsonl" "$LATER") & GP=$!
-sleep 1
+(cd "$R" && sleep "${FAKE_DELAY:-0}" && PIDFILE="$TMP/codex.pid" exec timeout 300 "$NB/codex" "$NB/codex-main.py" "$CS/rollout-$STAMP-$CID.jsonl" "$LATER") & GP=$!
+started "$TMP/codex.pid"
 out=$(cd "$R" && CADENCE_AGENTS="claude,codex" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; s = A.live(); print([(x["tool"], x["id"], x["cwd"]) for x in s.items if x["tool"] == "codex" and x["cwd"].startswith(sys.argv[1])], "|", s.blind)' "$TMP")
 [ "$out" = "[('codex', '$CID', '$R')] | []" ] && ok "10f live(): one Codex session, its id the oldest rollout it holds open" || bad "10f: $out"
 out=$(cd "$R" && echo '{"session_id":"me","cwd":"'"$R"'"}' | CADENCE_AGENTS="claude,codex" python3 "$S/check_anchor.py" --hook 2>&1)
@@ -231,16 +246,16 @@ f = open(sys.argv[1])
 if sys.argv[2] == "outer":
     os.makedirs(sys.argv[4], exist_ok=True)
     subprocess.Popen([os.path.join(os.path.dirname(__file__), "codex"), __file__, sys.argv[3], "inner"], cwd=sys.argv[4])
-    time.sleep(30)
+    time.sleep(300)
 else:
     r = subprocess.run(["python3", os.environ["HOOK"], "--hook"], capture_output=True, text=True,
                        input=json.dumps({"session_id": "me", "cwd": os.getcwd()}))
     open(os.environ["HOOK_OUT"], "w").write(r.stdout + r.stderr)
-    time.sleep(5)  # still live while the test reads live()
+    time.sleep(300)  # still live while the test reads live()
 PY
-(cd "$R" && HOOK="$S/check_anchor.py" HOOK_OUT="$TMP/nest.out" CADENCE_AGENTS="claude,codex" exec timeout 20 "$NB/codex" "$NB/codex-nest.py" \
+(cd "$R" && sleep "${FAKE_DELAY:-0}" && HOOK="$S/check_anchor.py" HOOK_OUT="$TMP/nest.out" CADENCE_AGENTS="claude,codex" exec timeout 300 "$NB/codex" "$NB/codex-nest.py" \
     "$CS/rollout-$STAMP-$CID.jsonl" outer "$CS/rollout-$STAMP-66666666-0000-0000-0000-000000000000.jsonl" "$R/sub") & GP=$!
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$TMP/nest.out" ] && break; sleep 0.5; done
+started "$TMP/nest.out"
 out=$(cat "$TMP/nest.out" 2>/dev/null)
 grep -q "ANCHOR CONFLICT" <<< "$out" && grep -q "codex session ${CID:0:8}" <<< "$out" && ! grep -q "codex session 66666666" <<< "$out" \
     && ok "10g' a Codex session's hook: its own codex is self, the codex it was started from is another session" || bad "10g': $out"
@@ -251,8 +266,8 @@ kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 ( cd "$W" && git worktree add -q -b wt3 .claude/worktrees/wt3 origin/main
   ( cd .claude/worktrees/wt3 && echo y >> b.txt && git commit -qam y )
   git merge -q --squash wt3 >/dev/null && git commit -qm "wt3 (#3)" && git push -q origin main && git fetch -q origin )
-(cd "$W/.claude/worktrees/wt3" && exec timeout 20 "$NB/codex" "$NB/codex-main.py" "$CS/rollout-$STAMP-$CID.jsonl") & GP=$!
-sleep 1
+(cd "$W/.claude/worktrees/wt3" && sleep "${FAKE_DELAY:-0}" && PIDFILE="$TMP/codex2.pid" exec timeout 300 "$NB/codex" "$NB/codex-main.py" "$CS/rollout-$STAMP-$CID.jsonl") & GP=$!
+started "$TMP/codex2.pid"
 out=$(cd "$W" && CADENCE_AGENTS="claude,codex" scripts/reap_worktrees.sh --reap 2>&1)
 [ -d "$W/.claude/worktrees/wt3" ] && grep -q "wt3.*idle=no" <<< "$out" \
     && ok "10i the reaper holds off a worktree a Codex session is in" || bad "10i: $out"
@@ -331,15 +346,6 @@ with open(pidfile, "w") as f:  # last: started() reads it as "the process, and i
     f.write(str(os.getpid()))
 time.sleep(300)
 PY
-# started: wait until each fake has written its pid file, at most 60 s each — never a fixed sleep, which
-# a busy machine outlasts (TD-304). The fakes' own 300 s bound outlives the waits and the cases after them.
-started() {  # pidfile...
-    local f _
-    for f in "$@"; do
-        for _ in {1..600}; do [ -s "$f" ] && continue 2; sleep 0.1; done
-        bad "fixture: no process wrote $(basename "$f") within 60 s"
-    done
-}
 mkdir -p "$TMP/elsewhere/sub" "$TMP/tooldir" "$R/.claude/worktrees/gw3" "$R/.claude/worktrees/gw5"
 cp "$NB/grok-main.py" "$TMP/elsewhere/agent"; cp "$NB/grok-main.py" "$TMP/tooldir/leader"
 (cd "$R" && PIDFILE="$TMP/gp1" exec timeout 300 "$NB/grok" "$NB/grok-main.py") & GP=$!
