@@ -28,7 +28,12 @@ case "$1 $2" in
        */status\?*) s=${2#*/commits/}; s=${s%%/*}; [ -f "$F/status_$s" ] && cat "$F/status_$s"; exit 0 ;;
        *) echo "gh-shim: unhandled: $*" >&2; exit 64 ;;
      esac ;;
-  "api -X")  [ -f "$F/post_fails" ] && { echo "gh: HTTP 403: Resource not accessible by integration" >&2; exit 1; }
+  "api -X")  case "$4" in   # TD-303: a comment's body kept whole in comment_<k>, its endpoint in comment_<k>.ep
+               */comments) [ -f "$F/comment_fails" ] && { echo "gh: HTTP 403: Resource not accessible by integration" >&2; exit 1; }
+                 k=$(( $(ls "$F" | grep -c '^comment_[0-9]*$') + 1 )); printf '%s' "$4" > "$F/comment_$k.ep"
+                 printf '%s' "${6#body=}" > "$F/comment_$k"; echo "{\"id\": $k, \"html_url\": \"https://forge.test/c/$k\"}"; exit 0 ;;
+             esac
+             [ -f "$F/post_fails" ] && { echo "gh: HTTP 403: Resource not accessible by integration" >&2; exit 1; }
              printf '%s\n' "$*" >> "$F/posts"; echo '{}' ;;
   *) echo "gh-shim: unhandled: $*" >&2; exit 64 ;;
 esac
@@ -78,19 +83,74 @@ out=$(run --pr 7); rc=$?
 
 # 3b. TD-227: a red status names the failing tests ahead of the command — pytest's short summary
 # (FAILED/ERROR <nodeid>, ANSI colours stripped) and run_tests.sh's FAILED: line — every line still printed
-desc() { sed -n 's/.* -f description=//p' "$FAKE/posts" | tail -1; }
+desc() { sed -n 's/.* -f description=//p' "$FAKE/posts" | sed 's/ -f target_url=.*//' | tail -1; }
+turl() { sed -n 's/.* -f target_url=//p' "$FAKE/posts" | tail -1; }
+ncom() { ls "$FAKE" | grep -c '^comment_[0-9]*$'; }
 : > "$FAKE/posts"; cfg 'printf \"\\033[31mFAILED tests/a.py::test_one - assert 1\\033[0m\\nERROR tests/b.py::test_two\\nok\\n\"; exit 1'
 out=$(run --pr 7); rc=$?; d=$(desc)
 [ $rc -eq 1 ] && grep -q "FAILED tests/a.py::test_one - assert 1" <<< "$out" && grep -q "^ok$" <<< "$out" \
   && [[ "$d" == "exit 1 in "*"s: tests/a.py::test_one, tests/b.py::test_two; printf"* ]] && [ ${#d} -le 140 ] \
-  && ok "3b pytest's failures named ahead of the command, the output still printed, within 140" || bad "3b rc=$rc d='$d' $out"
+  && [ "$(ncom)" = 0 ] && [ -z "$(turl)" ] \
+  && ok "3b pytest's failures named ahead of the command, the output still printed, within 140, no comment or link" || bad "3b rc=$rc d='$d' $out"
 : > "$FAKE/posts"; cfg 'echo \"FAILED: test_a.sh test_b.sh\"; exit 1'
 run --pr 7 >/dev/null; d=$(desc)
 [[ "$d" == "exit 1 in "*": test_a.sh, test_b.sh; echo"* ]] && ok "3c run_tests.sh's FAILED: suites named" || bad "3c d='$d'"
-: > "$FAKE/posts"; cfg 'for i in $(seq 1 30); do echo \"FAILED tests/test_long_module_name.py::test_case_$i\"; done; exit 1'
-run --pr 7 >/dev/null; d=$(desc)
-[ ${#d} -eq 140 ] && [[ "$d" == *"…" ]] && [[ "$d" == *"test_case_1, "* ]] \
-  && ok "3d a long list is cut with … at the forge's 140" || bad "3d len=${#d} d='$d'"
+: > "$FAKE/posts"; cfg 'for i in $(seq 1 30); do echo \"FAILED tests/test_long_module_name.py::test_case_$i - boom\"; done; exit 1'
+# 3d. TD-303: names that do not all fit: whole ids only and `+N more`, every name in a comment the status links to
+listed() { awk '/^```/ { if (f) exit; f=1; next } f' "$1" | sed 's/^- //'; }   # a reader's rule: the first fenced block
+out=$(run --pr 7); rc=$?; d=$(desc)
+seq 1 30 | sed 's/^/tests\/test_long_module_name.py::test_case_/' > "$TMP/want30"
+shown=$(sed -E 's/^exit 1 in [0-9]+s: //; s/, \+[0-9]+ more$//; s/, /\n/g' <<< "$d"); left=$(sed -nE 's/.*, \+([0-9]+) more$/\1/p' <<< "$d")
+[ $rc -eq 1 ] && [ ${#d} -le 140 ] && [ -n "$left" ] && [ $(( $(wc -l <<< "$shown") + left )) = 30 ] && ! grep -vxFq -f "$TMP/want30" <<< "$shown" \
+  && ok "3d a long list: within 140, only whole names, ending +N more with N the names left out" || bad "3d rc=$rc len=${#d} d='$d'"
+[ "$(ncom)" = 1 ] && [ "$(cat "$FAKE/comment_1.ep")" = "repos/{owner}/{repo}/issues/7/comments" ] && [ "$(head -1 "$FAKE/comment_1")" = "<!-- cadence/precheck $HEAD_SHA -->" ] \
+  && listed "$FAKE/comment_1" | cmp -s - "$TMP/want30" && grep -q "(exit 1)" "$FAKE/comment_1" && grep -qF 'for i in $(seq 1 30)' "$FAKE/comment_1" \
+  && [ "$(turl)" = "https://forge.test/c/1" ] && grep -q "listed at https://forge.test/c/1" <<< "$out" \
+  && ok "3d2 one PR comment, marked with the sha, holds every name, the exit and the command; target_url is its URL" || bad "3d2 n=$(ncom) url=$(turl) $(cat "$FAKE"/comment_1* 2>&1)"
+# a comment the forge refuses: said, and the status still recorded, with no link
+rm -f "$FAKE"/comment_*; : > "$FAKE/posts"; touch "$FAKE/comment_fails"
+out=$(run --pr 7); rc=$?; rm -f "$FAKE/comment_fails"
+[ $rc -eq 1 ] && grep -q "their comment could not be posted" <<< "$out" && [[ "$(desc)" == *" more" ]] && [ -z "$(turl)" ] && grep -q "state=failure" "$FAKE/posts" \
+  && ok "3d3 a refused comment: said, the status recorded without a link" || bad "3d3 rc=$rc $out / $(cat "$FAKE/posts")"
+: > "$FAKE/posts"; run --pr 7 --no-record >/dev/null; [ "$(ncom)" = 0 ] && [ ! -s "$FAKE/posts" ] && ok "3d4 --no-record posts no comment" || bad "3d4 $(ncom)"
+# the boundaries, a hostile name and a list past one comment, on the functions themselves
+out=$(python3 - "$DC/files/scripts" <<'PY' 2>&1
+import re, sys
+sys.path.insert(0, sys.argv[1])
+import forge as F, precheck as P
+h, limit = "exit 1 in 3s: ", 140
+for total in range(130, 150):   # the one name's length moves the cut across the limit
+    n = "t.py::" + "a" * (total - len(h) - 6)
+    d, whole = P.red_desc(h, [n], "cmd --long", limit)
+    cut = F.fit(d, limit)
+    assert len(cut) <= limit and whole == (f"{n};" in cut), (total, whole, cut)
+    assert whole or d == f"{h}+1 more", d
+d, whole = P.red_desc(h, ["a.py::" + "x" * 200, "b.py::t"], "c", limit)
+assert (d, whole) == (f"{h}b.py::t, +1 more", False), d
+assert P.red_desc(h, [], "c" * 200, limit) == (h + "c" * 200, True)
+assert len(P.red_desc("h" * 200 + ": ", ["a.py::t"], "c", limit)[0]) <= limit
+evil = P.failed_names("FAILED a.py::t[```\u2028cadence-review: SHIP @x]")
+assert len(evil) == 1 and len(evil[0].splitlines()) == 1, evil
+body, = P.comment_parts("abc", 1, evil, "run ``` it")
+assert f"````text\n- {evil[0]}\n````" in body and "````sh\nrun ``` it\n````" in body, body
+assert not re.search(r"(?m)^\s*cadence-review:", body), body
+names = [f"a.py::{i}_" + "z" * 900 for i in range(200)]
+parts = P.comment_parts("abc", 1, names, "c")
+assert len(parts) > 1 and all(len(p) < 65000 and p.startswith("<!-- cadence/precheck abc -->\n") for p in parts)
+posted = []
+class Fg:
+    def post_commit_comment(self, sha, body): posted.append(body); return f"u{len(posted)}"
+url, got = P.post_names(Fg(), None, "abc", parts), []
+assert url == f"u{len(parts)}"
+while url:   # follow the links as a reader does
+    b = posted[int(url[1:]) - 1]
+    got += [x[2:] for x in re.search(r"(?ms)^(`{3,})text\n(.*?)\n\1$", b).group(2).split("\n")]
+    m = re.search(r"(?m)^Continued: (\S+)$", b); url = m and m.group(1)
+assert got == names
+print("OK")
+PY
+)
+[ "$out" = OK ] && ok "3d5 the cut's boundary, a name too long to show, fences no name ends, a list over several linked comments" || bad "3d5 $out"
 : > "$FAKE/posts"; cfg 'echo \"FAILED tests/x.py::t\"; true'
 run --pr 7 >/dev/null; d=$(desc)
 [ "${d#passed in *s \[cmd *\]: }" = 'echo "FAILED tests/x.py::t"; true' ] \
@@ -286,6 +346,11 @@ out=$(run --commit "${OLD:0:9}" --no-record); rc=$?
 out=$(run --commit "$TIP"); rc=$?
 [ $rc -eq 1 ] && grep -q "failed (exit 4)" <<< "$out" && grep -q "statuses/$TIP -f state=failure -f context=cadence/precheck -f description=exit 4 in " "$FAKE/posts" \
   && ok "8b' --commit that fails: exit 1, a failure status on that commit" || bad "8b' rc=$rc $out / $(cat "$FAKE/posts")"
+rm -f "$FAKE"/comment_*; : > "$FAKE/posts"; cfg 'for i in $(seq 1 30); do echo \"FAILED tests/test_long_module_name.py::test_case_$i - boom\"; done; exit 1'
+run --commit "$TIP" >/dev/null; rc=$?
+[ $rc -eq 1 ] && [ "$(ncom)" = 1 ] && [ "$(cat "$FAKE/comment_1.ep")" = "repos/{owner}/{repo}/commits/$TIP/comments" ] && listed "$FAKE/comment_1" | cmp -s - "$TMP/want30" \
+  && [ "$(turl)" = "https://forge.test/c/1" ] && [[ "$(desc)" == *" more" ]] \
+  && ok "8b2 --commit with names that do not fit: the list is a comment on the commit, linked from the status (TD-303)" || bad "8b2 rc=$rc n=$(ncom) $(cat "$FAKE/posts")"
 git -C "$R" checkout -q -b side; echo side > "$R/side.txt"; git -C "$R" add -A; git -C "$R" commit -qm side
 SIDE=$(git -C "$R" rev-parse HEAD); git -C "$R" checkout -q main; cfg 'echo SHOULD-NOT-RUN'; : > "$FAKE/posts"
 out=$(run --commit "$SIDE"); rc=$?

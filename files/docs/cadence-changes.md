@@ -12,7 +12,7 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
-## 2026-11-29 — A red precheck's full list of failing tests is in a comment when it does not fit the status
+## 2026-12-11 — A red precheck's full list of failing tests is in a comment when it does not fit the status
 Do: when a `cadence/precheck` description ends `+N more`, read the comment its `target_url` links to; every name a description shows before that is a whole id.
 See: cadence.md §4.12; TD-303.
 
