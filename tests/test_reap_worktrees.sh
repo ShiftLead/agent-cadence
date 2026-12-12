@@ -603,7 +603,8 @@ else
     bad "files/scripts layout: $out"
 fi
 ( cd "$TMP/r22" && git config core.hooksPath files/scripts/git-hooks )
-out=$(cd "$TMP/r22" && files/scripts/git-hooks/post-merge 2>&1)
+# the longer bound: the hook's 20 s is for a person's pull, and a busy machine outlasts it (TD-304)
+out=$(cd "$TMP/r22" && CADENCE_POST_MERGE_TIMEOUT=600 files/scripts/git-hooks/post-merge 2>&1)
 if grep -q "dclayout" <<< "$out"; then
     ok "files/scripts layout: post-merge finds the reaper beside git-hooks/ and reports"
 else
