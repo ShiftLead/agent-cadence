@@ -339,6 +339,19 @@ def _resolved_dates(arch: str | None) -> dict[int, str]:
     return out
 
 
+def _archived_statuses(arch: str | None) -> dict[int, dict]:
+    """Each archived entry's ``{status, successor}`` by number (TD-312): its Status as written, and the id after
+    ``by`` in a Superseded one as ledgerboard's ``_archived_status()`` reads it (bare when in its own repo), so the
+    ``Resolve`` answer carries what ledgerboard's ``_chain()`` reads in place of a closed-and-done archived."""
+    succ = LB._archived_status(arch or "")
+    out: dict[int, dict] = {}
+    for e in LB.entries(arch or ""):
+        n = _num(e["id"])
+        out.setdefault(n, {"status": e["fields"].get("status") or "",
+                           "successor": succ[n]["successor"] if n in succ else None})
+    return out
+
+
 class Roster:
     """Resolves ``<repo>#TD-NNN`` through this machine's roster; each repo is read once, and only when asked."""
 
@@ -398,11 +411,13 @@ class Roster:
                 newer, led, arch = str(e), None, None
             self._read[root] = {"source": ref if has_ref else "working tree", "readable": led is not None, "rel": rel,
                                 "newer": newer, "live": _heading_nums(led), "archived": _heading_nums(arch),
-                                "resolved": _resolved_dates(arch)}
+                                "resolved": _resolved_dates(arch), "statuses": _archived_statuses(arch)}
         return self._read[root]
 
     def state(self, root: Path, tid: str, repo: str | None = None) -> dict:
-        """{state: archived | open | unresolved, resolved: the archive's **Resolved:** date or None, source,
+        """{state: archived | open | unresolved, resolved: the archive's **Resolved:** date or None, and for an
+        archived entry status (its Status as written) and successor (a Superseded one's id after ``by``, bare when
+        in its own repo, else None) as ledgerboard's ``Resolve`` reads them (TD-312), source,
         why, missing: the ledger and archive were read and neither has it (TD-153)} for ``tid`` in the ledger and archive of ``root`` (origin/<default> where fetched, else its
         working tree) — a board's own repo for a bare ``TD-NNN`` (TD-152), a roster repo for ``<repo>#``."""
         info = self._repo(root)
@@ -412,8 +427,8 @@ class Roster:
             out["why"] = f"{root} ({info['source']}): {info['newer']}"
         elif not info["readable"]:
             out["why"] = f"no readable {info['rel']} in {root} ({info['source']})"
-        elif n in info["archived"]:
-            out.update(state="archived", resolved=info["resolved"].get(n))
+        elif n in info["archived"]:   # its Status and successor, so a Dropped or unknown one holds (TD-312)
+            out.update(state="archived", resolved=info["resolved"].get(n), **info["statuses"].get(n, {}))
         elif n in info["live"]:
             out["state"] = "open"
         else:
@@ -422,7 +437,8 @@ class Roster:
         return out
 
     def resolve(self, item: str) -> dict:
-        """{item, repo, root, source, state: archived | open | unresolved, resolved, why} for one ``<repo>#TD-NNN``."""
+        """{item, repo, root, source, state: archived | open | unresolved, resolved, why} for one ``<repo>#TD-NNN``,
+        and status and successor for an archived one (``state()``)."""
         repo, tid = XREPO_ITEM_RE.match(item).groups()
         out = {"item": item, "repo": repo, "root": None, "source": None, "state": "unresolved", "resolved": None,
                "why": ""}
@@ -432,6 +448,7 @@ class Roster:
             return out
         st = self.state(root, tid, repo)
         out.update(root=str(root), source=st["source"], state=st["state"], why=st["why"], resolved=st["resolved"])
+        out.update({k: st[k] for k in ("status", "successor") if k in st})
         return out
 
 

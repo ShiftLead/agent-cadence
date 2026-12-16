@@ -479,6 +479,29 @@ assert got == want, got
 print("ok")' 2>&1)
 [ "$chk" = ok ] && ok "owner/name: an exact origin path wins over a suffix one; a suffix alone still resolves; case-blind" \
   || bad "origin_path match: $chk"
+# TD-312: an archived cross-repo blocker reads by its Status, as a local one does — Dropped, an unknown word and a
+# Superseded whose successor is still open hold; Resolved and one Superseded to a Resolved entry lift
+mkdir -p "$X/st/docs" "$X/stroster"; git -C "$X/st" init -q -b main
+printf '## TD-009: still open\n\n**Priority:** Low\n**Status:** Open\n' > "$X/st/docs/technical_debt.md"
+sta() { printf '## %s: gone\n\n**Priority:** Low\n**Status:** %s\n\n**Resolved:** %s\n\n' "$1" "$2" "$TODAY"; }
+{ sta TD-001 "Dropped $TODAY — not needed"; sta TD-002 "Shelved $TODAY"; sta TD-003 "Superseded $TODAY by TD-009"
+  sta TD-004 "Resolved $TODAY (#12)"; sta TD-005 "Superseded $TODAY by TD-004"; } > "$X/st/docs/technical_debt_archive.md"
+git -C "$X/st" add -A && git -C "$X/st" commit -qm init
+printf '%s\n' "$X/st" > "$X/stroster/repos.txt"
+SL="$TMP/sl.md"
+for i in 1 2 3 4 5; do printf '## TD-20%s: waits on st#TD-00%s\n\n**Priority:** Low\n**Blocked by:** st#TD-00%s\n\n' "$i" "$i" "$i"; done > "$SL"
+out=$(AGENT_CADENCE_REG_DIR="$X/stroster" python3 "$LEDGER_PY" --pickable --ledger "$SL" --archive "$TMP/none.md" --json 2>&1)
+chk=$(python3 -c '
+import json, sys
+r = json.loads(sys.argv[1])
+assert [e["id"] for e in r["pickable"]] == ["TD-204", "TD-205"], r["pickable"]
+assert sorted(e["id"] for e in r["blocked"]) == ["TD-201", "TD-202", "TD-203"], r["blocked"]
+x = {e["id"]: e["cross_repo"][0] for e in r["pickable"] + r["blocked"]}
+assert x["TD-201"]["status"].startswith("Dropped") and x["TD-201"]["successor"] is None, x["TD-201"]
+assert x["TD-203"]["successor"] == "TD-009" and x["TD-204"]["status"].startswith("Resolved"), x
+print("ok")' "$out" 2>&1)
+[ "$chk" = ok ] && ok "an archived cross-repo blocker: Dropped, unknown-word and Superseded-to-open hold; Resolved lifts" \
+  || bad "archived cross-repo Status: $chk / $out"
 mkdir -p "$X/empty"
 AGENT_CADENCE_REG_DIR="$X/empty" python3 "$LEDGER_PY" --pickable --ledger "$XL" --archive "$TMP/none.md" | grep -q "TD-101: cannot resolve other#TD-036 — no roster on this machine; the block stays" \
   && ok "no roster file: every cross-repo item keeps its block" || bad "no roster: $(AGENT_CADENCE_REG_DIR="$X/empty" python3 "$LEDGER_PY" --pickable --ledger "$XL" --archive "$TMP/none.md")"
