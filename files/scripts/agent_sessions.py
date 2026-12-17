@@ -21,9 +21,10 @@ canary watches the registry); gemini (TD-109: ~/.gemini's projects.json and its
 tmp/<slug>/chats/*.jsonl, liveness from /proc — Gemini CLI keeps no live registry); codex
 (TD-102: the rollouts under ${CODEX_HOME:-~/.codex}/sessions/, found by the cwd their first
 record names, liveness from /proc — the process holds its rollout open, which names it); grok
-(TD-252: the session directories under ${GROK_HOME:-~/.grok}/sessions/ and each running grok's
-own home, grouped by the cwd their group's name encodes, liveness from /proc and a live id from
-the home's active_sessions.json, TD-278).
+(TD-252: the session directories under ${GROK_HOME:-~/.grok}/sessions/, each home the machine's
+`grok-homes` setting names (TD-301) and each running grok's own home, grouped by the cwd their
+group's name encodes, liveness from /proc and a live id from the home's active_sessions.json,
+TD-278).
 
 Stdlib only; imported by the scripts beside it.
 """
@@ -182,10 +183,9 @@ def history_dirs(repo: Path) -> Seen:
             out.items += [("codex", Path(cwd), wt) for cwd, wt in _codex_cwds(repo)]
         elif tool == "grok":
             why = grok_groups()[1]
-            if why:
-                if tool in want:
-                    out.blind.append(f"grok transcripts: {why}")
-                continue
+            if why and tool in want:
+                out.blind.append(f"grok transcripts: {why}")
+            # one home unread hides no other home's sessions
             out.items += [("grok", d, wt) for d, wt in _grok_cwds(repo)]
         else:
             out.blind.append(_blind_line(tool, "transcripts"))
@@ -230,9 +230,8 @@ def ever_ran(repo: Path) -> "bool | None":
                 return True
         elif tool == "grok":
             groups, why = grok_groups()
-            if why:
+            if why:  # a session found in another home still says "ran"
                 blind = blind or tool in want
-                continue
             me = str(Path(repo).resolve())
             try:  # os.listdir, never glob(): an unreadable group or session is blind, not "never ran"
                 for cwd, group in groups:
@@ -738,7 +737,8 @@ def codex_format_note() -> "str | None":
 # - a ShiftLead profile launches with its own GROK_HOME (and HOME), so its transcripts and
 #   its active_sessions.json are in that home, not ${GROK_HOME:-~/.grok}: every live grok
 #   process's home (GROK_HOME, else HOME/.grok, from /proc/<pid>/environ) is read beside
-#   the default one. A profile's home with no grok running is not known here (TD-301).
+#   the default one. Once that grok quits nothing on the machine names its home, so the
+#   person does: the machine's `grok-homes` setting (cadence.md §9.18, TD-301).
 # ----------------------------------------------------------------------------------------
 
 GROK_COMM = "grok"
@@ -803,16 +803,41 @@ def _grok_procs() -> "tuple[dict[int, list[str]], list[int]] | None":
     return procs, sorted(leaders)
 
 
+def _grok_declared() -> "tuple[list[Path], str | None]":
+    """The homes the machine's `grok-homes` setting names (TD-301), and why the list may be
+    short: the setting cannot be read, or an entry names no directory (a profile moved, a glob
+    matching nothing). An entry is a path first, else a glob, of which only directories count."""
+    import glob
+    try:
+        here = str(Path(__file__).resolve().parent)
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import cadence_config as C
+        entries, _ = C.resolve("grok-homes", C.sources(None))
+    except ImportError:
+        return [], None
+    except Exception as e:  # noqa: BLE001 — an unreadable file, or a value of the wrong type
+        return [], f"the grok-homes setting could not be read ({e})"
+    out: list[Path] = []
+    why = None
+    for entry in entries or ():
+        path = os.path.expanduser(entry)
+        found = [path] if os.path.exists(path) else sorted(p for p in glob.glob(path) if os.path.isdir(p))
+        if not found:
+            why = why or f"grok-homes names {entry}, and no directory is there"
+        out += [Path(os.path.normpath(p)) for p in found]
+    return out, why
+
+
 def grok_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] | None" = None) -> list[Path]:
-    """The Grok homes to read: ${GROK_HOME:-~/.grok} first, then each running grok process's
-    own (a ShiftLead profile's), each once. A process whose environ cannot be read adds nothing:
-    its liveness still counts, from /proc."""
+    """The Grok homes to read: ${GROK_HOME:-~/.grok} first, then the ones `grok-homes` names,
+    then each running grok process's own (a ShiftLead profile's), each once. A process whose environ cannot be read adds
+    nothing: its liveness still counts, from /proc."""
     if procs is None:
         procs, leaders = _grok_procs() or ({}, [])
     out = [_grok_dir()]
     seen = {os.path.realpath(out[0])}
-    for pid in sorted(procs) + list(leaders or ()):
-        home = _grok_proc_home(pid)
+    for home in _grok_declared()[0] + [_grok_proc_home(pid) for pid in sorted(procs) + list(leaders or ())]:
         if home is not None and os.path.realpath(home) not in seen:  # a link to a home already read is that home
             seen.add(os.path.realpath(home))
             out.append(home)
@@ -821,9 +846,10 @@ def grok_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] 
 
 def grok_groups() -> "tuple[list[tuple[str, Path]], str | None]":
     """(cwd, its session group dir) in every home grok_homes() names, and why one could not
-    be read (None when all could). A home with no sessions/ yet (installed, never run) is empty."""
+    be read (None when all could): what was found still stands beside a why. A home with no
+    sessions/ yet (installed, never run) is empty."""
     out: list[tuple[str, Path]] = []
-    why = None
+    why = _grok_declared()[1]
     for home in grok_homes():
         root = home / "sessions"
         bad = _unreadable(home)

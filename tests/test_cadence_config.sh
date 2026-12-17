@@ -215,6 +215,23 @@ rm -f "$AGENT_CADENCE_REG_DIR/cadence.toml"; d=$(hn)
   && ok "11h host_name(): \$CADENCE_HOST (made a token), else host-alias, else None; a bad alias is None with a warning, and --check names it" \
   || bad "11h a='$a' b='$b' c='$c' d='$d' err='$cerr' rc=$rc $out"
 
+# 11i grok-homes (TD-301), the person's too: the machine's file only, absolute or ~/ paths and globs
+printf 'grok-homes = ["~/.config/grok-*", "/srv/grok"]\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+printf 'grok-homes = ["/repo/says"]\n' > "$R/docs/cadence.toml"
+v=$(CADENCE_GROK_HOMES='["/env/says"]' get grok-homes); out=$(python3 "$SCRIPT" --repo "$R" --check); rc=$?
+[ "$v" = '["~/.config/grok-*", "/srv/grok"]' ] && [ "$rc" = 1 ] && grep -q "docs/cadence.toml: grok-homes is the person's, not the repo's" <<< "$out" \
+  && ok "11i grok-homes: the machine's file only — never env, never a repo's file (--check names it)" || bad "11i '$v' rc=$rc $out"
+rm -f "$R/docs/cadence.toml"
+f11j=0
+for bad_value in '"~/.config/grok-a"' '["rel/grok"]' '[""]' '[3]'; do
+    echo "grok-homes = $bad_value" > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+    out=$(python3 "$SCRIPT" --repo "$R" --check); rc=$?
+    get grok-homes >/dev/null; grc=$?
+    [ "$rc" = 1 ] && grep -q ": grok-homes " <<< "$out" && [ "$grc" = 2 ] || { bad "11j $bad_value: check rc=$rc get rc=$grc $out"; f11j=1; }
+done
+[ "$f11j" = 0 ] && ok "11j a malformed grok-homes value: --check names it, get exits 2"
+rm -f "$AGENT_CADENCE_REG_DIR/cadence.toml"
+
 # 12. TD-134's thresholds: the default, a repo value (integer or string), a machine value, an invalid value
 rm -f "$R/docs/cadence.toml" "$AGENT_CADENCE_REG_DIR/cadence.toml"
 for kd in sweep-every:10 deep-sweep-every:30 pr-stale-days:2 escalate-overdue-days:14 board-size-warn:15; do
