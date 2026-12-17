@@ -1,6 +1,6 @@
 # ADR 2026-12-17: a session loads a one-page guide for its role and reads each rule by its number, from a rulebook that stays one file
 
-**Status:** proposed. Class: **wide** (it changes what consumers run from the payload, and ShiftLead reads it), cap 6. Reach: **far-reaching** (it changes what every session reads), so it waits for Paul's Go. Record: `docs/reviews/TD-315.md`.
+**Status:** proposed. Class: **wide** (it changes what consumers run from the payload, and ShiftLead reads it), cap 6. Reach: **far-reaching** (it changes what every session reads), so it waits for Paul's Go. The rounds ended after four, by the stop rule: build-changing findings of the design reviews were 4, 1, 1, 0 (of the fact-checks 0, 0, 0, 1), each one's fix read by a later review. The counted verdict is **Go** and the judge confirmed it. Record: `docs/reviews/TD-315.md`.
 **Date:** 2026-12-17
 **Related:** TD-315 (this design), TD-314 and its ADR `2026-12-17-one-home-for-a-rule.md` (a guide is no second home), TD-316 and TD-317 (their rules go in this shape); shiftlead#TD-3452 (loads the guide), shiftlead#TD-3454 (can measure it)
 
