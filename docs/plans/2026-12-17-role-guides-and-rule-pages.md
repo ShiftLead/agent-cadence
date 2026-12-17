@@ -113,10 +113,10 @@ So a builder who reads the guide and ten full pages reads about 7,250 tokens, un
 
     ```bash
     w() { git show "$1:files/docs/cadence.md" | sed -E 's/^- \*\*§[0-9A.]+\*\* (\*\*[^*]*\*\*)?//' | tr -s '[:space:]' '\n' | sort; }
-    comm -23 <(w <base>) <(w <head>)    # words lost: none
+    comm -23 <(w <base>) <(w <head>)    # words lost
     ```
 
-    A table moved to its own file is compared with that file. The reviewer then reads two things the list cannot show: each title a lead replaced, in the diff, and each moved passage where it now stands, for a *this* or an *above* that points at the wrong thing. Such a word may be changed, and the body says so.
+    The list is empty, or the body explains each word on it (a nested bullet's `-`, a title that itself holds a `*`, a word changed as below); any other word is a defect. A table moved to its own file is compared with that file. The reviewer then reads two things the list cannot show: each divided rule's first bold phrase, in the diff, whether a lead replaced it or it stayed, and each moved passage where it now stands, for a *this* or an *above* that points at the wrong thing. Such a word may be changed, and the body says so.
 - **A cut** then shortens a rule to what to do. Its pull request carries a table, kept in `docs/plans/rule-moves/TD-<build>.md`, with a row for each statement of the old text that binds or explains, opening with its first words as they stood, and where it went: the rule, a sub-rule, a tool's message or `--help` (with the test that shows it), `cadence-rationale.md`, `cadence-incidents.md`, or dropped as history. The reviewer reads the old text at the base commit against the table, finds each row's words there and its content where the row sends it, and looks for a statement with no row.
 
 What goes where in a cut: what to do stays; the reason goes to the rationale; what happened once goes to the incidents; a ledger id or date goes to the rationale with its reason; an edge case that a tool refuses goes to that tool's message, **after** the message says what is wrong, the cure and the rule's number. An edge case no tool enforces stays in the rule. So does one that only the vendored `files/scripts/ledgerboard/` enforces, unless its message already says all three: its messages change at ledgerboard and arrive by `vendor_ledgerboard.sh`, never here. The table's row says which case it is.
