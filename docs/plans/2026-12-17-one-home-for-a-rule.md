@@ -1,6 +1,6 @@
 # ADR 2026-12-17: a rule has one home in the code, a second copy needs a written reason and a test, and a code review looks for one
 
-**Status:** proposed; wide (it changes what consumers run from the cadence payload) and far-reaching (it changes `files/docs/cadence.md`, which every session reads), so it waits for Paul's Go; no design review rounds of its own, the PR's review read it
+**Status:** decided 2026-12-17 by Paul (Go); wide (it changes what consumers run from the cadence payload) and far-reaching (it changes `files/docs/cadence.md`, which every session reads), so it waited for Paul's Go; no design review rounds of its own, the PR's review read it
 **Date:** 2026-12-17
 **Related:** TD-314; shiftlead#TD-3423, shiftlead#TD-3424, shiftlead#TD-3432, shiftlead#TD-3435 and shiftlead#TD-3417 (copies that disagree), shiftlead#TD-3439 (ShiftLead's audit, for what gets past a review); cadence.md §7.4 (the same rule for prose)
 
@@ -21,7 +21,7 @@ For where a reviewer is told: each repo's own review brief would be a copy of th
 
 ## Decision
 
-Proposed; the recommended answer is Go.
+Decided by Paul, 2026-12-17: Go, on the text as proposed.
 
 1. **§7.9 opens with the rule.** Before writing a rule, a check or a parser, look for the one that exists and call it or extend it, though a copy would agree today.
 2. **A second copy needs a reason written beside it,** in a comment at the copy: another language, a package that may not import the other, a script that must run alone, or one as weighty (Paul's *significant argument*). A test then fails when the two differ, or §7.9's list says why none can. The list stays as it is.
