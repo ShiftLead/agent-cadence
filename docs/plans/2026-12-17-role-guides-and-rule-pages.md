@@ -52,7 +52,7 @@ The grammar, which `cadence_rule.py` alone reads and every test here calls:
 
 - **A rule line** starts at column 0, outside a code fence, with `- **§N.M** ` or `- **§N.M.K** `, where `N` is a section's number or `A`. A rule runs to the next rule line or heading, with its indented lines, tables and fences.
 - **A heading** is `##` or `###` at column 0, outside a fence. A section runs from `## N. ` (or `## Appendix`, which is `A`) to the next `## `; a `###` inside it ends a rule and not the section.
-- **What is no rule** has no page and is not changed by this design: the file's opening paragraphs, any text between a heading and the first rule after it, and the Adoption checklist, which is a procedure.
+- **What is no rule** has no page and is not changed by this design: the file's opening paragraphs (the one that binds, *Forges* with the *adapt per repo* mark, is made rule §4.14 by build 3, so a guide can name it), any text between a heading and the first rule after it, and the Adoption checklist, which is a procedure.
 - Lists are in the file's order, so a sub-rule added later keeps its higher number wherever it stands under its parent.
 
 - A number never moves and is never reused. §4.8 still means what it meant: its own page and its sub-rules. A rule that goes away keeps its line, `- **§N.M** **Retired: see §X.**`
@@ -107,7 +107,9 @@ So a builder who reads the guide and ten full pages reads about 7,250 tokens, un
 
 ### 6. Split first, cut after, never both at once
 
-- **A split** divides a rule and changes none of its words: it adds numbers and leads. The reviewer runs `git diff --word-diff=porcelain` on it and finds no removed word, except list punctuation and a bold title that a lead replaced. Where such a title held a ledger id, a date or a decision's path, that goes in `cadence-rationale.md` under the rule's `### §N.M` heading, which the split adds where there is none, and the reviewer checks it is there. A rule with no bold title gets its lead as a new sentence before its text, which stays. A split cannot drop a rule, so it is quick and goes first. By itself it brings the rules under the limit.
+- **A split** divides a rule and loses none of its words. It adds numbers and leads, and may move a passage whole, since today's text interleaves its topics: the sub-rules stand in number order, whatever order their text had. It cannot drop a statement, so it is quick and goes first. By itself it brings the rules under the limit.
+  - **What goes** is only a bold title that a lead replaces, and list punctuation. A bold phrase that is part of its sentence (*One anchor session keeps the main checkout*) stays, and the lead is added before it. A rule with no bold phrase gets its lead the same way. A ledger id, a date or a decision's path that a replaced title held goes in `cadence-rationale.md` under the rule's `### §N.M` heading, which the split adds where there is none.
+  - **The proof** is the list of words lost, which the pull request's body holds and the reviewer runs again: `w() { git show "$1:files/docs/cadence.md" | tr -s '[:space:]' '\n' | sort; }; comm -23 <(w <base>) <(w <head>)`. Every word in it must be one of those just named. The reviewer also reads each moved passage where it now stands, for a *this* or an *above* that points at the wrong thing. Such a word may be changed, and the body says so. A table moved to its own file is compared with that file.
 - **A cut** then shortens a rule to what to do. Its pull request carries a table, kept in `docs/plans/rule-moves/TD-<build>.md`, with a row for each statement of the old text that binds or explains, opening with its first words as they stood, and where it went: the rule, a sub-rule, a tool's message or `--help` (with the test that shows it), `cadence-rationale.md`, `cadence-incidents.md`, or dropped as history. The reviewer reads the old text at the base commit against the table, finds each row's words there and its content where the row sends it, and looks for a statement with no row.
 
 What goes where in a cut: what to do stays; the reason goes to the rationale; what happened once goes to the incidents; a ledger id or date goes to the rationale with its reason; an edge case that a tool refuses goes to that tool's message, **after** the message says what is wrong, the cure and the rule's number. An edge case no tool enforces stays in the rule. So does one that only the vendored `files/scripts/ledgerboard/` enforces, unless its message already says all three: its messages change at ledgerboard and arrive by `vendor_ledgerboard.sh`, never here. The table's row says which case it is.
@@ -133,7 +135,7 @@ Under *Philosophy and non-goals*, as its second point:
 
 ### The shape of §4.8, the longest rule
 
-The split's sub-rules, in order. The parent keeps who reviews and which model.
+The split's sub-rules, in the order they will stand. Passages move whole to their row. The parent keeps who reviews and which model.
 
 | | Holds | | Holds |
 |---|---|---|---|
@@ -213,6 +215,7 @@ These are drafts. They fix the guides' shape and coverage, and a build may rewor
 > - your change is deployed, or must be looked at later: §5.1, §6.1
 > - you write down what you learned: §7.1, §7.13
 > - you start another agent: §8.1, §8.2
+> - your forge is GitLab, or a command is marked *adapt per repo*: §4.14
 >
 > ## Example: an entry's title
 > - **Good:** *A stopped team's lanes gain work and nothing says so*
@@ -226,9 +229,9 @@ Each is `Part of` TD-315 and is blocked on the one before it. Every build adds i
 |---|---|---|
 | 1 | **The reader and the checks.** `cadence_rule.py`, the word `rule`, the number and size fixtures, the citation test, sub-numbers in the parity test's uniqueness check; the README's priority; `[far-reaching]` | any of the 93 rules prints by its number, and the tests hold sizes and numbers |
 | 2 | **The reviewer.** Split §4.8 and §4.9 (what each verdict word means becomes §4.9.1); move §7.9's table of parity pairs to `files/docs/parity-pairs.md`, with the tests that read it; `--guides`; `guides/README.md`; `reviewer.md`; the procedure's prompt names it | `reviewer.md` is within the limit, and its test fails when a lead changes |
-| 3 | **The builder.** Split the rules of §2 that are over the limit, and §4.2, §4.6 and §4.12; `builder.md`; tell ShiftLead that shiftlead#TD-3452 can start | no rule of §2 or §4 is over the limit, and `builder.md` is within its own |
+| 3 | **The builder.** Split the rules of §2 that are over the limit, and §4.2, §4.6 and §4.12; §4.14 from the file's opening; `builder.md`; tell ShiftLead that shiftlead#TD-3452 can start | no rule of §2 or §4 is over the limit, and `builder.md` is within its own |
 | 4 | **The other splits.** §3.3, §3.4, §3.5, §3.9, §9.12, §9.18 and §9.19 | no page is over the limit, and the sizes fixture is gone |
-| 5 | **The other three guides.** `designer.md`, `auditor.md`, `session.md`; the seeded `AGENTS.md`; every rule has its lead (by the same word-diff as a split, and divided if the lead takes it over the limit) and its place, and the tests hold both | every role has its guide |
+| 5 | **The other three guides.** `designer.md`, `auditor.md`, `session.md`; the seeded `AGENTS.md`; every rule has its lead (by the same proof as a split, and divided if the lead takes it over the limit) and its place, and the tests hold both | every role has its guide |
 | 6 | **Cut §4** | its table of moves is complete and read |
 | 7 | **Cut §2** | the same |
 | 8 | **Cut §3** | the same |
