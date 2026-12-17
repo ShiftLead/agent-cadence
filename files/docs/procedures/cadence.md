@@ -90,12 +90,16 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    each step and writes each line named, and `python3 scripts/review_stats.py --verdict TD-<n>`
    prints the next step as its last line, `next: <step>` — follow the script, not memory. After each
    write of the record's rows, `python3 scripts/review_stats.py --tally TD-<n> --write` regenerates its
-   tallies (TD-247): never count by hand, and tell a fact-check not to judge them.
+   tallies (TD-247): never count by hand, and tell a fact-check not to judge them. Each round's PR, last,
+   rewrites the design's synopsis whole, `docs/synopses/TD-<n>.md` (its shape: cadence §4.8 *The synopsis*, TD-249).
 
    1. After each round's last review is recorded: `review_stats.py --verdict TD-<n> --after-round`.
       `next: continue` — run the next round; `next: hold` or `next: end` — go to 2.
    2. The closing fact-check, fix-then-check (a minor-only result re-run at most once, over the
-      changed lines): its rows and fixes.
+      changed lines): its rows and fixes. Its prompt also names the synopsis, to be read whole against
+      the design: it says nothing the design does not, and leaves out none of the choices the person
+      would weigh; a finding about the synopsis alone is `minor`. A fix, here or after the closing
+      read, that changes what the synopsis says is carried into it in the same commit.
    3. `--verdict` (after 2, 4 and 5), and do what its `next:` names:
       - `closing-read` — the closing read: one review, on `get review-model`'s last model, of
         only the unread build-changing findings (an applied one's plan diff since the review that
@@ -124,7 +128,8 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         the Ask one line and its context in the Context file;
         `--blocked-by` replaces the field), the person one the board's `People:` line holds; file
         the builds held the first time (on a later item, bring the filed ones into line instead);
-        then raise the end-of-rounds item (§4.8) through `board_edit.py add --kind decide`.
+        then raise the end-of-rounds item (§4.8) through `board_edit.py add --kind decide`, its
+        detail's context opening with the synopsis's path, the review record's beside it.
       - `revise` — revise the design as the findings show: write `Decided: pending` and the last
         round the Reviews table holds in `Holds:`; the revision's first round opens with its
         fact-check, and step 1 follows its rounds.

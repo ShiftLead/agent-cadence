@@ -178,7 +178,7 @@ check("cadence-changes.md: every entry is at most 3 lines", not long_, "; ".join
 tpl = read("files/docs/adr-template.md")
 rule = next((l for l in read("files/docs/cadence.md").splitlines() if "Architecture decisions get ADRs" in l), "")
 check("cadence.md §7 states the ADR rule", rule)
-heads = re.findall(r"^## (.+)$", tpl, re.M)
+heads = re.findall(r"^## (.+)$", tpl.partition("<!-- A design that goes through")[0], re.M)
 check("adr-template.md has the five sections, in order (the review record is docs/reviews/, TD-204)",
       heads == ["Context", "Options", "Decision", "Consequences", "Revisit triggers"], str(heads))
 for h in heads:
@@ -187,6 +187,27 @@ st = re.search(r"^\*\*Status:\*\* (.+)$", tpl, re.M)
 check("adr-template.md has a Status line", st)
 for state in ("proposed", "decided YYYY-MM-DD by <who>", "superseded by"):
     check(f"  ... naming '{state}', as §7 does", st and state in st.group(1) and state in rule, state)
+
+# --- 5b) TD-249: a design's synopsis — its path and its four sections, in order, in the template's closing
+#         comment (the form a session copies) and in cadence.md §4.8; the procedure's two steps that use it
+rule48 = next((l for l in read("files/docs/cadence.md").splitlines() if "**Design review rounds (TD-203" in l), "")
+syn = rule48.partition("**The synopsis (TD-249")[2].partition("**Design reviews read the whole plan")[0]
+check("cadence.md §4.8 states the synopsis rule", syn)
+form = tpl.partition("The same design keeps a synopsis")[2]
+sections = re.findall(r"^## (.+)$", form, re.M)
+check("adr-template.md's synopsis form has four sections", len(sections) == 4, str(sections))
+check("  ... which §4.8 names in the same order", sections and ", ".join(f"*{h}*" for h in sections) in syn, str(sections))
+check("  ... under the same length and width", all(re.search(r"at most 40\s+non-blank lines of at most 120 columns", t) for t in (syn, form)))
+proc3 = cskill.partition("**Ending a design's rounds")[2].partition("**The judge's prompt is fixed**")[0]
+for name, t, path in (("§4.8", syn, "docs/synopses/TD-<design>.md"), ("adr-template.md", form, "docs/synopses/TD-NNN.md"),
+                      ("the procedure's step 3", proc3, "docs/synopses/TD-<n>.md")):
+    check(f"  ... and {name} names its path", path in t, path)
+check("§4.8: the closing fact-check reads it against the design", "**The closing fact-check reads it whole against the design:**" in syn)
+item = rule48.partition("**The end-of-rounds item:**")[2].partition("**After the item**")[0]
+check("§4.8: the end-of-rounds item names it", "names the design's synopsis first, by its path" in item)
+steps = dict(re.findall(r"^   (\d)\. (.*?)(?=^   \d\. |\Z)", proc3, re.M | re.S))
+check("the procedure's closing fact-check is given it", "synopsis" in steps.get("2", ""), str(sorted(steps)))
+check("  ... and its item step opens with its path", "synopsis's path" in steps.get("3", "").partition("- `item`")[2].partition("- `revise`")[0])
 
 # --- 6) TD-093: every skill is a pointer to its procedure doc, which syncs — the
 #        procedure is the writer the pairs above read, so a step added back into a SKILL.md
