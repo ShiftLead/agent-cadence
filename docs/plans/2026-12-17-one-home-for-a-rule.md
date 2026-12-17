@@ -1,6 +1,6 @@
 # ADR 2026-12-17: a rule has one home in the code, a second copy needs a written reason and a test, and a code review looks for one
 
-**Status:** proposed; far-reaching (it changes `files/docs/cadence.md`, which every session in every consumer reads), so it waits for Paul's Go; no design review rounds of its own, the PR's review read it
+**Status:** proposed; wide (it changes what consumers run from the cadence payload) and far-reaching (it changes `files/docs/cadence.md`, which every session reads), so it waits for Paul's Go; no design review rounds of its own, the PR's review read it
 **Date:** 2026-12-17
 **Related:** TD-314; shiftlead#TD-3423, shiftlead#TD-3424, shiftlead#TD-3432, shiftlead#TD-3435 and shiftlead#TD-3417 (copies that disagree), shiftlead#TD-3439 (ShiftLead's audit, for what gets past a review); cadence.md §7.4 (the same rule for prose)
 
@@ -17,17 +17,17 @@
 3. **The rule in §7.9 alone.** The author is told; the reviewer, who has no reason to look outside the diff, is not.
 4. **The rule in §7.9, and the question in §4.8's code review** (chosen).
 
-For where a reviewer is told: each repo's own review brief would be a copy of the question per repo. §4.8 holds it, and the procedure's step 3, from which every reviewer's prompt is made, cites it.
+For where a reviewer is told: each repo's own review brief would be a copy of the question per repo. §4.8 holds it, for a reviewer briefed to read the cadence, and the procedure's step 3 cites it, for one whose prompt is made there.
 
 ## Decision
 
 Proposed; the recommended answer is Go.
 
 1. **§7.9 opens with the rule.** Before writing a rule, a check or a parser, look for the one that exists and call it or extend it, though a copy would agree today.
-2. **A second copy needs a reason written beside it:** another language, a package that may not import the other, a script that must run alone. A test then fails when the two differ, and §7.9's list of sites stays as it is, for these.
-3. **What is no second copy:** a one-line idiom; two rules that happen to agree and answer different questions; a vendored copy. They stay apart.
+2. **A second copy needs a reason written beside it,** in a comment at the copy: another language, a package that may not import the other, a script that must run alone, or one as weighty (Paul's *significant argument*). A test then fails when the two differ, or §7.9's list says why none can. The list stays as it is.
+3. **What is no second copy:** a one-line idiom; two rules that happen to agree and answer different questions; a vendored copy; a format's writer and its reader, which §7.9's list already pairs. They stay apart.
 4. **§4.8's code review asks it.** The reviewer searches the repo, not the diff alone, and names the other place.
-5. **The size of the answer.** A copy the change writes is fixed in its PR. One it did not write is an entry of its own, never a wider change there.
+5. **The size of the answer.** A copy the change writes is fixed in its PR, and so is a rule it alters in one of its copies: altering one alone makes them disagree. Any other copy is an entry of its own, never a wider change there.
 
 ## Consequences
 

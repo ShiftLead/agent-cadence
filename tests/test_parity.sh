@@ -216,14 +216,15 @@ sec79 = cad.partition("- **§7.9** ")[2].partition("**Parity pairs**")[0]
 check("cadence.md §7.9 opens with the rule, before the parity remedy",
       sec79.startswith("**One rule has one home") and "**Parity rules get written down once.**" in sec79, sec79[:80])
 home = sec79.partition("**Parity rules get written down once.**")[0]
-for what, phrase in (("asks a second copy for its reason", "**A second copy needs a reason, written beside it:**"),
+for what, phrase in (("asks a second copy for its reason", "**A second copy needs a reason, written beside it**"),
                      ("asks for a test", "A test then fails when the two differ"),
                      ("says what is no copy", "**Not a second copy**")):
     check(f"  ... and {what}", phrase in home, home[-200:])
-ask48 = cad.partition("**A code review also looks for a second copy (TD-314):**")[2].partition("Iterated rounds with more than one")[0]
+ask48 = cad.partition("**A code PR's review also looks for a second copy (TD-314):**")[2].partition("Iterated rounds with more than one")[0]
 check("cadence.md §4.8 has a code review look for a second copy, by §7.9", "§7.9" in ask48, ask48[:120])
-check("  ... and makes one the change did not write an entry of its own", "did not write is an entry of its own" in ask48, ask48[-160:])
-ask3 = re.search(r"a code review's prompt also says \*([^*]+)\*", re.sub(r"\s+", " ", read("files/docs/procedures/cadence.md")))
+check("  ... with a rule altered in one copy altered in all", "alters in one of its copies is altered in all of them here" in ask48, ask48[-300:])
+check("  ... and any other copy an entry of its own", "Any other copy the reviewer meets is an entry of its own" in ask48, ask48[-160:])
+ask3 = re.search(r"a code PR's prompt also says \*([^*]+)\*", re.sub(r"\s+", " ", read("files/docs/procedures/cadence.md")))
 check("the procedure's code-review prompt asks it, citing §4.8 and §7.9",
       ask3 and "second copy" in ask3.group(1) and "§4.8" in ask3.group(1) and "§7.9" in ask3.group(1), ask3 and ask3.group(1))
 

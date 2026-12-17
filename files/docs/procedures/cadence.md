@@ -50,7 +50,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    never your tree or the anchor, and compares against the base in its own worktree, never by stash
    or checkout — and you leave its tree alone until it reports; the prompt names the change's
    load-bearing claims, marks which figures are unchecked, and asks for each to be re-derived and
-   its premise tested, not only the diff read; a code review's prompt also says *look for a second copy
+   its premise tested, not only the diff read; a code PR's prompt also says *look for a second copy
    of a rule, as cadence.md §4.8 and §7.9 say, and name the other place* (TD-314); with more than one reviewer model (`get review-model`
    prints the ordered list), each round is one pass through the list, one review at a time in its
    order, each review's fixes committed before the next. **A design plan's rounds** (cadence §4.8
