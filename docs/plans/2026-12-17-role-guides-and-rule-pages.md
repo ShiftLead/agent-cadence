@@ -14,7 +14,7 @@ Figures are of `files/docs/cadence.md` at efca53c, in characters, with a token t
 - **What is already there to build on.**
   - A pinned tree's words are its own (`launcher/words.py`), so a new word needs no new launcher.
   - `agent-cadence path <name>` prints any file of the pinned `files/docs/`.
-  - The layer's reader already takes a number with more parts: `§4.8.2 add:` parses, and an override of §4.8 covers every §4.8.x (`cadence_layer.py`, `RULE_RE`, `known_sections()`, `_within()`). It takes digits only, so a layer cannot key the appendix's §A.1 to §A.3 today.
+  - The layer's reader already takes a number with more parts: `§4.8.2 add:` parses, and an override of §4.8 covers every §4.8.x (`cadence_layer.py`, `RULE_RE`, `known_sections()`, `_within()`).
   - 79 of the 93 rules open with a bold phrase; many of those are a title (*Self-review before merge*) and not an instruction.
 - **What reads `cadence.md` today**, all of which must go on working:
 
@@ -46,14 +46,21 @@ Proposed; the question for Paul is whether to build this.
 
 ### 1. The rulebook stays one file, and a rule's page is its slice
 
-`files/docs/cadence.md` remains the home of every rule. A **rule** starts at a line `- **§N.M** ` and ends at the next rule or heading. A long rule is divided into **sub-rules** numbered `§N.M.K`, each a list item at the same level right after its parent, in the same form. The **page** for a number is that rule's own text.
+`files/docs/cadence.md` remains the home of every rule. A long rule is divided into **sub-rules** numbered `§N.M.K`, which follow their parent in the same form. The **page** for a number is that rule's own text.
+
+The grammar, which `cadence_rule.py` alone reads and every test here calls:
+
+- **A rule line** starts at column 0, outside a code fence, with `- **§N.M** ` or `- **§N.M.K** `, where `N` is a section's number or `A`. A rule runs to the next rule line or heading, with its indented lines, tables and fences.
+- **A heading** is `##` or `###` at column 0, outside a fence. A section runs from `## N. ` (or `## Appendix`, which is `A`) to the next `## `; a `###` inside it ends a rule and not the section.
+- **What is no rule** has no page and is not changed by this design: the file's opening, the *Why and how* line under each section's heading, and the Adoption checklist, which is a procedure.
+- Lists are in the file's order, so a sub-rule added later keeps its higher number wherever it stands under its parent.
 
 - A number never moves and is never reused. §4.8 still means what it meant: its own page and its sub-rules. A rule that goes away keeps its line, `- **§N.M** **Retired: see §X.**`
 - `tests/fixtures/rule_numbers.txt` lists every number, one a line. The test fails when a listed number has no rule or a rule is not listed, so a number is added there by hand and never taken out.
 
 ### 2. A rule opens with its lead
 
-The **lead** is the bold sentence right after the number: one instruction, at most 200 characters, ending in a full stop, true read alone, with no history and no ledger id. It names who acts where that is not any session. *Self-review before merge* becomes *Have another agent review every pull request you wrote, before it merges.* Each rule gets its lead in the build that first needs it (*The builds*, below). Until then its bold opening phrase stands in wherever a lead is printed, or its first sentence where it has none, cut at 200 characters.
+The **lead** is the bold sentence right after the number: one instruction, at most 200 characters, ending in a full stop, true read alone, with no history and no ledger id. It is the text between the first `**` pair after the number, without those markers; backticks stay. It names who acts where that is not any session. *Self-review before merge* becomes *Have another agent review every pull request you wrote, before it merges.* Each rule gets its lead in the build that first needs it (*The builds*, below). Until then its bold opening phrase stands in wherever a lead is printed, or its first sentence where it has none, cut at 200 characters. The form is tested for the rules a guide copies, and for every rule from build 5.
 
 ### 3. The word `rule` prints a page
 
@@ -61,9 +68,8 @@ The **lead** is the bold sentence right after the number: one instruction, at mo
 
 - `rule 4.8.2 4.9` prints each page. `§` before a number is allowed.
 - A rule with sub-rules prints its page, then one line for each sub-rule: its number and its lead.
-- `rule 4` prints a section's rules, a number and lead a line. `rule` alone prints every section's heading and number. `A` is the appendix.
-- After a page it prints what changes that rule here, when anything does: the lines of the person's layers keyed to that number, a parent or a sub-rule of it (read through `cadence_layer.py`), and the repo's `[not-adopted]` line that names its section (through `cadence_config.py`'s `optouts()`; today only `"§4"` can be opted out). Build 1 makes the layer's reader take `A` as a section, so an appendix rule can be keyed too. A layer it cannot read is one warning line, never a failure.
-- A number with no rule exits 2 and prints that section's list, so the next call can be right.
+- `rule 4` prints a section's rules, a number and lead a line, sub-rules indented under their parent. `rule` alone prints every section's heading and number. `A` is the appendix.
+- A number with no rule exits 2 and prints that section's list, so the next call can be right. It reads the one file and nothing else, and never the network.
 
 ### 4. Five guides, in `files/docs/guides/`
 
@@ -79,30 +85,30 @@ The **lead** is the bold sentence right after the number: one instruction, at mo
 
 A guide is a payload file, so it opens with the payload's header comment, which also says its rule lines are copied and by what command: the reason §7.9 wants beside a copy. After that it has four parts and nothing else:
 
-1. **An opening** of at most three sentences: the role, and how to read a rule (`agent-cadence rule 4.8.2`; with no launcher, the line starting `- **§4.8.2**` in `cadence.md`).
+1. **An opening** of at most three sentences: the role, and how to read a rule (`agent-cadence rule 4.8.2`; with no launcher, `python3 files/scripts/cadence_rule.py 4.8.2` in a clone of agent-cadence at the pin).
 2. **What the role does every time**, under headings that say when (*Before you start*). Each line is `- **§N.M** <that rule's lead>`.
-3. **Read the page when**: lines of the form `- <when>: §N.M, §N.M`, for what the role meets only sometimes.
+3. **Read the page when**: lines of the form `- <when>: §N.M, §N.M`, for what the role meets only sometimes. Each number is written out, never a range, and a procedure may stand among them by its path.
 4. **An example** where one helps: one good and one bad, short.
 
-**No second home.** The lines of part 2 are copied from the rules by `cadence_rule.py --guides --write`, never typed. `--guides --check` fails, and so does the test, when a line differs from its rule's lead. This is a copy with a reason, as §7.9 asks: a guide must be readable whole, with no tool, and go into a brief as it is. Parts 1, 3 and 4 state no rule. An example that has a reader in this repo (a title, a `cadence-review:` line) is fed to it by the test.
+**No second home.** The lines of part 2 are copied from the rules by `cadence_rule.py --guides --write`, never typed. `--write` rewrites the text after the number on each line of the form `- **§N.M** …` and touches nothing else. `--guides --check` exits 1, naming each line that differs from its rule's lead, and the test runs it. This is a copy with a reason, as §7.9 asks: a guide must be readable whole, with no tool, and go into a brief as it is. Parts 1, 3 and 4 state no rule. An example that has a reader in this repo (a title, a `cadence-review:` line) is fed to it by the test.
 
-**Who keeps a guide true.** Whoever changes a rule, in the same pull request: a changed lead by `--write`, and a new rule by choosing where it goes. The test fails while any rule is in no guide's part 2 or 3 and not in `guides/README.md`'s list of *rules in no guide*, each with a few words why (a carve-out only a tool uses). A parent's number covers its sub-rules.
+**Who keeps a guide true.** Whoever changes a rule, in the same pull request: a changed lead by `--write`, and a new rule by choosing where it goes. From build 5, when all five guides exist, the test fails while any rule is in no guide's part 2 or 3 and not in `guides/README.md`'s list of *rules in no guide*, each with a few words why (a carve-out only a tool uses). A parent's number covers its sub-rules.
 
 `cadence_rule.py`, each guide, `guides/README.md` and `parity-pairs.md` are payload files: the build that adds one adds it to `sync.sh`'s `SYNC_FILES` and to the README's table of file classes.
 
 ### 5. Limits, held by a test
 
-- **A guide: 4,000 characters**, about 1,000 tokens. The two drafts below are under 2,000, which leaves room for TD-316's lines.
+- **A guide: 4,000 characters**, about 1,000 tokens. The two drafts below are about 1,500 and 2,200, which leaves room for TD-316's lines.
 - **A rule's page: 2,500 characters**, about 625 tokens, counted from its `- **§` to the next rule or heading, without its sub-rules.
 
-`tests/fixtures/rule_sizes.txt` names the rules over the limit when the first build lands, each with its size. A listed rule may shrink and never grow, its line is taken out once it fits, and no line is added. The file is empty and removed when the splits end.
+`tests/fixtures/rule_sizes.txt` names the 17 rules over the limit, one line each, `<number> <characters>`. The test fails when a rule over the limit is not listed, when a listed rule is larger than its line says, and when a listed rule now fits, so its line is taken out in the pull request that brings it under. No line is ever added: a split divides until each of its sub-rules fits. The file goes when it is empty, in build 4.
 
 So a builder who reads the guide and ten full pages reads about 7,250 tokens, under a quarter of today's.
 
 ### 6. Split first, cut after, never both at once
 
 - **A split** divides a rule and changes none of its words: it adds numbers and leads. The reviewer runs `git diff --word-diff=porcelain` on it and finds no removed word, except list punctuation and a bold title that became the lead. It cannot drop a rule, so it is quick and goes first. By itself it brings the rules under the limit.
-- **A cut** then shortens a rule to what to do. Its pull request carries a table, kept in `docs/plans/rule-moves/TD-<build>.md`, with a row for each statement of the old text that binds or explains, and where it went: the rule, a sub-rule, a tool's message or `--help` (with the test that shows it), `cadence-rationale.md`, `cadence-incidents.md`, or dropped as history. The reviewer reads the old text against the table and looks for a statement with no row.
+- **A cut** then shortens a rule to what to do. Its pull request carries a table, kept in `docs/plans/rule-moves/TD-<build>.md`, with a row for each statement of the old text that binds or explains, opening with its first words as they stood, and where it went: the rule, a sub-rule, a tool's message or `--help` (with the test that shows it), `cadence-rationale.md`, `cadence-incidents.md`, or dropped as history. The reviewer reads the old text at the base commit against the table, finds each row's words there and its content where the row sends it, and looks for a statement with no row.
 
 What goes where in a cut: what to do stays; the reason goes to the rationale; what happened once goes to the incidents; a ledger id or date goes to the rationale with its reason; an edge case that a tool refuses goes to that tool's message, **after** the message says what is wrong, the cure and the rule's number. An edge case no tool enforces stays in the rule.
 
@@ -119,6 +125,7 @@ Under *Philosophy and non-goals*, as its second point:
 ### 9. What others do with it
 
 - **ShiftLead** (shiftlead#TD-3452) fills `{cadence_rules}` with a guide in place of §1 to §4. Build 3 leaves a builder's and a reviewer's guide to load, so it need not wait for the rest. On an older pin `path guides/builder.md` exits 2, and its slot keeps §1 to §4. Which of its roles takes which guide is its own choice.
+- **A person's layer** needs no change: `§4.8 add:` and `§4.8 override:` cover the sub-rules, and a session is given the layer at its start, as now. `rule` prints the rulebook's text alone.
 - **A consumer** changes nothing when it takes the bump. Its `AGENTS.md` is its own, so the change log asks it to name the guide where it now says to read the rules.
 - **The seeded `AGENTS.md`** says: read the guide for your role, `session.md` if none fits, and a rule's page when the guide says to.
 - **The pull request procedure's reviewer prompt** (`procedures/cadence.md` step 3) names `guides/reviewer.md`, so a reviewer started from any repo has it.
@@ -139,7 +146,7 @@ The split's sub-rules, in order. The parent keeps who reviews and which model.
 | §4.8.7 | a design's reach | §4.8.15 | who gives the Go |
 | §4.8.8 | the fact-checks in a design's rounds | §4.8.16 | the end-of-rounds item, and after it |
 
-A sub-rule still over the limit is divided again at the same level, by adding the next free number: §4.8.10 and §4.8.16 will be, at about 3,400 and 5,100 characters before a cut.
+A sub-rule still over the limit is divided again at the same level, by adding the next free number, in the same pull request: §4.8.10 and §4.8.16 will be, at about 3,400 and 5,100 characters before a cut.
 
 ### Two guides, as they would read
 
@@ -149,7 +156,7 @@ These are drafts. They fix the guides' shape and coverage, and a build may rewor
 
 > # Guide: a reviewer
 >
-> You read one change and say whether it should merge. You change nothing. Read a rule's page with `agent-cadence rule 4.8.2`; with no launcher, it is the line starting `- **§4.8.2**` in `cadence.md`.
+> You read one change and say whether it should merge. You change nothing. Read a rule's page with `agent-cadence rule 4.8.2`; with no launcher, `python3 files/scripts/cadence_rule.py 4.8.2` in a clone of agent-cadence at the pin.
 >
 > ## How you read
 > - **§4.8.2** Read the change at its head commit, by refs or in a worktree of your own, never in its author's tree.
@@ -164,26 +171,27 @@ These are drafts. They fix the guides' shape and coverage, and a build may rewor
 > - **§4.9.1** Say `SHIP` when every finding is minor, `BLOCK` when one must be fixed and read again, `FIXED` when they were.
 >
 > ## Read the page when
-> - the change is a design in its rounds: §4.8.6 to §4.8.13
+> - the change is a design in its rounds: §4.8.6, §4.8.8, §4.8.10, §4.8.11, §4.8.13
 > - it edits the ledger or the board: §2.3, §2.12, §3.3
 > - it writes or changes a rule: §7.9, §3.7
 > - it records a decision: §7.5
 >
 > ## Example
-> - **Good:** *build-changing: `retry()` sleeps before the first try, so a call that works takes a second. `client.py:40`.*
-> - **Bad:** *The retry logic could be cleaner.* It names no harm, no place and no label.
+> - **Good:** *build-changing: the plan says the settings file is read once. `client.py:40` reads it again on each call, so a builder would cache the wrong one.*
+> - **Bad:** *The part on settings could be clearer.* It names no harm, no place and no label.
 
 **`builder.md`**
 
 > # Guide: a builder
 >
-> You take one ledger entry to a pull request that is reviewed and ready to merge. Read a rule's page with `agent-cadence rule 2.9`; with no launcher, it is the line starting `- **§2.9**` in `cadence.md`.
+> You take one ledger entry to a pull request that is reviewed and ready to merge. Read a rule's page with `agent-cadence rule 2.9`; with no launcher, `python3 files/scripts/cadence_rule.py 2.9` in a clone of agent-cadence at the pin.
 >
 > ## Before you start
 > - **§1.1** Work in a worktree of your own; the main checkout belongs to one session, the anchor.
 > - **§2.9** Check the entry against the code, and run `forge.py in-flight TD-NNN`, before you start on it.
 >
 > ## While you work
+> - **§4.1** Take every change through a branch and a pull request; never commit to the default branch.
 > - **§1.3** Base every pull request on the default branch, never on another topic branch.
 > - **§2.1** File a ledger entry, with `ledger.py new`, for every problem you find and do not fix here.
 > - **§2.12** Change the ledger through `ledger.py`, never by hand where a command does it.
@@ -200,8 +208,8 @@ These are drafts. They fix the guides' shape and coverage, and a build may rewor
 > ## Read the page when
 > - you file an entry: §2.3, §2.4, §2.11
 > - something waits on the person: §3.3, §3.5, §2.14
-> - you post the review's comment: §4.9
-> - you merge: §4.2, §1.4
+> - you have your change reviewed, and post the review: `procedures/cadence.md` step 3, §4.9
+> - you merge: `procedures/cadence.md` step 5, §4.2, §1.4
 > - your change is deployed, or must be looked at later: §5.1, §6.1
 > - you write down what you learned: §7.1, §7.13
 > - you start another agent: §8.1, §8.2
@@ -218,12 +226,13 @@ Each is `Part of` TD-315 and is blocked on the one before it. Every build adds i
 |---|---|---|
 | 1 | **The reader and the checks.** `cadence_rule.py`, the word `rule`, the number and size fixtures, the citation test, sub-numbers in the parity test's uniqueness check; the README's priority; `[far-reaching]` | any of the 93 rules prints by its number, and the tests hold sizes and numbers |
 | 2 | **The reviewer.** Split §4.8 and §4.9 (what each verdict word means becomes §4.9.1); move §7.9's table of parity pairs to `files/docs/parity-pairs.md`, with the tests that read it; `--guides`; `guides/README.md`; `reviewer.md`; the procedure's prompt names it | `reviewer.md` is within the limit, and its test fails when a lead changes |
-| 3 | **The builder.** Split the rest of §1 to §4 that is over the limit; `builder.md`; tell ShiftLead that shiftlead#TD-3452 can start | no rule of §1 to §4 is over the limit, and `builder.md` is within it |
-| 4 | **The other three guides.** `designer.md`, `auditor.md`, `session.md`; the seeded `AGENTS.md`; split §9.12, §9.18 and §9.19; every rule has its lead and its place; the sizes fixture goes | every role has its guide, and no page is over the limit |
-| 5 | **Cut §4** | its table of moves is complete and read |
-| 6 | **Cut §2** | the same |
-| 7 | **Cut §3** | the same |
-| 8 | **Cut §1, §5 to §9 and the appendix** | the same, and TD-315 archives with it |
+| 3 | **The builder.** Split the rules of §2 that are over the limit, and §4.2, §4.6 and §4.12; `builder.md`; tell ShiftLead that shiftlead#TD-3452 can start | no rule of §2 or §4 is over the limit, and `builder.md` is within its own |
+| 4 | **The other splits.** §3.3, §3.4, §3.5, §3.9, §9.12, §9.18 and §9.19 | no page is over the limit, and the sizes fixture is gone |
+| 5 | **The other three guides.** `designer.md`, `auditor.md`, `session.md`; the seeded `AGENTS.md`; every rule has its lead and its place, and the tests hold both | every role has its guide |
+| 6 | **Cut §4** | its table of moves is complete and read |
+| 7 | **Cut §2** | the same |
+| 8 | **Cut §3** | the same |
+| 9 | **Cut §1, §5 to §9 and the appendix** | the same, and TD-315 archives with it |
 
 In builds 2 to 4 each reader in the table under *Context* that finds its text by the line it stands on is changed in the same pull request as the split that moves it.
 
