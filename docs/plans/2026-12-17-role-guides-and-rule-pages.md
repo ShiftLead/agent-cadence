@@ -9,7 +9,7 @@
 Figures are of `files/docs/cadence.md` at efca53c, in characters, with a token taken as four characters.
 
 - **What is read.** A session told to read §1 to §4 reads 133,479 characters, about 33,400 tokens, before any work. Ten of ShiftLead's briefs say so.
-- **Where the size is.** The file has 93 numbered rules: 90 in §1 to §9 and three in the appendix. 17 of them are over 2,500 characters and hold 72% of the rules' text (134,526 of 187,141). §4.8 alone is 20,750. The other 76 are already short.
+- **Where the size is.** The file has 93 numbered rules: 90 in §1 to §9 and three in the appendix. 17 of them are over 2,500 characters and hold 72% of the rules' text (134,524 of 187,129). §4.8 alone is 20,750. The other 76 are already short.
 - **Two things are mixed in the long ones**: several rules under one number (§4.8 holds the review of a pull request and the whole ending of a design's rounds), and history, reasons and edge cases beside what to do.
 - **What is already there to build on.**
   - A pinned tree's words are its own (`launcher/words.py`), so a new word needs no new launcher.
@@ -236,7 +236,7 @@ Each is `Part of` TD-315 and is blocked on the one before it. Every build adds i
 |---|---|---|
 | 1 | **The reader and the checks.** `cadence_rule.py`, the word `rule`, the number and size fixtures, the citation test, sub-numbers in the parity test's uniqueness check; the README's priority; `[far-reaching]` | any of the 93 rules prints by its number, and the tests hold sizes and numbers |
 | 2 | **The reviewer.** Split §4.8 and §4.9 (what each verdict word means becomes §4.9.1); move §7.9's table of parity pairs to `files/docs/parity-pairs.md`, with the tests that read it; `--guides`; `guides/README.md`; `reviewer.md`; the procedure's prompt names it | `reviewer.md` is within the limit, and its test fails when a lead changes |
-| 3 | **The builder.** Split the rules of §2 that are over the limit, and §4.2, §4.6 and §4.12; §4.14 from the file's opening, with `procedures/cadence.md`'s pointer to *Forges* changed to it; `builder.md`; tell ShiftLead that shiftlead#TD-3452 can start | no rule of §2 or §4 is over the limit, and `builder.md` is within its own |
+| 3 | **The builder.** Split the rules of §2 that are over the limit, and §4.2, §4.6 and §4.12; §4.14 from the file's opening, with `procedures/cadence.md`'s pointer to *Forges* changed to it; `builder.md`; mail ShiftLead's designer (`ao msg`) that shiftlead#TD-3452 can start, and that its gate should name this build in place of TD-315, which closes only with build 9 | no rule of §2 or §4 is over the limit, and `builder.md` is within its own |
 | 4 | **The other splits.** §3.3, §3.4, §3.5, §3.9, §9.12, §9.18 and §9.19 | no page is over the limit, and the sizes fixture is gone |
 | 5 | **The other three guides.** `designer.md`, `auditor.md`, `session.md`; the seeded `AGENTS.md`; every rule has its lead (by the same proof as a split, and divided if the lead takes it over the limit) and its place, and the tests hold both | every role has its guide |
 | 6 | **Cut §4** | its table of moves is complete and read |
