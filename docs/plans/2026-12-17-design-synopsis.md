@@ -21,12 +21,12 @@ For holding the rule: **a row of the cadence check** could judge only the form (
 
 ## Decision
 
-1. **The file.** A design that goes through review rounds keeps `docs/synopses/TD-<design>.md`, in the repo that holds the design's entry, beside its review record. There is one per design: a bought round or a `Hold` revision rewrites the design's own.
+1. **The file.** A design that goes through review rounds keeps `docs/synopses/TD-<design>.md`, in the repo that holds the design's entry and its review record. There is one per design: a bought round or a `Hold` revision rewrites the design's own.
 2. **When.** Each round's PR writes it last, after the round's fixes, and rewrites it whole, so it says what the design says now. A later fix that changes what it says (the closing fact-check's, a closing read's) is carried into it in the same commit.
-3. **The shape.** `# TD-<n>: <the entry's title>`, then *What it does*, *The key choices, and why*, *What it rules out*, *What you will see*; at most 40 non-blank lines of at most 120 columns. Plain words: no finding ids, no code, no file references. A repo's own `docs/synopses/README.md` or test may add to this, never drop from it.
+3. **The shape.** `# TD-<n>: <the entry's title>` (its backticks dropped), then *What it does*, *The key choices, and why*, *What it rules out*, *What you will see*; at most 40 non-blank lines of at most 120 columns, headings counted. Plain words: under the title, no finding ids, no code, no file references. A repo's own `docs/synopses/README.md` or test may add to this, never drop from it.
 4. **The closing fact-check reads it whole against the design:** it says nothing the design does not, and leaves out none of the choices the person would weigh. A finding about the synopsis alone is `minor`, since builders build from the plan; so it never opens a closing read or another round, and TD-247's one re-run reads its fix.
-5. **The end-of-rounds item names it by its path,** first in its context, with the review record's beside it. The item and the record keep their finding-level words and do not repeat it.
-6. **Not asked for:** a design whose rounds had ended before this reached its repo. One still in its rounds writes it in its next round's PR, or with its closing fact-check if no round is left.
+5. **The end-of-rounds item names it by its path,** first in its detail block's **Context:** (not the header field, which names the gate alone), with the review record's beside it. The item and the record keep their finding-level words and do not repeat it.
+6. **Not asked for:** a design whose closing fact-check had run when this reached its repo (its pin's bump). One still in its rounds writes it in its next round's PR, or with its closing fact-check if no round is left.
 
 TD-243, which TD-249 asked about, was settled by ADR 2026-11-17 (the closing read); this changes nothing there.
 

@@ -68,8 +68,9 @@ The record file's form (cadence.md §4.8; Source: backfill only for one written 
 | F1 | 1 | R1 \| person | <the mechanism, in a phrase> | <what is wrong> | build-changing \| minor | applied \| rejected: <why> \| open \| reopens F<n> |
 
 The same design keeps a synopsis for the person in docs/synopses/TD-NNN.md (cadence.md §4.8 *The
-synopsis*, TD-249): plain words, at most 40 non-blank lines of at most 120 columns, no finding ids,
-code or file references, rewritten whole by each round's PR. Its form:
+synopsis*, TD-249): plain words, at most 40 non-blank lines of at most 120 columns, headings
+counted, and under the title no finding ids, code or file references; rewritten whole by each round's PR.
+Its form, the title's backticks dropped:
 
 # TD-NNN: <the entry's title>
 
