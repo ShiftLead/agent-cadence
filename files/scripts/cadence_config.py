@@ -31,7 +31,7 @@ Where a value comes from, the first that has it (cadence.md §9.18):
     default  KEYS below
 A repo key (REPO_KEYS below: precheck, ledger-ids-host, publish-gate) has the repo row only — no env, no machine file, no
 default: it is a decision about that one repo; so are its tables — the opt-outs, the pin,
-[precheck-paths] (TD-155, read by precheck_paths()) and [far-reaching] (TD-281, read by far_reaching()). A machine key (MACHINE_KEYS below: layers) has the
+[precheck-paths] (TD-155, read by precheck_paths()) and [far-reaching] (TD-281, read by far_reaching()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes) has the
 machine row only — no env, no repo file, no default: it belongs to the person, and follows them
 from repo to repo rather than travelling with any one (TD-126).
 

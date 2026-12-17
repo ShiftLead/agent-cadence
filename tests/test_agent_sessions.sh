@@ -473,6 +473,9 @@ for line in 'grok-homes = ["~/.config/grok-gone", "~/.config/grok-b"]' 'grok-hom
         && grep -q "^None 0 \['grok transcripts: grok-homes names" <<< "$(gq "$TMP/emptyrepo")" \
         && [ "$(gq "$TMP/emptyrepo" claude | cut -d' ' -f2-)" = "0 []" ] || { bad "11w $line: $(gq "$R4") / $(gq "$TMP/emptyrepo")"; f11w=1; }
 done
+# a file where a home should be: blind, by name
+echo 'grok-homes = ["~/.config/grok-file", "~/.config/grok-b"]' > "$MT"
+grep -q "^True 1 \['grok transcripts: .*/grok-file unreadable" <<< "$(gq "$R4")" || { bad "11w a file: $(gq "$R4")"; f11w=1; }
 [ "$f11w" = 0 ] && ok "11w an entry that names no directory: blind where grok is listed, and the other homes still read"
 echo 'grok-homes = "~/.config/grok-b"' > "$MT"
 grep -q "^None 0 \[.*the grok-homes setting could not be read (.*grok-homes must be an array" <<< "$(gq "$R4")" \
