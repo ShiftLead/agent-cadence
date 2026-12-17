@@ -10,10 +10,27 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "a1452dd19841",
+  "ask": "Build ended as other, what next?",
+  "context": "TD-315's design merged in #325 with Paul's word; its nine builds TD-318 to TD-326 are filed held on decision (Paul), and the board item asks for his Go. Paul answered Go by mail, but a session may not write it, and ao msg --lift found no hold on TD-315 (it is on main), so the lift waits on his press of the board item. TD-315 archives with its last build, TD-326.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-17T22:42:12Z",
+  "after_merge": false,
+  "adopted": {
+   "gate": "decision (Paul)",
+   "lifts": 0
+  }
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -66,18 +83,7 @@
    "at": "2026-12-17T22:42:12Z"
   }
  ],
- "intent": {
-  "person": "Paul",
-  "ask": "Build ended as other, what next?",
-  "context": "TD-315's design merged in #325 with Paul's word; its nine builds TD-318 to TD-326 are filed held on decision (Paul), and the board item asks for his Go. Paul answered Go by mail, but a session may not write it, and ao msg --lift found no hold on TD-315 (it is on main), so the lift waits on his press of the board item. TD-315 archives with its last build, TD-326.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-17T22:42:12Z",
-  "nonce": "a1452dd19841",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-315": {}
