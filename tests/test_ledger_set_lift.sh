@@ -432,5 +432,19 @@ g set TD-002 --blocked-by "" --by Robin --override "away" >/dev/null 2>"$TMP/err
 [ $rc -eq 1 ] && same docs && grep -q "only a person's own session" "$TMP/err" \
   && ok "an override from an unattended session is still refused, a recorded answer or not" || bad "override (rc=$rc): $(cat "$TMP/err")"
 
+# --- TD-313: a lift, a reassign or an override beside a missing cross-repo blocker is judged and not made
+reset; n=0
+lp set TD-002 --blocked-by "w#TD-998, w#TD-999" --by Robin >/dev/null 2>"$TMP/err"; r1=$?
+grep -q 'w has no TD-998' "$TMP/err" && grep -q 'w has no TD-999' "$TMP/err" && same docs && n=$((n+1))
+lp set TD-002 --blocked-by "w#TD-999, decision (Sam)" --by Robin --why "Sam owns exports now" >/dev/null 2>"$TMP/err2"; r2=$?
+grep -q 'w has no TD-999' "$TMP/err2" && same docs && n=$((n+1))
+lp set TD-002 --blocked-by "w#TD-999" --by Sam --override "Robin is away a month" >/dev/null 2>"$TMP/err3"; r3=$?
+grep -q 'w has no TD-999' "$TMP/err3" && same docs && n=$((n+1))
+lp set TD-003 --blocked-by "w#TD-999" --by Robin --answer Maybe >/dev/null 2>"$TMP/err4"; r4=$?
+grep -q 'w has no TD-999' "$TMP/err4" && grep -q 'Maybe.* does not lift the covering item' "$TMP/err4" && same docs && n=$((n+1))
+[ "$r1$r2$r3$r4" = 1111 ] && [ $n = 4 ] \
+  && ok "a lift, a reassign and an override with a missing blocker write neither the entry nor the board, and the lift's own refusal is named too" \
+  || bad "judged lifts ($r1 $r2 $r3 $r4, $n of 4): $(cat "$TMP/err" "$TMP/err2" "$TMP/err3" "$TMP/err4")"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

@@ -107,15 +107,16 @@ that ``--check --since origin/<default>`` counts as an error (``cross-repo`` a n
 prose (``prose-wait``), and on a ``<repo>#TD-n`` blocker whose roster repo was read and has no such entry
 and no open PR there that adds it (TD-246: one that does is written, with a note naming the PR) —
 all judged once before the take, under a provisional id, so a refusal spends no id, then again with the
-id flags. It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1
-ledger (split first), or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
+id flags. Every one of those checks runs before the first refusal ends the run, so one run names every problem
+(TD-313); ledgerboard's own writer still stops at its first. ``--field "Id take=…"`` is refused: ``new`` writes it.
+It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1 ledger (split first), or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
 
 ``set``, ``note`` and ``edit`` (TD-199) change one open entry through ledgerboard's writer (``plan_edit()``),
 in canonical form: ``set`` takes ``new``'s field flags (an empty value removes the field), ``note`` appends
 a dated line to the Log, ``edit`` replaces one section (or adds it where SPEC puts it). Each refuses
 as ``new`` does — a flag the edit brings that the gate fails, a prose wait on the entry, a ``<repo>#TD-n``
-blocker ``set`` adds whose roster repo lacks it — and an entry ``canonical()`` refuses, with its hand fix;
-an archived entry is not edited. A ``set`` whose Blocked by drops a ``decision (<person>)`` is that person's
+blocker ``set`` adds whose roster repo lacks it, every refusal in one run (TD-313) — and an entry
+``canonical()`` refuses, with its hand fix; an archived entry is not edited. A ``set`` whose Blocked by drops a ``decision (<person>)`` is that person's
 lift (TD-218, ``_set_lift``): it takes ``--by <person>`` (and ``--answer``, default ``Go``), is refused from
 any session but a person's own (``agent_sessions.person_session_refusal()``), logs ``gate lifted`` through
 ledgerboard's ``lift_gate()``, and answers the covering board item (``board.py decide --board-only``) — or
@@ -1138,10 +1139,10 @@ class _Writer:
 
     def xrepo_refused(self, value: str | None, was: str = "") -> bool:
         """A ``<repo>#TD-n`` this Blocked by value adds (not in ``was``) whose roster repo was read and has
-        no such entry (TD-153's missing) is refused, saying to fetch there — unless an open PR in that repo
-        adds the entry's file (TD-246): then it is written with a note naming the PR. The block holds, since a
+        no such entry (TD-153's missing) is refused, each one said, saying to fetch there — unless an open PR in
+        that repo adds the entry's file (TD-246): then it is written with a note naming the PR. The block holds, since a
         missing entry never lifts, and ``--check`` flags it until the PR merges and the clone is fetched."""
-        had = set(parse_blocked(was)[0])
+        had, refused = set(parse_blocked(was)[0]), False
         for item in parse_blocked(value or "")[0]:
             m = XREPO_ITEM_RE.match(item.strip())
             if not m or item in had:
@@ -1157,8 +1158,8 @@ class _Writer:
                     continue
                 self.say(self.cmd, f"refused — Blocked by {item}: {st['why']}, and {why}; if it was filed "
                                    f"since, `git -C {repo_root} fetch` and run again", 1)
-                return True
-        return False
+                refused = True
+        return refused
 
     def refused(self, tid: str, name: str, entry: str, with_ids: bool = True, notes: bool = True) -> bool:
         """Whether ``entry``, written as ``name``, brings a flag the gate fails (or a prose wait on itself);
@@ -1166,11 +1167,13 @@ class _Writer:
         return self.refused_changes(tid, {self.ledger / name: entry}, with_ids, notes)
 
     def refused_changes(self, tid: str, changes: Mapping[Path, str | None], with_ids: bool = True,
-                        notes: bool = True) -> bool:
-        """``refused()`` for several files at once, each written with its text or removed (None) — a move."""
+                        notes: bool = True, said: str = "") -> bool:
+        """``refused()`` for several files at once, each written with its text or removed (None) — a move.
+        ``said``: a refusal already printed, whose flags are not said again (TD-313)."""
         before = _gate_flags(self.ledger, self.io, self.ref, self.then, self.roster, with_ids)
         after = _gate_flags(self.ledger, _overlay(self.io, changes), self.ref, self.then, self.roster, with_ids)
         refuse, info = _introduced(before, after, tid)
+        refuse = [r for r in refuse if not said or r["text"].lstrip("⚠ℹ ") not in said]
         for r in info if notes else []:
             self.say(self.cmd, f"note — {r['text']}", 0)
         for r in refuse:
@@ -1213,20 +1216,45 @@ def _read_body(ap: argparse.ArgumentParser, flag: str, src: str) -> str:
         ap.error(f"{flag}: cannot read {src} ({e.__class__.__name__})")
 
 
+# the two rules a filing session meets first, said in --help (TD-313; cadence.md §2.3, ledgerboard's SPEC)
+TITLE_HELP = ("the heading's title, in plain words: what is wrong or wanted, with no file path, code name, id or label, "
+              "such as \"A stopped team's lanes gain work and nothing says so\"")
+BOLD_HELP = "no paragraph of it may open in bold, since that starts a section of its own"
+
+
+def _judged_text(tid: str, title: str, fields: list[tuple[str, str]], sections: list[tuple[str, str]]) -> str | None:
+    """A new entry ``plan_new()`` refused, as text this script's own flags can still be read from (TD-313): a
+    section that would not read back as given holds a stand-in, and Location, a section no flag reads, is left
+    out. None where its title or a field is what cannot be written."""
+    def reads(name: str, words: str) -> bool:
+        try:
+            return bool(LB.entry_text(tid, "x", [("Priority", "Low")], [(name, words)]))
+        except LB.Refused:
+            return False
+    try:
+        return LB.entry_text(tid, title, [(n, v) for n, v in fields if field_key(n) != "location"],
+                             [(n, t if reads(n, t) else "refused above") for n, t in sections])
+    except LB.Refused:
+        return None
+
+
 def new(argv: list[str]) -> int:
-    """``ledger.py new``: file one entry from flags, its id from the counter (TD-198)."""
+    """``ledger.py new``: file one entry from flags, its id from the counter (TD-198). Every check that needs no
+    id runs before any refusal ends the run, so one run names every problem (TD-313)."""
     ap = argparse.ArgumentParser(prog="ledger.py new",
                                  description="file a new entry in a v2 ledger, in canonical form, its id from the counter")
-    ap.add_argument("--title", required=True)
+    ap.add_argument("--title", required=True, help=TITLE_HELP)
     _field_flags(ap, {"added": "default: today", "status": "default: Open"})
     for s in ("why", "fix", "done-when"):
-        ap.add_argument(f"--{s}", metavar="FILE", help=f"the {s.replace('-', ' ').capitalize()} section from a file, or - for stdin")
+        ap.add_argument(f"--{s}", metavar="FILE", help=f"the {s.replace('-', ' ').capitalize()} section from a file, or - "
+                        f"for stdin; {BOLD_HELP}")
     ap.add_argument("--ask", metavar="FILE", help="the Ask from a file, or - for stdin: one line, the question, written "
                     "with the entry beside its decision (<person>) gate, which --blocked-by gives (ledgerboard v3.2, TD-272)")
     ap.add_argument("--context", metavar="FILE", help="the Ask's context from a file, or - for stdin: its **Context:** "
                     "section, written right after the Ask (ledgerboard v3.3, TD-284); only with --ask")
     _answer_flags(ap)
-    ap.add_argument("--id", metavar="TD-n", help="file under an id already taken from the counter, instead of taking one")
+    ap.add_argument("--id", metavar="TD-n", help="file under an id already taken from the counter, instead of taking "
+                    "one; the Id take line is written from that take, so never give it with --field")
     ap.add_argument("--by", help="the take's by (ledger_next_id.py --by), for a front end filing for its caller")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
@@ -1263,49 +1291,57 @@ def new(argv: list[str]) -> int:
     w = _Writer.open("new", a.ledger)
     if isinstance(w, int):
         return w
-    if _person_text(w, "new", title=a.title, ask=next((b for n, b in sections if n == "Ask"), None),
-                    context=next((b for n, b in sections if n == "Context"), None), answers=answer_secs.get("Answers")):
-        return 1
     known = LB.heading_nums(w.text) | LB.heading_nums(w.arch)
-    if w.xrepo_refused(_field_value(fields, "blocked by")):
-        return 1
-
     try:
         led, base = w.lb_ledgers()
     except LBL.Unusable as e:
         return w.say("new", str(e), 2)
 
-    def render(tid: str, take: str | None) -> "LBL.Plan | int":
+    def planned(tid: str, take: str | None) -> "LBL.Plan":
         """The package writer's plan for the entry (TD-188): ``plan_new()`` writes the take's nonce as ``Id
         take``, and never ``Taken by`` (retired, step 4)."""
-        try:
-            plan = LBL.plan_new(led, tid, a.title, fields, sections, take=take, base=base,
-                                resolve=w.roster.resolve)
-            out = next(t for t in plan.changes.values() if t is not None)
-            if LB.canonical(out) != out:
-                raise LB.Refused("the entry would not be in canonical form")
-            return plan
-        except LBL.Unusable as e:
-            return w.say("new", str(e), 2)
-        except LB.Refused as e:
-            return w.say("new", f"refused — {e}", 1)
+        plan = LBL.plan_new(led, tid, a.title, fields, sections, take=take, base=base, resolve=w.roster.resolve)
+        if LB.canonical(text_of(plan)) != text_of(plan):
+            raise LB.Refused("the entry would not be in canonical form")
+        return plan
 
     def text_of(plan: "LBL.Plan") -> str:
         return next(t for t in plan.changes.values() if t is not None)
 
-    # Everything but the id is judged first, under a provisional one, so a refusal spends no take.
+    # Everything but the id is judged first, under a provisional one, so a refusal spends no take; and every
+    # check runs before any of them ends the run, so one run names every problem (TD-313).
+    codes = []
+    if a.id and _num(a.id) in known:
+        codes.append(w.say("new", f"{LBL.tid_of(a.id)} is in the ledger or its archive already", 2))
+    if _field_value(fields, "id take") is not None:
+        codes.append(w.say("new", "refused — --field \"Id take=…\": new writes the Id take line itself, from the take "
+                                  "that gave the id; leave it out", 1))
+        fields = [(n, v) for n, v in fields if field_key(n) != "id take"]
+    if _person_text(w, "new", title=a.title, ask=next((b for n, b in sections if n == "Ask"), None),
+                    context=next((b for n, b in sections if n == "Context"), None), answers=answer_secs.get("Answers")):
+        codes.append(1)
+    if w.xrepo_refused(_field_value(fields, "blocked by")):
+        codes.append(1)
     provisional = LBL.tid_of(f"TD-{max(known, default=0) + 1}")   # at §2.2's width, as plan_new() writes it
-    plan = render(provisional, None)
-    if isinstance(plan, int):
-        return plan
-    if w.refused(provisional, f"{provisional}.md", text_of(plan), with_ids=False, notes=False):  # notes once, below
-        return w.say("new", f"no id was taken and nothing was written ({provisional} above is provisional)", 1)
+    said, text, judged = "", None, len(codes)
+    try:
+        text = text_of(planned(provisional, None))
+    except LBL.Unusable as e:
+        codes.append(w.say("new", str(e), 2))
+    except LB.Refused as e:
+        said = str(e)
+        codes.append(w.say("new", f"refused — {said}", 1))
+        text = _judged_text(provisional, a.title, fields, sections)
+    if text is not None and w.refused_changes(provisional, {w.ledger / f"{provisional}.md": text}, with_ids=False,
+                                              notes=False, said=said):  # notes once, below
+        codes.append(1)
+    if codes:
+        under = f" ({provisional} above is provisional)" if len(codes) > judged else ""
+        return w.say("new", f"{'' if a.id else 'no id was taken and '}nothing was written{under}", max(codes))
 
     import ledger_next_id as X  # sibling SYNC script: the counter (it imports this one)
     if a.id:
         tid = X.tid(_num(a.id))  # §2.2's width, as the counter writes it: TD-3 is TD-003
-        if _num(tid) in known:
-            return w.say("new", f"{tid} is in the ledger or its archive already", 2)
         takes, why = X.counter_takes(w.root)
         if takes is None:
             return w.say("new", f"refused — {why}, so {tid}'s take cannot be named", 2)
@@ -1325,8 +1361,12 @@ def new(argv: list[str]) -> int:
         if r.returncode != 0 or not res.get("ids"):
             return w.say("new", f"no id was taken — {res.get('why')}", 2)
         tid, take = res["ids"][0], res.get("id_take")
-    plan = render(tid, take)
-    if isinstance(plan, int) or w.refused(tid, f"{tid}.md", text_of(plan)):
+    plan = None
+    try:
+        plan = planned(tid, take)
+    except (LBL.Unusable, LB.Refused) as e:
+        w.say("new", f"refused — {e}", 1)
+    if plan is None or w.refused(tid, f"{tid}.md", text_of(plan)):
         return w.say("new", f"{tid} is taken and nothing was written — fix the above, then run again with --id {tid}", 1)
     path = w.ledger / f"{tid}.md"
     if path.exists():
@@ -1350,7 +1390,7 @@ def edit(cmd: str, argv: list[str]) -> int:
     ap.add_argument("id", metavar="TD-n")
     if cmd == "set":
         _field_flags(ap, {})
-        ap.add_argument("--title", help="the heading's title, logged retitled: was \"<old>\" (ledgerboard v2.8, TD-265)")
+        ap.add_argument("--title", help=f"{TITLE_HELP}; logged retitled: was \"<old>\" (ledgerboard v2.8, TD-265)")
         ap.add_argument("--by", help="who lifts the decision this Blocked by drops: that gate's person, from a "
                                      "session they started (never git's user.name)")
         ap.add_argument("--answer", help="the lifting answer (default Go): one of the covering board item's Lifts:")
@@ -1367,7 +1407,7 @@ def edit(cmd: str, argv: list[str]) -> int:
         ap.add_argument("words", help="the note, one line")
     else:
         ap.add_argument("--section", required=True, help="the section's name: Why, Fix, Done when, …")
-        ap.add_argument("--from", dest="src", metavar="FILE", help="its new text from a file, or - for stdin")
+        ap.add_argument("--from", dest="src", metavar="FILE", help=f"its new text from a file, or - for stdin; {BOLD_HELP}")
         ap.add_argument("--remove", action="store_true", help="remove the section, in place of --from: only one "
                         "named Title or as a header field (ledgerboard v2.8, TD-265)")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
@@ -1430,16 +1470,17 @@ def edit(cmd: str, argv: list[str]) -> int:
     ask = kw.get("ask") if cmd == "set" else kw["words"] if sec == "ask" else None
     context = kw.get("context") if cmd == "set" else kw["words"] if sec == "context" else None
     answers = answer_secs.get("Answers") if cmd == "set" else kw["words"] if sec == "answers" else None
-    if _person_text(w, cmd, title=kw.get("title"), ask=ask, context=context, answers=answers):
-        return 1
+    # a refusal here does not end the run: the write is still judged, and not made, so one run names every problem (TD-313)
+    stop = _person_text(w, cmd, title=kw.get("title"), ask=ask, context=context, answers=answers)
     if cmd == "set":
         if w.xrepo_refused(_field_value(given, "blocked by"), _blocked_raw(w, a.id)):
-            return w.say(cmd, "nothing was written", 1)
+            w.say(cmd, "nothing was written", 1)
+            stop = True
         if a.by is not None:
-            return _set_lift(w, a.id, kw["fields"], a.by, a.answer, a.why, a.override)
+            return _set_lift(w, a.id, kw["fields"], a.by, a.answer, a.why, a.override, judge=stop)
         if answer_secs:
-            return _set_answers(w, a.id, kw, answer_secs)
-    return _lb_edit(w, cmd, a.id, kw)
+            return _set_answers(w, a.id, kw, answer_secs, judge=stop)
+    return _lb_edit(w, cmd, a.id, kw, judge=stop)
 
 
 def lift(argv: list[str]) -> int:
@@ -1509,33 +1550,40 @@ def _answer_sections(ap: argparse.ArgumentParser, a: argparse.Namespace) -> dict
     return out
 
 
-def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str]) -> int:
+def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bool = False) -> int:
     """``set … --answers A [--lifts L]`` (TD-285): the package's ``set`` (fields, title, Ask, Context) where any is
     given, then the entry's ``**Lifts:**`` and ``**Answers:**`` sections written by its ``edit_entry()``, and the
     whole judged once by its ``gate()`` — one write, since an Answers whose labels hold no Go is refused
-    (``answers-unusable``) until its Lifts names one. 1 refused, 2 unusable, 4 the write failed."""
+    (``answers-unusable``) until its Lifts names one. 1 refused, 2 unusable, 4 the write failed. ``judge``: refused
+    already, so judged for its other refusals and not written (TD-313)."""
     rest = {k: v for k, v in kw.items() if k != "today"}
+    out = path = None   # out: the whole edit, once made — what the gate and this script's own flags read
     try:
         led, base = w.lb_ledgers()
         path, archived = led.entry_file(LBL.tid_of(tid))
         if archived:
             raise LBL.Unusable(f"{tid} is archived ({path}): it is edited only once reopened")
-        text = out = led.files[path]
+        text = new = led.files[path]
         if rest.get("fields") or any(k in rest for k in ("title", "ask", "context")):
-            out = LBL.plan_edit(led, "set", tid, base=base, resolve=w.roster.resolve, **kw).changes.get(path, text)
+            new = LBL.plan_edit(led, "set", tid, base=base, resolve=w.roster.resolve, **kw).changes.get(path, text)
         declared = tuple(LB.declared(led.texts()[0])[0])
         for name in ("Lifts", "Answers"):  # each placed where the package puts a new section; Answers then reads first
             if name in secs:
-                out = LB.edit_entry(out, "edit", section=name, words=secs[name], today=kw["today"],
+                new = LB.edit_entry(new, "edit", section=name, words=secs[name], today=kw["today"],
                                     declared_fields=declared)
+        out = new
         notes = LBL.gate(led, {path: out}, base=base, resolve=w.roster.resolve, today=kw["today"])
     except LBL.Unusable as e:
         return w.say("set", str(e), 2)
     except LB.Refused as e:
         w.say("set", f"refused — {e}", 1)
+        if out is not None:
+            w.refused_changes(tid, {Path(path): out}, notes=False, said=str(e))
         return w.say("set", f"nothing was written to {LB.entry_path(str(w.ledger), tid, w.io[0])}", 1)
     if out != text and w.refused_changes(tid, {Path(path): out}, notes=False):
         return w.say("set", f"nothing was written to {LB.entry_path(str(w.ledger), tid, w.io[0])}", 1)
+    if judge:
+        return 1
     for n in notes:
         w.say("set", f"note — {n}", 0)
     if out != text:
@@ -1547,11 +1595,29 @@ def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str]) -> int:
     return 0
 
 
-def _lb_plan(w: _Writer, cmd: str, tid: str, kw: dict) -> "LBL.Plan | int":
+def _set_text(led: "LBL.Ledger", tid: str, kw: dict) -> dict[Path, str] | None:
+    """A ``set`` that ``plan_edit()`` refused, as the {file: text} this script's own flags can still be read from
+    (TD-313): its fields and its Ask. None for a gate route's, or where one of those is what cannot be written."""
+    if kw.get("by") is not None:
+        return None
+    try:
+        path, _ = led.entry_file(LBL.tid_of(tid))
+        out = led.files[path]
+        if kw.get("fields"):
+            out = LB.edit_entry(out, "set", fields=kw["fields"], today=kw["today"])
+        if kw.get("ask") is not None:
+            out = LB.edit_entry(out, "edit", section="Ask", words=kw["ask"], today=kw["today"])
+    except (LBL.Unusable, LB.Refused):
+        return None
+    return {Path(path): out}
+
+
+def _lb_plan(w: _Writer, cmd: str, tid: str, kw: dict, notes: bool = True) -> "LBL.Plan | int":
     """One edit planned by ledgerboard's ``plan_edit()`` (TD-216): the package reads, edits and gates against
     the ledger at origin/<default> (``check()``, with this machine's roster resolving cross-repo items); a
     ``set`` is judged here too, as ``new`` is (``refused_changes()``: the prose waits and id flags the package
-    does not read). The plan, or the exit code, said: 1 refused, 2 unusable."""
+    does not read), after a refusal of the package's too, so both are named at once (TD-313). The plan, or the
+    exit code, said: 1 refused, 2 unusable."""
     try:
         led, base = w.lb_ledgers()
         plan = LBL.plan_edit(led, cmd, tid, base=base, resolve=w.roster.resolve, **kw)
@@ -1559,21 +1625,25 @@ def _lb_plan(w: _Writer, cmd: str, tid: str, kw: dict) -> "LBL.Plan | int":
         return w.say(cmd, str(e), 2)
     except LB.Refused as e:
         w.say(cmd, f"refused — {e}", 1)
+        if cmd == "set" and (changes := _set_text(led, tid, kw)):
+            w.refused_changes(tid, changes, notes=False, said=str(e))
         return w.say(cmd, f"nothing was written to {LB.entry_path(str(w.ledger), tid, w.io[0])}", 1)
     if cmd == "set" and plan.changes and w.refused_changes(
             tid, {Path(p): t for p, t in plan.changes.items()}, notes=False):
         return w.say(cmd, f"nothing was written to {LB.entry_path(str(w.ledger), tid, w.io[0])}", 1)
-    for n in plan.info.get("notes", []):
+    for n in plan.info.get("notes", []) if notes else []:
         w.say(cmd, f"note — {n}", 0)
     return plan
 
 
-def _lb_edit(w: _Writer, cmd: str, tid: str, kw: dict) -> int:
+def _lb_edit(w: _Writer, cmd: str, tid: str, kw: dict, judge: bool = False) -> int:
     """``set``/``note``/``edit`` through ``_lb_plan()``, then written; the date is the UTC day. Exit by the
-    package's table: 1 refused, 2 unusable, 4 the write failed."""
-    plan = _lb_plan(w, cmd, tid, kw)
+    package's table: 1 refused, 2 unusable, 4 the write failed. ``judge`` as in ``_set_answers()``."""
+    plan = _lb_plan(w, cmd, tid, kw, notes=not judge)
     if isinstance(plan, int):
         return plan
+    if judge:
+        return 1
     try:
         LBL.apply(plan)
     except OSError as e:
@@ -1656,7 +1726,7 @@ def _boards(w: _Writer) -> tuple[list[tuple], dict[str, str], str]:
 
 
 def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, why: str | None = None,
-              override: str | None = None) -> int:
+              override: str | None = None, judge: bool = False) -> int:
     """``set TD-n --blocked-by … --by <person> [--answer <label>]``: the person's lift of the one
     ``decision (<person>)`` the new Blocked by drops (ledgerboard's target design §1.1, §3.1; TD-218). Refused
     unless the running session is a person's own (``agent_sessions.person_session_refusal()``), or (TD-260) the
@@ -1675,7 +1745,7 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
     writer reads the ledger as it stands to decide the close); a board refusal puts the entry back. Nothing
     is committed: the caller's PR carries both files, and takes ordinary review (it is no carve-out lift).
     A reassign (one decision swapped for another, ``--why``) and an override (``--override``) are
-    ``_set_moved()``'s."""
+    ``_set_moved()``'s. ``judge`` as in ``_set_answers()``."""
     import agent_sessions  # the session adapter: who is running this
     from ledgerboard import board as LBB
     label = " ".join((answer or "Go").split())
@@ -1705,7 +1775,8 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
         return w.say("set", "--override drops the decision; a Blocked by that swaps it for another is a reassign "
                             "(--why)", 2)
     if added or override is not None:
-        return _set_moved(w, tid, fields, by, gone[0], added[0] if added else None, why, override, led, path, text)
+        return _set_moved(w, tid, fields, by, gone[0], added[0] if added else None, why, override, led, path, text,
+                          judge)
     if why is not None:
         return w.say("set", "--why is a reassign's: a lift takes --answer, or --override with its why", 2)
     gate = gone[0]
@@ -1747,9 +1818,11 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
                             f"{', '.join(pick[1].lifts or ['Go'])}): {pick[1].id} {pick[1].words[:80]!r}", 1)
     suffix = ("no board item" if pick is None else None if pick[0] == own else f"board {names.get(pick[0], pick[0])}")
     kw = {"fields": fields, "by": by, "answer": label, "suffix": suffix}
-    plan = _lb_plan(w, "set", tid, kw)
+    plan = _lb_plan(w, "set", tid, kw, notes=not judge)
     if isinstance(plan, int):
         return plan
+    if judge:
+        return 1
     if pick is not None and pick[0] == own:
         item = pick[1]
         after = _parts_after(led, item, {path: plan.changes.get(path, text)})
@@ -1810,7 +1883,7 @@ REASSIGN_DUE_DAYS = 7  # the new person's decide item is due a week out (the boa
 
 
 def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str | None, why: str | None,
-               override: str | None, led: "LBL.Ledger", path: str, text: str) -> int:
+               override: str | None, led: "LBL.Ledger", path: str, text: str, judge: bool = False) -> int:
     """A reassign (``decision (<a>)`` swapped for ``to``, with ``why``) or an override (``decision (<a>)``
     dropped, ``override`` its why, ``by`` anyone) through ``set`` — ledgerboard's ``reassign_gate()`` or
     ``lift_gate(override=)`` — and the board notices the consumer owes for it (target design §3.1, TD-218):
@@ -1822,7 +1895,7 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
     the gate on another roster repo's board, go there by a PR in that repo (TD-226, ``_notices_pr()``: a new
     item's ``Context:`` names ``<this repo>#TD-n``), opened and left for that repo's review, never merged from
     here. Ledger first, then this board, then the other repos' PRs; any refusal restores this repo's two
-    files (a PR already opened is named, to close)."""
+    files (a PR already opened is named, to close). ``judge`` as in ``_set_answers()``."""
     from ledgerboard import board as LBB
     a = gate[len("decision ("):-1]
     b = to[len("decision ("):-1] if to else None
@@ -1840,7 +1913,7 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
                                 f"a roster board), so {what} has nowhere to go; nothing was written", 1)
         where[who] = i
     kw = {"fields": fields, "by": by, **({"why": why} if b else {"override": override})}
-    plan = _lb_plan(w, "set", tid, kw)
+    plan = _lb_plan(w, "set", tid, kw, notes=not judge)
     if isinstance(plan, int):
         return plan
     board = str(w.root / BOARD_REL)
@@ -1867,6 +1940,8 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
             return w.say("set", f"refused — {boards[i][1]}'s board was read, but no roster clone of it was found to "
                                 "open its PR from; nothing was written", 1)
         roots[i] = root
+    if judge:
+        return 1
     undo: dict[str, str | None] = {}   # each board file a write below changes, as it was (None: it was not there)
 
     def board_apply(bplan: "LBB.Plan") -> None:
