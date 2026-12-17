@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-17 — Grok profiles' past sessions are seen: `grok-homes` in the machine's `cadence.toml`
+Do: where Grok Build runs under homes of its own (a ShiftLead profile's `GROK_HOME`), add `grok-homes = ["~/.config/grok-*"]` (your paths or globs) to this machine's `cadence.toml`, above any `[[layers]]` table; the session index and the sweep then count those sessions after grok quits.
+See: cadence.md §9.18; TD-301.
+
 ## 2026-12-11 — A red precheck's full list of failing tests is in a comment when it does not fit the status
 Do: when a `cadence/precheck` description ends `+N more`, read the comment its `target_url` links to; every name a description shows before that is a whole id.
 See: cadence.md §4.12; TD-303.

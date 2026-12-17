@@ -190,6 +190,9 @@ MACHINE_KEYS = {
     "host-alias": "the name this machine signs with where a tool writes into a repo — the gate sweep's `gate "
                   "lifted` Log line, the cadence/precheck status (TD-240) and the memory harvest's stamp (TD-242): a token of [A-Za-z0-9_.@/-]; "
                   "unset, they name no host (the sweep signs `gate-sweep`), never the machine's own name",
+    "grok-homes": "the Grok homes beside ${GROK_HOME:-~/.grok} whose past sessions count here, such as a launcher's "
+                  "profiles': an array of directories, absolute or ~/, each a path or a glob (~/.config/grok-*); "
+                  "agent_sessions.py reads them with no grok running (TD-301)",
 }
 
 
@@ -220,6 +223,17 @@ def _names(v: object) -> list[str]:
     if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
         raise ValueError(f"must be an array of non-empty strings, not {v!r}")
     return [x.strip() for x in v]
+
+
+def _homes(v: object) -> list[str]:
+    """grok-homes: ["~/.config/grok-*", "/srv/grok"] — each a directory or a glob, absolute or ~/."""
+    if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
+        raise ValueError(f"must be an array of non-empty strings, not {v!r}")
+    out = [x.strip() for x in v]
+    for x in out:
+        if not (os.path.isabs(x) or x.startswith("~/")):
+            raise ValueError(f"each must be absolute or start with ~/, not {x!r}")
+    return out
 
 
 HOST_TOKEN_RE = re.compile(r"[A-Za-z0-9_.@/-]+")
@@ -253,7 +267,7 @@ REPO_CHOICES = {"ledger-ids-host": ("on", "off"), "publish-gate": ("required", "
 
 # key -> a function returning the value to use, or raising ValueError naming what is wrong.
 # `get`, every importer through resolve(), and --check all go through it.
-VALIDATE = {"worktree-root": _rel_dir, "attention-scope": _scope, "review-outcomes": _onoff, "review-model": _models, "fact-check-model": _model, "layers": _layers, "publish-names": _names, "host-alias": _alias, **{k: _count for k in COUNT_KEYS}, "design-hold-rounds": _hold_rounds}
+VALIDATE = {"worktree-root": _rel_dir, "attention-scope": _scope, "review-outcomes": _onoff, "review-model": _models, "fact-check-model": _model, "layers": _layers, "publish-names": _names, "host-alias": _alias, "grok-homes": _homes, **{k: _count for k in COUNT_KEYS}, "design-hold-rounds": _hold_rounds}
 
 
 # The opt-outs (TD-072, moved here by TD-096): tables in the repo's file, never the machine's —

@@ -405,7 +405,7 @@ grep -q "^\[('grok:$GPID', '$R')\] | \[.*lists session $GID (pid $GPID), which /
 kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 rm "$GROK_HOME/active_sessions.json"
 # a ShiftLead profile's grok runs with its own GROK_HOME: its transcripts and its open-session row are read
-# there while it runs, beside the default home's; once it quits, that home is not known (TD-301)
+# there while it runs, beside the default home's; once it quits, only the machine's grok-homes names it (TD-301, 11v)
 PH="$TMP/profilehome"; GS0="$GS"; GS="$PH/sessions"
 gsession 01a1de5e-0000-7000-8000-000000000007 "$R/.claude/worktrees/gw6" "from a profile" "ok"; GS="$GS0"
 gh6() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; h = A.history_dirs("."); print([b for b in h.blind if sys.argv[1] in b], [str(i[1]) for i in h.items if i[0] == "grok" and i[2] == "gw6"])' "$TMP"); }
@@ -440,11 +440,48 @@ started "$TMP/grok.pid"
 out=$(cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; h = A.history_dirs("."); print([b for b in h.blind if sys.argv[1] in b], any(i[0] == "grok" for i in h.items), A.ever_ran("."))' "$TMP/nohome")
 [ "$out" = "[] True True" ] && ok "11u'' a running grok whose home is not there: the other homes' history stands" || bad "11u'': $out"
 kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
+# TD-301: grok-homes in the machine's cadence.toml names the profiles' homes, read with no grok running: a
+# path, a ~/ path or a glob. Stubbing the process scan pins "no grok running" whatever the host runs.
+MT="$AGENT_CADENCE_REG_DIR/cadence.toml"; R4="$TMP/repo4"; mkdir -p "$R4" "$TMP/emptyrepo" "$HOME/.config/grok-a" "$HOME/.config/grok-b"
+GS="$HOME/.config/grok-b/sessions"; gsession 01a1de5e-0000-7000-8000-000000000008 "$R4" "from a quit profile" "ok"; GS="$GS0"
+touch "$HOME/.config/grok-file"
+cat > "$TMP/gq.py" <<'PY'
+import sys, agent_sessions as A
+A._grok_argv = lambda pid: None
+h = A.history_dirs(sys.argv[1])
+print(A.ever_ran(sys.argv[1]), len([i for i in h.items if i[0] == "grok"]), [b for b in h.blind if b.startswith("grok")])
+PY
+gq() { (cd "$1" && CADENCE_AGENTS="${2:-grok}" PYTHONPATH="$S" python3 "$TMP/gq.py" "$1" 2>&1); }
+rm -f "$MT"
+[ "$(gq "$R4")" = "False 0 []" ] && ok "11v grok-homes unset: a quit profile's sessions are not seen" || bad "11v: $(gq "$R4")"
+f11v=0
+for homes in '"~/.config/grok-*"' '"~/.config/grok-b"' "\"$HOME/.config/grok-b/\"" '"~/.config/grok-*", "~/.config/grok-b"'; do
+    echo "grok-homes = [$homes]" > "$MT"
+    [ "$(gq "$R4")" = "True 1 []" ] || { bad "11v' $homes: $(gq "$R4")"; f11v=1; }
+done
+[ "$f11v" = 0 ] && ok "11v' grok-homes (a glob, ~/, absolute, one home named twice): ever_ran and history_dirs count it once"
+echo 'grok-homes = ["~/.config/grok-*"]' > "$MT"
+out=$(cd "$R4" && CADENCE_AGENTS="claude,grok" python3 "$S/list_sessions.py" --repo "$R4" 2>&1)
+grep -q "started: from a quit profile" <<< "$out" && ok "11v'' list_sessions shows the quit profile's session" || bad "11v'': $out"
+[ "$(gq "$TMP/emptyrepo")" = "False 0 []" ] && ok "11v3 a repo no home holds a session of: never ran, not blind" || bad "11v3: $(gq "$TMP/emptyrepo")"
+# an entry where nothing is, or a value that cannot be read: cannot see, and the homes that are read still count
+f11w=0
+for line in 'grok-homes = ["~/.config/grok-gone", "~/.config/grok-b"]' 'grok-homes = ["~/.config/nope-*", "~/.config/grok-b"]'; do
+    echo "$line" > "$MT"
+    grep -q "^True 1 \['grok transcripts: grok-homes names .*no directory is there'\]" <<< "$(gq "$R4")" \
+        && grep -q "^None 0 \['grok transcripts: grok-homes names" <<< "$(gq "$TMP/emptyrepo")" \
+        && [ "$(gq "$TMP/emptyrepo" claude | cut -d' ' -f2-)" = "0 []" ] || { bad "11w $line: $(gq "$R4") / $(gq "$TMP/emptyrepo")"; f11w=1; }
+done
+[ "$f11w" = 0 ] && ok "11w an entry that names no directory: blind where grok is listed, and the other homes still read"
+echo 'grok-homes = "~/.config/grok-b"' > "$MT"
+grep -q "^None 0 \[.*the grok-homes setting could not be read (.*grok-homes must be an array" <<< "$(gq "$R4")" \
+    && ok "11w' a malformed grok-homes: cannot see, never 'never ran'" || bad "11w': $(gq "$R4")"
+rm -f "$MT" "$HOME/.config/grok-file"
 # a long-named group whose .cwd is gone could be anyone's: blind, never "never ran"
 mv "$GS/gw2-slug-0123abcd/.cwd" "$TMP/cwd.off"
-out=$(cd "$R3" && CADENCE_AGENTS=grok PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A.ever_ran(sys.argv[1]), A.history_dirs(sys.argv[1]).blind)' "$R3")
-grep -q "^None .*grok transcripts: .*gw2-slug-0123abcd names no working directory" <<< "$out" \
-    && ok "11q a group with no .cwd: blind, not empty" || bad "11q: $out"
+out=$(cd "$R3" && CADENCE_AGENTS=grok PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A.ever_ran(sys.argv[2]), A.ever_ran(sys.argv[1]), A.history_dirs(sys.argv[2]).blind)' "$R3" "$TMP/emptyrepo")
+grep -q "^None True .*grok transcripts: .*gw2-slug-0123abcd names no working directory" <<< "$out" \
+    && ok "11q a group with no .cwd: blind, not empty; a session found elsewhere still counts" || bad "11q: $out"
 mv "$TMP/cwd.off" "$GS/gw2-slug-0123abcd/.cwd"
 # the reaper: a landed worktree with a Grok session in it is not idle
 ( cd "$W" && git worktree add -q -b wt4 .claude/worktrees/wt4 origin/main
