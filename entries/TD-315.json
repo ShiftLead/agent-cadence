@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-315",
+ "holder": null,
  "branch": "build-td-315",
  "pr": 325,
  "entered_at": "2026-12-17T20:21:20Z",
@@ -16,11 +16,72 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "TD-315's design merged in #325 with Paul's word; its nine builds TD-318 to TD-326 are filed held on decision (Paul), and the board item asks for his Go. Paul answered Go by mail, but a session may not write it, and ao msg --lift found no hold on TD-315 (it is on main), so the lift waits on his press of the board item. TD-315 archives with its last build, TD-326.",
+   "by": "ao-agent-cadence-build-td-315",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-agent-cadence-build-td-315",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T20:21:20Z",
+    "ended": "2026-12-17T22:42:12Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 17372766,
+      "cache_write": 609995,
+      "input": 8339,
+      "output": 95108,
+      "turns": 76,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.29
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 14040322,
+      "cache_write": 880913,
+      "input": 448,
+      "output": 245465,
+      "turns": 224,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.7873
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 1,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-17T22:42:12Z"
+  }
+ ],
+ "intent": {
+  "person": "Paul",
+  "ask": "Build ended as other, what next?",
+  "context": "TD-315's design merged in #325 with Paul's word; its nine builds TD-318 to TD-326 are filed held on decision (Paul), and the board item asks for his Go. Paul answered Go by mail, but a session may not write it, and ao msg --lift found no hold on TD-315 (it is on main), so the lift waits on his press of the board item. TD-315 archives with its last build, TD-326.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-17T22:42:12Z",
+  "nonce": "a1452dd19841",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-315": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null
 }
