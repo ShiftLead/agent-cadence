@@ -52,7 +52,7 @@ The grammar, which `cadence_rule.py` alone reads and every test here calls:
 
 - **A rule line** starts at column 0, outside a code fence, with `- **§N.M** ` or `- **§N.M.K** `, where `N` is a section's number or `A`. A rule runs to the next rule line or heading, with its indented lines, tables and fences.
 - **A heading** is `##` or `###` at column 0, outside a fence. A section runs from `## N. ` (or `## Appendix`, which is `A`) to the next `## `; a `###` inside it ends a rule and not the section.
-- **What is no rule** has no page and is not changed by this design: the file's opening paragraphs (the one that binds, *Forges* with the *adapt per repo* mark, is made rule §4.14 by build 3, so a guide can name it), any text between a heading and the first rule after it, and the Adoption checklist, which is a procedure.
+- **What is no rule** has no page and is not changed by this design, one move apart: the file's opening paragraphs, any text between a heading and the first rule after it, and the Adoption checklist, which is a procedure. The move: build 3 makes rule §4.14 of two pieces of the opening that bind, so that a guide can name them. They are the whole *Forges* paragraph and, after it, the first paragraph's last sentence (*Repo-specific commands are marked …*). The opening then holds neither.
 - Lists are in the file's order, so a sub-rule added later keeps its higher number wherever it stands under its parent.
 
 - A number never moves and is never reused. §4.8 still means what it meant: its own page and its sub-rules. A rule that goes away keeps its line, `- **§N.M** **Retired: see §X.**`
@@ -98,7 +98,7 @@ A guide is a payload file, so it opens with the payload's header comment, which 
 
 ### 5. Limits, held by a test
 
-- **A guide: 4,000 characters**, about 1,000 tokens. The two drafts below are about 1,600 and 2,200, which leaves room for TD-316's lines.
+- **A guide: 4,000 characters**, about 1,000 tokens. The two drafts below are about 1,600 and 2,400, which leaves room for TD-316's lines.
 - **A rule's page: 2,500 characters**, about 625 tokens, counted from its `- **§` to the next rule or heading with trailing blank lines and the last newline left out, and without its sub-rules.
 
 `tests/fixtures/rule_sizes.txt` names the 17 rules over the limit, one line each, `<number> <characters>`. The test fails when a rule over the limit is not listed, when a listed rule is larger than its line says, and when a listed rule now fits, so its line is taken out in the pull request that brings it under. No line is ever added: a split divides until each of its sub-rules fits. The file goes when it is empty, in build 4.
@@ -109,7 +109,14 @@ So a builder who reads the guide and ten full pages reads about 7,250 tokens, un
 
 - **A split** divides a rule and loses none of its words. It adds numbers and leads, and may move a passage whole, since today's text interleaves its topics: the sub-rules stand in number order, whatever order their text had. It cannot drop a statement, so it is quick and goes first. By itself it brings the rules under the limit.
   - **What goes** is only a bold title that a lead replaces, and list punctuation. A bold phrase that is part of its sentence (*One anchor session keeps the main checkout*) stays, and the lead is added before it. A rule with no bold phrase gets its lead the same way. A ledger id, a date or a decision's path that a replaced title held goes in `cadence-rationale.md` under the rule's `### §N.M` heading, which the split adds where there is none.
-  - **The proof** is the list of words lost, which the pull request's body holds and the reviewer runs again: `w() { git show "$1:files/docs/cadence.md" | tr -s '[:space:]' '\n' | sort; }; comm -23 <(w <base>) <(w <head>)`. Every word in it must be one of those just named. The reviewer also reads each moved passage where it now stands, for a *this* or an *above* that points at the wrong thing. Such a word may be changed, and the body says so. A table moved to its own file is compared with that file.
+  - **The proof** compares the words of the text with every lead and title set aside, so that a lead's words cannot stand in for lost ones. The pull request's body holds its output and the reviewer runs it again:
+
+    ```bash
+    w() { git show "$1:files/docs/cadence.md" | sed -E 's/^- \*\*§[0-9A.]+\*\* (\*\*[^*]*\*\*)?//' | tr -s '[:space:]' '\n' | sort; }
+    comm -23 <(w <base>) <(w <head>)    # words lost: none
+    ```
+
+    A table moved to its own file is compared with that file. The reviewer then reads two things the list cannot show: each title a lead replaced, in the diff, and each moved passage where it now stands, for a *this* or an *above* that points at the wrong thing. Such a word may be changed, and the body says so.
 - **A cut** then shortens a rule to what to do. Its pull request carries a table, kept in `docs/plans/rule-moves/TD-<build>.md`, with a row for each statement of the old text that binds or explains, opening with its first words as they stood, and where it went: the rule, a sub-rule, a tool's message or `--help` (with the test that shows it), `cadence-rationale.md`, `cadence-incidents.md`, or dropped as history. The reviewer reads the old text at the base commit against the table, finds each row's words there and its content where the row sends it, and looks for a statement with no row.
 
 What goes where in a cut: what to do stays; the reason goes to the rationale; what happened once goes to the incidents; a ledger id or date goes to the rationale with its reason; an edge case that a tool refuses goes to that tool's message, **after** the message says what is wrong, the cure and the rule's number. An edge case no tool enforces stays in the rule. So does one that only the vendored `files/scripts/ledgerboard/` enforces, unless its message already says all three: its messages change at ledgerboard and arrive by `vendor_ledgerboard.sh`, never here. The table's row says which case it is.
@@ -141,12 +148,12 @@ The split's sub-rules, in the order they will stand. Passages move whole to thei
 |---|---|---|---|
 | §4.8.1 | size the review to the change; rounds one at a time; a wording's reasons go in the dated record | §4.8.9 | the synopsis |
 | §4.8.2 | where the reviewer reads, and whose tree is left alone | §4.8.10 | labels on findings, and the review record's form |
-| §4.8.3 | what is checked (code for correctness, documents against the repo), and what is worked out again | §4.8.11 | when a finding is read, and when rounds end |
+| §4.8.3 | what is checked (code for correctness, documents against the repo), and what is worked out again | §4.8.11 | when a finding is read, when rounds end, and a recurring topic |
 | §4.8.4 | looking for a second copy | §4.8.12 | the counted verdict |
 | §4.8.5 | how often a fact-check is run again | §4.8.13 | the closing read |
 | §4.8.6 | a design's class and its cap; what makes a round; every review reads the whole plan | §4.8.14 | the judge |
 | §4.8.7 | a design's reach | §4.8.15 | who gives the Go |
-| §4.8.8 | the fact-checks in a design's rounds | §4.8.16 | the end-of-rounds item, and after it |
+| §4.8.8 | the fact-checks in a design's rounds | §4.8.16 | following the `next:` line, the end-of-rounds item, and after it |
 
 A sub-rule still over the limit is divided again at the same level, by adding the next free number, in the same pull request: §4.8.10 and §4.8.16 will be, at about 3,400 and 5,100 characters before a cut.
 
