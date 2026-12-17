@@ -225,7 +225,7 @@ pair, cadence §7) has a machine-readable line, written first:
 
 and the findings in prose after it. The check reads that line on any line of the
 comment, the last one if there are several, so a report that ends with its verdict
-counts (TD-087). SHIP: nothing to change; FIXED: findings were
+counts (TD-087). SHIP: merge, any findings minor and fixed first; FIXED: findings were
 fixed before merge; BLOCK: do not merge. Posted on the PR by the session (docs/procedures/cadence.md gives the command),
 never edited afterwards (an edit after the merge fails the row). A review done after
 the merge is posted the same way, and says so: it acknowledges the fail, it never

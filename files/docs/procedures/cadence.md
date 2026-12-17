@@ -57,11 +57,12 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    `fact-check-model`, and stop by the stop rule, at the cap or after a bought round — `get design-rounds` for an in-repo
    plan, `get design-rounds-wide` for a wide one — each review a row of the design's record file's Reviews table — the exact model and the tokens the runner reports — and each finding a row of its findings table (`docs/reviews/TD-NNN.md`, cadence §4.8). Each design review's prompt gives it the findings table and asks it to name each finding it reopens by its id (`reopens F<n>`); copy that into the finding's status and keep it there once the finding is applied or rejected (`applied: … (reopens F19)`). How the rounds end is the last part of this step, *Ending a design's rounds*. **Its prompt names the verdict words:** *end your report with
    `cadence-review: <SHIP|FIXED|BLOCK> · <your model> · <code|docs> · <n> findings` — SHIP,
-   FIXED or BLOCK and no other word*. A reviewer asked in its own words writes its own
+   FIXED or BLOCK and no other word; SHIP when every finding is minor, BLOCK only for one that must be
+   fixed and read again; label each finding `build-changing` or `minor` (cadence §4.8)*. A reviewer asked in its own words writes its own
    (`CLEAN`), which the row never reads as a review: it fails naming the word, and the cure is a
    new comment (TD-116). **One round for a change that adds no mechanism and alters no rule**
    (a wording, a constant, a comment, a rename); iterated rounds are for a new or changed mechanism
-   or rule (cadence §4.8, TD-123). Fix the findings, re-verify, and then post the evidence comment (§4; on GitLab the same body through `glab mr note <n> -m`, which glab 1.123 marks deprecated but runs; a fine-grained token needs the notes permissions):
+   or rule (cadence §4.8, TD-123). **A minor-only fact-check is re-run at most once** (a doc PR's or a design's, cadence §4.8, TD-247): fix its findings and run it once more over the changed lines only; minor-only again, apply and record them, and stop. A build-changing finding is fixed and run again until none is left. Fix the findings, re-verify, and then post the evidence comment (§4; on GitLab the same body through `glab mr note <n> -m`, which glab 1.123 marks deprecated but runs; a fine-grained token needs the notes permissions):
 
    ```
    m=$(head -n1 "${AGENT_MODEL_FILE:-/dev/null}" 2>/dev/null); m=${m:-${AGENT_MODEL:-}}
@@ -76,8 +77,8 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    $sig"
    ```
 
-   (GitLab: `glab mr note <n> -m "…"`, the same body, `$sig` included.) First line exactly in that shape — `SHIP` (nothing to change), `FIXED` (findings fixed
-   before merge), or `BLOCK` (do not merge) — then `<reviewer model>` (the model that actually reviewed), `<code|docs>`,
+   (GitLab: `glab mr note <n> -m "…"`, the same body, `$sig` included.) First line exactly in that shape — `SHIP` (merge; any findings are minor, fixed
+   first, and it is not a `BLOCK`), `FIXED` (findings fixed before merge), or `BLOCK` (do not merge) — then `<reviewer model>` (the model that actually reviewed), `<code|docs>`,
    `<n> findings`, separated by ` · `. Findings in prose below, and the comment's last line signs it (cadence §4.9, TD-211): `— <AGENT_NAME> (<adapter>/<model>)`, the model the first line of `$AGENT_MODEL_FILE` else `$AGENT_MODEL` (§9.9's sources, without its checks), or `— <user.name>` from a person's shell — the forge shows only the shared account. A late evidence comment is signed the same way. **Never edit the comment
    afterwards** (an edit after the merge fails the row: the forge stamps `updated_at`). Post a
    new comment if there is more to say. The script's `REVIEW_RE` reads this line — the two
@@ -87,11 +88,14 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
 
    **Ending a design's rounds (cadence §4.8, TD-281).** The session that ran the rounds does
    each step and writes each line named, and `python3 scripts/review_stats.py --verdict TD-<n>`
-   prints the next step as its last line, `next: <step>` — follow the script, not memory.
+   prints the next step as its last line, `next: <step>` — follow the script, not memory. After each
+   write of the record's rows, `python3 scripts/review_stats.py --tally TD-<n> --write` regenerates its
+   tallies (TD-247): never count by hand, and tell a fact-check not to judge them.
 
    1. After each round's last review is recorded: `review_stats.py --verdict TD-<n> --after-round`.
       `next: continue` — run the next round; `next: hold` or `next: end` — go to 2.
-   2. The closing fact-check, fix-then-check: its rows and fixes.
+   2. The closing fact-check, fix-then-check (a minor-only result re-run at most once, over the
+      changed lines): its rows and fixes.
    3. `--verdict` (after 2, 4 and 5), and do what its `next:` names:
       - `closing-read` — the closing read: one review, on `get review-model`'s last model, of
         only the unread build-changing findings (an applied one's plan diff since the review that
