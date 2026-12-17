@@ -22,8 +22,9 @@ tmp/<slug>/chats/*.jsonl, liveness from /proc — Gemini CLI keeps no live regis
 (TD-102: the rollouts under ${CODEX_HOME:-~/.codex}/sessions/, found by the cwd their first
 record names, liveness from /proc — the process holds its rollout open, which names it); grok
 (TD-252: the session directories under ${GROK_HOME:-~/.grok}/sessions/, each home the machine's
-`grok-homes` setting names (TD-301) and each running grok's own home, grouped by the cwd their group's name encodes, liveness from /proc and a live id from
-the home's active_sessions.json, TD-278).
+`grok-homes` setting names (TD-301) and each running grok's own home, grouped by the cwd their
+group's name encodes, liveness from /proc and a live id from the home's active_sessions.json,
+TD-278).
 
 Stdlib only; imported by the scripts beside it.
 """
@@ -821,7 +822,7 @@ def _grok_declared() -> "tuple[list[Path], str | None]":
     why = None
     for entry in entries or ():
         path = os.path.expanduser(entry)
-        found = [path] if os.path.lexists(path) else sorted(p for p in glob.glob(path) if os.path.isdir(p))
+        found = [path] if os.path.exists(path) else sorted(p for p in glob.glob(path) if os.path.isdir(p))
         if not found:
             why = why or f"grok-homes names {entry}, and no directory is there"
         out += [Path(os.path.normpath(p)) for p in found]
@@ -830,8 +831,8 @@ def _grok_declared() -> "tuple[list[Path], str | None]":
 
 def grok_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] | None" = None) -> list[Path]:
     """The Grok homes to read: ${GROK_HOME:-~/.grok} first, then the ones `grok-homes` names,
-    then each running grok process's own (a ShiftLead profile's), each once. A process whose environ cannot be read adds nothing:
-    its liveness still counts, from /proc."""
+    then each running grok process's own (a ShiftLead profile's), each once. A process whose environ cannot be read adds
+    nothing: its liveness still counts, from /proc."""
     if procs is None:
         procs, leaders = _grok_procs() or ({}, [])
     out = [_grok_dir()]
@@ -845,7 +846,8 @@ def grok_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] 
 
 def grok_groups() -> "tuple[list[tuple[str, Path]], str | None]":
     """(cwd, its session group dir) in every home grok_homes() names, and why one could not
-    be read (None when all could): what was found still stands beside a why. A home with no sessions/ yet (installed, never run) is empty."""
+    be read (None when all could): what was found still stands beside a why. A home with no
+    sessions/ yet (installed, never run) is empty."""
     out: list[tuple[str, Path]] = []
     why = _grok_declared()[1]
     for home in grok_homes():

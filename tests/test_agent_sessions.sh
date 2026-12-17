@@ -466,7 +466,8 @@ grep -q "started: from a quit profile" <<< "$out" && ok "11v'' list_sessions sho
 [ "$(gq "$TMP/emptyrepo")" = "False 0 []" ] && ok "11v3 a repo no home holds a session of: never ran, not blind" || bad "11v3: $(gq "$TMP/emptyrepo")"
 # an entry where nothing is, or a value that cannot be read: cannot see, and the homes that are read still count
 f11w=0
-for line in 'grok-homes = ["~/.config/grok-gone", "~/.config/grok-b"]' 'grok-homes = ["~/.config/nope-*", "~/.config/grok-b"]'; do
+ln -s "$TMP/not-there" "$HOME/.config/dangling"
+for line in 'grok-homes = ["~/.config/grok-gone", "~/.config/grok-b"]' 'grok-homes = ["~/.config/dangling", "~/.config/grok-b"]' 'grok-homes = ["~/.config/nope-*", "~/.config/grok-b"]'; do
     echo "$line" > "$MT"
     grep -q "^True 1 \['grok transcripts: grok-homes names .*no directory is there'\]" <<< "$(gq "$R4")" \
         && grep -q "^None 0 \['grok transcripts: grok-homes names" <<< "$(gq "$TMP/emptyrepo")" \
