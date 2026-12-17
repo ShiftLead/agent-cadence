@@ -6,6 +6,7 @@
 # what the gate would fail is refused before any take (an unknown Type, a prose wait), and so is a
 # cross-repo blocker its roster repo does not have; --id files under a taken id and refuses an
 # untaken one; a v1 ledger, two stdin sections and missing --priority/--why are usage errors.
+# One run names every refusal, and --help says the rules it refuses on (TD-313).
 # Offline: origin is a local bare repo, the roster a temp dir; HOME/XDG are temp dirs.
 set -u
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -210,6 +211,37 @@ lp new --title asked --priority Low --blocked-by "decision (Alex)" --why "$TMP/w
 [ $r1 -eq 1 ] && grep -q 'refused — the title: rule 3: .*TD-12' "$TMP/err" && [ $r2 -eq 1 ] && grep -q 'refused — the Ask: rule 1' "$TMP/err2" \
   && [ "$(last "$O")" = "$was" ] && ok "new refuses a title holding an id (rule 3) and an Ask that is a statement (rule 1), before the take" \
   || bad "new person text (r1=$r1 r2=$r2): $(cat "$TMP/err" "$TMP/err2")"
+
+# TD-313: one run names every refusal, before the counter is read; --help says the rules
+t3=$(cd "$W" && python3 "$NEXT" 2>/dev/null); was=$(last "$O"); n_before=$(ls "$W/docs/ledger" | wc -l)
+printf 'Plain.\n\n**Bold** opens this one.\n' > "$TMP/boldwhy.md"
+echo "$R2" > "$AGENT_CADENCE_REG_DIR/repos.txt"
+lp new --id "$t3" --title "files/scripts/ledger.py stops early" --priority Low --why "$TMP/boldwhy.md" --field "Id take=abc" \
+  >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && grep -q 'refused — the title: rule 3' "$TMP/err" && grep -q 'refused — .*opening in bold starts a section' "$TMP/err" \
+  && grep -q 'refused — --field "Id take=' "$TMP/err" && ! grep -q 'no id was taken' "$TMP/err" \
+  && [ ! -e "$W/docs/ledger/$t3.md" ] && [ "$(last "$O")" = "$was" ] \
+  && ok "one run names a path in the title, a Why paragraph opening in bold and an Id take field beside --id" \
+  || bad "three at once (rc=$rc): $(cat "$TMP/err")"
+lp new --title "TD-12 follow-up" --priority Low --type nonsense --owner person --field "Stage=next, waits on TD-001" \
+  --blocked-by "other#TD-098, other#TD-099" --why "$TMP/boldwhy.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && grep -q 'the title: rule 3' "$TMP/err" && grep -q 'other has no TD-098' "$TMP/err" && grep -q 'other has no TD-099' "$TMP/err" \
+  && grep -q 'opening in bold' "$TMP/err" && grep -q 'refused — .*nonsense' "$TMP/err" && grep -q 'refused — .*waits on TD-001' "$TMP/err" \
+  && grep -q 'refused — .*has no decision' "$TMP/err" && grep -q 'no id was taken and nothing was written' "$TMP/err" && [ "$(last "$O")" = "$was" ] \
+  && ok "one run names both missing cross-repo blockers and the ledger's own flags beside a Why it cannot write" \
+  || bad "all at once (rc=$rc): $(cat "$TMP/err")"
+: > "$AGENT_CADENCE_REG_DIR/repos.txt"
+lp new --title typed --priority Low --type nonsense --field "Stage=next, waits on TD-001" --why "$TMP/why.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && [ "$(grep -c nonsense "$TMP/err")" = 1 ] && grep -q 'refused — .*waits on TD-001' "$TMP/err" \
+  && ok "a flag the package refused is said once, beside this script's own" || bad "said once (rc=$rc): $(cat "$TMP/err")"
+lp new --title "an id take" --priority Low --field "id TAKE=abc" --why "$TMP/why.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && grep -q 'new writes the Id take line itself' "$TMP/err" && [ "$(last "$O")" = "$was" ] \
+  && [ "$(ls "$W/docs/ledger" | wc -l)" = "$n_before" ] \
+  && ok "an Id take field without --id is refused before the take, in any spelling" || bad "Id take field (rc=$rc): $(cat "$TMP/err")"
+h=$(COLUMNS=2000 lp new --help)
+grep -q -- '--title .*plain words.*no file path, code name.*such as "' <<< "$h" && grep -q -- '--id .*Id take line is written from that take' <<< "$h" \
+  && [ "$(grep -cE -- '--(why|fix|done-when) FILE .*no paragraph after its first may open in bold' <<< "$h")" = 3 ] \
+  && ok "new --help states the title's rule, the bold rule and that --id writes Id take" || bad "help: $h"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
