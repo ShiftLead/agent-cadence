@@ -10,28 +10,11 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": "parts",
  "blocked": null,
- "answers": {
-  "Back to Build": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "a1452dd19841",
-  "ask": "Build ended as other, what next?",
-  "context": "TD-315's design merged in #325 with Paul's word; its nine builds TD-318 to TD-326 are filed held on decision (Paul), and the board item asks for his Go. Paul answered Go by mail, but a session may not write it, and ao msg --lift found no hold on TD-315 (it is on main), so the lift waits on his press of the board item. TD-315 archives with its last build, TD-326.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-17T22:42:12Z",
-  "after_merge": false,
-  "adopted": {
-   "gate": "decision (Paul)",
-   "lifts": 0
-  }
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Go",
  "verdicts": {},
  "history": [
   {
@@ -81,6 +64,15 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-17T22:42:12Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Go",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-17T23:43:03Z"
   }
  ],
  "intent": null,
@@ -89,5 +81,6 @@
   "ao-agent-cadence-build-td-315": {}
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
- "check_waits": null
+ "check_waits": null,
+ "gate_after_merge": false
 }
