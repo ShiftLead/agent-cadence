@@ -314,7 +314,7 @@ lp set TD-004 --title "Fix S3 before the next slice" >/dev/null 2>"$TMP/err"; rc
 # --- TD-313: set and edit name every refusal in one run, writing nothing
 echo "$R2" > "$AGENT_CADENCE_REG_DIR/repos.txt"; cp "$L/TD-004.md" "$TMP/td4c"
 lp set TD-004 --title "Fix S3 before the next slice" --type nonsense --field "Stage=next, waits on TD-001" \
-  --blocked-by "other#TD-098, other#TD-099" >/dev/null 2>"$TMP/err"; rc=$?
+  --blocked-by "other#TD-098, other#TD-099, decision (Alex)" >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && grep -q 'the title: rule 3' "$TMP/err" && grep -q 'other has no TD-098' "$TMP/err" && grep -q 'other has no TD-099' "$TMP/err" \
   && [ "$(grep -c nonsense "$TMP/err")" = 1 ] && grep -q 'refused — .*waits on TD-001' "$TMP/err" && cmp -s "$L/TD-004.md" "$TMP/td4c" \
   && ok "set names the title, both missing blockers, the bad Type and the prose wait in one run" || bad "set all (rc=$rc): $(cat "$TMP/err")"
@@ -328,6 +328,14 @@ lp edit TD-004 --section Ask --from "$TMP/askbold.md" >/dev/null 2>"$TMP/err"; r
 [ $rc -eq 1 ] && grep -q 'the Ask: rule 1' "$TMP/err" && [ "$(grep -c 'refused — ' "$TMP/err")" -ge 2 ] && cmp -s "$L/TD-004.md" "$TMP/td4c" \
   && ok "edit names the Ask's rule and the writer's own refusal in one run" || bad "edit all (rc=$rc): $(cat "$TMP/err")"
 : > "$AGENT_CADENCE_REG_DIR/repos.txt"
+
+printf '## TD-007: gated\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (Alex)\n\n**Why:** a fixture.\n\n**Ask:** Should it go ahead?\n' > "$L/TD-007.md"
+cp "$L/TD-007.md" "$TMP/td7"
+lp set TD-007 --blocked-by TD-001 >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && grep -q 'needs --by' "$TMP/err" && [ "$(grep -c 'refused — ' "$TMP/err")" = 1 ] && cmp -s "$L/TD-007.md" "$TMP/td7" \
+  && ok "a decision dropped with no --by is the one refusal: its Ask is not called ungated, since the lift keeps it" \
+  || bad "dropped decision (rc=$rc): $(cat "$TMP/err")"
+rm "$L/TD-007.md"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

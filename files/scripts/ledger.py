@@ -107,8 +107,8 @@ that ``--check --since origin/<default>`` counts as an error (``cross-repo`` a n
 prose (``prose-wait``), and on a ``<repo>#TD-n`` blocker whose roster repo was read and has no such entry
 and no open PR there that adds it (TD-246: one that does is written, with a note naming the PR) —
 all judged once before the take, under a provisional id, so a refusal spends no id, then again with the
-id flags. Every one of those checks runs before the first refusal ends the run, so one run names every problem
-(TD-313); ledgerboard's own writer still stops at its first. ``--field "Id take=…"`` is refused: ``new`` writes it.
+id flags. Every one of those checks runs before the first refusal ends the run, so one run names every problem it
+can read (TD-313); ledgerboard's own writer still stops at its first. ``--field "Id take=…"`` is refused: ``new`` writes it.
 It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1 ledger (split first), or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
 
 ``set``, ``note`` and ``edit`` (TD-199) change one open entry through ledgerboard's writer (``plan_edit()``),
@@ -1219,7 +1219,7 @@ def _read_body(ap: argparse.ArgumentParser, flag: str, src: str) -> str:
 # the two rules a filing session meets first, said in --help (TD-313; cadence.md §2.3, ledgerboard's SPEC)
 TITLE_HELP = ("the heading's title, in plain words: what is wrong or wanted, with no file path, code name, id or label, "
               "such as \"A stopped team's lanes gain work and nothing says so\"")
-BOLD_HELP = "no paragraph of it may open in bold, since that starts a section of its own"
+BOLD_HELP = "no paragraph after its first may open in bold, since that starts a section of its own"
 
 
 def _judged_text(tid: str, title: str, fields: list[tuple[str, str]], sections: list[tuple[str, str]]) -> str | None:
@@ -1240,7 +1240,7 @@ def _judged_text(tid: str, title: str, fields: list[tuple[str, str]], sections: 
 
 def new(argv: list[str]) -> int:
     """``ledger.py new``: file one entry from flags, its id from the counter (TD-198). Every check that needs no
-    id runs before any refusal ends the run, so one run names every problem (TD-313)."""
+    id runs before any refusal ends the run, so one run names every problem it can read (TD-313)."""
     ap = argparse.ArgumentParser(prog="ledger.py new",
                                  description="file a new entry in a v2 ledger, in canonical form, its id from the counter")
     ap.add_argument("--title", required=True, help=TITLE_HELP)
@@ -1597,12 +1597,19 @@ def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bo
 
 def _set_text(led: "LBL.Ledger", tid: str, kw: dict) -> dict[Path, str] | None:
     """A ``set`` that ``plan_edit()`` refused, as the {file: text} this script's own flags can still be read from
-    (TD-313): its fields and its Ask. None for a gate route's, or where one of those is what cannot be written."""
+    (TD-313): its fields and its Ask. None for a gate route's, for a Blocked by that drops a decision with no --by
+    (its Ask would read as having no gate, which the lift it needs does not), or where one of those is what cannot
+    be written."""
     if kw.get("by") is not None:
         return None
     try:
         path, _ = led.entry_file(LBL.tid_of(tid))
         out = led.files[path]
+        value = _field_value(list((kw.get("fields") or {}).items()), "blocked by")
+        if value is not None:
+            kept = {" ".join(g.split()).lower() for g in LBL._decisions(value)}
+            if any(" ".join(g.split()).lower() not in kept for g in LBL._decisions(LB.entries(out)[0]["blocked_raw"])):
+                return None
         if kw.get("fields"):
             out = LB.edit_entry(out, "set", fields=kw["fields"], today=kw["today"])
         if kw.get("ask") is not None:

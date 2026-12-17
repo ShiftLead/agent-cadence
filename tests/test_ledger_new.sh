@@ -240,7 +240,7 @@ lp new --title "an id take" --priority Low --field "id TAKE=abc" --why "$TMP/why
   && ok "an Id take field without --id is refused before the take, in any spelling" || bad "Id take field (rc=$rc): $(cat "$TMP/err")"
 h=$(COLUMNS=2000 lp new --help)
 grep -q -- '--title .*plain words.*no file path, code name.*such as "' <<< "$h" && grep -q -- '--id .*Id take line is written from that take' <<< "$h" \
-  && [ "$(grep -cE -- '--(why|fix|done-when) FILE .*no paragraph of it may open in bold' <<< "$h")" = 3 ] \
+  && [ "$(grep -cE -- '--(why|fix|done-when) FILE .*no paragraph after its first may open in bold' <<< "$h")" = 3 ] \
   && ok "new --help states the title's rule, the bold rule and that --id writes Id take" || bad "help: $h"
 
 echo "---- $PASS passed, $FAIL failed"
