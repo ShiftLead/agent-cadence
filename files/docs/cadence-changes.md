@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-17 — One rule has one home: look for the existing one before writing a second copy
+Do: before writing a rule, a check or a parser, find the one that exists and call or extend it; a second copy carries its reason beside it and a test that fails when the two differ. A code review's prompt asks for a second copy; one the change did not write is an entry of its own.
+See: cadence.md §7.9, §4.8; procedures/cadence.md step 3; TD-314.
+
 ## 2026-12-17 — A design keeps a plain-words synopsis for the person, `docs/synopses/TD-<design>.md`
 Do: in each design round's PR, last, rewrite the design's synopsis whole (four sections, at most 40 non-blank lines, no finding ids, code or file references); give it to the closing fact-check to read against the design, and open the end-of-rounds item's context with its path.
 See: cadence.md §4.8 *The synopsis*; procedures/cadence.md step 3 *Ending a design's rounds*; adr-template.md's closing comment; TD-249.

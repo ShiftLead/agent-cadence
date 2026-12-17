@@ -209,6 +209,24 @@ steps = dict(re.findall(r"^   (\d)\. (.*?)(?=^   \d\. |\Z)", proc3, re.M | re.S)
 check("the procedure's closing fact-check is given it", "synopsis" in steps.get("2", ""), str(sorted(steps)))
 check("  ... and its item step opens with its path", "synopsis's path" in steps.get("3", "").partition("- `item`")[2].partition("- `revise`")[0])
 
+# --- 5c) TD-314: one rule has one home — §7.9 opens with it, §4.8 has a code review look for a second copy
+#         and sends the reader to §7.9, and the procedure's reviewer prompt asks it by citing both (§7.4)
+cad = read("files/docs/cadence.md")
+sec79 = cad.partition("- **§7.9** ")[2].partition("**Parity pairs**")[0]
+check("cadence.md §7.9 opens with the rule, before the parity remedy",
+      sec79.startswith("**One rule has one home") and "**Parity rules get written down once.**" in sec79, sec79[:80])
+home = sec79.partition("**Parity rules get written down once.**")[0]
+for what, phrase in (("asks a second copy for its reason", "**A second copy needs a reason, written beside it:**"),
+                     ("asks for a test", "A test then fails when the two differ"),
+                     ("says what is no copy", "**Not a second copy**")):
+    check(f"  ... and {what}", phrase in home, home[-200:])
+ask48 = cad.partition("**A code review also looks for a second copy (TD-314):**")[2].partition("Iterated rounds with more than one")[0]
+check("cadence.md §4.8 has a code review look for a second copy, by §7.9", "§7.9" in ask48, ask48[:120])
+check("  ... and makes one the change did not write an entry of its own", "did not write is an entry of its own" in ask48, ask48[-160:])
+ask3 = re.search(r"a code review's prompt also says \*([^*]+)\*", re.sub(r"\s+", " ", read("files/docs/procedures/cadence.md")))
+check("the procedure's code-review prompt asks it, citing §4.8 and §7.9",
+      ask3 and "second copy" in ask3.group(1) and "§4.8" in ask3.group(1) and "§7.9" in ask3.group(1), ask3 and ask3.group(1))
+
 # --- 6) TD-093: every skill is a pointer to its procedure doc, which syncs — the
 #        procedure is the writer the pairs above read, so a step added back into a SKILL.md
 #        would be a second copy no test reads. Two pointer sets (TD-127): `.claude/skills/`
