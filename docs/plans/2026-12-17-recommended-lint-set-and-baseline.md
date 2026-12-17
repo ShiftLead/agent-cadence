@@ -13,7 +13,7 @@
 
   | Tool | Its own means | Survives lines moving | Survives a file renamed | Shrinks by itself |
   |---|---|---|---|---|
-  | ruff 0.16.3 | `--add-noqa=<reason>` writes `# noqa: <codes> <reason>` on each failing line (but see below) | yes: the excuse is on the line | yes | no; `RUF100` reports a stale one and `--fix` removes it |
+  | ruff 0.16.3 | `--add-noqa=<reason>` writes `# noqa: <codes> <reason>` on each failing line (but see below) | yes: the excuse is on the line | yes | no; `RUF100` reports a stale code, and `--fix` removes it from the codes but not from any text after them |
   | basedpyright 1.40.2 | `--writebaseline` writes `.basedpyright/baseline.json`: per file, each error's rule and column range, no line number, so a new error of the same rule at the same columns can take a fixed one's place | yes: a line added above a baselined error kept it excused | **no**: the renamed file's 2 errors failed | **yes**: a plain run rewrote the file one smaller after a fix (*went down by 1*); `--writebaseline` records new errors too |
   | pyright 1.1.414 | none | — | — | — |
   | mypy 2.5.0 | none (third-party tools only) | — | — | — |
@@ -44,7 +44,7 @@ Proposed; the question for Paul is whether to build this.
 
 The set lives in the payload, one file per language and generation: `files/lint/python-2026-12.toml` and `files/lint/javascript-2026-12.toml`, each with the synced-file header (`tests/test_sync_provenance.sh`). A **generation** is named by the month it was released and is never changed once released, except its teaching text (§4 below); a test holds each released generation's rules and settings to a fixed digest, the header and the teaching text left out.
 
-**A generation lists exact codes, never a family.** A family (`B`, `F`, `PLE`) grows when a newer ruff adds rules to it, so the set would change while its file did not; the comment at the top of this repo's `ruff.toml` records that drift. So the families below are written out code by code when a generation is made, by `lint.py --expand <family>…`, which prints the codes the installed tool holds, and the file names the tool version they were read from. ESLint's `recommended` is written out the same way, rule by rule. A newer tool then adds nothing to a generation; a code it drops fails the run with the line that says so. A new rule, or one dropped, is a new generation. Old generations stay, since a repo may name one.
+**A generation lists exact codes, never a family.** A family (`B`, `F`, `PLE`) grows when a newer ruff adds rules to it, so the set would change while its file did not; the comment at the top of this repo's `ruff.toml` records that drift. So the families below are written out code by code when a generation is made, by `lint.py --expand <family>…`, which prints the **stable** codes the installed tool holds (those `ruff check --select <family> --show-settings` lists, never `ruff rule --all`, which holds preview and removed ones too), and the file names the tool version they were read from. ESLint's `recommended` is written out the same way, rule by rule. A newer tool then adds nothing to a generation. A code it has removed, or does not know, makes ruff exit 2 with its own message, and one it has moved back to preview only warns; `lint.py` reads both, and fails either with its own line, naming the code and saying that the repo's tool is newer than its generation and that a new generation is the cure. A new rule, or one dropped, is a new generation. Old generations stay, since a repo may name one.
 
 Each rule is one table: its code, its **tier**, its settings, and its teaching text. The tiers, in the clean-up's order (§6), and the families each generation 2026-12 writes out:
 
@@ -52,7 +52,7 @@ Each rule is one table: its code, its **tier**, its settings, and its teaching t
 |---|---|---|
 | `bug` — a likely fault | `E4`, `E7`, `E9`, `F` but `F401` and `F841`; `PLE`; `B`; `BLE001`, `S110`, `S112` (an error dropped); `RUF006` (a task nothing holds); `DTZ` (a time with no zone); `PLW1510`, `PLW1508` | every rule of ESLint's `recommended` but those under `dead` |
 | `dead` — dead code and stale excuses | `F401`, `F841`, `ERA001`, `RUF100`, `PGH004` (an excuse that names no rule) | `no-unused-vars` (at its default, which reports an unread `catch (e)`: the cure is `catch {`), `no-unreachable`, `no-empty` |
-| `types` — the hints, Python only | `ANN001`, `ANN002`, `ANN003`, `ANN201`, `ANN202`, `ANN204`, `ANN205`, `ANN206`, with `mypy-init-return` on, so an `__init__` whose arguments have types needs no `-> None` | none: TypeScript's types are its compiler's (§7) |
+| `types` — the hints, Python only | `ANN001`, `ANN002`, `ANN003`, `ANN201`, `ANN202`, `ANN204`, `ANN205`, `ANN206`, with `mypy-init-return` on, so an `__init__` that has at least one argument and every argument typed needs no `-> None` (one with none still needs it) | none: TypeScript's types are its compiler's (§7) |
 | `complexity` | `C901` at 10 | `complexity` at 10 |
 | `style` | `I`, `UP`, `SIM` | `eqeqeq`, `prefer-const`, `no-var` |
 | `format` | `ruff format --check` | none in this generation |
@@ -81,7 +81,7 @@ add = []                 # codes this repo runs beyond the set, from the same to
 
 **One script runs it**: `files/scripts/lint.py`, run as `agent-cadence run lint.py` in the repo's `precheck` before its tests. With no `[lint] set` it fails, saying to take the set or write `set = "none"` with its reason, so a repo cannot be without it by not deciding. It reads the generation's files and the repo's `[lint]`, and runs each tool on the repo:
 
-- **ruff** with `--select` of the codes of the tiers that are on, less the drops, with `add`; `--extend-exclude` of `skip`; and `--config 'lint.extend-per-file-ignores = …'` giving the exempt paths no `types` or `complexity` codes. `--select` replaces the repo's own selection, so ruff's wide defaults never run beside the set and a tier that is off is off; the repo's other settings (line length, excluded paths, its own per-file ignores) still apply. A code in `add` that the repo selects in its own file for its editor is no copy of the set's.
+- **ruff** with `--select` of the codes of the tiers that are on, less the drops, with `add`; `--extend-exclude` of `skip`, with `--force-exclude` so that a path given by name (`--measure <path>`, a list of changed files) is still skipped; and `--config 'lint.extend-per-file-ignores = …'` giving the exempt paths no `types` or `complexity` codes. `--select` replaces the repo's own selection, so ruff's wide defaults never run beside the set and a tier that is off is off; the repo's other settings (line length, excluded paths, its own per-file ignores) still apply. A code in `add` that the repo selects in its own file for its editor is no copy of the set's.
 - **ESLint** with `--rule` for each rule of the tiers that are on, less the drops, which adds to the repo's own flat config (its files and globals). A repo with no ESLint config is run with `--no-config-lookup` over its `.js`, `.mjs` and `.cjs` files outside `skip`, and the run says that its globals are unknown and that an `eslint.config.mjs` naming them is the cure.
 
 Nothing is written to the repo. `lint.py --args` prints the arguments it would pass, for a person or an editor that wants to see the set.
@@ -137,7 +137,7 @@ A family has one text, which its codes share, and a code may have its own. A tes
 
 - counts by tier, in the clean-up's order, and by rule within each;
 - counts by file and tier: the twenty files with the most in its text, every file with `--files` and in `--json`;
-- the typed share: functions outside the exempt paths, those with every hint as the `types` tier asks (an `__init__` whose arguments have types counts), and the share (`661 of 962 (69%)` here);
+- the typed share: functions outside the exempt paths, those with every hint as the `types` tier asks (an `__init__` counts as the tier reads it: with no `-> None`, only when it has an argument and all are typed), and the share (`661 of 962 (69%)` here);
 - what it recommends: the tiers a new repo or an existing one turns on, whether the type checker is on (§7), and the clean-up's entries in order (§6), one a line.
 
 `--json` gives the same for a program (shiftlead#TD-3453). The language with no files is left out; a language the set has no file for is named, *not measured*.
