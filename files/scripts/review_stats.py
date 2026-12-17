@@ -15,6 +15,8 @@
                     each round's last review (hold | end | continue; revise or round while a Hold or a
                     bought round waits for its round, as --verdict), else after the closing fact-check
                     (closing-read | judge | round | revise | go | item); `done` on a decided record
+    review_stats.py --tally TD-n [--write] [--repo PATH]
+                    one record's counts per round, from its tables; --write puts them in the record (TD-247)
 
 WHY
 A design review's worth shows only later, in the defects it let through. The data for that
@@ -25,7 +27,8 @@ tuned from evidence rather than guessed.
 MECHANICAL, NO STATE
 Every run rebuilds everything from the repos' files as they are on disk (working trees), with no
 model, no agent and no judgement: an `Escaped from:` added since the last run is counted the next
-time anyone runs it. Nothing is written into a repo. It is run by hand, never by a hook or a sweep.
+time anyone runs it. Nothing is written into a repo but by --tally --write, into the one record it
+names. It is run by hand, never by a hook or a sweep.
 
 WHAT IT READS
 The roster (nudge_user_attention.read_registry(), §9.2; `$AGENT_CADENCE_REG_DIR` honoured), or the
@@ -69,9 +72,17 @@ verdict, the cap ending, two judge rows, the judge's line in `Verdict:` read by 
 header line a record lacks reads as none, no judge's line, pending, and far-reaching with a warning.
 The fixtures in tests/test_review_verdict.sh are the spec for its edges.
 
-Exit: 0, or 2 on a usage error (no roster, a --repo that is not a directory), and for --verdict on an
-input it cannot resolve: the design's entry in neither the ledger nor its archive, no record, a
-missing or unknown Class:, or a Source: backfill record.
+THE TALLIES (TD-247)
+--tally counts one record's findings by class and its tokens, per round and in all, so nobody keeps a
+count by hand. --write puts the block at the record's end, or in the place of the one it holds,
+between the two `tallies` comment lines; a rewrite with the same rows changes nothing. It refuses
+(exit 2, nothing written) a record with a row it cannot read, since the counts would be short, and
+one whose tallies lines are not one pair. --verdict warns when a record's block is not what its rows
+give. A finding is counted in its review's round, a `person` one in its own round cell.
+
+Exit: 0, or 2 on a usage error (no roster, a --repo that is not a directory), for --tally on no record
+or one it refuses (above), and for --verdict on an input it cannot resolve: the design's entry in
+neither the ledger nor its archive, no record, a missing or unknown Class:, or a Source: backfill record.
 """
 
 from __future__ import annotations
@@ -108,6 +119,10 @@ MAX_ROUND = 99  # a round cell past this is a typo (a date), not a round
 ROLE_KINDS = ("design", "fact-check", "closing-read", "judge")   # a role read by its first word (TD-281 rule 1)
 REOPENS_RE = re.compile(r"\breopens\s+F\d+", re.I)
 JUDGE_LINE_RE = re.compile(r"cadence-judge:\s*(CONFIRM|RAISE)\s*·\s*reach\s+(routine|far-reaching)\b\s*·?\s*(.*)$", re.I)
+TALLY_BEGIN = "<!-- tallies: written by `review_stats.py --tally TD-n --write`, never by hand; a fact-check does not judge them (cadence.md §4.8) -->"
+TALLY_END = "<!-- /tallies -->"
+TALLY_BEGIN_RE = re.compile(r"^<!-- tallies:.*-->[ \t]*$", re.M)
+TALLY_END_RE = re.compile(r"^<!-- /tallies -->[ \t]*$", re.M)
 VERDICT_HEAD_RE = re.compile(r"^(Go|Hold)\b[^(]*\(R(\d+)\)", re.I)
 
 
@@ -154,6 +169,7 @@ def _cells(line: str) -> list[str] | None:
 def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]:
     """(the record, its problems) of one ``docs/reviews/TD-NNN.md``; the record is None when it cannot be read at all."""
     probs: list[str] = []
+    dropped: list[str] = []  # the problems that leave a row out of the counts
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError as e:
@@ -184,13 +200,16 @@ def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]
     for c in rrows:
         if len(c) < len(rhead):
             probs.append(f"{path}: Reviews row {' | '.join(c)!r} not read")
+            dropped.append(probs[-1])
             continue
         rv, rnd, role, model, tokens, date = (c[rcol[k]] for k in ("review", "round", "role", "model", "tokens", "date"))
         if not re.fullmatch(r"R\d+", rv) or not rnd.isdigit() or not 1 <= int(rnd) <= MAX_ROUND:
             probs.append(f"{path}: Reviews row {' | '.join(c)!r} not read")
+            dropped.append(probs[-1])
             continue
         if rv in reviews:
             probs.append(f"{path}: {rv} is in the Reviews table twice (the first row read)")
+            dropped.append(probs[-1])
             continue
         kind = role_kind(role)
         if role.strip().lower() not in ROLE_KINDS:
@@ -202,11 +221,13 @@ def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]
     for c in frows:
         if len(c) < len(fhead):
             probs.append(f"{path}: findings row {' | '.join(c)!r} not read")
+            dropped.append(probs[-1])
             continue
         fid, rnd, by, topic, cls_cell, status = (c[fcol[k]].strip() for k in ("id", "round", "by", "topic", "class", "status"))
         r = reviews.get(by)
         if r is None and by.lower() != "person":
             probs.append(f"{path}: {fid} names review {by!r}, which the Reviews table has not")
+            dropped.append(probs[-1])
             continue
         k = cls_cell.lower()
         if k == "unlabelled" and source != "backfill":
@@ -216,6 +237,7 @@ def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]
             k = "unlabelled"
         if r is not None and r["role"] == "judge":
             probs.append(f"{path}: {fid} is raised by a judge row ({by}), which raises no findings (not counted)")
+            dropped.append(probs[-1])
             continue
         if r is not None:
             r[k.replace("-", "_")] += 1
@@ -225,7 +247,7 @@ def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]
     return {"repo": repo, "td": td, "design": head.get("design") or "", "class": cls, "decided": decided,
             "source": source, "reviews": order, "findings": findings,
             "reach": head.get("reach"), "verdict": head.get("verdict"), "go_by": head.get("go by"),
-            "holds": head.get("holds"), "bought": head.get("bought")}, probs
+            "holds": head.get("holds"), "bought": head.get("bought"), "dropped": dropped}, probs
 
 
 def role_kind(cell: str) -> str:
@@ -729,7 +751,7 @@ def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:
 
 
 class Unresolvable(Exception):
-    """An input --verdict cannot read without guessing: exit 2, naming it."""
+    """An input --verdict or --tally cannot read without guessing: exit 2, naming it."""
 
 
 def _rounds_list(value: str | None, name: str = "", warn: list[str] | None = None) -> list[int]:
@@ -849,14 +871,20 @@ def reach_word(rec: dict, warn: list[str] | None = None) -> str:
     return "far-reaching"
 
 
-def verdict(root: Path, td: int, after_round: bool) -> dict:
-    """{counts..., verdict, next, warnings} for TD-<td>'s record in ``root``; raises Unresolvable."""
+def record_path(root: Path, td: int) -> Path:
+    """TD-<td>'s record file in ``root``; raises Unresolvable when there is none."""
     path = root / REVIEWS_DIR / f"TD-{td:03d}.md"
     if not path.is_file():
         alt = root / REVIEWS_DIR / f"TD-{td}.md"
         path = alt if alt.is_file() else path
     if not path.is_file():
         raise Unresolvable(f"no {REVIEWS_DIR}/TD-{td:03d}.md in {root}")
+    return path
+
+
+def verdict(root: Path, td: int, after_round: bool) -> dict:
+    """{counts..., verdict, next, warnings} for TD-<td>'s record in ``root``; raises Unresolvable."""
+    path = record_path(root, td)
     rec, probs = read_record(path, root.name, td)
     if rec is None:
         raise Unresolvable(probs[0] if probs else f"{path}: cannot be read")
@@ -878,6 +906,8 @@ def verdict(root: Path, td: int, after_round: bool) -> dict:
     gb = (rec.get("go_by") or "").strip()
     if LB.first_word(gb) == "judge" and not any(r["role"] == "judge" for r in rec["reviews"]):
         warn.append(f"Go by: {gb!r} names the judge, but the Reviews table has no judge row")
+    if stale := stale_tallies(path, rec):
+        warn.append(stale)
     c["next"] = next_step(rec, c, entry, after_round, warn)
     c.update({"td": f"TD-{td:03d}", "class": rec["class"], "decided": rec["decided"], "warnings": warn,
               "form": "after-round" if after_round else "verdict"})
@@ -904,6 +934,109 @@ def verdict_lines(c: dict) -> list[str]:
 
 
 
+# ---------------------------------------------------------------- the tallies (TD-247)
+
+
+def tally_lines(rec: dict) -> list[str]:
+    """The tallies table: findings by class and tokens, per round and in all, counted from the record's rows."""
+    rows = rec["reviews"]
+    person = [f for f in rec["findings"] if f["by"] == "person"]
+    rounds = sorted({r["round"] for r in rows} | {f["round"] for f in person})
+
+    def found(classes: Counter) -> str:
+        s = f"{classes['build-changing']} build-changing, {classes['minor']} minor"
+        return s + (f", {classes['unlabelled']} unlabelled" if classes["unlabelled"] else "")
+
+    def line(name: str, rs: list[dict], ps: list[dict]) -> str:
+        cells = [name]
+        for kind in ("design", "fact-check", "closing-read"):
+            k = [r for r in rs if r["role"] == kind]
+            n = Counter({c: sum(r[c.replace("-", "_")] for r in k) for c in FINDING_CLASSES})
+            cells.append(f"{len(k)}: {found(n)}" if k else "0")
+        cells.append(str(sum(r["role"] == "judge" for r in rs)))
+        cells.append(found(Counter(f["class"] for f in ps)) if ps else "0")
+        unknown = sum(r["tokens"] is None for r in rs)
+        cells.append(str(sum(r["tokens"] or 0 for r in rs)) + (f" + {unknown} unknown" if unknown else ""))
+        return "| " + " | ".join(cells) + " |"
+
+    return ["| in round | design reviews: findings | fact-checks: findings | closing reads: findings | judge runs | the person's findings | tokens |",
+            "|---|---|---|---|---|---|---|",
+            *(line(str(n), [r for r in rows if r["round"] == n], [f for f in person if f["round"] == n]) for n in rounds),
+            line("all", rows, person)]
+
+
+def tally_span(text: str) -> tuple[int, int] | None:
+    """Where the tallies block is in a record's text, or None when it has none; raises Unresolvable unless
+    the tallies lines are one pair, in order."""
+    begins, ends = list(TALLY_BEGIN_RE.finditer(text)), list(TALLY_END_RE.finditer(text))
+    if not begins and not ends:
+        return None
+    if len(begins) != 1 or len(ends) != 1 or ends[0].start() < begins[0].end():
+        raise Unresolvable("its tallies lines are not one `<!-- tallies: … -->` and one `<!-- /tallies -->` after it: remove them and run it again")
+    return begins[0].start(), ends[0].end()
+
+
+def with_tallies(text: str, rec: dict) -> str:
+    """The record's text with its tallies block written, in place or at the end."""
+    block = "\n".join([TALLY_BEGIN, "", *tally_lines(rec), "", TALLY_END])
+    span = tally_span(text)
+    if span:
+        return text[:span[0]] + block + text[span[1]:]
+    return text.rstrip("\n") + "\n\n" + block + "\n"
+
+
+def stale_tallies(path: Path, rec: dict) -> str:
+    """Why a record's tallies block is not its rows' counts, or "" (no block is no complaint: older records have none)."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        if tally_span(text) is None or (not bad_rows(rec) and with_tallies(text, rec) == text):
+            return ""
+    except Unresolvable as e:
+        return f"tallies: {e}"
+    return f"the tallies are not what the rows give: run review_stats.py --tally TD-{rec['td']:03d} --write"
+
+
+def bad_rows(rec: dict) -> list[str]:
+    """The rows the counts would miss."""
+    return rec["dropped"] + [f"{f['id']} is the person's and its round cell is no round" for f in rec["findings"]
+                             if f["by"] == "person" and not f["round"]]
+
+
+def tally(root: Path, td: int, write: bool) -> tuple[list[str], str]:
+    """(the tallies table, what --write did); raises Unresolvable."""
+    path = record_path(root, td)
+    rec, probs = read_record(path, root.name, td)
+    if rec is None:
+        raise Unresolvable(probs[0] if probs else f"{path}: cannot be read")
+    if bad := bad_rows(rec):
+        raise Unresolvable("a row is not read, so the counts would be short: " + "; ".join(bad))
+    if not write:
+        return tally_lines(rec), ""
+    try:
+        text = path.read_bytes().decode("utf-8")
+        new = with_tallies(text, rec)
+        if new != text:
+            path.write_bytes(new.encode("utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
+        raise Unresolvable(f"{path}: {e}") from e
+    except Unresolvable as e:
+        raise Unresolvable(f"{path}: {e}") from e
+    return tally_lines(rec), f"{'wrote the tallies in' if new != text else 'the tallies are current in'} {path}"
+
+
+def main_tally(a) -> int:
+    td, root = named_design(a, a.tally, "--tally")
+    if root is None:
+        return 2
+    try:
+        lines, did = tally(root, td, a.write)
+    except Unresolvable as e:
+        print(f"review_stats.py: cannot count the tallies: {e}", file=sys.stderr)
+        return 2
+    print(did or "\n".join(lines))
+    return 0
+
+
 # ---------------------------------------------------------------- main
 
 
@@ -926,7 +1059,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print JSON")
     ap.add_argument("--verdict", metavar="TD-n", help="a design's counted verdict and its next step (TD-281, cadence.md §4.8)")
     ap.add_argument("--after-round", action="store_true", help="with --verdict: after a round's last review, print hold, end or continue")
+    ap.add_argument("--tally", metavar="TD-n", help="a review record's counts per round, from its tables (TD-247)")
+    ap.add_argument("--write", action="store_true", help="with --tally: write them in the record's tallies block")
     a = ap.parse_args(argv)
+    if (a.write and not a.tally) or (a.tally and (a.verdict or a.json or a.candidates)):
+        print("review_stats.py: --write goes with --tally, and --tally with --write and --repo alone", file=sys.stderr)
+        return 2
+    if a.tally:
+        return main_tally(a)
     if a.after_round and not a.verdict:
         print("review_stats.py: --after-round goes with --verdict", file=sys.stderr)
         return 2
@@ -969,17 +1109,25 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-def main_verdict(a) -> int:
-    m = re.fullmatch(r"(?:TD-)?(\d+)", a.verdict.strip(), re.I)
+def named_design(a, value: str, flag: str) -> tuple[int, Path | None]:
+    """(the design's number, the repo) a --verdict or --tally names; the repo is None after a usage error is said."""
+    m = re.fullmatch(r"(?:TD-)?(\d+)", value.strip(), re.I)
     if not m:
-        print(f"review_stats.py: --verdict takes TD-n, not {a.verdict!r}", file=sys.stderr)
-        return 2
+        print(f"review_stats.py: {flag} takes TD-n, not {value!r}", file=sys.stderr)
+        return 0, None
     root = Path(a.repo).resolve() if a.repo else Path(C.repo_root(os.getcwd()) or os.getcwd())
     if not root.is_dir():
         print(f"review_stats.py: --repo {a.repo}: not a directory", file=sys.stderr)
+        return 0, None
+    return int(m.group(1)), root
+
+
+def main_verdict(a) -> int:
+    td, root = named_design(a, a.verdict, "--verdict")
+    if root is None:
         return 2
     try:
-        c = verdict(root, int(m.group(1)), a.after_round)
+        c = verdict(root, td, a.after_round)
     except (Unresolvable, C.ConfigError) as e:
         print(f"review_stats.py: cannot count the verdict: {e}", file=sys.stderr)
         return 2

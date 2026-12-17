@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-17 — A minor-only fact-check is re-run at most once; `SHIP` with minors is not a `BLOCK`; a record's counts are generated
+Do: fix a minor-only fact-check's findings, re-run it once over the changed lines, then apply and stop (a build-changing one still repeats); on `SHIP` with minor findings fix them and merge. Never type a review record's counts: `review_stats.py --tally TD-n --write` after its rows change.
+See: cadence.md §4.8, §4.9; procedures/cadence.md step 3; TD-247.
+
 ## 2026-12-17 — Grok profiles' past sessions are seen: `grok-homes` in the machine's `cadence.toml`
 Do: where Grok Build runs under homes of its own (a ShiftLead profile's `GROK_HOME`), add `grok-homes = ["~/.config/grok-*"]` (your paths or globs) to this machine's `cadence.toml`, above any `[[layers]]` table; the session index and the sweep then count those sessions after grok quits.
 See: cadence.md §9.18; TD-301.
