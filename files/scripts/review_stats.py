@@ -989,7 +989,11 @@ def stale_tallies(path: Path, rec: dict) -> str:
     """Why a record's tallies block is not its rows' counts, or "" (no block is no complaint: older records have none)."""
     text = path.read_text(encoding="utf-8", errors="replace")
     try:
-        if tally_span(text) is None or (not bad_rows(rec) and with_tallies(text, rec) == text):
+        if tally_span(text) is None:
+            return ""
+        if bad_rows(rec):
+            return "the tallies cannot be checked while a row is not read: fix the row, then run review_stats.py --tally --write"
+        if with_tallies(text, rec) == text:
             return ""
     except Unresolvable as e:
         return f"tallies: {e}"
@@ -1062,7 +1066,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--tally", metavar="TD-n", help="a review record's counts per round, from its tables (TD-247)")
     ap.add_argument("--write", action="store_true", help="with --tally: write them in the record's tallies block")
     a = ap.parse_args(argv)
-    if (a.write and not a.tally) or (a.tally and (a.verdict or a.json or a.candidates)):
+    if (a.write and not a.tally) or (a.tally and (a.verdict or a.after_round or a.json or a.candidates or a.since)):
         print("review_stats.py: --write goes with --tally, and --tally with --write and --repo alone", file=sys.stderr)
         return 2
     if a.tally:

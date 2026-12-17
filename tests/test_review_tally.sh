@@ -90,9 +90,12 @@ fixture; sed -i 's/^| R3 | 2 /| R3 | two /' "$REC"; refuse "4b a Reviews row wit
 fixture; sed -i 's/^| F5 | 2 /| F5 | ? /' "$REC"; refuse "4c a person's finding with no round" "F5"
 fixture; rs --tally TD-1 --write >/dev/null; sed -i '/^<!-- \/tallies -->/d' "$REC"; refuse "4d a tallies block with no end" "not one"
 rs --verdict TD-1 2>"$TMP/err" >/dev/null; grep -q 'tallies:.*not one' "$TMP/err" && ok "4e ... and --verdict warns of it" || bad "4e $(cat "$TMP/err")"
+fixture; rs --tally TD-1 --write >/dev/null; sed -i '/^<!-- tallies:/d' "$REC"; refuse "4h a tallies block with no beginning" "not one"
+fixture; rs --tally TD-1 --write >/dev/null; sed -i 's/^| F2 | 1 | R2 /| F2 | 1 | R9 /' "$REC"; rs --verdict TD-1 2>"$TMP/err" >/dev/null
+grep -q 'tallies cannot be checked while a row is not read: fix the row' "$TMP/err" && ok "4i an unread row: --verdict says to fix the row first" || bad "4i $(cat "$TMP/err")"
 rs --tally TD-2 >/dev/null 2>"$TMP/err"; [ $? = 2 ] && grep -q 'no docs/reviews/TD-002.md' "$TMP/err" && ok "4f no record: exit 2" || bad "4f $(cat "$TMP/err")"
 u=0
-for args in "--write" "--tally nope" "--tally TD-1 --json" "--tally TD-1 --verdict TD-1" "--write --verdict TD-1"; do
+for args in "--write" "--tally nope" "--tally TD-1 --json" "--tally TD-1 --verdict TD-1" "--write --verdict TD-1" "--tally TD-1 --after-round" "--tally TD-1 --since 2026-01-01"; do
   # shellcheck disable=SC2086
   rs $args >/dev/null 2>&1; [ $? = 2 ] || { u=1; echo "  accepted: $args"; }
 done
