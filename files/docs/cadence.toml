@@ -91,6 +91,13 @@
 #
 #   [precheck-paths]
 #   "docs/technical_debt*.md docs/user_attention*.md" = "python3 scripts/ledger.py --check"
+#
+# Such a narrower command takes no suite slot (TD-328, cadence.md §4.12): only a full suite counts toward
+# the machine's suites at once. A repo whose narrower command runs tests too sets this "on", so it waits
+# for a slot as `precheck` does. A top-level key, never inside [precheck-paths], whose keys are all globs.
+# Unset reads as "off".
+#
+#   precheck-paths-suite = "on"
 
 # --- what is far-reaching here (§4.8, TD-281): read from this file only. A design whose builds
 # change a file matching one of these globs (fnmatch on the repo-relative path, `*` crossing `/`,

@@ -8,7 +8,8 @@ TMP=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
 export CADENCE_PRECHECK_DIR="$TMP/pre"; mkdir -p "$CADENCE_PRECHECK_DIR"   # TD-306: never the machine's /var/tmp
 export HOME="$TMP/home" CADENCE_SUITE_DIR="$TMP/suites"
-unset CADENCE_SUITE_SLOT CADENCE_SUITE_SID
+unset CADENCE_SUITE_SLOT CADENCE_SUITE_SID CADENCE_SUITE_UNATTENDED
+export AGENT_CADENCE_REG_DIR="$TMP/reg"; mkdir -p "$AGENT_CADENCE_REG_DIR"   # the machine's cadence.toml (TD-328)
 mkdir -p "$HOME"
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
@@ -18,6 +19,7 @@ py() { PYTHONPATH="$SCRIPTS" python3 -c "$@"; }
 # a holder: takes a slot, writes its env line to $2, then sleeps until killed or $1 seconds pass
 cat > "$TMP/hold.py" <<'EOF'
 import sys, time, suite_slot as S
+S.room = lambda others: None   # a holder's own take of a higher slot never waits on this machine's memory
 s = S.take("PR 1", repo="r", sid="sess-1")
 open(sys.argv[2], "w").write("none" if s is None else f"{s.n} {s.env()['CADENCE_SUITE_SLOT']}")
 time.sleep(float(sys.argv[1]))
@@ -101,7 +103,8 @@ def sleep(_):
         with contextlib.redirect_stdout(buf):
             S.main(["status"])
         seen.append(buf.getvalue())
-        fd = os.open(d / "slot-1", os.O_RDWR); fcntl.flock(fd, fcntl.LOCK_EX); keep.append(fd)   # now every slot is held
+        fd = os.open(d / "slot-1", os.O_RDWR | os.O_CREAT); fcntl.flock(fd, fcntl.LOCK_EX); keep.append(fd)   # now every slot is held
+        os.ftruncate(fd, 0); os.pwrite(fd, json.dumps({"pid": os.getpid(), "start": S.proc_start(os.getpid()), "what": "t", "since": 0}).encode(), 0)
         return
     raise KeyboardInterrupt
 try:
@@ -120,6 +123,113 @@ kill $H4 2>/dev/null; wait $H4 2>/dev/null
   && grep -qx "status \['short of memory, 2.1 GB free of 4 needed'\]" <<< "$out" && grep -qx "text True" <<< "$out" \
   && grep -qx "second False True" <<< "$out" && grep -qx "left \[\]" <<< "$out" \
   && ok "8b the wait file carries short while memory refuses, not while every slot is held" || bad "8b rc=$rc $out"
+
+# --- TD-328: one order for every waiter. A waiter: its own POLL (and STALE, and the promotion limit in seconds),
+# takes a slot, appends "<name> <slot>" to $TMP/order, then holds it until killed. Memory always leaves room.
+cat > "$TMP/waiter.py" <<'PY'
+import os, sys, time, suite_slot as S
+name, poll = sys.argv[1], float(sys.argv[2])
+S.POLL = poll
+S.STALE = float(sys.argv[3]) if len(sys.argv) > 3 else 5.0
+S.room = lambda others: None
+if len(sys.argv) > 4:
+    S.promote_after = lambda: (float(sys.argv[4]) / 60, None)
+s = S.take(name, repo="o")
+with open(os.path.join(os.path.dirname(sys.argv[0]), "order"), "a") as f:
+    f.write(f"{name} {s.n}\n")
+time.sleep(60)
+PY
+waiter() { PYTHONPATH="$SCRIPTS" python3 "$TMP/waiter.py" "$@" & }
+nwait() { PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(len(S.waiters()))'; }
+until_n() { for _ in $(seq 1 100); do [ "$(nwait)" = "$1" ] && return 0; sleep 0.1; done; return 1; }
+lines() { for _ in $(seq 1 100); do [ -f "$TMP/order" ] && [ "$(wc -l < "$TMP/order")" -ge "$1" ] && return 0; sleep 0.1; done; return 1; }
+reset() { for p in "$@"; do kill -CONT "$p" 2>/dev/null; kill "$p" 2>/dev/null; wait "$p" 2>/dev/null; done; rm -f "$TMP/order"; }
+
+# 12. three waiters, two slots: the two that began waiting first take them, though the third looks 20 times as often
+echo 2 > "$CADENCE_SUITE_DIR/limit"
+hold 60 "$TMP/h10"; HA=$!; waitfor "$TMP/h10"; hold 60 "$TMP/h11"; HB=$!; waitfor "$TMP/h11"
+waiter A 1.0; WA=$!; until_n 1; waiter B 1.0; WB=$!; until_n 2; waiter C 0.05; WC=$!; until_n 3
+kill $HA $HB; wait $HA $HB 2>/dev/null
+lines 2; sleep 1.5
+got=$(sort "$TMP/order" | cut -d' ' -f1 | tr '\n' ' ')
+[ "$got" = "A B " ] && ok "12 two slots free: the first two in the order take them, not the quickest to look" || bad "12 got '$got'"
+reset $WA $WB $WC
+
+# 13. a stopped older waiter stops counting once unseen for STALE; a dead one's wait file never counts
+echo 1 > "$CADENCE_SUITE_DIR/limit"
+echo '{"pid": 999999, "start": 1, "what": "dead", "since": 0}' > "$CADENCE_SUITE_DIR/wait-999999"
+hold 60 "$TMP/h12"; HA=$!; waitfor "$TMP/h12"
+waiter A 0.1 1.0; WA=$!; until_n 1; waiter B 0.1 1.0; WB=$!; until_n 2
+kill -STOP $WA; kill $HA; wait $HA 2>/dev/null
+lines 1
+got=$(cat "$TMP/order" 2>/dev/null)
+[ "$got" = "B 0" ] && ok "13 a stopped waiter ahead is passed over; a dead wait file holds no one back" || bad "13 got '$got'"
+rm -f "$CADENCE_SUITE_DIR/wait-999999"; reset $WA $WB
+
+# 14. a later person's run goes before an unattended one that began waiting first
+hold 60 "$TMP/h13"; HA=$!; waitfor "$TMP/h13"
+CADENCE_SUITE_UNATTENDED=1 waiter U 0.1; WU=$!; until_n 1; waiter I 0.1; WI=$!; until_n 2
+kill $HA; wait $HA 2>/dev/null; lines 1
+got=$(cat "$TMP/order" 2>/dev/null)
+[ "$got" = "I 0" ] && ok "14 an interactive run goes before an earlier unattended one" || bad "14 got '$got'"
+reset $WU $WI
+
+# 15. ... and no longer once the unattended one has waited past the limit (here 1 s)
+hold 60 "$TMP/h14"; HA=$!; waitfor "$TMP/h14"
+CADENCE_SUITE_UNATTENDED=1 waiter U 0.1 5 1; WU=$!; until_n 1; sleep 1.5; waiter I 0.1 5 1; WI=$!; until_n 2
+kill $HA; wait $HA 2>/dev/null; lines 1
+got=$(cat "$TMP/order" 2>/dev/null)
+[ "$got" = "U 0" ] && ok "15 an unattended run past the limit goes in line by its wait" || bad "15 got '$got'"
+reset $WU $WI
+
+# 16. the limit is the machine's suite-promote-after, 20 when unset, 20 with a warning when unreadable,
+# and read when the file is loaded by path (as shiftlead's conftest loads it), where a bare sibling import fails
+pa() { PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(*S.promote_after(), sep="|")'; }
+a=$(pa); printf 'suite-promote-after = 5\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"; b=$(pa)
+printf 'suite-promote-after = "soon"\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"; c=$(pa)
+printf 'suite-promote-after = 7\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+e=$(cd "$TMP" && python3 -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("ss", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(m.promote_after()[0], sys.argv[1].rsplit("/", 1)[0] in sys.path)' "$SCRIPTS/suite_slot.py")
+rm -f "$AGENT_CADENCE_REG_DIR/cadence.toml"
+[ "$a" = "20|None" ] && [ "$b" = "5|None" ] && grep -q "^20|suite slot: suite-promote-after not read" <<< "$c" && [ "$e" = "7 False" ] \
+  && ok "16 suite-promote-after: the machine's value, 20 unset, 20 and a warning when unreadable, read by path too (sys.path left as it was)" || bad "16 a=$a b=$b c=$c e=$e"
+
+# 17. unattended from CADENCE_SUITE_UNATTENDED, overridden by take(unattended=); the wait file, status and the
+# waiting line say so; an older pin's wait file (no unattended, no seen) reads as interactive and seen
+hold 60 "$TMP/h15"; HA=$!; waitfor "$TMP/h15"
+wf() { timeout 10 env "$@" PYTHONPATH="$SCRIPTS" python3 -c '
+import contextlib, io, json, os, sys, suite_slot as S
+kw = {} if sys.argv[1] == "-" else {"unattended": sys.argv[1] == "1"}
+wf = S.slot_dir() / f"wait-{os.getpid()}"; said = []
+def sleep(_):
+    rec = json.loads(wf.read_text()); buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        S.main(["status"])
+    print(rec.get("unattended"), isinstance(rec.get("seen"), float), "unattended" in buf.getvalue(), "unattended" in said[0])
+    raise KeyboardInterrupt
+try:
+    S.take("x", say=said.append, sleep=sleep, **kw)
+except KeyboardInterrupt:
+    pass' "${W:--}"; }
+r1=$(wf CADENCE_SUITE_UNATTENDED=1); r2=$(W=0 wf CADENCE_SUITE_UNATTENDED=1); r3=$(wf CADENCE_SUITE_UNATTENDED=0); r4=$(W=1 wf X=1)
+old=$(PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S, time; w = {"pid": 5, "since": time.time() - 1}
+print(S.order_key(w, time.time(), 1200)[0], S.seen_lately(w, time.time()))')
+[ "$r1" = "True True True True" ] && [ "$r2" = "False True False False" ] && [ "$r3" = "False True False False" ] \
+  && [ "$r4" = "True True True True" ] && [ "$old" = "False True" ] \
+  && ok "17 CADENCE_SUITE_UNATTENDED and unattended= read and shown; an older pin's wait file is interactive and seen" \
+  || bad "17 r1=$r1 r2=$r2 r3=$r3 r4=$r4 old=$old"
+
+# 18. an older pin's waiter ahead of a new run keeps its place: the free slot is not taken past it
+echo 2 > "$CADENCE_SUITE_DIR/limit"; sleep 60 & SL=$!
+PYTHONPATH="$SCRIPTS" python3 -c 'import json, sys, time, suite_slot as S
+pid = int(sys.argv[1]); (S.slot_dir() / f"wait-{pid}").write_text(json.dumps({"pid": pid, "start": S.proc_start(pid), "what": "old", "since": time.time() - 5}))' $SL
+out=$(timeout 3 env PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; S.room = lambda o: None; S.take("new")' 2>&1); rc=$?
+kill $SL; wait $SL 2>/dev/null; rm -f "$CADENCE_SUITE_DIR/wait-$SL"
+[ $rc -eq 124 ] && grep -qF "1 of 2 held" <<< "$out" && grep -qF "behind 1 waiting (? old" <<< "$out" \
+  && ok "18 an older pin's waiter keeps its place" || bad "18 rc=$rc $out"
+kill $HA; wait $HA 2>/dev/null
 
 # --- precheck.py around a slot: a bare origin, PR 7, gh a shim (as test_precheck.sh)
 export XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -166,6 +276,20 @@ out=$(CADENCE_SUITE_MAX=1 run --pr 7); rc=$?
 free=$(py 'import suite_slot as S; print(len(S.holders()))')
 [ $rc -eq 124 ] && grep -q "1-second bound" <<< "$out" && [ ! -e "$FAKE/posts" ] && [ "$free" = 0 ] \
   && ok "11 the bound ends the run, records nothing, frees the slot" || bad "11 rc=$rc posts=$(cat "$FAKE/posts" 2>/dev/null) free=$free $out"
+
+# 19. a docs-only PR's [precheck-paths] command takes no slot unless precheck-paths-suite = "on" (TD-328)
+rm -f "$CADENCE_SUITE_DIR/limit"
+git -C "$R" checkout -q -b docs; echo n > "$R/docs/note.md"; git -C "$R" add docs/note.md; git -C "$R" commit -qm d
+DSHA=$(git -C "$R" rev-parse HEAD); git -C "$R" push -q -f origin "HEAD:refs/pull/7/head"; git -C "$R" checkout -q main
+printf '{"number":7,"url":"u","state":"OPEN","title":"t","body":"","baseRefName":"main","headRefName":"docs","headRefOid":"%s","files":[],"isCrossRepository":false}' "$DSHA" > "$FAKE/pr.json"
+paths='[precheck-paths]\n"docs/*.md" = "echo NARROW=$CADENCE_SUITE_SLOT"\n'
+printf "precheck = \"echo FULL\"\n$paths" > "$R/docs/cadence.toml"
+out=$(run --pr 7 --no-record); rc=$?
+printf "precheck = \"echo FULL\"\nprecheck-paths-suite = \"on\"\n$paths" > "$R/docs/cadence.toml"
+out2=$(run --pr 7 --no-record); rc2=$?
+[ $rc -eq 0 ] && grep -qx 'NARROW=' <<< "$out" && grep -qF "takes no suite slot (precheck-paths-suite is not on)" <<< "$out" \
+  && [ $rc2 -eq 0 ] && grep -qE '^NARROW=0:[0-9]+:[0-9]+$' <<< "$out2" \
+  && ok "19 a docs-only command takes no slot unless the repo sets precheck-paths-suite on" || bad "19 rc=$rc $out / rc2=$rc2 $out2"
 
 echo
 echo "$PASS passed, $FAIL failed"

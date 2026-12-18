@@ -197,6 +197,20 @@ v=$(CADENCE_PUBLISH_NAMES='["env-says"]' get publish-names); out=$(python3 "$SCR
   && ok "11f publish-names: the machine's file only — never env, never a repo's file (--check names it)" || bad "11f '$v' rc=$rc $out"
 rm -f "$R/docs/cadence.toml" "$AGENT_CADENCE_REG_DIR/cadence.toml"
 
+# 11g' suite-promote-after (TD-328), the person's too: the machine's file only, a whole number of 1 or more;
+#      and precheck-paths-suite, a repo key of on | off
+printf 'suite-promote-after = 30\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+printf 'suite-promote-after = 5\nprecheck-paths-suite = "on"\n' > "$R/docs/cadence.toml"
+v=$(CADENCE_SUITE_PROMOTE_AFTER=1 get suite-promote-after); p=$(get precheck-paths-suite)
+out=$(python3 "$SCRIPT" --repo "$R" --check); rc=$?
+printf 'suite-promote-after = 0\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"; printf 'precheck-paths-suite = "maybe"\n' > "$R/docs/cadence.toml"
+out2=$(python3 "$SCRIPT" --repo "$R" --check); rc2=$?
+[ "$v" = 30 ] && [ "$p" = on ] && [ "$rc" = 1 ] && grep -q "docs/cadence.toml: suite-promote-after is the person's, not the repo's" <<< "$out" \
+  && ! grep -q "precheck-paths-suite" <<< "$out" && [ "$rc2" = 1 ] && grep -q "suite-promote-after must be a whole number of 1 or more" <<< "$out2" \
+  && grep -q "precheck-paths-suite must be one of on, off" <<< "$out2" \
+  && ok "11g' suite-promote-after: the machine's only, a count; precheck-paths-suite: the repo's, on or off" || bad "11g' v=$v p=$p rc=$rc $out / rc2=$rc2 $out2"
+rm -f "$R/docs/cadence.toml" "$AGENT_CADENCE_REG_DIR/cadence.toml"
+
 # 11g host-alias (TD-240), the person's too: the machine's file only, one token; host_name() reads
 #     $CADENCE_HOST, then it, then nothing — never the machine's own name
 printf 'host-alias = "box-1"\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"

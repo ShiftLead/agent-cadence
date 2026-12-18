@@ -29,9 +29,9 @@ Where a value comes from, the first that has it (cadence.md §9.18):
     machine  cadence.toml in the roster's directory — $AGENT_CADENCE_REG_DIR, else
              ${XDG_CONFIG_HOME:-~/.config}/agent-cadence (§9.2), so a test's override moves it too
     default  KEYS below
-A repo key (REPO_KEYS below: precheck, ledger-ids-host, publish-gate) has the repo row only — no env, no machine file, no
+A repo key (REPO_KEYS below: precheck, ledger-ids-host, precheck-paths-suite, publish-gate) has the repo row only — no env, no machine file, no
 default: it is a decision about that one repo; so are its tables — the opt-outs, the pin,
-[precheck-paths] (TD-155, read by precheck_paths()) and [far-reaching] (TD-281, read by far_reaching()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes) has the
+[precheck-paths] (TD-155, read by precheck_paths()) and [far-reaching] (TD-281, read by far_reaching()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes, suite-promote-after) has the
 machine row only — no env, no repo file, no default: it belongs to the person, and follows them
 from repo to repo rather than travelling with any one (TD-126).
 
@@ -168,6 +168,7 @@ def _rel_dir(v: str) -> str:
 REPO_KEYS = {
     "precheck": "the repo's own checks (lint, typecheck, tests) as one command; scripts/precheck.py runs it on a PR's head before the merge and records a cadence/precheck status (TD-117)",
     "ledger-ids-host": "on | off: whether a take from the ledger-id counter names this machine in its commit (TD-124); unset reads as on — off for a repo that is public, or about to be",
+    "precheck-paths-suite": "on | off: whether a [precheck-paths] command counts as a full suite, taking a suite slot as `precheck` does (TD-328); unset reads as off — on for a repo whose docs-only command runs tests",
     "publish-gate": "required | off: whether `cadence_layer.py --publish-check` must have the machine's publish-names to run here (TD-189); required for a repo that is public, whose precheck runs the gate — unset reads as off",
 }
 
@@ -193,6 +194,8 @@ MACHINE_KEYS = {
     "grok-homes": "the Grok homes beside ${GROK_HOME:-~/.grok} whose past sessions count here, such as a launcher's "
                   "profiles': an array of directories, absolute or ~/, each a path or a glob (~/.config/grok-*); "
                   "agent_sessions.py reads them with no grok running (TD-301)",
+    "suite-promote-after": "minutes an unattended run waits for a suite slot before it goes in line as a person's "
+                           "run would (suite_slot.py, TD-328): a whole number of 1 or more; unset, 20",
 }
 
 
@@ -262,12 +265,12 @@ def host_name(repo: str | None = None) -> str | None:
 
 
 # A repo key with a fixed vocabulary: the values check() accepts (resolve() still hands over the string).
-REPO_CHOICES = {"ledger-ids-host": ("on", "off"), "publish-gate": ("required", "off")}
+REPO_CHOICES = {"ledger-ids-host": ("on", "off"), "publish-gate": ("required", "off"), "precheck-paths-suite": ("on", "off")}
 
 
 # key -> a function returning the value to use, or raising ValueError naming what is wrong.
 # `get`, every importer through resolve(), and --check all go through it.
-VALIDATE = {"worktree-root": _rel_dir, "attention-scope": _scope, "review-outcomes": _onoff, "review-model": _models, "fact-check-model": _model, "layers": _layers, "publish-names": _names, "host-alias": _alias, "grok-homes": _homes, **{k: _count for k in COUNT_KEYS}, "design-hold-rounds": _hold_rounds}
+VALIDATE = {"worktree-root": _rel_dir, "attention-scope": _scope, "review-outcomes": _onoff, "review-model": _models, "fact-check-model": _model, "layers": _layers, "publish-names": _names, "host-alias": _alias, "grok-homes": _homes, "suite-promote-after": _count, **{k: _count for k in COUNT_KEYS}, "design-hold-rounds": _hold_rounds}
 
 
 # The opt-outs (TD-072, moved here by TD-096): tables in the repo's file, never the machine's —
