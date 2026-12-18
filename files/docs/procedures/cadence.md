@@ -45,25 +45,27 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    repo's review model (`python3 scripts/cadence_config.py get review-model --first`; default
    `sonnet`, cadence §9.18; a doc-only PR's fact-check runs on `get fact-check-model`), started however your tool starts another agent on a chosen
    model (a subagent, or a separate session) and never the session that wrote the diff, reviews the diff for correctness (code) or fact-checks it
-   against the repo (docs). **Where it reads, and what it re-derives (cadence §4.8, TD-136):** it reads
+   against the repo (docs). **Its prompt opens with the reviewer's guide (TD-319):** *read the file
+   `agent-cadence path guides/reviewer.md` prints* (with no launcher, `files/docs/guides/reviewer.md` in a
+   clone of agent-cadence at the pin) *and work by it*; what follows goes after that. **Where it reads, and what it re-derives (cadence §4.8.2, §4.8.3, TD-136):** it reads
    refs (`git show`/`git diff` on the head commit) or its own detached worktree pinned to the head,
    never your tree or the anchor, and compares against the base in its own worktree, never by stash
    or checkout — and you leave its tree alone until it reports; the prompt names the change's
    load-bearing claims, marks which figures are unchecked, and asks for each to be re-derived and
    its premise tested, not only the diff read; a code PR's prompt also says *look for a second copy
-   of a rule, as cadence.md §4.8 and §7.9 say, and name the other place* (TD-314); with more than one reviewer model (`get review-model`
+   of a rule, as cadence.md §4.8.4 and §7.9 say, and name the other place* (TD-314); with more than one reviewer model (`get review-model`
    prints the ordered list), each round is one pass through the list, one review at a time in its
-   order, each review's fixes committed before the next. **A design plan's rounds** (cadence §4.8
-   *Design review rounds*) ask for each round from the same list, the fact-checks from
+   order, each review's fixes committed before the next. **A design plan's rounds** (cadence
+   §4.8.6, §4.8.11) ask for each round from the same list, the fact-checks from
    `fact-check-model`, and stop by the stop rule, at the cap or after a bought round — `get design-rounds` for an in-repo
-   plan, `get design-rounds-wide` for a wide one — each review a row of the design's record file's Reviews table — the exact model and the tokens the runner reports — and each finding a row of its findings table (`docs/reviews/TD-NNN.md`, cadence §4.8). Each design review's prompt gives it the findings table and asks it to name each finding it reopens by its id (`reopens F<n>`); copy that into the finding's status and keep it there once the finding is applied or rejected (`applied: … (reopens F19)`). How the rounds end is the last part of this step, *Ending a design's rounds*. **Its prompt names the verdict words:** *end your report with
+   plan, `get design-rounds-wide` for a wide one — each review a row of the design's record file's Reviews table — the exact model and the tokens the runner reports — and each finding a row of its findings table (`docs/reviews/TD-NNN.md`, cadence §4.8.18). Each design review's prompt gives it the findings table and asks it to name each finding it reopens by its id (`reopens F<n>`); copy that into the finding's status and keep it there once the finding is applied or rejected (`applied: … (reopens F19)`). How the rounds end is the last part of this step, *Ending a design's rounds*. **Its prompt names the verdict words:** *end your report with
    `cadence-review: <SHIP|FIXED|BLOCK> · <your model> · <code|docs> · <n> findings` — SHIP,
    FIXED or BLOCK and no other word; SHIP when every finding is minor, BLOCK only for one that must be
-   fixed and read again; label each finding `build-changing` or `minor` (cadence §4.8)*. A reviewer asked in its own words writes its own
+   fixed and read again; label each finding `build-changing` or `minor` (cadence §4.8.10)*. A reviewer asked in its own words writes its own
    (`CLEAN`), which the row never reads as a review: it fails naming the word, and the cure is a
    new comment (TD-116). **One round for a change that adds no mechanism and alters no rule**
    (a wording, a constant, a comment, a rename); iterated rounds are for a new or changed mechanism
-   or rule (cadence §4.8, TD-123). **A minor-only fact-check is re-run at most once** (a doc PR's or a design's, cadence §4.8, TD-247): fix its findings and run it once more over the changed lines only; minor-only again, apply and record them, and stop. A build-changing finding is fixed and run again until none is left. Fix the findings, re-verify, and then post the evidence comment (§4; on GitLab the same body through `glab mr note <n> -m`, which glab 1.123 marks deprecated but runs; a fine-grained token needs the notes permissions):
+   or rule (cadence §4.8.1, TD-123). **A minor-only fact-check is re-run at most once** (a doc PR's or a design's, cadence §4.8.5, TD-247): fix its findings and run it once more over the changed lines only; minor-only again, apply and record them, and stop. A build-changing finding is fixed and run again until none is left. Fix the findings, re-verify, and then post the evidence comment (§4; on GitLab the same body through `glab mr note <n> -m`, which glab 1.123 marks deprecated but runs; a fine-grained token needs the notes permissions):
 
    ```
    m=$(head -n1 "${AGENT_MODEL_FILE:-/dev/null}" 2>/dev/null); m=${m:-${AGENT_MODEL:-}}
@@ -87,12 +89,12 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    any line of the comment, the last if several (TD-087), so a report that ends with its
    verdict still counts — but write it first.
 
-   **Ending a design's rounds (cadence §4.8, TD-281).** The session that ran the rounds does
+   **Ending a design's rounds (cadence §4.8.16, TD-281).** The session that ran the rounds does
    each step and writes each line named, and `python3 scripts/review_stats.py --verdict TD-<n>`
    prints the next step as its last line, `next: <step>` — follow the script, not memory. After each
    write of the record's rows, `python3 scripts/review_stats.py --tally TD-<n> --write` regenerates its
    tallies (TD-247): never count by hand, and tell a fact-check not to judge them. Each round's PR, last,
-   rewrites the design's synopsis whole, `docs/synopses/TD-<n>.md` (its shape: cadence §4.8 *The synopsis*, TD-249).
+   rewrites the design's synopsis whole, `docs/synopses/TD-<n>.md` (its shape: cadence §4.8.9, TD-249).
 
    1. After each round's last review is recorded: `review_stats.py --verdict TD-<n> --after-round`.
       `next: continue` — run the next round; `next: hold` or `next: end` — go to 2.
@@ -129,7 +131,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         the Ask one line and its context in the Context file;
         `--blocked-by` replaces the field), the person one the board's `People:` line holds; file
         the builds held the first time (on a later item, bring the filed ones into line instead);
-        then raise the end-of-rounds item (§4.8) through `board_edit.py add --kind decide`, its
+        then raise the end-of-rounds item (§4.8.19, §4.8.20) through `board_edit.py add --kind decide`, its
         detail's context opening with the synopsis's path, the review record's beside it.
       - `revise` — revise the design as the findings show: write `Decided: pending` and the last
         round the Reviews table holds in `Holds:`; the revision's first round opens with its
@@ -146,15 +148,15 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    design: the PR that files it also adds it to the design's hold
    (`ledger.py set TD-<n> --blocked-by "TD-<round>, decision (<person>)"`). At its end, a later
    PR runs `item`, whose write gives the design its new Ask, drops `TD-<round>` and archives the
-   round's entry (cadence.md §4.8, TD-291).
+   round's entry (cadence.md §4.8.22, TD-291).
 
    **The judge's prompt is fixed** — fill in the paths, never word the question:
 
    ```
-   You judge how a design's review rounds end (cadence.md §4.8, The judge). You are independent of
+   You judge how a design's review rounds end (cadence.md §4.8.14). You are independent of
    the design: you never revise it, and you never change the counted verdict.
    Read: the plan <plan path>; its review record <docs/reviews/TD-n.md>; the verdict's output
-   <file holding `review_stats.py --verdict TD-n`'s output>; cadence.md §4.8's definition of
+   <file holding `review_stats.py --verdict TD-n`'s output>; cadence.md §4.8.7's definition of
    far-reaching; and the [far-reaching] table in <repo>/docs/cadence.toml, if it has one.
    Return CONFIRM if you agree with the counted verdict. Return RAISE, with one sentence of reason,
    when: you disagree with it, either way; a rejected build-changing finding's reason does not

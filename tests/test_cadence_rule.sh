@@ -12,6 +12,9 @@
 #     sub-rule after its parent)
 #   - every §N.M or §N.M.K written in files/, launcher/, README.md and CLAUDE.md names a rule,
 #     but for the exceptions below (another document's sections)
+#   - the guides (TD-319, decisions 4 and 5): each rule line is its rule's lead, each guide is within
+#     4,000 characters and holds its four parts and nothing else, a copied lead has a lead's form,
+#     and guides/README.md lists each guide and, once each, rules that are in none
 # and, of a fixture rulebook, what the real one does not have yet: sub-rules, fences, `###`,
 # the appendix, a rule with no bold phrase, and a number with no rule.
 #
@@ -94,6 +97,88 @@ PY
 [ ! -s "$TMP/cbad" ] && ok "every § citation in files/, launcher/, README.md and CLAUDE.md names a rule ($(wc -l < "$TMP/cites") read)" \
   || bad "citations: $(cat "$TMP/cbad")"
 [ "$(wc -l < "$TMP/cites")" -gt 500 ] && ok "the citation scan reads the payload" || bad "only $(wc -l < "$TMP/cites") citations read"
+
+# --- the guides ----------------------------------------------------------------------------------
+out=$(R --guides --check 2>&1); rc=$?
+[ $rc -eq 0 ] && [ -z "$out" ] && ok "--guides --check: every rule line of every guide is its rule's lead" || bad "guides: rc=$rc $out"
+PYTHONPATH="$DC/files/scripts" python3 - "$DC/files/docs" > "$TMP/gbad" 2>&1 <<'PY'
+import glob, os, re, sys
+import cadence_rule as CR
+docs = sys.argv[1]
+rules = {r.number: r for r in CR.parse(open(f"{docs}/cadence.md", encoding="utf-8").read())[1]}
+index = open(f"{docs}/guides/README.md", encoding="utf-8").read()
+guides = [g for g in sorted(glob.glob(f"{docs}/guides/*.md")) if not g.endswith("/README.md")]
+if not guides:
+    print("no guides read")
+placed = set()
+for g in guides:
+    name, text = os.path.basename(g), open(g, encoding="utf-8").read()
+    if len(text) > 4000:
+        print(f"{name} is {len(text)} characters, over a guide's 4,000")
+    if f"]({name})" not in index:
+        print(f"guides/README.md does not list {name}")
+    body = re.sub(r"\A<!-- SYNCED FILE.*?-->\s*", "", text, flags=re.S)
+    parts = re.split(r"(?m)^(#{1,2} .*)$", body)
+    heads, texts = parts[1::2], [t.strip() for t in parts[2::2]]
+    if parts[0].strip() or not heads or not heads[0].startswith("# Guide: "):
+        print(f"{name} does not open with its title, `# Guide: …`"); continue
+    if heads.count("## Read the page when") != 1:
+        print(f"{name} has no one `## Read the page when`"); continue
+    when = heads.index("## Read the page when")
+    if not any(CR.GUIDE_LINE_RE.match(l) for t in texts[1:when] for l in t.splitlines()):
+        print(f"{name} copies no rule's lead")
+    for h, t in zip(heads[1:when], texts[1:when]):
+        for l in t.splitlines():
+            m = CR.GUIDE_LINE_RE.match(l)
+            if not m:
+                print(f"{name}, {h}: not a rule line: {l}"); continue
+            placed.add(m.group(1))
+            r = rules.get(m.group(1))
+            lead = r.lead if r else ""
+            if f"** **{lead}**" not in (r.page if r else "") or len(lead) > CR.LEAD_MAX or not lead.endswith(".") or re.search(r"TD-\d", lead):
+                print(f"§{m.group(1)}, copied by {name}, has no lead of the right form (one bold sentence, at most {CR.LEAD_MAX} characters, a full stop, no ledger id): {lead}")
+    for l in texts[when].splitlines():
+        if not re.fullmatch(r"- [^§]+: (?:§[0-9A]+(?:\.[0-9]+)+|`procedures/[a-z-]+\.md` step \d+)(?:, (?:§[0-9A]+(?:\.[0-9]+)+|`procedures/[a-z-]+\.md` step \d+))*", l):
+            print(f"{name}, Read the page when: not `- <when>: §N.M, §N.M`: {l}")
+        placed |= set(re.findall(r"§([0-9A]+(?:\.[0-9]+)+)", l))
+    for h in heads[when + 1:]:
+        if not h.startswith("## Example"):
+            print(f"{name}: a part after Read the page when that is no example: {h}")
+none = index.partition("## Rules in no guide")[2]
+listed = []
+for l in [l for l in none.splitlines() if l.startswith("-")]:
+    m = re.fullmatch(r"- §([0-9A]+(?:\.[0-9]+)+): \S.*", l)
+    if not m:
+        print(f"guides/README.md: not `- §N.M: <why>`: {l}"); continue
+    listed.append(m.group(1))
+if not listed or len(set(listed)) != len(listed):
+    print(f"guides/README.md lists no rule, or one twice: {listed}")
+for n in listed:
+    if n in placed:
+        print(f"guides/README.md says §{n} is in no guide, and a guide has it")
+PY
+[ ! -s "$TMP/gbad" ] && ok "the guides' shape, size and leads, and the list of rules in no guide" || bad "guides: $(cat "$TMP/gbad")"
+
+# a copied lead that changes fails, and --write cures it: on a copy of the real rulebook and guides
+G="$TMP/g"; mkdir -p "$G"; cp -r "$DC/files/docs/cadence.md" "$DC/files/docs/guides" "$G/"
+sed -i 's/^- \*\*§4\.8\.2\*\* \*\*[^*]*\*\*/- **§4.8.2** **Read it somewhere else.**/' "$G/cadence.md"
+out=$(R --file "$G/cadence.md" --guides --check); rc=$?
+[ $rc -eq 1 ] && [ "$(grep -c . <<< "$out")" = 1 ] && [[ "$out" == "guides/reviewer.md:"*"§4.8.2 is not its rule's lead"*"Read it somewhere else."*"--guides --write"* ]] \
+  && cmp -s "$G/guides/reviewer.md" "$DC/files/docs/guides/reviewer.md" && ok "a changed lead fails --check, naming the line and the cure, and writes nothing" || bad "changed lead: rc=$rc $out"
+out=$(R --file "$G/cadence.md" --guides --write); rc=$?
+[ $rc -eq 0 ] && [ "$out" = "wrote guides/reviewer.md" ] && R --file "$G/cadence.md" --guides --check \
+  && [ "$(diff "$DC/files/docs/guides/reviewer.md" "$G/guides/reviewer.md" | grep '^>')" = "> - **§4.8.2** Read it somewhere else." ] \
+  && ok "--write puts the new lead on that line and touches nothing else" || bad "--write: rc=$rc $out"
+printf -- '- **§4.99** x\n- **§4.8.3**\n' >> "$G/guides/reviewer.md"
+out=$(R --file "$G/cadence.md" --guides --write); rc=$?
+[ $rc -eq 1 ] && [[ "$out" == *"§4.99 names no rule"* ]] && grep -qx -- '- \*\*§4.99\*\* x' "$G/guides/reviewer.md" && [[ "$(tail -1 "$G/guides/reviewer.md")" == "- **§4.8.3** Check code"* ]] \
+  && ok "--write fills a bare number, and names and leaves a line whose number is no rule" || bad "--write 4.99: rc=$rc $out"
+u=""; for args in "--guides" "--write" "--guides --check --write" "--guides --check 4.8"; do
+  # shellcheck disable=SC2086
+  R $args >/dev/null 2>&1; [ $? -eq 2 ] || u+=" [$args]"; done
+[ -z "$u" ] && ok "--guides and --write refuse a use that means nothing" || bad "accepted:$u"
+grep -q 'agent-cadence path guides/reviewer.md' "$DC/files/docs/procedures/cadence.md" && [ "$(python3 "$DC/launcher/words.py" path guides/reviewer.md)" = "$DC/files/docs/guides/reviewer.md" ] \
+  && ok "the procedure's reviewer prompt names the guide, and the launcher prints its path" || bad "the procedure does not name guides/reviewer.md"
 
 # --- a fixture rulebook: the shapes the real one does not have yet -------------------------------
 F="$TMP/rules.md"

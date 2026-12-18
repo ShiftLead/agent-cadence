@@ -58,13 +58,13 @@
 # unattended session) is the same line unfetched, with no open-PR line (TD-077's carry-over).
 # attention-scope = "own"
 
-# The most review rounds a design plan gets before the person is asked (§4.8 Design review rounds):
+# The most review rounds a design plan gets before the person is asked (§4.8.6):
 # an in-repo plan, and a wide one (another repo, the payload, a published format, the irreversible).
 # Each a whole number of rounds; a round is one pass through review-model.
 # design-rounds = "4"
 # design-rounds-wide = "6"
 
-# How a design's rounds end (§4.8, TD-281): `review_stats.py --verdict` holds a design (split or
+# How a design's rounds end (§4.8.12, TD-281): `review_stats.py --verdict` holds a design (split or
 # narrow it) once N rounds since its last Hold reopened a build-changing finding, or its last N
 # rounds' build-changing counts did not fall. N is a whole number of 2 or more.
 # design-hold-rounds = "3"
@@ -99,11 +99,11 @@
 #
 #   precheck-paths-suite = "on"
 
-# --- what is far-reaching here (§4.8, TD-281): read from this file only. A design whose builds
+# --- what is far-reaching here (§4.8.7, TD-281): read from this file only. A design whose builds
 # change a file matching one of these globs (fnmatch on the repo-relative path, `*` crossing `/`,
 # as [precheck-paths]) is far-reaching whatever its designer marked, so its Go reaches the person.
 # A `note` string beside `paths`, the repo's own words on what else is far-reaching, is printed to
-# the design's judge. With no table, only §4.8's definition applies.
+# the design's judge. With no table, only §4.8.7's definition applies.
 #
 #   [far-reaching]
 #   paths = ["docs/briefs/**", "docs/glossary.md"]

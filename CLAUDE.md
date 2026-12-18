@@ -28,6 +28,7 @@ files/scripts/nudge_user_attention.py --report   # machine-wide attention view (
 files/scripts/reap_worktrees.sh [--reap]  # report/remove worktrees whose work has landed
 files/scripts/check_cadence.py --pr N     # the cadence check (the /cadence skill): one row per §1–§5 rule, a detector not a gate
 files/scripts/cadence_changes.py --list   # convention changes (--hook prints unseen ones once per worktree at SessionStart)
+files/scripts/cadence_rule.py 4.8.2       # one rule by its number; after changing a lead, --guides --write copies it into files/docs/guides/ (--guides --check compares)
 files/scripts/cadence_hooks.sh --list     # the SessionStart hook set; a new hook is added here, never as a settings.json line
 ```
 
