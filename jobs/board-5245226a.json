@@ -1,0 +1,20 @@
+{
+ "id": "board-5245226a",
+ "seat": "board-answers",
+ "object": "5245226a",
+ "team": "ac-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-agent-cadence-job-board-5245226a",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-17",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "person_line": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
