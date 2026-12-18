@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-17 — Read one rule by its number: `agent-cadence rule 4.8`; a rule's page holds to 2,500 characters
+Do: to read a rule, run `agent-cadence rule <number>` (`rule 4` lists a section, `rule` every section; with no launcher, `python3 files/scripts/cadence_rule.py`). A new rule's number goes in `tests/fixtures/rule_numbers.txt`; no rule may grow past 2,500 characters, and every `§N.M` you write must name a rule.
+See: cadence.md §7.9; scripts/cadence_rule.py; docs/plans/2026-12-17-role-guides-and-rule-pages.md; TD-318.
+
 ## 2026-12-17 — Suite slots go in one order: a person's run first; unattended work sets `CADENCE_SUITE_UNATTENDED=1`
 Do: whatever starts unattended work sets `CADENCE_SUITE_UNATTENDED=1` (or calls `suite_slot.take(unattended=True)`); an unattended run waits behind a person's until it has waited `suite-promote-after` minutes (machine `cadence.toml`, default 20). A `[precheck-paths]` command takes no slot unless the repo sets `precheck-paths-suite = "on"` — set it where that command runs tests.
 See: cadence.md §4.12, §9.18; scripts/suite_slot.py; TD-328.

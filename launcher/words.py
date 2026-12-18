@@ -13,6 +13,10 @@ the launcher (docs/plans/2026-10-25-pinned-not-synced.md, *Decision* 3).
     agent-cadence path [<name>]         print the pinned payload's absolute path, or that of a file
                                       in it: <name> relative to files/, else to files/docs/ —
                                       `agent-cadence path cadence.md` is the rules this repo runs
+    agent-cadence rule [<number>…]      print a rule of the pinned cadence.md by its number (`rule 4.8`,
+                                      `rule §2.9`), a section's rules (`rule 4`), or every section;
+                                      files/scripts/cadence_rule.py, which a checkout with no launcher
+                                      runs by its path (TD-318)
     agent-cadence hook session-start    the SessionStart runner (cadence_hooks.sh --session-start),
                                       the session's stdin passed through
     agent-cadence -C <home> hook session-start --serve <sibling>
@@ -91,6 +95,7 @@ HELP = """\
 agent-cadence words                 list the words
 agent-cadence run <script> [args…]  run files/scripts/<script> from the pinned tree
 agent-cadence path [<name>]         the pinned payload's path, or a file's in it (files/, then files/docs/)
+agent-cadence rule [<number>…]      a rule of the pinned cadence.md by its number; a section's list; every section
 agent-cadence hook session-start    the SessionStart runner
 agent-cadence hook <git-hook> [args…]  a shipped git hook (fails open)
 agent-cadence gc [--apply]          the cached trees nothing on the roster pins (--apply removes them)
@@ -139,6 +144,15 @@ def w_path(args):
             print(p)
             return 0
     return fail(f"no {name} in {PAYLOAD} or its docs/")
+
+
+def w_rule(args):
+    script = os.path.join(PAYLOAD, "scripts", "cadence_rule.py")
+    if not os.path.isfile(script):
+        return fail(f"this pinned tree has no {script}: `agent-cadence path cadence.md` is its rules, read whole")
+    argv = [sys.executable, script, *args]
+    os.execvp(argv[0], argv)
+    return 2   # not reached
 
 
 def w_hook(args):
@@ -1383,7 +1397,7 @@ Next, in {dest}:
      (squash-only, auto-delete heads)"""))
     return 0
 
-WORDS = {"words": w_words, "run": w_run, "path": w_path, "hook": w_hook, "gc": w_gc, "bump": w_bump,
+WORDS = {"words": w_words, "run": w_run, "path": w_path, "rule": w_rule, "hook": w_hook, "gc": w_gc, "bump": w_bump,
          "adopt": w_adopt}
 
 

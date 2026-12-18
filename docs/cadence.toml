@@ -23,6 +23,7 @@ ledger-ids-host = "off"
 [far-reaching]
 paths = [
     "files/docs/cadence.md",
+    "files/docs/guides/**",   # the role guides a session loads in place of cadence.md (TD-315)
     "files/docs/procedures/**",
     "files/docs/user_attention.md", "files/docs/user_attention/README.md",
     "files/docs/technical_debt.md", "files/docs/technical_debt_archive.md",

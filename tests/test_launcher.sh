@@ -76,6 +76,8 @@ out=$(dc "$R" run ../hello.py); rc=$?
 out=$(dc "$R" frobnicate); rc=$?
 [ $rc -eq 2 ] && [[ "$out" == *"unknown word 'frobnicate'"* ]] && ok "an unknown word: exit 2, the words listed" || bad "unknown word: rc=$rc $out"
 out=$(dc "$R" words); [[ "$out" == *"agent-cadence run <script>"* ]] && ok "words lists the words" || bad "words: $out"
+out=$(dc "$R" rule 1.1); rc=$?   # this pin predates cadence_rule.py (TD-318): refused by name, never a traceback
+[ $rc -eq 2 ] && [[ "$out" == *"has no"*"cadence_rule.py"* ]] && ok "rule on a pin without the reader: exit 2, says so" || bad "rule old pin: rc=$rc $out"
 
 mv "$SRC" "$SRC.away"
 out=$(dc "$R" run hello.py); [[ "$out" == "v1 "* ]] && ok "a cached tree runs without the source" || bad "no source: $out"
