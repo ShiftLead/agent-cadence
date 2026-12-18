@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-317",
+ "holder": null,
  "branch": "build-td-317",
  "pr": 329,
  "entered_at": "2026-12-17T22:43:03Z",
@@ -16,11 +16,72 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "PR #329 holds TD-317's finished design, ready to merge: five review rounds ended on a counted Hold (split or narrow) that the judge confirmed; precheck green at d5dffe9; cadence-review FIXED posted. It does not archive TD-317, which stays open behind decision (Paul) with its Ask and a board decide item, and its seven builds TD-330 to TD-336 are filed held. Archiving the entry would be false until Paul answers and the builds land.",
+   "by": "ao-agent-cadence-build-td-317",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-agent-cadence-build-td-317",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T22:43:03Z",
+    "ended": "2026-12-18T00:45:23Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 32672317,
+      "cache_write": 326600,
+      "input": 340,
+      "output": 159433,
+      "turns": 148,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.3373
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 15057950,
+      "cache_write": 1189169,
+      "input": 564,
+      "output": 257860,
+      "turns": 282,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.348
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-18T00:45:23Z"
+  }
+ ],
+ "intent": {
+  "person": "Paul",
+  "ask": "Build ended as other, what next?",
+  "context": "PR #329 holds TD-317's finished design, ready to merge: five review rounds ended on a counted Hold (split or narrow) that the judge confirmed; precheck green at d5dffe9; cadence-review FIXED posted. It does not archive TD-317, which stays open behind decision (Paul) with its Ask and a board decide item, and its seven builds TD-330 to TD-336 are filed held. Archiving the entry would be false until Paul answers and the builds land.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-18T00:45:23Z",
+  "nonce": "02e5f15df291",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-317": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null
 }
