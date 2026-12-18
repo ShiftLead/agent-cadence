@@ -43,7 +43,10 @@ class Rule:
 
     @property
     def page(self):
-        return "\n".join(self.lines).rstrip("\n").rstrip()
+        lines = list(self.lines)
+        while len(lines) > 1 and not lines[-1].strip():
+            lines.pop()
+        return "\n".join(lines)
 
     @property
     def parent(self):
@@ -166,6 +169,11 @@ def main(argv=None):
     out, rc = [], 0
     for arg in a.numbers:
         num = norm(arg)
+        if not num:
+            print("cadence_rule: an empty number; the sections are:", file=sys.stderr)
+            out.append(all_sections(sections))
+            rc = 2
+            continue
         if num in sections:
             out.append(section_list(sections, rules, num))
         elif num in by:
