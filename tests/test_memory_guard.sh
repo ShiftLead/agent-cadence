@@ -192,6 +192,31 @@ out=$(wg --hook)
 grep -qF "the MAIN checkout's memory" <<< "$out" && grep -qF "do not commit them from here" <<< "$out" \
   && ! grep -qF "commit & push" <<< "$out" \
   && ok "check 3: a worktree still naming the main checkout's memory is told not to commit it from there" || bad "check 3 old wiring: $out"
+[ "$(grep -c "uncommitted change" <<< "$out")" = 1 ] && ! grep -qF "TD-329" <<< "$out" \
+  && ok "check 3' (TD-329): the old wiring is warned once, not again by the main-checkout check" || bad "check 3' old wiring twice: $out"
+# 3a'') TD-329: Claude Code writes a hydrated worktree's memory into the MAIN checkout's
+#       directory whatever the worktree's setting names, so a worktree also hears of
+#       uncommitted changes there, while its own directory is clean.
+printf '{"autoMemoryDirectory": "%s"}\n' "$WT/docs/claude-memory" > "$WT/.claude/settings.local.json"
+mv "$C/docs/claude-memory/theirs.md" "$TMP/theirs.md"
+out=$(wg --hook)
+mv "$TMP/theirs.md" "$C/docs/claude-memory/theirs.md"
+! grep -qF "MAIN checkout's memory" <<< "$out" \
+  && ok "check 3' (TD-329): a worktree whose main checkout's memory is clean hears nothing of it" || bad "check 3' clean main: $out"
+out=$(wg --hook)
+grep -qF "1 uncommitted change(s) in the MAIN checkout's memory, $(cd "$C" && pwd -P)/docs/claude-memory (theirs.md) — on no branch and in no PR" <<< "$out" \
+  && grep -qF "probably not this session's" <<< "$out" \
+  && grep -qF "move it into $(cd "$WT" && pwd -P)/docs/claude-memory and commit it on your branch" <<< "$out" \
+  && grep -qF "never commit a note you did not write (cadence.md §7.2)" <<< "$out" \
+  && ok "check 3' (TD-329): a hydrated worktree is warned of an uncommitted note in the main checkout's memory" || bad "check 3' main dirty: $out"
+git -C "$C" add docs/claude-memory/theirs.md
+out=$(wg --hook)
+grep -qF "MAIN checkout's memory" <<< "$out" \
+  && ok "check 3' (TD-329): a staged but uncommitted note in the main checkout still warns" || bad "check 3' staged: $out"
+git -C "$C" rm -q --cached docs/claude-memory/theirs.md
+grep -qF "MAIN checkout's memory" <<< "$(cg --hook)" \
+  && bad "check 3' (TD-329): the main checkout itself got the worktree's warning" \
+  || ok "check 3' (TD-329): the main checkout itself gets only its own warning"
 rm "$C/docs/claude-memory/theirs.md"
 git -C "$C" worktree remove --force "$WT"; git -C "$C" branch -q -D topic
 # 3b) memory dir in ANOTHER repo: asked of that repo, and named as different

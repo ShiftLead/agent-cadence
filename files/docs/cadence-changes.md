@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-18 — In a worktree, write memory into the worktree's own `docs/claude-memory`, whatever your prompt names
+Do: Claude Code names the main checkout's memory directory to a worktree session; write your notes into your worktree's `docs/claude-memory` and commit them on your branch. The memory guard now warns a worktree of uncommitted notes in the main checkout's memory: move one you wrote, leave the rest.
+See: cadence.md §7.2; scripts/check_claude_memory.sh (check 3'); TD-329.
+
 ## 2026-12-17 — Read one rule by its number: `agent-cadence rule 4.8`
 Do: to read a rule, run `agent-cadence rule <number>` (`rule 4` lists a section, `rule` every section; with no launcher, `python3 files/scripts/cadence_rule.py` in an agent-cadence clone at the pin). In agent-cadence itself, a new rule's number goes in `tests/fixtures/rule_numbers.txt`, a rule's page stays within 2,500 characters (the rules over it today, listed in `rule_sizes.txt`, only shrink), and every `§N.M` written names a rule.
 See: cadence.md §7.9; scripts/cadence_rule.py; docs/plans/2026-12-17-role-guides-and-rule-pages.md; TD-318.
