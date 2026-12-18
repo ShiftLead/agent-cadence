@@ -668,6 +668,9 @@ def _register(root):
 
 
 POINTER_RE = re.compile(r"\.(claude|agents)/skills/[^/]+/SKILL\.md")
+# payload files added after the copy mode ended (2026-10-28): no repo was ever given one, so a file at
+# such a path (a docs/guides/README.md is a common one) is the repo's own (TD-319)
+NEVER_COPIED = ("docs/guides/", "docs/parity-pairs.md")
 SYNCED_HEADER_RE = re.compile(r"\n<!-- SYNCED FILE.*?-->\n\n", re.S)
 
 
@@ -1198,7 +1201,7 @@ def w_adopt(args):
                         f"detect, then {word}")
     if not migrate:
         carried = [f for f in [*sync_files, "docs/cadence-sync.lock"]
-                   if f not in pointers and os.path.lexists(os.path.join(root, f))]
+                   if f not in pointers and not f.startswith(NEVER_COPIED) and os.path.lexists(os.path.join(root, f))]
         if carried and pinned and "docs/cadence-sync.lock" not in carried:
             # a migrated repo whose edited copies were kept for a person to port: not a synced repo
             print(f"  WARN  {len(carried)} synced path(s) still here ({', '.join(carried[:3])}) — edited copies "
