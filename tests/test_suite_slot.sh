@@ -191,10 +191,10 @@ printf 'suite-promote-after = 7\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"
 e=$(cd "$TMP" && python3 -c '
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("ss", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(m.promote_after()[0])' "$SCRIPTS/suite_slot.py")
+print(m.promote_after()[0], sys.argv[1].rsplit("/", 1)[0] in sys.path)' "$SCRIPTS/suite_slot.py")
 rm -f "$AGENT_CADENCE_REG_DIR/cadence.toml"
-[ "$a" = "20|None" ] && [ "$b" = "5|None" ] && grep -q "^20|suite slot: suite-promote-after not read" <<< "$c" && [ "$e" = 7 ] \
-  && ok "16 suite-promote-after: the machine's value, 20 unset, 20 and a warning when unreadable, read by path too" || bad "16 a=$a b=$b c=$c e=$e"
+[ "$a" = "20|None" ] && [ "$b" = "5|None" ] && grep -q "^20|suite slot: suite-promote-after not read" <<< "$c" && [ "$e" = "7 False" ] \
+  && ok "16 suite-promote-after: the machine's value, 20 unset, 20 and a warning when unreadable, read by path too (sys.path left as it was)" || bad "16 a=$a b=$b c=$c e=$e"
 
 # 17. unattended from CADENCE_SUITE_UNATTENDED, overridden by take(unattended=); the wait file, status and the
 # waiting line say so; an older pin's wait file (no unattended, no seen) reads as interactive and seen

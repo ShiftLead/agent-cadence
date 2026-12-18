@@ -216,13 +216,17 @@ def promote_after() -> tuple[int, str | None]:
     """The machine's `suite-promote-after`, in minutes (cadence.md §9.18), else PROMOTE_AFTER; and a warning
     when the setting could not be read. Read through the sibling cadence_config.py, never a second parser."""
     here = str(Path(__file__).resolve().parent)
-    if here not in sys.path:   # a caller that loads this file by path (spec_from_file_location) has no sibling import
+    added = here not in sys.path   # a caller that loads this file by path (spec_from_file_location) has no sibling import
+    if added:
         sys.path.insert(0, here)
     try:
         import cadence_config as C
         v, _ = C.resolve(PROMOTE_KEY, C.sources(None))
     except Exception as e:   # noqa: BLE001 — a setting that cannot be read never stops a suite
         return PROMOTE_AFTER, f"suite slot: {PROMOTE_KEY} not read ({e}) — {PROMOTE_AFTER} minutes"
+    finally:
+        if added and here in sys.path:   # only for the import: the caller's own modules keep their names
+            sys.path.remove(here)
     return (v if isinstance(v, int) and v >= 1 else PROMOTE_AFTER), None
 
 
@@ -364,7 +368,7 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
             high = [i for i in free if i > 0]
             refused = room(hs) if high else None   # one more suite past the first: does memory leave room?
             usable = (1 if 0 in free else 0) + (0 if refused else len(high))
-            short = refused if refused and 0 not in free and not ahead else None
+            short = refused if refused and 0 not in free else None   # memory, not the order, keeps the slot
             if len(ahead) < usable:
                 for i in range(n):
                     fd = _try(d, i)
