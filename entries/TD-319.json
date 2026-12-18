@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -64,9 +64,31 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-18T19:48:52Z"
+  },
+  {
+   "from": "build",
+   "to": "person",
+   "outcome": "ask",
+   "by": "home",
+   "reason": "merge-person",
+   "at": "2026-12-18T19:50:02Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "Paul",
+  "ask": "The merge of this entry needs you, what next?",
+  "context": "The merge gate failed on reach, which needs a person.",
+  "answers": {
+   "Try the merge again \u2014 the home runs the gate and merges": {
+    "merge": true
+   },
+   "Back to Build \u2014 a session starts this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-18T19:50:02Z",
+  "nonce": "f28b9d50e8bc",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-319": {}
@@ -77,5 +99,6 @@
   "head": "b507e354c5c981ac9cb207c825787c33cf471c8e",
   "stage": "build",
   "outcome": "work-pushed"
- }
+ },
+ "gate_after_merge": false
 }
