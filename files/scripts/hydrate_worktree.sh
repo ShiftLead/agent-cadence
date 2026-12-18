@@ -320,6 +320,16 @@ read_config() {
 # that one value replaced by the worktree's own path, so a memory note is a
 # change on the session's branch and rides its PR.
 #
+# WHAT THE REWRITE DOES NOT DO (TD-329). Claude Code keys auto-memory per
+# repository, not per worktree: every hydrated worktree of one repo, each copy
+# naming its own docs/claude-memory, was told the MAIN checkout's directory in
+# its session prompt (seen 2026-12-18, seven worktrees). Nothing written here
+# moves that, so it is not cured here: cadence.md §7.2 tells a worktree session
+# to write its notes into its own docs/claude-memory whatever its prompt names,
+# and the memory guard (check_claude_memory.sh, check 3') warns a worktree of
+# uncommitted changes in the main checkout's memory. The rewrite stays: it is
+# what the guard and the harvest read as this worktree's memory directory.
+#
 # WHAT THE COPY GIVES UP, and what answers it. The symlink was chosen because the
 # file is live per-machine state: a copy drifts. So every hydrate REFRESHES the
 # copy from the main checkout's file — a permission granted in the main checkout

@@ -11,6 +11,8 @@
 #      The advice depends on whose it is (TD-080): in a worktree, commit it on your
 #      branch; in the main checkout, the files are named; a worktree whose setting
 #      still names the MAIN checkout's directory is told not to commit them from there.
+#      A worktree also hears of uncommitted changes in the MAIN checkout's memory,
+#      whatever its setting names: Claude Code writes a worktree session's memory there (TD-329).
 #   3. The git hooks not installed in this clone → the pre-push main guard is silently
 #      OFF (a per-clone setting a fresh clone lacks), or installed the old way, as a
 #      relative core.hooksPath, which each worktree resolves on its own branch (TD-055).
@@ -292,6 +294,40 @@ if [ -n "$MEM_REPO" ]; then
   fi
 elif [ -d "$MEM_DIR" ]; then
   warns+=("$MEM_DIR is not inside a git repo — memory written there is never committed or pushed, so it is lost with the machine (cadence.md §7: memories are git-tracked like any other doc).")
+fi
+
+# 3') TD-329: in a worktree, the MAIN checkout's memory too, whatever the setting names.
+#    Claude Code resolves auto-memory per repository, not per worktree: a session in a
+#    hydrated worktree, whose own settings.local.json names its own docs/claude-memory, is
+#    still told the main checkout's directory (seen in every hydrated worktree of one repo,
+#    2026-12-18). Its notes land there, on no branch and in no PR, and the check above,
+#    reading the setting, found the worktree's directory clean. Which directory of the main
+#    checkout: the same path relative to its root as MEM_DIR is to this worktree's, else
+#    docs/claude-memory. Run only in a worktree (one `git worktree list`), so the main
+#    checkout and a plain clone pay one spawn and no status; skipped when MEM_DIR already
+#    is that directory (the old wiring above has warned about it).
+main_wt=$(git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+if [ -n "$main_wt" ] && [ -d "$main_wt/.git" ]; then
+  main_wt_p="$(cd "$main_wt" 2>/dev/null && pwd -P)"
+  this_wt_p="$(cd "$REPO_ROOT" 2>/dev/null && pwd -P)"
+  if [ -n "$main_wt_p" ] && [ -n "$this_wt_p" ] && [ "$main_wt_p" != "$this_wt_p" ]; then
+    case "$MEM_DIR/" in
+      "$REPO_ROOT"/*/) main_mem="$main_wt_p/${MEM_DIR#"$REPO_ROOT"/}" ;;
+      "$this_wt_p"/*/) main_mem="$main_wt_p/${MEM_DIR#"$this_wt_p"/}" ;;
+      *)               main_mem="$main_wt_p/docs/claude-memory" ;;
+    esac
+    main_mem="${main_mem%/}"
+    mem_dir_p="$(cd "$MEM_DIR" 2>/dev/null && pwd -P)"
+    if [ -d "$main_mem" ] && [ "$(cd "$main_mem" && pwd -P)" != "$mem_dir_p" ]; then
+      m_out=$(git -C "$main_wt_p" status --porcelain --untracked-files=all -- "$main_mem" 2>/dev/null)
+      m_n=$(printf '%s' "$m_out" | grep -c '' | tr -d ' ')
+      if [ "$m_n" -gt 0 ]; then
+        m_names=$(printf '%s\n' "$m_out" | sed 's/^...//; s/.* -> //; s:^"::; s:"$::; s:.*/::' | head -5 | paste -sd, - | sed 's/,/, /g')
+        [ "$m_n" -gt 5 ] && m_names="$m_names, …"
+        warns+=("$m_n uncommitted change(s) in the MAIN checkout's memory, $main_mem ($m_names) — on no branch and in no PR. Claude Code writes a worktree session's memory there whatever this worktree's setting names (TD-329), so they are probably not this session's. One you wrote: move it into ${mem_dir_p:-$MEM_DIR} and commit it on your branch. Leave the rest alone: never commit a note you did not write (cadence.md §7.2).")
+      fi
+    fi
+  fi
 fi
 
 # 4) Pre-push main guard enabled in this clone? (per-machine — a fresh clone lacks it)

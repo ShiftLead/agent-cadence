@@ -139,9 +139,12 @@ m = re.search(r"\*\*§2\.12\*\*.*?\(`(Fields: [^`]+)`\)", sec2)
 vocab, bad = LG.declared(m.group(1) + "\n") if m else ({}, ["no example"])
 check("cadence.md §2.12's Fields: example parses", vocab and not bad, (vocab, bad))
 
-# --- 3d) every rule number in cadence.md is used once (a new rule takes the next free number)
+# --- 3d) every rule number in cadence.md is used once (a new rule takes the next free number),
+#         sub-rules' §N.M.K included (TD-318). The rule grammar is cadence_rule.py's alone: its
+#         parse is the reader, never a second regex here (cadence.md §7.9).
 from collections import Counter
-dups = [n for n, c in Counter(re.findall(r"^\s*- \*\*(§[0-9A]+\.[0-9]+)\*\*", sec2, re.M)).items() if c > 1]
+import cadence_rule as CR
+dups = [n for n, c in Counter(r.number for r in CR.parse(sec2)[1]).items() if c > 1]
 check("cadence.md rule numbers are unique", not dups, dups)
 
 # --- 3e) TD-084: §3.3's item-file example (writer) reads back through ledgerboard's parse_item() with
