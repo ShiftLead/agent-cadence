@@ -17,6 +17,9 @@ the launcher (docs/plans/2026-10-25-pinned-not-synced.md, *Decision* 3).
                                       `rule §2.9`), a section's rules (`rule 4`), or every section;
                                       files/scripts/cadence_rule.py, which a checkout with no launcher
                                       runs by its path (TD-318)
+    agent-cadence lift TD-n --answer <label> [--by <person>]
+                                      lift the person's decision gate on an entry, from a session they
+                                      started and drive; any other is refused (files/scripts/lift.py, TD-340)
     agent-cadence hook session-start    the SessionStart runner (cadence_hooks.sh --session-start),
                                       the session's stdin passed through
     agent-cadence -C <home> hook session-start --serve <sibling>
@@ -96,6 +99,7 @@ agent-cadence words                 list the words
 agent-cadence run <script> [args…]  run files/scripts/<script> from the pinned tree
 agent-cadence path [<name>]         the pinned payload's path, or a file's in it (files/, then files/docs/)
 agent-cadence rule [<number>…]      a rule of the pinned cadence.md by its number; a section's list; every section
+agent-cadence lift TD-n --answer <label>  lift your decision gate, from your own session (any other is refused)
 agent-cadence hook session-start    the SessionStart runner
 agent-cadence hook <git-hook> [args…]  a shipped git hook (fails open)
 agent-cadence gc [--apply]          the cached trees nothing on the roster pins (--apply removes them)
@@ -150,6 +154,15 @@ def w_rule(args):
     script = os.path.join(PAYLOAD, "scripts", "cadence_rule.py")
     if not os.path.isfile(script):
         return fail(f"this pinned tree has no {script}: `agent-cadence path cadence.md` is its rules, read whole")
+    argv = [sys.executable, script, *args]
+    os.execvp(argv[0], argv)
+    return 2   # not reached
+
+
+def w_lift(args):
+    script = os.path.join(PAYLOAD, "scripts", "lift.py")
+    if not os.path.isfile(script):
+        return fail(f"this pinned tree has no {script}")
     argv = [sys.executable, script, *args]
     os.execvp(argv[0], argv)
     return 2   # not reached
@@ -1397,8 +1410,8 @@ Next, in {dest}:
      (squash-only, auto-delete heads)"""))
     return 0
 
-WORDS = {"words": w_words, "run": w_run, "path": w_path, "rule": w_rule, "hook": w_hook, "gc": w_gc, "bump": w_bump,
-         "adopt": w_adopt}
+WORDS = {"words": w_words, "run": w_run, "path": w_path, "rule": w_rule, "lift": w_lift, "hook": w_hook,
+         "gc": w_gc, "bump": w_bump, "adopt": w_adopt}
 
 
 def main(argv):

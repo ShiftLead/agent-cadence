@@ -97,6 +97,7 @@ SYNC_FILES=(
     "scripts/cadence_config.py"
     "scripts/cadence_layer.py"
     "scripts/cadence_rule.py"
+    "scripts/lift.py"
     "scripts/memory_harvest.py"
     "scripts/review_stats.py"
     "scripts/cadence_hooks.sh"
