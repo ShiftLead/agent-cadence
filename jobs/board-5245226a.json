@@ -8,11 +8,13 @@
  "holder": null,
  "branch": "td-261-builds",
  "pr": 339,
- "entered_at": "2026-12-18T17:25:30Z",
- "counts": {},
- "moves": 0,
+ "entered_at": "2026-12-18T17:26:56Z",
+ "counts": {
+  "build:refused": 1
+ },
+ "moves": 1,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "person_line": null,
  "verdicts": {},
  "history": [
@@ -24,12 +26,17 @@
    "to": "merge",
    "head": "2b7c1d17441469f22cad9e9f903c8e984d52d847",
    "at": "2026-12-18T17:25:30Z"
+  },
+  {
+   "from": "build",
+   "outcome": "refused",
+   "reason": "the merge gate failed on review",
+   "by": "home",
+   "to": "build",
+   "head": "2b7c1d17441469f22cad9e9f903c8e984d52d847",
+   "at": "2026-12-18T17:26:56Z"
   }
  ],
  "closed_at": null,
- "merging": {
-  "head": "2b7c1d17441469f22cad9e9f903c8e984d52d847",
-  "stage": "build",
-  "outcome": "work-pushed"
- }
+ "merging": null
 }
