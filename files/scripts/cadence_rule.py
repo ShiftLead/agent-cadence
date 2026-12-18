@@ -154,8 +154,11 @@ def guides(path, rules, write):
         with open(f, encoding="utf-8", newline="") as fh:
             old = fh.read()
         lines = old.split("\n")
+        fence = False
         for n, ln in enumerate(lines):
-            m = GUIDE_LINE_RE.match(ln)
+            if FENCE_RE.match(ln):
+                fence = not fence
+            m = None if fence else GUIDE_LINE_RE.match(ln)
             if not m:
                 continue
             num = m.group(1)

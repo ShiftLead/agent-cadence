@@ -159,6 +159,9 @@ for n in listed:
 PY
 [ ! -s "$TMP/gbad" ] && ok "the guides' shape, size and leads, and the list of rules in no guide" || bad "guides: $(cat "$TMP/gbad")"
 
+u=""; for n in 4.8.2 4.8.3 4.8.4 4.8.10 4.9 4.9.1; do grep -q "^- \*\*§$n\*\* " "$DC/files/docs/guides/reviewer.md" || u+=" §$n"; done
+[ -z "$u" ] && ok "reviewer.md has each rule its role follows every time (the design's draft)" || bad "reviewer.md lacks:$u"
+
 # a copied lead that changes fails, and --write cures it: on a copy of the real rulebook and guides
 G="$TMP/g"; mkdir -p "$G"; cp -r "$DC/files/docs/cadence.md" "$DC/files/docs/guides" "$G/"
 sed -i 's/^- \*\*§4\.8\.2\*\* \*\*[^*]*\*\*/- **§4.8.2** **Read it somewhere else.**/' "$G/cadence.md"
@@ -169,15 +172,16 @@ out=$(R --file "$G/cadence.md" --guides --write); rc=$?
 [ $rc -eq 0 ] && [ "$out" = "wrote guides/reviewer.md" ] && R --file "$G/cadence.md" --guides --check \
   && [ "$(diff "$DC/files/docs/guides/reviewer.md" "$G/guides/reviewer.md" | grep '^>')" = "> - **§4.8.2** Read it somewhere else." ] \
   && ok "--write puts the new lead on that line and touches nothing else" || bad "--write: rc=$rc $out"
-printf -- '- **§4.99** x\n- **§4.8.3**\n' >> "$G/guides/reviewer.md"
+printf -- '```\n- **§4.8.2** an example in a fence\n```\n- **§4.99** x\n- **§4.8.3**\n' >> "$G/guides/reviewer.md"
 out=$(R --file "$G/cadence.md" --guides --write); rc=$?
-[ $rc -eq 1 ] && [[ "$out" == *"§4.99 names no rule"* ]] && grep -qx -- '- \*\*§4.99\*\* x' "$G/guides/reviewer.md" && [[ "$(tail -1 "$G/guides/reviewer.md")" == "- **§4.8.3** Check code"* ]] \
-  && ok "--write fills a bare number, and names and leaves a line whose number is no rule" || bad "--write 4.99: rc=$rc $out"
+[ $rc -eq 1 ] && [[ "$out" == *"§4.99 names no rule"* ]] && grep -qx -- '- \*\*§4.99\*\* x' "$G/guides/reviewer.md" && grep -qx -- '- \*\*§4.8.2\*\* an example in a fence' "$G/guides/reviewer.md" \
+  && [[ "$(tail -1 "$G/guides/reviewer.md")" == "- **§4.8.3** Check code"* ]] \
+  && ok "--write fills a bare number, leaves a fenced line, and names and leaves a line whose number is no rule" || bad "--write 4.99: rc=$rc $out"
 u=""; for args in "--guides" "--write" "--guides --check --write" "--guides --check 4.8"; do
   # shellcheck disable=SC2086
   R $args >/dev/null 2>&1; [ $? -eq 2 ] || u+=" [$args]"; done
 [ -z "$u" ] && ok "--guides and --write refuse a use that means nothing" || bad "accepted:$u"
-grep -q 'agent-cadence path guides/reviewer.md' "$DC/files/docs/procedures/cadence.md" && [ "$(python3 "$DC/launcher/words.py" path guides/reviewer.md)" = "$DC/files/docs/guides/reviewer.md" ] \
+grep -q 'agent-cadence path guides/reviewer.md' "$DC/files/docs/procedures/cadence.md" && [ "$(python3 "$DC/launcher/words.py" path guides/reviewer.md)" -ef "$DC/files/docs/guides/reviewer.md" ] \
   && ok "the procedure's reviewer prompt names the guide, and the launcher prints its path" || bad "the procedure does not name guides/reviewer.md"
 
 # --- a fixture rulebook: the shapes the real one does not have yet -------------------------------
