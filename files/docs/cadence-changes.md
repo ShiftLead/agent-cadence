@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-17 — Suite slots go in one order: a person's run first; unattended work sets `CADENCE_SUITE_UNATTENDED=1`
+Do: whatever starts unattended work sets `CADENCE_SUITE_UNATTENDED=1` (or calls `suite_slot.take(unattended=True)`); an unattended run waits behind a person's until it has waited `suite-promote-after` minutes (machine `cadence.toml`, default 20). A `[precheck-paths]` command takes no slot unless the repo sets `precheck-paths-suite = "on"` — set it where that command runs tests.
+See: cadence.md §4.12, §9.18; scripts/suite_slot.py; TD-328.
+
 ## 2026-12-17 — One rule has one home: look for the existing one before writing a second copy
 Do: before writing a rule, a check or a parser, find the one that exists and call or extend it; a second copy carries its reason beside it and a test that fails when the two differ. A code PR's review looks for one: a copy the change writes, or a rule it alters in one copy alone, is fixed there; any other is an entry of its own.
 See: cadence.md §7.9, §4.8; procedures/cadence.md step 3; TD-314.

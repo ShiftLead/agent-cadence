@@ -25,13 +25,25 @@ A run inside a holder takes none: the holder exports `CADENCE_SUITE_SLOT=<n>:<pi
 that finds it, while that slot's file still names that live process, is nested.
 
 With no slot free a run looks again every 5 s, says so at once and each minute (*waiting for a suite
-slot, 2 of 2 held (shiftlead PR 5021, 4m; another-repo main, 1m), 3m so far*), and keeps a `wait-<pid>`
-file naming itself, read only while its pid lives: `{pid, start, sid, repo, what, since}`, `since` the
-start of the wait, and while a slot was free but memory refused it, `"short"`: what is short, in words
-(*short of memory, 2.1 GB free of 4 needed*); with every slot held it has no `short` (TD-308, read by
-another repo: shiftlead's Hosts card and `ao doctor`). It is rewritten whole (a `.wait-<pid>.tmp`
-renamed over it) only when that changes. A directory that cannot be made or locked is one
-warning line, and the run goes on uncounted. Stdlib only.
+slot, 2 of 2 held (shiftlead PR 5021, 4m; another-repo main, 1m, unattended), 3m so far*), and keeps a
+`wait-<pid>` file naming itself, read only while its pid lives: `{pid, start, sid, repo, what, since,
+unattended, seen}`, `since` the start of the wait, `seen` its last look, and while a slot was free but
+memory refused it, `"short"`: what is short, in words (*short of memory, 2.1 GB free of 4 needed*); with
+every slot held it has no `short` (TD-308, read by another repo: shiftlead's Hosts card and `ao doctor`).
+It is written before the first look and rewritten whole (a `.wait-<pid>.tmp` renamed over it) at every
+look, which moves `seen`. A directory that cannot be made or locked is one warning line, and the run goes
+on uncounted. Stdlib only, but for its sibling `cadence_config.py`, read for one machine setting.
+
+Waiters take slots in one order (TD-328), each run's key `(not urgent, since, pid)`: a run is urgent when
+it is interactive — a person waits on it, which is every run unless `CADENCE_SUITE_UNATTENDED=1` is in its
+environment or its caller passed `take(unattended=True)` — or when it is unattended and has waited at
+least `suite-promote-after` minutes (the machine's cadence.toml, cadence.md §9.18; 20 when unset). A run
+tries a free slot only while fewer live waiters are ahead of it than slots are free, a free slot past the
+first counting only while `room()` allows one more suite, so with two slots free the first two in the
+order take them. The lock still decides who holds a slot; the order says only who tries, and a slot may
+stand free for up to one look while the first in line has not looked yet. A waiter not seen for three
+looks (15 s, a stopped process) is passed over, as a dead one is, and takes its place again when it looks
+again; a wait file with no `unattended` or `seen` (an older pin's) reads as interactive and always seen.
 
     suite_slot.py status        the limit, where it came from, the holders and the waiters (--json)
 """
@@ -50,6 +62,10 @@ SPARE_GB = 1.0          # kept free beside the suite itself
 YOUNG = 300.0           # a holder younger than this has not yet taken its suite's memory
 POLL = 5.0              # seconds between looks while waiting
 SAY_EVERY = 60.0        # a waiting line each minute
+STALE = 3 * POLL        # a waiter not seen this long is passed over (TD-328)
+PROMOTE_AFTER = 20      # minutes before an unattended waiter goes in line as a person's run would (TD-328)
+PROMOTE_KEY = "suite-promote-after"
+ENV_UNATTENDED = "CADENCE_SUITE_UNATTENDED"
 CG = Path("/sys/fs/cgroup")
 GB = 1024 ** 3
 ENV_SLOT = "CADENCE_SUITE_SLOT"
@@ -192,7 +208,39 @@ def _mins(since: object) -> str:
 
 
 def _who(h: dict) -> str:
-    return f"{h.get('repo') or '?'} {h.get('what') or '?'}, {_mins(h.get('since'))}"
+    return (f"{h.get('repo') or '?'} {h.get('what') or '?'}, {_mins(h.get('since'))}"
+            + (", unattended" if h.get("unattended") is True else ""))
+
+
+def promote_after() -> tuple[int, str | None]:
+    """The machine's `suite-promote-after`, in minutes (cadence.md §9.18), else PROMOTE_AFTER; and a warning
+    when the setting could not be read. Read through the sibling cadence_config.py, never a second parser."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:   # a caller that loads this file by path (spec_from_file_location) has no sibling import
+        sys.path.insert(0, here)
+    try:
+        import cadence_config as C
+        v, _ = C.resolve(PROMOTE_KEY, C.sources(None))
+    except Exception as e:   # noqa: BLE001 — a setting that cannot be read never stops a suite
+        return PROMOTE_AFTER, f"suite slot: {PROMOTE_KEY} not read ({e}) — {PROMOTE_AFTER} minutes"
+    return (v if isinstance(v, int) and v >= 1 else PROMOTE_AFTER), None
+
+
+def unattended_env() -> bool:
+    return os.environ.get(ENV_UNATTENDED, "").strip() == "1"
+
+
+def order_key(w: dict, now: float, after_s: float) -> tuple:
+    """(not urgent, since, pid): a person's run first, an unattended one once it has waited after_s."""
+    since = w.get("since") if isinstance(w.get("since"), (int, float)) else now
+    urgent = w.get("unattended") is not True or now - since >= after_s
+    return (not urgent, since, w.get("pid") or 0)
+
+
+def seen_lately(w: dict, now: float) -> bool:
+    """A waiter whose last look is past STALE stops counting; one with no `seen` (an older pin's) always counts."""
+    seen = w.get("seen")
+    return not isinstance(seen, (int, float)) or now - seen <= STALE
 
 
 def room(others: list[dict]) -> str | None:
@@ -258,9 +306,12 @@ def _try(d: Path, n: int) -> int | None:
     return fd
 
 
-def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time.sleep) -> Slot | None:
+def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time.sleep,
+         unattended: bool | None = None) -> Slot | None:
     """Wait for and take a slot; None when this run is nested or the directory cannot be used (said once).
-    `say` prints a line (default: stderr)."""
+    `say` prints a line (default: stderr). `unattended` says no person waits on this run (default: whether
+    CADENCE_SUITE_UNATTENDED=1 is set), which puts it behind every person's run until it has waited the
+    machine's suite-promote-after (TD-328)."""
     say = say or (lambda s: print(s, file=sys.stderr, flush=True))
     d = slot_dir()
     if nested(d):
@@ -276,47 +327,71 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
         say(f"suite slot: cannot use {d} ({e}) — this suite runs uncounted")
         return None
     sid = sid if sid is not None else (os.environ.get("CADENCE_SUITE_SID") or os.environ.get("SHIFTLEAD_SESSION") or "")
-    me = {"pid": os.getpid(), "start": proc_start(os.getpid()), "sid": sid, "repo": repo, "what": what}
+    unattended = unattended_env() if unattended is None else bool(unattended)
+    after_m, warn = promote_after()
+    if warn:
+        say(warn)
+    after_s = after_m * 60.0
+    me = {"pid": os.getpid(), "start": proc_start(os.getpid()), "sid": sid, "repo": repo, "what": what,
+          "unattended": unattended}
     wait_file = d / f"wait-{os.getpid()}"
     tmp = d / f".wait-{os.getpid()}.tmp"   # not matched by waiters()' wait-* glob
-    wrote: tuple[str | None] | None = None   # the `short` last written, once one is
     t0 = time.time()
     said = -SAY_EVERY
+    short: str | None = None
+
+    def mark() -> None:
+        """The wait file, whole: written before the first look, so runs arriving together are ordered,
+        and at every look, which moves `seen`."""
+        rec = {**me, "since": t0, "seen": time.time(), **({"short": short} if short else {})}
+        try:
+            tmp.write_text(json.dumps(rec), encoding="utf-8")
+            os.replace(tmp, wait_file)   # whole, never half a record or the waiter twice
+        except OSError:
+            pass   # unseen by others, never a reason to stop waiting
+
     try:
+        mark()
         while True:
             n, src = limit(d)
-            short = None
-            for i in range(n):
-                fd = _try(d, i)
-                if fd is None:
-                    continue
-                # the record first, so a run taking the next slot in the same breath counts this one as young
-                os.ftruncate(fd, 0)
-                os.pwrite(fd, json.dumps({**me, "since": time.time()}).encode(), 0)
-                if i > 0:
-                    short = room([h for h in holders(d) if h.get("pid") != me["pid"]])
-                    if short:
-                        os.ftruncate(fd, 0)
-                        os.close(fd)
-                        break
-                return Slot(fd, i, d / f"slot-{i}", time.time() - t0)
-            if wrote is None or wrote[0] != short:
-                rec = {**me, "since": t0, **({"short": short} if short else {})}
-                try:
-                    tmp.write_text(json.dumps(rec), encoding="utf-8")
-                    os.replace(tmp, wait_file)   # whole, never half a record or the waiter twice
-                except OSError:
-                    pass   # unseen by others, never a reason to stop waiting
-                wrote = (short,)
+            now = time.time()
+            mine = order_key({**me, "since": t0}, now, after_s)
+            ahead = [w for w in waiters(d) if w.get("pid") != me["pid"] and seen_lately(w, now)
+                     and order_key(w, now, after_s) < mine]
+            hs = holders(d)
+            held = {h["slot"] for h in hs}
+            free = [i for i in range(n) if f"slot-{i}" not in held]
+            high = [i for i in free if i > 0]
+            refused = room(hs) if high else None   # one more suite past the first: does memory leave room?
+            usable = (1 if 0 in free else 0) + (0 if refused else len(high))
+            short = refused if refused and 0 not in free and not ahead else None
+            if len(ahead) < usable:
+                for i in range(n):
+                    fd = _try(d, i)
+                    if fd is None:
+                        continue
+                    # the record first, so a run taking the next slot in the same breath counts this one as young
+                    os.ftruncate(fd, 0)
+                    os.pwrite(fd, json.dumps({**me, "since": time.time()}).encode(), 0)
+                    if i > 0:
+                        short = room([h for h in holders(d) if h.get("pid") != me["pid"]])
+                        if short:
+                            os.ftruncate(fd, 0)
+                            os.close(fd)
+                            break
+                    return Slot(fd, i, d / f"slot-{i}", time.time() - t0)
+            mark()
             if time.time() - said >= SAY_EVERY:
                 said = time.time()
                 hs = holders(d)
                 so_far = f", {int((time.time() - t0) // 60)}m so far" if time.time() - t0 >= 60 else ""
+                mine_s = ", this run unattended" if unattended else ""
+                behind = f", behind {len(ahead)} waiting ({'; '.join(_who(w) for w in ahead)})" if ahead else ""
                 if short:
-                    say(f"waiting for a suite slot: {short}{so_far}")
+                    say(f"waiting for a suite slot: {short}{mine_s}{so_far}")
                 else:
                     who = "; ".join(_who(h) for h in hs) or "none readable"
-                    say(f"waiting for a suite slot, {len(hs)} of {n} held ({who}){so_far}")
+                    say(f"waiting for a suite slot, {len(hs)} of {n} held ({who}){behind}{mine_s}{so_far}")
             sleep(POLL)
     finally:
         wait_file.unlink(missing_ok=True)

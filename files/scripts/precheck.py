@@ -51,7 +51,9 @@ A PR may get a narrower command (TD-155): `[precheck-paths]` in docs/cadence.tom
 command, and when every file the PR changes (a three-dot diff against its base branch, fetched
 from origin) matches one entry's globs, that entry's command runs instead of `precheck` — the
 first such entry, in the file's order. A file no entry covers, a diff that cannot be read, or
---commit runs the full `precheck`. The status's description names the command that ran.
+--commit runs the full `precheck`. The status's description names the command that ran. Such a
+command takes no suite slot (TD-328) unless the repo's `precheck-paths-suite` is `on`, for a repo whose
+docs-only command runs tests; `precheck` itself, and so every --commit run, always takes one.
 
 A head whose tree already passed (TD-245): --pr first looks for an earlier head of the same PR with
 the identical tree (`git rev-parse <sha>^{tree}`) — among the head's own commits not on its base and
@@ -264,6 +266,7 @@ def same_tree_pass(fg, root: str, pr: dict, sha: str, cmd: str) -> tuple[str, st
 
 
 DRAIN = 5.0   # seconds the tee is given to read the rest once the command exits (TD-227)
+PATHS_SUITE = "precheck-paths-suite"   # TD-328: on — a [precheck-paths] command takes a suite slot too
 SUITE_MAX = 2700.0   # TD-305: a run holding a suite slot this long is ended (CADENCE_SUITE_MAX, seconds)
 
 
@@ -440,6 +443,7 @@ def main(argv: list[str] | None = None) -> int:
         files = C.sources(root)
         cmd, _ = C.resolve("precheck", files)
         entries = C.precheck_paths(files)
+        paths_suite, _ = C.resolve(PATHS_SUITE, files)
     except C.ConfigError as e:
         print(f"precheck: {e}", file=sys.stderr)
         return 2
@@ -449,6 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd = str(cmd)   # resolve() typed it object; a repo key is a checked non-empty string
 
     fork = False
+    narrowed = False   # TD-328: a [precheck-paths] command ran in place of `precheck`
     if a.commit is not None:
         sha = on_default(root, a.commit)
         if sha is None:
@@ -515,6 +520,7 @@ def main(argv: list[str] | None = None) -> int:
             hit = narrow(entries, paths)
             if hit:
                 cmd = hit[1]
+                narrowed = True
                 print(f"precheck: every file PR {a.pr} changes ({len(paths)}) matches "
                       f"[precheck-paths] \"{' '.join(hit[0])}\" — its command runs, not `precheck`")
             elif paths is None:
@@ -544,11 +550,16 @@ def main(argv: list[str] | None = None) -> int:
             signal.signal(sig, _stopped)
     # TD-305: the command is a full suite, and at most N run at a time on this machine; the wait comes first,
     # before the clean worktree is made, and is said on stderr at once and each minute (suite_slot.py)
+    # TD-328: a [precheck-paths] command is no suite unless the repo says its docs-only command runs tests
+    counted = not narrowed or str(paths_suite or "off").strip().lower() == "on"
     try:
-        slot = S.take(what if a.commit is None else "main", repo=repo_name(root))
+        slot = S.take(what if a.commit is None else "main", repo=repo_name(root)) if counted else None
     except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
         print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
         slot = None
+    if not counted:
+        print(f"precheck: a [precheck-paths] command takes no suite slot ({PATHS_SUITE} is not on)",
+              file=sys.stderr, flush=True)
     if slot is not None and slot.waited >= 1:
         print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
     # TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are
