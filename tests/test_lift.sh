@@ -51,6 +51,7 @@ entry TD-002 "TD-005, decision (Robin), until $DUE"
 entry TD-003 "decision (Robin), decision (Sam)"
 entry TD-005 ""
 entry TD-007 "decision (Robin)"
+entry TD-008 "decision (Robin)"; sed -i "s/^\*\*Status:\*\* Open/**Status:** Resolved $TODAY/" "$L/TD-008.md"; mv "$L/TD-008.md" "$L/archive/"
 printf '# Board\n\nLedgerboard: 3\n\nPeople: Robin, Sam\n' > "$BD/README.md"
 PYTHONPATH="$S" python3 - "$W/docs" "$I" "$I7" "$DUE" "$TODAY" <<'EOF'
 import datetime as d, sys
@@ -96,7 +97,7 @@ got=$(ls "$BD"/archive/*/"$I.md" 2>/dev/null)
   || bad "person lift (rc=$rc): $(cat "$TMP/err") | $out | $(cat "$L/TD-002.md")"
 [ -n "$got" ] && grep -qx "\*\*Decided:\*\* $TODAY by Robin — JSON" "$got" && grep -qx "\*\*Closed:\*\* $TODAY — lifted" "$got" \
   && ok "the board item is answered and closed in the same write, as a press leaves it" || bad "board: $got $(cat "$got" 2>/dev/null)"
-cp -r "$W/docs" "$TMP/by-lift"; rmdir "$TMP/by-lift/ledger/archive"   # empty: git keeps none, so reset drops it
+cp -r "$W/docs" "$TMP/by-lift"
 st=$(gates); [ "${st%% *}" = pass ] && ! grep -q '⚠' <<< "$st" && ok "the lift passes the gates row" || bad "gates row: $st"
 reset
 (cd "$W" && python3 "$S/ledger.py" set TD-002 --blocked-by "TD-005, until $DUE" --by Robin --answer JSON >/dev/null 2>&1)
@@ -129,11 +130,11 @@ lift TD-002 --answer "Not yet" >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && same && ok "an answer that does not lift is refused, writing nothing" || bad "not yet (rc=$rc): $(cat "$TMP/err")"
 lift TD-003 --answer Go >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 2 ] && same && grep -q 'Robin, Sam' "$TMP/err" && ok "two people's decisions: --by is asked for, both named" || bad "two (rc=$rc): $(cat "$TMP/err")"
-lift TD-003 --answer Go --by sam >/dev/null 2>"$TMP/err"; rc=$?
+lift TD-003 --answer Go --by "  sAm " >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 0 ] && grep -qx '\*\*Blocked by:\*\* decision (Robin)' "$L/TD-003.md" && grep -q 'decision (Sam) — by Sam' "$L/TD-003.md" \
-  && ok "--by picks whose, in any case, and leaves the other's" || bad "--by (rc=$rc): $(cat "$TMP/err")"
+  && ok "--by picks whose, in any case and spacing, and leaves the other's" || bad "--by (rc=$rc): $(cat "$TMP/err")"
 reset
-for c in "TD-001 --by Kim" "TD-005" "TD-999" "nonsense"; do
+for c in "TD-001 --by Kim" "TD-001 --by=" "TD-008" "TD-005" "TD-999" "nonsense"; do
   # shellcheck disable=SC2086  # the words are split on purpose
   lift $c --answer Go >/dev/null 2>"$TMP/err"; rc=$?
   [ $rc -eq 2 ] && same && ! grep -q Traceback "$TMP/err" && ok "exit 2, nothing written: $c" || bad "$c (rc=$rc): $(cat "$TMP/err")"

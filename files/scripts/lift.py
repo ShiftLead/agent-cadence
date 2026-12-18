@@ -6,13 +6,15 @@
     agent-cadence lift TD-n --answer <label> [--by <person>] [--ledger DIR]
 
 Only a session the person started and drives may run it: ``agent_sessions.person_session_refusal()`` is asked
-first, before the ledger is read, and any other session is refused with one line that names the rule. Unlike
+once the arguments parse and before the ledger is read, and any other session is refused with one line that names
+the rule. Unlike
 ``ledger.py set --by`` it has no route for an unattended session: one that applies an answer the person already
 recorded on the board (TD-260) uses ``set``. The check prevents accidents and proves nothing (that function
 says why), so the ``gates`` row and review stay the backstop.
 
-The lift itself is ``ledger.py set``'s, called here and never written twice: the gate leaves Blocked by (its
-other items stay), the Log gains ``gate lifted: … — by <person>; answer "<label>"``, and the covering board item
+The lift itself is ``ledger.py set``'s, called here and never written twice, with its refusals (an archived
+entry, an answer that does not lift, a Blocked by it cannot read): the gate leaves Blocked by (its other items
+stay, in the writer's order), the Log gains ``gate lifted: … — by <person>; answer "<label>"``, and the covering board item
 is answered and closed in the same write, so the record reads as a button press's does. Nothing is committed.
 The gate names who lifts; ``--by`` picks one when the entry waits on more than one person.
 
@@ -48,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.error(f"an entry's id is TD-n, not {a.id!r}")
     if not a.answer.strip():
         ap.error("--answer is empty: say which answer lifts the gate")
+    # asked here as well as in set's lift, which lets a refused session apply a recorded answer (TD-260): not here
     why = agent_sessions.person_session_refusal()
     if why:
         return say(f"refused — {why}; nothing was written ({RULE})", 1)
@@ -57,11 +60,9 @@ def main(argv: list[str] | None = None) -> int:
         return w
     try:
         led = LBL.Ledger.open(str(w.ledger))
-        path, archived = led.entry_file(LBL.tid_of(a.id))
+        path, _ = led.entry_file(LBL.tid_of(a.id))
     except LBL.Unusable as e:
         return say(str(e), 2)
-    if archived:
-        return say(f"{a.id} is archived ({path}) — a gate is lifted only on an open entry", 2)
     text = led.files[path]
     people = LB.parse_gates(LB.entries(text)[0]["blocked_raw"])["decisions"]
     if not people:
