@@ -5,16 +5,16 @@
  "team": "ac-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-agent-cadence-job-board-5245226a",
+ "holder": null,
  "branch": "td-261-builds",
  "pr": 339,
- "entered_at": "2026-12-18T17:26:56Z",
+ "entered_at": "2026-12-18T17:28:17Z",
  "counts": {
   "build:refused": 1
  },
  "moves": 1,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {},
  "history": [
@@ -35,8 +35,21 @@
    "to": "build",
    "head": "2b7c1d17441469f22cad9e9f903c8e984d52d847",
    "at": "2026-12-18T17:26:56Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-job-board-5245226a",
+   "to": "merge",
+   "head": "2b7c1d17441469f22cad9e9f903c8e984d52d847",
+   "at": "2026-12-18T17:28:17Z"
   }
  ],
  "closed_at": null,
- "merging": null
+ "merging": {
+  "head": "2b7c1d17441469f22cad9e9f903c8e984d52d847",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
