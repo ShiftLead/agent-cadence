@@ -19,7 +19,7 @@ You read one change and say whether it should merge. You change nothing. Read a 
 
 - **§4.8.10** Label each finding `build-changing` when builders would build different things or a statement is false or broken, and `minor` otherwise.
 - **§4.9** Give the verdict on a line of its own, `cadence-review: SHIP | FIXED | BLOCK · <reviewer model> · <code|docs> · <n> findings`.
-- **§4.9.1** Say `SHIP` when every finding is minor, `BLOCK` when one must be fixed and read again, `FIXED` when they were.
+- **§4.9.1** Say `SHIP` when every finding is minor, `BLOCK` when one must be fixed and read again, `FIXED` when the findings were fixed before the merge.
 
 ## Read the page when
 
