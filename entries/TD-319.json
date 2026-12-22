@@ -6,47 +6,15 @@
  "holder": null,
  "branch": "build-td-319",
  "pr": 343,
- "entered_at": "2026-12-21T20:22:31Z",
+ "entered_at": "2026-12-22T17:47:34Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Try the merge again": {
-   "merge": true
-  },
-  "Back to Build": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "8db17b450636-f49e455618d42c61",
-  "ask": "The merge of this entry needs you, what next?",
-  "context": "The merge gate failed on reach, which needs a person.",
-  "answers": {
-   "Try the merge again \u2014 the home runs the gate and merges": {
-    "merge": true
-   },
-   "Back to Build \u2014 a session starts this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "No session wrote this question: the home did, from its own record. The merge gate failed on reach, which needs a person.",
-   "rounds": [],
-   "open": null,
-   "links": [
-    "[Pull request #343](https://github.com/ShiftLead/agent-cadence/pull/343)",
-    "[Synopsis](https://github.com/ShiftLead/agent-cadence/blob/f033bc39900575b30a768f8dc3fbd788bef9f936/docs/synopses/TD-315.md)"
-   ],
-   "full": "The merge gate failed on reach, which needs a person.",
-   "recommend": null,
-   "because": "no session has weighed the answers.",
-   "by": null
-  },
-  "at": "2026-12-22T14:48:33Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Something else: Rebase onto main, rerun the precheck, and merge. The far-reaching change is approved under TD-315's design.",
  "verdicts": {},
  "history": [
   {
@@ -214,6 +182,15 @@
    "by": "home",
    "reason": "merge-person",
    "at": "2026-12-22T14:48:33Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Something else: Rebase onto main, rerun the precheck, and merge. The far-reaching change is approved under TD-315's design.",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-22T17:47:34Z"
   }
  ],
  "intent": null,
@@ -246,10 +223,6 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": {
-  "head": "f033bc39900575b30a768f8dc3fbd788bef9f936",
-  "stage": "build",
-  "outcome": "work-pushed"
- },
+ "merging": null,
  "gate_after_merge": false
 }
