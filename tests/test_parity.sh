@@ -5,7 +5,7 @@
 # session copies — and runs it through the READER's own regex, imported from the script.
 # Change either side alone and this fails until both move.
 #
-# The registry of pairs is the table in cadence.md §7 ("Parity pairs"); a row there whose
+# The registry of pairs is the table in files/docs/parity-pairs.md (cadence.md §7.9); a row there whose
 # test column names this file has a case here, and case 0 checks the table says so.
 #
 # Offline, no git, no network: reads files in this repo only. HOME is a temp dir.
@@ -19,6 +19,8 @@ out=$(cd "$DC" && PYTHONPATH="$DC/files/scripts" python3 - <<'PY' 2>&1
 import datetime as dt, re, sys
 import nudge_user_attention as N, check_cadence as K, cadence_changes as C, list_sessions as L, ledger as LG
 
+import cadence_rule as CR
+PAGES = {r.number: r.page for r in CR.parse(open("files/docs/cadence.md", encoding="utf-8").read())[1]}
 today = dt.date.today().isoformat()          # never a hardcoded calendar date (TD-24)
 import os
 # the seed's board and this repo's own: a v3 board's preamble is its directory's README.md (TD-263)
@@ -62,9 +64,10 @@ check("cadence procedure shows a cadence-review: example", lines)
 for l in lines:
     g = K.REVIEW_RE.match(l)
     check(f"REVIEW_RE reads the procedure's example '{l}'", g and g.group("verdict").upper() in ("SHIP", "FIXED", "BLOCK"), l)
-m = re.search(r"`(cadence-review: ([A-Z |]+?) · [^`]*)`", read("files/docs/cadence.md"))
-check("cadence.md §4 states the cadence-review: template", m, "no `cadence-review: SHIP | FIXED | BLOCK · …` literal")
-if m:
+forms = list(re.finditer(r"`(cadence-review: ([A-Z |]+?) · [^`]*)`", read("files/docs/cadence.md")))
+check("cadence.md §4 states the cadence-review: template", forms, "no `cadence-review: SHIP | FIXED | BLOCK · …` literal")
+check("  ... in one form wherever it does (§4.9's lead and its text)", len({m.group(1) for m in forms}) == 1, {m.group(1) for m in forms})
+for m in forms[:1]:
     for v in [x.strip() for x in m.group(2).split("|")]:
         line = m.group(1).replace(m.group(2), v).replace("<reviewer model>", "sonnet").replace("<code|docs>", "code").replace("<n>", "2")
         g = K.REVIEW_RE.match(line)
@@ -143,7 +146,6 @@ check("cadence.md §2.12's Fields: example parses", vocab and not bad, (vocab, b
 #         sub-rules' §N.M.K included (TD-318). The rule grammar is cadence_rule.py's alone: its
 #         parse is the reader, never a second regex here (cadence.md §7.9).
 from collections import Counter
-import cadence_rule as CR
 dups = [n for n, c in Counter(r.number for r in CR.parse(sec2)[1]).items() if c > 1]
 check("cadence.md rule numbers are unique", not dups, dups)
 
@@ -192,30 +194,28 @@ for state in ("proposed", "decided YYYY-MM-DD by <who>", "superseded by"):
     check(f"  ... naming '{state}', as §7 does", st and state in st.group(1) and state in rule, state)
 
 # --- 5b) TD-249: a design's synopsis — its path and its four sections, in order, in the template's closing
-#         comment (the form a session copies) and in cadence.md §4.8; the procedure's two steps that use it
-rule48 = next((l for l in read("files/docs/cadence.md").splitlines() if "**Design review rounds (TD-203" in l), "")
-syn = rule48.partition("**The synopsis (TD-249")[2].partition("**Design reviews read the whole plan")[0]
-check("cadence.md §4.8 states the synopsis rule", syn)
+#         comment (the form a session copies) and in cadence.md §4.8.9; the procedure's two steps that use it
+syn = PAGES.get("4.8.9", "")
+check("cadence.md §4.8.9 states the synopsis rule", "docs/synopses/" in syn, syn[:100])
 form = tpl.partition("The same design keeps a synopsis")[2]
 sections = re.findall(r"^## (.+)$", form, re.M)
 check("adr-template.md's synopsis form has four sections", len(sections) == 4, str(sections))
-check("  ... which §4.8 names in the same order", sections and ", ".join(f"*{h}*" for h in sections) in syn, str(sections))
+check("  ... which §4.8.9 names in the same order", sections and ", ".join(f"*{h}*" for h in sections) in syn, str(sections))
 check("  ... under the same length and width", all(re.search(r"at most 40\s+non-blank lines of at most 120 columns", t) for t in (syn, form)))
 proc3 = cskill.partition("**Ending a design's rounds")[2].partition("**The judge's prompt is fixed**")[0]
-for name, t, path in (("§4.8", syn, "docs/synopses/TD-<design>.md"), ("adr-template.md", form, "docs/synopses/TD-NNN.md"),
+for name, t, path in (("§4.8.9", syn, "docs/synopses/TD-<design>.md"), ("adr-template.md", form, "docs/synopses/TD-NNN.md"),
                       ("the procedure's step 3", proc3, "docs/synopses/TD-<n>.md")):
     check(f"  ... and {name} names its path", path in t, path)
-check("§4.8: the closing fact-check reads it against the design", "**The closing fact-check reads it whole against the design:**" in syn)
-item = rule48.partition("**The end-of-rounds item:**")[2].partition("**After the item**")[0]
-check("§4.8: the end-of-rounds item names it", "names the design's synopsis first, by its path" in item)
+check("§4.8.9: the closing fact-check reads it against the design", "**The closing fact-check reads it whole against the design:**" in syn)
+item = PAGES.get("4.8.19", "")
+check("§4.8.19: the end-of-rounds item names it", "names the design's synopsis first, by its path" in item)
 steps = dict(re.findall(r"^   (\d)\. (.*?)(?=^   \d\. |\Z)", proc3, re.M | re.S))
 check("the procedure's closing fact-check is given it", "synopsis" in steps.get("2", ""), str(sorted(steps)))
 check("  ... and its item step opens with its path", "synopsis's path" in steps.get("3", "").partition("- `item`")[2].partition("- `revise`")[0])
 
-# --- 5c) TD-314: one rule has one home — §7.9 opens with it, §4.8 has a code review look for a second copy
+# --- 5c) TD-314: one rule has one home — §7.9 opens with it, §4.8.4 has a code review look for a second copy
 #         and sends the reader to §7.9, and the procedure's reviewer prompt asks it by citing both (§7.4)
-cad = read("files/docs/cadence.md")
-sec79 = cad.partition("- **§7.9** ")[2].partition("**Parity pairs**")[0]
+sec79 = PAGES["7.9"].partition("- **§7.9** ")[2]
 check("cadence.md §7.9 opens with the rule, before the parity remedy",
       sec79.startswith("**One rule has one home") and "**Parity rules get written down once.**" in sec79, sec79[:80])
 home = sec79.partition("**Parity rules get written down once.**")[0]
@@ -223,13 +223,14 @@ for what, phrase in (("asks a second copy for its reason", "**A second copy need
                      ("asks for a test", "A test then fails when the two differ"),
                      ("says what is no copy", "**Not a second copy**")):
     check(f"  ... and {what}", phrase in home, home[-200:])
-ask48 = cad.partition("**A code PR's review also looks for a second copy (TD-314):**")[2].partition("Iterated rounds with more than one")[0]
-check("cadence.md §4.8 has a code review look for a second copy, by §7.9", "§7.9" in ask48, ask48[:120])
+check("  ... and the list is parity-pairs.md", "](parity-pairs.md)" in sec79, sec79[-300:])
+ask48 = PAGES.get("4.8.4", "")
+check("cadence.md §4.8.4 has a code review look for a second copy, by §7.9", "§7.9" in ask48, ask48[:120])
 check("  ... with a rule altered in one copy altered in all", "alters in one of its copies is altered in all of them here" in ask48, ask48[-300:])
 check("  ... and any other copy an entry of its own", "Any other copy the reviewer meets is an entry of its own" in ask48, ask48[-160:])
 ask3 = re.search(r"a code PR's prompt also says \*([^*]+)\*", re.sub(r"\s+", " ", read("files/docs/procedures/cadence.md")))
-check("the procedure's code-review prompt asks it, citing §4.8 and §7.9",
-      ask3 and "second copy" in ask3.group(1) and "§4.8" in ask3.group(1) and "§7.9" in ask3.group(1), ask3 and ask3.group(1))
+check("the procedure's code-review prompt asks it, citing §4.8.4 and §7.9",
+      ask3 and "second copy" in ask3.group(1) and "§4.8.4" in ask3.group(1) and "§7.9" in ask3.group(1), ask3 and ask3.group(1))
 
 # --- 6) TD-093: every skill is a pointer to its procedure doc, which syncs — the
 #        procedure is the writer the pairs above read, so a step added back into a SKILL.md
@@ -321,12 +322,11 @@ for smp in samples:
 block = re.search(r'block = \((.*?)\n        after = ', read("launcher/words.py"), re.S)
 check("adopt writes the header as the hooks detect it", block and '[agent-cadence]\\nsource = ' in block.group(1), block and block.group(1)[-200:])
 
-# --- 0) the registry: cadence.md §7's Parity pairs table names this test on the pairs above
-tbl = read("files/docs/cadence.md")
-sect = tbl[tbl.find("**Parity pairs"):tbl.find("- **§7.10**")]   # the table, however long it grows
-for key in ("Swept:", "cadence-review:", "Kinds:", "cadence-changes.md", "CADENCE_HOOK_LINE", "Harvested:", "[agent-cadence]"):
+# --- 0) the registry: parity-pairs.md's table (cadence.md §7.9) names this test on the pairs above
+sect = read("files/docs/parity-pairs.md")
+for key in ("Swept:", "cadence-review:", "Kinds:", "cadence-changes.md", "CADENCE_HOOK_LINE", "cadence_rule.py --guides", "Harvested:", "[agent-cadence]"):
     row = next((l for l in sect.splitlines() if l.lstrip().startswith("|") and key in l), "")
-    check(f"cadence.md §7 Parity pairs table has a row for {key}", row, "row missing")
+    check(f"parity-pairs.md has a row for {key}", row, "row missing")
 for key in ("Swept:", "cadence-review:", "Kinds:", "cadence-changes.md", "Harvested:", "[agent-cadence]"):
     row = next((l for l in sect.splitlines() if l.lstrip().startswith("|") and key in l), "")
     check(f"  ... and that row names tests/test_parity.sh", "test_parity.sh" in row, row[:120])

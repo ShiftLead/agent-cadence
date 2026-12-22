@@ -11,10 +11,14 @@
     cadence_rule.py --sizes      every rule's number and its page's size in characters, a line each
     cadence_rule.py --check      the numbering's problems (a number used twice, a rule in another's
                                  section, a sub-rule away from its parent); exit 1 when there are any
+    cadence_rule.py --guides --check   each line `- **§N.M** …` of a role's guide (guides/*.md beside the
+                                 rulebook) that is not its rule's lead; exit 1 when there are any
+    cadence_rule.py --guides --write   put each rule's lead on those lines, and touch nothing else;
+                                 exit 1 when a line names no rule (it is left as it is)
     --file PATH                  read PATH in place of the cadence.md beside this script
 
 A number with no rule exits 2 and prints its section's list, so the next call can be right. It reads
-the one file and nothing else, and never the network.
+the one file (with --guides, the guides beside it too) and nothing else, and never the network.
 
 The grammar, read here alone (every test calls this script rather than parse the file itself):
 a rule line starts at column 0, outside a code fence, with `- **§N.M** ` or `- **§N.M.K** `, N a
@@ -25,6 +29,7 @@ left out. Its lead is the `**…**` phrase directly after the number, without th
 is none, the start of its text, cut at 200 characters with `…`.
 """
 import argparse
+import glob
 import os
 import re
 import sys
@@ -34,6 +39,7 @@ RULE_RE = re.compile(r"^- \*\*§([0-9]+|A)((?:\.[0-9]+)+)\*\* ")
 SECTION_RE = re.compile(r"^## (?:([0-9]+)\. (.*)|(Appendix)\b:?\s*(.*))$")
 HEADING_RE = re.compile(r"^#{2,3} ")
 FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+GUIDE_LINE_RE = re.compile(r"^- \*\*§((?:[0-9]+|A)(?:\.[0-9]+)+)\*\*(?: .*)?$")
 LEAD_MAX = 200
 
 
@@ -62,20 +68,22 @@ class Rule:
         return text if len(text) <= LEAD_MAX else text[:LEAD_MAX - 1] + "…"
 
 
+def fence_step(fence, line):
+    """(the open fence after LINE, whether LINE is a fence's own or inside one); FENCE is "" when none is open."""
+    f = FENCE_RE.match(line)
+    if fence:
+        closes = f and f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence) and not f.group(2).strip()
+        return ("" if closes else fence), True
+    return (f.group(1), True) if f else ("", False)
+
+
 def parse(text):
     """(sections, rules): sections {number: heading} in order; rules [Rule] in the file's order."""
     sections, rules = {}, []
     section, cur, fence = None, None, ""
     for n, ln in enumerate(text.splitlines(), 1):
-        f = FENCE_RE.match(ln)
-        if fence:
-            if f and f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence) and not f.group(2).strip():
-                fence = ""
-            if cur:
-                cur.lines.append(ln)
-            continue
-        if f:
-            fence = f.group(1)
+        fence, fenced = fence_step(fence, ln)
+        if fenced:
             if cur:
                 cur.lines.append(ln)
             continue
@@ -134,6 +142,48 @@ def all_sections(sections):
     return "\n".join(f"§{n} {h}" for n, h in sections.items())
 
 
+def guides(path, rules, write):
+    """Compare each guide's rule lines with their rules' leads, or write the leads there. A guide's
+    lines are a copy so that it can be read whole with no tool (cadence.md §7.9)."""
+    by = {r.number: r for r in rules}
+    files = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(path)), "guides", "*.md")))
+    if not files:
+        print(f"cadence_rule: no guides/*.md beside {path}", file=sys.stderr)
+        return 2
+    rc = 0
+    for f in files:
+        name = "guides/" + os.path.basename(f)
+        with open(f, encoding="utf-8", newline="") as fh:
+            old = fh.read()
+        lines = old.split("\n")
+        fence = ""
+        for n, ln in enumerate(lines):
+            fence, fenced = fence_step(fence, ln)
+            m = None if fenced else GUIDE_LINE_RE.match(ln)
+            if not m:
+                continue
+            num = m.group(1)
+            if num not in by:
+                print(f"{name}:{n + 1}: §{num} names no rule of cadence.md: give the line a rule's number (cadence.md §7.9)")
+                rc = 1
+                continue
+            want = f"- **§{num}** {by[num].lead}"
+            if ln == want:
+                continue
+            if write:
+                lines[n] = want
+            else:
+                print(f"{name}:{n + 1}: §{num} is not its rule's lead, \"{by[num].lead}\": "
+                      "run cadence_rule.py --guides --write (cadence.md §7.9)")
+                rc = 1
+        new = "\n".join(lines)
+        if new != old:
+            with open(f, "w", encoding="utf-8", newline="") as fh:
+                fh.write(new)
+            print(f"wrote {name}")
+    return rc
+
+
 def descendants(rules, number):
     return [r for r in rules if r.number.startswith(number + ".")]
 
@@ -144,8 +194,14 @@ def main(argv=None):
     ap.add_argument("--whole", action="store_true", help="print each sub-rule's page too")
     ap.add_argument("--sizes", action="store_true", help="every rule's number and page size")
     ap.add_argument("--check", action="store_true", help="the numbering's problems; exit 1 if any")
+    ap.add_argument("--guides", action="store_true", help="with --check or --write: the guides' copied leads")
+    ap.add_argument("--write", action="store_true", help="with --guides: write each rule's lead into the guides")
     ap.add_argument("--file", default=DEFAULT, help="the rulebook to read (default: the pinned cadence.md)")
     a = ap.parse_args(argv)
+    if a.write and not a.guides:
+        ap.error("--write goes with --guides")
+    if a.guides and (a.check == a.write or a.numbers or a.sizes or a.whole):
+        ap.error("--guides takes one of --check and --write, and no number")
     try:
         with open(a.file, encoding="utf-8") as fh:
             text = fh.read()
@@ -153,6 +209,8 @@ def main(argv=None):
         print(f"cadence_rule: cannot read {a.file}: {e.strerror}", file=sys.stderr)
         return 2
     sections, rules = parse(text)
+    if a.guides:
+        return guides(a.file, rules, a.write)
     if a.check:
         found = problems(sections, rules)
         for p in found:
