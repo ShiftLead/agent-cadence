@@ -6,7 +6,7 @@
     agent-cadence lift TD-n --answer <label> [--by <person>] [--ledger DIR]
 
 Only a session the person started and drives may run it: ``agent_sessions.person_session_refusal()`` is asked
-once the arguments parse and before the ledger is read, and any other session is refused with one line that names
+once the arguments parse and before the ledger is read, and a ShiftLead session that is not theirs is refused with one line that names
 the rule. Unlike
 ``ledger.py set --by`` it has no route for an unattended session: one that applies an answer the person already
 recorded on the board (TD-260) uses ``set``. The check prevents accidents and proves nothing (that function

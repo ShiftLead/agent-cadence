@@ -80,7 +80,7 @@ read-only tree of the commit under `~/.cache/agent-cadence/trees/<commit>` on fi
 | `agent-cadence run <script> [args]` | run a tool from the pinned tree's `scripts/` (`agent-cadence run ledger.py --pickable`) |
 | `agent-cadence path [<name>]` | print the pinned tree, or a file in it (`agent-cadence path cadence.md`) |
 | `agent-cadence rule [<number>…]` | print one rule of the pinned `cadence.md` by its number (`agent-cadence rule 4.8`), a section's rules (`rule 4`), or every section |
-| `agent-cadence lift TD-n --answer <label>` | lift your own `decision (<you>)` gate on an entry, from a session you started and drive; an unattended session is refused |
+| `agent-cadence lift TD-n --answer <label>` | lift your own `decision (<you>)` gate on an entry, from a session you started and drive; a ShiftLead session that is not yours is refused |
 | `agent-cadence hook <name>` | what the SessionStart line and the git hook shims call; reads the main checkout's pin |
 | `agent-cadence bump [<tag or commit>]` | say how far the pin is behind and name newer tags, or move it (see Upgrading) |
 | `agent-cadence adopt <repo>` | pin a new repo (see Adopt a repo) |

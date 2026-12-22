@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — Lifting a person's gate is the person's act: only their own session runs `agent-cadence lift`
+Do: an unattended session never runs it, and only applies an answer the person already recorded on the board, with `ledger.py set` (TD-260). In the person's own session, once they have answered, run `agent-cadence lift TD-n --answer <label>`; the helper decides, and its refusal is never worked around. Copy the seed `AGENTS.md`'s *Lifting a person's gate* paragraph into your repo's map.
+See: cadence.md §2.4; `files/AGENTS.md`; scripts/lift.py; TD-341.
+
 ## 2026-12-18 — In a worktree, write memory into the worktree's own `docs/claude-memory`, whatever your prompt names
 Do: Claude Code names the main checkout's memory directory to a worktree session; write your notes into your worktree's `docs/claude-memory` and commit them on your branch. The memory guard now warns a worktree of uncommitted notes in the main checkout's memory: move one you wrote, leave the rest.
 See: cadence.md §7.2; scripts/check_claude_memory.sh (check 3'); TD-329.
