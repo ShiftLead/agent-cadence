@@ -276,8 +276,14 @@ check("  ... and SWEEP_RE cannot match it", N.SWEEP_RE.search(line) is None)
 # --- 6b) TD-127: the two pointer sets are one pair — every procedure has both, and each
 #         `.agents` pointer is its `.claude` twin byte for byte apart from the header's own path,
 #         so a description or body changed in one set and not the other fails here
+#         lift-allow-rules is the one page there no agent runs (TD-342): the person sets it up by hand,
+#         and a skill would offer it to every session, unattended ones too — so it must have none
+BY_HAND = {"lift-allow-rules"}
 for proc in sorted(glob.glob("files/docs/procedures/*.md")):
     name = os.path.basename(proc)[:-3]
+    if name in BY_HAND:
+        check(f"{proc} is the person's to follow by hand: no skill points to it", not glob.glob(f"files/.*/skills/{name}"), name)
+        continue
     cl, ag = f"files/.claude/skills/{name}/SKILL.md", f"files/.agents/skills/{name}/SKILL.md"
     check(f"{proc} has a Claude Code pointer and a .agents pointer", os.path.isfile(cl) and os.path.isfile(ag), name)
     if os.path.isfile(cl) and os.path.isfile(ag):

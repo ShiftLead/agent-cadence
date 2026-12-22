@@ -151,5 +151,45 @@ entry=$(awk "/^## /{on=/Lifting a person's gate is the person's act/} on" "$DC/f
 [[ "$entry" == *'`agent-cadence lift TD-n --answer <label>`'* && "$entry" == *"See: cadence.md §2.4"* ]] \
   && ok "a cadence-changes entry points to the rule" || bad "changes entry: $entry"
 
+# --- 5) the optional allow rule for each CLI (TD-342): the page's own rules, read out of its code blocks and
+# matched as each CLI's docs say (Claude Code and Grok a whole-command glob, Codex an argument prefix, Gemini CLI a
+# command prefix ending at a word), pass a lift and nothing else, and each block is one allow and no more; the page says optional and no guard; no seed carries one
+while IFS= read -r line; do
+  case "$line" in PASS:*) ok "${line#PASS: }" ;; *) bad "${line#FAIL: }" ;; esac
+done < <(python3 - "$DC" 2>&1 <<'EOF'
+import fnmatch, json, re, shlex, sys
+dc = sys.argv[1]
+page = open(f"{dc}/files/docs/procedures/lift-allow-rules.md").read()
+check = lambda what, good, got="": print(f"PASS: {what}" if good else f"FAIL: {what}: {got}")
+sec = {m[1]: m[2] for m in re.finditer(r"^### (.+?)\n(.*?)(?=^##|\Z)", page, re.S | re.M)}
+check("the page has a rule for each of the four CLIs", list(sec) == ["Claude Code", "Codex", "Gemini CLI", "Grok Build"], list(sec))
+block = {n: re.search(r"```\w+\n(.*?)```", t, re.S)[1] for n, t in sec.items()}
+# whole blocks, the pattern alone left open: a second rule, another decision or another tool is a different block
+shape = {"Claude Code": r'\{\s*"permissions": \{\s*"allow": \["[^"]+"\]\s*\}\s*\}\n',
+         "Codex": r'prefix_rule\(pattern = \[[^\]]+\], decision = "allow"\)\n',
+         "Gemini CLI": r'\[\[rule\]\]\ntoolName = "run_shell_command"\ncommandPrefix = "[^"]+"\ndecision = "allow"\npriority = \d+\n',
+         "Grok Build": r'\[permission\]\nallow = \["[^"]+"\]\n'}
+for n in shape:
+    check(f"{n}'s block is one allow rule and no more", re.fullmatch(shape[n], block[n]) is not None and sec[n].count("```") == 2, block[n])
+bash = lambda rule: (lambda pat: lambda cmd: fnmatch.fnmatchcase(cmd, pat))(re.fullmatch(r"Bash\((.+)\)", rule)[1])
+claude, = json.loads(block["Claude Code"])["permissions"]["allow"]
+grok, = json.loads(re.search(r"^\[permission\]\nallow = (\[.*\])$", block["Grok Build"], re.M)[1])
+argv = json.loads(re.search(r"pattern = (\[.*?\])", block["Codex"])[1])
+prefix = re.search(r'^commandPrefix = "(.+)"$', block["Gemini CLI"], re.M)[1]
+rules = {"Claude Code": bash(claude), "Grok Build": bash(grok), "Codex": lambda c: shlex.split(c)[:len(argv)] == argv,
+         "Gemini CLI": lambda c: re.match(re.escape(prefix) + r"(?=\s|$)", c) is not None}
+lifts = ["agent-cadence lift TD-001 --answer Go", 'agent-cadence lift TD-12 --answer "Not that" --by Robin']
+others = ['ledger.py set TD-001 --blocked-by "" --by Robin --answer Go', "agent-cadence run ledger.py set TD-001 --by Robin",
+          "agent-cadence bump", "agent-cadence run lift.py TD-001", "agent-cadence liftoff TD-001"]
+for name, match in rules.items():
+    wrong = [c for c in lifts if not match(c)] + [c for c in others if match(c)]
+    check(f"{name}'s rule allows a lift and nothing else", not wrong, wrong)
+    check(f"  ... and names its source", re.search(r"^Source: ", sec[name], re.M) is not None)
+check("the page says the rule is optional and no guard", "**This is optional, and it is not a guard.**" in page)
+seed = json.load(open(f"{dc}/files/.claude/settings.json"))
+check("the seeded .claude/settings.json allows nothing, a lift included", not seed.get("permissions", {}).get("allow"), seed.get("permissions"))
+EOF
+)
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
