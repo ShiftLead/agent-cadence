@@ -552,5 +552,20 @@ out=$(CADENCE_FORGE=github take "$W" --without-take --ledger docs/ledger --archi
   || bad "22d rc=$rc out='$out' $(cat "$TMP/err")"
 rm -f "$TMP/bin/gh"
 
+# 23. TD-182: a take is never a probe. §2.10's own read command prints the last id given and spends nothing
+RULE=$(python3 "$DC/files/scripts/cadence_rule.py" 2.10)
+grep -qF '**A take is never a probe (TD-182):**' <<< "$RULE" && ok "23 §2.10 says a take is never a probe" || bad "23 §2.10 lacks the rule"
+cmd=$(grep -oE '`git fetch origin cadence/ledger-ids[^`]*`' <<< "$RULE" | tr -d '`')
+mkrepo "$O" "$W"; take "$W" >/dev/null; before=$(git -C "$O" rev-parse refs/heads/cadence/ledger-ids)
+out=$(cd "$W" && bash -c "${cmd:-false}" 2>"$TMP/err"); rc=$?
+[ "$rc" = 0 ] && [ "$out" = 125 ] && [ "$(git -C "$O" rev-parse refs/heads/cadence/ledger-ids)" = "$before" ] \
+  && ok "23b §2.10's read command prints LAST and leaves the counter where it was" || bad "23b cmd='$cmd' rc=$rc out='$out' $(cat "$TMP/err")"
+# 23c. no live file teaches the old, probe-shaped name but as the old name. The history keeps it: docs/ (this
+# repo's plans, ledger and archive), and in cadence-changes.md, append-only, the 2026-10-22 entry (TD-124)
+old=$(cd "$DC" && grep -rnI 'ao td next' files launcher README.md CLAUDE.md \
+  | grep -vE '`ao td next` is its old name|\(was `ao td next`\)|was named `ao td next`' \
+  | grep -vE '^files/docs/cadence-changes\.md:[0-9]+:Do: take a new ledger ID, or a renumber')
+[ -z "$old" ] && ok "23c ao td next is named only as ao td reserve's old name" || bad "23c $(cut -c1-200 <<< "$old")"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

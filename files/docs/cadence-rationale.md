@@ -115,6 +115,12 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 - **An archived entry keeps its Why** — that is what the archive is for — and replaces **Fix** with `**Resolved:** YYYY-MM-DD (PR #n)` plus a pointer to whichever doc, test, or code now carries the lasting content. If nothing lasting needs promoting, archive the entry as-is.
 
+### §2.10 Numbering under concurrency
+
+- **Why the front end first (TD-124):** until a front end is a wrapper over the script it hands out from its own record, and taking from the script beside it would make two counters.
+- **Why a take is never a probe (TD-182, 2026-12-22):** ShiftLead's front end was named `ao td next`, which reads like a question, and sessions ran it to ask *what is the next number?*; each run spent an ID nobody filed (its TD-1148 and TD-1198). It is `ao td reserve` now, so the name says what it does, and the old name still works.
+- **Why an ID is judged by its take, not by `LAST` (TD-145):** an ID typed by hand was later handed to another session (ShiftLead/shiftlead#2370); a hand-typed ID below `LAST` looks reserved, and only the take shows it is someone else's.
+
 ### §2.11 Type: debt or feature
 
 - **Why a field and not a second ledger (decided 2026-09-28 by the person):** a feature request and a piece of debt differ in what their Why argues — harm now versus value added — and mixing them unmarked skews priority and makes a ledger full of features read as neglect. A separate `FR-NNN` ledger was rejected: every reader, brief and pick order would learn two files, and Blocked by routinely crosses the line (a feature blocked by debt). The one-interface decision for trackers (dev-cadence's private plan *2026-09-26-tracker-integration-one-interface*) points the same way. **Debt before features within a Priority** is the tie-break because debt compounds and features wait without cost. Named `Type` because `Kind` was taken twice: §3's board-item kind, and ShiftLead's own ledger field for the shape of the work (build, design-first, live-check…), which it keeps.
