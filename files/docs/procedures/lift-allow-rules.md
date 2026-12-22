@@ -12,13 +12,12 @@ command in a terminal.
 An allow rule judges a command, not who sent it, so it reaches every session that reads the file it
 is in, unattended ones too. What refuses an unattended session is the helper's own check, and it knows only
 the sessions ShiftLead started (§2.4). If you run unattended sessions some other way under the same
-account, leave the rule out: the CLI's own prompt is then the only check that stops one.
+account, leave the rule out: the helper cannot tell them from you, and the rule would remove whatever check
+the CLI itself makes.
 
 **You add it, by hand, once for each CLI on each machine.** No session adds it for you, and there is no skill
-for this page. The seeded `.claude/settings.json` does not carry it either: that file is committed,
-so the rule would widen permissions for everyone who works in the repo, and it would reach only repos adopted
-after the change. A rule in your own user file covers every repo you have, those already on the
-cadence included.
+for this page. The seeded `.claude/settings.json` does not carry it either (why: cadence-rationale.md §2, under §2.4).
+A rule in your own user file covers every repo you have, those already on the cadence included.
 
 ## The rule for each CLI
 
@@ -88,8 +87,8 @@ Permissions*, *Rule Matching Reference*).
 
 - The rule matches the command as written above. `agent-cadence -C <dir> lift …`, a full path to the
   launcher, and `agent-cadence run lift.py …` are other commands: run the lift from inside the repo.
-- Joined to another command (`… && git commit …`) or sent to a file, the whole line is judged, not only the
-  lift. Run the lift by itself.
+- Joined to another command (`… && git commit …`), the other command needs its own approval, and some CLIs
+  also ask when the output is sent to a file. Run the lift by itself.
 - A deny or ask rule that matches wins over the allow rule (in Gemini CLI, the higher `priority` wins).
 - `lift: refused — …` is not the CLI's prompt. It is the helper's answer, and no allow rule changes
   it: lift from a session you started and drive, or in a terminal.
