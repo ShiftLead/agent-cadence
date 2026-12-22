@@ -3,18 +3,18 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-319",
+ "holder": null,
  "branch": "build-td-319",
  "pr": 343,
  "entered_at": "2026-12-21T20:22:31Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Back to Build",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -81,6 +81,99 @@
    "to": "build",
    "head": null,
    "at": "2026-12-21T20:22:31Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "PR #343 merged with main, reviewed (SHIP), precheck green on f033bc3. The merge check's reach row still fails until TD-315's record holds Paul's Go of 2026-12-17 (TD-344): Paul merges it, or the record is written first.",
+   "by": "ao-agent-cadence-build-td-319",
+   "to": "merge",
+   "head": "f033bc39900575b30a768f8dc3fbd788bef9f936",
+   "run": {
+    "session": "ao-agent-cadence-build-td-319",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T14:04:29Z",
+    "ended": "2026-12-22T14:47:24Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 1852445,
+      "cache_write": 116930,
+      "input": 44,
+      "output": 12820,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5625
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 1348097,
+      "cache_write": 141057,
+      "input": 30,
+      "output": 19711,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8962
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 3752,
+      "output": 49832,
+      "cache_read": 4656404,
+      "cache_write": 430675,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3883
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 88,
+      "output": 42419,
+      "cache_read": 5056916,
+      "cache_write": 167214,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1046
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-22T14:47:24Z"
   }
  ],
  "intent": null,
@@ -113,6 +206,10 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "f033bc39900575b30a768f8dc3fbd788bef9f936",
+  "stage": "build",
+  "outcome": "work-pushed"
+ },
  "gate_after_merge": false
 }
