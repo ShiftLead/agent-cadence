@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-22 — Taking a ledger ID is never a probe; ShiftLead's front end is `ao td reserve` (was `ao td next`)
-Do: take an ID only to file an entry, since every take spends the IDs it prints. To see the next number, read main's ledger and archive, the open PRs and the counter: `git fetch origin cadence/ledger-ids && git show FETCH_HEAD:LAST`. Write `ao td reserve` in your repo's own docs; the old name still works.
+Do: take an ID only to file an entry, since a take spends the IDs it reserves. To see the next number, read main's ledger and archive, the open PRs and the counter: `git fetch origin cadence/ledger-ids && git show FETCH_HEAD:LAST`. Write `ao td reserve` in your repo's own docs; the old name still works.
 See: cadence.md §2.10; TD-182.
 
 ## 2026-12-22 — Optional: one allow rule per model CLI lets your own session run `agent-cadence lift` unprompted

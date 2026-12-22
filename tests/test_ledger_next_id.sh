@@ -562,8 +562,8 @@ out=$(cd "$W" && bash -c "${cmd:-false}" 2>"$TMP/err"); rc=$?
   && ok "23b §2.10's read command prints LAST and leaves the counter where it was" || bad "23b cmd='$cmd' rc=$rc out='$out' $(cat "$TMP/err")"
 # 23c. no live file teaches the old, probe-shaped name but as the old name. The history keeps it: docs/ (this
 # repo's plans, ledger and archive), and in cadence-changes.md, append-only, the 2026-10-22 entry (TD-124)
-old=$(cd "$DC" && grep -rnI 'ao td next' files launcher README.md CLAUDE.md \
-  | grep -vE '`ao td next` is its old name|\(was `ao td next`\)|was named `ao td next`' \
+old=$(cd "$DC" && git grep -nI 'ao td next' -- files launcher README.md CLAUDE.md \
+  | sed -E 's/`ao td next` is its old name|\(was `ao td next`\)|was named `ao td next`//g' | grep 'ao td next' \
   | grep -vE '^files/docs/cadence-changes\.md:[0-9]+:Do: take a new ledger ID, or a renumber')
 [ -z "$old" ] && ok "23c ao td next is named only as ao td reserve's old name" || bad "23c $(cut -c1-200 <<< "$old")"
 
