@@ -19,7 +19,7 @@ the launcher (docs/plans/2026-10-25-pinned-not-synced.md, *Decision* 3).
                                       runs by its path (TD-318)
     agent-cadence lift TD-n --answer <label> [--by <person>]
                                       lift the person's decision gate on an entry, from a session they
-                                      started and drive; any other is refused (files/scripts/lift.py, TD-340)
+                                      started and drive; a ShiftLead session that is not theirs is refused (files/scripts/lift.py, TD-340)
     agent-cadence hook session-start    the SessionStart runner (cadence_hooks.sh --session-start),
                                       the session's stdin passed through
     agent-cadence -C <home> hook session-start --serve <sibling>
@@ -99,7 +99,7 @@ agent-cadence words                 list the words
 agent-cadence run <script> [args…]  run files/scripts/<script> from the pinned tree
 agent-cadence path [<name>]         the pinned payload's path, or a file's in it (files/, then files/docs/)
 agent-cadence rule [<number>…]      a rule of the pinned cadence.md by its number; a section's list; every section
-agent-cadence lift TD-n --answer <label>  lift your decision gate, from your own session (any other is refused)
+agent-cadence lift TD-n --answer <label>  lift your decision gate, from your own session (a ShiftLead session that is not yours is refused)
 agent-cadence hook session-start    the SessionStart runner
 agent-cadence hook <git-hook> [args…]  a shipped git hook (fails open)
 agent-cadence gc [--apply]          the cached trees nothing on the roster pins (--apply removes them)
