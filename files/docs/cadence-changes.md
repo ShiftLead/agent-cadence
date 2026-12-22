@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — Taking a ledger ID is never a probe; ShiftLead's front end is `ao td reserve` (was `ao td next`)
+Do: take an ID only to file an entry, since a take spends the IDs it reserves. To see the next number, read main's ledger and archive, the open PRs and the counter: `git fetch origin cadence/ledger-ids && git show FETCH_HEAD:LAST`. Write `ao td reserve` in your repo's own docs; the old name still works.
+See: cadence.md §2.10; TD-182.
+
 ## 2026-12-22 — Optional: one allow rule per model CLI lets your own session run `agent-cadence lift` unprompted
 Do: nothing is required. A person whose CLI asks about a lift, or refuses it, adds the one line for that CLI to their own user settings by hand (`agent-cadence path procedures/lift-allow-rules.md`). A session never adds it for them; the rule is no guard, and the helper still decides.
 See: `docs/procedures/lift-allow-rules.md`; cadence.md §2.4; TD-342.
