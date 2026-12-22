@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-22 — Lifting a person's gate is the person's act: only their own session runs `agent-cadence lift`
-Do: never lift a `decision (<person>)` gate from an unattended session. In the person's own session, once they have answered, run `agent-cadence lift TD-n --answer <label>`; the helper decides, and its refusal is never worked around. Copy the seed `AGENTS.md`'s *Lifting a person's gate* paragraph into your repo's map.
+Do: an unattended session never runs it, and only applies an answer the person already recorded on the board, with `ledger.py set` (TD-260). In the person's own session, once they have answered, run `agent-cadence lift TD-n --answer <label>`; the helper decides, and its refusal is never worked around. Copy the seed `AGENTS.md`'s *Lifting a person's gate* paragraph into your repo's map.
 See: cadence.md §2.4; `files/AGENTS.md`; scripts/lift.py; TD-341.
 
 ## 2026-12-18 — In a worktree, write memory into the worktree's own `docs/claude-memory`, whatever your prompt names

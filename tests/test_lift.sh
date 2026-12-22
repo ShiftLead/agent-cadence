@@ -145,7 +145,7 @@ rule=$(python3 "$S/cadence_rule.py" 2.4)
 [[ "$rule" == *"A lift is the person's act"* && "$rule" == *'`agent-cadence lift TD-n --answer <label>`'* && "$rule" == *"The helper decides"* ]] \
   && ok "cadence.md §2.4: a lift is the person's act, by the helper, which decides" || bad "§2.4 does not carry the lift rule"
 para=$(awk -v RS= "/^\*\*Lifting a person's gate is the person's act\*\*/" "$DC/files/AGENTS.md" | tr '\n' ' ')
-[[ "$para" == *"(§2.4)"* && "$para" == *"Only the person's own session"* && "$para" == *'`agent-cadence lift TD-n --answer <label>`'* && "$para" == *"helper decides"* ]] \
+[[ "$para" == *"(§2.4)"* && "$para" == *"Only the person's own session"* && "$para" == *'`agent-cadence lift TD-n --answer <label>`'* && "$para" == *"helper decides, and its refusal is never worked around"* && "$para" == *"An unattended session never runs it"* ]] \
   && ok "the seeded AGENTS.md carries the lift rule and its §" || bad "seed paragraph: $para"
 entry=$(awk "/^## /{on=/Lifting a person's gate is the person's act/} on" "$DC/files/docs/cadence-changes.md")
 [[ "$entry" == *'`agent-cadence lift TD-n --answer <label>`'* && "$entry" == *"See: cadence.md §2.4"* ]] \
