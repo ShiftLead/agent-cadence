@@ -56,6 +56,7 @@ SYNC_FILES=(
     "docs/procedures/attention.md"
     "docs/procedures/cadence.md"
     "docs/procedures/memory-harvest.md"
+    "docs/procedures/lift-allow-rules.md"
     ".claude/skills/stranded-work/SKILL.md"
     ".claude/skills/attention/SKILL.md"
     ".claude/skills/cadence/SKILL.md"

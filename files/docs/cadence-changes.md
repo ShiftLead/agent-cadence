@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — Optional: one allow rule per model CLI lets your own session run `agent-cadence lift` unprompted
+Do: nothing is required. A person whose CLI asks about a lift, or refuses it, adds the one line for that CLI to their own user settings by hand (`agent-cadence path procedures/lift-allow-rules.md`). A session never adds it for them; the rule is no guard, and the helper still decides.
+See: `docs/procedures/lift-allow-rules.md`; cadence.md §2.4; TD-342.
+
 ## 2026-12-22 — Lifting a person's gate is the person's act: only their own session runs `agent-cadence lift`
 Do: an unattended session never runs it, and only applies an answer the person already recorded on the board, with `ledger.py set` (TD-260). In the person's own session, once they have answered, run `agent-cadence lift TD-n --answer <label>`; the helper decides, and its refusal is never worked around. Copy the seed `AGENTS.md`'s *Lifting a person's gate* paragraph into your repo's map.
 See: cadence.md §2.4; `files/AGENTS.md`; scripts/lift.py; TD-341.
