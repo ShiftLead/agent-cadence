@@ -42,6 +42,13 @@ in Codex): `docs/procedures/stranded-work.md` (the periodic sweep, §3.11),
 Durable knowledge goes in `docs/claude-memory/`, whatever tool you run in: one fact per file,
 indexed by its `MEMORY.md`, committed on your branch (§7.1–§7.2).
 
+**Lifting a person's gate is the person's act** (§2.4). A ledger entry whose `**Blocked by:**` holds
+`decision (<person>)` waits on that person's answer. Only the person's own session, one they started
+and drive, runs `agent-cadence lift TD-n --answer <label>`, when they have given that answer. The
+helper decides who may: it refuses any other session, and that refusal is never worked around. An
+unattended session does not run it: it leaves the gate to the person (§2.4 says how an answer they
+have already recorded on the board is applied).
+
 <!-- The repo's map goes below: quick-reference commands, a documentation table, and the few
      sections used constantly; everything else links out (cadence.md §7.6). A repo whose map is
      still CLAUDE.md can say so here in one line until it moves. -->
