@@ -137,6 +137,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 ### §2.14 Gates
 
 - **Divided by number (TD-320, 2026-12-22):** §2.14.2 *Nothing that waits on the person is invisible* (TD-264); §2.14.4 *Nothing waits silently — the gate sweep* (TD-219).
+- **How a hold is written (§2.14.7, §2.14.8; TD-347, 2026-12-22):** an entry held for no true reason is work nobody takes, and nothing reports it, since a block on an open entry looks like any other. shiftlead#TD-2073 was done in substance by 2026-12-01 and left open until 2026-12-22 so that shiftlead#TD-2056 would not be picked, which held shiftlead#TD-2074 and shiftlead#TD-2336 too; an `until` on TD-2056 was all it needed. shiftlead#TD-3357 was held behind shiftlead#TD-3494 because both were said to change `app.js`, when TD-3357 is about `app.py`; quoting the path from each entry would have shown it. No check holds either rule: whether a *Done when* is met, or an overlap is real, needs judgment.
 
 ## 3. Never strand work
 
