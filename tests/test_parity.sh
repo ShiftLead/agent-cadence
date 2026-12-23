@@ -149,17 +149,17 @@ from collections import Counter
 dups = [n for n, c in Counter(r.number for r in CR.parse(sec2)[1]).items() if c > 1]
 check("cadence.md rule numbers are unique", not dups, dups)
 
-# --- 3e) TD-084: §3.3's item-file example (writer) reads back through ledgerboard's parse_item() with
+# --- 3e) TD-084: §3.3.6's item-file example (writer) reads back through ledgerboard's parse_item() with
 # the detail block's labels in order, and its Due:, Answers: and (default) read from the header block
 LABELS = ["Context", "Question", "Caveats", "Recommended"]
-m = re.search(r"An item explains itself.*?```\n(.*?)\n\s*```", read("files/docs/cadence.md"), re.S)
-check("cadence.md §3.3 shows an item-file example", m)
+m = re.search(r"```\n(.*?)\n\s*```", PAGES["3.3.6"], re.S)
+check("cadence.md §3.3.6 shows an item-file example", m)
 if m:
     ex = "\n".join(ln[2:] for ln in fill(m.group(1), **{"<id>": "0a1b2c3d", "<host>": "testhost"}).splitlines()) + "\n"
     it = LBM.parse_item(ex, f"{today}-0a1b2c3d.md")
     got = [re.match(r"- \*\*(\w+):\*\*", d).group(1) for d in (it.detail if it else []) if re.match(r"- \*\*(\w+):\*\*", d)]
-    check("§3.3's example: the detail block reads the labels in order", got == LABELS, got)
-    check("§3.3's example: Due:, Answers: and (default) read from the header block",
+    check("§3.3.6's example: the detail block reads the labels in order", got == LABELS, got)
+    check("§3.3.6's example: Due:, Answers: and (default) read from the header block",
           it and it.due and it.default == "Nightly" and len(it.answers) == 3, it)
 
 # --- 4) cadence-changes.md: every heading is one HEADING_RE reads (an entry typed with '-'

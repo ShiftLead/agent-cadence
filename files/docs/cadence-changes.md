@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — The long rules of §3 and §9 have sub-rules, so every rule's page is short
+Do: read §3.3, §3.4, §3.5, §3.9, §9.12, §9.18 and §9.19 by part (`agent-cadence rule 3.3` lists the parts, `rule --whole 3.3` prints them all). A rule you add or lengthen stays within 2,500 characters: past it, divide it. No rule changed.
+See: cadence.md §3, §9; TD-321.
+
 ## 2026-12-22 — West of UTC, a press made the evening its gate was added counts as the person's recorded answer
 Do: apply it with `ledger.py set TD-n --blocked-by … --by <person> --answer <label>` as any recorded answer, though the board dates it the day before the Log's `gate added` line. It is still refused where the Log lifts or reassigns that gate on the press's day or later: the person's own session lifts that one.
 See: cadence.md §2.4.8; TD-338.

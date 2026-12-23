@@ -152,7 +152,7 @@ rkeys=$(PYTHONPATH="$DC/files/scripts" python3 -c 'import cadence_config as c; [
 nkeys=$(PYTHONPATH="$DC/files/scripts" python3 -c 'import cadence_config as c; [print(k) for k,(d,_) in c.KEYS.items() if d is None]')
 seed=$(sed -n 's/^# *\([a-z-]*\) = "\(.*\)"$/\1 \2/p' "$SEED" | grep -vF -f <(sed 's/$/ /' <<< "$rkeys"$'\n'"$nkeys"))
 [ -n "$keys" ] && [ "$keys" = "$seed" ] && ok "10 the seed lists exactly KEYS with their defaults" || bad "10 KEYS='$keys' seed='$seed'"
-rule=$(grep -F -- '- **§9.18**' "$DC/files/docs/cadence.md")
+rule=$(python3 "$DC/files/scripts/cadence_rule.py" --whole 9.18)
 miss=""; while read -r k d; do grep -qF "\`$k\`" <<< "$rule" && grep -qF "default \`$d\`" <<< "$rule" || miss+=" $k"; done <<< "$keys"
 [ -z "$miss" ] && ok "10b §9.18 names every key and its default" || bad "10b §9.18 lacks:$miss"
 miss=""; while read -r k; do grep -qE "^# *$k = " "$SEED" && grep -qF "\`$k\`" <<< "$rule" || miss+=" $k"; done <<< "$rkeys"

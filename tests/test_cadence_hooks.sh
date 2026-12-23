@@ -309,16 +309,16 @@ grep -q "item-of-a" <<< "$o146" && ! grep -q "other repo" <<< "$o146" \
 $o146"
 
 
-# --- 9) TD-147: a constellation's sibling line (cadence.md §9.12, read from there: one copy), run from a
+# --- 9) TD-147: a constellation's sibling line (cadence.md §9.12.1, read from there: one copy), run from a
 # sibling repo nested in its home. The home still synced: its copy of the runner runs IN the sibling,
 # each child judging the sibling, the own-scope board the home's; hydrate (home-only nested-repos.txt)
 # stays quiet. The home pinned: `agent-cadence -C <home> hook session-start --serve <sibling>`, the seed
 # line's guards kept. No home runner and no pin: silent.
 sline=$(python3 -c '
 import re, sys
-m = re.search(r"`(s=\$\(cd .*?; fi)`", open(sys.argv[1]).read())
-print(m.group(1) if m else "")' "$DC/files/docs/cadence.md")
-[ -n "$sline" ] && ok "cadence.md §9.12 carries the sibling line" || bad "no sibling line in cadence.md"
+m = re.search(r"`(s=\$\(cd .*?; fi)`", sys.stdin.read())
+print(m.group(1) if m else "")' < <(python3 "$DC/files/scripts/cadence_rule.py" 9.12.1))
+[ -n "$sline" ] && ok "cadence.md §9.12.1 carries the sibling line" || bad "no sibling line in cadence.md"
 HM="$TMP/home9"; mkdir -p "$HM/scripts" "$HM/docs"; git init -q -b main "$HM"
 cp "$SCRIPT" "$DC/files/scripts/hydrate_worktree.sh" "$HM/scripts/"
 printf '#!/usr/bin/env bash\necho "memory cwd=$PWD project=$CLAUDE_PROJECT_DIR"\n' > "$HM/scripts/check_claude_memory.sh"

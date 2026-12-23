@@ -6,8 +6,7 @@
 #   - every rule prints by its number, through cadence_rule.py and the launcher's word `rule`
 #   - tests/fixtures/rule_numbers.txt lists exactly the rules there are: a listed number with no
 #     rule fails (a number never moves and is never reused), and so does a rule not listed
-#   - tests/fixtures/rule_sizes.txt holds the rules over a page's 2,500 characters: one over the
-#     limit and not listed fails, one larger than its line fails, one that now fits fails
+#   - no rule's page is over 2,500 characters: a rule that outgrows it is divided into sub-rules
 #   - the numbering has no problem (`--check`: no number twice, each in its own section, each
 #     sub-rule after its parent)
 #   - every §N.M or §N.M.K written in files/, launcher/, README.md and CLAUDE.md names a rule,
@@ -61,24 +60,10 @@ out=$(R 12.1 2>/dev/null); rc=$?
 [ $rc -eq 2 ] && [[ "$out" == *"§9 Machine scope"* ]] && ok "a number in no section: exit 2, the sections" || bad "12.1: rc=$rc ${out:0:80}"
 out=$(R); [[ "$out" == "§1 "* ]] && [[ "$out" == *$'\n§A Appendix'* ]] && ok "no number: every section, the appendix as A" || bad "sections: $out"
 
-# sizes: the fixture names the rules over the limit, each at most its line's size
-python3 - "$TMP/sizes" "$DC/tests/fixtures/rule_sizes.txt" "$LIMIT" > "$TMP/sz" <<'PY'
-import sys
-sizes = dict(l.split() for l in open(sys.argv[1]))
-listed = dict(l.split() for l in open(sys.argv[2]) if l.strip())
-limit = int(sys.argv[3])
-for n, c in sizes.items():
-    if int(c) > limit and n not in listed:
-        print(f"§{n} is {c} characters, over the {limit} limit, and not in rule_sizes.txt: divide it (a split), never add a line")
-for n, c in listed.items():
-    if n not in sizes:
-        print(f"rule_sizes.txt lists §{n}, which has no rule")
-    elif int(sizes[n]) > int(c):
-        print(f"§{n} is {sizes[n]} characters, larger than rule_sizes.txt's {c}: a rule over the limit only shrinks")
-    elif int(sizes[n]) <= limit:
-        print(f"§{n} is {sizes[n]} characters, now within the limit: take its line out of rule_sizes.txt")
-PY
-[ ! -s "$TMP/sz" ] && ok "rule_sizes.txt holds every rule over $LIMIT characters, none grown, none fitting" || bad "sizes: $(cat "$TMP/sz")"
+# sizes: a rule's page is at most LIMIT characters, without its sub-rules (decision 5)
+over=$(awk -v m="$LIMIT" '$2 > m {print "§" $1 " (" $2 ")"}' "$TMP/sizes")
+[ -s "$TMP/sizes" ] && [ -z "$over" ] && ok "no rule's page is over $LIMIT characters" \
+  || bad "over the $LIMIT limit: divide each into sub-rules (docs/plans/2026-12-17-role-guides-and-rule-pages.md, decision 6): $over"
 
 # citations: every §N.M and §N.M.K names a rule (decision 7). An exception is a path and a
 # number, for a reference to another document's section.
