@@ -15,7 +15,7 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 
 - **§4.1** Take every change through a branch, a pull request and a squash merge; never commit to the default branch.
 - **§1.3** Base every pull request on the default branch, never on another topic branch.
-- **§2.1** File a ledger entry, with `ledger.py new`, for every problem you find and do not fix here.
+- **§2.1** File a ledger entry, with `ledger.py new` where the ledger is a directory, for every problem you find and do not fix here.
 - **§2.12** Change the ledger through `ledger.py`, never by hand where a command does it.
 - **§3.6** Push your branch before you pause, whatever state it is in.
 - **§7.9** Find the rule, check or parser that exists and use it, before you write one.
@@ -25,7 +25,7 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 
 - **§4.12** Run the tests and the linter before you open the pull request, and the repo's `precheck` on its head before it merges.
 - **§4.8** Have another agent review every pull request you wrote, before it merges.
-- **§2.6** Move a finished entry to the archive with `ledger.py archive`; the live ledger holds open work only.
+- **§2.6** Move a finished entry to the archive, with `ledger.py archive` where the ledger is a directory; the live ledger holds open work only.
 - **§4.11** Leave the merge to the person, unless the repo or their layer says this kind merges without them.
 
 ## Read the page when
