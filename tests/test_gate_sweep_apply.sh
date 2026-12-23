@@ -3,7 +3,8 @@
 # lift/TD-n/<gate> (an until keyed by its date, TD-258) (ledgerboard's target design §4.4): nothing when that PR is open or another open PR's diff
 # already lifts the gate, an act item when its PR was closed unmerged. This repo's own board items and closes
 # are one sweep PR on sweep/<date>; another roster repo's board gets one PR in that repo, on
-# notices/<repo>-sweep-<date> (TD-229), never on a board more visible than this repo. The checkout is left as it was.
+# notices/<repo>-sweep-<date> (TD-229), never on a board more visible than this repo. A person's Go a review record lacks is one PR on
+# record/TD-n/go-<date> (TD-344). The checkout is left as it was.
 #
 # Offline: origin's fetch URL is only named (never fetched); its push URL is a bare repo here. `gh` is a PATH
 # shim: `api` answers from fixture files, `pr list|diff|create` from $FIX and a log.
@@ -274,6 +275,122 @@ out=$(cd "$W" && python3 "$S/ledger.py" lift TD-001 --gate "decision (alex)" --b
 out=$(cd "$W" && python3 "$S/ledger.py" lift TD-004 --gate "event (landed)" --by testhost --evidence o/oth#4 2>&1); rc=$?
 [ "$rc" = 1 ] && grep -q "refused, nothing written" <<< "$out" && [ -z "$(git -C "$W" status --porcelain)" ] \
   && ok "7b ... and evidence that is not its own check's" || bad "7b rc=$rc: $out"
+
+# 13. a person's Go pressed in a tool reaches the design's review record (TD-344): one PR of its own on
+# record/TD-n/go-<date>. Each design below has a review record and an answered board item; what differs is said.
+clean() { local b; for b in $(git -C "$BARE" branch --format='%(refname:short)' --list 'lift/*' 'sweep/*' 'record/*'); do git -C "$BARE" branch -q -D "$b"; done; }
+clean; rm -f "$OWN"/docs/ledger/TD-00*.md; mkdir -p "$OWN/docs/reviews"; board "$OWN" "Alex, sam"
+read -r LOCAL BEFORE AFTER <<< "$(python3 -c 'import datetime as d; t = d.date.today(); print(t, t - d.timedelta(days=2), t + d.timedelta(days=2))')"
+cat > "$TMP/rounds.py" <<'PY'
+# rounds.py <board dir> <context> <answer> <by> <decided> [start]: a closed decide item — an end-of-rounds one, or
+# with `start` one offering Go | Not yet; its detail and answers as the writers make them
+import datetime as d, os, secrets, sys
+import ledgerboard as LB
+board, ctx, ans, by, day, *start = sys.argv[1:]
+day = d.date.fromisoformat(day)
+offered = ["Go — a session builds it", "Not yet — nobody picks it until you say"] if start else \
+    ["Go — a session builds it", "One more round — a session runs one more", "Hold: <note> — a session revises it"]
+f = LB.item_file("Build the design?", day.isoformat(), day.isoformat(), "s", None, ctx, kind="decide", answers=offered,
+                 default=0, detail={"context": ["c"], "question": "Build it?", "recommended": "r.", "otherwise": "o."})
+f = LB.edit_item(f, "decide", answer=ans, by=by, today=day, close=ans == "Go")
+if ans != "Go":   # a work order: a session acts on it, then closes it
+    f = LB.edit_item(f, "done", why="acted on", today=day)
+path = os.path.join(board, LB.item_path(f"{day.isoformat()}-{secrets.token_hex(4)}", day.isoformat()))
+os.makedirs(os.path.dirname(path), exist_ok=True)
+open(path, "w").write(f)
+PY
+rounds() { PYTHONPATH="$S" python3 "$TMP/rounds.py" "$OWN/docs/user_attention" "$@" || bad "13 fixture: $*"; }
+rec() {   # rec <n> <decided> <go by, or - for no such line> [its review's date]
+  { printf '# Review record: TD-%03d\n\n<!--\n**Decided:** pending\n**Go by:** pending\n-->\n**Design:** docs/plans/x.md\n**Class:** in-repo\n**Decided:** %s\n**Source:** rounds\n**Reach:** far-reaching — r\n' "$1" "$2"
+    [ "$3" = - ] || printf '**Go by:** %s\n' "$3"
+    printf '**Holds:** none\n\n| review | round | role | model | tokens | date |\n|---|---|---|---|---|---|\n| R1 | 1 | design | m | 1 | %s |\n' "${4:-$BEFORE}"
+  } > "$OWN/docs/reviews/TD-$(printf %03d "$1").md"
+}
+lifted() { printf '**Log:**\n- %s: gate added: decision (Alex)\n- %s: gate lifted: decision (Alex) — by %s; answer "%s"' "$BEFORE" "$LOCAL" "${2:-Alex}" "${1:-Go}"; }
+design() { entry "$OWN" "$1" "${2:--}" "${3:-$(lifted)}"; }   # design <n> [blocked by] [log]
+go() { rounds "TD-$(printf %03d "$1") decision (Alex)" "${2:-Go}" "${3:-Alex}" "${4:-$LOCAL}"; }
+design 30; rec 30 pending pending; go 30
+design 31; rec 31 pending -; go 31; mv "$OWN/docs/ledger/TD-031.md" "$OWN/docs/ledger/archive/"   # no Go by: line; the entry archived
+design 32 "decision (Alex)"; rec 32 pending pending; go 32                       # gated still
+design 33 - "$(lifted 'Back to Design')"; rec 33 pending pending; go 33          # another answer lifted it
+design 34; rec 34 pending pending; go 34 Go Alex "$BEFORE"; go 34 "One more round"   # answered again since
+design 35; rec 35 pending pending "$AFTER"; go 35                                # reviewed since
+design 36; rec 36 pending judge; go 36                                           # the judge's Go
+design 37; rec 37 pending pending; rounds "TD-037 decision (Alex)" Go Alex "$LOCAL" start   # the Go to start it
+design 38 - "$(lifted Go sam)"; rec 38 pending pending; go 38 Go sam             # not the gate's person
+design 39 - "$(lifted; printf '\n- %s: gate added: decision (Alex)\n- %s: gate lifted: decision (Alex) — by sam; override: away' "$LOCAL" "$LOCAL")"
+rec 39 pending pending; go 39                                                    # gated again, then overridden
+design 40; rec 40 "$LOCAL" Alex; go 40                                           # written already
+design 41 - "$(lifted; printf '\n- %s: gate lift skipped: TD-031 no longer carries decision (Alex)' "$LOCAL")"
+rec 41 pending pending; go 41                                                    # its lift skipped a part: still its Go
+L0=$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=9))')
+design 42 - "$(printf '**Log:**\n- %s: gate added: decision (Alex)\n- %s: gate lifted: decision (Alex) — by Alex; answer "Go"\n- %s: gate added: decision (Alex)\n- %s: gate lifted: decision (Alex) — by Alex; answer "Go"' "$L0" "$L0" "$L0" "$LOCAL")"
+rec 42 pending pending "$L0"; go 42 Go Alex "$L0"                                # gated again that day, lifted days later: another Go
+design 43; rec 43 "$LOCAL" -; go 43                                              # Decided: written, no Go by: line
+publish "$OWN"; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main; echo "[]" > "$FIX/open.json"
+js=$(cd "$OWN" && python3 "$S/gate_sweep.py" --json 2>&1)
+got=$(python3 -c 'import json,sys; print(" ".join("%s/%s/%s" % (r["id"], r["person"], r["date"]) for r in json.loads(sys.argv[1])["records"]))' "$js" 2>&1)
+[ "$got" = "TD-030/Alex/$LOCAL TD-031/Alex/$LOCAL TD-041/Alex/$LOCAL TD-043/Alex/$LOCAL" ] \
+  && ok "13a the plan names a lifted Go its record lacks (a live entry's, an archived one's, one whose lift skipped a part, one half written) and no other: gated still, lifted by another answer, answered again, reviewed since, the judge's, a Go to start, not the gate's person's, overridden since, written already, lifted by a later Go" || bad "13a: $got / $js"
+cat > "$TMP/unread.py" <<'PY'
+import datetime as d, sys
+from pathlib import Path
+import gate_sweep as G
+real = G.read
+def read(io, path, where):
+    if path.endswith("reviews/TD-030.md"):
+        raise G.Unreadable("TD-030 boom")
+    return real(io, path, where)
+G.read = read
+p = G.plan(Path("."), [], G.E.Runner(Path(".")), today_utc=d.date.today(), today_local=d.date.today())
+print(p["records_unread"], [r["id"] for r in p["records"]])
+PY
+u=$(cd "$OWN" && PYTHONPATH="$S" python3 "$TMP/unread.py" 2>&1)
+[ "$u" = "['TD-030 boom'] ['TD-031', 'TD-041', 'TD-043']" ] && ok "13j a record that cannot be read is named, and the rest of the plan stands" || bad "13j: $u"
+[ -z "$(git -C "$BARE" branch --list 'record/*')" ] && ok "13b the plan writes nothing" || bad "13b"
+: > "$GH_LOG"; out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1); rc=$?
+B30="record/TD-030/go-$LOCAL"
+d=$(git -C "$BARE" diff -U0 main "$B30" | grep -E '^[-+][^-+]')
+[ "$rc" = 0 ] && has "record TD-030 Go by Alex: opened" && [ "$(git -C "$BARE" diff --name-only main "$B30")" = docs/reviews/TD-030.md ] \
+  && [ "$d" = "$(printf -- '-**Decided:** pending\n+**Decided:** %s\n-**Go by:** pending\n+**Go by:** Alex' "$LOCAL")" ] \
+  && ok "13c --apply: a PR of its own changes those two lines alone, a form in a comment left as it is" || bad "13c rc=$rc: $out / $d"
+grep -A1 '^\*\*Reach' <<< "$(shown "record/TD-031/go-$LOCAL:docs/reviews/TD-031.md")" | grep -qx '\*\*Go by:\*\* Alex' \
+  && ok "13d a record with no Go by: line gains one after its Reach:" || bad "13d: $(shown "record/TD-031/go-$LOCAL:docs/reviews/TD-031.md")"
+t=$(grep "^pr create --head $B30 " "$GH_LOG" | sed 's/.* --title //; s/ --body .*//')
+[ "$t" = "review record: Alex's Go of $LOCAL, as the board holds it (gate sweep)" ] && ok "13e its title names no TD (TD-276)" || bad "13e: $t"
+[ -z "$(git -C "$OWN" status --porcelain)" ] && [ "$(git -C "$OWN" worktree list | wc -l)" = 1 ] && [ -z "$(git -C "$OWN" branch --list 'record/*')" ] \
+  && ok "13f the checkout as it was" || bad "13f"
+
+# ... and the reach row, which failed the design's far-reaching build, passes on the record as written
+cat > "$TMP/reach.py" <<'PY'
+import subprocess
+import check_cadence as K
+sha = lambda r: subprocess.check_output(["git", "rev-parse", r], text=True).strip()
+K.pr_ends = lambda pr, root: (sha("HEAD~1"), sha("HEAD"), None)
+print(K.row_reach({"state": "open", "title": "TD-050: build", "files": ["files/a"]}, "."))
+PY
+reach() {   # reach <a branch of $BARE>: the row for a build of TD-030 cut from it
+  local w="$TMP/rw"; rm -rf "$w"; git clone -q -b "$1" "$BARE" "$w" 2>/dev/null || return 1
+  mkdir -p "$w/files"; printf '[far-reaching]\npaths = ["files/**"]\n' > "$w/docs/cadence.toml"
+  entry "$w" 50 -; sed -i 's/^\*\*Status:\*\* Open$/&\n**Part of:** TD-030/' "$w/docs/ledger/TD-050.md"
+  git -C "$w" add -A; git -C "$w" commit -qm base; echo x > "$w/files/a"; git -C "$w" add -A; git -C "$w" commit -qm build
+  (cd "$w" && PYTHONPATH="$S" python3 "$TMP/reach.py")
+}
+a=$(reach main 2>&1); b=$(reach "$B30" 2>&1)
+grep -q "'fail'" <<< "$a" && grep -q "Go is by pending" <<< "$a" && grep -q "'pass'" <<< "$b" && grep -q "Go is by Alex" <<< "$b" \
+  && ok "13g the reach row fails the build before that PR and passes it after" || bad "13g: $a / $b"
+
+# idempotent: the PR open, another open PR on the record, one closed or merged
+n0=$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG"); clean
+printf '[{"number":70,"headRefName":"%s","files":[]},{"number":71,"headRefName":"revise","files":[{"path":"docs/reviews/TD-031.md"}]}]' "$B30" > "$FIX/open.json"
+out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
+has "record TD-030 Go by Alex: PR #70 is open" && has "record TD-031 Go by Alex: PR #71 is open" && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] \
+  && ok "13h an open PR, the sweep's or anyone's on that record: nothing opened" || bad "13h: $out"
+echo "[]" > "$FIX/open.json"; k=$(printf %s "$B30" | tr '/?=' '___')
+printf '[{"number":70,"state":"CLOSED"}]' > "$FIX/head_$k"; printf '[{"number":72,"state":"MERGED"}]' > "$FIX/head_${k/030/031}"
+out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
+has "record TD-030 Go by Alex: its PR #70 was closed unmerged — not reopened" && has "record TD-031 Go by Alex: its PR #72 merged and origin/main still lacks it — fetch, then sweep" \
+  && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] && ok "13i its PR closed or merged: not opened again, said" || bad "13i: $out"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

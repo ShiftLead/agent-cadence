@@ -140,7 +140,8 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
       - `done` — nothing: the design is decided.
 
    After the item, the session acting on the person's answer adds one line to the record: on
-   `Go`, `Go by: <person>` (the name the board's `Decided:` line carries) and `Decided:`; on
+   `Go`, `Go by: <person>` (the name the board's `Decided:` line carries) and `Decided:` — when a tool
+   took the `Go`, the gate sweep's PR writes the two lines instead (cadence §2.14.5, TD-344); on
    `One more round`, the last round the Reviews table holds in `Bought:`; on `Hold: <note>`, the
    last round in `Holds:` and `Decided: pending`. Then it runs the round (as `round` does) or
    the revision (as `revise` does). A bought round (`One more round`) always runs under an entry

@@ -25,9 +25,13 @@ a pure function; this script is the I/O around it:
   it (open, decided or closed — what a host that answered would have left), it gets one ``act`` item on
   this board, ``Context: TD-n event (<name>) unanswered``, filed once ever and closed by the sweep once
   this host answers, another item names the gate, or the gate is on no open entry.
+- **A person's Go a design's review record lacks** (TD-344; ``unrecorded_gos()``): a Go pressed in a tool lifts
+  the gates and writes nothing to ``docs/reviews/TD-n.md``, whose ``Go by:`` the cadence check's ``reach`` row
+  reads. The answered end-of-rounds item on a board read says who gave it and when.
 - **What it prints.** The plan: each item to file (on which board, its kind, text and ``Context:``), each
   item to close (by board and item id), and each host lift (``until`` reached, an event passed, with its
-  evidence). ``--json``: ``{repo, source, boards: [{board, source}], unread, checks, to_file, to_close, lifts}``.
+  evidence), and each Go to record. ``--json``: ``{repo, source, boards: [{board, source}], unread, checks, to_file,
+  to_close, lifts, records, records_unread}``.
   A board that is there and cannot be read (a git call failed or timed out) is left out and named under
   ``unread``, never read as absent; this repo's own ledger or board unreadable is no plan at all.
 
@@ -42,6 +46,9 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   lift``) asks why, once: not when an item with that Context is on the board, open or closed, or in a sweep
   PR open or merged since (origin not fetched yet). (ledgerboard
   v2.4's Context reader names no ``until`` gate, so its sweep never closes such an item for an ``until``.)
+- **Each Go to record is its own PR** (TD-344), on ``record/TD-n/go-<date>``: ``Go by:`` and ``Decided:`` in the
+  design's review record, nothing else. Nothing while any open PR changes that record, or when a PR on that
+  branch merged (origin not fetched yet) or was closed unmerged (someone's no: said, never reopened).
 - **This repo's own board** gets the items to file and the closes as one sweep PR on ``sweep/<UTC date>``
   (each item due today, under the session ``$SHIFTLEAD_SESSION`` else ``gate-sweep``); while an earlier
   ``sweep/…`` PR is open, nothing more is filed.
@@ -78,16 +85,18 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agent_sessions as A  # noqa: E402  # sibling SYNC script: whether an answer's day can be to a gate's (TD-338)
 import cadence_config as C  # noqa: E402  # sibling SYNC script: the settings, host-alias among them (TD-240)
 import event_checks as E  # noqa: E402  # sibling SYNC script: the event runner
 import forge as F  # noqa: E402  # sibling SYNC script: the one place a forge's CLI runs
 import ledger as L  # noqa: E402  # sibling SYNC script: the ledger's readers and the roster
 import ledgerboard as LB  # noqa: E402  # sibling SYNC file: the formats and sweep(), defined once
 import nudge_user_attention as N  # noqa: E402  # sibling SYNC script: the roster and default-branch readers
+import review_stats as RS  # noqa: E402  # sibling SYNC script: the review record's reader
 from ledgerboard import board as LBB  # noqa: E402  # the package's board writer
 
 
@@ -201,7 +210,9 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
     for k in closing:
         if k not in out["to_close"].setdefault(name, []):
             out["to_close"][name].append(k)
-    return {"repo": repo, "source": source, "boards": read_from, "unread": unread,
+    records_unread: list[str] = []
+    out["records"] = unrecorded_gos([text, arch], boards, repo, lambda path: read(io, path, top.name), records_unread)
+    return {"repo": repo, "source": source, "boards": read_from, "unread": unread, "records_unread": records_unread,
             "checks": [{k: c[k] for k in ("id", "name", "outcome", "evidence", "why")} for c in checks], **out}
 
 
@@ -258,10 +269,110 @@ def unanswered(text: str, checks: list[dict], boards: list, repo: str, today_utc
     return filing, list(dict.fromkeys(closing))
 
 
+ROUNDS_ANSWER = "one more round"   # the answer only a design's end-of-rounds item offers (cadence.md §4.8.19)
+
+
+def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
+                   unread: list[str]) -> list[dict]:
+    """Each design whose person's Go is on a board and not in its review record (TD-344): ``{id, path, person,
+    date, item}``. A Go pressed in a tool lifts the gates in a PR that may touch no other file (cadence.md
+    §4.6.2, §4.6.3), so the record is left ``pending`` and the ``reach`` row holds every far-reaching build.
+
+    Only an **end-of-rounds item** counts, known by the answer only it offers (*One more round*): a Go that let
+    the design start is not its Go. The design's latest answered one must be *Go*, by the gate's own person on
+    that board's ``People:`` and never a delegate's; the entry must carry no decision any more (a Go not yet
+    lifted, or a design held again, is still open), and the last its Log says of a decision must be that person's
+    lift with *Go* (an item can read Go while *Back to Design* lifted the gate); and no gate added and no review
+    run may be later than the answer: that is a new question. The record must be ``rounds`` with a line
+    still ``pending``; what it already says otherwise is never changed. A record that cannot be read is named in
+    ``unread``."""
+    answered: dict[int, list[dict]] = {}
+    for r in LB._read_boards(boards, repo):
+        it = r["item"]
+        if (r["ctx"] is not None and it.kind == "decide" and it.decided and not r["ctx"][2]
+                and r["ctx"][1].startswith("decision (")
+                and ROUNDS_ANSWER in (a.lower() for a in LB._labels(it.answers or []))):
+            answered.setdefault(r["ctx"][0], []).append(r)
+    bodies = {LB._num(tid): body for t in reversed(texts) if t for tid, body in LB._entry_texts(t).items()}
+    out = []
+    for num, reads in sorted(answered.items()):
+        day = max(r["item"].decided[1] for r in reads)
+        # two answers on one day: the Go is read as the later, since the others keep the gate and it is gone (below)
+        r = next((r for r in reads if r["item"].decided[1] == day and r["item"].decided[0].strip().lower() == "go"), None)
+        body = bodies.get(num)
+        if r is None or body is None or r["item"].decided_delegate:
+            continue
+        gate, by = r["ctx"][1], (r["item"].decided_by or "").lower()
+        person = next((p for p in r["people"] or [] if p.lower() == by), None)
+        if person is None or gate != LB._gate_key(f"decision ({person})"):
+            continue
+        entry = LB.entries(body)[0]
+        if re.search(r"\bdecision\s*\(", entry["blocked_raw"] or "", re.I):
+            continue
+        try:
+            path, text = next(((p, t) for p in (f"{RS.REVIEWS_DIR}/TD-{num:03d}.md", f"{RS.REVIEWS_DIR}/TD-{num}.md")
+                               if (t := read_at(p)) is not None), (None, None))
+        except Unreadable as e:
+            unread.append(str(e))   # this record alone is left for the next sweep, and said
+            continue
+        if text is None or recorded(text, person, day) is None:
+            continue
+        rec, _ = RS.parse_record(text, path, repo, num)
+        if rec is None or rec["source"] != "rounds":
+            continue
+        try:
+            # a `gate lift skipped` line, which decide_lift() writes after the lift, is about a part's gate, not this one
+            gates = [ln for ln in LB.log_lines(body) if ln["kind"] != "gate-lift-skipped"
+                     and LB._gate_key(ln.get("gate") or "").startswith("decision (")]
+            last = gates[-1] if gates else {}
+            if not (last.get("kind") == "gate-lifted" and LB._gate_key(last["gate"]) == gate and not last.get("delegate")
+                    and (last.get("by") or "").lower() == by and (last.get("label") or "").strip().lower() == "go"):
+                continue   # what ended the wait was not this Go: another answer, an override, a gate put back since
+            # an earlier round of the gate ended on the answer's day or later: the answer may be that round's, unless
+            # the last lift is the answer's own, on its day (the Log's UTC day may be the next one)
+            if (any(ln["kind"] in ("gate-lifted", "gate-reassigned") and ln["date"] >= day.isoformat() for ln in gates[:-1])
+                    and date.fromisoformat(last["date"]) > day + timedelta(days=1)):
+                continue
+            since = [*(ln["date"] for ln in gates if ln["kind"] == "gate-added"),
+                     *(v["date"] for v in rec["reviews"] if RS.DATE_RE.fullmatch(v["date"]))]
+            fresh = all(A._answers_gate_added(day, date.fromisoformat(d), []) for d in since)
+        except (LB.Refused, ValueError):
+            continue   # a Log or a date that cannot be read: not known to be this Go's
+        if fresh:
+            out.append({"id": entry["id"], "path": path, "person": person, "date": day.isoformat(), "item": r["item"].id})
+    return out
+
+
+def recorded(text: str, person: str, day: date) -> str | None:
+    """The review record ``text`` with ``Go by: <person>`` and ``Decided: <day>`` in place of ``pending``; a missing
+    ``Go by:`` goes after the header lines it follows in the form (``adr-template.md``). None when there is nothing
+    to write, or when what the record says already is another's Go or another day's."""
+    shut = [m.span() for m in LB.COMMENT_RE.finditer(text)]
+    head = {m.group(1): m for m in RS.HEADER_RE.finditer(text) if not any(a <= m.start() < b for a, b in shut)}
+    decided, go = head.get("Decided"), head.get("Go by")
+    if decided is None:
+        return None
+    d, g = LB.first_word(decided.group(2)), LB.first_word(go.group(2)) if go else ""
+    d_open, g_open = d in ("", "pending"), g in ("", "pending", "none")
+    if not (d_open or g_open) or not (d_open or d == day.isoformat()) \
+            or not (g_open or go.group(2).lower() == person.lower()):
+        return None
+    edits = [(decided.start(), decided.end(), f"**Decided:** {day.isoformat()}")] if d_open else []
+    if go and g_open:
+        edits.append((go.start(), go.end(), f"**Go by:** {person}"))
+    elif not go:
+        at = max(head[k].end() for k in ("Design", "Class", "Decided", "Source", "Reach", "Verdict") if k in head)
+        edits.append((at, at, f"\n**Go by:** {person}"))
+    for a, b, new in sorted(edits, reverse=True):
+        text = text[:a] + new + text[b:]
+    return text
+
+
 # -- --apply: the writes (TD-219 slice 3; target design §4.4's host column) ------------------------------------
 
 SWEEP_BRANCH = "sweep/"          # the board PR's branch: sweep/<UTC date>
 LIFT_BRANCH = "lift/"            # a lift PR's: lift/TD-n/<event name> | until-<date> (§4.4, TD-258)
+RECORD_BRANCH = "record/"        # a Go's PR: record/TD-n/go-<the answer's date> (TD-344)
 GIT_TIMEOUT = 60.0
 
 
@@ -422,12 +533,43 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
         return f"board {board}: not done — {e}"
 
 
+def _record_go(top: Path, x: dict, opened: list[dict], be, default: str) -> str:
+    """Write one of ``unrecorded_gos()`` into its review record by a PR of its own. One line: what was done."""
+    who = f"record {x['id']} Go by {x['person']}"
+    branch = f"{RECORD_BRANCH}{x['id']}/go-{x['date']}"
+    try:
+        busy = next((q for q in opened if q["head"] == branch or x["path"] in q["files"]), None)
+        if busy:
+            return f"{who}: PR #{busy['number']} is open and changes {x['path']} — nothing to do"
+        past = be.prs_for_branch(branch, limit=5)
+        for state, why in (("merged", f"merged and origin/{default} still lacks it — fetch, then sweep"),
+                           ("closed", "was closed unmerged — not reopened")):
+            if q := next((q for q in past if q["state"] == state), None):
+                return f"{who}: its PR #{q['number']} {why}"
+        with Scratch(top, f"origin/{default}", branch) as wt:
+            f = wt / x["path"]
+            new = recorded(f.read_text(encoding="utf-8"), x["person"], date.fromisoformat(x["date"]))
+            if new is None:
+                raise RuntimeError(f"{x['path']} has no pending line to write")
+            f.write_text(new, encoding="utf-8")
+            # no TD-n in the subject, as the sweep PR's (TD-276): this PR touches no ledger file
+            url = _ship(top, wt, be, branch, default,
+                        f"review record: {x['person']}'s Go of {x['date']}, as the board holds it (gate sweep)",
+                        f"{x['person']} answered Go on {x['id']}'s design on {x['date']} (board item {x['item']}), and "
+                        f"`{x['path']}` still said `pending`. This writes `Go by:` and `Decided:` there and nothing "
+                        "else (TD-344), so the `reach` row of the cadence check reads the Go; a build's open PR "
+                        "needs a rebase onto it.\n\nA reviewer checks both lines against the board item.")
+        return f"{who}: opened {url}"
+    except (RuntimeError, F.ForgeUnreadable, OSError, ValueError, subprocess.SubprocessError) as e:
+        return f"{who}: not done — {e}"
+
+
 def apply(top: Path, p: dict, be, *, today_local: date, today_utc: date, by: str) -> list[str]:
-    """Make the plan's writes on this repo's forge (§4.4): each lift as its own tool PR, and the items and
+    """Make the plan's writes on this repo's forge (§4.4): each lift and each recorded Go as its own tool PR, and the items and
     closes on this repo's own board as one sweep PR. What was done or skipped, one line each; RuntimeError /
     ForgeUnreadable stop only the PR they hit."""
     said: list[str] = []
-    if not (p["lifts"] or any(p["to_file"].values()) or any(p["to_close"].values())):
+    if not (p["lifts"] or p["records"] or any(p["to_file"].values()) or any(p["to_close"].values())):
         return said
     default = N.default_branch(top)
     base = f"origin/{default}"
@@ -496,6 +638,8 @@ def apply(top: Path, p: dict, be, *, today_local: date, today_utc: date, by: str
             said.append(f"lift {tid} {gate}: opened {url}")
         except (RuntimeError, F.ForgeUnreadable, OSError, subprocess.SubprocessError) as e:
             said.append(f"lift {tid} {gate}: not done — {e}")
+
+    said += [_record_go(top, x, opened, be, default) for x in p["records"]]
 
     roots: dict[str, str] = {}   # each board's clone: the first on the roster of its origin with a board, as plan()
     for root in N.read_registry() or []:
@@ -586,6 +730,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  board {b['board']} ({b['source']})")
     for u in p["unread"]:
         print(f"  ⚠ board not read: {u} — an item there is not seen, so the plan may file it again")
+    for u in p["records_unread"]:
+        print(f"  ⚠ review record not read: {u} — a Go it lacks waits for the next sweep")
     for c in p["checks"]:
         print(f"  check {c['id']} event ({c['name']}): {c['outcome'] or 'no outcome'} — {c['evidence'] or c['why']}")
     for board, items in p["to_file"].items():
@@ -596,8 +742,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  close on {board}: {k}")
     for x in p["lifts"]:
         print(f"  lift {x['id']} {x['gate']} — {x['evidence']}")
-    if not (p["to_file"] or p["to_close"] or p["lifts"]):
-        print("  nothing to file, close or lift")
+    for x in p["records"]:
+        print(f"  record {x['id']} Go by {x['person']}, {x['date']} — in {x['path']}, from board item {x['item']}")
+    if not (p["to_file"] or p["to_close"] or p["lifts"] or p["records"]):
+        print("  nothing to file, close, lift or record")
     for d in done or []:
         print(f"  → {d}")
     return 1 if done and any(": not done — " in d for d in done) else 0
