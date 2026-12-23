@@ -1666,13 +1666,9 @@ def origin_slug(root: "Path | str") -> str:
 SQUASH_HELP = """Compose PR N's squash message (cadence.md §4.2) into OUT/subject, OUT/body and OUT/sha. Merges nothing.
 
 The subject is `<title> (#<n>)` (GitLab `(!<n>)`). The body is the PR's commits, then one trailer paragraph,
-last. One commit gives its body; several give each as `* <subject>` and its body, oldest first. The trailers:
-  Co-Authored-By   every one the commits carry, once per email with case ignored, then each commit author not listed
-  Agent-Model      every distinct model the commits name, first seen first
-  Review, Precheck the gate file's, attested and not verified
-  Merge-override   with --unverified on a gate that did not pass: its exit code, the failing rows, the why
-  Merged-by        AGENT_NAME and its model, else git's user.name
-A commit's own Review, Precheck, Merge-override or Merged-by trailer is dropped."""
+last. One commit gives its body; several give each as `* <subject>` and its body, oldest first. The
+trailers are the ones cadence.md §4.2 lists, in its order: Co-Authored-By once per email with case ignored, the
+commits' own before the authors not among them; Agent-Model every distinct model the commits name, first seen first."""
 
 
 class SquashRefused(Exception):

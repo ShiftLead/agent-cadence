@@ -18,15 +18,12 @@
     review_stats.py --tally TD-n [--write] [--repo PATH]
                     one record's counts per round, from its tables; --write puts them in the record (TD-247)
 
-THE VERDICT (--verdict, cadence.md §4.8.12)
+HOW --verdict COUNTS (cadence.md §4.8.12, which lists the four verdicts in order)
 N is the repo's design-hold-rounds (cadence.md §9.18, default 3). A Hold counts only the rounds since the last
-Hold (the record's Holds: line), and only what design reviews raised, never a fact-check. An unread finding is
-any review's, a fact-check's included, that no design review or closing read has run after (cadence.md §4.8.11).
-The first that holds is the verdict:
-  Hold: split or narrow  N or more reopen rounds, or the last N rounds not falling
-  One more round         a closing read has run since the last design review, and a build-changing finding is unread
-  Closing read           a build-changing finding is unread, and no closing read has run since the last design review
-  Go                     none is unread
+Hold (the record's Holds: line), and only what design reviews raised, never a fact-check; a round is one holding
+a design review, and a role is read by its first word (fact-check, closing-read, judge, else a design review).
+An unread finding is any review's, a fact-check's included, that no design review or closing read has run
+after in the Reviews table's order (cadence.md §4.8.11); a `person` finding never is.
 A reopen round is one in which a design review raised a build-changing finding whose status holds
 `reopens F<n>` anywhere in its text. All of them since the last Hold count, not the last N rounds' alone, and
 one that reopens a finding from before the Hold counts too. The last N rounds are not falling when each one's
@@ -75,15 +72,9 @@ A review "raises" a build-changing finding by its labelled rows; a review with `
 (a backfill record's counted-only findings, or a malformed row in a rounds record) and none
 labelled build-changing reads by the trial's total-findings proxy instead.
 
-THE VERDICT (TD-281, ADR 2026-11-17-design-round-endings rules 1, 2 and 9)
---verdict reads one record (the repo --repo names, else the current one) and the design's entry, and
-counts over the rounds since the last Hold (`Holds:`): a round is one holding a design review; a
-role is read by its first word (fact-check, closing-read, judge, else a design review); a finding
-is unread until a design review or a closing read follows it in the Reviews table's order, and a
-`person` finding never is. The first that matches: Hold (design-hold-rounds reopen rounds, or the
-last N counts not falling), One more round (a closing read since the last design review and a
-build-changing finding unread), Closing read (one unread), Go. The next step then follows rule 9's
-order — decided, a standing Hold (revise), a bought round not yet run (round) or run (item), the
+THE NEXT STEP (TD-281, ADR 2026-11-17-design-round-endings rules 1, 2 and 9)
+--verdict reads one record (the repo --repo names, else the current one) and the design's entry. The
+next step follows rule 9's order — decided, a standing Hold (revise), a bought round not yet run (round) or run (item), the
 verdict, the cap ending, two judge rows, the judge's line in `Verdict:` read by rule 6's table. A
 header line a record lacks reads as none, no judge's line, pending, and far-reaching with a warning.
 The fixtures in tests/test_review_verdict.sh are the spec for its edges.
