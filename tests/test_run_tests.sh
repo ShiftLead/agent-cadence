@@ -102,29 +102,40 @@ gone=""; for s in $LONG; do [ -f "$DC/tests/$s" ] || gone="$gone $s"; done
 [ -z "$gone" ] && ok "every suite the longest-first list names exists" || bad "LONGEST names no such suite:$gone"
 
 # a worker ended from outside: its suite is a failure, not a gap
-D="$TMP/dead"; mk "$D" a.sh 'echo "1 passed, 0 failed"'; mk "$D" k.sh 'kill -9 $(ps -o ppid= -p $PPID); echo "1 passed, 0 failed"'
+D="$TMP/dead"; mk "$D" a.sh 'echo "1 passed, 0 failed"'; mk "$D" k.sh 'kill -9 $PPID; echo "1 passed, 0 failed"'
 run -j 2 "$D"
 [ $rc -eq 1 ] && grep -q "k.sh .*FAIL (did not finish)" <<< "$out" && ok "a suite whose worker was killed fails the run" || bad "dead worker rc=$rc: $out"
 
 # stopped by a signal: its exit code, no process left, the suites' own cleanup run, nothing new started
 Q="$TMP/stop"
 mk "$Q" a.sh 'trap "touch \"\$M/cleaned\"" EXIT; sleep 300 & echo $! > "$M/a.bg"; echo $$ > "$M/a.pid"; touch "$M/a"; wait'
-mk "$Q" b.sh 'trap "" TERM; echo $$ > "$M/b.pid"; touch "$M/b"; while :; do sleep 0.2; done'
+mk "$Q" b.sh 'trap "" TERM HUP INT; echo $$ > "$M/b.pid"; touch "$M/b"; while :; do sleep 0.2; done'
 mk "$Q" c.sh 'touch "$M/c"; echo "1 passed, 0 failed"'
 eval "$WAIT"
-for sig in TERM HUP INT; do
+for how in TERM HUP INT 'TERM group' 'HUP group' 'INT group'; do   # group: as a closed terminal or `timeout` sends it
+    read -r sig group <<< "$how"
     rm -rf "$M"; mkdir -p "$M" "$TMP/runtmp"
     # python starts it with the signals at their defaults: bash would start a background job with INT ignored
     TMPDIR="$TMP/runtmp" python3 -c 'import os, signal, sys
+os.setpgid(0, 0)
 for s in ("INT", "TERM", "HUP"): signal.signal(getattr(signal, "SIG" + s), signal.SIG_DFL)
 os.execvp("bash", ["bash"] + sys.argv[1:])' "$W" -j 2 "$Q" > "$M/out" 2>&1 & p=$!
     wait_for a; wait_for b
-    kill -"$sig" $p; wait $p; rc=$?
+    if [ -n "$group" ]; then kill -"$sig" -- -$p; else kill -"$sig" $p; fi
+    wait $p; rc=$?
     left=""; for f in a.pid a.bg b.pid; do q=$(cat "$M/$f"); kill -0 "$q" 2>/dev/null && left="$left $f"; done
     [ $rc -eq $((128 + $(kill -l $sig))) ] && [ -z "$left" ] && [ -e "$M/cleaned" ] && [ ! -e "$M/c" ] && [ -z "$(ls -A "$TMP/runtmp")" ] \
-        && ok "stopped by $sig: exit $rc, no suite or child of one left, no new suite, its temp directory gone" \
-        || bad "stop $sig rc=$rc left=$left tmp=$(ls -A "$TMP/runtmp"): $(cat "$M/out")"
+        && ok "stopped by $how: exit $rc, no suite or child of one left, no new suite, its temp directory gone" \
+        || bad "stop $how rc=$rc left=$left tmp=$(ls -A "$TMP/runtmp"): $(cat "$M/out")"
 done
+
+# stopped while it starts, at any moment: it ends, and so does everything that holds its output
+odd=""; mk "$TMP/early" a.sh 'sleep 60'; cp "$TMP/early/a.sh" "$TMP/early/b.sh"
+for d in 0 .002 .004 .006 .008 .01 .015 .02 .03 .05 .08; do
+    out=$(timeout 30 bash -c 'bash "$1" "$2" 2>&1 & p=$!; sleep "$3"; kill -TERM $p; wait $p; echo "rc $?"' _ "$W" "$TMP/early" "$d")
+    grep -qx "rc 143" <<< "$out" || odd="$odd [$d: $out]"
+done
+[ -z "$odd" ] && ok "stopped while it starts: exit 143, nothing left holding its output" || bad "early stop:$odd"
 
 for a in "-j" "-j 0" "-j x" "-x"; do run $a "$G"; [ $rc -eq 2 ] || { bad "usage '$a' rc=$rc: $out"; a=""; break; }; done
 [ -n "$a" ] && ok "a bad worker count or option: exit 2"

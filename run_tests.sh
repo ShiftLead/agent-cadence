@@ -61,14 +61,19 @@ for d in "$DIR/../files/scripts" "$DIR/../launcher"; do
     [ -d "$d" ] && python3 -m compileall -q "$d" >/dev/null 2>&1
 done
 
+# until every worker is started and recorded, a signal is only noted: stop() could miss one
+W=""; workers=(); sig=0
+trap '[ -z "$W" ] || rm -rf "$W"' EXIT
+trap 'sig=1' HUP; trap 'sig=2' INT; trap 'sig=15' TERM
 W=$(mktemp -d) || exit 2
-workers=()
-trap 'rm -rf "$W"' EXIT
 
-# Every process below the workers, theirs included: one "pid" a line. They share this run's process
+# Every process below the workers, theirs included: one pid a line. They share this run's process
 # group (precheck.py ends that whole group), and the group may hold our caller, so it is never signalled.
+# A child whose suite ended before it hangs below nobody: it is known by the run's mark in its environment.
 tree() {
-    ps -A -o pid= -o ppid= | awk -v roots="${workers[*]}" '
+    local marked
+    marked=$(grep -lsF "RUN_TESTS_RUN=$W" /proc/[0-9]*/environ | cut -d/ -f3 | tr '\n' ' ')
+    ps -A -o pid= -o ppid= | awk -v roots="${workers[*]} $marked" '
         { kids[$2] = kids[$2] " " $1; alive[$1] = 1 }
         END { m = split(roots, q, " ")
               for (i = 1; i <= m; i++) { if (!(q[i] in alive)) continue
@@ -85,24 +90,29 @@ stop() {   # $1 = the signal's number
         [ -z "$pids" ] || kill -STOP $pids 2>/dev/null
     done
     if [ -n "$pids" ]; then
+        kill -KILL "${workers[@]}" 2>/dev/null   # first, so that none starts another suite
         kill -TERM $pids 2>/dev/null; kill -CONT $pids 2>/dev/null
         for _ in {1..20}; do kill -0 $pids 2>/dev/null || break; sleep 0.1; done
         kill -KILL $pids 2>/dev/null
     fi
     exit $((128 + $1))
 }
-trap 'stop 1' HUP; trap 'stop 2' INT; trap 'stop 15' TERM
 
 # Each worker takes the next suite nobody has taken (mkdir is the claim), leaves its output, exit
 # code and seconds in $W, and sends its index down the pipe; the pipe closes when the last one ends.
-# A suite gets neither end of it, so that nothing a suite leaves behind can hold it open.
+# A suite gets neither end of it, so that nothing a suite leaves behind can hold it open. A signal
+# sent to the whole group (a closed terminal, `timeout`) must not end a worker before its suite, which
+# stop() finds through it: the worker only takes no more suites.
 mkfifo "$W/done" || exit 2
+exec 5<> "$W/done" 4< "$W/done" 3> "$W/done" 5>&-   # 5 only keeps the other two from waiting for each other
 worker() {
-    local i t0 out rc
+    local i t0 out rc over=""
+    trap - EXIT; trap 'over=1' HUP INT TERM
     for i in "${order[@]}"; do
+        [ -z "$over" ] || exit 1
         mkdir "$W/$i" 2>/dev/null || continue
         t0=$SECONDS
-        out=$(bash "${suites[i]}" < /dev/null 2>&1 3>&-); rc=$?   # no input, as under precheck.py
+        out=$(RUN_TESTS_RUN="$W" exec bash "${suites[i]}" < /dev/null 2>&1 3>&-); rc=$?   # no input, as under precheck.py
         printf '%s\n' "$out" > "$W/$i/out"
         echo "$rc $((SECONDS - t0))" > "$W/$i/end"
         echo "$i" >&3 || exit 1
@@ -110,10 +120,12 @@ worker() {
 }
 start=$SECONDS
 for ((k = 0; k < jobs; k++)); do
-    ( trap - EXIT INT TERM HUP; exec 3> "$W/done"; worker ) &
+    ( exec 4<&-; worker ) &
     workers+=($!)
 done
-exec 4< "$W/done"
+exec 3>&-
+trap 'stop 1' HUP; trap 'stop 2' INT; trap 'stop 15' TERM
+[ "$sig" = 0 ] || stop "$sig"
 
 TALLY_RE='([0-9]+) passed, ([0-9]+) failed'
 total_pass=0; total_fail=0
