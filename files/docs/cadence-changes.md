@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-22 — Hold an entry with a gate of its own, never by leaving a finished one open; check a file overlap before you block on it
-Do: archive a finished entry, first giving each entry it blocks that must still wait its own gate (`decision (<person>)` with its Ask, `until YYYY-MM-DD` or `event (<name>)`). Block an entry by another over a shared file only where each one's Location or Fix names the path, and quote it from both in a `ledger.py note` on the held entry.
+Do: to hold an entry for any reason but work that must land first, gate that entry itself. Archive a finished entry, first giving each entry it blocks that must still wait its own gate (`decision (<person>)` with its Ask, `until YYYY-MM-DD` or `event (<name>)`). Block an entry by another over a shared file only where each one's Location or Fix names the path, and quote it from both in a `ledger.py note` on the held entry.
 See: cadence.md §2.14.7, §2.14.8; TD-347.
 
 ## 2026-12-22 — Every role has a one-page guide: designers, auditors and your own session too
