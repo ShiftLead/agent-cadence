@@ -100,6 +100,19 @@ fixture; rs --tally TD-1 >"$TMP/plain"; sed -i 's/^\(| F2 .*| \)x |/\1`a \\| b` 
 grep -qF '`a \| b` or \| |' "$REC" && rs --tally TD-1 >"$TMP/out" 2>"$TMP/err" && cmp -s "$TMP/out" "$TMP/plain" && [ ! -s "$TMP/err" ] && ok "4k a finding with escaped pipes tallies the same" || bad "4k $(cat "$TMP/out" "$TMP/err")"
 fixture; sed -i 's/^| F2 | 1 | R2 | t |/| F2 | 1 | R2 | t | a mechanism |/' "$REC"; refuse "4l a findings row with an extra cell" "F2.*8 cells where its header has 7"
 fixture; sed -i 's/^| R3 | 2 | design |/| R3 | 2 | design | extra |/' "$REC"; refuse "4m a Reviews row with an extra cell" "R3.*7 cells where its header has 6"
+# TD-364: a row with no opening or closing pipe, of either table
+fixture; sed -i '/^| F2 /s/ |$//' "$REC"; refuse "4o a findings row with no closing pipe" "findings row '| F2 .*it has no closing |"
+fixture; sed -i '/^| F2 /s/^| //' "$REC"; refuse "4p a findings row with no opening pipe" "findings row 'F2 .*it has no opening |"
+fixture; sed -i '/^| R3 /s/ |$//' "$REC"; refuse "4q a Reviews row with no closing pipe" "Reviews row '| R3 .*it has no closing |"
+fixture; sed -i '/^| R3 /s/^| //' "$REC"; refuse "4r a Reviews row with no opening pipe" "Reviews row 'R3 .*it has no opening |"
+# TD-371: a header with no opening or closing pipe, of either table; no findings table at all is still clean
+for t in "id findings" "review Reviews"; do
+  read -r first name <<< "$t"
+  fixture; sed -i "/^| $first /s/ |\$//" "$REC"; refuse "4s the $name header with no closing pipe" "the $name table's header '| $first .*has no closing |"
+  fixture; sed -i "/^| $first /s/^| //" "$REC"; refuse "4t the $name header with no opening pipe" "the $name table's header '$first .*has no opening |"
+done
+fixture; sed -i '/^| id /,$d' "$REC"; rs --tally TD-1 >"$TMP/out" 2>"$TMP/err"; rc=$?
+[ $rc = 0 ] && grep -q '^| all | 2: 0 build-changing, 0 minor |' "$TMP/out" && [ ! -s "$TMP/err" ] && ok "4u no findings table at all: clean" || bad "4u rc=$rc $(cat "$TMP/out" "$TMP/err")"
 # TD-354: findings that quote a comment's marks, in two rows, or the opening one alone over a tallies block
 for close in '^| F4 ' '^$'; do
   fixture; rs --tally TD-1 --write >/dev/null; rs --tally TD-1 >"$TMP/plain"

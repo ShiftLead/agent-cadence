@@ -24,19 +24,25 @@ REAP="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/reap_worktrees.sh"
 [[ -x "$REAP" ]] || REAP="$ROOT/scripts/reap_worktrees.sh"
 [[ -x "$REAP" ]] || exit 0
 
-# Bounded where coreutils `timeout` exists; without it, unbounded rather than silently
-# never run (it once did nothing on every pull there). A stop at the bound says so: a
-# reaper killed mid-run is not a clean report. NOTE: git fires post-merge on merge
+# Killed at the bound where coreutils `timeout` exists; without it, run all the same (it once
+# did nothing on every pull there). The reaper is given the same bound
+# (--limit, TD-362): it stops itself a few seconds earlier and prints what it found and how much
+# it did not look at. `timeout` is the backstop, and a stop there says so: a reaper killed
+# mid-run is not a clean report. NOTE: git fires post-merge on merge
 # pulls only — with pull.rebase=true it never fires; run the reaper by hand (cadence §1).
 # CADENCE_POST_MERGE_TIMEOUT (whole seconds, 1 or more) is another bound for one run — a test's on
 # a busy machine (TD-304); anything else, 0 (timeout's "no bound") included, is the default.
 BOUND="${CADENCE_POST_MERGE_TIMEOUT:-}"
 [[ "$BOUND" =~ ^[1-9][0-9]*$ ]] || BOUND=20
 if command -v timeout >/dev/null 2>&1; then
-    timeout "$BOUND" "$REAP" --quiet 2>/dev/null
-    [ $? -eq 124 ] && echo "post-merge: the worktree reaper was stopped after $BOUND s — run $REAP by hand" >&2
+    timeout "$BOUND" "$REAP" --quiet --limit "$BOUND" 2>/dev/null
+    if [ $? -eq 124 ]; then
+        # the command as the report names it, never $REAP: in a pinned repo that is a cache path
+        if [[ -n "${CADENCE_REPO_ROOT:-}" ]]; then self="agent-cadence run reap_worktrees.sh"; else self="scripts/reap_worktrees.sh"; fi
+        echo "post-merge: the report of worktrees and branches that can be removed was stopped after $BOUND s. It is a report, and nothing was removed. For the whole of it, run: $self" >&2
+    fi
 else
-    "$REAP" --quiet 2>/dev/null
+    "$REAP" --quiet --limit "$BOUND" 2>/dev/null
 fi
 
 exit 0
