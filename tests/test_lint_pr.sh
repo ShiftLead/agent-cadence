@@ -25,6 +25,10 @@ cleaned() { run --fix-stale; swap src/a.py 'except Exception:  # noqa: BLE001  [
 main_moves cleaned; put src/c.py <<< 'X = 1'; save c
 passes "2e a branch behind its base is held to the merge-base, not to the base's tip"
 g merge -q --no-edit origin/main; passes "2f and one that merged its base in sees only its own changes"
+recorded; ln -s a.py "$R/src/link.py"; echo 'line-length = 90' | put conf/r.cfg; ln -s conf/r.cfg "$R/ruff.toml"; save x; g update-ref refs/remotes/origin/main HEAD
+put src/b.py <<< 'X = 1'; passes "2g links to a recorded file and to a config are read alike on both sides"
+recorded; echo 'import os' >> "$R/src/a.py"
+for f in .gitignore src/.ignore; do put $f <<< 'a.py'; fails "2h a tracked file hidden by $f fails" "src/a.py: git tracks it, and an ignore file hides it"; rm "$R/$f"; done
 
 # 3. a changed function gives its hints
 recorded

@@ -28,6 +28,14 @@ conf; passes "4c nor does a drop taken away"; back
 printf 'nonsense' | put docs/cadence.toml; save x; g update-ref refs/remotes/origin/main HEAD; conf "$D" "$B"; g rm -q --cached src/a.py; mv "$R/src/a.py" "$TMP/"; put src/z.py <<< 'X = 1'
 fails "4d a merge-base whose settings cannot be read is not taken for one with none" "the merge-base's [lint] cannot be read"
 
+recorded; conf '[lint.drop]' '"BLE001" = "a test"'; save x -m "Lint-change: a test"; run; says "lint-change +0 -1 fn 0" && ok "4e a marker no longer in force is not counted" || bad "4e"
+recorded; put ruff.toml <<< 'line-length = '; save x; g update-ref refs/remotes/origin/main HEAD; g rm -q -f ruff.toml
+fails "4f a merge-base whose ruff config is broken counts as empty" "the merge-base cannot be read as this set reads it" "BLE001: 1 recorded here, and 0"
+save x -m "Lint-change: a config that could not be read"; passes "4g and its cure passes with the trailer"
+recorded; printf '[project]\nname = "x"\nversion = "1"\nrequires-python = ">=3.12"\n' | put pyproject.toml; save x; g update-ref refs/remotes/origin/main HEAD
+swap pyproject.toml '3.12' '3.8'; weaker "an older requires-python" "goes back from py312 to py38"
+swap pyproject.toml '3.12' '3.13'; passes "4h a newer one needs no trailer"
+
 # 5. a comment that excuses more than its line
 recorded; for c in '# ruff: noqa' '# flake8: noqa' '# ruff: noqa: F401' '# ruff: file-ignore[F401]' '# ruff: disable[F401]' '# ruff: ignore[F401]'; do
   printf '%s\nimport os\n' "$c" | put src/b.py; [ "$c" = '# ruff: disable[F401]' ] && echo '# ruff: enable[F401]' >> "$R/src/b.py"

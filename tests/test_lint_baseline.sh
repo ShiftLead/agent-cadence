@@ -111,6 +111,12 @@ done
 rm "$R/src/a.py"; fake 'case "$*" in "format --no-cache"*) for f in "$@"; do :; done; echo "import os" > "$f"; exit 0;; esac'   # a formatter that undoes each excuse
 out=$(PATH="$TMP/bin:$PATH" python3 "$LINT" --repo "$R" --baseline 2>&1); rc=$?
 [ "$rc" = 2 ] && says "did not settle after 5 passes" && says "src/b.py" && [ "$(cat "$R/src/b.py")" = 'import os' ] && ok "5b what does not settle is put back, and named" || bad "5b"
+fake 'case "$*" in "format --no-cache"*) for f in "$@"; do :; done; echo junk >> "$f"; echo boom >&2; exit 3;; esac'
+out=$(PATH="$TMP/bin:$PATH" python3 "$LINT" --repo "$R" --baseline 2>&1); rc=$?
+[ "$rc" = 2 ] && says "ruff format failed (exit 3): boom" && [ "$(cat "$R/src/b.py")" = 'import os' ] && ok "5c nor does a failure half-way leave anything written" || { out="$out$(cat "$R/src/b.py")"; bad "5c"; }
+printf 'import os  # noqa: F401:why\nimport re  # noqa: F401.\n' | put src/b.py; run --baseline
+grep -qx 'import os  # noqa: F401 why \[cadence-baseline: F401\]' "$R/src/b.py" && passes "5d an excuse ruff cannot read is written as it can" || { out="$out$(cat "$R/src/b.py")"; bad "5d"; }
+ln -s b.py "$R/src/link.py"; echo 'import json' >> "$R/src/b.py"; run --baseline; [ "$rc" = 0 ] && [ "$(grep -c 'json.*cadence' "$R/src/b.py")" = 1 ] && [ -L "$R/src/link.py" ] && ok "5e a file and a link to it are written once" || bad "5e"
 
 # 6. bytes: line ends, a byte order mark and a continued line
 repo 'tiers = "bug, dead"'; printf '\xef\xbb\xbfimport os\r\nX = "\xc3\xa9"\r\n' | put src/a.py; run --baseline

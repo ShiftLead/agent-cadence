@@ -52,9 +52,11 @@ What a pull request may not do, against the merge-base of its base branch and it
     - change a function and leave a missing hint recorded on its signature. A move within its file, a comment and
       layout are no change;
     - let more pass: a longer `skip` or `exempt`, a new drop, a tier off, another set, another version of ruff, another
-      root ruff config (but its `select`, its `ignore`, and a code added to `extend-select`), or one more
+      root ruff config (but its `select`, its `ignore`, and a code added to `extend-select`), an older `requires-python`, or one more
       `# ruff: noqa`, `# flake8: noqa`, `# ruff: file-ignore[…]`, `disable[…]` or `ignore[…]` of a rule that is on;
     - add an excuse with no reason after its codes, or change the line of one.
+`# isort: skip_file`, `# isort: off` and `# fmt: off` are not looked for: they are the review's to read.
+A file git tracks and an ignore file hides from ruff fails, whatever the pull request.
 A commit of the pull request with the trailer `Lint-change: <why>` lets the first three through, for the review to
 judge. The run then prints `lint-change +<a> -<r> fn <m>` (codes the record gained and lost, changed functions with a
 recorded hint) and writes it to the file CADENCE_PRECHECK_NOTE names, which precheck.py puts in its status.
@@ -120,6 +122,10 @@ OWN = {
         "why": "a per-file ignore gives no reason, and nobody sees that the rule is off there.",
         "cure": "take the code out of the config and write the drop: in `[lint.drop]`, `\"<code> @ <glob>\" = \"<why>\"`; "
                 "or name the files in `[lint] exempt` or `skip`."},
+    "ignored": {
+        "lead": "Let the linter read every file git tracks, or name it in `[lint] skip`.",
+        "why": "ruff leaves out what a `.gitignore` or `.ignore` names, tracked or not, so its faults pass with nobody seeing it.",
+        "cure": "take the file out of the ignore file, or stop tracking it; or skip it, where it is vendored."},
     "invalid-syntax": {
         "lead": "Make the file one that Python can parse.",
         "why": "no rule can read it, so nothing else in it was checked, and no excuse can cover this."},
@@ -209,7 +215,7 @@ class Base:
 
     def export(self, dest: str, pattern: str) -> None:
         """Write to `dest` the files whose text matches this extended regex, and those that say what a linter reads
-        (every TOML file and .gitignore), so that it can be run on them as they were."""
+        (every TOML file and the ignore files), so that it can be run on them as they were."""
         listed = git(self.root, "ls-tree", "-r", "-z", self.commit)
         if listed is None:
             raise CannotRun("", f"git cannot list the merge-base {self.commit[:12]}")
@@ -220,13 +226,30 @@ class Base:
         held = {f.partition(":")[2] for f in p.stdout.split("\0") if f}
         if git(dest, "init", "-q") is None:   # ruff reads a .gitignore only inside a repository
             raise CannotRun("", f"git cannot make a repository in {dest}")
+        links = []
         for entry in filter(None, listed.split("\0")):
             mode, path = entry.split(" ", 1)[0], entry.split("\t", 1)[1]
-            if mode.startswith("100") and (path in held or path.endswith(".toml") or os.path.basename(path) == ".gitignore"):
+            if mode == "120000":
+                links.append(path)
+            elif mode.startswith("100") and (path in held or path.endswith(".toml") or os.path.basename(path) in (".gitignore", ".ignore")):
+                self.write(dest, path, self.read(path) or b"")
+        for path in links:
+            target = os.path.normpath(os.path.join(os.path.dirname(path), (self.read(path) or b"").decode(errors="surrogateescape")))
+            if path.endswith(".toml"):   # a config: what it says, whatever its target is called
+                text = self.read(target)
+                if text is not None:
+                    self.write(dest, path, text)
+            elif not target.startswith(("..", "/")) and os.path.isfile(os.path.join(dest, target)):
                 to = os.path.join(dest, path)
                 os.makedirs(os.path.dirname(to), exist_ok=True)
-                with open(to, "wb") as f:
-                    f.write(self.read(path) or b"")
+                os.symlink(os.path.join(dest, target), to)
+
+    @staticmethod
+    def write(dest: str, path: str, data: bytes) -> None:
+        to = os.path.join(dest, path)
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        with open(to, "wb") as f:
+            f.write(data)
 
 
 def find_base(root: str, named: str | None) -> tuple[Base | None, str]:
@@ -317,7 +340,7 @@ class Excuse:
         codes, marked = list(dict.fromkeys(codes)), list(dict.fromkeys(marked))
         ahead, tail = self.parts()
         if codes:
-            tail = re.sub(r"^(?:[A-Z]+[0-9]+(?:[\s,]+|$))+", "", tail)   # `# noqa F401`: ruff would read them as codes
+            tail = re.sub(r"^(?:[A-Z]+[0-9]+[\s,:;.]*)+", "", tail)   # `# noqa F401`, `# noqa: F401:why`: ruff would read them as codes
             excuse = f"# noqa: {', '.join(codes)}" + (f" {tail}" if tail else "")
             if marked:
                 excuse += f"{' ' if tail else '  '}[cadence-baseline: {', '.join(marked)}]"
@@ -398,6 +421,7 @@ class Ruff:
         self.asked = {c for c, t in self.rules.items() if t in lint["tiers"]} - self.dropped | {cadence_config.LINT_ALWAYS}
 
         self.version = ""
+        self.twins: set[str] = set()                          # links to a file ruff reads under its own name too
         self.record: Counter[str] = Counter()                 # the faults on record, by code
         self.excuses: dict[tuple[str, int], Excuse] = {}      # (path, row): each excuse in the files ruff reads
         self.wide: Counter[tuple[str, str]] = Counter()       # (form, code): each comment that excuses more than a line
@@ -421,6 +445,7 @@ class Ruff:
         if books:
             report.notes.append(f"{len(books)} notebook(s) not read ({books[0]}…): an excuse cannot be written into one")
         files = self.files_read(config)
+        self.check_ignored(files, config, report)
         if not files:
             report.notes.append("warning: ruff found no file to read: if there is code here, `[lint] skip` or the ruff config leaves it out")
         found = self.check(config)
@@ -510,7 +535,7 @@ class Ruff:
         faults = [Fault(os.path.relpath(d["filename"], self.root), (d["location"] or {}).get("row", 1),
                         (d["location"] or {}).get("column", 1), d["code"] or "invalid-syntax", d["message"]) for d in found]
         self.excuse_row: dict[Fault, int | None] = {f: d.get("noqa_row") for f, d in zip(faults, found, strict=True)}
-        return faults
+        return [f for f in faults if f.path not in self.twins]
 
     def check_version(self) -> str:
         p = self.call("--version")
@@ -559,11 +584,27 @@ class Ruff:
         return (self.asked | extended) - self.dropped, extended
 
     def files_read(self, config: RuffConfig) -> list[str]:
-        """The files of code ruff reads here; it lists the TOML files it reads beside them."""
+        """The files of code ruff reads here; it lists the TOML files it reads beside them. A link to one of them is
+        left out, as `self.twins`: the same line would be counted, and written, twice."""
         p = self.call("check", *self.check_args(config), "--show-files", ".")
         if p.returncode:
             raise CannotRun("", f"ruff check --show-files failed (exit {p.returncode}): {p.stderr.strip()}")
-        return sorted(os.path.relpath(line, self.root) for line in p.stdout.splitlines() if line and not line.endswith((".toml", ".md")))
+        files = {os.path.relpath(line, self.root) for line in p.stdout.splitlines() if line and not line.endswith((".toml", ".md"))}
+        top = os.path.realpath(self.root)
+        self.twins = {f for f in files if os.path.islink(os.path.join(self.root, f))
+                      and os.path.relpath(os.path.realpath(os.path.join(self.root, f)), top) in files}
+        return sorted(files - self.twins)
+
+    def check_ignored(self, files: list[str], config: RuffConfig, report: Report) -> None:
+        """Refuse a tracked file only an ignore file keeps from ruff: named to it, ruff reads it."""
+        tracked = git_files(self.root, "--", "*.py", "*.pyi")
+        unread = [f for f in tracked if f not in {*files, *self.twins} and os.path.isfile(os.path.join(self.root, f))]
+        if unread:
+            p = self.call("check", *self.check_args(config), "--show-files", "--", *unread)
+            if p.returncode:
+                raise CannotRun("", f"ruff check --show-files failed (exit {p.returncode}): {p.stderr.strip()}")
+            report.refused += [("ignored", f"{os.path.relpath(line, self.root)}: git tracks it, and an ignore file hides it from ruff")
+                               for line in p.stdout.splitlines() if line.endswith((".py", ".pyi"))]
 
     def has_code(self) -> bool:
         """Whether there is anything to run ruff for: a Python file, or a config, which can name files of other names."""
@@ -650,6 +691,9 @@ class Ruff:
         if report.refused:
             raise CannotRun(*report.refused[0])
         files = self.files_read(config)
+        self.check_ignored(files, config, report)
+        if report.refused:
+            raise CannotRun(*report.refused[0])
         if record:
             self.refuse_unrecordable(files, config)
         loose = {f.path for f in self.unformatted(config)}
@@ -1084,6 +1128,9 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, report: Report
                 before = was.recorded()
                 if tool:
                     then, now = was.read_config(), tool.read_config()
+                    older = [was.requires_python(), tool.requires_python()]
+                    if None not in older and int(older[1][3:]) < int(older[0][3:]):
+                        weaker.append(f"pyproject.toml: `requires-python` goes back from {older[0]} to {older[1]}, which some rules do not ask of")
                     lost = [c for c in then.extend_select if c not in now.extend_select]
                     if then.rest != now.rest or lost:
                         weaker.append(f"{now.name or then.name}: the root ruff config is not the merge-base's"
@@ -1092,7 +1139,13 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, report: Report
                 weaker.append(f"the merge-base cannot be read as this set reads it, so its record counts as empty: {e.line}")
         if tool:
             on, _ = tool.codes_on(tool.read_config())
-            more = tool.wide - Ruff(tree, tool.spec, lint).wide_excuses()
+            try:
+                held = Ruff(tree, tool.spec, lint).wide_excuses()
+            except CannotRun as e:   # nothing is known to have been there, so each one counts as new
+                held = Counter()
+                if not weaker:
+                    weaker.append(f"the merge-base's ruff config cannot be read: {e.line}")
+            more = tool.wide - held
             wide = [f"{some(tool.wide_at[form, code])}: `{form}` {'of ' + code if code else 'of every rule'}, one more than the merge-base has"
                     for form, code in sorted(more) if not code or code in on]
     now_held = tool.record if tool else Counter()
