@@ -867,7 +867,11 @@ for who in early late; do
     cat > "$TMP/r25g$who/scripts/hydrate_worktree.sh" <<SH
 #!/usr/bin/env bash
 if case "\$*" in $([ $who = early ] && echo '--check*bbb' || echo '--dehydrate*aaa')) true ;; *) false ;; esac; then
-    cd "$TMP/r25g$who/.claude/worktrees/bbb" && [ ! -e new.txt ] && echo new > new.txt && git add new.txt && git commit -qm "made during the run" >/dev/null
+    cd "$TMP/r25g$who/.claude/worktrees/bbb" && [ ! -e new.txt ] && echo new > new.txt || exit 0
+    # the reaper's own git status, run beside this check, may hold index.lock: try again
+    for c in "add new.txt" "commit -qm during"; do
+        for t in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do git \$c >/dev/null 2>&1 && break; sleep 0.1; done
+    done
 fi
 exit 0
 SH
