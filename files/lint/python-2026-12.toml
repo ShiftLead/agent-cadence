@@ -17,7 +17,6 @@
 
 generation = "2026-12"
 language = "python"
-tiers = ["bug", "dead", "types", "complexity", "style", "format"]   # the clean-up's order
 
 [tool.ruff]
 read-from = "0.16.3"   # the version the codes below were read from
@@ -59,7 +58,7 @@ why = "an import further down, or hidden behind another, is missed by whoever re
 cure = "move it up, one a line; `ruff rule <code>` says more."
 excuse-when = "the import must follow a line that sets up its path: `# noqa: E402 <why>`."
 [family.E7]
-lead = "Write the comparison or the name the way Python means it."
+lead = "Write the test the way Python means it."
 why = "`== None` or `not x is y` can give another answer than it seems to, and a bare `except:` also stops Ctrl-C."
 cure = "`is None`, `is not`, `not in`, `isinstance()`, a named exception; `ruff rule <code>` says which."
 [family.E9]
@@ -113,8 +112,6 @@ E713 = { tier = "bug" }  # not-in-test
 E714 = { tier = "bug" }  # not-is-test
 E721 = { tier = "bug" }  # type-comparison
 E722 = { tier = "bug" }  # bare-except
-E742 = { tier = "bug" }  # ambiguous-class-name
-E743 = { tier = "bug" }  # ambiguous-function-name
 E902 = { tier = "bug" }  # io-error
 F402 = { tier = "bug" }  # import-shadowed-by-loop-var
 F403 = { tier = "bug" }  # undefined-local-with-import-star
@@ -242,8 +239,6 @@ DTZ901 = { tier = "bug" }  # datetime-min-max
 E701 = { tier = "style" }  # multiple-statements-on-one-line-colon
 E702 = { tier = "style" }  # multiple-statements-on-one-line-semicolon
 E703 = { tier = "style" }  # useless-semicolon
-E731 = { tier = "style" }  # lambda-assignment
-E741 = { tier = "style" }  # ambiguous-variable-name
 I001 = { tier = "style" }  # unsorted-imports
 I002 = { tier = "style" }  # missing-required-import
 UP001 = { tier = "style" }  # useless-metaclass-type
@@ -342,7 +337,7 @@ tier = "bug"
 lead = "Keep a reference to every task you start."
 why = "Python may drop a task that nothing holds before it ends, and its error with it."
 cure = "hold it until it is done."
-example = "`tasks.add(t := asyncio.create_task(run())); t.add_done_callback(tasks.discard)`"
+example = "`t = asyncio.create_task(run())`, then `tasks.add(t)` and `t.add_done_callback(tasks.discard)`"
 
 [rule.PLW1508]  # invalid-envvar-default
 tier = "bug"
@@ -402,6 +397,30 @@ tier = "bug"
 lead = "Say with `strict=` what `zip` does when the lengths differ."
 why = "without it `zip` stops at the shortest and drops the rest in silence."
 cure = "`strict=True` where they must match, `strict=False` where the rest is meant to be dropped."
+
+[rule.E731]  # lambda-assignment
+tier = "style"
+lead = "Use `def` for a function that has a name."
+why = "a lambda given a name still calls itself `<lambda>` in a traceback, and has no room for its types."
+cure = "`def double(x: int) -> int:`, with the body as its `return`."
+
+[rule.E741]  # ambiguous-variable-name
+tier = "style"
+lead = "Give a variable called `l`, `O` or `I` a longer name."
+why = "in many fonts it cannot be told from `1` or `0`."
+cure = "say what it holds: `line`, `total`."
+
+[rule.E742]  # ambiguous-class-name
+tier = "bug"
+lead = "Give a class called `l`, `O` or `I` a longer name."
+why = "in many fonts it cannot be told from `1` or `0`."
+cure = "say what it is."
+
+[rule.E743]  # ambiguous-function-name
+tier = "bug"
+lead = "Give a function called `l`, `O` or `I` a longer name."
+why = "in many fonts it cannot be told from `1` or `0`."
+cure = "say what it does."
 
 [rule.F401]  # unused-import
 tier = "dead"
@@ -481,7 +500,7 @@ cure = "`-> str`, or `-> None` where it returns nothing."
 tier = "types"
 lead = "Say what a class method returns."
 why = "most of them make the object, and the hint says which."
-cure = "`-> Self` (from `typing`) where it returns an instance, else the type."
+cure = "`-> Self` (from `typing`, or `typing_extensions` before Python 3.11) where it returns an instance, else the type."
 
 [rule.C901]  # complex-structure
 tier = "complexity"
@@ -519,7 +538,7 @@ cure = "`ruff check --select UP037 --fix <file>`"
 tier = "style"
 lead = "Use `contextlib.suppress` where an error is meant to be ignored."
 why = "it says in one line that the error is expected."
-cure = "`with contextlib.suppress(FileNotFoundError): os.remove(p)`"
+cure = "`with contextlib.suppress(FileNotFoundError):`, and the call indented under it."
 excuse-when = "the handler's comment says more than the short form can: `# noqa: SIM105 <why>`."
 
 [rule.SIM115]  # open-file-with-context-handler

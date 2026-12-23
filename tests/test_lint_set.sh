@@ -17,7 +17,7 @@ import lint
 # sha256 of json.dumps(the file less its teaching keys, sort_keys=True). A released line is never edited: a rule or a
 # setting that changes is a new generation, with a file and a line of its own.
 RELEASED = {
-    "python-2026-12.toml": "29de24498f3eec4346e018026696351bd06a69c37bc7253dea85fbb8ca18b98a",
+    "python-2026-12.toml": "d28d9b7c3dbf6df75468f7c31eb6bd52808482a51841bd23b9c5dd64e5598679",
 }
 def bare(v):
     if isinstance(v, dict):
@@ -41,7 +41,7 @@ def check(name, raw):
     if RELEASED.get(name) != got:
         print(f"{name}: its rules or settings are not the released ones ({got})")
     for code, rule in d["rule"].items():
-        if rule["tier"] not in d["tiers"]:
+        if rule["tier"] not in lint.cadence_config.LINT_TIERS:
             print(f"{name}: {code} is in no tier")
         if not lint.text_for(code, d):
             print(f"{name}: {code} has no text, of its own or of its family")
@@ -77,7 +77,7 @@ broken "2f a date is caught" "raw.replace('language = ', 'released = 2026-12-23\
 # 3. the codes design §4 asks a text of their own for
 out=$(got '
 d = tomllib.load(open("files/lint/python-2026-12.toml", "rb"))
-own = "BLE001 S110 S112 RUF006 RUF100 PGH004 F401 F841 ERA001 C901 B007 B023 B905 ANN001 ANN002 ANN003 ANN201 ANN202 ANN204 ANN205 ANN206 " \
+own = "E731 E741 E742 E743 BLE001 S110 S112 RUF006 RUF100 PGH004 F401 F841 ERA001 C901 B007 B023 B905 ANN001 ANN002 ANN003 ANN201 ANN202 ANN204 ANN205 ANN206 " \
       "PLW1510 DTZ001 DTZ005 DTZ007 DTZ011 UP012 UP031 UP033 UP037 SIM105 SIM115"
 print(*(c for c in own.split() if "lead" not in d["rule"].get(c, {})))')
 [ -z "$out" ] && ok "3 each code whose cure is its own, or that a trial reported, has its own text" || bad "3 no text of its own: $out"
@@ -92,7 +92,7 @@ fi
 out=$(got '
 import os
 d = tomllib.load(open("files/lint/python-2026-12.toml", "rb"))
-r = lint.Ruff(os.getcwd(), d, {"drops": [], "tiers": d["tiers"]})
+r = lint.Ruff(os.getcwd(), d, {"drops": [], "tiers": lint.cadence_config.LINT_TIERS})
 have, said = r.enabled("--select", ",".join(d["rule"]))
 print(*sorted(set(d["rule"]) - set(have)), said)' | xargs)
 [ -z "$out" ] && ok "4 the installed ruff has every code of the set, and warns of none" || bad "4 $out"

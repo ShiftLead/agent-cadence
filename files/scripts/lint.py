@@ -152,7 +152,6 @@ class RuffConfig:
 
 class Ruff:
     language = "python"
-    files = ("*.py", "*.pyi")
 
     def __init__(self, root: str, spec: dict, lint: dict) -> None:
         self.root, self.spec, self.lint = root, spec, lint
@@ -173,6 +172,8 @@ class Ruff:
         if books:
             report.notes.append(f"{len(books)} notebook(s) not read ({books[0]}…): an excuse cannot be written into one")
         all_stale = "dead" in self.lint["tiers"] or cadence_config.LINT_ALWAYS in extended
+        if not self.reads_any(config):
+            report.notes.append("warning: ruff read no file: `[lint] skip`, or its own config, leaves out every one here")
         found = self.ask(["check", "--no-cache", "--output-format", "json", *self.check_args(config), "."])
         report.faults = [f for f in map(self.judge_excuse, found) if f and (all_stale or not self.is_authors_stale(f))]
         if "format" in self.lint["tiers"]:
@@ -203,7 +204,8 @@ class Ruff:
         return self.base_args(config, [*UNREAD, "*.md"])
 
     def check_args(self, config: RuffConfig) -> list[str]:
-        out = ["--select", ",".join(sorted(self.asked))]
+        # A config's `fix` or `fix-only` would rewrite the files and report what is left, so a fault would pass.
+        out = ["--no-fix", "--no-fix-only", "--select", ",".join(sorted(self.asked))]
         if config.extend_select:
             out += ["--extend-select", ",".join(config.extend_select)]
         if self.dropped:
@@ -293,6 +295,15 @@ class Ruff:
         extended = self.covered(config.extend_select, f"{config.name}: extend-select")
         return (self.asked | extended) - self.dropped, extended
 
+    def reads_any(self, config: RuffConfig) -> bool:
+        """Whether ruff finds a file of code here; it lists the TOML files it reads beside them."""
+        p = self.call("check", *self.check_args(config), "--show-files", ".")
+        return p.returncode != 0 or any(not line.endswith(".toml") for line in p.stdout.splitlines())
+
+    def has_code(self) -> bool:
+        """Whether there is anything to run ruff for: a Python file, or a config, which can name files of other names."""
+        return bool(git_files(self.root, "-co", "--exclude-standard", "--", "*.py", "*.pyi")) or self.read_config().name is not None
+
     def outside_skip(self, paths: list[str]) -> list[str]:
         """Those of these files `skip` does not cover, by ruff's own reading of its globs."""
         if not paths or not self.lint["skip"]:
@@ -347,7 +358,8 @@ class Ruff:
         return ruff
 
     def requires_python(self) -> str | None:
-        """ruff's name for the oldest Python the root's pyproject.toml supports, or None where it does not say."""
+        """ruff's name for the oldest Python the root's pyproject.toml supports, 3.7 at the least, which is the oldest
+        ruff knows; None where it does not say."""
         path = os.path.join(self.root, "pyproject.toml")
         try:
             project = (cadence_config.load(path) or {}).get("project", {})
@@ -355,7 +367,7 @@ class Ruff:
             raise CannotRun("config-unreadable", f"pyproject.toml: {e}") from None
         spec = project.get("requires-python") if isinstance(project, dict) else None
         m = re.search(r"(?:>=|~=|==)\s*3\.(\d+)", spec) if isinstance(spec, str) else None
-        return f"py3{m[1]}" if m else None
+        return f"py3{max(int(m[1]), 7)}" if m else None
 
     def read_config(self) -> RuffConfig:
         """The config at the repo's root, as ruff would settle it: a file's own keys over those of the one it extends."""
@@ -520,7 +532,7 @@ def lint_repo(root: str, args_only: bool) -> int:
         for command in tool.commands():
             print(shlex.join(command))
         return 0
-    if not git_files(root, "-co", "--exclude-standard", "--", *Ruff.files):
+    if not tool.has_code():
         print("lint.py: passed: no Python files here, so ruff was not run")
         return 0
     report = tool.run()

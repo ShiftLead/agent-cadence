@@ -163,6 +163,9 @@ put src/a.py <<< 'def f(:'
 fails "11c a syntax error fails, taught, and once" "invalid-syntax — Make the file one that Python can parse."
 says "unformatted" && bad "11d also as unformatted" || ok "11d not also as unformatted"
 
+[ "$(grep -c '^src/a.py:.*invalid-syntax' <<< "$out")" = "$(cd "$R" && ruff check --isolated -q --output-format concise src/a.py | grep -c '^src/a.py')" ] \
+  && ok "11e each syntax error is listed once" || bad "11e"
+
 # 12. what cannot be checked is never a pass
 repo; put src/a.py <<< 'X = 1'; echo 'precheck = "true"' > "$R/docs/cadence.toml"; run
 [ "$rc" = 2 ] && says "no \`[lint] set\`" && says "Take a recommended lint set" && ok "12 no set fails and says how to take one" || bad "12"
@@ -176,6 +179,12 @@ fake '[ "$1" = --version ] && { echo "ruff 0.15.99"; exit 0; }'
 [ "$rc" = 2 ] && says "ruff 0.15.99 is older than 0.16.3" && says "pip install" && ok "12d an older ruff fails with the line that installs it" || bad "12d"
 fake 'for a in "$@"; do case "$a" in --show-settings) echo "ruff failed: rules have been removed and cannot be selected: - B008" >&2; exit 2;; esac; done'
 [ "$rc" = 2 ] && says "B008: ruff " && says "a new generation of the set" && ! says "B007" && ok "12e a code ruff no longer has: one line naming it" || bad "12e"
+fake 'case "$*" in *"--show-settings"*) '"$(command -v ruff)"' "$@" | grep -v "(B008)"; exit 0;; esac'
+[ "$rc" = 2 ] && says "B008: ruff " && ! says "B007" && ok "12i a code moved back to preview, which ruff leaves out with a warning" || bad "12i"
+fake 'case "$*" in *"--show-settings"*) echo "odd" >&2; exit 2;; esac'
+[ "$rc" = 2 ] && says "ruff refused the set's codes: odd" && ok "12j a refusal that names no code is said" || bad "12j"
+fake '[ "$1" = --version ] && { echo "ruff 0.100.0"; exit 0; }'
+[ "$rc" = 0 ] && ok "12k versions are compared as numbers" || bad "12k"
 fake 'case "$*" in *"output-format json"*) echo "boom" >&2; exit 2;; esac'
 [ "$rc" = 2 ] && says "ruff check failed (exit 2): boom" && ok "12f a ruff that fails is said, not passed" || bad "12f"
 mkdir -p "$TMP/noruff"; for t in git python3; do ln -sf "$(command -v $t)" "$TMP/noruff/$t"; done
@@ -194,6 +203,53 @@ unset RUFF_OUTPUT_FILE
 run --args; cmd=$out
 out=$(cd "$R" && eval "$cmd --no-cache --output-format concise" 2>&1); rc=$?
 [ "$rc" = 1 ] && says "src/a.py:4:12: BLE001" && ok "13c --args prints a command that runs the set" || bad "13c"
+
+# 14. a config that fixes: the files stay as they are and the fault is reported (PR 414's review)
+for t in 'fix = true' 'fix-only = true'; do
+  repo; put src/a.py <<< 'import os'; put ruff.toml <<< "$t"
+  fails "14 $t in the config: the fault is reported" "src/a.py:1:8: F401"
+  [ "$(cat "$R/src/a.py")" = 'import os' ] && ok "14b $t: the file is left alone" || bad "14b $t"
+  run --args; cmd=$out; out=$(cd "$R" && eval "$cmd --no-cache" 2>&1); rc=$?
+  [ "$rc" = 1 ] && [ "$(cat "$R/src/a.py")" = 'import os' ] && ok "14c $t: nor does what --args prints" || bad "14c $t"
+done
+
+# 15. which codes are on, and what each layer of a config settles
+repo 'tiers = "bug"'; put src/a.py <<< 'X = 1'
+printf '[lint]\nextend-select = ["I001"]\n[lint.per-file-ignores]\n"src/*" = ["I001"]\n' | put ruff.toml
+fails "15 a per-file ignore of a code extend-select turns on fails" "turns off I001"
+conf 'tiers = "bug"' '[lint.drop]' '"B008" = "a test"'
+printf '[lint]\nextend-select = ["B"]\n[lint.per-file-ignores]\n"src/*" = ["B008"]\n' | put ruff.toml
+passes "15b one of a dropped code is the repo's own"
+conf
+printf '[lint]\nignore = ["B007"]\n[lint.per-file-ignores]\n"src/*" = ["B008"]\n' > "$TMP/base.toml"
+printf 'extend = "%s"\n' "$TMP/base.toml" | put ruff.toml
+fails "15c an extended file's per-file ignore counts" "turns off B008" "names B007"
+printf 'extend = "%s"\n[lint]\nselect = ["F"]\n[lint.per-file-ignores]\n"src/*" = ["T201"]\n' "$TMP/base.toml" | put ruff.toml
+passes "15d the file's own replaces it"
+says "B007" && bad "15e an ignore its select reset is named" || ok "15e and its select resets the ignore"
+put ruff.toml <<< 'extend = "$HOME/x.toml"'; run
+[ "$rc" = 2 ] && says "cannot be followed" && ok "15f an extend with a variable stops the run" || bad "15f"
+mkdir -p "$HOME"; echo 'lint.extend-select = ["T201"]' > "$HOME/x.toml"; put ruff.toml <<< 'extend = "~/x.toml"'; put src/a.py <<< 'print(1)'
+fails "15g an extend from the home directory is followed" "T201"
+repo; put src/a.py <<< 'X = 1'; put ruff.toml <<< 'line-length = 99'; put .ruff.toml <<< 'line-length = 98'
+fails "15h two configs at the root: the one ruff does not read is named" "ruff.toml: a second ruff config (ruff reads .ruff.toml"
+
+# 16. an excuse's kinds, and files no one named
+repo 'tiers = "bug"'; put src/a.py <<< 'X = 1  # noqa: BLE001 a test'; printf '[lint]\nextend-select = ["RUF100"]\n' | put ruff.toml
+fails "16 a repo that asks for RUF100 itself gets every stale excuse" "RUF100"
+repo; put src/a.py <<< 'import os  # noqa: F401, F401 a test'
+fails "16b a code written twice in an excuse is still reported" "duplicated"
+repo; put src/a.py <<< 'X = 1'; printf 'exclude = ["*"]\n' | put ruff.toml
+passes "16c a config that leaves out every file"
+says "warning: ruff read no file" && ok "16d and that is said" || bad "16d"
+repo; printf 'import os\n' | put tool.script; printf 'extend-include = ["*.script"]\n[extension]\nscript = "python"\n' | put ruff.toml
+fails "16e a script the config names is read, with no .py file here" "tool.script:1:8: F401"
+repo; echo 'import os' > "$R/new.py"; out=$(python3 "$LINT" --repo "$R" 2>&1); rc=$?
+[ "$rc" = 1 ] && says "new.py:1:8: F401" && ok "16f a file git does not track yet is read" || bad "16f"
+repo 'skip = ["nb/**"]'; put src/a.py <<< 'X = 1'; put nb/n.ipynb <<< '{}'
+passes "16g a notebook in skip"; says "notebook" && bad "16h it is named" || ok "16h is not named"
+repo; put src/a.py <<< 'X = 1'; printf '[project]\nname = "x"\nversion = "1"\nrequires-python = ">=3.6"\n' | put pyproject.toml
+passes "16i a Python older than ruff knows is read as the oldest it does"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
