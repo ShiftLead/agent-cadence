@@ -55,8 +55,10 @@ def trace(test: str, clone: str, tmp: str) -> str:
                 continue
             at = AT.search(line)
             for p in (TEXT.findall(line)[:1] if call != "getdents64" else [""]):
+                if not at and not p.startswith("/"):   # access() and its like: strace does not say relative to where
+                    continue
                 # a path is as the caller wrote it, a symlink's name maybe; -y prints the real directory
-                path = real(os.path.join(at.group(1) if at else clone, p))
+                path = real(os.path.join(at.group(1) if at else "/", p))
                 if hit := own.match(path):
                     reads[re.sub(r"TD-\d+\.md|\d{4}-\d\d-\d\d-\w+\.md", "<item>.md", hit.group(1))] += 1
                 args = argv.get(pid, [])
