@@ -177,7 +177,8 @@ for name in ("_rusage", "_own_cgroup", "_cores", "limit"):
     except SystemExit as e: setattr(S, name, was); u.end("stopped"); u.finish("stopped"); print(e.code, S.read_use()[-1]["what"] == name, S.read_use()[-1]["ended"])' 2>&1 | sort | uniq -c | tr -s ' ')
 [ "$out" = " 4 143 True stopped" ] && ok "7b a signal at any step of the record's start keeps the exit code and the line" || bad "7b $out"
 
-# 7c. a stop while the holder forks is never lost, and the sampler ends with it
+# 7c. a stop while the holder forks is never lost, and the sampler ends with it. Suites of this tree run beside this
+# one, with samplers of their own (TD-375): only those of the holders started here count, by the pid each watches
 cat > "$TMP/forks.py" <<'PY'
 import os, signal, sys, time, suite_slot as S
 def stop(*a): raise SystemExit(143)
@@ -188,9 +189,18 @@ while time.time() < end:
     if pid == 0: os._exit(0)
     os.waitpid(pid, 0)
 PY
-r=""; for i in 1 2 3 4 5 6; do rm -f "$TMP/f7"; PYTHONPATH="$SCRIPTS" python3 "$TMP/forks.py" "$TMP/f7" 2>/dev/null & P=$!; waitfor "$TMP/f7"; sleep 0.3; kill $P; wait $P; r+="$? "; done
-left=x; for _ in $(seq 100); do left=$(ps -A -o args= | grep -F "$SCRIPTS/suite_slot.py _watch" | grep -v grep); [ -z "$left" ] && break; sleep 0.1; done
-[ "$r" = "143 143 143 143 143 143 " ] && [ -z "$left" ] && ok "7c a stop while the suite forks stands, and no sampler is left" || bad "7c r=$r left=$left"
+samplers() {   # samplers PID...: the live samplers of this tree that watch one of PID...
+  ps -A -o args= | awk -v me="$SCRIPTS/suite_slot.py" -v pids="$*" 'BEGIN { n = split(pids, a, " ") }
+    { for (i = 1; i <= n; i++) if (index($0, me " _watch " a[i] " ")) print "sampler of " a[i] }'
+}
+rm -f "$TMP/h7"; CADENCE_SUITE_DIR="$TMP/other" hold 90 "$TMP/h7"; H=$!; waitfor "$TMP/h7"   # another suite, alive throughout
+r=""; own=""; for i in 1 2 3 4 5 6; do rm -f "$TMP/f7"; PYTHONPATH="$SCRIPTS" python3 "$TMP/forks.py" "$TMP/f7" 2>/dev/null & P=$!; own+="$P "; waitfor "$TMP/f7"; sleep 0.3; kill $P; wait $P; r+="$? "; done
+left=x; for _ in $(seq 100); do left=$(samplers $own); [ -z "$left" ] && break; sleep 0.1; done
+other=$(samplers $H)   # found while its holder lives, so one left by the six would be found too
+kill -9 $H; wait $H 2>/dev/null
+[ "$r" = "143 143 143 143 143 143 " ] && [ -z "$left" ] && [ "$other" = "sampler of $H" ] \
+  && ok "7c a stop while the suite forks stands, and no sampler of it is left, another suite's beside it" \
+  || bad "7c r=$r started=$own left=$left; the other suite's ($H): $other; all: $(ps -A -o pid=,ppid=,etimes=,stat=,args= | grep -F "$SCRIPTS/suite_slot.py _watch" | grep -v grep)"
 
 # 7d. a precheck stopped, or failing, between its slot and its run still leaves its line, and its error
 pc() { ( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import os, signal, sys, precheck as P
