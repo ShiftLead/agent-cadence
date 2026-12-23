@@ -43,6 +43,9 @@ in the same breath would test the previous head and pass it. So --pr re-reads th
 30s (PRECHECK_HEAD_WAIT, 0–600) while the head is not --expect's commit, or — without --expect —
 while origin's branch (`git ls-remote`) is at another commit, or this checkout, on that branch,
 holds a commit the head lacks; then it refuses, naming both shas. A fork's PR is not compared. The PASS/FAIL line and the recorded line name the full sha tested.
+A run that waited for a suite slot reads the PR once more when it has one (TD-357), with or without --expect: when
+the head is another commit by then, or the PR is merged or closed, it frees the slot, runs and records nothing, says
+which and exits 2. A PR that cannot be read then is said in one line, and the run goes on.
 
 A fork's PR is refused (TD-207): its head is a stranger's code, and the command would run it here
 with the person's credentials in reach — the clean worktree is no sandbox. So --pr reads whether
@@ -88,7 +91,7 @@ printed, and a grandchild that holds the output open 5 s after the command exits
 
 Exit: 0 the command passed and the status is recorded (or --no-record); 1 it failed (a failure
 status is recorded); 2 nothing ran — no `precheck` set, the PR is not open, its head cannot
-be fetched, its head is a fork's without --fork-ok (TD-207), its head is not the pushed commit (TD-186), a --commit that is not on origin's default branch, or a usage error; 3 it passed but the status could not be recorded (the ci row
+be fetched, its head is a fork's without --fork-ok (TD-207), its head is not the pushed commit (TD-186), its head moved or it was merged or closed during the wait for a suite slot (TD-357: read the line, only a moved head is run again), a --commit that is not on origin's default branch, or a usage error; 3 it passed but the status could not be recorded (the ci row
 will not see it). Stdlib only.
 """
 
@@ -217,6 +220,28 @@ def read_head(fg, n: int, root: str, fork_ok: bool = False) -> tuple[dict, str] 
         print(f"precheck: cannot fetch PR {n}'s head {sha[:7]} from origin ({why})", file=sys.stderr)
         return 2
     return pr, sha
+
+
+def overtaken(fg, n: int, sha: str) -> str | None:
+    """TD-357: why PR ``n``'s head ``sha``, read before the wait for a suite slot, is no longer worth a run:
+    the PR has another head, or is not open. None when it is as it was, or cannot be read (said here).
+    Not read_head(): that refuses a PR it cannot read, and fetches."""
+    try:
+        pr = fg.pr(n)
+        state, now = pr.get("state"), pr.get("head_sha")
+        why = None if state and now else "the forge gave no state or no head"
+    except F.ForgeUnreadable as e:
+        state, now, why = None, None, str(e)
+    if why:
+        print(f"precheck: cannot read PR {n} again after the wait ({why}) — going on with {sha}",
+              file=sys.stderr, flush=True)
+        return None
+    if state != "open":
+        return f"PR {n} is {state} since this run began waiting — nothing ran, and there is nothing to run again (cadence.md §4.12.4)"
+    if now != sha:
+        return (f"PR {n}'s head moved from {sha} to {now} while this run waited — nothing ran. "
+                "Run it again on the new head (cadence.md §4.12.4)")
+    return None
 
 
 REUSE_LOOK = 100   # TD-245: the most commits of each local list (the PR's own, each reflog) searched for a twin
@@ -575,6 +600,14 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr, flush=True)
     if slot is not None and slot.waited >= 1:
         print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
+        # TD-357: the head was read before the wait; a run on a commit since replaced would only hold the slot
+        gone = overtaken(fg, a.pr, sha) if a.pr is not None else None
+        if gone:
+            slot.release()
+            for sig, was in saved.items():
+                signal.signal(sig, was)
+            print(f"precheck: {gone}", file=sys.stderr)
+            return 2
     # TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are
     # leftovers: removed here, and the clone's entries for them pruned
     base, why = tree_dir()

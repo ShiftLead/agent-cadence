@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — A precheck that waited for a suite slot exits 2 when its pull request changed meanwhile
+Do: when `precheck.py --pr` exits 2 after a wait, read its line. The head moved: run it again on the new head. The PR was merged or closed: there is nothing to run. Nothing ran and nothing is recorded in either case.
+See: cadence.md §4.12.4; TD-357.
+
 ## 2026-12-23 — The rules of §1, §5 to §9 and the appendix are shorter; the cases a tool decides are in that tool's `--help`
 Do: where a page names a command's `--help` (`cadence_config.py`, `cadence_layer.py`, `memory_harvest.py`, `forge.py squash-message`, `reap_worktrees.sh`, `review_stats.py`), read it there for the exact cases. The reasons are in `cadence-rationale.md`. No rule changed.
 See: cadence.md §1, §5 to §9, §A; docs/plans/rule-moves/TD-326.md (agent-cadence); TD-326.
