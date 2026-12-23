@@ -77,7 +77,7 @@ A new sub-rule, and the home of the set beyond the linter:
 > | unused code | an audit | the tools name code that is reached by name |
 >
 > - **A package:** `osv-scanner scan source -L <lock file>`. Exit 0 is clean, 1 found something. Anything else is *not checked*, whatever its last line says: say so in the pull request, and never call it clean. Cure a fault by the version it names. One you must live with goes in `osv-scanner.toml` beside the lock file, with its id, the reason and an `effectiveUntil` date.
-> - **Where the forge refuses no push for a secret** (GitHub's private repos and GitLab, short of a paid plan), say so in the repo's map. On GitLab, add its pipeline job `Jobs/Secret-Detection.gitlab-ci.yml`, which finds one after the push: it runs on each push, the exception to §4.12.11. On GitHub nothing looks.
+> - **Where the forge refuses no push for a secret** (a private GitHub repo without Secret Protection; GitLab below Ultimate), say so in the repo's map. On GitLab, add its pipeline job `Jobs/Secret-Detection.gitlab-ci.yml`, which finds one after the push: it runs on each push, the exception to §4.12.11. On GitHub nothing looks.
 > - **An audit of code** runs that on each lock file, and `vulture <paths> --min-confidence 60` on Python. Each package fault is an entry. Vulture's list is where to look, never what to delete: search the whole repo for the name, scripts, templates and strings included, before you file one.
 > - **Not recommended as a gate:** copy-paste detection (the copy that matters is one rule written two ways, which a reader finds, §4.8.4); a check of declared dependencies, until its settings know the repo's packages; mutation testing, which runs the tests once for every change it makes.
 
