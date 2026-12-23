@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# lint.py against a pull request's merge-base (TD-331): what lets more pass carries a `Lint-change:` trailer, and a new
+# excuse gives its reason. The design is docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §2 and §4.
+. "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
+
+# 4. what lets more pass
+recorded '[lint.drop]' '"B008" = "a test"'; printf '[lint.per-file-ignores]\n"src/*" = ["T201"]\n' | put ruff.toml; save r; g update-ref refs/remotes/origin/main HEAD
+weaker() {   # weaker NAME WORDS: fails without the trailer, passes with it
+  fails "4 $1 fails" "$2" "Say why this pull request lets more pass"
+  save x -m "Lint-change: a test"; run; [ "$rc" = 0 ] && says "$2" && ok "4 $1 passes with the trailer, and is listed" || bad "4 $1, with the trailer"
+  g reset -q --hard origin/main
+}
+D='[lint.drop]'; B='"B008" = "a test"'
+conf 'skip = ["vendor/**"]' "$D" "$B"; weaker "a longer skip" 'skip gains "vendor/**"'
+conf 'exempt = ["tests/**", "**/test_*.py", "**/conftest.py", "x/**"]' "$D" "$B"; weaker "a longer exempt" 'exempt gains "x/**"'
+conf "$D" "$B" '"B007" = "a test"'; weaker "a new drop" "drops B007"
+conf "$D" "$B" '"B007 @ src/*" = "a test"'; weaker "a new drop with a glob" "drops B007 in src/*"
+conf 'tiers = "bug, dead, types, complexity"' "$D" "$B"; weaker "a tier off" "turns the tier \`style\` off"
+printf '[lint]\nset = "none"\nnone-why = "a test"\n' | put docs/cadence.toml; weaker "a set given up" 'set is "none", and was "2026-12"'
+printf '[lint.per-file-ignores]\n"src/*" = ["T201"]\n"lib/*" = ["T201"]\n' | put ruff.toml; weaker "a longer per-file-ignores" "ruff.toml: the root ruff config is not the merge-base's"
+printf '[lint]\nexternal = ["X"]\n[lint.per-file-ignores]\n"src/*" = ["T201"]\n' | put ruff.toml; weaker "an external" "the root ruff config is not"
+rm "$R/ruff.toml"; weaker "no ruff config any more" "the root ruff config is not"
+put docs/lint-baseline.json <<< '{"tools": {"ruff": "0.99.0"}}'; weaker "another version of ruff" "ruff moves from $VER to 0.99.0"
+printf '[lint]\nselect = ["F"]\nextend-select = ["ICN001"]\nignore = ["T201"]\n[lint.per-file-ignores]\n"src/*" = ["T201"]\n' | put ruff.toml
+passes "4b a select, an ignore and a code added to extend-select need no trailer"; save x; g update-ref refs/remotes/origin/main HEAD
+swap ruff.toml 'extend-select = ["ICN001"]\n' ''; weaker "a code taken out of extend-select" "loses ICN001"
+conf; passes "4c nor does a drop taken away"; back
+printf 'nonsense' | put docs/cadence.toml; save x; g update-ref refs/remotes/origin/main HEAD; conf "$D" "$B"; g rm -q --cached src/a.py; mv "$R/src/a.py" "$TMP/"; put src/z.py <<< 'X = 1'
+fails "4d a merge-base whose settings cannot be read is not taken for one with none" "the merge-base's [lint] cannot be read"
+
+recorded; conf '[lint.drop]' '"BLE001 @ src/**" = "a test"'; save x -m "Lint-change: a test"; run; says "lint-change +0 -1 fn 0" && ok "4e a marker no longer in force is not counted" || bad "4e"
+recorded; put ruff.toml <<< 'line-length = '; save x; g update-ref refs/remotes/origin/main HEAD; g rm -q -f ruff.toml
+fails "4f a merge-base whose ruff config is broken counts as empty" "the merge-base cannot be read as this set reads it" "BLE001: 1 recorded here, and 0"
+save x -m "Lint-change: a config that could not be read"; passes "4g and its cure passes with the trailer"
+recorded; printf '[project]\nname = "x"\nversion = "1"\nrequires-python = ">=3.12"\n' | put pyproject.toml; save x; g update-ref refs/remotes/origin/main HEAD
+swap pyproject.toml '3.12' '3.8'; weaker "an older requires-python" "goes back from py312 to py38"
+sed -i /requires/d "$R/pyproject.toml"; weaker "no requires-python any more" "goes back from py312 to none"
+swap pyproject.toml '3.12' '3.13'; passes "4h a newer one needs no trailer"
+
+# 5. a comment that excuses more than its line
+recorded; for c in '# ruff: noqa' '# flake8: noqa' '# ruff: noqa: F401' '# ruff: file-ignore[F401]' '# ruff: disable[F401]' '# ruff: ignore[F401]'; do
+  printf '%s\nimport os\n' "$c" | put src/b.py; [ "$c" = '# ruff: disable[F401]' ] && echo '# ruff: enable[F401]' >> "$R/src/b.py"
+  fails "5 an added $c fails" "src/b.py:1: \`# " "Excuse a fault on its own line"
+done
+save x -m "Lint-change: a made file"; passes "5b with the trailer it passes"; g update-ref refs/remotes/origin/main HEAD
+g mv src/b.py src/c.py; passes "5c one that was there may move"
+printf '# ruff: noqa: T201\nprint(1)\n' | put src/d.py; passes "5d one of a code that is not on is the repo's own"
+
+# 6. an excuse gives its reason
+recorded 'tiers = "bug, dead, types"'; printf 'import os  # noqa: F401\nX = 1  # noqa: T201\n' | put src/old.py; save x; g update-ref refs/remotes/origin/main HEAD
+passes "6 an excuse with no reason that was there is not asked"
+printf '"""Doc."""\n\nimport os  # noqa: F401\n\nif 1:\n    X = 1  # noqa: T201\n' | put src/old.py; passes "6b nor when its line moves"
+back; printf 'import os.path  # noqa: F401\nX = 1  # noqa: T201\n' | put src/old.py; fails "6c it is when its line changes" "src/old.py:1: \`# noqa: F401\` gives no reason (F401)" "say why after its codes"
+back; put src/n.py <<< 'import os  # noqa: F401'; fails "6d a new excuse with no reason fails" "src/n.py:1:"
+put src/n.py <<< 'import os  # noqa: F401 a plugin reads it'; passes "6e one with a reason passes"
+put src/n.py <<< 'import os  # noqa: F401 — '; fails "6f a dash is no reason" "src/n.py:1:"
+put src/n.py <<< 'import os  # noqa'; fails "6g one that names no rule fails" "it names no rule" "PGH004"; rm "$R/src/n.py"
+printf 'import sys  # noqa: T201\n' | put src/old.py; save x; g update-ref refs/remotes/origin/main HEAD; run --baseline; save x -m "Lint-change: a test"
+passes "6h a line --baseline wrote on is not asked for the reason it never had"
+
+finish

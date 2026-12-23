@@ -20,8 +20,10 @@ PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); echo "    rc=$rc"; sed 's/^/    /' <<< "$out"; }
 
-n=0
-repo() { n=$((n+1)); R="$TMP/r$n"; mkdir -p "$R/docs" "$R/src"; git init -q "$R"; conf "$@"; }   # a new fixture repo
+n=0; VER=$(ruff --version | grep -oE '[0-9.]+' | head -1)
+unset CADENCE_PR_BASE CADENCE_PR_HEAD CADENCE_PRECHECK_NOTE   # the precheck that runs this suite names its own
+repo() { n=$((n+1)); R="$TMP/r$n"; mkdir -p "$R/docs" "$R/src"; git init -q "$R"; conf "$@"
+         printf '{"tools": {"ruff": "%s"}}\n' "$VER" > "$R/docs/lint-baseline.json"; }   # a new fixture repo
 conf() { { echo '[lint]'; echo 'set = "2026-12"'; printf '%s\n' "$@"; } > "$R/docs/cadence.toml"; }
 put()  { mkdir -p "$(dirname "$R/$1")"; cat > "$R/$1"; }
 run()  { git -C "$R" add -A; out=$(python3 "$LINT" --repo "$R" "$@" 2>&1); rc=$?; }

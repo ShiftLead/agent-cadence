@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — A repo's old lint faults are recorded, and only new ones fail
+Do: where `[lint]` names a set, cure a new fault or excuse it with a reason, never with a `[cadence-baseline: …]` marker of your own; give a function you change its type hints; run `lint.py --fix-stale` when a marked fault is cured. To record more or let more pass on purpose, say why in a commit's `Lint-change: <why>` trailer, and judge that reason when you review one. `precheck.py` no longer reuses a pass recorded before this, or made against another merge-base.
+See: cadence.md §4.12.13, §4.12.9; `lint.py --help`; TD-331.
+
 ## 2026-12-23 — A bare `TD-NNN` in a file `agent-cadence adopt` seeded may be agent-cadence's entry, not your repo's
 Do: in a repo adopted before this, write agent-cadence's ids in its seeds (`AGENTS.md`, `docs/cadence.toml`, `.gitattributes`, the board's README) as `agent-cadence#TD-NNN`; no tool rewrites these. Leave the line in `.claude/settings.json` as it is: tools compare it. The next `agent-cadence bump` refreshes the skill pointers you never edited and keeps an edited one; the git hook shims keep the old words until `agent-cadence adopt` is run on the repo again.
 See: cadence.md §2.2; TD-343.
