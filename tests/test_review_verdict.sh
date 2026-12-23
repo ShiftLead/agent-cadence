@@ -13,7 +13,7 @@ mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$AGENT_CADENCE_REG_DIR"
 unset CADENCE_DESIGN_ROUNDS CADENCE_DESIGN_ROUNDS_WIDE CADENCE_DESIGN_HOLD_ROUNDS
 
 python3 - "$DC/files/scripts/review_stats.py" "$TMP" <<'PY'
-import json, subprocess, sys
+import json, os, subprocess, sys
 from pathlib import Path
 
 RS, TMP = sys.argv[1], Path(sys.argv[2])
@@ -364,12 +364,19 @@ if "\\|" in esc and j0 == j1 and not err.replace("review_stats.py: warning: no R
 else:
     bad("pipe c", (j1, err))
 plain = two.text()
+F1, R1 = (next(ln for ln in plain.split("\n") if ln.startswith(f"| {i} |")) for i in ("F1", "R1"))
+CUTS = (("opening", lambda r: r[2:]), ("closing", lambda r: r[:-2]), ("opening and closing", lambda r: r[2:-2]))
 for name, text, says in (
         ("drop a a finding with an unescaped pipe", plain.replace("| F2 | 2 | R2 | t | x |", "| F2 | 2 | R2 | t | a | b |"), "F2 | 2 | R2 | t | a | b | build-changing | applied' not read: 8 cells where its header has 7"),
         ("drop b a finding with an extra cell last", plain.replace("| F2 | 2 | R2 | t | x | build-changing | applied |", "| F2 | 2 | R2 | t | x | build-changing | applied | y |"), "8 cells where its header has 7"),
         ("drop c a finding with a cell too few", plain.replace("| F2 | 2 | R2 | t | x |", "| F2 | 2 | R2 | t |"), "6 cells where its header has 7"),
         ("drop d a Reviews row with an extra cell", plain.replace("| R2 | 2 | design |", "| R2 | 2 | design | y |"), "7 cells where its header has 6"),
-        ("drop e a Reviews row with no round", plain.replace("| R2 | 2 | design |", "| R2 | two | design |"), "Reviews row 'R2 | two")):
+        ("drop e a Reviews row with no round", plain.replace("| R2 | 2 | design |", "| R2 | two | design |"), "Reviews row 'R2 | two"),
+        # TD-364: a row with no opening or closing pipe, which GitHub renders as a row
+        *((f"edge a a finding with no {w} pipe", plain.replace(F1, cut(F1)), f"findings row {cut(F1)!r} not read: it has no {w} |") for w, cut in CUTS),
+        *((f"edge b a Reviews row with no {w} pipe", plain.replace(R1, cut(R1)), f"Reviews row {cut(R1)!r} not read: it has no {w} |") for w, cut in CUTS),
+        ("edge c a finding whose last pipe is escaped", plain.replace(F1, F1[:-1] + "\\|"), "not read: it has no closing |"),
+        ("edge d a finding whose comment closes on a later line", plain.replace(F1, F1 + " <!-- a\nnote -->"), f"findings row {F1 + ' <!-- a'!r} not read: it has no closing |")):
     for after in (False, True):
         rc, out, err, j = run(text, after=after)
         if text != plain and rc == 2 and not out and j is None and "cannot count the verdict" in err and says in err:
@@ -377,6 +384,129 @@ for name, text, says in (
         else:
             bad(name, f"after={after} rc={rc} out={out!r} err={err!r}")
     expect(name + ": a decided record answers done", text.replace("**Decided:** pending", "**Decided:** 2026-01-02"), "done")
+
+# --- TD-364: the rows after one with no opening or closing pipe are read, and what ends a table still does
+sys.path.insert(0, os.path.dirname(RS))
+import review_stats as M  # noqa: E402
+
+
+def ids(text):
+    rec, _ = M.parse_record(text, "x", "r", 1)
+    return [r["review"] for r in rec["reviews"]], [f["id"] for f in rec["findings"]], len(rec["dropped"]), len(rec["dropped_reviews"])
+
+
+three = Rec().row(1, "design", ("minor", "applied"), ("build-changing", "open"), ("minor", "applied")).row(2, "design").row(3, "design").text()
+F2, R2 = (next(ln for ln in three.split("\n") if ln.startswith(f"| {i} |")) for i in ("F2", "R2"))
+R, F = ["R1", "R2", "R3"], ["F1", "F2", "F3"]
+cases = [("the record whole", three, (R, F, 0, 0))]
+for w, cut in CUTS:
+    cases += [(f"a finding with no {w} pipe", three.replace(F2, cut(F2)), (R, ["F1", "F3"], 1, 0)),
+              (f"a Reviews row with no {w} pipe", three.replace(R2, cut(R2)), (["R1", "R3"], F, 1, 1))]
+cases += [("a blank line ends the table", three.replace(F2, F2 + "\n"), (R, ["F1", "F2"], 0, 0)),
+          ("a line with no pipe ends it", three.replace(F2, F2 + "\na note"), (R, ["F1", "F2"], 0, 0)),
+          ("a line whose only pipe is escaped ends it", three.replace(F2, F2 + "\na \\| note"), (R, ["F1", "F2"], 0, 0)),
+          ("a comment that closes on a later line ends it at that line, its row named", three.replace(F2, F2 + " <!-- a\nnote -->"), (R, ["F1"], 1, 0))]
+for name, text, want in cases:
+    got = ids(text)
+    ok(f"edge e {name}: the rows read") if got == want else bad(f"edge e {name}", got)
+
+# --- TD-371: a table whose header has no opening or closing pipe refuses the record, a decided one too; what is no such header does not
+HEADS = {n: next(ln for ln in three.split("\n") if ln.startswith(f"| {f} |")) for n, f in (("Reviews", "review"), ("findings", "id"))}
+for table, h in HEADS.items():
+    for w, cut in CUTS:
+        for decided in ("pending", "2026-01-02"):
+            rc, out, err, j = run(three.replace(h, cut(h)).replace("**Decided:** pending", f"**Decided:** {decided}"))
+            name = f"header a the {table} header with no {w} pipe, Decided: {decided}"
+            if rc == 2 and not out and j is None and f"the {table} table's header {cut(h)!r} has no {w} |" in err:
+                ok(name + ": refused, naming it")
+            else:
+                bad(name, f"rc={rc} out={out!r} err={err!r}")
+rc, out, err, j = run(three.replace("**Source:** rounds", "**Source:** odd").replace(HEADS["Reviews"], HEADS["Reviews"][:-2]).replace(HEADS["findings"], HEADS["findings"][2:]))
+ok("header b both headers cut and another problem: each named") if rc == 2 and "'odd'" in err and "the Reviews table's" in err and "the findings table's" in err else bad("header b", (rc, err))
+fh = HEADS["findings"]
+bare = three.split(fh)[0]
+for name, text, want in (
+        ("no findings table at all", bare, (R, [], 0, 0)),
+        ("a sentence that opens as a header, with no delimiter row under it", bare + "id | round, in words\n\nmore\n", (R, [], 0, 0)),
+        ("... with a rule under it", bare + "id | round, in words\n---\n", (R, [], 0, 0)),
+        ("a cut header in a comment", bare + f"<!--\n{fh[:-2]}\n|---|---|\n-->\n", (R, [], 0, 0)),
+        ("a header whose only pipes are escaped", bare + "id \\| round\n|---|\n", (R, [], 0, 0))):
+    got = ids(text)
+    ok(f"header c {name}: read as clean") if got == want else bad(f"header c {name}", got)
+for name, text in (("an escaped last pipe", three.replace(fh, fh[:-1] + "\\|")), ("a delimiter row with no outer pipes", three.replace(fh + "\n|---|---|---|---|---|---|---|", fh[2:-2] + "\n---|---|---|---|---|---|---")),
+                   ("a whole table after it", three.replace(fh, fh[:-2]) + "\n" + fh + "\n|---|---|---|---|---|---|---|\n")):
+    rec, probs = M.parse_record(text, "x", "r", 1)
+    ok(f"header d {name}: refused") if rec is None and "the findings table's header" in probs[-1] else bad(f"header d {name}", probs)
+
+# --- TD-354: a comment mark quoted in a finding is text; a real comment is still not read
+three = (Rec().row(1, "design", ("minor", "applied"), ("build-changing", "open")).row(1, "closing-read", ("minor", "applied"))
+         .row(2, "design", ("minor", "applied")).row(2, "design", ("build-changing", "applied"), ("minor", "applied")))
+plain = three.text()
+BLOCK = "\n<!-- tallies: x -->\n\n| in round | tokens |\n|---|---|\n| all | 5 |\n\n<!-- /tallies -->\n"
+j0, _ = expect("mark a the record that quotes no mark", plain, "closing-read")
+MARK = TMP / f"r{N[0]}"   # that run's repo, its record rewritten for each case below
+
+
+def counted(text):
+    """--verdict --json on ``text``, or None: one process a case, since the cases are many."""
+    (MARK / "docs/reviews/TD-001.md").write_text(text)
+    p = subprocess.run(["python3", RS, "--verdict", "TD-1", "--repo", str(MARK), "--json"], capture_output=True, text=True)
+    return json.loads(p.stdout) if p.returncode == 0 else None
+
+
+def finding(text, n, words):
+    """Finding F<n>'s text cell, set to ``words``."""
+    out = [ln.replace("| t | x |", f"| t | {words} |") if ln.startswith(f"| F{n} |") else ln for ln in text.split("\n")]
+    assert "\n".join(out) != text, n
+    return "\n".join(out)
+
+
+def same(name, text):
+    """``text`` gives what the plain record gives, its warnings too."""
+    assert text != plain, name
+    j = counted(text)
+    if j0 and j == j0:
+        ok(name)
+    else:
+        bad(name, j and {k: j[k] for k in ("counts", "verdict", "next", "warnings")})
+
+
+for form, o, c in (("in a code span", "`<!--`", "`-->`"), ("bare", "<!--", "-->")):
+    for name, text in (("in one cell", finding(plain, 4, f"a {o} b {c} d")),
+                       ("the opening mark alone", finding(plain, 1, f"a {o} b")),
+                       ("the closing mark alone", finding(plain, 1, f"a {c} b")),
+                       ("in two cells of one row", finding(plain, 1, f"a {o} b").replace("| minor | applied |", f"| minor | applied {c} |", 1)),
+                       ("in different rows", finding(finding(plain, 1, f"a {o} b"), 3, f"a {c} b"))):
+        same(f"mark b {form}, {name}: the same", text)
+        j = counted(text + BLOCK)
+        if j and {**j, "warnings": 0} == {**j0, "warnings": 0} and "tallies are not" in j["warnings"][-1]:   # BLOCK's counts are made up
+            ok(f"mark b2 {form}, {name}, with a tallies block below: the same")
+        else:
+            bad(f"mark b2 {form}, {name}", j and {k: j[k] for k in ("counts", "verdict", "next", "warnings")})
+F2 = "| F2 | 1 | R1 | t | x | build-changing | open |"
+assert F2 in plain
+extra = "| F9 | 2 | R1 | t | x | build-changing | open |"
+for name, text in (
+        ("one row", plain.replace(F2, f"{F2}\n<!-- {extra} -->")),
+        ("one row, indented", plain.replace(F2, f"{F2}\n  <!-- {extra} -->  ")),
+        ("two rows, over lines", plain.replace(F2, f"{F2}\n<!--\n{extra}\n{extra}\n-->")),
+        ("two rows, the marks beside them", plain.replace(F2, f"{F2}\n<!-- {extra}\n{extra} -->")),
+        ("two comments on one line", plain.replace(F2, f"{F2}\n<!-- {extra} --> <!-- {extra} -->")),
+        ("a row that quotes the opening mark", plain.replace(F2, f"{F2}\n<!-- {extra.replace('| x |', '| `<!--` |')} -->")),
+        ("a comment after a row's last pipe", plain.replace(F2, f"{F2} <!-- a note -->")),
+        ("a comment with a pipe after a row's last pipe", plain.replace(F2, f"{F2} <!-- was minor|open --> <!-- b \\| c -->")),
+        ("a comment before a row", plain.replace(F2, f"<!-- a note --> {F2}"))):
+    same(f"mark c a real comment, {name}: not read, and the rows after it are", text)
+old = Rec("wide").rounds(3, 3).text().replace("# Review record: x", "")
+same("mark d a commented-out record above", "<!--\n" + old + "-->\n" + plain)
+same("mark e a comment alone between the two tables", plain.replace("\n\n| id |", "\n<!-- the findings -->\n| id |"))
+same("mark f a mark quoted in a line of prose", plain.replace("\n| review |", "\nThe seed quotes `<!--` here.\n\n| review |") + "\nand `-->` there\n")
+same("mark g a header line that quotes the opening mark", plain.replace("docs/plans/x.md", "docs/plans/x.md, on `<!--`"))
+same("mark i an indented comment above a header line", plain.replace("**Class:**", "  <!-- a --> <!-- b -->\n**Class:**").replace("**Decided:**", "\t<!-- c\nd -->  \n**Decided:**"))
+rep = plain.replace(F2, "| id | round | by | topic | finding | class | status |\n" + F2)
+rc, out, err, _ = run(rep)
+ok("mark j a findings header repeated among the rows: refused, never a short count") if rep != plain and rc == 2 and not out and "not read" in err else bad("mark j", (rc, out, err))
+same("mark k an opening mark that nothing closes", plain.replace("\n| review |", "\n<!-- a stray mark\n\n| review |"))
 
 print(f"---- {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

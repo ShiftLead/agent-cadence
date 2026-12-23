@@ -755,6 +755,154 @@ PY
 )
 [ "$chk" = ok ] && ok "color.ui=always: landed_since_edited = yes from one pipeline and from the per-commit fallback" || bad "TD-310 predicate: $chk"
 
+# --- 25d. TD-362: one process answers for a whole run, from one read of main -----------------
+# The answers must be those of one branch asked alone, whatever file names main or a branch holds,
+# and an error on one branch must cost the others nothing.
+mkrepo_ignoring r25d; R="$TMP/r25d"
+cp "$DC/files/scripts/check_cadence.py" "$R/scripts/"
+cat >> "$R/scripts/check_cadence.py" <<'PY'
+
+
+_asked_alone = landed_since_edited
+
+
+def landed_since_edited(root, branch, squash=None, main=None):
+    if branch == "boom":
+        raise RuntimeError("one branch's error")
+    if branch == "died":
+        os._exit(3)
+    return _asked_alone(root, branch, squash, main)
+
+
+if os.environ.get("ASK_LOG"):
+    with open(os.environ["ASK_LOG"], "a") as f:
+        f.write("started\n")
+PY
+( cd "$R" && printf 'one\ntwo\nthree\nfour\n' > old.txt && git add -A && git commit -qm "the predicate" && git push -q origin main )
+ASK_LOG="$TMP/ask.log"; export ASK_LOG; : > "$ASK_LOG"
+mkwt r25d plain 'echo p > p.txt; git add p.txt; git commit -qm p'; squash r25d plain
+git -C "$R" branch --no-track contained origin/main
+report r25d >/dev/null
+[ ! -s "$ASK_LOG" ] && ok "a run with only yes and contained asks no python3 the landed question" || bad "python3 was asked: $(cat "$ASK_LOG")"
+for b in aa boom died zz; do
+    mkwt r25d $b "echo $b > $b.txt; git add $b.txt; git commit -qm $b"; squash r25d $b
+    main_edit r25d "echo later >> $b.txt" "main edits $b again"
+done
+mkwt r25d delold 'git rm -q old.txt; git commit -qm "delete old"'
+main_edit r25d 'git mv old.txt new.txt' "main renames old"
+main_edit r25d 'echo another > old.txt; git add old.txt' "main writes another old"
+main_edit r25d 'echo x > "$(printf "caf\351.txt")"; git add -A .' "a file name that is not UTF-8"
+mkwt r25d latin 'echo l > "$(printf "l\351.txt")"; git add -A .; git commit -qm latin'; squash r25d latin
+main_edit r25d 'echo later >> "$(printf "l\351.txt")"' "main edits it again"
+mkwt r25d oddname 'echo o > "$(printf "o\001dd.txt")"; git add -A .; git commit -qm odd'; squash r25d oddname
+main_edit r25d 'echo later >> "$(printf "o\001dd.txt")"' "main edits the odd one again"
+# git reads `:x` as a pattern that is not the file: the branch's own `:x` is on no main
+mkwt r25d colon 'echo mine > :x; echo same > colon.txt; git add -A .; git commit -qm colon'
+main_edit r25d 'echo theirs > :x; echo same > colon.txt; git add -A .' "main writes another :x and the same colon.txt"
+main_edit r25d 'echo later >> colon.txt' "main edits colon.txt again"
+# a merge-base that is not on main's first-parent line: a side branch, merged as a merge
+mkwt r25d side 'echo s > side.txt; git add side.txt; git commit -qm side'
+git -C "$R" worktree add -q -b offside "$R/.claude/worktrees/offside" side
+( cd "$R/.claude/worktrees/offside" && echo f > off.txt && git add off.txt && git commit -qm offside )
+( cd "$R" && git merge -q --no-ff -m "merge side" side && git push -q origin main ); squash r25d offside
+main_edit r25d 'echo later >> off.txt' "main edits off again"
+: > "$ASK_LOG"
+out=$(report r25d)
+for b in aa zz delold oddname offside; do
+    grep -q "landed=since .*REAPABLE" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b reads landed=since" || bad "$b: $(verdict_for "$out" $b) / $out"
+done
+for b in boom died latin colon; do
+    grep -q "landed=no .*keep" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b, which it cannot answer for, reads landed=no, kept" || bad "$b: $(verdict_for "$out" $b)"
+done
+[ "$(wc -l < "$ASK_LOG")" = 2 ] && ok "one process for the run, and one more after it died" || bad "processes started: $(wc -l < "$ASK_LOG")"
+chk=$(cd "$R" && python3 - "$DC/files/scripts" <<'PY' 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+names = ("aa", "boom", "died", "zz", "delold", "oddname", "colon", "offside", "side", "plain")
+alone = {b: C.landed_since_edited(".", b) for b in names}
+main = C.MainLine(".")
+together = {b: C.landed_since_edited(".", b, main=main) for b in names}
+assert alone == together, (alone, together)
+assert len({sha for sha, _ in main.commits}) == len(main.commits), "a commit was read twice"
+main = C.MainLine(".")
+main._read = lambda n: False   # a git that cannot give the list: each branch asks alone
+assert {b: C.landed_since_edited(".", b, main=main) for b in names} == alone, "the fallback differs"
+print("ok")
+PY
+)
+[ "$chk" = ok ] && ok "landed_since_edited: the same answers with a MainLine, without one, and when its list cannot be read" || bad "TD-362 predicate: $chk"
+unset ASK_LOG
+
+# --- 25e. TD-362: a run with a limit stops by itself, prints what it found and counts the rest ---
+# `stuck` is landed and removable, but its nested check hangs: the run is cut there. Two repos, side
+# by side: a report under --quiet, and --reap.
+stuckrepo() {
+    mkrepo "$1"
+    printf '#!/usr/bin/env bash\ncase "$*" in *--check*stuck*) sleep 60 ;; esac\nexit 0\n' > "$TMP/$1/scripts/hydrate_worktree.sh"
+    chmod +x "$TMP/$1/scripts/hydrate_worktree.sh"
+    ( cd "$TMP/$1" && git add -A && git commit -qm "a nested check that hangs" && git push -q origin main )
+    local t
+    for t in found stuck; do mkwt "$1" $t "echo $t > $t.txt; git add $t.txt; git commit -qm $t"; squash "$1" $t; done
+    git -C "$TMP/$1" branch --no-track unseen1 origin/main; git -C "$TMP/$1" branch --no-track unseen2 origin/main
+}
+stuckrepo r25e; stuckrepo r25f
+( cd "$TMP/r25e" && timeout 50 ./reap_worktrees.sh --quiet --limit 12 > "$TMP/r25e.out" 2>&1; echo "rc=$?" >> "$TMP/r25e.out" ) &
+( cd "$TMP/r25f" && timeout 50 ./reap_worktrees.sh --reap --limit 12 > "$TMP/r25f.out" 2>&1; echo "rc=$?" >> "$TMP/r25f.out" ) &
+wait
+out=$(cat "$TMP/r25e.out")
+grep -q "rc=0" <<< "$out" && grep -q "REAPABLE" <<< "$(verdict_for "$out" found)" && ok "a run at its limit ends by itself and prints what it found" || bad "cut run: $out"
+grep -q "1 worktree(s) and 2 branch(es) not looked at" <<< "$out" && [ -z "$(verdict_for "$out" stuck)" ] \
+    && ok "what it did not look at is counted, and has no row" || bad "cut run count: $out"
+grep -q "This is a report, and nothing was removed. For the whole of it, run: scripts/reap_worktrees.sh$" <<< "$out" \
+    && ok "a cut report says nothing was removed, and the command" || bad "cut run line: $out"
+out=$(cat "$TMP/r25f.out")
+[ ! -d "$TMP/r25f/.claude/worktrees/found" ] && [ -d "$TMP/r25f/.claude/worktrees/stuck" ] \
+    && [ "$(git -C "$TMP/r25f" for-each-ref refs/heads/stuck refs/heads/unseen1 refs/heads/unseen2 | wc -l)" = 3 ] \
+    && ! grep -q "nothing was removed" <<< "$out" && ok "--reap at its limit removes what it judged, and nothing it did not look at" || bad "cut --reap: $out"
+# a commit made in a landed worktree while the run judges it, or removes another: it is on no main, so the
+# tree is clean and its landed answer is stale. The nested check stands in for whoever commits.
+for who in early late; do
+    mkrepo r25g$who
+    cat > "$TMP/r25g$who/scripts/hydrate_worktree.sh" <<SH
+#!/usr/bin/env bash
+if case "\$*" in $([ $who = early ] && echo '--check*bbb' || echo '--dehydrate*aaa')) true ;; *) false ;; esac; then
+    cd "$TMP/r25g$who/.claude/worktrees/bbb" && [ ! -e new.txt ] && echo new > new.txt || exit 0
+    # the reaper's own git status, run beside this check, may hold index.lock: try again
+    for c in "add new.txt" "commit -qm during"; do
+        for t in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do git \$c >/dev/null 2>&1 && break; sleep 0.1; done
+    done
+fi
+exit 0
+SH
+    chmod +x "$TMP/r25g$who/scripts/hydrate_worktree.sh"
+    ( cd "$TMP/r25g$who" && git add -A && git commit -qm "commits meanwhile" && git push -q origin main )
+    for t in aaa bbb; do mkwt r25g$who $t "echo $t > $t.txt; git add $t.txt; git commit -qm $t"; squash r25g$who $t; done
+    out=$(report r25g$who --reap)
+    [ $who = late ] || grep -q "landed=no .*keep" <<< "$(verdict_for "$out" bbb)" || bad "a commit made while it was judged: $(verdict_for "$out" bbb)"
+    [ -f "$TMP/r25g$who/.claude/worktrees/bbb/new.txt" ] && git -C "$TMP/r25g$who" cat-file -e bbb:new.txt 2>/dev/null \
+        && [ ! -d "$TMP/r25g$who/.claude/worktrees/aaa" ] && ok "a commit made during the run ($who) survives --reap" || bad "commit during the run ($who): $out"
+done
+# the time runs out in the landed questions: the landed worktree already judged keeps its row
+mkrepo_ignoring r25h; R="$TMP/r25h"; cp "$DC/files/scripts/check_cadence.py" "$R/scripts/"
+printf '\n\ndef landed_since_edited(*a, **k):\n    import time\n    time.sleep(60)\n' >> "$R/scripts/check_cadence.py"
+( cd "$R" && git add -A && git commit -qm "a question that hangs" && git push -q origin main )
+mkwt r25h judged 'echo j > j.txt; git add j.txt; git commit -qm j'; squash r25h judged
+mkwt r25h waits 'echo w > w.txt; git add w.txt; git commit -qm w'
+out=$(report r25h --quiet --limit 8)
+grep -q "REAPABLE" <<< "$(verdict_for "$out" judged)" && [ -z "$(verdict_for "$out" waits)" ] && grep -q "1 worktree(s) and 0 branch(es) not looked at" <<< "$out" \
+    && ok "cut during a landed question: the worktree judged before it is printed" || bad "cut in the question: $out"
+# nothing found, --quiet: a cut run still speaks. A limit of 1 stops before the first look.
+out=$(report r13 --quiet --limit 1)
+grep -q "1 worktree(s) and 0 branch(es) not looked at" <<< "$out" && ok "--quiet with nothing found, cut: it says how many it left" || bad "cut quiet: '$out'"
+# the hook's setting is the hook's: a run by hand has no limit
+out=$(CADENCE_POST_MERGE_TIMEOUT=1 report r13)
+grep -q "landed=no .*keep" <<< "$(verdict_for "$out" quiet1)" && ! grep -q "not looked at" <<< "$out" && ok "a run by hand has no limit, whatever CADENCE_POST_MERGE_TIMEOUT says" || bad "by hand: $out"
+for v in 0 x -1 ""; do
+    out=$(report r13 --limit "$v"); [ "$out" = "--limit takes whole seconds, 1 or more" ] || bad "--limit '$v': $out"
+done
+out=$(report r13 --limit 600); ! grep -q "not looked at" <<< "$out" && grep -q "quiet1" <<< "$out" && ok "--limit: a bad value is refused, a long one cuts nothing" || bad "--limit 600: $out"
+
 # --- 26. TD-142: a checked-out submodule — reaped (with --force) only when it holds nothing
 # `git worktree remove` refuses a tree with a checked-out submodule, so before TD-142 such a
 # tree read REAPABLE and failed on every reap. And --force drops the submodule's git dir, so

@@ -241,7 +241,12 @@ FAKE="$TMP/fake"; BIN="$TMP/bin"; mkdir -p "$FAKE" "$BIN"
 cat > "$BIN/gh" <<'SHIM'
 #!/usr/bin/env bash
 case "$1 $2" in
-  "pr view") cat "$FAKE_DIR/pr.json" ;;
+  "pr view") echo x >> "$FAKE_DIR/views"
+    # TD-357: from the second read on, what the PR has become (`fail`: the forge does not answer)
+    if [ "$(wc -l < "$FAKE_DIR/views")" -gt 1 ] && [ -e "$FAKE_DIR/pr2.json" ]; then
+      grep -qx fail "$FAKE_DIR/pr2.json" && { echo "HTTP 502" >&2; exit 1; }
+      cat "$FAKE_DIR/pr2.json"
+    else cat "$FAKE_DIR/pr.json"; fi ;;
   "api repos/"*) exit 0 ;;
   "api -X") printf '%s\n' "$*" >> "$FAKE_DIR/posts"; echo '{}' ;;
   *) exit 64 ;;
@@ -292,6 +297,47 @@ out2=$(run --pr 7 --no-record); rc2=$?
 [ $rc -eq 0 ] && grep -qx 'NARROW=' <<< "$out" && grep -qF "takes no suite slot (precheck-paths-suite is not on)" <<< "$out" \
   && [ $rc2 -eq 0 ] && grep -qE '^NARROW=0:[0-9]+:[0-9]+$' <<< "$out2" \
   && ok "19 a docs-only command takes no slot unless the repo sets precheck-paths-suite on" || bad "19 rc=$rc $out / rc2=$rc2 $out2"
+
+# 20. a run that waited reads the PR again before it runs (TD-357). after_wait NAME: hold the one slot, start
+# precheck, let the PR become pr2.json for its second read, and leave rc, out, views, free, trees, posts
+printf '{"number":7,"url":"u","state":"OPEN","title":"t","body":"","baseRefName":"main","headRefName":"t","headRefOid":"%s","files":[],"isCrossRepository":false}' "$SHA" > "$FAKE/pr.json"
+git -C "$R" push -q -f origin "$SHA:refs/pull/7/head"
+echo 1 > "$CADENCE_SUITE_DIR/limit"; cfg "echo x >> $TMP/ran"
+after() { free=$(py 'import suite_slot as S; print(len(S.holders()))'); views=$(wc -l < "$FAKE/views")
+  trees=$(find "$CADENCE_PRECHECK_DIR" -mindepth 1 -maxdepth 1 | wc -l)$(git -C "$R" worktree list | wc -l)
+  posts=$(cat "$FAKE/posts" 2>/dev/null); ran=$([ -e "$TMP/ran" ] && echo yes || echo no); }
+after_wait() {
+  rm -f "$TMP/h20" "$FAKE/views" "$FAKE/posts" "$TMP/ran"
+  hold 90 "$TMP/h20"; local h=$!; waitfor "$TMP/h20"
+  run --pr 7 "$@" > "$TMP/out20" & local p=$!
+  until_n 1; sleep 1.5   # it is in line: its first read is over, and its wait is 1 s or more
+  kill $h; wait $h 2>/dev/null
+  wait $p; rc=$?; out=$(cat "$TMP/out20"); after
+}
+pr2() { sed "$1" "$FAKE/pr.json" > "$FAKE/pr2.json"; }
+stopped() { [ $rc -eq 2 ] && [ "$ran" = no ] && [ "$free" = 0 ] && [ "$trees" = 01 ] && [ -z "$posts" ] && [ "$views" = 2 ] \
+  && grep -q "took suite slot 0 after waiting" <<< "$out"; }
+passed() { [ $rc -eq 0 ] && [ "$ran" = yes ] && [ "$free" = 0 ] && [ "$trees" = 01 ] && grep -q "statuses/$SHA .*state=success" <<< "$posts"; }
+said() { echo "rc=$rc ran=$ran free=$free trees=$trees views=$views posts=$posts $out"; }
+
+pr2 "s/$SHA/$DSHA/"; after_wait
+stopped && grep -qF "$SHA to $DSHA" <<< "$out" && grep -qF "Run it again on the new head" <<< "$out" \
+  && ok "20 a head that moved during the wait: exit 2 naming both, nothing run or recorded, the slot free" || bad "20 $(said)"
+after_wait --expect "$SHA"
+stopped && grep -qF "$SHA to $DSHA" <<< "$out" && ok "20b the same under --expect the old head" || bad "20b $(said)"
+for s in MERGED CLOSED; do
+  pr2 "s/OPEN/$s/"; after_wait
+  stopped && grep -qF "PR 7 is ${s,,} since" <<< "$out" && ! grep -qi "run it again" <<< "$out" \
+    && ok "21 a PR ${s,,} during the wait: exit 2 saying so, nothing run or recorded, the slot free" || bad "21 $s $(said)"
+done
+rm -f "$FAKE/pr2.json"; after_wait
+passed && [ "$views" = 2 ] && ! grep -q "cannot read" <<< "$out" && ok "22 an unmoved head runs after the wait and is recorded" || bad "22 $(said)"
+echo fail > "$FAKE/pr2.json"; after_wait
+passed && [ "$views" = 2 ] && grep -q "cannot read PR 7 again after the wait (HTTP 502)" <<< "$out" \
+  && ok "23 a PR that cannot be read again: said, and the run goes on and is recorded" || bad "23 $(said)"
+pr2 "s/$SHA/$DSHA/"; rm -f "$FAKE/views" "$FAKE/posts" "$TMP/ran"
+out=$(run --pr 7); rc=$?; after
+passed && [ "$views" = 1 ] && ok "24 a run that did not wait reads the PR once, as before" || bad "24 $(said)"
 
 echo
 echo "$PASS passed, $FAIL failed"

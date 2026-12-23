@@ -35,7 +35,9 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    push, pass `--expect "$(git rev-parse HEAD)"`** (TD-186): the forge names the new head seconds
    later, and without it a precheck in the same breath tests the previous head. Without it, it
    still waits up to 30s while origin's branch is ahead of the PR's head, then exits 2 naming both shas; its last lines
-   name the full sha it tested — read it.
+   name the full sha it tested — read it. **An exit 2 after a wait for a suite slot** (TD-357) means the PR
+   changed meanwhile and nothing ran; its line says how: the head moved (run it on the new head), or the
+   PR was merged or closed (nothing to run).
    Then run `python3 scripts/check_cadence.py --pr <n>` and read every row. Exit 0 = every row
    pass or n/a; 1 = a fail; 2 = nothing could be checked (no forge CLI such as `gh`, a CLI error, no PR);
    3 = no fail, but a row is `unknown` — evidence the forge could not give (CI still running, every

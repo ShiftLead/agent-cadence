@@ -310,6 +310,7 @@ lifted() { printf '**Log:**\n- %s: gate added: decision (Alex)\n- %s: gate lifte
 design() { entry "$OWN" "$1" "${2:--}" "${3:-$(lifted)}"; }   # design <n> [blocked by] [log]
 go() { rounds "TD-$(printf %03d "$1") decision (Alex)" "${2:-Go}" "${3:-Alex}" "${4:-$LOCAL}"; }
 design 30; rec 30 pending pending; go 30
+sed -i -e '/^\*\*Design:/s/$/ (on `<!--`)/' -e '$s/$/\n\nand `-->`/' "$OWN/docs/reviews/TD-030.md"   # quoted marks hide no header line (TD-354)
 design 31; rec 31 pending -; go 31; mv "$OWN/docs/ledger/TD-031.md" "$OWN/docs/ledger/archive/"   # no Go by: line; the entry archived
 design 32 "decision (Alex)"; rec 32 pending pending; go 32                       # gated still
 design 33 - "$(lifted 'Back to Design')"; rec 33 pending pending; go 33          # another answer lifted it
@@ -399,6 +400,29 @@ js=$(cd "$OWN" && python3 "$S/gate_sweep.py" --json 2>&1)
 got=$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(" ".join(r["id"] for r in p["records"]), len(p["records_unread"]), p["records_unread"][0])' "$js" 2>&1)
 [[ "$got" == "TD-030 TD-031 TD-043 1 "*"TD-041.md: Reviews row 'R2 "*"7 cells where its header has 6"* ]] \
   && ok "13k a record with a Reviews row that is not read is named, and its Go waits" || bad "13k: $got / $js"
+
+# ... and so may one with no opening or closing pipe (TD-364)
+for cut in 's/ |$//' 's/^| //'; do
+  sed -i -e "/R2 | 2 /c| R2 | 2 | design | m | 1 | x |" "$OWN/docs/reviews/TD-041.md"; sed -i -e "/^| R2 /$cut" "$OWN/docs/reviews/TD-041.md"
+  publish "$OWN"; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main
+  js=$(cd "$OWN" && python3 "$S/gate_sweep.py" --json 2>&1)
+  got=$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(" ".join(r["id"] for r in p["records"]), len(p["records_unread"]), p["records_unread"][0])' "$js" 2>&1)
+  [[ "$got" == "TD-030 TD-031 TD-043 1 "*"TD-041.md: Reviews row '"*"R2 "*"it has no "*"ing |"* ]] \
+    && ok "13l a Reviews row cut by $cut: the record is named, and its Go waits" || bad "13l $cut: $got / $js"
+done
+
+# ... and a header with no opening or closing pipe hides every review, or every finding (TD-371)
+sed -i '/R2 | 2 /d' "$OWN/docs/reviews/TD-041.md" "$OWN/docs/reviews/TD-039.md"
+printf '\n| id | round | by | topic | finding | class | status |\n|---|---|---|---|---|---|---|\n' >> "$OWN/docs/reviews/TD-041.md"
+cp "$OWN/docs/reviews/TD-041.md" "$TMP/041"; sed -i '/^| review /s/ |$//' "$OWN/docs/reviews/TD-039.md"   # 39's Go is not recorded anyway: not named
+for first in review id; do for cut in 's/ |$//' 's/^| //'; do
+  sed "/^| $first /$cut" "$TMP/041" > "$OWN/docs/reviews/TD-041.md"
+  publish "$OWN"; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main
+  js=$(cd "$OWN" && python3 "$S/gate_sweep.py" --json 2>&1)
+  got=$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(" ".join(r["id"] for r in p["records"]), len(p["records_unread"]), p["records_unread"][0])' "$js" 2>&1)
+  [[ "$got" == "TD-030 TD-031 TD-043 1 "*"TD-041.md: the "*" table's header '"*"$first "*"has no "*"ing |"* ]] \
+    && ok "13m the $first header cut by $cut: the record is named, and its Go waits" || bad "13m $first $cut: $got / $js"
+done; done
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

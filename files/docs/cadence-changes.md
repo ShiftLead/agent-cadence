@@ -12,6 +12,26 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — Each suite run leaves a line of how long it waited and what it used
+Do: read `suite_slot.py usage` for the wait, run time, cores and peak memory per repo and command. A suite that calls `suite_slot.take()` itself calls `slot.ended("passed")` or `slot.ended("failed")` once its workers have ended; without it the line says no outcome. Which run goes when is unchanged.
+See: cadence.md §4.12.4; `suite_slot.py --help`; TD-360.
+
+## 2026-12-23 — A review record whose table header has no opening or closing pipe is refused, not read as having no table
+Do: open and close the header row of the Reviews and findings tables with `|`. `review_stats.py --tally` and `--verdict` exit 2 naming a header that lacks either pipe, and the gate sweep names the record and does not record its Go: fix the header and run it again.
+See: cadence.md §4.8.18; TD-371.
+
+## 2026-12-23 — A review record's row with no opening or closing pipe is named as not read, and the rows after it count
+Do: open and close each Reviews and findings row with `|`, and close a comment after a row on that row's line. `review_stats.py --tally`, and `--verdict` on a pending record, exit 2 naming a row that lacks either pipe: fix it and run it again.
+See: cadence.md §4.8.18; TD-364.
+
+## 2026-12-23 — The report after a merge prints what it found when its time runs out, and says how much it did not look at
+Do: when the post-merge report says *N worktree(s) and M branch(es) not looked at*, take its rows as true and the rest as unknown, not as kept. For the whole report run the command it names, which has no time limit.
+See: cadence.md §1.9; `reap_worktrees.sh --help` (A LIMIT ON THE TIME); TD-362.
+
+## 2026-12-23 — A precheck that waited for a suite slot exits 2 when its pull request changed meanwhile
+Do: when `precheck.py --pr` exits 2 after a wait, read its line. The head moved: run it again on the new head. The PR was merged or closed: there is nothing to run. Nothing ran and nothing is recorded in either case.
+See: cadence.md §4.12.4; TD-357.
+
 ## 2026-12-23 — The rules of §1, §5 to §9 and the appendix are shorter; the cases a tool decides are in that tool's `--help`
 Do: where a page names a command's `--help` (`cadence_config.py`, `cadence_layer.py`, `memory_harvest.py`, `forge.py squash-message`, `reap_worktrees.sh`, `review_stats.py`), read it there for the exact cases. The reasons are in `cadence-rationale.md`. No rule changed.
 See: cadence.md §1, §5 to §9, §A; docs/plans/rule-moves/TD-326.md (agent-cadence); TD-326.
