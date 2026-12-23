@@ -326,6 +326,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 REVIEW_RE = re.compile(
@@ -1477,7 +1478,76 @@ def _patch_id(root, args):
     return out[0] if p.returncode == 0 and out else None
 
 
-def _main_patch_ids(root, base, ref, names):
+_COMMIT_MARK = re.compile(r"(?:\A|(?<=\0))\x01([0-9a-f]{40,64})(?=\0|\n|\Z)")
+
+
+def _commit_files(listing):
+    """[(sha, the file names it changed)] of a `git log --name-only -z --format=%x01%H`. A mark counts
+    only where a record starts, so a file name that holds \\x01 splits nothing."""
+    parts = _COMMIT_MARK.split(listing)
+    return [(sha, frozenset(f.strip("\n") for f in rest.split("\0")) - {""})
+            for sha, rest in zip(parts[1::2], parts[2::2])]
+
+
+def _listable(names):
+    """Whether a listing's names can be compared with these: _commit_files() strips the newline git
+    writes after a commit's mark, so a name that begins or ends with one is not told apart."""
+    return not any("\x01" in f or f != f.strip("\n") for f in names)
+
+
+class MainLine:
+    """origin/<default>'s first-parent commits and the files each changed, for a caller that asks
+    landed_since_edited() of many branches (the reaper, TD-362): each commit is read once, back to the
+    oldest merge-base asked about, where one branch at a time had main's history read again for each.
+    The tip is fixed when this is made, so a fetch in the middle of a run moves no answer."""
+
+    def __init__(self, root):
+        self.root = root
+        ref = default_ref(root)
+        self.ref = (git(["rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], cwd=root) or "").strip() or ref
+        self.commits = []       # (sha, files), newest first
+        self.at = {}            # sha -> its place in commits
+        self.unreadable = False
+        self.patches = {}       # a branch's names -> {sha: its patch-id over them, or None}
+
+    def candidates(self, base, names):
+        """The commits in base..tip that changed every one of `names`, or None when this list cannot
+        say, and the caller asks git for this branch alone."""
+        if self.unreadable or not _listable(names):
+            return None
+        # What is not in base's history is the newest n of the line, wherever base itself lies (a
+        # merge-base may be on a merged side branch, and so not on the line at all).
+        n = self.at.get(base)
+        if n is None:
+            count = git(["rev-list", "--count", "--first-parent", f"{base}..{self.ref}"], cwd=self.root)
+            if count is None:
+                return None
+            n = int(count)
+        if n > len(self.commits) and not self._read(n):
+            return None
+        want = set(names)
+        return [sha for sha, files in self.commits[:n] if want <= files]
+
+    def _read(self, n):
+        """Extend the list to n commits. Read as bytes: one file name on main that is not UTF-8 must
+        not cost every branch its answer. `--no-renames`: a rename would list the new name alone."""
+        have = len(self.commits)
+        try:
+            p = subprocess.run(["git", "log", "--first-parent", "--no-diff-merges", "--no-renames", "--name-only",
+                                "-z", "--format=%x01%H", f"--skip={have}", "-n", str(n - have), self.ref],
+                               cwd=self.root, env=GIT_ENV, capture_output=True, timeout=60, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            p = None
+        more = _commit_files(os.fsdecode(p.stdout)) if p and p.returncode == 0 else []
+        if len(more) != n - have:   # a git without `--no-diff-merges`, among others: not asked again
+            self.unreadable = True
+            return False
+        self.commits += more
+        self.at.update((sha, have + i) for i, (sha, _) in enumerate(more))
+        return True
+
+
+def _main_patch_ids(root, base, ref, names, cands=None, known=None):
     """The patch-ids, over `names`, of the first-parent commits in base..ref that could carry
     the branch's patch — or None when they cannot be had this way (a git without
     `--no-diff-merges`), and the caller asks commit by commit. TD-078: one `git show` and one
@@ -1485,35 +1555,45 @@ def _main_patch_ids(root, base, ref, names):
     branches. Two cuts: only a commit that touches EVERY one of `names` is a candidate (a
     patch over fewer files is another patch; listing names costs no diff), and the
     candidates' diffs go through one `git log -p | git patch-id`. Merges are left out, as
-    `git show <merge> -- <names>` gives them no patch-id either."""
-    if any("\x01" in f or f != f.strip("\n") for f in names):
-        return None  # a name the listing below cannot be split on: ask commit by commit
-    listing = git(["log", "--first-parent", "--no-diff-merges", "--name-only", "-z", "--format=%x01%H",
-                   f"{base}..{ref}", "--", *names], cwd=root)
-    if listing is None:
-        return None
-    want, cands = set(names), []
-    for chunk in listing.split("\x01")[1:]:
-        sha, _, rest = chunk.partition("\n")
-        if {f.strip("\n") for f in rest.split("\0")} - {""} == want:
-            cands.append(sha.strip("\0\n"))
-    ids = set()
-    for i in range(0, len(cands), 200):  # bounded argv
+    `git show <merge> -- <names>` gives them no patch-id either. `cands`: the first cut, already
+    made by a MainLine; `known`: the patch-ids it has over these `names`, added to here, since many
+    branches change the same one or two busy files."""
+    if cands is None:
+        if not _listable(names):
+            return None  # a name the listing below cannot be split on: ask commit by commit
+        listing = git(["log", "--first-parent", "--no-diff-merges", "--name-only", "-z", "--format=%x01%H",
+                       f"{base}..{ref}", "--", *names], cwd=root)
+        if listing is None:
+            return None
+        want = set(names)
+        cands = [sha for sha, files in _commit_files(listing) if files == want]
+    known = {} if known is None else known
+    new = [sha for sha in cands if sha not in known]
+
+    def ask(some):
         # an explicit format: under a user's format.pretty the message is not indented, and a
         # diff pasted into one would be patch-id'd as the commit's own; --no-color, see _patch_id
         log = git(["log", "--no-color", "--no-walk=unsorted", "--no-diff-merges", "--format=commit %H", "-p",
-                   *cands[i:i + 200], "--", *names], cwd=root)
+                   *some, "--", *names], cwd=root)
         if log is None:
             return None
         p = subprocess.run(["git", "patch-id", "--stable"], input=log, cwd=root,
                            capture_output=True, text=True, check=False)
         if p.returncode != 0:
             return None
-        ids |= {line.split()[0] for line in p.stdout.splitlines() if line.split()}
-    return ids
+        got = {sha: pid for pid, sha in (line.split()[:2] for line in p.stdout.splitlines() if line.split())}
+        return {sha: got.get(sha) for sha in some}   # None: no patch over these names
+
+    # A hundred commits an argv, four at a time: 752 candidates in one 3.7 MB file took 8 s in one go.
+    with ThreadPoolExecutor(4) as pool:
+        for got in pool.map(ask, [new[i:i + 100] for i in range(0, len(new), 100)]):
+            if got is None:
+                return None
+            known.update(got)
+    return {known[sha] for sha in cands} - {None}
 
 
-def landed_since_edited(root, branch, squash=None):
+def landed_since_edited(root, branch, squash=None, main=None):
     """TD-059: the scoped test answers "is the branch's content on main NOW", so a branch
     whose squash later had its files edited again on main reads "not landed" forever. The
     second question — did it land on main, which has edited those files since?
@@ -1525,8 +1605,9 @@ def landed_since_edited(root, branch, squash=None):
     when it differs, nothing looser is consulted. Unknown squash: offline, a first-parent
     commit on main since the merge-base whose diff over the branch's files has the branch's
     own patch-id. A coincidental identical change on main still matches — the accepted cost
-    of answering offline."""
-    ref = default_ref(root)
+    of answering offline. `main`: a MainLine, from a caller that asks about many branches; the
+    answers are the same without it."""
+    ref = main.ref if main else default_ref(root)
     base = git(["merge-base", ref, branch], cwd=root)
     if not base:
         return False
@@ -1544,10 +1625,14 @@ def landed_since_edited(root, branch, squash=None):
             return False
         found = True
     else:
+        cands = main.candidates(base, names) if main else None
+        if cands == []:
+            return False   # no commit on main touched all of its files: no patch to compare
         mine = _patch_id(root, ["diff", base, branch, "--", *names])
         if mine is None:
             return False
-        ids = _main_patch_ids(root, base, ref, names)
+        ids = _main_patch_ids(root, base, ref, names, cands,
+                              main.patches.setdefault(tuple(names), {}) if main else None)
         if ids is not None:
             found = mine in ids
         else:

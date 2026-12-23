@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — The report after a merge prints what it found when its time runs out, and says how much it did not look at
+Do: when the post-merge report says *N worktree(s) and M branch(es) not looked at*, take its rows as true and the rest as unknown, not as kept. For the whole report run the command it names, which has no time limit.
+See: cadence.md §1.9; `reap_worktrees.sh --help` (A LIMIT ON THE TIME); TD-362.
+
 ## 2026-12-23 — A precheck that waited for a suite slot exits 2 when its pull request changed meanwhile
 Do: when `precheck.py --pr` exits 2 after a wait, read its line. The head moved: run it again on the new head. The PR was merged or closed: there is nothing to run. Nothing ran and nothing is recorded in either case.
 See: cadence.md §4.12.4; TD-357.

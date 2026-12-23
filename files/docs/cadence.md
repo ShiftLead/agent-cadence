@@ -32,7 +32,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - `scripts/hydrate_worktree.sh` gives a worktree what git does not track, among it the worktree's **own copy** of `.claude/settings.local.json`, refreshed from the main checkout's on every run (§7.2). Its `--hook` warns at session start.
   - `scripts/generate_workspace.sh` writes one workspace that shows every worktree.
   - `scripts/open_worktree.sh <topic>` opens an editor window for one topic. It is the person's (§1.1).
-- **§1.9** **Find the worktrees whose work has landed with `scripts/reap_worktrees.sh`; its `--reap` removes only those with nothing left to lose.** With no option it only reports, which the post-merge hook has it do. `--reap` removes a worktree whose work has landed when all of these hold too:
+- **§1.9** **Find the worktrees whose work has landed with `scripts/reap_worktrees.sh`; its `--reap` removes only those with nothing left to lose.** With no option it only reports, which the post-merge hook has it do; a report that ran out of the hook's time says how many worktrees and branches it did not look at. `--reap` removes a worktree whose work has landed when all of these hold too:
   - it is clean, untracked and ignored files included, and so is every checked-out submodule, whose commits must be on a remote;
   - no live session is in it, and it is not locked;
   - in a constellation, no repo nested in it holds unsaved work.

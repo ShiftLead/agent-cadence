@@ -144,7 +144,8 @@
 # on main, which has edited its files since? That is check_cadence.py's
 # landed_since_edited() — the PR's squash matched by patch-id among main's first-parent
 # commits, offline — called by import, never copied, so the reaper, the cadence check
-# and the sweep share ONE definition. "yes" reports landed=since and counts as landed;
+# and the sweep share ONE definition. One python process answers it for every worktree and
+# branch of a run, and reads main's commits once (TD-362). "yes" reports landed=since and counts as landed;
 # "reverted" (main undid it) and anything it cannot answer (no python3, no
 # check_cadence.py beside the reaper) stay "no", and the worktree survives. Known limit
 # of the predicate: a PARTIAL revert still reads "since"; the other four gates are
@@ -153,19 +154,34 @@
 # BRANCHES WITHOUT A WORKTREE (TD-032) get their own report section and gates —
 # see ORPHAN BRANCHES below the worktree loop.
 #
+# A LIMIT ON THE TIME (TD-362)
+# ----------------------------
+# The post-merge hook gives a run 20 seconds (`--limit`), and a run that was killed there
+# printed nothing at all. So a run with a limit stops by itself a few seconds before it,
+# prints what it found, and says how many worktrees and branches it did not look at.
+# Worktrees are judged first. One that was not looked at, or whose look was cut short, has
+# no row, is only counted, and is never removed. Without `--limit` nothing is cut.
+#
 # USAGE
 #   scripts/reap_worktrees.sh            # report only
 #   scripts/reap_worktrees.sh --reap     # remove the ones that pass every check (worktrees and orphan branches)
 #   scripts/reap_worktrees.sh --quiet    # print nothing when there is nothing to say
+#   scripts/reap_worktrees.sh --limit 20 # stop a little before 20 seconds and say what was not looked at
 
 set -uo pipefail
 
 REAP=0
 QUIET=0
-for a in "$@"; do
+LIMIT=0
+SECONDS=0
+while [[ $# -gt 0 ]]; do
+    a="$1"; shift
     case "$a" in
         --reap) REAP=1 ;;
         --quiet) QUIET=1 ;;
+        --limit)
+            LIMIT="${1:-}"; shift
+            [[ "$LIMIT" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "--limit takes whole seconds, 1 or more" >&2; exit 2; } ;;
         # Print the leading comment block, however long it grows: awk stops at the
         # first non-comment line instead of a hardcoded count. The count it replaces
         # was already two short of the USAGE section, so -h never printed the usage
@@ -175,6 +191,28 @@ for a in "$@"; do
         *) echo "unknown option: $a" >&2; exit 2 ;;
     esac
 done
+
+# The time limit (header: A LIMIT ON THE TIME). STOP_AT is when to stop looking: 3 seconds before
+# the limit, or a quarter of a short one.
+CUT=0
+STOP_AT=0
+if [[ $LIMIT -gt 0 ]]; then
+    margin=$(( LIMIT >= 12 ? 3 : (LIMIT + 3) / 4 ))
+    STOP_AT=$(( LIMIT - margin ))
+fi
+# True once this run must stop looking; it stays true.
+time_up() {
+    [[ $LIMIT -gt 0 && $SECONDS -ge $STOP_AT ]] && CUT=1
+    [[ $CUT -eq 1 ]]
+}
+# within <command>: run it, under a limit for no longer than is left; 124 when it was cut short.
+# Whoever calls it drops the item it was judging once time_up says so, so a cut answer is never used.
+within() {
+    [[ $LIMIT -gt 0 ]] || { "$@"; return; }
+    local left=$(( STOP_AT - SECONDS ))
+    [[ $left -gt 0 ]] || return 124
+    if command -v timeout >/dev/null 2>&1; then timeout "$left" "$@"; else "$@"; fi
+}
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TOP="$(git rev-parse --show-toplevel 2>/dev/null)" && TOP="$(cd "$TOP" && pwd -P)"
@@ -302,7 +340,7 @@ ignored_blockers() {
     local wt="$1" strict="${2:-}" entry p rel depth out
     # A file, not $(...): command substitution drops the NULs -z separates on.
     out="$(mktemp)" || return 1
-    if ! git -C "$wt" status --porcelain -z --ignored --untracked-files=all >"$out" 2>/dev/null; then
+    if ! within git -C "$wt" status --porcelain -z --ignored --untracked-files=all >"$out" 2>/dev/null; then
         rm -f "$out"; return 1
     fi
     while IFS= read -r -d '' entry; do
@@ -312,7 +350,7 @@ ignored_blockers() {
         case "/$rel/" in */__pycache__/*) continue ;; esac
         [[ -L "$wt/$rel" ]] && continue
         if [[ -z "$strict" && "$rel" == .claude/settings.local.json && -x "$HYDRATE" ]] \
-            && "$HYDRATE" --settings-disposable "$wt" >/dev/null 2>&1; then
+            && within "$HYDRATE" --settings-disposable "$wt" >/dev/null 2>&1; then
             continue
         fi
         if [[ -z "$strict" && "$p" == */ && -f "$wt/$rel/.git" && -x "$HYDRATE" ]]; then
@@ -333,10 +371,10 @@ ignored_blockers() {
 # non-zero when the submodules cannot be listed, which the caller treats as not clean.
 submodule_blockers() {
     local wt="$1" subs s b
-    subs="$(git -C "$wt" submodule foreach --quiet --recursive 'printf "%s\n" "$displaypath"' 2>/dev/null)" || return 1
+    subs="$(within git -C "$wt" submodule foreach --quiet --recursive 'printf "%s\n" "$displaypath"' 2>/dev/null)" || return 1
     while IFS= read -r s; do
         [[ -z "$s" ]] && continue
-        if ! b="$(git -C "$wt/$s" status --porcelain --untracked-files=all 2>/dev/null)"; then
+        if ! b="$(within git -C "$wt/$s" status --porcelain --untracked-files=all 2>/dev/null)"; then
             printf '%s: git status failed\n' "$s"
         elif [[ -n "$b" ]]; then
             printf '%s: modified or untracked files\n' "$s"
@@ -355,50 +393,99 @@ submodule_blockers() {
     return 0
 }
 
-# landed_of <branch>: yes | since | empty | no — the scoped landed test (header: THE LANDED
-# TEST IS SCOPED), shared by the worktree loop and the orphan-branch pass so there is
-# ONE implementation of it and its traps (comments in the worktree loop below).
+# landed_of <branch>: sets LANDED to yes | since | empty | no — the scoped landed test (header: THE
+# LANDED TEST IS SCOPED), shared by the worktree loop and the orphan-branch pass so there is
+# ONE implementation of it and its traps (comments in the worktree loop below). It sets a
+# variable, and is never called in $(...): a process started there would not outlive the call.
 landed_of() {
     local branch="$1" base files
+    LANDED=no
     base="$(git merge-base "$BASE" "$branch" 2>/dev/null)"
-    [[ -z "$base" ]] && { echo no; return; }
+    [[ -z "$base" ]] && return
     files=()
     mapfile -d '' -t files < <(git diff --name-only -z "$base" "$branch" 2>/dev/null)
     if [[ ${#files[@]} -eq 0 ]]; then
-        echo empty
+        LANDED=empty
     elif git diff --quiet "$BASE" "$branch" -- "${files[@]}" 2>/dev/null; then
-        echo yes
-    elif [[ "$(since_edited "$branch")" == yes ]]; then
-        echo since
+        LANDED=yes
     else
-        echo no
+        since_edited "$branch"
+        [[ "$SINCE" == yes ]] && LANDED=since
     fi
 }
 
-# since_edited <rev>: yes | reverted | no — TD-059's second question, answered by
+# since_edited <rev>: sets SINCE to yes | reverted | no — TD-059's second question, answered by
 # check_cadence.py's landed_since_edited() (header: THE LANDED TEST IS SCOPED). Any
 # failure to answer is "no": the direction that keeps the worktree.
-since_edited() {
-    local r
-    [[ -f "$CADENCE_PY" ]] || { echo no; return; }
-    r="$(python3 - "$(dirname "$CADENCE_PY")" "$CLONE_ROOT" "$1" <<'PY' 2>/dev/null
+#
+# One python process answers for the whole run (TD-362), started at the first question, so a run
+# that never asks needs no python3: a revision a line in, an answer a line out. An error on
+# one revision answers "no" for that one. A process that died is started again at the next question.
+ASK_PY='
 import sys
 sys.path.insert(0, sys.argv[1])
-from check_cadence import landed_since_edited
-print(landed_since_edited(sys.argv[2], sys.argv[3]))
-PY
-)"
-    case "$r" in yes|reverted) echo "$r" ;; *) echo no ;; esac
+from check_cadence import MainLine, landed_since_edited
+main = MainLine(sys.argv[2])
+for line in sys.stdin:
+    try:
+        answer = landed_since_edited(sys.argv[2], line.rstrip("\n"), main=main) or "no"
+    except Exception:
+        answer = "no"
+    print(answer, flush=True)
+'
+ASK_PID=""
+since_edited() {
+    local r="" wait=()
+    SINCE=no
+    [[ -f "$CADENCE_PY" ]] || return
+    if [[ -z "$ASK_PID" ]]; then
+        # bash unsets ASKED by itself when the process ends (at once, if python3 cannot start): copied here
+        coproc ASKED { exec python3 -c "$ASK_PY" "$(dirname "$CADENCE_PY")" "$CLONE_ROOT" 2>/dev/null; }
+        ASK_PID=$!
+        { exec {ASK_IN}>&"${ASKED[1]-}" {ASK_OUT}<&"${ASKED[0]-}"; } 2>/dev/null || { ASK_PID=""; return; }
+    fi
+    if [[ $LIMIT -gt 0 ]]; then
+        time_up && return
+        wait=(-t $(( STOP_AT - SECONDS )))
+    fi
+    # in a subshell: a write to a process that has died raises SIGPIPE, which would end this script
+    ( printf '%s\n' "$1" >&"$ASK_IN" ) 2>/dev/null
+    if ! read -r ${wait[@]+"${wait[@]}"} r <&"$ASK_OUT"; then
+        time_up || stop_asking
+    fi
+    case "$r" in yes|reverted) SINCE="$r" ;; esac
+}
+stop_asking() {
+    [[ -n "$ASK_PID" ]] || return 0
+    exec {ASK_IN}>&- {ASK_OUT}<&-
+    kill "$ASK_PID" 2>/dev/null
+    wait "$ASK_PID" 2>/dev/null
+    ASK_PID=""
 }
 
 reapable=()
 reapable_branch=()
 reapable_subs=()
 report=""
+unseen=0          # worktrees not looked at, or not to the end, when the time ran out
 
+# Resolved once, not once for each worktree (TD-362: a process per live session per worktree).
+ROOT_REAL="$(realpath "$CLONE_ROOT")"
+LIVE_REAL=()
+while read -r c; do
+    [[ -n "$c" ]] && LIVE_REAL+=("$(realpath "$c" 2>/dev/null)/")
+done <<< "$LIVE_CWDS"
+
+# Two passes, one report in `git worktree list`'s order. The first asks only whether each one's work
+# has landed; the second makes the other checks, on the landed ones first, since no other can be
+# removed: a run that is cut short has then lost the rows that matter least (TD-362).
+wt_path=(); wt_real=(); wt_branch=(); wt_landed=(); rows=()
+first=(); rest=()
 while read -r path; do
     [[ -z "$path" ]] && continue
-    [[ "$(realpath "$path" 2>/dev/null)" == "$(realpath "$CLONE_ROOT")" ]] && continue
+    path_real="$(realpath "$path" 2>/dev/null)"
+    [[ "$path_real" == "$ROOT_REAL" ]] && continue
+    time_up && { unseen=$((unseen+1)); continue; }
 
     branch="$(git -C "$path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
 
@@ -424,8 +511,18 @@ while read -r path; do
     # spaces anywhere in a tracked path has it.
     landed="no"
     if [[ "$branch" != "HEAD" && "$branch" != "?" ]]; then
-        landed="$(landed_of "$branch")"
+        landed_of "$branch"; landed="$LANDED"
     fi
+    time_up && { unseen=$((unseen+1)); continue; }
+    i=${#wt_path[@]}
+    wt_path+=("$path"); wt_real+=("$path_real"); wt_branch+=("$branch"); wt_landed+=("$landed")
+    if [[ "$landed" == "yes" || "$landed" == "since" ]]; then first+=("$i"); else rest+=("$i"); fi
+done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')
+
+for i in ${first[@]+"${first[@]}"} ${rest[@]+"${rest[@]}"}; do
+    time_up && { unseen=$((unseen+1)); continue; }
+    path="${wt_path[$i]}"; path_real="${wt_real[$i]}"; branch="${wt_branch[$i]}"; landed="${wt_landed[$i]}"
+    row=""
 
     # clean: untracked scratch counts, because reaping it destroys it.
     # A `git status` that FAILS (directory moved or deleted out from under the
@@ -436,7 +533,9 @@ while read -r path; do
     blockers=""
     subblockers=""
     if git -C "$path" rev-parse --git-dir >/dev/null 2>&1; then
-        if [[ -z "$(git -C "$path" status --porcelain --untracked-files=all 2>/dev/null)" ]]; then
+        dirt="$(within git -C "$path" status --porcelain --untracked-files=all 2>/dev/null)"
+        [[ $? -eq 124 && $LIMIT -gt 0 ]] && CUT=1   # cut short: no output, and not clean for that
+        if [[ -z "$dirt" ]]; then
             clean="yes"
         else
             clean="no"
@@ -472,12 +571,11 @@ while read -r path; do
         idle="?"
     else
         idle="yes"
-        while read -r c; do
-            [[ -z "$c" ]] && continue
-            case "$(realpath "$c" 2>/dev/null)/" in
-                "$(realpath "$path" 2>/dev/null)"/*) idle="no" ;;
+        for c in ${LIVE_REAL[@]+"${LIVE_REAL[@]}"}; do
+            case "$c" in
+                "$path_real"/*) idle="no" ;;
             esac
-        done <<< "$LIVE_CWDS"
+        done
     fi
 
     unlocked="yes"
@@ -490,11 +588,14 @@ while read -r path; do
     # "no" and keeps the worktree, never as "yes".
     if [[ ! -x "$HYDRATE" ]]; then
         nested="n/a"
-    elif "$HYDRATE" --check --quiet "$path" >/dev/null 2>&1; then
+    elif within "$HYDRATE" --check --quiet "$path" >/dev/null 2>&1; then
         nested="ok"
     else
         nested="no"
     fi
+
+    # Out of time while this one was judged: some of the answers above may be a step cut short.
+    time_up && { unseen=$((unseen+1)); continue; }
 
     if [[ ( "$landed" == "yes" || "$landed" == "since" ) && "$clean" == "yes" && "$idle" == "yes" && "$unlocked" == "yes" \
           && ( "$nested" == "ok" || "$nested" == "n/a" ) ]]; then
@@ -511,23 +612,25 @@ while read -r path; do
         verdict="keep"
     fi
 
-    report+=$(printf '  %-34s %-22s landed=%-3s clean=%-3s idle=%-3s unlocked=%-3s nested=%-3s  %s\n' \
+    row+=$(printf '  %-34s %-22s landed=%-3s clean=%-3s idle=%-3s unlocked=%-3s nested=%-3s  %s\n' \
         "$(basename "$path")" "$branch" "$landed" "$clean" "$idle" "$unlocked" "$nested" "$verdict")
-    report+=$'\n'
+    row+=$'\n'
     if [[ -n "$blockers" ]]; then
         n=0
         while IFS= read -r b; do
             n=$((n+1))
-            [[ $n -le 5 ]] && report+="      ignored, would be destroyed: $b"$'\n'
+            [[ $n -le 5 ]] && row+="      ignored, would be destroyed: $b"$'\n'
         done <<< "$blockers"
-        [[ $n -gt 5 ]] && report+="      … and $((n-5)) more (git -C $path status --ignored)"$'\n'
+        [[ $n -gt 5 ]] && row+="      … and $((n-5)) more (git -C $path status --ignored)"$'\n'
     fi
     if [[ -n "$subblockers" ]]; then
         while IFS= read -r b; do
-            report+="      submodule, would be destroyed: $b"$'\n'
+            row+="      submodule, would be destroyed: $b"$'\n'
         done <<< "$subblockers"
     fi
-done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')
+    rows[i]="$row"
+done
+for i in "${!rows[@]}"; do report+="${rows[$i]}"; done
 
 # --- ORPHAN BRANCHES (TD-032) -------------------------------------------------
 # A branch left behind when its worktree moved on (a worker's `checkout -b` per PR,
@@ -559,16 +662,19 @@ done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}'
 orphans=()
 orphan_sha=()
 orphan_report=""
+unseen_branches=0
 while IFS=' ' read -r ob osha; do
     [[ -z "$ob" ]] && continue
     [[ "$ob" == "$DEFAULT_BRANCH" || "$ob" == "main" ]] && continue
     grep -qxF -- "$ob" <<< "$held" && continue
+    time_up && { unseen_branches=$((unseen_branches+1)); continue; }
     if [[ "$(git rev-list --count "$BASE..$osha" 2>/dev/null)" == "0" ]]; then
         state="contained"
     else
-        state="$(landed_of "$osha")"
+        landed_of "$osha"; state="$LANDED"
         [[ "$state" == "empty" ]] && state="net-empty"   # commits, no net change: kept
     fi
+    time_up && { unseen_branches=$((unseen_branches+1)); continue; }
     if [[ "$state" == "contained" || "$state" == "yes" || "$state" == "since" ]]; then
         verdict="DELETABLE"; orphans+=("$ob"); orphan_sha+=("$osha")
     else
@@ -578,17 +684,35 @@ while IFS=' ' read -r ob osha; do
     orphan_report+=$'\n'
 done < <(git for-each-ref --format='%(refname:short) %(objectname)' refs/heads/)
 
-if [[ -z "$report" && -z "$orphan_report" ]]; then
+stop_asking
+
+# a pinned repo has no scripts/ copy: name the launcher's word (TD-164). Parity: git-hooks/post-merge
+# names the command the same way when it has to stop this script.
+if [[ -n "${CADENCE_REPO_ROOT:-}" ]]; then self="agent-cadence run reap_worktrees.sh"; else self="scripts/reap_worktrees.sh"; fi
+
+# What a cut run says last, --quiet or not: silence would read as "nothing to remove".
+cut_line=""
+if [[ $((unseen + unseen_branches)) -gt 0 ]]; then
+    cut_line="stopped after $SECONDS s, before its limit of $LIMIT s: $unseen worktree(s) and $unseen_branches branch(es) not looked at."
+    if [[ $REAP -eq 0 ]]; then
+        cut_line+=" This is a report, and nothing was removed. For the whole of it, run: $self"
+    else
+        cut_line+=" Those are left alone. For all of them, run: $self --reap"
+    fi
+fi
+
+if [[ -z "$report" && -z "$orphan_report" && -z "$cut_line" ]]; then
     [[ $QUIET -eq 0 ]] && echo "no worktrees besides the main checkout, and no branches without one"
     exit 0
 fi
 
-if [[ ${#reapable[@]} -eq 0 && ${#orphans[@]} -eq 0 && $QUIET -eq 1 ]]; then
+if [[ ${#reapable[@]} -eq 0 && ${#orphans[@]} -eq 0 && $QUIET -eq 1 && -z "$cut_line" ]]; then
     exit 0   # hook mode: silent unless there is something to do
 fi
 
 [[ -n "$report" ]] && { echo "worktrees:"; printf '%s' "$report"; }
 [[ -n "$orphan_report" ]] && { echo "branches without a worktree:"; printf '%s' "$orphan_report"; }
+[[ -n "$cut_line" ]] && { echo; echo "$cut_line"; }
 
 if [[ ${#reapable[@]} -eq 0 && ${#orphans[@]} -eq 0 ]]; then
     exit 0
@@ -596,11 +720,12 @@ fi
 
 if [[ $REAP -eq 0 ]]; then
     echo
-    # a pinned repo has no scripts/ copy: name the launcher's word (TD-164)
-    if [[ -n "${CADENCE_REPO_ROOT:-}" ]]; then self="agent-cadence run reap_worktrees.sh"; else self="scripts/reap_worktrees.sh"; fi
     echo "${#reapable[@]} reapable worktree(s), ${#orphans[@]} deletable branch(es) — run $self --reap to remove"
     exit 0
 fi
+
+# Nothing below is cut: the checks at the destructive step run whole, whatever the limit.
+LIMIT=0
 
 for i in "${!orphans[@]}"; do
     ob="${orphans[$i]}"
