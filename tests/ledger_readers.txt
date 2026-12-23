@@ -4,8 +4,9 @@
 # ledger PR that breaks it merge, so tests/test_ledger_readers.sh fails when an unlisted test uses this
 # checkout's root in a way that can reach docs/ledger or the board.
 #
-# That test only searches the text. It cannot see a script that finds the repo by itself, from its working
-# directory or its own path. To look for real, commit and run `python3 tests/trace_ledger_readers.py`: it
+# That test only searches the text, for the root's variable (DC, ROOT) and the usual ways to find it. It cannot
+# see a relative path read from the directory the suite was started in, nor a script that finds the repo by
+# itself, from its working directory or its own path. To look for real, commit and run `python3 tests/trace_ledger_readers.py`: it
 # runs every test under strace and prints what each one reads (last run of all 97: 2026-12-23).
 test_hostlog.sh
 test_ledger.sh
@@ -24,9 +25,10 @@ test_parity.sh
 # Unlisted tests that use the checkout's root, with how many lines do, and what they read there. When the
 # count changes the test above fails: look at the new line, then correct the count or list the test.
 # root: test_board_kinds.sh 1 files/ alone
+# root: test_cadence_hooks.sh 1 asks git for a fixture's root
 # root: test_cadence_rule.sh 1 greps files, launcher, README.md and CLAUDE.md
 # root: test_forge.sh 1 greps files/scripts
-# root: test_launcher.sh 1 runs the launcher, which reads docs/cadence.toml and files/
+# root: test_launcher.sh 2 runs the launcher, which reads docs/cadence.toml and files/; a fixture script's own $0
 # root: test_ledger_next_id.sh 1 git grep over files, launcher, README.md and CLAUDE.md
 # root: test_ledger_v2.sh 1 files/ and tests/fixtures/
 # root: test_ledgerboard_fixtures.sh 1 checksums tests/ledgerboard/

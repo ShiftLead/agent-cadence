@@ -17,8 +17,9 @@ publish-gate = "required"
 ledger-ids-host = "off"
 
 # A PR that changes only the ledger or the board runs this instead (cadence.md §4.12.8, TD-361): the ledger
-# check, the test files that read either (tests/ledger_readers.txt, which tests/test_ledger_readers.sh keeps
-# right) and the publish gate above. It is short, so it takes no suite slot (`precheck-paths-suite` is unset).
+# check, the test files that read either (tests/ledger_readers.txt, which tests/test_ledger_readers.sh checks)
+# and the publish gate above. It runs tests, but `precheck-paths-suite` stays unset on purpose, against
+# §9.18.4's advice: eight files in under a minute, on about one core, are no suite, and need no slot.
 [precheck-paths]
 "docs/ledger/* docs/user_attention.md docs/user_attention/*" = "python3 files/scripts/ledger.py --check && CI=true ./run_tests.sh --only tests/ledger_readers.txt && git ls-files -z | python3 files/scripts/cadence_layer.py --publish-check --accept docs/publish-accept.txt --files-from -"
 

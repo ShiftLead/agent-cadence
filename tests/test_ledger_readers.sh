@@ -25,19 +25,21 @@ for f in sorted(tests.glob("*.sh")):
     src = f.read_text(encoding="utf-8")
     # the names the test gives this checkout's root: DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     roots = re.findall(r'^\s*(\w+)="?\$\(cd "\$\(dirname "(?:\$\{BASH_SOURCE\[0\]\}|\$0)"\)/\.\."', src, re.M)
-    if not roots:
-        if re.search(r"BASH_SOURCE|git rev-parse --show-toplevel", src):
-            print(f"{f.name}: finds this checkout's root in a way this test does not know")
-        continue
-    var = r"\$(?:\{(?:%s)\}|(?:%s)\b)" % (("|".join(roots),) * 2)
+    names = "|".join(roots) or "(?!)"   # none: a pattern that matches nothing
+    var = rf"\$(?:\{{(?:{names})\}}|(?:{names})\b)"
     lines = [(n, x) for n, x in enumerate(src.splitlines(), 1) if not x.lstrip().startswith("#")]
-    # docs/ledger, the board, or docs/ itself; then the root alone or with a path held in a variable or a glob
-    live = [n for n, x in lines if re.search(var + r"\"?/docs(?:/ledger|/user_attention|/?(?:[^\w/.-]|$)|/[$*])", x)]
-    bare = [n for n, x in lines if n not in live and re.search(var + r"(?!\"?/\.?\w)", x)]
+    # live: docs/ledger, the board or docs/ itself, under the root or, in a test that moves there whole, bare.
+    # bare: the root alone, its .git, or a path held in a variable or a glob; or the root found another way
+    moved = re.search(rf"^cd \"?{var}\"?(?:\s|$)", src, re.M)
+    other = r"BASH_SOURCE|dirname \"?\$0|rev-parse --show-toplevel"
+    live = [n for n, x in lines if re.search(var + r"\"?/docs(?:/ledger|/user_attention|/?(?:[^\w/.-]|$)|/[$*])", x)
+            or moved and re.search(r"(?<![\w/.-])(?:\./)?docs/(?:ledger|user_attention)", x)]
+    bare = [n for n, x in lines if n not in live and re.search(var + r"(?!\"?/(?!\.git\b)\.?\w)", x)
+            or n not in live and re.search(other, x) and not re.match(rf"\s*(?:{names})=", x)]
     if live:
         print(f"{f.name}:{live[0]}: reads docs/ledger or the board")
     if len(bare) != known.get(f.name, 0):
-        print(f"{f.name}: {len(bare)} line(s) use the checkout's root, the list knows {known.get(f.name, 0)}: {bare}")
+        print(f"{f.name}: {len(bare)} line(s) use the checkout's root whole or find it another way, the list knows {known.get(f.name, 0)}: {bare}")
 for name in sorted(set(known) - {f.name for f in tests.glob("*.sh")} | set(known) & listed):
     print(f"{name}: its `# root:` line is stale")
 PY
@@ -51,11 +53,13 @@ T="$TMP/t"; mkdir -p "$T"
 root='DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"'
 i=0
 for l in 'cat "$DC/docs/ledger/README.md"' 'cat "$DC"/docs/user_attention/*' 'ls ${DC}/docs/ledger' 'cp -r "$DC/docs" x' 'cd "$DC" && ls docs' \
-         'git -C "$DC" show HEAD:docs/ledger/README.md' 'cat "$DC/$LEDGER"' 'cp -r "$DC/." x' 'python3 x.py "$DC"' 'ls "$DC"/*'; do
+         'git -C "$DC" show HEAD:docs/ledger/README.md' 'cat "$DC/$LEDGER"' 'cp -r "$DC/." x' 'python3 x.py "$DC"' 'ls "$DC"/*' \
+         'git --git-dir="$DC/.git" show HEAD:docs/ledger/README.md' 'cat "$(dirname "${BASH_SOURCE[0]}")/../docs/ledger/README.md"' \
+         $'cd "$DC" || exit 1\ncat docs/ledger/README.md'; do
     i=$((i+1)); printf '%s\n%s\n' "$root" "$l" > "$T/in$i.sh"
 done
 printf '%s\n' "$root" '# cat "$DC/docs/ledger"' 'S="$DC/files/scripts"; cat "$DC/files/docs/ledger/README.md" "$DC/docs/cadence.toml" "$DC/docs/plans/x.md" "$DC"/tests/*.sh "$DCX"' > "$T/clean.sh"
-printf 'R=$(dirname "${BASH_SOURCE[0]}")\n' > "$T/odd.sh"
+printf 'R=$(dirname "$0")/..; cat "$R/docs/ledger/rank.yml"\n' > "$T/odd.sh"
 : > "$TMP/list"; out=$(check "$T" "$TMP/list"); miss=""
 for ((k = 1; k <= i; k++)); do grep -q "^in$k\.sh:" <<< "$out" || miss="$miss in$k"; done
 [ -z "$miss" ] && grep -q '^odd.sh:' <<< "$out" && ! grep -q '^clean' <<< "$out" \
@@ -76,6 +80,8 @@ own = ["docs/ledger/TD-001.md", "docs/ledger/archive/TD-002.md", "docs/ledger/ra
 hit = P.narrow(entries, own)
 if not hit:
     sys.exit("a ledger and board PR runs the full precheck")
+if hit[0] != ["docs/ledger/*", "docs/user_attention.md", "docs/user_attention/*"]:
+    print(f"the globs changed ({hit[0]}): look for the new path in check() above and in tests/trace_ledger_readers.py too, trace again, then correct this line")
 for other in ("docs/cadence.toml", "docs/plans/x.md", "tests/ledger_readers.txt", "files/docs/ledger/README.md", "docs/user_attention_x.py"):
     if P.narrow(entries, [*own, other]):
         print(f"{other} does not bring the full precheck")

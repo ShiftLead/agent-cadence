@@ -53,7 +53,7 @@ if [ -n "$only" ]; then
     [ -r "$only" ] && [ -n "$names" ] || { echo "run_tests: --only $only names no suite" >&2; exit 2; }
     suites=()
     while read -r name; do
-        [ -f "$DIR/$name" ] && [[ "$name" == *.sh ]] || { echo "run_tests: $only names $name, which is no suite in $DIR" >&2; exit 2; }
+        [ -f "$DIR/$name" ] && [[ "$name" == *.sh && "$name" != */* ]] || { echo "run_tests: $only names $name, which is no suite in $DIR" >&2; exit 2; }
         suites+=("$DIR/$name")
     done <<< "$names"
 fi

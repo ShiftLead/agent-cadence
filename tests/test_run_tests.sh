@@ -145,6 +145,7 @@ printf 'b.sh\nc.sh\n' > "$TMP/only"; run --only "$TMP/only" "$F"
 printf 'g.sh\n' > "$TMP/only"; out=$(CI=true bash "$W" --only "$TMP/only" "$S" 2>&1); rc=$?
 [ $rc -eq 1 ] && ok "--only: a skip fails the run under CI" || bad "--only skip rc=$rc: $out"
 odd=""; printf 'b.sh\ngone.sh\n' > "$TMP/only"; run --only "$TMP/only" "$F"; [ $rc -eq 2 ] && grep -q "names gone.sh" <<< "$out" || odd="$odd gone($rc)"
+printf '../green/a.sh\n' > "$TMP/only"; run --only "$TMP/only" "$F"; [ $rc -eq 2 ] || odd="$odd path($rc)"
 printf '# none\n' > "$TMP/only"; run --only "$TMP/only" "$F"; [ $rc -eq 2 ] || odd="$odd empty($rc)"
 run --only "$TMP/nofile" "$F"; [ $rc -eq 2 ] || odd="$odd nofile($rc)"
 [ -z "$odd" ] && ok "--only: a suite that is not there, an empty list and no list are exit 2" || bad "--only:$odd: $out"
