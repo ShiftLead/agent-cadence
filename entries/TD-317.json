@@ -6,28 +6,15 @@
  "holder": null,
  "branch": "build-td-317",
  "pr": 329,
- "entered_at": "2026-12-17T22:43:03Z",
+ "entered_at": "2026-12-23T19:12:02Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Back to Build": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "02e5f15df291",
-  "ask": "Build ended as other, what next?",
-  "context": "PR #329 holds TD-317's finished design, ready to merge: five review rounds ended on a counted Hold (split or narrow) that the judge confirmed; precheck green at d5dffe9; cadence-review FIXED posted. It does not archive TD-317, which stays open behind decision (Paul) with its Ask and a board decide item, and its seven builds TD-330 to TD-336 are filed held. Archiving the entry would be false until Paul answers and the builds land.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-18T00:45:23Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Split it",
  "verdicts": {},
  "history": [
   {
@@ -77,6 +64,15 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-18T00:45:23Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Split it",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-23T19:12:02Z"
   }
  ],
  "intent": null,
@@ -85,5 +81,7 @@
   "ao-agent-cadence-build-td-317": {}
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
