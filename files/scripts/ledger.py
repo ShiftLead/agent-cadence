@@ -1798,7 +1798,9 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
         if recorded is None:
             return w.say("set", f"refused — {refusal}, and the board at {w.ref} records no answer {label!r} by "
                                 f"{person} to {LBL.tid_of(tid)} {gate} (an open decide item whose Context names it, "
-                                "Decided: by them since the gate was added); nothing was written", 1)
+                                "Decided: by them since the gate was added; one dated the day before it counts only west of "
+                                "UTC, and not where the Log ended an earlier round of the gate on that day or later); "
+                                "nothing was written", 1)
     try:
         boards, names, repo = _boards(w)
         got = [(b, it) for b, it, st in LB.covers(text, gate, boards, repo) if st in ("open", "decided")]
