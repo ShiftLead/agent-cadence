@@ -6,14 +6,14 @@
  "team": "ac-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-agent-cadence-job-pr-383",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-23T09:01:59Z",
+ "holder": null,
+ "branch": "lift/TD-358/shiftlead-short-name-go",
+ "pr": 383,
+ "entered_at": "2026-12-23T09:38:07Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {},
  "history": [
@@ -25,7 +25,21 @@
    "to": "person",
    "head": null,
    "at": "2026-12-23T09:01:59Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-job-pr-383",
+   "to": "merge",
+   "head": "6026b89317d6235a058c6ffa28470ed6a674aaed",
+   "at": "2026-12-23T09:38:07Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "6026b89317d6235a058c6ffa28470ed6a674aaed",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
