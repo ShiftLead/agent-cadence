@@ -6,48 +6,15 @@
  "holder": null,
  "branch": "td-316-code-quality",
  "pr": 393,
- "entered_at": "2026-12-23T12:23:10Z",
+ "entered_at": "2026-12-23T17:02:20Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Split them": "build",
-  "Build both as designed": "build",
-  "One more review round": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "0bdb326954ec-6f683d86944cb8e1",
-  "ask": "Shall the new rules about code go ahead alone, with the search of each push for secrets designed further, or shall both be built now?",
-  "context": "TD-316 is a design: PR #393 holds it finished, four review rounds ended on a counted Hold (split or narrow) that the judge confirmed, precheck green at 65a9a7d1, cadence-review FIXED posted. It does not archive TD-316, which stays open behind decision (Paul) with its Ask and a board decide item; its two builds TD-367 and TD-368 are filed held.",
-  "answers": {
-   "Split them \u2014 a session cuts the design down to the rules and files the search as a design of its own, then brings you the rules to approve": "build",
-   "Build both as designed \u2014 a session records your Go, and sessions then build the rules first and the search second": "build",
-   "One more review round \u2014 a session has the whole design reviewed once more and asks you again": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Sessions that write code would get four short rules, on hiding failures, tests that prove nothing, leftovers and type hints. Reviewers would look for the first three. Separately, each push would be searched for keys and passwords before it leaves the machine, by a free outside program you install once on each computer.",
-   "rounds": [],
-   "open": "Four review rounds ended without settling, mostly over how the search behaves when it is slow or fails. The last fixes were checked for facts but not reviewed as design. The same question is in the pull request as a board item, so your answer here settles both.",
-   "links": [
-    "[Pull request #393](https://github.com/ShiftLead/agent-cadence/pull/393)",
-    "[Synopsis](https://github.com/ShiftLead/agent-cadence/blob/65a9a7d1ad4bce5503e8572c27c68dda3af691ca/docs/synopses/TD-316.md)"
-   ],
-   "full": "TD-316 is a design: PR #393 holds it finished, four review rounds ended on a counted Hold (split or narrow) that the judge confirmed, precheck green at 65a9a7d1, cadence-review FIXED posted. It does not archive TD-316, which stays open behind decision (Paul) with its Ask and a board decide item; its two builds TD-367 and TD-368 are filed held.",
-   "recommend": "Split them",
-   "because": "The reviews kept finding faults in the search and few in the rules, and the rules are useful without it.",
-   "by": "ao-agent-cadence-build-td-316"
-  },
-  "at": "2026-12-23T13:01:47Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Something else: Split them. The rules are approved as designed: build them once the split is merged, with no need to ask me again unless they change. File the secret scan as its own design, aimed first at private repos, where GitHub's own protection isn't on, and have it consider whether turning GitHub's on would be enough. I am open to push back on any of this.",
  "verdicts": {},
  "history": [
   {
@@ -97,6 +64,15 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-23T13:01:47Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Something else: Split them. The rules are approved as designed: build them once the split is merged, with no need to ask me again unless they change. File the secret scan as its own design, aimed first at private repos, where GitHub's own protection isn't on, and have it consider whether turning GitHub's on would be enough. I am open to push back on any of this.",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-23T17:02:20Z"
   }
  ],
  "intent": null,
@@ -105,5 +81,7 @@
   "ao-agent-cadence-build-td-316": {}
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
