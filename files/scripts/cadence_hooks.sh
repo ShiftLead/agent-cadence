@@ -51,10 +51,12 @@
 # wants at a session start. An UNATTENDED session (a ShiftLead worker nobody is driving)
 # can act on none of the other repos' items and paid for them at every start and restart
 # (71 items, ~4,200 tokens on one machine), so it gets its own repo's board only, with no
-# fetch: `--report --due-only --own-board <project>/docs/user_attention.md` — since TD-146 with
-# the one line counting other repos' due items, read from disk (no gh call); nothing of its own
-# when that repo has no board. No fetch also means no open-PR line (TD-052 rides the fetch):
-# such a session's brief has it list PRs itself. Unattended is CADENCE_ATTENTION_SCOPE=own
+# fetch: `--report --due-only --unattended --own-board <project>/docs/user_attention.md` — since
+# TD-146 with the one line counting other repos' due items, read from disk (no gh call); nothing of its own
+# when that repo has no board. Since TD-351 `--unattended` lists only the items a session can act on
+# (decided, replied to, a due watch, an unreadable date, a newer-format board) and gives the rest, which
+# wait on the person, as one line of counts, with no advice to file or triage them. No fetch also
+# means no open-PR line (TD-052 rides the fetch): such a session's brief has it list PRs itself. Unattended is CADENCE_ATTENTION_SCOPE=own
 # and nothing else (=machine forces the full line; any launcher can set either — ShiftLead
 # sets it on every launch, `own` for an unattended session, since its PR #1306). Unset or
 # any other value — a person's terminal, an older launcher — is the machine-wide line:
@@ -63,7 +65,8 @@
 # `own` (the default) is the same `--own-board` line with `--fetch` — this repo's board fetched
 # and its open-PR line kept, as an interactive session had them; `machine` is the full line. A
 # setting that cannot be read is the full line. Only the env's own drops the fetch (TD-077's
-# carry-over, cadence.md §3.9): the count line is every own's, whatever its source.
+# carry-over, cadence.md §3.9.3) and shortens the list (TD-351): the line counting other repos' items
+# is every own's, whatever its source.
 # `/attention` is the machine-wide view either way. `--list` prints the machine form.
 #
 # A CONSTELLATION'S SIBLING (TD-147, cadence.md §9.12)
@@ -179,8 +182,9 @@ case "${1:-}" in
         # a constellation's sibling reads its home's board (CADENCE_HOME, TD-147: §9.12, the board is the home's)
         own_board="${CADENCE_HOME:-${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || echo .)}}/docs/user_attention.md"
         if [ "$scope" = board ]; then
-            # TD-077's carry-over: unfetched, so no open-PR line; the count of the rest is read from disk (TD-146)
-            run_child scripts/nudge_user_attention.py --report --due-only --own-board "$own_board"
+            # TD-077's carry-over: unfetched, so no open-PR line; the count of the rest is read from disk (TD-146);
+            # the person's own items are counts too (TD-351)
+            run_child scripts/nudge_user_attention.py --report --due-only --unattended --own-board "$own_board"
         elif [ "$scope" = own ]; then
             run_child scripts/nudge_user_attention.py --report --due-only --fetch --own-board "$own_board"
         else

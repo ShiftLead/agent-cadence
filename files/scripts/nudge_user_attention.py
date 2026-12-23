@@ -104,6 +104,12 @@ the PRs were not checked. An item's detail block is never on that line: the full
 under the item, at most 20 lines (``MAX_DETAIL_LINES``), each clipped, and ``--json`` carries it as
 ``detail``. A hidden item (``Hide until:``) is left out everywhere but the board-size count.
 
+``--unattended`` (with ``--due-only --own-board``; cadence.md §3.9.3) is that line for a session nobody is
+driving: it lists only what a session can act on — a decided item, a due item with a reply, a due
+``watch``, a date that cannot be read, a board in a newer format — under the same clip and cap. This
+repo's other due items wait on the person and are one line of counts: how many, by kind, and how many
+are past ``escalate-overdue-days``. It never says to file an overdue item or to triage the board.
+
 Usage:
     nudge_user_attention.py [--board PATH] [--dry-run] [--force-weekly]
     nudge_user_attention.py --report [--board PATH ...] [--fetch] [--due-only] [--json]
@@ -365,9 +371,10 @@ def _clip_keep_replies(item: BoardItem) -> str:
 
 
 
-def item_tag(item: BoardItem, today: date) -> str:
+def item_tag(item: BoardItem, today: date, escalate: bool = True) -> str:
     """due_tag (with the recommended answer, TD-066), or — for a decided item (TD-036) —
-    who it now waits on and since when."""
+    who it now waits on and since when. ``escalate=False`` (an unattended session, TD-351) leaves out
+    the advice to file a long-overdue item and close it; the days overdue are in the tag either way."""
     if item.decided is None:
         if item.bad_due is not None:
             return (f"⚠ unparseable due date {_clip(item.bad_due)} — `board_edit.py done` it and "
@@ -383,7 +390,7 @@ def item_tag(item: BoardItem, today: date) -> str:
                                  else "check today" if days == 0 else f"check {days}d overdue")
         else:
             base = due_tag(item, today)
-        esc = escalation(item, today)
+        esc = escalation(item, today) if escalate else None
         esc_tag = f" · ⚠ {esc} — `ledger.py new` it, then `board_edit.py done` it here" if esc else ""
         return base + rec + esc_tag
     text, on = item.decided
@@ -419,6 +426,14 @@ def surfaces_at_start(item: BoardItem, today: date) -> bool:
     if item.hidden(today) or (item.kind == "fyi" and item.decided is None):
         return False
     return item.decided is not None or item.bad_due is not None or item.overdue_days(today) is not None
+
+
+def for_a_session(item: BoardItem, today: date) -> bool:
+    """Of the items surfaces_at_start() shows, one a session can act on (TD-351): decided (its work order),
+    a date nobody can read, a due ``watch`` (a session's own check, cadence.md §3.3.3), or a reply (the
+    person's words to the session it names, §3.5.4). Any other waits on the person."""
+    return surfaces_at_start(item, today) and (item.decided is not None or item.bad_due is not None
+                                               or item.kind == "watch" or bool(item.replies))
 
 
 def build_message(items: list[BoardItem], today: date, weekly: bool) -> str | None:
@@ -1584,7 +1599,8 @@ def own_layer_lines(fetch: bool) -> list[str]:
 
 
 def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: bool = False,
-           as_json: bool = False, own_board: str | None = None, own_repo: str | None = None) -> int:
+           as_json: bool = False, own_board: str | None = None, own_repo: str | None = None,
+           unattended: bool = False) -> int:
     """Machine-wide attention report to stdout. Report mode never delivers:
     deliver()/send_*() are unreachable from here regardless of environment.
 
@@ -1600,7 +1616,11 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
     escalation and size warnings are the own repo's alone. Without due_only (``/attention``'s
     default, TD-146 slice 2) the own repo's section is in full and each other repo's folds to one
     line — its open and due counts and its most overdue item — every board fetched as before.
-    own_repo names the roster repo (by its row's name) to show in full in place of a board path."""
+    own_repo names the roster repo (by its row's name) to show in full in place of a board path.
+
+    unattended (TD-351, with due_only and own_board): only the own repo's items a session can act on
+    are listed (for_a_session()); its other surfacing items are one count line, and the escalation and
+    size warnings are left out."""
     today = date.today()  # noqa: DTZ011  # local civil dates by design (TD-15: one-day skew tolerated at the sweep comparisons)
     # (label, board_path or None, repo_root or None, note)
     rows: list[tuple[str, Path | None, Path | None, str | None]] = []
@@ -1776,6 +1796,8 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
     if due_only:
         due_lines: list[str] = []
         due_items: list[BoardItem] = []
+        persons: list[BoardItem] = []   # TD-351: the due items an unattended session gets as counts
+        persons_late = 0
         decided_lines: list[str] = []
         bad_lines: list[str] = []
         newer_lines: list[str] = []   # boards in a newer format, not read (TD-133)
@@ -1815,8 +1837,13 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
             for item in sorted(items, key=lambda it: _report_sort_key(it, today)):
                 if not surfaces_at_start(item, today):
                     continue
-                n_escalate += escalation(item, today) is not None
-                ln = f"  • {label}{tag}: ({item_tag(item, today)}) {_clip_keep_replies(item)}"
+                late = escalation(item, today) is not None
+                if unattended and not for_a_session(item, today):
+                    persons.append(item)
+                    persons_late += late
+                    continue
+                n_escalate += late
+                ln = f"  • {label}{tag}: ({item_tag(item, today, escalate=not unattended)}) {_clip_keep_replies(item)}"
                 if item.decided is not None:
                     decided_lines.append(ln)
                 elif item.bad_due is not None:
@@ -1830,7 +1857,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
             parts = []
             if due_lines:
                 kinds = kind_counts(due_items)
-                parts.append(f"{len(due_lines)} attention item(s) due"
+                parts.append(f"{len(due_lines)} attention item(s) due" + (" with a reply" if unattended else "")
                              + (f" ({kinds})" if any(it.kind for it in due_items) else ""))
             if decided_lines:
                 parts.append(f"{len(decided_lines)} decided item(s) waiting on a session")
@@ -1848,11 +1875,15 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
                 print(ln)
             if len(listed) > DUE_ONLY_LIST_CAP:
                 print(f"  … and {len(listed) - DUE_ONLY_LIST_CAP} more — run /attention")
-            if n_escalate:
+            if n_escalate and not unattended:
                 # Counts every surfacing item, listed or past the cap — so never "of them".
                 print(f"⚠ {n_escalate} item(s) overdue past their repo's escalate-overdue-days across these boards — "
                       "`ledger.py new` each as a TD, then `board_edit.py done` it on the board (cadence.md §3.3.4)")
-        if oversized:
+        if persons:
+            late_note = f"; {persons_late} past escalate-overdue-days" if persons_late else ""
+            print(f"ℹ {len(persons)} due item(s) in {rows[own_idx][0]} wait on the person, not on this session "
+                  f"({kind_counts(persons)}{late_note}) — cadence.md §3.9.3")
+        if oversized and not unattended:
             print(f"⚠ board(s) over their repo's board-size-warn — triage them (`board_edit.py done`; durable debt "
                   f"`ledger.py new` first): {', '.join(oversized)}")
         if elsewhere:
@@ -2007,6 +2038,9 @@ def main() -> int:
                     help="With --report: this board's repo in full, every other roster repo folded — with "
                          "--due-only into one count line read from disk (TD-146, the attention-scope setting's own), "
                          "else into one line each (/attention's default)")
+    ap.add_argument("--unattended", action="store_true",
+                    help="With --report --due-only --own-board: for a session nobody is driving — list only the items "
+                         "a session can act on, and give the rest of this board's due items as counts (cadence.md §3.9.3)")
     ap.add_argument("--repo", metavar="NAME",
                     help="With --report: as --own-board, for the roster repo of this name (/attention <repo>)")
     ap.add_argument("--json", action="store_true",
@@ -2027,11 +2061,13 @@ def main() -> int:
         ap.error("--own-board and --repo go with --report, without --json or --board")
     if args.own_board and args.repo:
         ap.error("--own-board and --repo are one choice: give one")
+    if args.unattended and not (args.due_only and args.own_board):
+        ap.error("--unattended goes with --report --due-only --own-board")
     if args.json and args.remote:
         ap.error("--json does not cover --remote (the remote tier is text-only)")
     if args.report:
         return report(args.board or [], args.fetch or args.remote, args.due_only, args.remote, args.json,
-                      args.own_board, args.repo)
+                      args.own_board, args.repo, args.unattended)
     if args.board and len(args.board) > 1:
         ap.error("nudge mode takes at most one --board (use --report for a multi-board view)")
 
