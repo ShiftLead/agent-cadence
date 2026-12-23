@@ -109,7 +109,7 @@ The procedure's step 3, which gives a code reviewer its prompt, cites §4.8.23 b
 |---|---|
 | the report lists a finding, whatever else it says | exit 1, the push is refused, with the text below |
 | exit 0, and the report's `scan.state` is `complete` with no finding | prints nothing; the push goes on |
-| anything else: the scanner is missing, failed, left no whole report or one whose `schema_version` is not `1`, or took over 60 seconds | one line, *not scanned*, with the reason, and the install line where it is missing; the push goes on (exit 0), or is refused (exit 1) where the repo sets `secret-scan = "required"` |
+| anything else: the scanner is missing, failed, left no whole report or one whose `schema_version` is not the string `"1"`, or took over 60 seconds | one line, *not scanned*, with the reason, and the install line where it is missing; the push goes on (exit 0), or is refused (exit 1) where the repo sets `secret-scan = "required"` |
 
 Every refusal is exit 1 and never 2: the hook's shim reads 2 as *the launcher could not run the pin* and lets the push go. A `docs/cadence.toml` that cannot be read, or a `secret-scan` value it does not know, counts as `required` here and is said in the line, since what the repo asked for is unknown.
 
@@ -131,7 +131,7 @@ pre-push: BLOCKED — a secret is in the commits you are pushing (cadence.md §7
 
 `docs/secrets-accept.txt` holds a hash of the value and not the value, and is made by hand when first needed.
 
-**What it does not do.** It holds only where the hook runs: a machine with no launcher or one that cannot resolve the pin, a clone whose own `pre-push` hook or `core.hooksPath` was kept, and a repo that opted out of the hook push unscanned, `required` or not. A secret typed only while a merge's conflict is resolved is not seen: `--include=merges` would refuse a push for what `main` already holds. Nor is an annotated tag's message. It reads no old history: a repo that wants that runs the scanner once by hand. The forge's own scanning, and turning it on, is TD-327's.
+**What it does not do.** It holds only where the hook runs: a machine with no launcher or one that cannot resolve the pin, a clone whose own `pre-push` hook or `core.hooksPath` was kept, and a repo that opted out of the hook push unscanned, `required` or not. A secret typed only while a merge's conflict is resolved is not seen: `--include=merges` would refuse a push for what `main` already holds. Nor is an annotated tag's message, nor, on a push to a remote with no tracking refs here, a commit that another remote already has, a private one included. It reads no old history: a repo that wants that runs the scanner once by hand. The forge's own scanning, and turning it on, is TD-327's.
 
 ## The builds
 
