@@ -321,11 +321,32 @@ design 38 - "$(lifted Go sam)"; rec 38 pending pending; go 38 Go sam            
 design 39 - "$(lifted; printf '\n- %s: gate added: decision (Alex)\n- %s: gate lifted: decision (Alex) — by sam; override: away' "$LOCAL" "$LOCAL")"
 rec 39 pending pending; go 39                                                    # gated again, then overridden
 design 40; rec 40 "$LOCAL" Alex; go 40                                           # written already
+design 41 - "$(lifted; printf '\n- %s: gate lift skipped: TD-031 no longer carries decision (Alex)' "$LOCAL")"
+rec 41 pending pending; go 41                                                    # its lift skipped a part: still its Go
+L0=$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=9))')
+design 42 - "$(printf '**Log:**\n- %s: gate added: decision (Alex)\n- %s: gate lifted: decision (Alex) — by Alex; answer "Go"\n- %s: gate added: decision (Alex)\n- %s: gate lifted: decision (Alex) — by Alex; answer "Go"' "$L0" "$L0" "$L0" "$LOCAL")"
+rec 42 pending pending "$L0"; go 42 Go Alex "$L0"                                # gated again that day, lifted days later: another Go
+design 43; rec 43 "$LOCAL" -; go 43                                              # Decided: written, no Go by: line
 publish "$OWN"; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main; echo "[]" > "$FIX/open.json"
 js=$(cd "$OWN" && python3 "$S/gate_sweep.py" --json 2>&1)
 got=$(python3 -c 'import json,sys; print(" ".join("%s/%s/%s" % (r["id"], r["person"], r["date"]) for r in json.loads(sys.argv[1])["records"]))' "$js" 2>&1)
-[ "$got" = "TD-030/Alex/$LOCAL TD-031/Alex/$LOCAL" ] \
-  && ok "13a the plan names a lifted Go its record lacks (a live entry's, an archived one's) and no other: gated still, lifted by another answer, answered again, reviewed since, the judge's, a Go to start, not the gate's person's, overridden since, written already" || bad "13a: $got / $js"
+[ "$got" = "TD-030/Alex/$LOCAL TD-031/Alex/$LOCAL TD-041/Alex/$LOCAL TD-043/Alex/$LOCAL" ] \
+  && ok "13a the plan names a lifted Go its record lacks (a live entry's, an archived one's, one whose lift skipped a part, one half written) and no other: gated still, lifted by another answer, answered again, reviewed since, the judge's, a Go to start, not the gate's person's, overridden since, written already, lifted by a later Go" || bad "13a: $got / $js"
+cat > "$TMP/unread.py" <<'PY'
+import datetime as d, sys
+from pathlib import Path
+import gate_sweep as G
+real = G.read
+def read(io, path, where):
+    if path.endswith("reviews/TD-030.md"):
+        raise G.Unreadable("TD-030 boom")
+    return real(io, path, where)
+G.read = read
+p = G.plan(Path("."), [], G.E.Runner(Path(".")), today_utc=d.date.today(), today_local=d.date.today())
+print(p["records_unread"], [r["id"] for r in p["records"]])
+PY
+u=$(cd "$OWN" && PYTHONPATH="$S" python3 "$TMP/unread.py" 2>&1)
+[ "$u" = "['TD-030 boom'] ['TD-031', 'TD-041', 'TD-043']" ] && ok "13j a record that cannot be read is named, and the rest of the plan stands" || bad "13j: $u"
 [ -z "$(git -C "$BARE" branch --list 'record/*')" ] && ok "13b the plan writes nothing" || bad "13b"
 : > "$GH_LOG"; out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1); rc=$?
 B30="record/TD-030/go-$LOCAL"
@@ -360,16 +381,16 @@ grep -q "'fail'" <<< "$a" && grep -q "Go is by pending" <<< "$a" && grep -q "'pa
   && ok "13g the reach row fails the build before that PR and passes it after" || bad "13g: $a / $b"
 
 # idempotent: the PR open, another open PR on the record, one closed or merged
-n0=$(grep -c '^pr create.*review record' "$GH_LOG"); clean
+n0=$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG"); clean
 printf '[{"number":70,"headRefName":"%s","files":[]},{"number":71,"headRefName":"revise","files":[{"path":"docs/reviews/TD-031.md"}]}]' "$B30" > "$FIX/open.json"
 out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-has "record TD-030 Go by Alex: PR #70 is open" && has "record TD-031 Go by Alex: PR #71 is open" && [ "$(grep -c '^pr create.*review record' "$GH_LOG")" = "$n0" ] \
+has "record TD-030 Go by Alex: PR #70 is open" && has "record TD-031 Go by Alex: PR #71 is open" && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] \
   && ok "13h an open PR, the sweep's or anyone's on that record: nothing opened" || bad "13h: $out"
 echo "[]" > "$FIX/open.json"; k=$(printf %s "$B30" | tr '/?=' '___')
 printf '[{"number":70,"state":"CLOSED"}]' > "$FIX/head_$k"; printf '[{"number":72,"state":"MERGED"}]' > "$FIX/head_${k/030/031}"
 out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
 has "record TD-030 Go by Alex: its PR #70 was closed unmerged — not reopened" && has "record TD-031 Go by Alex: its PR #72 merged and origin/main still lacks it — fetch, then sweep" \
-  && [ "$(grep -c '^pr create.*review record' "$GH_LOG")" = "$n0" ] && ok "13i its PR closed or merged: not opened again, said" || bad "13i: $out"
+  && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] && ok "13i its PR closed or merged: not opened again, said" || bad "13i: $out"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

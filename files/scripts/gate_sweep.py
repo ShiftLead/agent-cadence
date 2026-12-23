@@ -31,7 +31,7 @@ a pure function; this script is the I/O around it:
 - **What it prints.** The plan: each item to file (on which board, its kind, text and ``Context:``), each
   item to close (by board and item id), and each host lift (``until`` reached, an event passed, with its
   evidence), and each Go to record. ``--json``: ``{repo, source, boards: [{board, source}], unread, checks, to_file,
-  to_close, lifts, records}``.
+  to_close, lifts, records, records_unread}``.
   A board that is there and cannot be read (a git call failed or timed out) is left out and named under
   ``unread``, never read as absent; this repo's own ledger or board unreadable is no plan at all.
 
@@ -85,7 +85,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -210,11 +210,9 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
     for k in closing:
         if k not in out["to_close"].setdefault(name, []):
             out["to_close"][name].append(k)
-    try:
-        out["records"] = unrecorded_gos([text, arch], boards, repo, lambda path: read(io, path, top.name))
-    except Unreadable as e:
-        raise LB.Refused(str(e)) from None
-    return {"repo": repo, "source": source, "boards": read_from, "unread": unread,
+    records_unread: list[str] = []
+    out["records"] = unrecorded_gos([text, arch], boards, repo, lambda path: read(io, path, top.name), records_unread)
+    return {"repo": repo, "source": source, "boards": read_from, "unread": unread, "records_unread": records_unread,
             "checks": [{k: c[k] for k in ("id", "name", "outcome", "evidence", "why")} for c in checks], **out}
 
 
@@ -274,7 +272,8 @@ def unanswered(text: str, checks: list[dict], boards: list, repo: str, today_utc
 ROUNDS_ANSWER = "one more round"   # the answer only a design's end-of-rounds item offers (cadence.md §4.8.19)
 
 
-def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at) -> list[dict]:
+def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
+                   unread: list[str]) -> list[dict]:
     """Each design whose person's Go is on a board and not in its review record (TD-344): ``{id, path, person,
     date, item}``. A Go pressed in a tool lifts the gates in a PR that may touch no other file (cadence.md
     §4.6.2, §4.6.3), so the record is left ``pending`` and the ``reach`` row holds every far-reaching build.
@@ -285,7 +284,8 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at) ->
     lifted, or a design held again, is still open), and the last its Log says of a decision must be that person's
     lift with *Go* (an item can read Go while *Back to Design* lifted the gate); and no gate added and no review
     run may be later than the answer: that is a new question. The record must be ``rounds`` with a line
-    still ``pending``; what it already says otherwise is never changed."""
+    still ``pending``; what it already says otherwise is never changed. A record that cannot be read is named in
+    ``unread``."""
     answered: dict[int, list[dict]] = {}
     for r in LB._read_boards(boards, repo):
         it = r["item"]
@@ -297,7 +297,7 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at) ->
     out = []
     for num, reads in sorted(answered.items()):
         day = max(r["item"].decided[1] for r in reads)
-        # two answers on one day: with the gate gone (below), the Go is the later, since the others keep it
+        # two answers on one day: the Go is read as the later, since the others keep the gate and it is gone (below)
         r = next((r for r in reads if r["item"].decided[1] == day and r["item"].decided[0].strip().lower() == "go"), None)
         body = bodies.get(num)
         if r is None or body is None or r["item"].decided_delegate:
@@ -309,19 +309,30 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at) ->
         entry = LB.entries(body)[0]
         if re.search(r"\bdecision\s*\(", entry["blocked_raw"] or "", re.I):
             continue
-        path, text = next(((p, t) for p in (f"{RS.REVIEWS_DIR}/TD-{num:03d}.md", f"{RS.REVIEWS_DIR}/TD-{num}.md")
-                           if (t := read_at(p)) is not None), (None, None))
+        try:
+            path, text = next(((p, t) for p in (f"{RS.REVIEWS_DIR}/TD-{num:03d}.md", f"{RS.REVIEWS_DIR}/TD-{num}.md")
+                               if (t := read_at(p)) is not None), (None, None))
+        except Unreadable as e:
+            unread.append(str(e))   # this record alone is left for the next sweep, and said
+            continue
         if text is None or recorded(text, person, day) is None:
             continue
         rec, _ = RS.parse_record(text, path, repo, num)
         if rec is None or rec["source"] != "rounds":
             continue
         try:
-            gates = [ln for ln in LB.log_lines(body) if LB._gate_key(ln.get("gate") or "").startswith("decision (")]
+            # a `gate lift skipped` line, which decide_lift() writes after the lift, is about a part's gate, not this one
+            gates = [ln for ln in LB.log_lines(body) if ln["kind"] != "gate-lift-skipped"
+                     and LB._gate_key(ln.get("gate") or "").startswith("decision (")]
             last = gates[-1] if gates else {}
             if not (last.get("kind") == "gate-lifted" and LB._gate_key(last["gate"]) == gate and not last.get("delegate")
                     and (last.get("by") or "").lower() == by and (last.get("label") or "").strip().lower() == "go"):
                 continue   # what ended the wait was not this Go: another answer, an override, a gate put back since
+            # an earlier round of the gate ended on the answer's day or later: the answer may be that round's, unless
+            # the last lift is the answer's own, on its day (the Log's UTC day may be the next one)
+            if (any(ln["kind"] in ("gate-lifted", "gate-reassigned") and ln["date"] >= day.isoformat() for ln in gates[:-1])
+                    and date.fromisoformat(last["date"]) > day + timedelta(days=1)):
+                continue
             since = [*(ln["date"] for ln in gates if ln["kind"] == "gate-added"),
                      *(v["date"] for v in rec["reviews"] if RS.DATE_RE.fullmatch(v["date"]))]
             fresh = all(A._answers_gate_added(day, date.fromisoformat(d), []) for d in since)
@@ -343,7 +354,7 @@ def recorded(text: str, person: str, day: date) -> str | None:
         return None
     d, g = LB.first_word(decided.group(2)), LB.first_word(go.group(2)) if go else ""
     d_open, g_open = d in ("", "pending"), g in ("", "pending", "none")
-    if not (d_open or (g_open and go)) or not (d_open or d == day.isoformat()) \
+    if not (d_open or g_open) or not (d_open or d == day.isoformat()) \
             or not (g_open or go.group(2).lower() == person.lower()):
         return None
     edits = [(decided.start(), decided.end(), f"**Decided:** {day.isoformat()}")] if d_open else []
@@ -719,6 +730,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  board {b['board']} ({b['source']})")
     for u in p["unread"]:
         print(f"  ⚠ board not read: {u} — an item there is not seen, so the plan may file it again")
+    for u in p["records_unread"]:
+        print(f"  ⚠ review record not read: {u} — a Go it lacks waits for the next sweep")
     for c in p["checks"]:
         print(f"  check {c['id']} event ({c['name']}): {c['outcome'] or 'no outcome'} — {c['evidence'] or c['why']}")
     for board, items in p["to_file"].items():
