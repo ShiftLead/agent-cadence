@@ -107,7 +107,7 @@ unreadable="$(printf '%s\n' "$current" | sed -n 's/=null$//p' | tr '\n' ' ')"
 if [ -n "$unreadable" ]; then
     echo "cannot verify: the forge read ${unreadable% } as null on $REPO — a non-admin cannot see these; ask an admin to run this" >&2; exit 2
 fi
-echo "$REPO — merge settings vs cadence.md §4:"
+echo "$REPO — merge settings vs cadence.md §4.7:"
 compare "$current"
 
 # TD-117: the workflows that run on every PR, read from this checkout's .github/workflows —
@@ -153,7 +153,7 @@ PY
 if [ "$FROM_ORIGIN" = 1 ]; then
     mapfile -t prw < <(pr_workflows)
     if [ "${#prw[@]}" -gt 0 ]; then
-        echo "workflows that run on every PR (each run costs CI minutes; cadence.md §4.12): ${prw[*]}"
+        echo "workflows that run on every PR (each run costs CI minutes; cadence.md §4.12.11): ${prw[*]}"
         if [ -n "$(python3 "$(dirname "$0")/cadence_config.py" get precheck 2>/dev/null)" ]; then
             echo "  precheck is set: keep in CI only what a session cannot easily run (several platforms or versions, a clean runner)"
         else
@@ -168,7 +168,7 @@ if [ "${#DRIFT[@]}" -eq 0 ]; then
     echo "clean: nothing to change"; exit 0
 fi
 if [ "$MODE" = check ]; then
-    echo "drift: re-run with --apply to set the cadence values (auto-delete has a stacked-PR caveat, §4)"
+    echo "drift: re-run with --apply to set the cadence values (auto-delete has a stacked-PR caveat, cadence.md §4.7)"
     exit 1
 fi
 

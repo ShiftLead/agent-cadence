@@ -1663,6 +1663,14 @@ def origin_slug(root: "Path | str") -> str:
 # wrote, reviewed, checked and merged the change. squash_message() is the pure part; the model and
 # the merger's name are read exactly as git-hooks/prepare-commit-msg reads them (cadence.md §9.9).
 
+SQUASH_HELP = """Compose PR N's squash message (cadence.md §4.2) into OUT/subject, OUT/body and OUT/sha. Merges nothing.
+
+The subject is `<title> (#<n>)` (GitLab `(!<n>)`). The body is the PR's commits, then one trailer paragraph,
+last. One commit gives its body; several give each as `* <subject>` and its body, oldest first. The
+trailers are the ones cadence.md §4.2 lists, in its order: Co-Authored-By once per email with case ignored, the
+commits' own before the authors not among them; Agent-Model every distinct model the commits name, first seen first."""
+
+
 class SquashRefused(Exception):
     """The message cannot be composed (no name to merge under, a bad AGENT_NAME): no merge."""
 
@@ -1848,7 +1856,7 @@ def read_gate(path: str, n: int) -> tuple[str, list[str], str | None]:
         raise SquashRefused(f"no gate file to compose from ({e}) — run check_cadence.py --pr {n} --trailers FILE") from None
     lines = [ln for ln in lines if ln.strip()]
     if not lines:
-        raise SquashRefused("the gate file is empty: the cadence check could not read the PR — nothing is composed")
+        raise SquashRefused("the gate file is empty: the cadence check could not read the PR — nothing is composed (cadence.md §4.2)")
     if f"pr {n}" not in lines[:1]:
         raise SquashRefused(f"the gate file is not PR {n}'s (it starts {lines[0][:40]!r})")
     expect = next((ln[7:].strip() for ln in lines if ln.startswith("expect ")), "")
@@ -1880,7 +1888,7 @@ def squash_files(f, n: int, gate: str, out: str, why: str | None, env: "dict | N
     if unverified is not None:
         if why is None:
             raise SquashRefused(f"the gate did not pass (unverified {unverified}) — compose only with "
-                                "--unverified \"<why>\", said in the PR")
+                                "--unverified \"<why>\", said in the PR (cadence.md §4.2)")
         why_line = _one_line(why).encode("utf-8")[:200].decode("utf-8", "ignore").strip()
         if not why_line:
             raise SquashRefused("--unverified needs a why")
@@ -1921,7 +1929,7 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("number", type=int)
     i = sub.add_parser("in-flight")
     i.add_argument("id")
-    q = sub.add_parser("squash-message")
+    q = sub.add_parser("squash-message", description=SQUASH_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     q.add_argument("number", type=int)
     q.add_argument("--gate", required=True, help="the file check_cadence.py --pr N --trailers wrote")
     q.add_argument("--out", required=True, help="the directory to write subject, body and sha into")
