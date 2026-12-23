@@ -106,6 +106,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cadence_config  # noqa: E402
+import cadence_rule  # noqa: E402
 
 MAX_BYTES = 64 * 1024   # one layer's ceiling in the session's context; the rest is cut, and said so
 GIT_TIMEOUT = 5
@@ -276,7 +277,7 @@ def where(r: dict) -> str:
 # list item is an unkeyed rule: it holds, and is listed as such, but no tool can say what it changes.
 # Bounded § numbers (no int() of a 5000-digit key) and no two adjacent runs of the same
 # whitespace (a line of spaces must not backtrack quadratically at session start).
-RULE_RE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*)?§(\d{1,4}(?:\.\d{1,4}){0,4})(?:\*\*)?[ \t]+"
+RULE_RE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*)?§((?:\d{1,4}|A)(?:\.\d{1,4}){0,4})(?:\*\*)?[ \t]+"
                      r"(override|add)(?:[ \t]*\*\*)?[ \t]*:(?:\*\*)?[ \t]*(.*)$", re.IGNORECASE)
 ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
 FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
@@ -286,15 +287,16 @@ HOOK_WARNINGS = 5   # the session's context is no place for a list: --effective 
 
 
 def known_sections() -> set[str] | None:
-    """Every § cadence.md defines — its `## N.` sections and its `**§N.M**` rules — or None
-    when there is no cadence.md beside this script to read."""
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "cadence.md")
+    """Every § cadence.md defines, its sections and its rules, the appendix (`A`) among them, as
+    cadence_rule.py reads them (the grammar is its alone, cadence.md §7.9) — or None when there is
+    no cadence.md beside this script to read."""
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
+        with open(cadence_rule.DEFAULT, encoding="utf-8", errors="replace") as f:
             text = f.read()
     except OSError:
         return None
-    return set(re.findall(r"(?m)^## (\d+)\. ", text)) | set(re.findall(r"\*\*§(\d+(?:\.\d+)+)\*\*", text))
+    sections, found = cadence_rule.parse(text)
+    return set(sections) | {r.number for r in found}
 
 
 def rules(text: str) -> list[dict]:
@@ -330,7 +332,7 @@ def rules(text: str) -> list[dict]:
         if m or prev_blank or ITEM_RE.match(ln):
             said = (m.group(3) if m else ln.strip()).strip()
             said = said if len(said) <= TEXT_SHOWN else said[:TEXT_SHOWN - 1] + "…"
-            out.append({"line": n, "sec": m.group(1) if m else None, "verb": m.group(2).lower() if m else None,
+            out.append({"line": n, "sec": cadence_rule.norm(m.group(1)) if m else None, "verb": m.group(2).lower() if m else None,
                         "text": said})
         prev_blank = False
     return out
@@ -366,8 +368,9 @@ def effective(layers: list[tuple[int, str]]) -> dict:
     return {"rules": keyed, "unkeyed": unkeyed, "problems": problems}
 
 
-def _sec_key(sec: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in sec.split("."))
+def _sec_key(sec: str) -> tuple[tuple[bool, int], ...]:
+    """Sorts §s by number, the appendix (`A`) after every section."""
+    return tuple((x == "A", 0 if x == "A" else int(x)) for x in sec.split("."))
 
 
 def superseder(r: dict) -> str:
