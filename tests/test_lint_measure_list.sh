@@ -58,6 +58,9 @@ got "6d a tier that is off and has faults is one entry, and is not recommended" 
 for i in $(seq 1 25); do put "src/f$i.py" <<< 'import os'; done; run --measure; [ "$(grep -c '^  .*: .*[0-9]+[0-9]' <<< "$out")" = 20 ] && says "20 of 27: --files" && ok "6e twenty files in the text" || bad "6e"
 run --measure --files; [ "$(grep -c '^  .*: .*[0-9]+[0-9]' <<< "$out")" = 27 ] && ok "6f and all with --files" || bad "6f"
 out=$(cd "$R/src" && python3 "$LINT" --measure f1.py 2>&1); rc=$?; row F401 1 0 && says "only src/f1.py was counted" && ok "6g a path in the repo is counted alone" || bad "6g"
+put lib/a.py <<< 'def f(x): return x'; conf; run --baseline; run --measure src; row dead 0 25 && row types 0 0 && says "typed share: no functions" && ok "6j its record and its typed share too" || bad "6j"
+ln -s ../lib/real.txt "$R/src/link.py"; printf 'import os\n' | put lib/real.txt; run --measure src/link.py; row F401 1 0 && ok "6k a link is counted under its own name" || bad "6k"
+rm "$R/src/link.py"; sed -i 's/  # noqa.*//' "$R"/src/f*.py; ln -s "$R" "$TMP/repo-link"; run --measure "$TMP/repo-link"; row F401 25 0 && ! says "was counted" && ok "6l and a link to the repo is the repo" || bad "6l"
 out=$(cd "$TMP" && python3 "$LINT" --measure "$R" 2>&1); rc=$?; row F401 25 0 && ! says "was counted" && ok "6h and a repo's path is the repo" || bad "6h"
 run --measure nowhere; [ "$rc" = 2 ] && says "no such file or folder" && ok "6i a path there is not is refused" || bad "6i"
 
@@ -78,5 +81,7 @@ back; printf 'import os  # noqa: F401  [cadence-baseline: F401]\n' | put src/b.p
 g checkout -q main; run; last "8e on the default branch there is no base" "recorded faults: 8"
 g checkout -q topic; g reset -q --hard main; printf '[lint]\nset = 5\n' | put docs/cadence.toml; save bad; g update-ref refs/remotes/origin/main HEAD
 conf; save y -m "Lint-change: a test"; run; last "8f nor one that can be read" "recorded faults: 8"
+g checkout -q -- .; printf 'extend = "gone.toml"\n' | put ruff.toml; save bad; g update-ref refs/remotes/origin/main HEAD
+rm "$R/ruff.toml"; save z -m "Lint-change: a test"; run; last "8g nor one whose ruff config cannot be read" "recorded faults: 8"
 
 finish

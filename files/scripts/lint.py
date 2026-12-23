@@ -72,7 +72,7 @@ The measure (TD-332). `--measure` runs every tier, whatever `tiers` says, with t
 it has a [lint]. PATH is a repo, or a file or folder in one, which is then counted alone. *New* is what ruff reports,
 *recorded* what a marker excuses; an excuse with a reason is in neither. A file no rule can read counts as a likely bug,
 `invalid-syntax`. What the repo's `per-file-ignores` hide is counted and named; what its `extend-per-file-ignores` hide
-can only be named. The typed share is the functions outside the exempt paths that have every hint the `types` tier asks
+can only be named, and what its `exclude` leaves out is not counted, as in any run. The typed share is the functions outside the exempt paths that have every hint the `types` tier asks
 for, dropped codes among them. It recommends the tiers to turn on (bug, dead, types and complexity; one that finds
 nothing; one the repo has on), the codes the repo's own ruff runs today that would stop, and the clean-up's pieces in order, at
 most 40 faults each, then one line for each other tier with faults. Faults never fail it. --json prints (remarks go to stderr):
@@ -481,7 +481,7 @@ class Ruff:
         if not files:
             report.notes.append("warning: ruff found no file to read: if there is code here, `[lint] skip` or the ruff config leaves it out")
         found = self.check(config)
-        broken = {f.path for f in found if f.code == "invalid-syntax"}
+        broken = {f.path for f in found if f.code in ("invalid-syntax", "E902")}
         for path in self.scan(files) - broken:
             report.refused.append(("", f"{path}: ruff reads this file and Python {sys.version.split()[0]} does not, so its excuses were not read"))
         report.faults, _ = self.judge(found, on, self.all_stale(extended))
@@ -560,9 +560,12 @@ class Ruff:
         p = self.call(*args)
         try:
             found = json.loads(p.stdout)
-            # `ruff format` exits 2 for a file it cannot parse and reports it like any other fault; any other 2 is a failed run.
-            if p.returncode not in (0, 1) and not any(d["code"] == "invalid-syntax" for d in found):
+            # `ruff format` exits 2 for a file it cannot parse or read and reports it like any other fault; any other 2 is a
+            # failed run. The one it cannot read is `io` there, and E902 to `ruff check`.
+            if p.returncode not in (0, 1) and not any(d["code"] in ("invalid-syntax", "io") for d in found):
                 raise ValueError
+            for d in found:
+                d["code"] = "E902" if d["code"] == "io" else d["code"]
         except ValueError:
             said = p.stderr.strip() or p.stdout.strip()[:500] or "it said nothing"
             raise CannotRun("", f"ruff {args[0]} failed (exit {p.returncode}): {said}") from None
@@ -747,7 +750,7 @@ class Ruff:
     def typed_share(self, files: list[str]) -> tuple[int, int, list[str]]:
         """(the functions of these files with every hint, all of them, the files Python cannot parse). Exempt paths and
         `@overload` stubs are left out. ruff judges the hints; at a limit of 0 its C901 reports every function there is,
-        so a file it does not name there is exempt, or has none."""
+        so a file it does not name there is exempt, has none, or is one ruff cannot parse, which run() reports."""
         codes = sorted(c for c, t in self.rules.items() if t == "types")
         held = {**self.spec["setting"], "lint.mccabe.max-complexity": 0,
                 "lint.per-file-ignores": {g: [*codes, "C901"] for g in self.lint["exempt"]}}
@@ -1424,7 +1427,8 @@ def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[st
         recorded = [f for f in tool.held if inside(f.path)]
         if files:
             typed, total, unread = tool.typed_share(files)
-            remarks += [f"{path}: Python {sys.version.split()[0]} cannot parse it, so its functions are not in the typed share" for path in unread]
+            unread += [f.path for f in new if f.code in ("invalid-syntax", "E902")]
+            remarks += [f"{path}: it cannot be parsed, so its functions are not in the typed share" for path in sorted(set(unread))]
             out["languages"][Ruff.language] = {"measured": True, "tiers": {}, "files": [], "typed_share": {"typed": typed, "total": total}}
     tiers: dict[str, tuple[list[Fault], list[Fault]]] = {
         t: ([f for f in new if tool.tier_of(f.code) == t], [f for f in recorded if tool.tier_of(f.code) == t]) for t in cadence_config.LINT_TIERS}
@@ -1484,8 +1488,10 @@ def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:
 
 
 def measure_repo(root: str, a: argparse.Namespace) -> int:
-    at = os.path.realpath(os.path.join(a.repo or ".", a.measure))
-    found, remarks = measure(root, a.generation, os.path.relpath(at, os.path.realpath(root)) if a.measure else ".")
+    at, top = os.path.abspath(os.path.join(a.repo or ".", a.measure)), os.path.realpath(root)
+    # a link in the repo is counted under its own name; one from outside it, to the repo, is the repo
+    part = os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(at)), os.path.basename(at)), top)
+    found, remarks = measure(root, a.generation, part if a.measure and not part.startswith("..") else os.path.relpath(os.path.realpath(at), top))
     if a.json:
         print("\n".join(remarks), end="\n" if remarks else "", file=sys.stderr)
         print(json.dumps(found, indent=2))

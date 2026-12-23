@@ -46,7 +46,11 @@ run --baseline; [ "$rc" = 0 ] && says "its \`select\` runs I001, which the set w
 printf '[lint]\nselect = ["I001"]\nextend-select = ["I001"]\n' | put ruff.toml; run --measure; ! says "would stop" && ok "2d not once extend-select has it" || bad "2d"
 printf '[lint]\nselect = ["I"]\n' | put ruff.toml; conf 'tiers = "bug, style"'; j; ! says "would stop" && ok "2e nor where the tier is on" || bad "2e"
 got "2f which stays recommended, though it has a fault" '"style" in rec["tiers"]' true
-rm "$R/ruff.toml"; run --measure; says "no ruff config: with no \`select\`, ruff runs its defaults here, and the set would stop" && says "ASYNC " && ok "2g with no config, ruff's defaults, by family" || bad "2g"
+conf 'tiers = "bug"' '[lint.drop]' '"I001" = "a test"'; put src/s.py <<< 'X = "%s" % 1'; run --measure; row style 1 0 && ! says "I001" && ok "2h nor one the repo drops" || bad "2h"
+printf 'force-exclude = true\nexclude = ["scripts"]\npreview = true\n[lint]\nselect = ["E226", "T201"]\nextend-select = ["E226"]\n' | put ruff.toml
+run --measure; says "runs T201, which" && ! row T201 1 0 && ok "2i a preview rule in extend-select is kept, one outside the set is in no tier, and an exclude of this script's folder hides nothing" || bad "2i"
+run --fix-stale; ! says "would stop" && ok "2j --fix-stale does not say it" || bad "2j"
+rm "$R/ruff.toml"; conf; run --measure; says "no ruff config: with no \`select\`, ruff runs its defaults here, and the set would stop" && says "ASYNC " && ok "2g with no config, ruff's defaults, by family" || bad "2g"
 
 # 3. a repo that has taken no set, or none, or names one
 repo; rm "$R/docs/cadence.toml"; printf 'import os\n' | put src/a.py
@@ -64,6 +68,9 @@ faults src/b.py 3; printf 'src/c.py\n' | put .gitignore; put src/c.py <<< 'X = 1
 [ "$rc" = 0 ] && row F401 2 0 && says "turns off F401 in src/a.py; counted here" && says "turns off F401 in src/b.py; not counted" && ok "4 what per-file-ignores hides is counted, what the extended form hides is named" || bad "4"
 says "sub/ruff.toml: a second ruff config" && says "src/c.py: git tracks it" && ok "4b a second config and a hidden file are named" || bad "4b"
 printf '[per-file-ignores]\n"src/a.py" = ["F401"]\n' | put ruff.toml; run --measure; row F401 5 0 && ok "4c nor does the old top-level form hide any" || bad "4c"
-put src/bad.py <<< 'def f(:'; run --measure; [ "$rc" = 0 ] && row bug "[1-9]" 0 && row invalid-syntax "[1-9]" 0 && ok "4d a file no rule can read counts as a likely bug" || bad "4d"
+put src/bad.py <<< 'def f(:'; run --measure; [ "$rc" = 0 ] && row bug "[1-9]" 0 && row invalid-syntax "[1-9]" 0 && says "src/bad.py: it cannot be parsed, so its functions are not in the typed share" && ok "4d a file no rule can read counts as a likely bug, and the typed share says it is left out" || bad "4d"
+repo; put src/b.py <<< 'import os'; printf '# coding: latin-1\nX = "\xe9"\n' | put src/a.py; ln -s nowhere.py "$R/src/link.py"; put src/n.ipynb <<< '{}'; run --measure
+[ "$rc" = 0 ] && row E902 2 0 && row F401 1 0 && says "src/a.py: it cannot be parsed" && says "1 notebook(s) not read" && ok "4e nor does one ruff cannot open stop the count" || bad "4e"
+conf 'tiers = "all"'; run --baseline; run; [ "$rc" = 1 ] && [ "$(grep -c '^src/a.py:.*E902' <<< "$out")" = 1 ] && ok "4f a run with the format tier on reports it once" || bad "4f"
 
 finish
