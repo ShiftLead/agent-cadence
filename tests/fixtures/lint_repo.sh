@@ -1,4 +1,4 @@
-# Sourced by tests/test_lint_baseline.sh, tests/test_lint_pr.sh and tests/test_lint_pr_settings.sh (TD-331): a fixture repo with a branch off its
+# Sourced by the tests/test_lint_*.sh of the record, the pull request and the measure (TD-331, TD-332): a fixture repo with a branch off its
 # origin's main, lint.py run on it with the real ruff, and how each says pass or fail. Offline. No test by itself.
 set -u
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -72,3 +72,16 @@ assert s.count(a) == 1, (s.count(a), a, s)
 open(p, "w").write(s.replace(a, b))
 P
 }
+
+# lint.py --measure (TD-332): run it for its JSON, and look into that or into the text's table
+j() { python3 "$LINT" --repo "$R" --measure --json "$@" 2>"$TMP/err" > "$TMP/out"; rc=$?; out="$(cat "$TMP/out" "$TMP/err")"; }
+# got NAME EXPR WANTED: a Python expression over the JSON, `py` its python part, `rec` what it recommends
+got() { local v; v=$(python3 - "$TMP/out" "$2" 2>&1 <<'P'
+import json, sys
+d = json.load(open(sys.argv[1])); py = d["languages"].get("python"); rec = d["recommend"]
+print(json.dumps(eval(sys.argv[2])))
+P
+); [ "$v" = "$3" ] && ok "$1" || { out="$v"; bad "$1 (wanted $3)"; }; }
+state() { (cd "$R" && find . -type f -print0 | sort -z | xargs -0 sha256sum; find . | sort); }
+row() { grep -qE "^ *$1 +$2 +$3\$" <<< "$out"; }   # row NAME NEW RECORDED: a line of the text's table
+faults() { local i; for i in $(seq 1 "$2"); do echo "import m$i"; done | put "$1"; }   # so many F401
