@@ -3,18 +3,18 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-316",
+ "holder": null,
  "branch": "td-316-code-quality",
  "pr": 393,
  "entered_at": "2026-12-23T17:02:20Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: Split them. The rules are approved as designed: build them once the split is merged, with no need to ask me again unless they change. File the secret scan as its own design, aimed first at private repos, where GitHub's own protection isn't on, and have it consider whether turning GitHub's on would be enough. I am open to push back on any of this.",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -73,6 +73,77 @@
    "to": "build",
    "head": null,
    "at": "2026-12-23T17:02:20Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Split as Paul answered: the rules are decided and TD-367 builds them unblocked; the secret scan is TD-368, a design of its own; TD-316 archived. PR #393: precheck green at e4229fb9, review SHIP. TD-367/TD-368 were filed fresh with no gate after ledger.py refused a lift on their unmerged held drafts, as the PR body says. TD-375 filed for an intermittent test.",
+   "by": "ao-agent-cadence-build-td-316",
+   "to": "merge",
+   "head": "e4229fb9c56d0574626d8f28891a89d86d24d213",
+   "run": {
+    "session": "ao-agent-cadence-build-td-316",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T17:10:40Z",
+    "ended": "2026-12-23T17:32:52Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 3624397,
+      "cache_write": 154448,
+      "input": 62,
+      "output": 23856,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4379
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 558317,
+      "cache_write": 99325,
+      "input": 18,
+      "output": 15546,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6086
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 144,
+      "output": 62683,
+      "cache_read": 13199813,
+      "cache_write": 288968,
+      "turns": 57,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.2059
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 262,
+      "output": 180159,
+      "cache_read": 11711457,
+      "cache_write": 935550,
+      "turns": 125,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.7155
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-23T17:32:52Z"
   }
  ],
  "intent": null,
@@ -105,6 +176,10 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e4229fb9c56d0574626d8f28891a89d86d24d213",
+  "stage": "build",
+  "outcome": "work-pushed"
+ },
  "gate_after_merge": false
 }
