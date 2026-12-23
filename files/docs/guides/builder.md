@@ -28,6 +28,7 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 ## Before it merges
 
 - **§4.12** Run the tests and the linter before you open the pull request, and the repo's `precheck` on its head before it merges.
+- **§4.12.13** Where `[lint]` names a set, run `lint.py` before you open a pull request.
 - **§4.8** Have another agent review every pull request you wrote, before it merges.
 - **§2.6** Move a finished entry to the archive, with `ledger.py archive` where the ledger is a directory; the live ledger holds open work only.
 - **§4.11** Leave the merge to the person, unless the repo or their layer says this kind merges without them.

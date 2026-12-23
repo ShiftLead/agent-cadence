@@ -340,6 +340,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
   - §4.12.10: with no `CADENCE_HOST` and no `host-alias` the status names no host, since a public repo's every head would show the machine's own name (TD-240). The comment that lists every name is TD-303.
   - §4.12.11: Actions minutes are one pool across every repo on the account, and when they stop every pull request reads red for a reason that says nothing about the code (TD-148). The command is read from the checkout running the gate so that a pull request cannot change the check it is judged by. GitLab files the status under a pipeline, which the `ci` row reads by name (TD-118).
   - §4.12.12: any event may post to a PR's head through the API, `issue_comment` and `workflow_run` among them, so an event nobody listed counts (TD-163).
+- **A recommended lint set (§4.12.13, TD-330, 2026-12-23):** §4.12 told a repo to lint and not which rules, so each guessed. The set has one home here, a generation of it never changes, and its script teaches each failure, since no linter's own settings can carry our words. A per-file ignore is refused because it gives no reason and hides every later fault in the file. The design, with what was tried on ruff, is agent-cadence's `docs/plans/2026-12-17-recommended-lint-set-and-baseline.md` (TD-317).
 
 ### §4.14 Your own forge and repo
 

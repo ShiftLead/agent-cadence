@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — Where a repo's `[lint]` names a recommended lint set, run `lint.py` before you open a pull request
+Do: run `agent-cadence run lint.py`, cure what it names, and turn a rule off only in `[lint.drop]`, with its reason. A repo with no `[lint]` has nothing to do: the Python set is on trial in agent-cadence alone, so add no `[lint]` to another repo yet.
+See: cadence.md §4.12.13; `lint.py --help`; TD-330.
+
 ## 2026-12-23 — Builders and reviewers are told of the three faults code reviews keep finding
 Do: let no failure read as success (§7.15), see each new test fail without its change (§7.16), remove what a change replaces and correct what describes it (§7.17), write type hints that say what a value is (§7.19), and read §7.18 before you add a dependency. Reviewing code: look for the first three; break the change, run its tests and name each break none catches (never on a fork's PR); a bug's fix with no test that fails without it is `build-changing`, unless the PR says why none can hold it and how it was checked.
 See: cadence.md §7.15 to §7.19, §4.8.23; `procedures/cadence.md` step 3; TD-367.
