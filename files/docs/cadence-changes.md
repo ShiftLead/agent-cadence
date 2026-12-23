@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — Hold an entry with a gate of its own, never by leaving a finished one open; check a file overlap before you block on it
+Do: to hold an entry for any reason but work that must land first, gate that entry itself. Archive a finished entry, first giving each entry it blocks that must still wait its own gate (`decision (<person>)` with its Ask, `until YYYY-MM-DD` or `event (<name>)`). Block an entry by another over a shared file only where each one's Location or Fix names the path, and quote it from both in a `ledger.py note` on the held entry.
+See: cadence.md §2.14.7, §2.14.8; TD-347.
+
 ## 2026-12-22 — Every role has a one-page guide: designers, auditors and your own session too
 Do: read the guide for your role (`agent-cadence path guides/designer.md`, `auditor.md`, or `session.md` if none fits) in place of §1 to §4, and a rule's page when it says to. In your repo's `AGENTS.md`, name the guides where it says to read the rules, as the seed's *How this repo works* does. A rule you add opens with a lead and gets a place in a guide or in `guides/README.md`'s list. No rule changed.
 See: guides/README.md; `files/AGENTS.md`; TD-322.
