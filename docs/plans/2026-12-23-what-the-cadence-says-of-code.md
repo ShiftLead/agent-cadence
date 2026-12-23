@@ -96,7 +96,7 @@ A guide's lines are their leads, copied by `cadence_rule.py --guides --write`:
 - `reviewer.md`, with build 2, *Read the page when*: *the change accepts a value the secret scan found: §7.20*.
 - No other guide changes: `session.md` already sends a session that builds to the builder's.
 
-The procedure's step 3 gives a code reviewer its prompt. After the words on a second copy it gains: *break the change, run the tests that cover it and name each break none catches; look for a failure that reads as success and for anything left stale, as cadence.md §4.8.23 says; a bug's fix with no test that fails without it is `build-changing` unless the pull request says why*.
+The procedure's step 3 gives a code reviewer its prompt. After the words on a second copy it gains: *break the change, run the tests that cover it and name each break none catches (never on a fork's pull request, which is read and not run, §4.12.3); look for a failure that reads as success and for anything left stale, as cadence.md §4.8.23 says; a bug's fix with no test that fails without it is `build-changing` unless the pull request says why no test can hold it and how it was checked*.
 
 ### 3. The scan before a push
 
@@ -112,7 +112,7 @@ The procedure's step 3 gives a code reviewer its prompt. After the words on a se
 | exit 0, and the report's `scan.state` is `complete` with no finding | prints nothing; the push goes on |
 | anything else: the scanner is missing, failed, left no whole report or one whose `schema_version` is not the string `"1"`, or was not done 10 seconds after the hook began, all refs together | one line, *not scanned*, with the reason, and the install line where it is missing; the push goes on (exit 0), or is refused (exit 1) where the repo sets `secret-scan = "required"` |
 
-The 10 seconds are one limit for the whole push, since the system's own pushes give up by a clock that counts the hook's time: at 60 seconds in `ledger_next_id.py` and `gate_sweep.py`, at 20 in ShiftLead's `board.py`. A hung scanner is stopped, and the push goes on, before they do. The longest scan of the trial, a whole history, took 3.9. Every refusal is exit 1 and never 2: the hook's shim reads 2 as *the launcher could not run the pin* and lets the push go. A `docs/cadence.toml` that cannot be read, or a `secret-scan` value it does not know, counts as `required` here and is said in the line, since what the repo asked for is unknown.
+The 10 seconds are one limit for the whole push, since the system's own pushes give up by a clock that counts the hook's time: at 60 seconds in `ledger_next_id.py` and `gate_sweep.py`, at 20 in ShiftLead's `board.py`, or less near the end of a press's own 40. A hung scanner is stopped, and the push goes on, before they do, but for a press already near its end, which can still fail and says so. The longest scan of the trial, a whole history, took 3.9. Every refusal is exit 1 and never 2: the hook's shim reads 2 as *the launcher could not run the pin* and lets the push go. A `docs/cadence.toml` that cannot be read, or a `secret-scan` value it does not know, counts as `required` here and is said in the line, since what the repo asked for is unknown.
 
 A failure is never read as clean (§7.15). The scan is a seatbelt, as the main-branch guard is: `git push --no-verify` skips both.
 
@@ -136,7 +136,7 @@ pre-push: BLOCKED — a secret is in the commits you are pushing (cadence.md §7
 
 ## The builds
 
-Each is `Part of` TD-316 and held by Paul's decision; they touch different files but for `cadence.md`, `builder.md`, `rule_numbers.txt`, `cadence-rationale.md` and `cadence-changes.md`, so the second is blocked by the first.
+Each is `Part of` TD-316 and held by Paul's decision; they touch different files but for `cadence.md`, `builder.md`, `rule_numbers.txt`, `cadence-rationale.md` and `cadence-changes.md`, so the second is blocked by the first. Neither needs the other: if the design is split, build 1 with sections 1 and 2 stands alone, and the scan (§7.20, section 3, build 2) goes on as a design of its own. All but two of the design reviews' eight build-changing findings are about the scan.
 
 | | Build | Done when |
 |---|---|---|
