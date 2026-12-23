@@ -378,6 +378,76 @@ for name, text, says in (
             bad(name, f"after={after} rc={rc} out={out!r} err={err!r}")
     expect(name + ": a decided record answers done", text.replace("**Decided:** pending", "**Decided:** 2026-01-02"), "done")
 
+# --- TD-354: a comment mark quoted in a finding is text; a real comment is still not read
+three = (Rec().row(1, "design", ("minor", "applied"), ("build-changing", "open")).row(1, "closing-read", ("minor", "applied"))
+         .row(2, "design", ("minor", "applied")).row(2, "design", ("build-changing", "applied"), ("minor", "applied")))
+plain = three.text()
+BLOCK = "\n<!-- tallies: x -->\n\n| in round | tokens |\n|---|---|\n| all | 5 |\n\n<!-- /tallies -->\n"
+j0, _ = expect("mark a the record that quotes no mark", plain, "closing-read")
+MARK = TMP / f"r{N[0]}"   # that run's repo, its record rewritten for each case below
+
+
+def counted(text):
+    """--verdict --json on ``text``, or None: one process a case, since the cases are many."""
+    (MARK / "docs/reviews/TD-001.md").write_text(text)
+    p = subprocess.run(["python3", RS, "--verdict", "TD-1", "--repo", str(MARK), "--json"], capture_output=True, text=True)
+    return json.loads(p.stdout) if p.returncode == 0 else None
+
+
+def finding(text, n, words):
+    """Finding F<n>'s text cell, set to ``words``."""
+    out = [ln.replace("| t | x |", f"| t | {words} |") if ln.startswith(f"| F{n} |") else ln for ln in text.split("\n")]
+    assert "\n".join(out) != text, n
+    return "\n".join(out)
+
+
+def same(name, text):
+    """``text`` gives what the plain record gives, its warnings too."""
+    assert text != plain, name
+    j = counted(text)
+    if j0 and j == j0:
+        ok(name)
+    else:
+        bad(name, j and {k: j[k] for k in ("counts", "verdict", "next", "warnings")})
+
+
+for form, o, c in (("in a code span", "`<!--`", "`-->`"), ("bare", "<!--", "-->")):
+    for name, text in (("in one cell", finding(plain, 4, f"a {o} b {c} d")),
+                       ("the opening mark alone", finding(plain, 1, f"a {o} b")),
+                       ("the closing mark alone", finding(plain, 1, f"a {c} b")),
+                       ("in two cells of one row", finding(plain, 1, f"a {o} b").replace("| minor | applied |", f"| minor | applied {c} |", 1)),
+                       ("in different rows", finding(finding(plain, 1, f"a {o} b"), 3, f"a {c} b"))):
+        same(f"mark b {form}, {name}: the same", text)
+        j = counted(text + BLOCK)
+        if j and {**j, "warnings": 0} == {**j0, "warnings": 0} and "tallies are not" in j["warnings"][-1]:   # BLOCK's counts are made up
+            ok(f"mark b2 {form}, {name}, with a tallies block below: the same")
+        else:
+            bad(f"mark b2 {form}, {name}", j and {k: j[k] for k in ("counts", "verdict", "next", "warnings")})
+F2 = "| F2 | 1 | R1 | t | x | build-changing | open |"
+assert F2 in plain
+extra = "| F9 | 2 | R1 | t | x | build-changing | open |"
+for name, text in (
+        ("one row", plain.replace(F2, f"{F2}\n<!-- {extra} -->")),
+        ("one row, indented", plain.replace(F2, f"{F2}\n  <!-- {extra} -->  ")),
+        ("two rows, over lines", plain.replace(F2, f"{F2}\n<!--\n{extra}\n{extra}\n-->")),
+        ("two rows, the marks beside them", plain.replace(F2, f"{F2}\n<!-- {extra}\n{extra} -->")),
+        ("two comments on one line", plain.replace(F2, f"{F2}\n<!-- {extra} --> <!-- {extra} -->")),
+        ("a row that quotes the opening mark", plain.replace(F2, f"{F2}\n<!-- {extra.replace('| x |', '| `<!--` |')} -->")),
+        ("a comment after a row's last pipe", plain.replace(F2, f"{F2} <!-- a note -->")),
+        ("a comment with a pipe after a row's last pipe", plain.replace(F2, f"{F2} <!-- was minor|open --> <!-- b \\| c -->")),
+        ("a comment before a row", plain.replace(F2, f"<!-- a note --> {F2}"))):
+    same(f"mark c a real comment, {name}: not read, and the rows after it are", text)
+old = Rec("wide").rounds(3, 3).text().replace("# Review record: x", "")
+same("mark d a commented-out record above", "<!--\n" + old + "-->\n" + plain)
+same("mark e a comment alone between the two tables", plain.replace("\n\n| id |", "\n<!-- the findings -->\n| id |"))
+same("mark f a mark quoted in a line of prose", plain.replace("\n| review |", "\nThe seed quotes `<!--` here.\n\n| review |") + "\nand `-->` there\n")
+same("mark g a header line that quotes the opening mark", plain.replace("docs/plans/x.md", "docs/plans/x.md, on `<!--`"))
+same("mark i an indented comment above a header line", plain.replace("**Class:**", "  <!-- a --> <!-- b -->\n**Class:**").replace("**Decided:**", "\t<!-- c\nd -->  \n**Decided:**"))
+rep = plain.replace(F2, "| id | round | by | topic | finding | class | status |\n" + F2)
+rc, out, err, _ = run(rep)
+ok("mark j a findings header repeated among the rows: refused, never a short count") if rep != plain and rc == 2 and not out and "not read" in err else bad("mark j", (rc, out, err))
+same("mark k an opening mark that nothing closes", plain.replace("\n| review |", "\n<!-- a stray mark\n\n| review |"))
+
 print(f"---- {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
 PY

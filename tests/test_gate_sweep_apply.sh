@@ -310,6 +310,7 @@ lifted() { printf '**Log:**\n- %s: gate added: decision (Alex)\n- %s: gate lifte
 design() { entry "$OWN" "$1" "${2:--}" "${3:-$(lifted)}"; }   # design <n> [blocked by] [log]
 go() { rounds "TD-$(printf %03d "$1") decision (Alex)" "${2:-Go}" "${3:-Alex}" "${4:-$LOCAL}"; }
 design 30; rec 30 pending pending; go 30
+sed -i -e '/^\*\*Design:/s/$/ (on `<!--`)/' -e '$s/$/\n\nand `-->`/' "$OWN/docs/reviews/TD-030.md"   # quoted marks hide no header line (TD-354)
 design 31; rec 31 pending -; go 31; mv "$OWN/docs/ledger/TD-031.md" "$OWN/docs/ledger/archive/"   # no Go by: line; the entry archived
 design 32 "decision (Alex)"; rec 32 pending pending; go 32                       # gated still
 design 33 - "$(lifted 'Back to Design')"; rec 33 pending pending; go 33          # another answer lifted it

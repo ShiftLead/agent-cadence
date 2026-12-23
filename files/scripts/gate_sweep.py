@@ -356,7 +356,7 @@ def recorded(text: str, person: str, day: date) -> str | None:
     """The review record ``text`` with ``Go by: <person>`` and ``Decided: <day>`` in place of ``pending``; a missing
     ``Go by:`` goes after the header lines it follows in the form (``adr-template.md``). None when there is nothing
     to write, or when what the record says already is another's Go or another day's."""
-    shut = [m.span() for m in LB.COMMENT_RE.finditer(text)]
+    shut = RS.comments(text)   # as parse_record() reads them
     head = {m.group(1): m for m in RS.HEADER_RE.finditer(text) if not any(a <= m.start() < b for a, b in shut)}
     decided, go = head.get("Decided"), head.get("Go by")
     if decided is None:

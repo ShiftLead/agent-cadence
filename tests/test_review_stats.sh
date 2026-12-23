@@ -94,6 +94,7 @@ ent() {  # $1 id, $2 added, then extra header lines and body on stdin
   ent TD-016 "$TODAY" <<< $'**Part of:** TD-001\n\n**Why:** a build.'
   ent TD-017 "$OLD" <<< $'**Status:** Open.\n\n**Why:** an old one citing TD-001.'
   ent TD-018 "$TODAY" <<< $'**Escaped from:** nonsense!\n\n**Why:** broke.'
+  ent TD-021 "$TODAY" <<< $'**Status:** Open.\n\n**Why:** a quoted `<!--` hides\nTD-001 from the search, up to `-->`.\n<!-- never TD-002,\nin a comment -->'
   ent TD-019 "$TODAY" <<< $'**Escaped from:** TD-004\n\n**Why:** broke.'
 } > "$A/docs/technical_debt.md"
 printf '# archive\n' > "$A/docs/technical_debt_archive.md"
@@ -160,6 +161,8 @@ cq() { python3 -c "import json,sys; c=json.loads(sys.argv[1]); print($1)" "$c"; 
   && ok "7b an entry already carrying Escaped from: is no candidate" || bad "7b"
 [ "$(cq "[(x['id'], x['design']) for x in c['designs_without_record']]")" = "[('TD-011', 'alpha#TD-009')]" ] \
   && ok "7c an Escaped from: design with no record file is listed" || bad "7c $(cq "c['designs_without_record']")"
+[ "$(cq "[(x['id'], x['design']) for x in c['cites'] if x['id'] == 'TD-021']")" = "[('TD-021', 'alpha#TD-001')]" ] \
+  && ok "7e a citation between two quoted comment marks is found, one in a comment is not (TD-354)" || bad "7e $(cq "c['cites']")"
 c=$(python3 "$RS" --candidates --since "$(day 29)" --json)
 [ "$(cq "'TD-017' in [x['id'] for x in c['cites']], 'TD-014' in [x['id'] for x in c['cites']]")" = "False True" ] \
   && c=$(python3 "$RS" --candidates --since "$OLD" --json) && [ "$(cq "'TD-017' in [x['id'] for x in c['cites']]")" = True ] \
