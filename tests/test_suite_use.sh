@@ -236,8 +236,14 @@ def go(pids, peak2):
     put(pids, 1000000, 500); u = S.Use("x"); u.begin(); u.look(); put(pids, 8500000, peak2); u.end("passed")
     return u.rec["cpu_s"], u.rec["mem_by"], u.rec["peak_mem"] == peak2
 me = str(os.getpid())
-print(go(me, 900), go(me, 500)[:2], go(f"{me}\n{os.getppid()}", 900)[1], go(f"{me}\n0", 900)[1])' "$TMP/cg" 2>&1)
-[ "$out" = "(7.5, 'cgroup', True) (7.5, 'pss') pss pss" ] && ok "9 a cgroup of the run's own is read, a shared one is not" || bad "9 $out"
+print(go(me, 900), go(me, 500)[:2], go(f"{me}\n{os.getppid()}", 900)[1], go(f"{me}\n0", 900)[1])
+def sampler(self): put(f"{me}\n{os.getppid()}", 1000000, 500)   # it joins the cgroup, and is not a child of the run
+S.Use._sampler = sampler; print(go(me, 900)[1])
+S._cgroup_of = lambda pid="self": cg if pid == "self" else cg.parent
+u = S.Use("x"); u.begin(os.getppid()); print(u.cg)' "$TMP/cg" 2>&1)
+[ "$out" = "(7.5, 'cgroup', True) (7.5, 'pss') pss pss
+cgroup
+None" ] && ok "9 a cgroup of the run's own is read, a shared one or the caller's is not" || bad "9 $out"
 
 # 10. usage: median and 90th percentile per repo and command, as text and --json
 rm -rf "$TMP/u"; mkdir "$TMP/u"

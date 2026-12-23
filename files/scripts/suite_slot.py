@@ -70,8 +70,8 @@ CADENCE_SUITE_DIR elsewhere afterwards. A field the holder cannot know is null:
 precheck.py runs its command as a child and says how it ended. A holder that called `take()` is itself the
 suite: it calls `slot.ended("passed")` (or another word above) once its workers have ended, which writes the
 line and keeps the slot; one that said nothing leaves a line with `ended` null at `release()` or at its exit.
-A run inside a holder leaves none, nor does a pass taken over from an earlier head, a run killed outright, or
-a holder that called `take()` and is ended by a signal it does not catch: no handler is installed in it. The
+A run inside a holder leaves none, nor does a pass taken over from an earlier head, a run killed outright or
+stopped while it writes its line, or a holder that called `take()` and is ended by a signal it does not catch: no handler is installed in it. The
 file keeps the newest 5000 lines. A line that cannot be measured or written stops nothing.
 
     suite_slot.py status        the limit, where it came from, the holders and the waiters (--json)
@@ -458,10 +458,12 @@ class Use:
     def _begin(self, child: int | None) -> None:
         self.root = child or self.pid
         self.t0 = time.monotonic()
-        _try_(self._sampler)
-        self.cpu0 = _try_(lambda: _rusage(child is None))
         self.cg = _try_(_own_cgroup)
+        if child is not None and self.cg != _try_(lambda: _cgroup_of(child)):   # a child in a scope of its own: ours is not the run's
+            self.cg = None
         self.cg0 = (_cpu_stat(self.cg), _num(self.cg / "memory.peak")) if self.cg else (None, None)
+        _try_(self._sampler)   # after the cgroup is judged: the sampler is in it, and is not the run's
+        self.cpu0 = _try_(lambda: _rusage(child is None))
         self.rec["others"] = _try_(lambda: sum(1 for h in holders(self.path.parent) if h.get("pid") != self.pid))
         self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
         self.rec["cores"] = _try_(_cores)
@@ -557,7 +559,7 @@ def watch(root: int, fd: int) -> None:
     gone.register(fd, 0)   # POLLERR alone: no reader is left
     while not gone.poll(gap * 1000) and start is not None and proc_start(root) == start:
         u.look()
-        if u.peak > told[0] or u.ticks > told[1] * 1.01:   # few lines, however long the run: the pipe never fills
+        if u.peak > told[0] * 1.01 or u.ticks > told[1] * 1.01:   # few lines, however long the run: the pipe never fills
             told = (u.peak, u.ticks)
             with contextlib.suppress(BlockingIOError):
                 os.write(fd, b"%d %d\n" % told)
