@@ -1,6 +1,6 @@
 # AGENTS.md
 
-<!-- Seeded by `agent-cadence adopt` (TD-092): created once if missing, never overwritten — this
+<!-- Seeded by `agent-cadence adopt` (agent-cadence#TD-092): created once if missing, never overwritten — this
      file is the repo's own. Codex and most agent tools read AGENTS.md; Claude Code reads CLAUDE.md,
      so a repo keeps its map here and makes CLAUDE.md the one line `@AGENTS.md` (cadence.md §7.6).
      Keep the first section first: it is how a session in any tool gets the cadence's wake-up. -->
@@ -22,7 +22,7 @@ follow. Claude Code runs it for you through `.claude/settings.json`; a tool with
 session-start hook runs it itself. It always exits 0.
 
 Where `docs/cadence.toml` has a table header written exactly `[agent-cadence]`, the repo runs a pinned agent-cadence through
-the `agent-cadence` launcher instead of synced copies (TD-129): run `agent-cadence hook session-start`
+the `agent-cadence` launcher instead of synced copies (agent-cadence#TD-129): run `agent-cadence hook session-start`
 in place of the command above. With no launcher on PATH, install it once per machine (clone
 agent-cadence at its latest tag, then `install -m 755 launcher/agent_cadence.py ~/.local/bin/agent-cadence`). The launcher exits 2 only when
 it could not resolve the pin (it says why); tell the user, since the hooks did not run.
