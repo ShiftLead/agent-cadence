@@ -12,8 +12,10 @@
 #   - every §N.M or §N.M.K written in files/, launcher/, README.md and CLAUDE.md names a rule,
 #     but for the exceptions below (another document's sections)
 #   - the guides (TD-319, decisions 4 and 5): each rule line is its rule's lead, each guide is within
-#     4,000 characters and holds its four parts and nothing else, a copied lead has a lead's form,
-#     and guides/README.md lists each guide and, once each, rules that are in none
+#     4,000 characters and holds its four parts and nothing else, and guides/README.md lists each
+#     guide and, once each, rules that are in none
+#   - every rule has a lead of the right form, and a place: a guide, or that list (TD-322). Each is
+#     broken once on a copy, and fails
 # and, of a fixture rulebook, what the real one does not have yet: sub-rules, fences, `###`,
 # the appendix, a rule with no bold phrase, and a number with no rule.
 #
@@ -86,7 +88,8 @@ PY
 # --- the guides ----------------------------------------------------------------------------------
 out=$(R --guides --check 2>&1); rc=$?
 [ $rc -eq 0 ] && [ -z "$out" ] && ok "--guides --check: every rule line of every guide is its rule's lead" || bad "guides: rc=$rc $out"
-PYTHONPATH="$DC/files/scripts" python3 - "$DC/files/docs" > "$TMP/gbad" 2>&1 <<'PY'
+# guide_problems DOCS: one line for each thing wrong with DOCS/guides, a rule's lead or a rule's place
+cat > "$TMP/guide_problems.py" <<'PY'
 import glob, os, re, sys
 import cadence_rule as CR
 docs = sys.argv[1]
@@ -95,7 +98,14 @@ index = open(f"{docs}/guides/README.md", encoding="utf-8").read()
 guides = [g for g in sorted(glob.glob(f"{docs}/guides/*.md")) if not g.endswith("/README.md")]
 if not guides:
     print("no guides read")
-placed = set()
+for need in ("builder", "reviewer", "designer", "auditor", "session"):
+    if f"{docs}/guides/{need}.md" not in guides:
+        print(f"no guide {need}.md")
+# every rule opens with its lead (decision 2)
+for r in rules.values():
+    if not r.lines[0].startswith(f"- **§{r.number}** **{r.lead}**") or len(r.lead) > CR.LEAD_MAX or not r.lead.endswith(".") or re.search(r"TD-\d|\d{4}-\d\d-\d\d", r.lead):
+        print(f"§{r.number} has no lead of the right form (one bold sentence right after the number, at most {CR.LEAD_MAX} characters, a full stop, no ledger id or date): {r.lead}")
+always, when_read = set(), set()
 for g in guides:
     name, text = os.path.basename(g), open(g, encoding="utf-8").read()
     if len(text) > 4000:
@@ -117,15 +127,11 @@ for g in guides:
             m = CR.GUIDE_LINE_RE.match(l)
             if not m:
                 print(f"{name}, {h}: not a rule line: {l}"); continue
-            placed.add(m.group(1))
-            r = rules.get(m.group(1))
-            lead = r.lead if r else ""
-            if f"** **{lead}**" not in (r.page if r else "") or len(lead) > CR.LEAD_MAX or not lead.endswith(".") or re.search(r"TD-\d", lead):
-                print(f"§{m.group(1)}, copied by {name}, has no lead of the right form (one bold sentence, at most {CR.LEAD_MAX} characters, a full stop, no ledger id): {lead}")
+            always.add(m.group(1))
     for l in texts[when].splitlines():
         if not re.fullmatch(r"- [^§]+: (?:§[0-9A]+(?:\.[0-9]+)+|`procedures/[a-z-]+\.md` step \d+)(?:, (?:§[0-9A]+(?:\.[0-9]+)+|`procedures/[a-z-]+\.md` step \d+))*", l):
             print(f"{name}, Read the page when: not `- <when>: §N.M, §N.M`: {l}")
-        placed |= set(re.findall(r"§([0-9A]+(?:\.[0-9]+)+)", l))
+        when_read |= set(re.findall(r"§([0-9A]+(?:\.[0-9]+)+)", l))
     for h in heads[when + 1:]:
         if not h.startswith("## Example"):
             print(f"{name}: a part after Read the page when that is no example: {h}")
@@ -138,11 +144,44 @@ for l in [l for l in none.splitlines() if l.startswith("-")]:
     listed.append(m.group(1))
 if not listed or len(set(listed)) != len(listed):
     print(f"guides/README.md lists no rule, or one twice: {listed}")
+# every rule has a place (decision 4): a parent's number under Read the page when covers its
+# sub-rules, whose leads its page lists; as a line the role does every time it stands for itself alone
+placed = always | when_read | {n for n in rules if any(n.startswith(w + ".") for w in when_read)}
 for n in listed:
+    if n not in rules:
+        print(f"guides/README.md lists §{n}, which is no rule")
     if n in placed:
         print(f"guides/README.md says §{n} is in no guide, and a guide has it")
+for n in rules:
+    if n not in placed and n not in listed:
+        print(f"§{n} has no place: put it in a guide, or in guides/README.md's Rules in no guide with why")
 PY
-[ ! -s "$TMP/gbad" ] && ok "the guides' shape, size and leads, and the list of rules in no guide" || bad "guides: $(cat "$TMP/gbad")"
+guide_problems() { PYTHONPATH="$DC/files/scripts" python3 "$TMP/guide_problems.py" "$1" 2>&1; }
+guide_problems "$DC/files/docs" > "$TMP/gbad"
+[ ! -s "$TMP/gbad" ] && ok "the five guides' shape and size, a lead for every rule, and a place for every rule" || bad "guides: $(cat "$TMP/gbad")"
+
+# ... and it fails when one is taken away, each on a copy of the real rulebook and guides
+B="$TMP/b"
+broken() {  # broken LABEL WANT SED-SCRIPT FILE: exactly one problem, and it matches WANT
+  rm -rf "$B"; mkdir -p "$B"; cp -r "$DC/files/docs/cadence.md" "$DC/files/docs/guides" "$B/"
+  sed -i "$3" "$B/$4"; local o; o=$(guide_problems "$B")
+  ! cmp -s "$B/$4" "$DC/files/docs/$4" && [ "$(grep -c . <<< "$o")" = 1 ] && [[ "$o" == $2 ]] && ok "$1" || bad "$1: $o"
+}
+broken "a rule with no bold phrase fails" "§1.5 has no lead*" 's/^\(- \*\*§1\.5\*\*\) \*\*[^*]*\*\*/\1/' cadence.md
+broken "a title that is no sentence fails as a lead" "§1.5 has no lead*" 's/^\(- \*\*§1\.5\*\*\) \*\*[^*]*\*\*/\1 **Tearing down:**/' cadence.md
+broken "a lead that holds a ledger id fails" "§1.5 has no lead*" 's/^\(- \*\*§1\.5\*\*\) \*\*[^*]*\*\*/\1 **Do it (TD-001)./;s/^\(- \*\*§1\.5\*\* \*\*Do it (TD-001)\.\)/\1**/' cadence.md
+broken "a new rule in no guide fails" "§1.99 has no place*" 's/^- \*\*§1\.14\*\*/- **§1.99** **Do a new thing.**\n&/' cadence.md
+broken "a new sub-rule of a rule a guide only follows every time fails" "§3.6.1 has no place*" 's/^- \*\*§3\.7\*\*/- **§3.6.1** **Do a new thing.**\n&/' cadence.md
+broken "a rule taken out of the only guide that had it fails" "§9.8 has no place*" '/§9\.8$/d' guides/session.md
+broken "a rule taken out of the list of rules in no guide fails" "§9.17 has no place*" '/^- §9\.17:/d' guides/README.md
+rm -rf "$B"; mkdir -p "$B"; cp -r "$DC/files/docs/cadence.md" "$DC/files/docs/guides" "$B/"
+sed -i 's/^- \*\*§2\.4\.9\*\*/- **§2.4.99** **Do a new thing.**\n&/' "$B/cadence.md"
+out=$(guide_problems "$B"); [ -z "$out" ] && ok "a new sub-rule of a rule a guide says to read is covered by its parent" || bad "§2.4.99: $out"
+rm "$B/guides/auditor.md"; guide_problems "$B" | grep -qx "no guide auditor.md" && ok "a role with no guide fails" || bad "a missing guide passed"
+# the seeded map and the guides' own index name each guide, for a session that has not read the rules
+u=""; for g in builder reviewer designer auditor session; do grep -q "^- \`$g.md\`: " "$DC/files/AGENTS.md" || u+=" $g"; done
+[ -z "$u" ] && grep -q 'agent-cadence path guides/builder.md' "$DC/files/AGENTS.md" && grep -q 'agent-cadence rule 4.8' "$DC/files/AGENTS.md" \
+  && ok "the seeded AGENTS.md names every guide and how to read one and a rule" || bad "AGENTS.md lacks:$u"
 
 u=""; for n in 4.8.2 4.8.3 4.8.4 4.8.10 4.9 4.9.1; do grep -q "^- \*\*§$n\*\* " "$DC/files/docs/guides/reviewer.md" || u+=" §$n"; done
 [ -z "$u" ] && ok "reviewer.md has each rule its role follows every time (the design's draft)" || bad "reviewer.md lacks:$u"
@@ -159,6 +198,17 @@ print("ok" if not P.title_problems(good) and P.title_problems(bad) else f"good: 
 PY
 )
 [ "$out" = ok ] && ok "builder.md's good title passes the title check and its bad one is refused" || bad "builder.md's example: $out"
+# designer.md's example questions go to the reader of an Ask in the same way (TD-322)
+out=$(PYTHONPATH="$DC/files/scripts" python3 - "$DC/files/docs/guides/designer.md" 2>&1 <<'PY'
+import re, sys
+import person_text as P
+ex = open(sys.argv[1], encoding="utf-8").read().partition("## Example: the question")[2]
+good, bad = (re.search(rf"- \*\*{w}:\*\* \*(.+?)\*(?: |$)", ex, re.M).group(1) for w in ("Good", "Bad"))
+bad = [p for p in P.ask_problems(bad) if p.refuse]
+print("ok" if not P.ask_problems(good) and bad else f"good: {P.ask_problems(good)}; bad: {bad}")
+PY
+)
+[ "$out" = ok ] && ok "designer.md's good question passes the Ask's check and its bad one is refused" || bad "designer.md's example: $out"
 # §4.14 is the opening's two binding pieces, which the opening no longer holds (decision 1)
 out=$(R 4.14); open14=$(sed '/^## 1\. /q' "$DC/files/docs/cadence.md")
 [[ "$out" == *"A rule names the action"*"Repo-specific commands are marked"* ]] && [[ "$open14" != *"names the action"* && "$open14" != *"Repo-specific commands"* ]] \

@@ -257,6 +257,10 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 - **Briefs, CLAUDE.md and skills cite a convention by section; they never restate it.** "Merge per `/cadence` (cadence §4)", not the loop in prose: a restated rule is a copy that goes stale the day the rule changes (the 2026-09-11 grinder brief carried the old review loop the evening the new one landed). The one place a rule is written is cadence.md; the one place a *change* to it is announced is `docs/cadence-changes.md` (§3), added in the same PR.
 
+### §7.5 Architecture decisions get ADRs
+
+- **Its lead (TD-322, 2026-12-22):** the lead replaced the title *Architecture decisions get ADRs* (TD-069, 2026-09-27).
+
 ### §7.8 Load-bearing content never lives in churn files
 
 - **Load-bearing content never lives in churn files.** Anything durable that lands in a handoff stub, per-batch note, or scratch doc that gets rewritten — or only in a commit message — gets extracted to a durable home (contract doc, ADR, memory) before the churn file turns over. Corrections follow the same rule: when a recorded rule turns out wrong, write the correction into the durable doc future sessions will actually read — old commit messages and stale docs keep resurfacing the wrong version forever.
@@ -281,10 +285,12 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 ### §7.13 A process rule is not a memory's to keep
 
 - **A process rule found in one repo's memory is usually wanted in all of them.** Sessions record how the person wants a situation handled as `feedback` memories, and many are process rules — merging, review, the ledger, the board, worktrees — found the hard way. Held in one repo's memory, the rule never reaches the next repo, which meets the same situation and asks the person again, and the copies drift as each repo amends its own: on 2026-10-23 three repos held about 230 memories, 134 of them `feedback`. A rule held only in memory is also §7.3's decision-only-in-memory case, repeated across the roster. The person's layer (§9.18) is the home because it follows the person rather than the repo; agent-cadence receives only what is general for everyone, as a proposal, so one person's preferences never become everyone's rules (TD-128). The harvest is started only by the person, never by a hook or a sweep, because it reads other repos' memories and proposes changes to the system; and its record lives in the layer repo because it names private repos and memory files (TD-090). Decided 2026-10-23 (`docs/plans/2026-10-23-memory-harvest.md` in agent-cadence).
+- **Its lead (TD-322, 2026-12-22):** the lead replaced the title *A process rule is not a memory's to keep* (TD-125).
 
 ### §7.14 Text is LF
 
 - **One line ending, chosen once.** Without a rule each repo has whatever its editors left: on 2026-10-28 two consumer repos held about 280 and 190 CRLF files, mostly from a Windows clone's `core.autocrlf`. The cost lands on scripted edits: Python's text-mode `open()` reads `\r\n` as `\n`, so a one-line edit to a CRLF file writes the whole file back as LF, and a 3-line change became a 136-line diff that collided with every branch touching the file, caught only in review. A guard that forbids *mixing* stops the spread but makes conversion a collision paid file by file; one `--renormalize` commit pays it once. A pre-commit check was considered and left until the backfills show CRLF still coming back with the attribute in place (TD-187).
+- **Its lead (TD-322, 2026-12-22):** the lead replaced the title *Text is LF* (TD-187).
 
 ## 8. Subagent discipline
 
@@ -306,6 +312,10 @@ Committed state stays per-repo (boards, ledgers, locks — it survives sessions 
 between machines via git). The roster of cadence repos on a given machine is inherently
 machine-local, so it gets exactly one machine-local file, and every machine-scope feature
 reads it instead of keeping a private list:
+
+### §9.9 Agent co-author
+
+- **Its lead (TD-322, 2026-12-22):** the lead replaced the title *Agent co-author* (TD-067).
 
 ### §9.10 Machine-locality assumption
 

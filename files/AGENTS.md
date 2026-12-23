@@ -28,7 +28,17 @@ it could not resolve the pin (it says why); tell the user, since the hooks did n
 
 ## How this repo works
 
-The working rules are `docs/cadence.md` (in a pinned repo, the file `agent-cadence path cadence.md`
+Read the one-page guide for your role before you work, and a rule's page when the guide says to. In a
+pinned repo, `agent-cadence path guides/builder.md` prints a guide's path (with no launcher,
+`files/docs/guides/builder.md` in the `[agent-cadence]` `source` at its `ref`) and `agent-cadence rule 4.8` prints a rule. The guides:
+
+- `builder.md`: you write the code, tests or documents of an entry
+- `reviewer.md`: you read a pull request or a design and give a verdict
+- `designer.md`: you write a design and take it through its rounds
+- `auditor.md`: you look for problems and file them
+- `session.md`: a person's own session, and any role with no guide of its own
+
+The rules themselves are `docs/cadence.md` (in a pinned repo, the file `agent-cadence path cadence.md`
 prints; with no launcher, `files/docs/cadence.md` in the `[agent-cadence]` `source` at its `ref`) — worktrees (§1), the ledger `docs/ledger/`
 (one file per entry, written only through `scripts/ledger.py`; an older repo's one-file `docs/technical_debt.md` until `--split`; §2, §2.12), the attention board `docs/user_attention.md` (§3), and the review and merge loop (§4).
 In a pinned repo the procedures below are in the pinned tree too
