@@ -1439,6 +1439,21 @@ def person_session_refusal(env: "dict | None" = None) -> "str | None":
     return None
 
 
+def _answers_gate_added(decided, since, ends: "list[str]") -> bool:
+    """Whether an answer the board dates ``decided`` can be to the gate the Log dates ``since`` (None: no line, so
+    any answer can). The board is dated by the local clock and the ledger by the UTC day (ledgerboard's SPEC), so
+    west of UTC a gate added in the evening carries the next day's date, and a press that same evening reads a day
+    older than the gate (TD-338). The earliest day an answer can carry is therefore this machine's local day at
+    00:00 UTC of ``since``: ``since`` itself at or east of UTC, the day before it west. That one earlier day is
+    refused where the Log ends an earlier round of the same gate, by a lift or a reassign (``ends``, UTC days), on
+    that day or later: the answer may be that round's."""
+    from datetime import datetime, timezone
+    if since is None or decided >= since:
+        return True
+    first = datetime(since.year, since.month, since.day, tzinfo=timezone.utc).astimezone().date()
+    return decided >= first and not any(d >= decided.isoformat() for d in ends)
+
+
 def recorded_answer(root, entry_text: str, gate: str, label: str, ref: str,
                     board_rel: str = "docs/user_attention.md") -> "str | None":
     """Where the person recorded the answer ``label`` to this entry's ``gate`` (``decision (<p>)``) — None when
@@ -1450,8 +1465,9 @@ def recorded_answer(root, entry_text: str, gate: str, label: str, ref: str,
     where the tree holds one, else ``board_rel``, a v2 board or the stub naming the directory): an **open** ``decide`` item — the work order not yet carried out — whose
     Context names the entry (a bare ``TD-n``, or ``TD-n`` and this gate, or the entry's ``Part of`` parent with
     the entry among its ``Parts:``), whose ``Decided:`` answer is ``label``, whose ``(by …)`` is the gate's
-    person, and whose date is not before the gate's last ``gate added`` Log line (where the Log has one), so an
-    answer to an earlier round of the same gate is never replayed. The Queue's two writes land such an item: a
+    person, and whose date is not before the gate's last ``gate added`` Log line (where the Log has one;
+    ``_answers_gate_added()`` compares the board's local day with the Log's UTC day, TD-338), so an answer to an
+    earlier round of the same gate is not replayed. The Queue's two writes land such an item: a
     decide on a gate's item that leaves the gate to a session (ShiftLead's board write-back) and its answer to
     an entry that waits on the person (a decided line, ``Context:`` the bare id). Returns the record in words,
     for the Log.
@@ -1474,6 +1490,8 @@ def recorded_answer(root, entry_text: str, gate: str, label: str, ref: str,
         parent, _ = LB.parse_part_of(ent["part_of_raw"])
         since = LB.gate_added(entry_text, gate)
         key = LB._gate_key(gate)
+        ends = [r["date"] for r in LB.log_lines(entry_text) if r["kind"] in ("gate-lifted", "gate-reassigned") and r["date"]
+                and LB._gate_key(r["gate"]) == key]
         board = LB.load_board(LB.BOARD_DIR if io[0](LB.BOARD_DIR) is not None else board_rel, *io)
         items = board.items   # open items only: a closed one was carried out already
     except (LB.Refused, ValueError, IndexError, KeyError):
@@ -1481,7 +1499,7 @@ def recorded_answer(root, entry_text: str, gate: str, label: str, ref: str,
     for it in items:
         if it.kind != "decide" or not it.decided or (it.decided_by or "").strip().lower() != person:
             continue
-        if " ".join(it.decided[0].split()).lower() != want or (since is not None and it.decided[1] < since):
+        if " ".join(it.decided[0].split()).lower() != want or not _answers_gate_added(it.decided[1], since, ends):
             continue
         ref_, g = LB._item_gate(it)
         if ref_ is None or "#" in ref_ or (g is not None and LB._gate_key(g) != key):

@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — West of UTC, a press made the evening its gate was added counts as the person's recorded answer
+Do: apply it with `ledger.py set TD-n --blocked-by … --by <person> --answer <label>` as any recorded answer, though the board dates it the day before the Log's `gate added` line. It is still refused where the Log lifts or reassigns that gate on the press's day or later: the person's own session lifts that one.
+See: cadence.md §2.4.8; TD-338.
+
 ## 2026-12-22 — A builder's prompt opens with the builder's guide; §2 and §4's long rules have sub-rules
 Do: start a session that builds an entry with *read the file `agent-cadence path guides/builder.md` prints and work by it*, in place of sending it to §1 to §4, and name the guide in your repo's `AGENTS.md` where it says to read the rules. §2.3, §2.4, §2.10, §2.12, §2.14, §4.2, §4.6 and §4.12 are now read by part (`agent-cadence rule 2.12` lists the parts); *Forges* is §4.14. No rule changed.
 See: guides/README.md; cadence.md §2, §4; TD-320.

@@ -420,6 +420,32 @@ g set TD-001 --blocked-by "" --by Robin --answer Ship >/dev/null 2>"$TMP/err"; r
 g set TD-031 --blocked-by "" --by Kim >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && same docs && grep -q "records no answer" "$TMP/err" \
   && ok "an answer dated before the gate's last 'gate added' line is no record" || bad "before gate (rc=$rc): $(cat "$TMP/err")"
+# TD-338: the board's date is the local day, the Log's the UTC day. TD-031's gate was added TODAY (UTC) and Kim's press
+# is dated the day before: west of UTC that is one evening, so it is an answer to this gate; at or east of UTC it is not.
+out=$(TZ=MST7 g set TD-031 --blocked-by "" --by Kim 2>"$TMP/err"); rc=$?
+[ $rc -eq 0 ] && ! grep -q 'Blocked by' "$L/TD-031.md" && grep -q "lifted by a session on Kim's answer 'Go' ($YEST)" "$L/TD-031.md" \
+  && ok "west of UTC, a press dated the local day on which the gate's UTC day began lifts the gate" \
+  || bad "evening press (rc=$rc): $(cat "$TMP/err") | $(tail -3 "$L/TD-031.md")"
+reset
+TZ=JST-9 g set TD-031 --blocked-by "" --by Kim >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && same docs && grep -q "records no answer" "$TMP/err" \
+  && ok "east of UTC, a press dated the day before the gate is still no record" || bad "east (rc=$rc): $(cat "$TMP/err")"
+# the same press read against other Logs of TD-031, west of UTC
+answered() {  # answered <Log line>…: yes | no
+  (cd "$W" && TZ=MST7 python3 - "$DC/files/scripts" "$@" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1]); import agent_sessions as A
+text = open("docs/ledger/TD-031.md").read().split("\n**Log:**")[0] + "\n**Log:**\n" + "".join(f"- {x}\n" for x in sys.argv[2:])
+print("yes" if A.recorded_answer(".", text, "decision (Kim)", "Go", "origin/main") else "no")
+PY
+  ); }
+TOM=$(date -u -d "+1 day" +%F 2>/dev/null || date -u -v+1d +%F); K="gate added: decision (Kim)"
+LIFT='gate lifted: decision (Kim) — by Kim; answer "Go"; no board item'
+MOVE="gate reassigned: decision (Kim) → decision (Robin) — by Kim; Robin owns it"
+got="$(answered "$TODAY: $K") $(answered "$TOM: $K") $(answered "$OLD: $K" "$YEST: $LIFT" "$TODAY: $K") $(answered "$OLD: $K" "$TODAY: $LIFT" "$TODAY: $K") $(answered "$OLD: $K" "$OLD: $LIFT" "$TODAY: $K") $(answered "$OLD: $K" "$YEST: $MOVE" "$TODAY: $K")"
+[ "$got" = "yes no no no yes no" ] \
+  && ok "the extra day is one day, and is not given where the Log lifts or reassigns an earlier round of the gate on that day or later" \
+  || bad "extra day: $got"
 out=$(g set TD-011 --blocked-by "" --by Robin 2>"$TMP/err"); rc=$?
 [ $rc -eq 0 ] && ! grep -q 'Blocked by' "$L/TD-011.md" && grep -q "lifted by a session on Robin's answer 'Go'" "$L/TD-011.md" \
   && ok "the parent's decided item listing the part in Parts: is a record for the part" \
