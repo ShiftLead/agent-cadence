@@ -30,7 +30,8 @@ You work with the person who started you, or in a role with no guide of its own;
 
 - you take up ledger work: §2.9, §2.12, §4.13
 - you file, renumber or close an entry: §2.2, §2.3, §2.4, §2.5, §2.6, §2.7, §2.8, §2.10, §2.11
-- the person answers a question or lifts a gate: §2.4.7, §2.4.8, §2.4.9, §3.5
+- the person answers a question or lifts a gate: §2.4.7, §2.4.8, §2.4.9, §3.5, §4.6.2
+- you write a board item, or gate an entry: §3.3, §2.14
 - you change the board, or read what is due: §3.4, §3.9
 - you check and merge: §4.12, §4.2, §1.4, `procedures/cadence.md` step 5
 - you work in a cloud session: §4.10

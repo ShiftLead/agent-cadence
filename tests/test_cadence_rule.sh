@@ -103,7 +103,7 @@ for need in ("builder", "reviewer", "designer", "auditor", "session"):
         print(f"no guide {need}.md")
 # every rule opens with its lead (decision 2)
 for r in rules.values():
-    if not r.lines[0].startswith(f"- **§{r.number}** **{r.lead}**") or len(r.lead) > CR.LEAD_MAX or not r.lead.endswith(".") or re.search(r"TD-\d|\d{4}-\d\d-\d\d", r.lead):
+    if not r.lines[0].startswith(f"- **§{r.number}** **{r.lead}**") or len(r.lead) > CR.LEAD_MAX or not r.lead.endswith(".") or re.search(r"[.?!] +[A-Z`]|TD-\d|\d{4}-\d\d-\d\d", r.lead):
         print(f"§{r.number} has no lead of the right form (one bold sentence right after the number, at most {CR.LEAD_MAX} characters, a full stop, no ledger id or date): {r.lead}")
 always, when_read = set(), set()
 for g in guides:
@@ -169,6 +169,7 @@ broken() {  # broken LABEL WANT SED-SCRIPT FILE: exactly one problem, and it mat
 }
 broken "a rule with no bold phrase fails" "§1.5 has no lead*" 's/^\(- \*\*§1\.5\*\*\) \*\*[^*]*\*\*/\1/' cadence.md
 broken "a title that is no sentence fails as a lead" "§1.5 has no lead*" 's/^\(- \*\*§1\.5\*\*\) \*\*[^*]*\*\*/\1 **Tearing down:**/' cadence.md
+broken "a lead of two sentences fails" "§1.5 has no lead*" 's/^\(- \*\*§1\.5\*\*\) \*\*[^*]*\*\*/\1 **Do it. Then do more.**/' cadence.md
 broken "a lead that holds a ledger id fails" "§1.5 has no lead*" 's/^\(- \*\*§1\.5\*\*\) \*\*[^*]*\*\*/\1 **Do it (TD-001)./;s/^\(- \*\*§1\.5\*\* \*\*Do it (TD-001)\.\)/\1**/' cadence.md
 broken "a new rule in no guide fails" "§1.99 has no place*" 's/^- \*\*§1\.14\*\*/- **§1.99** **Do a new thing.**\n&/' cadence.md
 broken "a new sub-rule of a rule a guide only follows every time fails" "§3.6.1 has no place*" 's/^- \*\*§3\.7\*\*/- **§3.6.1** **Do a new thing.**\n&/' cadence.md
@@ -179,9 +180,11 @@ sed -i 's/^- \*\*§2\.4\.9\*\*/- **§2.4.99** **Do a new thing.**\n&/' "$B/caden
 out=$(guide_problems "$B"); [ -z "$out" ] && ok "a new sub-rule of a rule a guide says to read is covered by its parent" || bad "§2.4.99: $out"
 rm "$B/guides/auditor.md"; guide_problems "$B" | grep -qx "no guide auditor.md" && ok "a role with no guide fails" || bad "a missing guide passed"
 # the seeded map and the guides' own index name each guide, for a session that has not read the rules
-u=""; for g in builder reviewer designer auditor session; do grep -q "^- \`$g.md\`: " "$DC/files/AGENTS.md" || u+=" $g"; done
-[ -z "$u" ] && grep -q 'agent-cadence path guides/builder.md' "$DC/files/AGENTS.md" && grep -q 'agent-cadence rule 4.8' "$DC/files/AGENTS.md" \
-  && ok "the seeded AGENTS.md names every guide and how to read one and a rule" || bad "AGENTS.md lacks:$u"
+# (a parity pair: the map's list is the index's table, name and words)
+idx=$(sed -nE 's/^\| \[(`[a-z]+\.md`)\]\([a-z]+\.md\) \| (.*) \|$/- \1: \2/p' "$DC/files/docs/guides/README.md")
+u=$(diff <(echo "$idx") <(grep -E '^- `[a-z]+\.md`: ' "$DC/files/AGENTS.md"))
+[ "$(grep -c . <<< "$idx")" = 5 ] && [ -z "$u" ] && grep -q 'agent-cadence path guides/builder.md' "$DC/files/AGENTS.md" && grep -q 'agent-cadence rule 4.8' "$DC/files/AGENTS.md" \
+  && ok "the seeded AGENTS.md names every guide and how to read one and a rule" || bad "AGENTS.md and guides/README.md differ: $u"
 
 u=""; for n in 4.8.2 4.8.3 4.8.4 4.8.10 4.9 4.9.1; do grep -q "^- \*\*§$n\*\* " "$DC/files/docs/guides/reviewer.md" || u+=" §$n"; done
 [ -z "$u" ] && ok "reviewer.md has each rule its role follows every time (the design's draft)" || bad "reviewer.md lacks:$u"

@@ -38,7 +38,7 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 - you have your change reviewed, and post the review: `procedures/cadence.md` step 3, §4.9
 - you merge: `procedures/cadence.md` step 5, §4.2, §1.4
 - your change is deployed, or must be looked at later: §5.1, §6.1
-- you write down what you learned: §7.1, §7.13
+- you write down what you learned: §7.1, §7.2, §7.13
 - you start another agent: §8.1, §8.2
 - your forge is GitLab, or a command is marked *adapt per repo*: §4.14
 

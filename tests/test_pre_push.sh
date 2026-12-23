@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pre-push — the one GATE the system ships (cadence §4 "give the rule teeth"), and the
+# pre-push — the one GATE the system ships (cadence §4.7), and the
 # thing both main-push carve-outs lean on. Every case is a real `git push` through
 # core.hooksPath into a bare remote, and asserts what the remote holds afterwards, not
 # just the exit code: a hook that exits 1 after git already sent the ref would pass an
