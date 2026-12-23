@@ -94,12 +94,12 @@ never a fake pass):
               A PR that answers a gate item (an item whose Context names a gate gains
               a Decided:) is judged by ledgerboard's lift_pr_verdict (v2.4, TD-218),
               never the board-edit carve-out: a decide lift — one commit under the
-              board's decide subject, a base board with People:, a board change of
+              board's decide subject, a v3 board whose base has People:, a board change of
               one item, a `decide` whose Context names one entry and one gate and
               that was not answered before, the edit_item() answer (a delegate's only
               where the board's Delegates: covers it) and the ledger
               decide_lift() writes, its Log date within a day
-              of the PR's opening and its Decided: date from a day before the
+              of the PR's opening and not after the merge, and its Decided: date from a day before the
               opening to a day after the merge — passes with no comment; any other
               takes review, the row naming why. For another repo's entry the lift is
               the board's answer alone, its person and the answerer on People:. As a
@@ -114,11 +114,11 @@ never a fake pass):
               answer` Log line is dated from a day before the opening to a day after
               it, and not after the merge; no open item on this board still asks the
               gate for this entry and no other gated one (that is the decide lift's);
-              the board is unchanged (no item covers the gate, or one that covers
-              another gated entry too), or each decided item
-              that covered the gate for this entry alone, its Decided: the gate's person's, is closed
+              each decided item that covered the gate for this entry
+              alone, its Decided: the gate's person's, is closed
               `— lifted` as edit_item() writes it, its Closed: from a day before the
-              opening to a day after the merge; no delegate wrote the lift or the answer;
+              opening to a day after the merge, and with no such item the board is
+              unchanged; no delegate wrote the lift or the answer;
               ledgerboard's tripwire flags nothing; and no other path changes. Any other
               PR under that title takes review, the row naming why.
               A board holding a line break other than a newline (`\\u2028`, a form feed)

@@ -60,10 +60,10 @@ other than a newline (`\u2028`, a form feed) is never a carve-out's
 P
 holds "check_cadence.py --help: a decide lift (§4.6.2)" "$TMP/check" <<'P'
 ledgerboard's lift_pr_verdict
-one commit under the board's decide subject, a base board with People:
+one commit under the board's decide subject, a v3 board whose base has People:
 a board change of one item, a `decide` whose Context names one entry and one gate and that was not answered before
 the edit_item() answer (a delegate's only where the board's Delegates: covers it) and the ledger decide_lift() writes
-its Log date within a day of the PR's opening and its Decided: date from a day before the opening to a day after the merge
+its Log date within a day of the PR's opening and not after the merge, and its Decided: date from a day before the opening to a day after the merge
 For another repo's entry the lift is the board's answer alone, its person and the answerer on People:.
 P
 holds "check_cadence.py --help: a ledger lift (§4.6.3)" "$TMP/check" <<'P'
@@ -72,6 +72,7 @@ one commit on a v3 board whose base declares People:
 the entry is open at both ends, its file byte-equal to lift_gate()'s lift
 is dated from a day before the opening to a day after it, and not after the merge
 no open item on this board still asks the gate for this entry and no other gated one
+with no such item the board is unchanged
 no delegate wrote the lift or the answer; ledgerboard's tripwire flags nothing
 as edit_item() writes it, its Closed: from a day before the opening to a day after the merge
 no other path changes
