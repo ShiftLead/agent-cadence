@@ -129,6 +129,50 @@ print("ok")' "$T0" "$I1" "$I2" "$I3" "$I4" 2>&1)
 l4=$(grep "looks-like-a-reply" <<< "$out")
 ! grep -q "prose-end" <<< "$l4" && [[ "$l4" == *"…" ]] && ok "due-only: words shaped like a reply do not defeat the clip" || bad "false reply: ${l4:0:300}"
 
+# --- 3b) TD-351: --unattended lists what a session can act on, and counts what waits on the person ------
+W="$TMP/un/docs/user_attention.md"; mkdir -p "$TMP/un/docs/user_attention"; cp "$TMP/v3/docs/user_attention/README.md" "$TMP/un/docs/user_attention/"; cp "$V" "$W"
+printf '%s\n' "$TMP/un" > "$AGENT_CADENCE_REG_DIR/repos.txt"; git init -q -b main "$TMP/un"
+wb() { (cd "$DC/files/scripts" && python3 -m ledgerboard.board "$@" --board "$W" --json) | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
+un() { python3 "$N" --report --due-only --unattended --own-board "$W" 2>&1; }
+DET='{"context": "c", "question": "q?", "recommended": "only you know"}'; OLD=$(date -d '20 days ago' +%F); SOON=$(date -d '9 days' +%F)
+[ -z "$(un)" ] && ok "unattended: silent when nothing is due" || bad "unattended empty: $(un)"
+wb add --kind act --text "future-act" --due "$SOON" --session s --host h >/dev/null
+[ -z "$(un)" ] && ok "unattended: silent with only a future item" || bad "unattended future: $(un)"
+wb add --kind decide --text "old-question?" --due "$OLD" --session s --host h --answer "Yes — I'll go" --answer "No — I'll stop" --detail "$DET" >/dev/null
+wb add --kind act --text "plain-act" --due "$T0" --session s --host h >/dev/null
+out=$(un)
+[ "$out" = "ℹ 2 due item(s) in un wait on the person, not on this session (decide 1, act 1; 1 past escalate-overdue-days) — cadence.md §3.9.3" ] \
+  && ok "unattended: only the person's items due — the one count line, nothing else" || bad "unattended counts: $out"
+D=$(wb add --kind decide --text "answered-question?" --due "$SOON" --session s --host h --answer "Yes — I'll go" --answer "No — I'll stop" --detail "$DET")
+(cd "$DC/files/scripts" && python3 -m ledgerboard.board decide --id "$D" --answer Yes --by Alex --board "$W") >/dev/null
+R=$(wb add --kind act --text "replied ${LONG}cut-off" --due "$OLD" --session s --host h); wb reply --id "$R" --by Alex --text "do the second half" >/dev/null
+wb add --kind watch --text "late-watch" --due "$OLD" --session s --host h >/dev/null
+wb add --kind watch --text "future-watch" --due "$SOON" --session s --host h >/dev/null
+X=$(wb add --kind act --text "unreadable-date" --due "$T0" --session s --host h)
+sed -i 's/^\*\*Due:\*\* .*/**Due:** someday/' "$TMP/un/docs/user_attention/$X.md"
+out=$(un)
+grep -q "decided: Yes on .*answered-question" <<< "$out" && grep -q "20d overdue.*replied word.*— Alex, $T0: do the second half" <<< "$out" \
+  && grep -q "check 20d overdue) late-watch" <<< "$out" && grep "unreadable-date" <<< "$out" | grep -q "add. it again with --due YYYY-MM-DD" \
+  && ok "unattended: a decided item, a reply (whole), a due watch and an unreadable date are listed" || bad "unattended listed: $out"
+! grep -qE "old-question|plain-act|future-|cut-off" <<< "$out" && grep -qF "ℹ 2 due item(s) in un wait on the person" <<< "$out" \
+  && grep -qF "1 attention item(s) due with a reply (act 1) and 1 decided item(s)" <<< "$out" \
+  && ok "unattended: the person's items stay counts beside the listed ones" || bad "unattended beside: $out"
+! grep -q "ledger.py new" <<< "$out" && ok "unattended: an overdue item is never told to be filed and closed" || bad "unattended advice: $out"
+full=$(python3 "$N" --report --due-only --own-board "$W" 2>&1)
+grep -q "old-question" <<< "$full" && grep -q "plain-act" <<< "$full" && grep -q "overdue 20d — .ledger.py new" <<< "$full" && grep -q "^⚠ 3 item(s) overdue past" <<< "$full" \
+  && ! grep -q "wait on the person" <<< "$full" && ok "without --unattended: every item, the escalation tag and line, as before" || bad "own list: $full"
+for i in $(seq 1 14); do wb add --kind watch --text "many-$i" --due "$T0" --session s --host h >/dev/null; done
+out=$(un); full=$(python3 "$N" --report --due-only --own-board "$W" 2>&1)
+[ "$(grep -c '^  • ' <<< "$out")" = 12 ] && grep -qF "… and 6 more" <<< "$out" && ! grep -q "triage" <<< "$out" && grep -q "board-size-warn — triage" <<< "$full" \
+  && ok "unattended: the cap of twelve stays, and a big board is not told to be triaged" || bad "unattended cap: $out"
+mkdir -p "$TMP/nw/docs"; git init -q -b main "$TMP/nw"; printf '# b\n\nLedgerboard: 99\n\n## Needs the user\n' > "$TMP/nw/docs/user_attention.md"
+out=$(python3 "$N" --report --due-only --unattended --own-board "$TMP/nw/docs/user_attention.md" 2>&1)
+grep -q "nw: not read" <<< "$out" && ok "unattended: a board in a newer format is still named" || bad "unattended newer: $out"
+grep -qE "ℹ [0-9]+ due in 1 other repo" <<< "$out" && ok "unattended: the other repos' count line stays" || bad "unattended elsewhere: $out"
+rc=0; python3 "$N" --report --due-only --unattended --board "$W" >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] && ok "--unattended without --own-board is refused" || bad "unattended alone rc=$rc"
+rm -f "$AGENT_CADENCE_REG_DIR/repos.txt"
+
 # --- 4) TD-152: each ref's state, stated and never judged — a bare TD is the board's own repo's
 # (archived, with its Resolved date; open; unresolved), a PR is asked of the forge only under --fetch
 O4="$TMP/o4.git"; R4="$TMP/r4"; git init -q --bare -b main "$O4"; git clone -q "$O4" "$R4" 2>/dev/null

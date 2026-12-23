@@ -55,7 +55,8 @@
 # What the SessionStart attention line lists (§3.9, TD-146): "own" is this repo's due items in
 # full and one count line for every other repo on the machine; "machine" is every repo's items.
 # `/attention` shows every repo either way. A launcher's CADENCE_ATTENTION_SCOPE=own (an
-# unattended session) is the same line unfetched, with no open-PR line (TD-077's carry-over).
+# unattended session) is that line unfetched, with no open-PR line, and with counts in place of
+# the items that wait on the person (§3.9.3).
 # attention-scope = "own"
 
 # The most review rounds a design plan gets before the person is asked (§4.8.6):

@@ -235,7 +235,7 @@ AO
 chmod +x "$TMP/aobin/ao"
 export AO_LOG="$TMP/ao.log"
 att() { ( cd "$TMP" && CLAUDE_PROJECT_DIR="$U" PATH="$TMP/aobin:$PATH" "$@" "$U/scripts/cadence_hooks.sh" --session-start | unframe ); }
-MACHINE="attention:--report --due-only --fetch"; OWN="attention:--report --due-only --own-board $U/docs/user_attention.md"
+MACHINE="attention:--report --due-only --fetch"; OWN="attention:--report --due-only --unattended --own-board $U/docs/user_attention.md"
 : > "$AO_LOG"
 [ "$(att env)" = "$MACHINE" ] && ok "no CADENCE_ATTENTION_SCOPE: the machine-wide line" || bad "plain session: $(att env)"
 [ "$(att env CADENCE_ATTENTION_SCOPE=own)" = "$OWN" ] && ok "CADENCE_ATTENTION_SCOPE=own: its own board, no --fetch" || bad "own: $(att env CADENCE_ATTENTION_SCOPE=own)"
@@ -267,7 +267,7 @@ rm "$U/docs/user_attention.md"
 # still this repo's (git's toplevel), not ./docs under whatever subdirectory the tool sits in
 echo "# board" > "$U/docs/user_attention.md"; mkdir -p "$U/sub/deeper"
 got=$( cd "$U/sub/deeper" && env -u CLAUDE_PROJECT_DIR CADENCE_ATTENTION_SCOPE=own "$U/scripts/cadence_hooks.sh" --session-start < /dev/null | unframe )
-[ "$got" = "attention:--report --due-only --own-board $(git -C "$U" rev-parse --show-toplevel)/docs/user_attention.md" ] \
+[ "$got" = "attention:--report --due-only --unattended --own-board $(git -C "$U" rev-parse --show-toplevel)/docs/user_attention.md" ] \
   && ok "no CLAUDE_PROJECT_DIR, run from a subdirectory: the own board is git's toplevel's" || bad "no project dir: '$got'"
 rm "$U/docs/user_attention.md"
 # the seeded AGENTS.md's first instruction is this runner, with a flag it accepts (parity)
@@ -290,8 +290,9 @@ cp -R "$SCRIPT" "$DC/files/scripts/nudge_user_attention.py" "$DC/files/scripts/l
 printf '%s\n%s\n' "$RR/a" "$RR/b" > "$RR/cfg/agent-cadence/repos.txt"
 real() { ( cd "$RR/a" && CLAUDE_PROJECT_DIR="$RR/a" XDG_CONFIG_HOME="$RR/cfg" AGENT_CADENCE_REG_DIR="$RR/cfg/agent-cadence" env "$@" "$RR/a/scripts/cadence_hooks.sh" --session-start 2>/dev/null ); }
 out=$(real CADENCE_ATTENTION_SCOPE=own); all=$(real CADENCE_ATTENTION_SCOPE=machine)
-grep -q "item-of-a" <<< "$out" && ! grep -q "item-of-b" <<< "$out" && grep -q "item-of-a" <<< "$all" && grep -q "item-of-b" <<< "$all" \
-  && ok "real reader: own scope prints this repo's due item only; machine scope prints both" || bad "real reader own:
+grep -qF "ℹ 1 due item(s) in a wait on the person, not on this session (unmarked 1) — cadence.md §3.9.3" <<< "$out" \
+  && ! grep -q "item-of-" <<< "$out" && grep -q "item-of-a" <<< "$all" && grep -q "item-of-b" <<< "$all" \
+  && ok "real reader: env own counts this repo's due item and prints no item's text (TD-351); machine scope prints both" || bad "real reader own:
 $out
 --- machine:
 $all"
@@ -328,7 +329,7 @@ echo "# board" > "$HM/docs/user_attention.md"
 SB="$HM/sib"; mkdir -p "$SB"; git init -q -b main "$SB"
 got=$(cd "$TMP" && CLAUDE_PROJECT_DIR="$SB" CADENCE_ATTENTION_SCOPE=own PATH="$NOLAUNCH" bash -c "$sline" </dev/null | unframe); rc=$?
 want="memory cwd=$SB project=$SB
-attention:--report --due-only --own-board $HM/docs/user_attention.md"
+attention:--report --due-only --unattended --own-board $HM/docs/user_attention.md"
 [ $rc -eq 0 ] && [ "$got" = "$want" ] \
   && ok "sibling line, home synced: the home's runner runs in the sibling, the board the home's, hydrate quiet" || bad "sibling synced rc=$rc: $got"
 printf '[agent-cadence]\nsource = "/x"\nref = "%040d"\n' 0 > "$HM/docs/cadence.toml"
