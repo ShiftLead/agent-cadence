@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — A review record's row with no opening or closing pipe is named as not read, and the rows after it count
+Do: open and close each Reviews and findings row with `|`, and close a comment after a row on that row's line. `review_stats.py --tally`, and `--verdict` on a pending record, exit 2 naming a row that lacks either pipe: fix it and run it again.
+See: cadence.md §4.8.18; TD-364.
+
 ## 2026-12-23 — The report after a merge prints what it found when its time runs out, and says how much it did not look at
 Do: when the post-merge report says *N worktree(s) and M branch(es) not looked at*, take its rows as true and the rest as unknown, not as kept. For the whole report run the command it names, which has no time limit.
 See: cadence.md §1.9; `reap_worktrees.sh --help` (A LIMIT ON THE TIME); TD-362.
