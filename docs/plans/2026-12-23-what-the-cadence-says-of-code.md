@@ -1,6 +1,6 @@
 # ADR 2026-12-23: the cadence says four things about code to every builder, has the reviewer look for three of them, looks up the rest when it applies, and scans each push for secrets
 
-**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md`, the guides, the procedure and the seeded `files/docs/cadence.toml`, all in this repo's `[far-reaching]`), so it waits for Paul's Go. Record: `docs/reviews/TD-316.md`; in plain words, `docs/synopses/TD-316.md`.
+**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md`, the guides, the procedure and the seeded `files/docs/cadence.toml`, all in this repo's `[far-reaching]`), so it waits for Paul's Go. The rounds ended after four on a counted **Hold: split or narrow**: build-changing findings of the design reviews were 4, 1, 1, 2, and round 4 reopened one of round 3's (F34 reopens F31, the hook's time limit). Record: `docs/reviews/TD-316.md`; in plain words, `docs/synopses/TD-316.md`.
 **Date:** 2026-12-23
 **Related:** TD-316 (this design); TD-314 (a rule has one home, and the reviewer looks for a copy), TD-315 (leads, pages and guides, the shape used here), TD-317 (the lint set and the type checker; its design waits for Paul in PR #329), TD-327 (the forge's scanning and the dependency tool); shiftlead#TD-3441 (size), shiftlead#TD-3449 (complexity), shiftlead#TD-3454 (a builder's test for a model)
 
