@@ -181,8 +181,8 @@ check("cadence-changes.md: every entry is at most 3 lines", not long_, "; ".join
 # --- 5) TD-069: the ADR template (writer's shape) and cadence.md §7's ADR rule name the same
 #        Status states and the same sections
 tpl = read("files/docs/adr-template.md")
-rule = next((l for l in read("files/docs/cadence.md").splitlines() if "Architecture decisions get ADRs" in l), "")
-check("cadence.md §7 states the ADR rule", rule)
+rule = PAGES.get("7.5", "")
+check("cadence.md §7.5 states the ADR rule", "docs/adr-template.md" in rule, rule[:100])
 heads = re.findall(r"^## (.+)$", tpl.partition("<!-- A design that goes through")[0], re.M)
 check("adr-template.md has the five sections, in order (the review record is docs/reviews/, TD-204)",
       heads == ["Context", "Options", "Decision", "Consequences", "Revisit triggers"], str(heads))

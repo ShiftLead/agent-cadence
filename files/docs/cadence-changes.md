@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — Every role has a one-page guide: designers, auditors and your own session too
+Do: read the guide for your role (`agent-cadence path guides/designer.md`, `auditor.md`, or `session.md` if none fits) in place of §1 to §4, and a rule's page when it says to. In your repo's `AGENTS.md`, name the guides where it says to read the rules, as the seed's *How this repo works* does. A rule you add opens with a lead and gets a place in a guide or in `guides/README.md`'s list. No rule changed.
+See: guides/README.md; `files/AGENTS.md`; TD-322.
+
 ## 2026-12-22 — A Go pressed in a tool reaches the design's review record through the gate sweep
 Do: review and merge the sweep's `record/TD-n/go-<date>` pull request, which writes `Go by:` and `Decided:` from the answered board item, then rebase a build its `reach` row was failing. A session that acts on a Go itself still writes both lines.
 See: cadence.md §4.8.21, §2.14.5; TD-344.

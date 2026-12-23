@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 agent-cadence is the **canonical source** of a working-cadence system (docs + stdlib-only bash/python scripts + Claude Code skills/hooks) that each consumer repo runs from a **pin**: `[agent-cadence]` in its `docs/cadence.toml` names a commit, and the `agent-cadence` launcher (`launcher/`) runs that tree from a per-machine cache (cadence.md §9.19, TD-129). Nothing is copied into a consumer any more. There is no package and no registry — deliberately (see README "Philosophy / non-goals"; one exception: the package `files/scripts/ledgerboard/`, vendored from a ShiftLead/ledgerboard release by `vendor_ledgerboard.sh`).
 
-**Read [`files/docs/cadence.md`](files/docs/cadence.md) first.** It is the system, and its rules (§1 worktrees, §2 the TD ledger, §3 never strand work, §4 review/merge loop, §7 memory and docs) govern how work is done *in this repo* as well — this repo dogfoods itself.
+**Read the guide for your role in [`files/docs/guides/`](files/docs/guides/README.md) first** (`session.md` if none fits), and a rule's page when the guide says to (`files/scripts/cadence_rule.py 4.8`). [`files/docs/cadence.md`](files/docs/cadence.md) is the system, and its rules (§1 worktrees, §2 the TD ledger, §3 never strand work, §4 review/merge loop, §7 memory and docs) govern how work is done *in this repo* as well — this repo dogfoods itself.
 
 ## Commands
 
