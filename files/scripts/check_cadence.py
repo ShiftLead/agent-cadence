@@ -98,8 +98,25 @@ never a fake pass):
               answer and the ledger decide_lift() writes, its Log date within a day
               of the PR's opening and its Decided: date from a day before the
               opening to a day after the merge — passes with no comment; any other
-              takes review, the row naming why. A board holding a line break other
-              than a newline is never a carve-out's.
+              takes review, the row naming why. For another repo's entry the lift is
+              the board's answer alone, its person and the answerer on People:. As a
+              direct commit such an answer fails the audit below (cadence §4.6.2).
+              A PR titled with ledgerboard's lift subject, `<tool>: lift decision (<p>)
+              on TD-n (session n/a)`, is judged by ledger_lift_verdict (v3.3, TD-262),
+              which recomputes the lift over the base and head trees and never trusts
+              the title (cadence §4.6.3). It passes with no comment, class `lift`,
+              when it is one commit on a v3 board whose base declares People:; the
+              entry is open at both ends, its file byte-equal to lift_gate()'s lift of
+              that gate by the gate's person, on People:; its one new `gate lifted …
+              answer` Log line is dated from a day before the opening to a day after
+              it, and not after the merge; no open item on this board still asks the
+              gate (that is the decide lift's); the board is unchanged, or each item
+              that covered the gate, its Decided: the gate's person's, is closed
+              `— lifted` as edit_item() writes it, its Closed: from a day before the
+              opening to a day after the merge; and no other path changes. Any other
+              PR under that title takes review, the row naming why.
+              A board holding a line break other than a newline (`\\u2028`, a form feed)
+              is never a carve-out's.
     ci        every check run — and, on GitHub, every commit status (TD-117) — on the
               head commit either succeeded or was SKIPPED by
               the workflow, and at least one actually ran. A skip never fails the row
@@ -116,6 +133,27 @@ never a fake pass):
               With `precheck` set (docs/cadence.toml, TD-117), an OPEN PR whose head
               carries no `cadence/precheck` status is unknown, whatever else ran: run
               scripts/precheck.py --pr N (cadence §4.12).
+              On an OPEN PR a ⚠ names a repo with no `precheck` and each tracked
+              workflow under .github/workflows/ that runs on every pull_request or
+              push to the default branch (cadence §4.12.11), never the verdict. The
+              fork-only form is not one (cadence §4.12.3): every job's `if:` requires
+              a head repo other than the base,
+              `github.event.pull_request.head.repo.full_name != github.repository`,
+              alone, or `||` a `github.event_name == '<another event>'`, or `&&` a
+              plain comparison that narrows it. A parenthesised term, or a condition
+              that wraps onto another line or holds a `#`, reads as not fork-only.
+              A token that cannot read check runs (403; cadence §4.12.12): the row
+              judges on the commit statuses alone, saying so, only when `precheck` is
+              set, its status is on the head, and no workflow at the PR's head (one
+              the PR adds counts) may post a check run there. Every event may, a new
+              one included, but for workflow_dispatch, schedule, workflow_call and a
+              tag-only push; a push whose `branches` are only the default branch's
+              literal name, with no `branches-ignore` or tag filter, when the PR's
+              head is another branch, origin/<default> is here and the head is not
+              already on it; and a pull_request of a fork-only workflow on a PR the
+              forge says is not a fork's. Triggers it cannot read, or a head this
+              clone does not hold: unknown, naming why. A 403 from a rate limit, a 404
+              and a 422 stay unreadable.
     base      the PR's base is the default branch (cadence §1, §9 "Default-branch rule").
               A PR on another branch is the wrong-base stack of §1: merged, its work
               is on that branch and not on the default — the `worktree` row sees that
@@ -444,7 +482,7 @@ def row_review(pr):
         return row("review", "fail", odd_sentence(odd))
     if not found:
         return row(
-            "review", "fail", "no `cadence-review:` comment on the PR (cadence §4) — " + REVIEW_FIX
+            "review", "fail", "no `cadence-review:` comment on the PR — " + REVIEW_FIX
         )
     found.sort(key=lambda t: t[0])
     if merged_at:
@@ -454,7 +492,8 @@ def row_review(pr):
             return row(
                 "review",
                 "fail",
-                f"merged with no review, and the late one says BLOCK ({found[-1][3]})",
+                f"merged with no review, and the late one says BLOCK ({found[-1][3]}) — act on what it names "
+                "(cadence.md §4.9)",
             )
         if not before:
             # Nothing a session does now can turn this row green: the merge went out
@@ -475,7 +514,8 @@ def row_review(pr):
             return row(
                 "review",
                 "fail",
-                f"review comment edited after the merge ({edited[0][1].isoformat()})",
+                f"review comment edited after the merge ({edited[0][1].isoformat()}) — never edit one, post a new "
+                "one (cadence.md §4.9)",
             )
         seen = before
     else:
@@ -487,7 +527,8 @@ def row_review(pr):
     later = seen[1:]
     if seen[-1][2] == "BLOCK":
         # the one thing the latest comment decides: an older SHIP never outvotes a BLOCK
-        return row("review", "fail", f"latest review says BLOCK ({seen[-1][3]})")
+        return row("review", "fail", f"latest review says BLOCK ({seen[-1][3]}) — fix what it names, have "
+                   "it read again and post the new verdict (cadence.md §4.9.1)")
     when = (
         f"{(merged_at - created).total_seconds() / 60:.0f} min before merge"
         if merged_at
@@ -529,7 +570,7 @@ def odd_verdict(body):
 
 # TD-244: what a missing review line is cured by, printed with the refusal (procedures/cadence.md step 3)
 REVIEW_FIX = ("post a comment whose first line is `cadence-review: SHIP|FIXED|BLOCK · <reviewer model> · "
-              "<code|docs> · <n> findings` and whose last line signs it (procedures/cadence.md step 3)")
+              "<code|docs> · <n> findings` and whose last line signs it (cadence.md §4.9; procedures/cadence.md step 3)")
 
 
 def odd_sentence(odd):
@@ -538,7 +579,7 @@ def odd_sentence(odd):
     words = sorted({w for _, w in odd}, key=[w for _, w in odd].index)
     lead = "a review comment says" if len(odd) == 1 else f"{len(odd)} review comments say"
     return (
-        f"{lead} {' / '.join(words)}: the verdict is SHIP, FIXED or BLOCK. Post a new one."
+        f"{lead} {' / '.join(words)}: the verdict is SHIP, FIXED or BLOCK. Post a new one (cadence.md §4.9)."
     )
 
 
@@ -731,7 +772,7 @@ def _hits(patterns, default):
 
 
 # TD-207: a job condition true on a pull_request only when the PR's head is a fork's (cadence.md
-# §4.12's fork-only form), and one that names another event. A disjunct of a job's `if:` with
+# §4.12.3's fork-only form), and one that names another event. A disjunct of a job's `if:` with
 # neither among its `&&` terms could run on a same-repo PR; a parenthesised term reads as that.
 PR_EVENTS = ("pull_request", "pull_request_target")
 FORK_HEAD_RE = re.compile(r"github\.event\.pull_request\.head\.repo\.full_name\s*!=\s*github\.repository"
@@ -825,7 +866,7 @@ def actions_warnings(root, default, precheck_set):
     warns = []
     if not precheck_set:
         warns.append("no `precheck` in docs/cadence.toml — the merge gate is a CI run that "
-                     "spends the shared Actions minutes; set it (cadence §4.12)")
+                     "spends the shared Actions minutes; set it (cadence.md §4.12.11)")
     if not root:
         return warns
     listed = git(["ls-files", "--", ".github/workflows"], cwd=root) or ""
@@ -838,7 +879,7 @@ def actions_warnings(root, default, precheck_set):
         evs = gating_events(workflow_triggers(text) or {}, default, fork_only(text))
         if evs:
             warns.append(f"{rel} runs on {' and '.join(evs)} — trigger it by path, tag or hand "
-                         "and gate on `precheck` (cadence §4.12)")
+                         "and gate on `precheck` (cadence.md §4.12.11)")
     return warns
 
 
@@ -911,7 +952,7 @@ def row_ci(pr, root=None):
         if lag:
             return row("ci", "unknown", f"the forge's head {pr['head_sha'][:7]} is not {lag[0]}, at "
                        f"{lag[1][:7]} — the PR has not caught up with that push (or it was never "
-                       "pushed): wait a moment and run it again")
+                       "pushed): wait a moment and run it again (cadence.md §4.12.2)")
     r = _row_ci(pr, root)
     if pr.get("state") == "open":
         want, unread = _precheck()
@@ -947,7 +988,7 @@ def _row_ci(pr, root=None):
             why = f"{sha[:7]} carries no {PRECHECK} status — run {RUN_PRECHECK} --pr {pr.get('number')}"
         if why:
             return row("ci", "unknown", f"check runs for {sha[:7]} unreadable ({e}): the token lacks "
-                       f"Checks, and commit statuses alone cannot stand in — {why}")
+                       f"Checks, and commit statuses alone cannot stand in — {why} (cadence.md §4.12.12)")
         runs, forbidden = e.statuses, str(e)
     except F.ForgeUnreadable as e:
         return row(
@@ -1022,7 +1063,7 @@ def _judge(pr, sha, runs):
                 return row("ci", "unknown", f"{PRECHECK} on {sha[:7]} unreadable ({e})")
         if want and not any(r.get("name") == PRECHECK for r in runs):
             return row("ci", "unknown", f"precheck is set (docs/cadence.toml) and {sha[:7]} carries no "
-                       f"{PRECHECK} status — run {RUN_PRECHECK} --pr {pr.get('number')}")
+                       f"{PRECHECK} status — run {RUN_PRECHECK} --pr {pr.get('number')} (cadence.md §4.12)")
     out = _judge_read(pr, sha, runs)
     # TD-231: the head the precheck passed, for the gate file's `Precheck:` — the status itself,
     # read as this row read it, never the row's verdict (which can also pass on check runs)
@@ -2805,7 +2846,7 @@ def row_lift_pr(pr, root):
         return None
     if _odd_tree(b_tree) or _odd_tree(h_tree):
         ordinary = row_review(pr)
-        ordinary["detail"] += " — the board holds a line break other than a newline, so no carve-out reads it"
+        ordinary["detail"] += " — the board holds a line break other than a newline, so no carve-out reads it (cadence.md §4.6.1)"
         return ordinary
     b_board = _as_v3(board_of(b_tree), b_tree)
     if b_board is None or not board_gate_answers(b_board, board_of(h_tree)):
@@ -2836,7 +2877,7 @@ def row_lift_pr(pr, root):
         return out
     ordinary = row_review(pr)
     reason = verdict_["review"][0][1] if verdict_["review"] else "not a decide lift"
-    ordinary["detail"] += f" — it answers a gate item and is not a decide lift ({reason}), so it takes review"
+    ordinary["detail"] += f" — it answers a gate item and is not a decide lift ({reason}), so it takes review (cadence.md §4.6.2)"
     return ordinary
 
 
@@ -2879,7 +2920,7 @@ def row_ledger_lift_pr(pr, root):
         return out
     ordinary = row_review(pr)
     reason = verdict_["review"][0][1] if verdict_["review"] else "not a ledger lift"
-    ordinary["detail"] += f" — its title is a lift's and it is not a ledger lift ({reason}), so it takes review"
+    ordinary["detail"] += f" — its title is a lift's and it is not a ledger lift ({reason}), so it takes review (cadence.md §4.6.3)"
     return ordinary
 
 
@@ -3228,6 +3269,8 @@ def print_direct(direct):
     print(f"Direct commits on {direct['ref']} (no PR) — {direct['detail']}  [{direct['status'].upper()}]")
     for c in direct["commits"]:
         print(f"  {c['status'].upper():7} {c['class']:12} {c['sha']} {c['subject'][:70]} — {c['detail']}")
+    if any(c["status"] == "fail" for c in direct["commits"]):
+        print("  a FAIL landed without review: have it reviewed now, and land any fix by a PR (cadence.md §4.6)")
 
 
 def layers_report():
@@ -3283,7 +3326,7 @@ def gate_file(res, code):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="cadence check — a detector, not a gate")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--pr", type=int)
     g.add_argument("--branch")

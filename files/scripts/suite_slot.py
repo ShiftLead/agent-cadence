@@ -404,6 +404,9 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
     if not argv or argv[0] != "status":
         print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
         return 2

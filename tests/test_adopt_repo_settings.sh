@@ -180,7 +180,7 @@ printf 'on: [push, pull_request_target]\njobs: {}\n' > "$W/.github/workflows/inl
 printf 'on:\n  workflow_dispatch:\njobs:\n  t:\n    if: github.event_name == '"'"'pull_request'"'"'\n' > "$W/.github/workflows/matrix.yml"
 printf '"on": push\n# pull_request\n' > "$W/.github/workflows/push.yml"
 out=$(cd "$W" && bash "$S" 2>&1); rc=$?
-[ "$rc" = 0 ] && echo "$out" | grep -q "workflows that run on every PR (each run costs CI minutes; cadence.md §4.12): ci.yml inline.yaml$" \
+[ "$rc" = 0 ] && echo "$out" | grep -q "workflows that run on every PR (each run costs CI minutes; cadence.md §4.12.11): ci.yml inline.yaml$" \
   && echo "$out" | grep -q "no precheck set: what a session can run" \
   && ok "PR workflows named from on: (block and inline, _target too), not from a job's if: or a comment; exit unchanged" || bad "pr workflows (rc=$rc): $out"
 printf 'precheck = "make check"\n' > "$W/docs/cadence.toml"

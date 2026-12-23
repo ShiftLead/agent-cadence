@@ -40,7 +40,7 @@ DEFAULT="$(default_branch .)"
 while read -r _local_ref _local_sha remote_ref _remote_sha; do
     if { [ "$remote_ref" = "refs/heads/main" ] || [ "$remote_ref" = "refs/heads/$DEFAULT" ]; } \
         && [ "${ALLOW_MAIN_PUSH:-0}" != "1" ]; then
-        echo "pre-push: BLOCKED — direct push to ${remote_ref#refs/heads/} (the default branch; docs/cadence.md §4: use a PR)." >&2
+        echo "pre-push: BLOCKED — direct push to ${remote_ref#refs/heads/} (the default branch; cadence.md §4.1: use a PR)." >&2
         echo "pre-push: deliberate override: ALLOW_MAIN_PUSH=1 git push ..." >&2
         exit 1
     fi

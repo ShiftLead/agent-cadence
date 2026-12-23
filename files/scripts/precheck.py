@@ -32,8 +32,10 @@ removed afterwards, also when the precheck is stopped by SIGTERM or SIGHUP (`tim
 task; one the caller ignores, as under `nohup`, stays ignored), which then kills the command's process group,
 exits 128 + the signal and records nothing (TD-210). A fresh worktree has no installed dependencies, so the command sets up
 what it needs (`pdm install && pdm run test`). The worktree is made on disk, in `CADENCE_PRECHECK_DIR`, else
-`/var/tmp/agent-cadence-<uid>`, never a tmpfs temp directory, where it and its installs would be memory (TD-306).
-The command starts with its OOM score raised to 1000 (TD-307), so when memory runs out the kernel ends a
+`/var/tmp/agent-cadence-<uid>` (this user's own, 0700), never a tmpfs temp directory, where it and its installs
+would be memory (TD-306); when that directory cannot be made or is not this user's, it goes in the temp
+directory, said on stderr.
+The command starts with its OOM score raised to 1000 (TD-307; a raise the machine refuses is ignored), so when memory runs out the kernel ends a
 suite's process, which can be run again, before a person's session; this process keeps its own score.
 
 The head is the forge's, and the forge sees a push seconds after it (TD-186): a precheck started
@@ -53,7 +55,8 @@ from origin) matches one entry's globs, that entry's command runs instead of `pr
 first such entry, in the file's order. A file no entry covers, a diff that cannot be read, or
 --commit runs the full `precheck`. The status's description names the command that ran. Such a
 command takes no suite slot (TD-328) unless the repo's `precheck-paths-suite` is `on`, for a repo whose
-docs-only command runs tests; `precheck` itself, and so every --commit run, always takes one.
+docs-only command runs tests; `precheck` itself, and so every --commit run, always takes one, and a precheck
+run inside the command takes no second one. How slots are counted and who goes first: suite_slot.py --help.
 
 A head whose tree already passed (TD-245): --pr first looks for an earlier head of the same PR with
 the identical tree (`git rev-parse <sha>^{tree}`) — among the head's own commits not on its base and
@@ -68,9 +71,20 @@ The status is a commit status, not a CI run: it uses no Actions minutes, and it 
 commit after the session ends. Its description names the command's exit code, the time it
 took and the host it ran on.
 
-A red status names the failing tests (TD-227). When they do not all fit whole in the forge's
-description it ends `+N more`, and every name is in a comment on the PR (on the commit, under
---commit) that the status's target_url links to (TD-303, cadence.md §4.12).
+The status's description (cadence.md §4.12.10; 140 characters on GitHub, 255 on GitLab, cut with `…`) is
+`<passed|exit N> in <s>s[ on <host>][ [cmd <12 hex>]]: <cmd>`, the `[cmd …]` mark on a pass alone. <host> is
+$CADENCE_HOST, else the machine's `host-alias`, else left out, never the machine's own name (TD-240).
+A red status names the failing tests (TD-227), pytest's short-summary FAILED/ERROR <nodeid> and
+run_tests.sh's `FAILED: <suites>`, before the command, so that a cut falls on the command:
+`exit N in <s>s on <host>: <failures>; <cmd>`. Output of any other kind adds no name. When the names do not
+all fit whole it is `exit N in <s>s on <host>: <the names that fit>, +N more`: every name shown is a whole
+id, there is no command, and the count is the names left out. Every name is then in a comment on the PR (on
+the commit, under --commit) that the status's target_url links to (TD-303): its first line is
+`<!-- cadence/precheck <sha> -->`, its first fenced block holds one `- <id>` a line, and the command follows.
+A list past one comment's size goes on in the comments it links to (`Continued: <url>`), each with the same
+first line. A run whose names fit writes no comment; a comment the forge refuses is said on stderr, and the
+status is recorded without the link. The command's stderr is merged into its stdout, every line still
+printed, and a grandchild that holds the output open 5 s after the command exits is killed.
 
 Exit: 0 the command passed and the status is recorded (or --no-record); 1 it failed (a failure
 status is recorded); 2 nothing ran — no `precheck` set, the PR is not open, its head cannot
@@ -140,7 +154,7 @@ def on_default(root: str, commit: str) -> str | None:
         return None
     if git("merge-base", "--is-ancestor", sha, ref, cwd=root).returncode != 0:
         print(f"precheck: {sha[:7]} is not on origin/{base} — --commit checks the default branch; "
-              "a PR's head is checked by --pr", file=sys.stderr)
+              "a PR's head is checked by --pr (cadence.md §4.12.7)", file=sys.stderr)
         return None
     return sha
 
@@ -190,7 +204,7 @@ def read_head(fg, n: int, root: str, fork_ok: bool = False) -> tuple[dict, str] 
                 "may be a fork's (the forge did not say whether it is)")
         print(f"precheck: PR {n}'s head {sha[:7]} {what} — its commands would run on this machine "
               "with your credentials, and nothing ran. Read its diff and see the forge's CI green on "
-              "it first; then the person runs it with --fork-ok (cadence.md §4.12, TD-207)",
+              "it first; then the person runs it with --fork-ok (cadence.md §4.12.3)",
               file=sys.stderr)
         return 2
     try:
@@ -377,7 +391,7 @@ PART_BYTES = 50000   # a comment's names: under GitHub's 65536 characters and on
 
 def comment_parts(sha: str, rc: int, names: list[str], cmd: str) -> list[str]:
     """The comment(s) holding every failing name of a red run (TD-303), each a whole one but for its link to
-    the next. Parity (cadence.md §4.12): a reader finds the first line and reads the first fenced block. The
+    the next. Parity (cadence.md §4.12.10): a reader finds the first line and reads the first fenced block. The
     names are the tested code's words, so each line starts `- ` inside a fence longer than any backtick run
     in it: no name mentions an account, and none is read as a `cadence-review:` line."""
     groups: list[list[str]] = [[]]
@@ -416,8 +430,7 @@ def post_names(fg, n: int | None, sha: str, parts: list[str]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Run the repo's precheck on a PR's head (TD-117), "
-                                             "or on a commit of the default branch (TD-151).")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--pr", type=int)
     which.add_argument("--commit", metavar="SHA", help="a commit of origin's default branch")
@@ -448,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"precheck: {e}", file=sys.stderr)
         return 2
     if not cmd:
-        print("precheck: no `precheck` in docs/cadence.toml — nothing to run (cadence.md §4.12)")
+        print("precheck: no `precheck` in docs/cadence.toml — nothing to run; set it to the repo's checks (cadence.md §4.12.11)")
         return 2
     cmd = str(cmd)   # resolve() typed it object; a repo key is a checked non-empty string
 
@@ -507,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
             if time.monotonic() >= end:
                 print(f"precheck: PR {a.pr}'s head on the forge is {sha}, but {lag[0]} is {lag[1]} — "
                       f"the PR has not caught up with that commit after {wait:.0f}s (a push it has not "
-                      "seen, one never made, or a later push); nothing ran. Run it again once they agree",
+                      "seen, one never made, or a later push); nothing ran. Run it again once they agree (cadence.md §4.12.2)",
                       file=sys.stderr)
                 return 2
             time.sleep(max(0.05, min(3.0, wait / 10)))
@@ -626,7 +639,7 @@ def main(argv: list[str] | None = None) -> int:
                 timed_out = True
                 span = f"{bound / 60:.0f}-minute" if bound >= 60 else f"{bound:.0f}-second"
                 print(f"precheck: ended at the {span} bound on a suite slot "
-                      "(CADENCE_SUITE_MAX); nothing is recorded", file=sys.stderr, flush=True)
+                      "(CADENCE_SUITE_MAX, seconds: raise it for a longer suite); nothing is recorded (cadence.md §4.12.4)", file=sys.stderr, flush=True)
                 try:
                     os.killpg(p.pid, signal.SIGKILL)
                 except ProcessLookupError:

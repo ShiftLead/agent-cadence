@@ -11,12 +11,28 @@
                     Escaped from:, and Escaped from: values naming a design with no record file
     review_stats.py --verdict TD-n [--after-round] [--repo PATH] [--json]
                     one design's counted verdict, the counts behind it, and a last line `next: <step>`
-                    naming the next step of the ending (TD-281, cadence.md §4.8): --after-round after
+                    naming the next step of the ending (TD-281, cadence.md §4.8.16): --after-round after
                     each round's last review (hold | end | continue; revise or round while a Hold or a
                     bought round waits for its round, as --verdict), else after the closing fact-check
                     (closing-read | judge | round | revise | go | item); `done` on a decided record
     review_stats.py --tally TD-n [--write] [--repo PATH]
                     one record's counts per round, from its tables; --write puts them in the record (TD-247)
+
+THE VERDICT (--verdict, cadence.md §4.8.12)
+N is the repo's design-hold-rounds (cadence.md §9.18, default 3). A Hold counts only the rounds since the last
+Hold (the record's Holds: line), and only what design reviews raised, never a fact-check. An unread finding is
+any review's, a fact-check's included, that no design review or closing read has run after (cadence.md §4.8.11).
+The first that holds is the verdict:
+  Hold: split or narrow  N or more reopen rounds, or the last N rounds not falling
+  One more round         a closing read has run since the last design review, and a build-changing finding is unread
+  Closing read           a build-changing finding is unread, and no closing read has run since the last design review
+  Go                     none is unread
+A reopen round is one in which a design review raised a build-changing finding whose status holds
+`reopens F<n>` anywhere in its text. All of them since the last Hold count, not the last N rounds' alone, and
+one that reopens a finding from before the Hold counts too. The last N rounds are not falling when each one's
+build-changing count is at least the one before and the last is not zero; a design with fewer than N rounds is
+never not falling. While Holds: names the last round nothing is counted yet: the next step is the revision.
+--verdict warns when the record's tallies block is not what its rows give.
 
 WHY
 A design review's worth shows only later, in the defects it let through. The data for that
@@ -1061,13 +1077,14 @@ def roots_for(repo: str | None) -> tuple[list[Path], Path | None, str]:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="review_stats.py", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="review_stats.py", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", help="read this repo only, not the roster")
     ap.add_argument("--aged", type=int, default=14, metavar="DAYS", help="a design counts toward escape rates once Decided more than DAYS ago (14)")
     ap.add_argument("--candidates", action="store_true", help="list the backfill's candidates instead of rebuilding")
     ap.add_argument("--since", metavar="DATE", help="with --candidates: entries Added on or after DATE (YYYY-MM-DD)")
     ap.add_argument("--json", action="store_true", help="print JSON")
-    ap.add_argument("--verdict", metavar="TD-n", help="a design's counted verdict and its next step (TD-281, cadence.md §4.8)")
+    ap.add_argument("--verdict", metavar="TD-n", help="a design's counted verdict and its next step (TD-281, cadence.md §4.8.12)")
     ap.add_argument("--after-round", action="store_true", help="with --verdict: after a round's last review, print hold, end or continue")
     ap.add_argument("--tally", metavar="TD-n", help="a review record's counts per round, from its tables (TD-247)")
     ap.add_argument("--write", action="store_true", help="with --tally: write them in the record's tallies block")
