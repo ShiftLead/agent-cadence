@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — Builders and reviewers are told of the three faults code reviews keep finding
+Do: let no failure read as success (§7.15), see each new test fail without its change (§7.16), remove what a change replaces and correct what describes it (§7.17), write type hints that say what a value is (§7.19), and read §7.18 before you add a dependency. Reviewing code: break the change, run its tests and name each break none catches; never run a fork's PR.
+See: cadence.md §7.15 to §7.19, §4.8.23; `procedures/cadence.md` step 3; TD-367.
+
 ## 2026-12-23 — A layer's rule may be keyed to the appendix, `§A.1 add: …`
 Do: in your cadence layer, open a rule that changes the appendix with its number (`§A.1`, or `§A` for all of it), as for any other §; until now such a line was read as unkeyed. `cadence_layer.py --effective` shows it, last.
 See: cadence.md §9.18.9; TD-339.

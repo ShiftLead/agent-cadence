@@ -317,6 +317,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
   - §4.8.19: the item names the synopsis and does not repeat it (TD-249).
   - §4.8.20: the item names its gate and the builds it holds (TD-221), in ledgerboard v2.6's form, so that the gate sweep does not file a `Go | Not yet` item for each build. It is the hold §2.4 puts on a design still in conversation, carried on, and not a second rule.
   - §4.8.22: the round is an entry in the design's hold so that no reader takes the design for a live decision while the round runs, and no `Go` lifts it before the round's reviews have read the fixes the person bought it for. A round can outlast the sweep's re-ask window, which is why the sweep defers the design's decision, and a held build's with the same gate, while the round's entry is open (ledgerboard v3.5, TD-295).
+- **What a code review looks for besides the diff's logic (§4.8.23, TD-316, 2026-12-23):** the faults of §7.15, §7.16 and §7.17 are the ones reviews kept finding with nobody asked to look, so the reviewer is asked for each. Reading does not show that a test would pass without the change; breaking the change does. The procedure's prompt says it in words and does not only cite the rule, since a reviewer often does not open a page it is pointed to. The exception for a fork's pull request is §4.12.3's: breaking the change means running a stranger's code. The options are in ADR `docs/plans/2026-12-23-what-the-cadence-says-of-code.md`, agent-cadence.
 
 ### §4.9 The review leaves evidence on the PR
 
@@ -405,6 +406,19 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 - **One line ending, chosen once.** Without a rule each repo has whatever its editors left: on 2026-10-28 two consumer repos held about 280 and 190 CRLF files, mostly from a Windows clone's `core.autocrlf`. The cost lands on scripted edits: Python's text-mode `open()` reads `\r\n` as `\n`, so a one-line edit to a CRLF file writes the whole file back as LF, and a 3-line change became a 136-line diff that collided with every branch touching the file, caught only in review. A guard that forbids *mixing* stops the spread but makes conversion a collision paid file by file; one `--renormalize` commit pays it once. A pre-commit check was considered and left until the backfills show CRLF still coming back with the attribute in place (TD-187).
 - **Its lead (TD-322, 2026-12-22):** the lead replaced the title *Text is LF* (TD-187).
+
+### §7.15 to §7.19 What a builder is told of the code
+
+- **The evidence (TD-316, 2026-12-23, ADR `docs/plans/2026-12-23-what-the-cadence-says-of-code.md`, agent-cadence):** the cadence said to test, to lint and to have code reviewed, and almost nothing of the code itself. The `cadence-review:` comments marked `code` on 188 merged pull requests were read, 138 of this system's own repo and 50 of ShiftLead's, and each distinct finding was put under the one item of the list it fits best. It is a hand count with judgement calls, good for the order of size and no more:
+  - an error dropped, or a failure read as success, as empty or as nothing: 59 and 8 (§7.15);
+  - a missing test, or one that passes with the change undone: 60 and 13 (§7.16); none was labelled as a bug's fix with no test;
+  - replaced code or tests left behind: 3 and 1, and a comment or document still describing the old way: 25 and 20 (§7.17);
+  - a value that may be missing and is not handled: 1 and 1; a type hint, a dependency, a change that does several things, size or complexity: none. **A zero is weak evidence**, since no reviewer was asked to look.
+- **Why lines and not a page of good practice:** of 708 ShiftLead build sessions the median read none of the rulebook's rules, so what a builder must do every time is a line of its guide. Strong models wrote those pull requests, so the first three are what a strong model still gets wrong unasked.
+- **§7.15:** typical were a git read that timed out taken as *the file is absent*, and a failing `docker ps` taken as *no container*.
+- **§7.18** has a page and no guide line of its own, though no review reported a dependency: only a session that adds one reads it, and a diff does not show a reviewer that the name was looked up or its faults checked.
+- **§7.19** is there because the person asked for it, and most changes to Python write hints.
+- **Left out:** that a change does one thing, and any figure for the size of a function or a file. The ADR says what would bring each back.
 
 ## 8. Subagent discipline
 

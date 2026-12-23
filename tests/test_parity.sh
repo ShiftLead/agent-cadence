@@ -232,6 +232,27 @@ ask3 = re.search(r"a code PR's prompt also says \*([^*]+)\*", re.sub(r"\s+", " "
 check("the procedure's code-review prompt asks it, citing §4.8.4 and §7.9",
       ask3 and "second copy" in ask3.group(1) and "§4.8.4" in ask3.group(1) and "§7.9" in ask3.group(1), ask3 and ask3.group(1))
 
+# --- 5d) TD-367: the three faults code reviews keep finding — the procedure's reviewer prompt asks for them in
+#         words and cites §4.8.23, which sends the reader to the three rules; the builder's and the reviewer's
+#         guides carry the leads (that a line IS its rule's lead is `cadence_rule.py --guides --check`'s)
+prompt = re.search(r"a code PR's prompt also says \*[^*]+\* \(TD-314\), and \*([^*]+)\*", re.sub(r"\s+", " ", cskill))
+prompt = prompt.group(1) if prompt else ""
+for what, phrase in (("has the change broken and its tests run", "break the change, run the tests that cover it and name each break none catches"),
+                     ("never runs a fork's pull request", "(never on a fork's pull request, which is read and not run, §4.12.3)"),
+                     ("asks for a failure that reads as success, and for what is stale", "look for a failure that reads as success and for anything left stale"),
+                     ("cites §4.8.23", "as cadence.md §4.8.23 says"),
+                     ("labels a fix with no test, with the rule's exception", "a bug's fix with no test that fails without it is `build-changing` "
+                      "unless the pull request says why no test can hold it and how it was checked")):
+    check(f"the procedure's code-review prompt {what}", phrase in prompt, prompt or "no second prompt text")
+ask23 = PAGES.get("4.8.23", "")
+for n in ("7.15", "7.16", "7.17", "4.12.3"):
+    check(f"cadence.md §4.8.23 cites §{n}", re.search(rf"§{re.escape(n)}(?![\d.]*\d)", ask23), ask23[:200])
+for guide, nums in (("builder", ("7.15", "7.16", "7.17", "7.19")), ("reviewer", ("4.8.23",))):
+    lines_ = [CR.GUIDE_LINE_RE.match(l) for l in read(f"files/docs/guides/{guide}.md").splitlines()]
+    have = {m.group(1) for m in lines_ if m}
+    for n in nums:
+        check(f"guides/{guide}.md carries §{n}'s lead", n in have, sorted(have))
+
 # --- 6) TD-093: every skill is a pointer to its procedure doc, which syncs — the
 #        procedure is the writer the pairs above read, so a step added back into a SKILL.md
 #        would be a second copy no test reads. Two pointer sets (TD-127): `.claude/skills/`
