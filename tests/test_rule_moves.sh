@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# What a cut of a rule sent to a tool is printed by that tool (TD-323, ADR
+# What a cut of a rule sent to a tool is printed by that tool (TD-323 for §4, TD-324 for §2, ADR
 # docs/plans/2026-12-17-role-guides-and-rule-pages.md, decision 6: an edge case a tool decides goes to
 # that tool's message or --help, with the test that shows it; decision 7: a refusal says what is wrong,
 # its cure and the rule's number).
 #
 # Asserts:
-#   - each tool's --help exits 0 and holds each condition that docs/plans/rule-moves/TD-323.md sends there
+#   - each tool's --help exits 0 and holds each condition that docs/plans/rule-moves/'s tables send there
 #   - each refusal the cut leans on names its rule by the number a session can look up
 #   - every table of moves is whole: two filled cells a row, and each `###` a rule, once
 #
@@ -36,6 +36,12 @@ help_of "$TMP/slot" "$S/suite_slot.py" --help
 help_of "$TMP/check" "$S/check_cadence.py" --help
 help_of "$TMP/stats" "$S/review_stats.py" --help
 help_of "$TMP/squash" "$S/forge.py" squash-message --help
+help_of "$TMP/ledger" "$S/ledger.py" --help
+help_of "$TMP/nextid" "$S/ledger_next_id.py" --help
+help_of "$TMP/sweep" "$S/gate_sweep.py" --help
+help_of "$TMP/events" "$S/event_checks.py" --help
+help_of "$TMP/hostlog" "$S/hostlog.py" --help
+help_of "$TMP/inflight" "$S/forge.py" in-flight --help
 
 holds "forge.py squash-message --help: the squash's form (§4.2)" "$TMP/squash" <<'P'
 One commit gives its body; several give each as `* <subject>` and its body, oldest first.
@@ -137,6 +143,61 @@ the holder exports `CADENCE_SUITE_SLOT=<n>:<pid>:<start>`
 only while fewer live waiters are ahead of it than slots are free
 A waiter not seen for three looks (15 s, a stopped process) is passed over
 P
+holds "ledger.py --help: what a Blocked by item, a card and a Part of do at the edges (§2.4.1, §2.4.2, §2.4.4, §2.4.5)" "$TMP/ledger" <<'P'
+The old decision form, ``decision (<who>) — …``, is an error in a v2 ledger and an ℹ in a v1 one
+an entry archived with a Status word ledgerboard does not know
+30 s in all
+A card's key (§2.4.4) is its best lined key where any of its entries has a line in the rank file, else its best key
+names another repo's entry, a non-id or a second parent (no parent is then read)
+A cycle of Blocked by and Part of edges (a parent waits on its part)
+P
+holds "ledger.py --help: an Ask, a wait on a person, a recorded answer and the Log (§2.3, §2.4.8, §2.14.2, §2.14.3)" "$TMP/ledger" <<'P'
+flagged ``field-lines`` and refused by the writers
+refused as ``answers-unusable``
+found by its number, not its spelling
+names its ``Part of`` parent and lists the entry in ``Parts:``
+an answer dated the day before the ``gate added`` line counts too, unless the Log lifts or reassigns that gate on the answer's day or later
+``new`` writes neither that line nor ``filed by`` yet
+P
+holds "ledger.py --help: the forms and the split (§2.8, §2.12.3, §2.12.5, §2.12.8)" "$TMP/ledger" <<'P'
+With no PR the parenthesis is left out of the ``**Resolved:**`` line
+gains one ``../``, and ``reopen`` takes it off
+judged on an edit that touches the archive alone too
+``fence-open`` (a code fence that never closes)
+moves its later ones under a ``**Context:**`` lead
+leaves a link that resolved nowhere before
+``docs/ledger/archive/summary-at-split.md``; any other section that is not an entry refuses the split
+P
+# the order is the package's, read from it: a release that changes it fails here until the help says so
+order=$(PYTHONPATH="$S" python3 -c 'import ledgerboard as LB; print(", ".join(LB.ENTRY_ORDER))')
+holds "ledger.py --help: the canonical order is ledgerboard's ENTRY_ORDER (§2.12.3)" "$TMP/ledger" <<< "the header block in the order $order and then any other field"
+holds "ledger_next_id.py --help: how a take is made and judged (§2.10.1, §2.10.2)" "$TMP/nextid" <<'P'
+pushed with a plain (fast-forward) push
+An id given twice passes with either take's nonce, and a range's nonce with each of its ids.
+A take's ``branch`` is recorded and not judged. Origin is asked only when the edit adds an id.
+naming the take's by, date and short sha, never its nonce
+P
+holds "gate_sweep.py --help: what it files, and when not (§2.14.4, §2.14.5)" "$TMP/sweep" <<'P'
+An event check's error is an ``act`` item, never read as not yet
+a decision whose person no board lists, and a lift PR closed unmerged, are ``act`` items
+for a part whose ``Part of`` parent carries the same gate, the parent's blocker
+nor the gate kept waiting, within the re-ask window
+never the machine's own name
+Nothing while an earlier such PR from this repo is open there, and nothing on a board more visible than this repo
+P
+holds "event_checks.py --help: what a check may reach, and its outcomes (§2.14.1, §2.14.4)" "$TMP/events" <<'P'
+at least as visible as this ledger's own repo
+**error** (the check could not run: never read as not yet)
+P
+holds "hostlog.py --help: the sweep's side of a host-log gate (§2.14.6)" "$TMP/hostlog" <<'P'
+A public or internal ledger counts only public records.
+*No host has answered event (<name>) on TD-n …*
+An item decided as a work order is left for whoever acts on it.
+P
+holds "forge.py in-flight --help: its exits (§2.9)" "$TMP/inflight" <<'P'
+Exit 1: an open or merged PR (not the one that filed the entry) or a branch names it, or it is archived.
+unchecked, never nothing
+P
 
 # the refusals the cut rules lean on, each with its rule's number (decision 7)
 refusal() { grep -qF -- "$2" "$S/$1" && ok "$1 names the rule: $2" || bad "$1 lacks: $2"; }
@@ -150,6 +211,19 @@ refusal check_cadence.py "land any fix by a PR (cadence.md §4.6)"
 refusal check_cadence.py "whose last line signs it (cadence.md §4.9;"
 refusal check_cadence.py "gate on \`precheck\` (cadence.md §4.12.11)"
 refusal check_cadence.py "{why} (cadence.md §4.12.12)"
+refusal check_cadence.py "(cadence.md §2.10.2)"
+refusal check_cadence.py "lists them (cadence.md §2.12.2)"
+refusal check_cadence.py "(cadence.md §2.6, §2.7)"
+refusal ledger.py "fetch\` and run again (cadence.md §2.4.2)"
+refusal ledger.py "(cadence.md §2.4.7, §2.4.8)"
+refusal ledger.py "person's own session (cadence.md §2.4.9)"
+refusal ledger.py "a title is plain words (cadence.md §2.3.4)"
+refusal ledger.py "is written so (cadence.md §2.12.3)"
+refusal ledger.py "(cadence.md §2.14.2), or give the work to a lane and drop the Ask"
+refusal ledger_next_id.py "(cadence.md §2.10.1)"
+refusal ledger_next_id.py "--show TD-N\`; cadence.md §2.10.3)"
+refusal lift.py "cadence.md §2.4.7: lifting a decision gate is the person's act"
+refusal nudge_user_attention.py "agent-cadence bump\` (cadence.md §2.12.7)"
 refusal git-hooks/pre-push "cadence.md §4.1: use a PR"
 refusal install_git_hooks.sh "cadence.md §4.1: use a PR"
 

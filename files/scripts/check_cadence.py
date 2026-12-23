@@ -186,7 +186,7 @@ never a fake pass):
               `ledger.py` beside this script: not checked, and the row says so.
               On an OPEN PR that touches the ledger or archive, its new ids (in its
               head's ledger and archive, not in its merge-base's — an archive move is
-              not new) are judged too (TD-124, cadence §2.10): a new id main holds, or
+              not new) are judged too (TD-124, cadence §2.10.2): a new id main holds, or
               another open PR also adds as new (less what the two heads share: a
               stack, or two PRs stacked on one parent), fails, named; an open PR it could not read is a ⚠ in the
               row, and so is a new id above LAST on origin's cadence/ledger-ids — an id
@@ -1338,7 +1338,7 @@ def row_ledger(pr, root=None):
         return row(
             "ledger",
             "fail",
-            f"this PR's new ids fail the counter's checks: {'; '.join(fails)} (cadence §2.10)"
+            f"this PR's new ids fail the counter's checks: {'; '.join(fails)} (cadence.md §2.10.2)"
             + "".join(f"; ⚠ {w}" for w in warns)
             + (f"; also {len(errors)} bad field(s): {errors[0]}" if errors else ""),
         )
@@ -1359,7 +1359,7 @@ def row_ledger(pr, root=None):
             "ledger",
             "fail",
             f"this PR's ledger edit has {len(errors)} bad field(s): {errors[0]}{more} — "
-            "`ledger.py --check --since origin/<default>` lists them (cadence §2.12)",
+            "`ledger.py --check --since origin/<default>` lists them (cadence.md §2.12.2)",
         )
     note = f"; {note}" if note else ""
     tds = sorted({f"TD-{int(n):03d}" for n in TD_RE.findall(pr.get("title") or "")})
@@ -1377,7 +1377,8 @@ def row_ledger(pr, root=None):
     return row(
         "ledger",
         "fail",
-        f"{', '.join(tds)} named in the title but the PR touches neither ledger file (cadence §2)",
+        f"{', '.join(tds)} named in the title but the PR touches neither ledger file: write what it did on the entry with `ledger.py note` or `archive` "
+        "(cadence.md §2.6, §2.7)",
     )
 
 
@@ -2540,9 +2541,9 @@ def gate_fix(kind, text):
                 "--text \"<the Ask: one question>\" --due <date> --answer \"<a> — <who acts>\" --answer \"<b> — <who acts>\" "
                 "--lift <each answer that "
                 "ends the wait> --detail '{\"context\": [...], \"question\": ..., \"recommended\": ...}' --no-commit` "
-                "(cadence.md §2.14)")
+                "(cadence.md §2.14.2)")
     if kind == "decision-no-lift":
-        return f"{text}: give it `--lift <the answer that ends the wait>` (cadence.md §2.14)"
+        return f"{text}: give it `--lift <the answer that ends the wait>` (cadence.md §2.3.3)"
     return text
 
 

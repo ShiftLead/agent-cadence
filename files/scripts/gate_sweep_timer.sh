@@ -5,7 +5,7 @@
 # gate_sweep_timer.sh [--write] [REPO]  the systemd user units that run REPO's gate sweep daily: printed, or written
 # gate_sweep_timer.sh --run REPO        what the timer runs: fetch REPO's origin, then gate_sweep.py --apply in it
 #
-# What runs a repo's gate sweep is the person's choice (cadence.md §2.14). Where they choose *daily, from
+# What runs a repo's gate sweep is the person's choice (cadence.md §2.14.4). Where they choose *daily, from
 # a timer* (agent-cadence's own board, 2026-11-04), this makes the timer: a systemd user service and timer,
 # agent-cadence-gate-sweep-<REPO's basename>.{service,timer}, OnCalendar=daily, Persistent (a day the
 # machine was off runs at the next boot). REPO defaults to the clone of the current directory; a

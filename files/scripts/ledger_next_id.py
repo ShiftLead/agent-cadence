@@ -47,7 +47,8 @@ them through ``judge()`` (TD-145), which is ledgerboard's ``judge_takes()`` (TD-
 ``**Id take:**`` is judged alone where present (another id's take's nonce, or no take's, fails naming both
 ids, never the nonce); a new id's entry without one fails (``id-no-take``, TD-188 step 4 — ``**Taken by:**``,
 retired, is no longer read), each failure pointing at ``--show``; and one whose take's ``by`` is a bare session
-id (a UUID) or an email address warns (TD-195). A reserved take prints the line to write in each entry's
+id (a UUID) or an email address warns (TD-195). An id given twice passes with either take's nonce, and a range's
+nonce with each of its ids. A take's ``branch`` is recorded and not judged. Origin is asked only when the edit adds an id. A reserved take prints the line to write in each entry's
 header: ``**Id take:** <nonce>``.
 
 ``--claim TD-N`` takes exactly that id, for one the fallback printed and could not reserve: the same
@@ -329,8 +330,8 @@ def judge(new: set[int], takes: dict[int, dict], texts: list[str], branch: str, 
     every = getattr(takes, "all", None) or list({id(t): t for t in takes.values()}.values())
     every = [t if t.get("ids") else {**t, "ids": [n for n, v in takes.items() if v is t]} for t in every]
     fails, warns = L.LB.judge_takes(new, every, texts, branch, default)
-    show = " (a session that lost its line: `ledger_next_id.py --show TD-N`; cadence §2.10)"
-    here = {"id-untaken": " (here: `ledger_next_id.py`, and `ledger_next_id.py --claim TD-N` for a printed one; cadence §2.10)",
+    show = " (a session that lost its line: `ledger_next_id.py --show TD-N`; cadence.md §2.10.3)"
+    here = {"id-untaken": " (here: `ledger_next_id.py`, and `ledger_next_id.py --claim TD-N` for a printed one; cadence.md §2.10.2)",
             "id-no-take": show, "id-take": show}
     return [(k, t + here.get(k, "")) for k, t in fails], [(k, t) for k, t in warns if k != "id-branch"]
 
@@ -568,7 +569,7 @@ def show(root: Path, n: int, by: str | None, as_json: bool) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--count", type=int, default=1, help=f"how many ids, 1 to {MAX_COUNT}")
     ap.add_argument("--by", help="who takes them (a front end passes its caller's name); default the "
                                        "sha256 of the Claude Code session's id, else of git config user.email, "
@@ -643,16 +644,17 @@ def main(argv: list[str] | None = None) -> int:
             print(tid(n))
         if res.get("id_take"):
             print(f"ledger_next_id: write `**Id take:** {res['id_take']}` in each entry's header "
-                  "(cadence §2.10)", file=sys.stderr)
+                  "(cadence.md §2.10.3)", file=sys.stderr)
         elif res["reserved"]:
             print("ledger_next_id: this take carries no nonce, so no **Id take:** can name it and the gate will "
-                  "fail the entry — take a new id (cadence §2.10)", file=sys.stderr)
+                  "fail the entry — take a new id (cadence.md §2.10.3)", file=sys.stderr)
         for w in res["warnings"]:
             print(f"ledger_next_id: {w}", file=sys.stderr)
         if res["unread"]:
             print("ledger_next_id: open PRs not read: " + ", ".join(res["unread"]), file=sys.stderr)
         if rc == 3:
-            print(f"ledger_next_id: NOT reserved — {res['why']}", file=sys.stderr)
+            print(f"ledger_next_id: NOT reserved — {res['why']}; once origin answers, reserve it with --claim "
+                  "(cadence.md §2.10.1)", file=sys.stderr)
         elif rc == 2:
             print(f"ledger_next_id: refused — {res['why']}", file=sys.stderr)
     if rc != 2 and a.claim is None and res["ids"] and asks_outcomes(Path(top.stdout.strip())):

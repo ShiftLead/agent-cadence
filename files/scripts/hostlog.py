@@ -32,6 +32,13 @@ The two files, in short (the design is the reference):
   `profiles` and `sources` (the host's last word, which may add `public_kinds`), `[[allow]]` roots (root,
   visibility, optional repos and require_repo), and `[limits]`. No host file, or no table for the repo:
   no outcome. The default is no roots: nothing is read until the host's owner allows a folder.
+
+What the gate sweep does with it (cadence.md §2.14.6): it takes `log-sources.toml` from the same tree as the ledger
+(`event_checks.py` run alone reads the checkout's, and its `--host-config` names another host file). A public or
+internal ledger counts only public records. A gate no host answers past the event age, with no item on any board
+read that names it, open, decided or closed, gets one `act` item, *No host has answered event (<name>) on TD-n …*,
+filed once and closed when this host answers, another item names the gate, or the gate goes. An item
+decided as a work order is left for whoever acts on it.
 """
 from __future__ import annotations
 
@@ -1151,7 +1158,7 @@ def validate_text(text: str, where: str, ledger_text: str | None) -> tuple[list[
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="hostlog.py", description="the host-log check's reader (TD-230)")
+    ap = argparse.ArgumentParser(prog="hostlog.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="one host-log check's outcome on this host, as one JSON object")
     c.add_argument("--repo-config", required=True, help="the repo's log-sources.toml, or - for stdin")

@@ -105,11 +105,11 @@ if m:
     check("§2's example parses: its IDs, one decision, nothing unreadable",
           ids == [x.strip() for x in m.group(1).split(",")] and who == ["Alex"] and not bad, (ids, who, bad))
 
-m = re.search(r"as `<repo>#TD-NNN` \(TD-071\)\*\* \(`([^`]+)`\)", sec2)
-check("cadence.md §2.4 gives a <repo>#TD-NNN example", m, "no `(<repo>#TD-NNN)` example")
+m = re.search(r"In `([^`]+)`, `<repo>` is a roster path", PAGES["2.4.2"])
+check("cadence.md §2.4.2 gives a <repo>#TD-NNN example", m, "no `<repo>#TD-NNN` example")
 if m:
     ids, who, bad = LG.parse_blocked(m.group(1))
-    check("§2.4's cross-repo example parses as one XREPO item", ids == [m.group(1)] and LG.XREPO_ITEM_RE.match(ids[0]) and not bad, (ids, bad))
+    check("§2.4.2's cross-repo example parses as one XREPO item", ids == [m.group(1)] and LG.XREPO_ITEM_RE.match(ids[0]) and not bad, (ids, bad))
 g0 = LG.BLOCKED_RE.search(tmpl)
 check("the seed template's Blocked by line names the <repo>#TD-NNN form", g0 and "<repo>#TD-NNN" in g0.group(1), g0.group(1) if g0 else "no line")
 

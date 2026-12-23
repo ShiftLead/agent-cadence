@@ -83,6 +83,10 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 ## 2. Work tracking — the technical-debt ledger
 
+### §2.1 File every problem
+
+- **Where the ledger came from (moved here by TD-324, 2026-12-22):** `adopt` seeds the ledger split, its `README.md` the preamble, since TD-299. An older repo's one-file ledger is read until `ledger.py --split` converts it (TD-160).
+
 ### §2.2 TD IDs
 
 - **IDs are `TD-` plus a zero-padded three-digit number** (`TD-007`, `TD-142`), assigned in order and never reused. **Never encode priority in the ID** (`M24`, `L21`): priority is a field and changes over an entry's life, the ID must not — the day an item is re-prioritized, every reference to it is either wrong or a lie about its urgency.
@@ -91,6 +95,10 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 - **Why a title is written for a person (TD-120, 2026-10-16):** the title is the part of an entry most people read — the summary table, the heading, and every list a tool draws from the ledger (ShiftLead's *Recently completed*, its Queue, its Inbox) — and often the only part. Reading such a list on 2026-10-16, the person found some titles readable and others *somewhat like jibberish*: they opened with a private function name, quoted the code and packed the evidence into the heading, so nobody could tell what was wrong or why it mattered without opening the entry. The cadence had asked only for `title`, so each session wrote it in the words it was working in, which are the code's. The board already had the rule for its items (§3.3, TD-084); this is its ledger counterpart. No check enforces it: a backticked opening word is a weak signal and the judgement is a reader's, so it is a writing rule, and old titles are fixed as their entries are touched rather than in one sweep that would churn every open PR's ledger.
 - **Divided by number (TD-320, 2026-12-22):** the split moved the text of §2.3, §2.4, §2.10, §2.12, §2.14, §4.2, §4.6 and §4.12 whole and cut nothing (ADR `docs/plans/2026-12-17-role-guides-and-rule-pages.md`, agent-cadence). The titles the leads replaced held where each part comes from: §2.3.1 *A title is read by a person, in plain words* (TD-120); §2.3.3 *An entry's own answers* (TD-285, ledgerboard v3.3, its SPEC under the same name); §2.3.4 *Text a person reads is checked at its writer* (TD-268, ShiftLead design §4.10).
+- **What the Log took over (ledgerboard v2.4; moved here by TD-324, 2026-12-22):** the entry's history, which its Status used to carry as notes. **Location** became a body section at ledgerboard v2.7 (TD-256).
+- **Why an Ask is in the body and one line (TD-121, TD-284):** a header line is a field, and a field's value is its first word, so an Ask written there reads as one word. One line is what every list shows whole (ledgerboard v3.3).
+- **Why an Ask comes with its gate, in one write (TD-272, ledgerboard v3.2):** each alone is a fault the other would cure, an Ask on nobody's Queue or a gate that asks nothing, so the writer takes both or neither. A missing Ask on an Owner who is a person warns and does not fail (TD-122).
+- **Who holds the four text rules (§2.3.4, TD-268):** ledgerboard's `person_text_problems` and `title_problems`; the words are the process's, so they are in a file here.
 
 ### §2.4 Blocked by
 
@@ -101,14 +109,22 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **Why the rule says a lift is the person's act, and the helper decides (TD-261, TD-341, 2026-12-22):** each model CLI has its own permission check, and it judges a command, not who drives the session, so no one CLI's settings can hold the rule for the others. The words every CLI reads keep a session that follows them from trying, and `agent-cadence lift` (TD-340) refuses a ShiftLead session that tries (it cannot tell an unattended run ShiftLead did not start from a person's terminal, so there only the words hold). Both guard against accidents only: a session set on faking a lift can, and review and the `gates` row catch that afterwards. When a lift's covering board item cannot be answered in the same write, its Log line says so: `no board item`, `shared board item left open` or `board <repo>`. **Each CLI's allow rule is the person's to add, and no seed carries it (TD-342, 2026-12-22):** [`procedures/lift-allow-rules.md`](procedures/lift-allow-rules.md) gives one narrow rule for each CLI, for a person whose CLI asks or refuses before the helper runs. A line in the seeded `.claude/settings.json` was weighed and left out: it is committed, so it would widen permissions for every session in the repo, those the helper cannot refuse among them; it would reach only repos adopted later; and one line in the person's own user file covers all their repos.
 - **Why a press dated the day before its gate can count (TD-338, 2026-12-22):** ledgerboard dates the board by the local clock and the ledger by the UTC day, on purpose (its SPEC, *The board writer*), and both hold days alone. In Mountain time a gate added after 17:00 carries the next UTC day, so the person's press that same evening read as older than the gate and was refused (TD-261, 2026-12-17). `agent_sessions.recorded_answer()` therefore starts from its own machine's local day at 00:00 UTC of the gate's day, not from a flat day's slack, so nothing changes at UTC or east of it. The extra day could let in an answer to an earlier round, so it is not given where the Log ends such a round on that day or later; the person's own session lifts that one. Two limits remain, since a day is all either file holds: west of UTC, an answer given the day before to an open item naming the entry, when it had no such gate yet, reads as an evening press; and the zone is the applying machine's, so a session on a machine at UTC still refuses a press made west of it. Moving the board to the UTC day was not chosen: the person reads its dates as their own.
 - **Divided by number (TD-320, 2026-12-22):** §2.4 *Dependencies are one optional field* (TD-064); §2.4.1 *From ledgerboard v2.4 a decision is written bare* (TD-215); §2.4.3 *Pickable is derived, never written*; §2.4.6 *A design still in conversation holds its entry and its builds* (TD-212).
+- **Why a wait is the field, never prose (TD-166):** a Status that names an id after *waits on* or *blocked by* is read by no tool, so the entry waits on after that id is archived.
+- **Why a decision is written bare (§2.4.1; TD-215, ledgerboard v2.4 and v3.0):** what the person owes has its own place, the Ask, so v3.0 reads the old pointer form, `decision (<who>) — …`, as an error.
+- **When a clone lacks the entry (§2.4.2, TD-246):** while `set` refused an id that was still in an open PR, sessions wrote a prose `Waits:` line instead, which no tool reads. So it writes the block when that PR adds the entry; the block holds, since a missing entry never lifts, and a PR closed unmerged stays flagged. A `Dropped` blocker, or one whose Status word ledgerboard does not know, holds in another repo as it does here: until TD-312 any archived one released its dependents, done or not.
+- **Why a part names its parent (§2.4.5; TD-165, ledgerboard v2.1, ShiftLead's ADR 2026-10-27 *Part of*):** with the builds out of a design's `Blocked by`, that field keeps only what must really land first, which is how a reader tells a design's parts from its blockers.
+- **Why a recorded answer may be applied by any session (§2.4.8; TD-260, ShiftLead TD-1796):** a button press is the person's act. The Queue's write-back, and its answer to an entry that waits on the person, both land such an item, and the session that applies it decides nothing. The lift itself is `set --by`'s (TD-218), the same check as `agent-cadence lift`'s.
+- **Notices on another repo's board (§2.4.9, TD-226):** `set` opens that repo's PR, whose body ties it to this repo's `set` PR; that repo's review decides it.
 
 ### §2.5 The summary table
 
 - **The summary table at the top lists exactly the entries that have a body in the file** — one row each, `| ID | Title | Priority | Status |`. It is a table of contents, not a history: an entry enters it when it is filed and leaves with it. Any second copy of the same state drifts, and the table is the copy nobody remembers to update.
+- **Conflicts (TD-137, TD-202):** the table has one row for each id, which keeping both sides would break. In a split ledger the commands rewrite a whole entry file, so two PRs on one entry conflict more often than hand edits did.
 
 ### §2.6 The live ledger holds open work only
 
 - **The live ledger holds open work only.** When an entry is fully resolved, move the whole body to `docs/technical_debt_archive.md` *and delete its summary row*. No `Resolved (archived)` rows left behind, no hand-maintained list of retired IDs under the table — the archive is the record, and `grep -rn TD-042 docs/` answers "where did it go" in one step. Archived entries are appended in resolution order, so the archive doubles as a chronological account of what the project has actually paid down.
+- **What the commands took over (TD-200, TD-216; moved here by TD-324, 2026-12-22):** `archive` and `reopen` are ledgerboard's writer's, the date its UTC day. The move is a `git mv` one directory down, so each relative link in the entry gains a `../` (TD-176).
 
 ### §2.7 Partially resolved stays live
 
@@ -117,6 +133,9 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 ### §2.8 An archived entry keeps its Why
 
 - **An archived entry keeps its Why** — that is what the archive is for — and replaces **Fix** with `**Resolved:** YYYY-MM-DD (PR #n)` plus a pointer to whichever doc, test, or code now carries the lasting content. If nothing lasting needs promoting, archive the entry as-is.
+- **Whose the archived form is (TD-197, TD-215):** ledgerboard's (its SPEC, *Ledger entries and their edits*). The why stood after the Status date before v2.4 and is a Log line since; a `**Resolved:**` header field is the older form. *Superseded* was added 2026-10-28, *Dropped* with ledgerboard v2.4.
+- **A PR number is the forge's (TD-137):** the next number may be another session's PR by the time yours opens.
+- **The archive only grows (TD-179):** it is the record (§2.6). The check names the ids that went, and judges a PR that touches the archive alone too.
 
 ### §2.10 Numbering under concurrency
 
@@ -124,6 +143,10 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **Why a take is never a probe (TD-182, 2026-12-22):** ShiftLead's front end was named `ao td next`, which reads like a question, and sessions ran it to ask *what is the next number?*; each run spent an ID nobody filed (its TD-1148 and TD-1198). It is `ao td reserve` now, so the name says what it does, and the old name still works.
 - **Why an ID is judged by its take, not by `LAST` (TD-145):** an ID typed by hand was later handed to another session (ShiftLead/shiftlead#2370); a hand-typed ID below `LAST` looks reserved, and only the take shows it is someone else's.
 - **Divided by number (TD-320, 2026-12-22):** §2.10 *Numbering under concurrency* (TD-124); §2.10.4 *A take's `by` is never a raw session id or address* (TD-195).
+- **How two sessions get different IDs (§2.10.1, TD-124):** a take is a fast-forward push to the counter branch, whose tip's `LAST` is the last ID given. The server takes a push only if nobody moved the tip, so it works on any machine, with or without ShiftLead.
+- **Why an entry names its take (§2.10.3, TD-188):** the branch a take records cannot identify the work, since most takes say `main`, and the older `Taken by` copied the take's public `by`. The nonce names one take. `Taken by` was retired on 2026-11-05, once every front end printed the nonce; an `agent-cadence bump` that crosses that step lists the open PRs that lack the line (`ledger_next_id.py --without-take`).
+- **What a hashed `by` still gives (§2.10.4):** the takes of one session share it, and hashing an id again tells locally whether that session made a take.
+- **Why `new` checks before it takes (TD-198, TD-313):** a refusal after the take spends an ID, and a run that stops at its first problem costs one run for each. `new`, `set` and `edit` name every problem they can read in one run; the package's own writer stops at its first.
 
 ### §2.11 Type: debt or feature
 
@@ -133,11 +156,26 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 - **Why one generic reader (TD-070, 2026-09-28):** the header lines are the interface every picker reads, and repos add their own (ShiftLead's `Owner`/`Kind`/`Pickable` decide which lane may take an entry). While `ledger.py` knew only Priority, Type and Blocked by, every session and orchestrator grepped the rest by hand, and each re-parse was a new place for a parse to diverge — the §7.9 trap. So the reader keeps every field, including ones nobody defined, and a repo's own field needs no payload change to become queryable. **The header block ends at the first blank line** so that `Why`/`Fix` prose, which is also `**Name:**`-shaped, never reads as a field; a Priority/Type/Blocked by line found further down is still honoured (blocking is the safe direction) and flagged. **The vocabulary is declared in the preamble**, not in the payload, because the values are the repo's: agent-cadence guarantees the fields are well defined and machine-readable, and what acts on them — lanes, routing, which session a new entry opens — is the orchestrator's (decided 2026-09-28 by the person). **A written Pickable never overrides the derived one** because §2.4 made pickable derived; two sources of one answer is the disagreement §2.4 retired, so a line that disagrees is flagged rather than obeyed.
 - **Divided by number (TD-320, 2026-12-22):** §2.12 now opens with the rule every session needs, that `ledger.py` makes the change; the header block is §2.12.1. §2.12.7 *A format declares its major version* (TD-133); §2.12.9 *Migrating a repo is the person's call*; §2.12.10 *The ledger and board a repo keeps are read before it adopts the cadence*.
+- **Why no hand edits an entry (TD-202, TD-173; §3.4 is the board's twin, TD-206; moved here by TD-324, 2026-12-22):** one rule replaced every header convention a session had to remember, since the commands keep them. A regex on `## TD-NNN:` also matches the seed's template comment, which holds one (TD-137).
+- **Why `--since` counts changed entries alone (§2.12.2, TD-073):** a ledger that was never clean passes, and the edit that adds a bad field does not. The canonical form is judged the same way (TD-197, TD-201), so no repo needed a flag day.
+- **The closed Status set (§2.12.4; ledgerboard v2.4, v2.7, TD-256, TD-263):** `migrate --release 2.7` mapped each old Status into it and moved its words to the Log. v3.0 removed `migrate` and reads the older forms (`Waits`, `Taken by`, the old decision, a header `Resolved`) as errors. The strict body of v4.0 follows the same way (§2.12.5; TD-283, ledgerboard's TD-133).
+- **What each script does on a newer major (§2.12.7, TD-133):** `ledger.py` and `ledger_next_id.py` exit 2, `board_edit.py` refuses, the attention report names the board in place of its items, and the cadence check's `ledger` row says it was not checked.
+- **What reads either layout (§2.12.8, TD-160):** `ledger.py`, through ledgerboard's `load()`; `ledger_next_id.py`; the cadence check's `ledger` row; `forge.py in-flight`; and `agent-cadence adopt`, which never seeds the one-file ledger beside a `docs/ledger/`. The split's links are TD-176's, its frozen summary TD-185's and its README warnings TD-183's.
+- **`adopt` reads first (§2.12.10, TD-168):** as `sync.sh`'s first sync into a new repo did until TD-129's closing slice (2026-10-28).
+
+### §2.13 Escaped from
+
+- **What the field is for (TD-204, ADR `docs/plans/2026-10-30-review-outcomes.md`, agent-cadence; moved here by TD-324, 2026-12-22):** whether design reviews work can be counted only if a defect says which design let it through. Before the field, that link was guessed from what ledger entries cite, which missed most of them. `Part of:` stays same-repo, so it cannot carry this.
 
 ### §2.14 Gates
 
 - **Divided by number (TD-320, 2026-12-22):** §2.14.2 *Nothing that waits on the person is invisible* (TD-264); §2.14.4 *Nothing waits silently — the gate sweep* (TD-219).
 - **How a hold is written (§2.14.7, §2.14.8; TD-347, 2026-12-22):** an entry held for no true reason is work nobody takes, and nothing reports it, since a block on an open entry looks like any other. shiftlead#TD-2073 was done in substance by 2026-12-01 and left open until 2026-12-22 so that shiftlead#TD-2056 would not be picked, which held shiftlead#TD-2074 and shiftlead#TD-2336 too; an `until` on TD-2056 was all it needed. shiftlead#TD-3357 was held behind shiftlead#TD-3494 because both were said to change `app.js`, when TD-3357 is about `app.py`; quoting the path from each entry would have shown it. No check holds either rule: whether a *Done when* is met, or an overlap is real, needs judgment.
+- **Where the kinds come from (TD-214, TD-219; ledgerboard's target design §3 and §4; moved here by TD-324, 2026-12-22):** every gate has a way out, and the sweep notices one that is stuck.
+- **Why an Owner who is a person needs the gate too (§2.14.2; TD-264, TD-272):** an Owner never blocks and the sweep files only for a gate. Only that person drops a decision, so an entry whose decision was lifted while its Owner stayed is their answer, and is not flagged as the writer's slip.
+- **Why a decision waits for its blockers (§2.14.4; TD-295, ledgerboard v3.5):** while a design's bought round ran, the sweep asked its question again, and each held build's, which could not be answered yet.
+- **The sweep's names (§2.14.5):** an `until` gate's branch holds its date, so that a re-gated entry's earlier lift is not read as the next one's (TD-258). The host's token is never the machine's own name, since the push publishes it (TD-240). Another repo's board gets nothing while an earlier notice PR is open there, nor when it is more visible than this repo (TD-229). The record's PR is TD-344's.
+- **Who declares what for a `host-log` check (§2.14.6; TD-230, ledgerboard's `docs/plans/TD-045-host-log.md`):** the repo names the log, and only the host's owner says which folders may be read: by default none. The reader opens files read-only and runs no command.
 
 ## 3. Never strand work
 

@@ -7,7 +7,8 @@
                     rebuild the dataset from every roster repo's review records and ledgers, and
                     write it with its aggregates and the rounds trial to review-stats/ beside the roster
     review_stats.py --candidates [--since DATE] [--repo PATH] [--json]
-                    the backfill's mechanical half: entries that cite a design and carry no
+                    the backfill's mechanical half: entries that cite a design (directly, or
+                    through a cited build's Part of:) and carry no
                     Escaped from:, and Escaped from: values naming a design with no record file
     review_stats.py --verdict TD-n [--after-round] [--repo PATH] [--json]
                     one design's counted verdict, the counts behind it, and a last line `next: <step>`
