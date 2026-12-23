@@ -1311,7 +1311,7 @@ out=$(run --pr 1 --structural); rc=$?
 rules=$(echo "$out" | awk 'NR>1 && /^  [A-Z]/ {print $2}' | tr '\n' ' ')
 [ $rc -eq 1 ] && [ "$rules" = "pr review base ledger board gates sources person reach " ] && echo "$out" | grep -q "fix the fails before spending a precheck" \
   && ok "TD-244 --structural: the structural rows alone, a fail is rc 1 and says fix before the precheck" || bad "TD-244 structural fail: rc=$rc [$rules] $out"
-echo "$out" | grep -qF 'no `cadence-review:` comment on the PR (cadence §4) — post a comment whose first line is `cadence-review: SHIP|FIXED|BLOCK · <reviewer model> · <code|docs> · <n> findings`' \
+echo "$out" | grep -qF 'no `cadence-review:` comment on the PR — post a comment whose first line is `cadence-review: SHIP|FIXED|BLOCK · <reviewer model> · <code|docs> · <n> findings` and whose last line signs it (cadence.md §4.9;' \
   && ok "TD-244 a missing review names the line it wants" || bad "TD-244 review fix: $out"
 comments 1 "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$BEFORE" "$BEFORE")"
 mv "$FAKE/checks_hhh2222.json" "$FAKE/checks.bak"   # no CI evidence: the full check is unknown, structural never reads it
