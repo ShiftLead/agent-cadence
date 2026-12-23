@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-23 — A bare `TD-NNN` in a file `agent-cadence adopt` seeded may be agent-cadence's entry, not your repo's
-Do: in a repo adopted before this, write agent-cadence's ids in its seeds (`AGENTS.md`, `docs/cadence.toml`, `.gitattributes`, `.claude/settings.json`, the board's README) as `agent-cadence#TD-NNN`; no tool rewrites a seed. The next `agent-cadence bump` refreshes the skill pointers you never edited and keeps an edited one. A new repo is seeded right.
+Do: in a repo adopted before this, write agent-cadence's ids in its seeds (`AGENTS.md`, `docs/cadence.toml`, `.gitattributes`, the board's README) as `agent-cadence#TD-NNN`; no tool rewrites these. Leave the line in `.claude/settings.json` as it is: tools compare it. The next `agent-cadence bump` refreshes the skill pointers you never edited and keeps an edited one; the git hook shims keep the old words until `agent-cadence adopt` is run on the repo again.
 See: cadence.md §2.2; TD-343.
 
 ## 2026-12-23 — Where a repo's `[lint]` names a recommended lint set, run `lint.py` before you open a pull request

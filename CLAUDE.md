@@ -49,7 +49,7 @@ Tests are plain bash: each is self-contained (`run_tests.sh` runs several at onc
 A consumer runs the commit its pin names; an upgrade is an `agent-cadence bump` PR in that repo (cadence.md §9.19). `sync.sh` keeps the payload's three file lists, `SYNC_FILES` / `SEED_FILES` / `RETIRED_FILES`, which `agent-cadence adopt` reads (`launcher/words.py` `_sh_array`):
 
 - **SYNC** — the payload, run from the pinned tree and never present in a consumer. Edit here. `adopt` refuses a repo that still carries a copy; `sync.sh --pin` removes each one still matching its lock hash and keeps an edited one with a WARN.
-- **SEED** — created by `adopt` only if missing (ledger, board, `MEMORY.md`, `.claude/settings.json`, …). The consumer owns the content. So a seed, a skill pointer, the pin block and a hook shim name this repo's entries as `agent-cadence#TD-NNN`, never bare (cadence.md §2.2; `tests/test_adopt.sh` holds it).
+- **SEED** — created by `adopt` only if missing (ledger, board, `MEMORY.md`, `.claude/settings.json`, …). The consumer owns the content. So a seed, a skill pointer, the pin block and a hook shim name this repo's entries as `agent-cadence#TD-NNN`, never bare (cadence.md §2.2; `tests/test_adopt.sh` holds it; the SessionStart line's `(TD-129)` waits on ShiftLead, TD-381).
 - **RETIRED** — once SYNC, dropped from the payload before the pin (TD-057).
 
 **Adding or removing a file from the payload means editing both the array in `sync.sh` and the file-class table in README.md** (`tests/test_readme_sync_table.sh`). Until TD-129's closing slice (2026-10-28) `sync.sh` copied the SYNC files into each consumer and wrote `docs/cadence-sync.lock` (a sha256 per file) for `--verify`; a consumer migrated by `--pin` has no lock and no copies.
