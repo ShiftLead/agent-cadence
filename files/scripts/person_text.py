@@ -33,7 +33,7 @@ def vocabulary(path: Path = VOCABULARY) -> dict[str, list[str]]:
 
 
 def ask_problems(text: str, people: Sequence[str] = (), context: str | None = None) -> list[LB.PersonTextProblem]:
-    """An entry's Ask (cadence.md §2.3): its first paragraph one plain question of one sentence (rule 1), its later
+    """An entry's Ask (cadence.md §2.3.2): its first paragraph one plain question of one sentence (rule 1), its later
     paragraphs — and ``context``, the ``**Context:**`` section written beside it (ledgerboard v3.3, TD-284) — the
     context (rule 4, a warning)."""
     parts = PARA_RE.split(text.strip(), maxsplit=1)

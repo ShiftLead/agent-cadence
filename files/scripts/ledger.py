@@ -10,7 +10,7 @@
     ledger.py set TD-n --FIELD VALUE … [--title T] [--ask FILE|-] [--context FILE|-] [--answers A] [--lifts L]  |  note TD-n "words"  |  edit TD-n --section NAME --from FILE|- | --remove
     ledger.py lift TD-n --gate "event (<name>)"|"until D" --by HOST [--evidence E]   (a host's lift, TD-219)
 
-An entry may carry one optional field after **Status:** (cadence.md §2):
+An entry may carry one optional field after **Status:** (cadence.md §2.4):
 
     **Blocked by:** TD-047, TD-042
     **Blocked by:** TD-047, decision (person)
@@ -25,8 +25,10 @@ when basenames collide:
 
 It resolves through this machine's roster (cadence.md §9, ``$AGENT_CADENCE_REG_DIR`` honoured) to
 that clone's ledger and archive, read from its ``origin/<default>`` when the ref exists, else its
-working tree; it lifts when the entry is in that archive. Anything it cannot resolve keeps the block. **Pickable is derived, never written:** an entry is pickable when
-it has no Blocked by field, or every entry it names is archived and it names no decision.
+working tree; it lifts as a local blocker does. Anything it cannot resolve keeps the block. **Pickable is derived, never written:** an entry is pickable when
+every entry it is blocked by is archived ``Resolved`` (or ``Superseded`` by one that ends ``Resolved``; a
+``Dropped`` one holds), it names no decision and no event, any ``until`` date has come (the UTC day), and no
+open entry is ``Part of`` it (cadence.md §2.4.3).
 So archiving a blocker makes its dependents pickable with no further edit. A written
 ``**Pickable:**`` line is only a field: it never overrides the derived one, and a disagreement is flagged.
 
@@ -34,14 +36,16 @@ An entry may also carry ``**Type:** debt | feature`` (cadence.md §2.11); no fie
 Within one Priority, debt is picked before features.
 
 ``--pickable`` prints the pick order — the rank (ledgerboard SPEC *The rank*, TD-119): entries fall into
-cards (joined by Blocked by), cards go by key, and within a card an entry follows what it is blocked by. An
-entry's key is its line in the rank file beside the ledger (``<ledger stem>_rank.yml``,
-``docs/technical_debt_rank.yml``) when it has one, else Priority (High, Medium, Low, then anything else),
-then Type (debt before feature), then id; a card's key is its best lined key, else its best one — then
+cards (joined by Blocked by or Part of), cards go by key, and within a card an entry follows what it is blocked by
+and its parts. An
+entry's key is its line in the rank file beside the ledger (``docs/ledger/rank.yml``, or
+a one-file ledger's ``docs/technical_debt_rank.yml``) when it has one, else Priority (High, Medium, Low, then anything else),
+then Type (debt before feature), then id; a card's key is its best lined key, else its best one,
+so a card the person placed keeps its place — then
 the blocked entries with their blockers, then flags: a rank file line it cannot read, a blocker that names no
 entry in the ledger or the archive, an item the field cannot read, a Type it does not know
 (read as debt), and a block whose
-blockers are all archived (pickable now; the field can go). Which entries a given picker
+blockers are all archived ``Resolved`` (pickable now; the field can go). Which entries a given picker
 also excludes (a sibling's lease, a brief's own rules) is the picker's business, not this.
 ``--list`` prints every entry the filters keep, in the same order; ``--where`` terms are ANDed,
 match the first word case-insensitively, and ``FIELD=`` keeps an entry without the field.
@@ -57,7 +61,7 @@ and the edit that adds one more bad field does not. On a counted entry two more 
 a written Pickable that disagrees with the derived one, and — when the ledger declares vocabularies
 at all — a header field that is neither the cadence's nor declared. Standing flags are counted, not
 printed. The ids the edit adds (in the ledger or archive, in neither at REF) are judged against the
-counter's takes on origin, as the cadence check's ``ledger`` row judges them (TD-145, cadence.md §2.10):
+counter's takes on origin, as the cadence check's ``ledger`` row judges them (TD-145, cadence.md §2.10.2):
 ledgerboard's ``judge_takes()`` through ``ledger_next_id.judge()`` (TD-188): an id no take gave, an entry
 with no ``**Id take:**``, and one that is another id's take's nonce or no take's are errors (``Taken by``,
 retired, is not read); an id older than the counter and a counter origin did not give are ℹ lines. ``--json``: ``{"flags": [{"level": error|info, "id", "field", "kind", "text", "standing"}],
@@ -92,7 +96,7 @@ would change and writes nothing. Exit 1 when an entry was refused, or under ``--
 ``migrate-body`` (TD-283) is ``fmt``'s twin over ledgerboard's ``plan_migrate_body()`` (v3.3, its TD-133): each
 entry's body leads respelled so ``--check`` flags none of ``lead-form``, ``glued-lead`` or ``field-lines``
 (``fence-open`` it does not rewrite: that is a hand fix). The same scope, ``--check`` and exits. Run it on a
-repo's ledger, as its own PR, before the repo takes ledgerboard v4.0, which reads a body strictly (cadence.md §2.12).
+repo's ledger, as its own PR, before the repo takes ledgerboard v4.0, which reads a body strictly (cadence.md §2.12.5).
 
 ``new`` (TD-198) files one entry in a v2 ledger: ``docs/ledger/TD-NNN.md`` from ledgerboard's writer,
 ``plan_new()`` (TD-188), so canonical by construction — a flag per header field (``--priority``, ``--type``,
@@ -158,6 +162,43 @@ reads a git ref, and it adds the prose-wait, Ask, archive-loss, canonical-form a
 The reports, ``fmt``, ``set``, ``note``, ``edit``, ``archive``, ``reopen``, ``new`` and ``renumber`` (TD-188) exit by the
 package's table: 0 ok, 1 refused, 2 usage or unreadable, 3 needs (an id the run could not resolve, or an archive's
 cross-repo successor), 4 a write failed, every file restored. ``--check`` exits 1 when an error flag stands.
+
+WHAT CADENCE.MD §2 LEAVES TO THIS HELP
+A Blocked by item (§2.4.1, §2.4.2). The old decision form, ``decision (<who>) — …``, is an error and keeps the
+block. An entry archived with a Status word ledgerboard does not know keeps it too, and so does a Superseded chain
+that does not end in Resolved. ``new`` and ``set`` ask the other repo's forge, 30 s in all, whether
+an open PR adds an entry its clone lacks; a forge they cannot read refuses the block.
+Part of (§2.4.5). ``--check`` flags as errors one that names another repo's entry, a non-id or a second parent (no
+parent is then read) and one that names no entry. One that names an archived entry is an ℹ. A cycle of Blocked by and
+Part of edges (a parent waits on its part), and a parent whose Blocked by still names its own part or a part's part,
+are ℹ on a standing ledger and errors on an entry the edit changed.
+An Ask (§2.3.2). One that runs past its line is flagged ``field-lines`` and refused by the writers. Answers the gate
+sweep could not offer are refused as ``answers-unusable``, an ℹ on a standing entry (§2.3.3). A decision with no Ask
+is ``ask-missing``, and an Ask with no decision ``decision-missing``.
+A wait on a person (§2.14.2). The base's entry is found by its number, not its spelling, so a rename that only pads
+ids (TD-12 to TD-012) leaves a standing ``no-gate``, ``no-ask`` or ``prose-wait`` standing; ledgerboard's own flags,
+``decision-missing`` and ``ask-missing`` among them, match by spelling.
+A recorded answer (§2.4.8). The item's Context names the entry bare, or with the gate, or names its ``Part of``
+parent and lists the entry in ``Parts:``. The board's date is the local day and the Log's the UTC day, so on a
+machine west of UTC an answer dated the day before the ``gate added`` line counts too, unless the Log lifts or
+reassigns that gate on the answer's day or later. The lift's Log line is followed by a note naming the answer.
+The Log (§2.3, §2.14.3). ``set`` writes ``gate added`` for a gate it adds. ``new`` writes neither that line nor
+``filed by`` yet, so the age of a gate it files counts from the Log's first line, else ``Added``.
+The canonical form (§2.12.3): the heading, one blank line, the header block in the order Priority, Type, Added,
+Owner, Kind, Status, Id take, Blocked by, Part of and then any other field in the file's order, one blank line, the
+body as written; LF line endings and one trailing newline.
+The archived form (§2.8). With no PR the parenthesis is left out of the ``**Resolved:**`` line, which is the body's only
+one. Each relative link in the entry gains one ``../``, and ``reopen`` takes it off. ``archive-loss`` is judged on an
+edit that touches the archive alone too, and ``--split``'s move loses nothing.
+The body (§2.12.5). ``--check`` flags as ℹ ``lead-form`` (a lead not spelled ``**Name:**``), ``glued-lead`` (no blank
+line above it), ``field-lines`` and ``fence-open`` (a code fence that never closes). ``migrate-body`` joins an Ask's
+first paragraph to its lead's line and moves its later ones under a ``**Context:**`` lead.
+``--split`` (§2.12.8) leaves a link that resolved nowhere before. A link into the v1 files is pointed at the entry's
+file when its anchor is an entry heading's (``#td-21-…``, or a bare one inside the ledger), at the directory when it
+has no anchor, and warned of otherwise. The archive's ``## Summary`` table is kept, frozen, as
+``docs/ledger/archive/summary-at-split.md``; any other section that is not an entry refuses the split. The seed
+preamble's v1 sentences are rewritten when the repo kept them word for word, and each other README line that names
+the summary table or a v1 file is warned of.
 """
 
 from __future__ import annotations
@@ -552,7 +593,7 @@ def _same_body(a: str | None, b: str | None) -> bool:
 
 
 # TD-122: an entry that waits on the person carries an **Ask:** line in its body, never its header
-# (cadence.md §2.3, TD-121) — one with Owner: <person>, Blocked by: decision (<person>) or an
+# (cadence.md §2.3.2, TD-121) — one with Owner: <person>, Blocked by: decision (<person>) or an
 # **Answers:** line. A person is the word `person` or a name some entry's decision (<who>) names,
 # here or in the archive: the ledger declares no list of people, and a lane (grinder) is never one.
 ASK_RE = re.compile(r"^\*\*Ask:\*\*", re.M)
@@ -599,16 +640,19 @@ def ask_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     then = _bodies(old) if old is not None else {}
     base = _base_ids(ledger, old)
     now = _bodies(ledger)
+    gated = {e["id"] for e in LB.entries(ledger) if LB.parse_blocked(e["blocked_raw"] or "")[1]}
     return [{"level": "info", "id": tid, "field": "ask", "kind": "no-ask",
              "standing": _same_body(then.get(base.get(tid)), now.get(tid)),
-             "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one sentence a cold "
-                     "reader can decide from (cadence.md §2.3)"}
+             "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one question a cold reader "
+                     "can decide from; in a split ledger: " + (f"`ledger.py edit {tid} --section Ask --from FILE`" if tid in gated
+                     else f"`ledger.py set {tid} --blocked-by \"<its blockers>, decision (<person>)\" --ask FILE`, with its gate")
+                     + " (cadence.md §2.3.2)"}
             for tid, why in ask_missing(ledger, archive).items()]
 
 
 # TD-264 (rule 6): nothing that waits on the person is invisible. An open entry with an Owner who is a person
 # (ask_missing()'s people) and no decision (<who>) gate is on no Queue: the gate sweep files a decide only for a
-# gate, and Owner never blocks (cadence.md §2.14). An Ask with no gate is ledgerboard's half since v3.2 (its
+# gate, and Owner never blocks (cadence.md §2.14.2). An Ask with no gate is ledgerboard's half since v3.2 (its
 # decision-missing note, TD-109 D4; TD-272): only this repo reads an Owner who is a person as a wait.
 def ungated_waits(ledger: str, archive: str = "") -> dict[str, str]:
     """id -> why the open entry waits on the person (``Owner: <person>``), for each one whose Blocked by names
@@ -642,7 +686,7 @@ def ungated_flags(ledger: str, archive: str, old: str | None = None) -> list[dic
                     "standing": standing,
                     "text": f"{'ℹ' if standing else '⚠'} {tid} waits on the person ({why}) but its Blocked by has no "
                             "decision (<person>) gate, so no Queue shows it — add the gate and its board item "
-                            "(cadence.md §2.14), or give the work to a lane and drop the Ask"})
+                            "(cadence.md §2.14.2), or give the work to a lane and drop the Ask"})
     return out
 
 
@@ -669,7 +713,7 @@ def canonical_flags(rel: str, now: tuple[LB.Ls, LB.Read], then: tuple[LB.Ls, LB.
                 recs.append({"level": "error", "id": tid, "field": None, "kind": "not-canonical", "standing": False,
                              "text": f"⚠ {tid}: " + (why or f"{p} is not in canonical form — `ledger.py fmt {tid}` "
                                                      "writes it; a change made with `ledger.py set`, `note` or "
-                                                     "`edit` is written so (cadence.md §2.12)")})
+                                                     "`edit` is written so (cadence.md §2.12.3)")})
     return recs
 
 
@@ -1010,7 +1054,7 @@ def fmt(argv: list[str], cmd: str = "fmt") -> int:
     ledger = Path(a.ledger) if a.ledger else _toplevel() / LEDGER_DIR_REL
     io = fs_io()
     if io[0](str(ledger)) is None:
-        print(f"ledger: {cmd}: {ledger} is not a v2 directory — a v1 ledger: `ledger.py --split` first", file=sys.stderr)
+        print(f"ledger: {cmd}: {ledger} is not a v2 directory — a v1 ledger: `ledger.py --split` first (cadence.md §2.12.9)", file=sys.stderr)
         return 2
     why = v2_unread(str(ledger), io)
     if why:
@@ -1110,7 +1154,7 @@ class _Writer:
         ledger = Path(arg) if arg else _toplevel() / LEDGER_DIR_REL
         io = fs_io()
         if io[0](str(ledger)) is None:
-            return cls.say(cmd, f"{ledger} is not a v2 directory — a v1 ledger: `ledger.py --split` first", 2)
+            return cls.say(cmd, f"{ledger} is not a v2 directory — a v1 ledger: `ledger.py --split` first (cadence.md §2.12.9)", 2)
         why = v2_unread(str(ledger), io)
         if why:
             return cls.say(cmd, f"not read — {ledger}: {why}", 2)
@@ -1158,7 +1202,7 @@ class _Writer:
                                        f"`git -C {repo_root} fetch` reads it (TD-246)", 0)
                     continue
                 self.say(self.cmd, f"refused — Blocked by {item}: {st['why']}, and {why}; if it was filed "
-                                   f"since, `git -C {repo_root} fetch` and run again", 1)
+                                   f"since, `git -C {repo_root} fetch` and run again (cadence.md §2.4.2)", 1)
                 refused = True
         return refused
 
@@ -1217,7 +1261,7 @@ def _read_body(ap: argparse.ArgumentParser, flag: str, src: str) -> str:
         ap.error(f"{flag}: cannot read {src} ({e.__class__.__name__})")
 
 
-# the two rules a filing session meets first, said in --help (TD-313; cadence.md §2.3, ledgerboard's SPEC)
+# the two rules a filing session meets first, said in --help (TD-313; cadence.md §2.3.1, ledgerboard's SPEC)
 TITLE_HELP = ("the heading's title, in plain words: what is wrong or wanted, with no file path, code name, id or label, "
               "such as \"A stopped team's lanes gain work and nothing says so\"")
 BOLD_HELP = "no paragraph after its first may open in bold, since that starts a section of its own"
@@ -1262,7 +1306,7 @@ def new(argv: list[str]) -> int:
     if not a.priority:
         ap.error("--priority is required (High, Medium or Low)")
     if not a.why:
-        ap.error("--why is required: the Why is the point of an entry (cadence.md §2)")
+        ap.error("--why is required: the Why is the point of an entry (cadence.md §2.3)")
     if [a.why, a.ask, a.context, a.fix, a.done_when].count("-") > 1:
         ap.error("only one section can come from stdin")
     if a.context is not None and a.ask is None:
@@ -1284,7 +1328,7 @@ def new(argv: list[str]) -> int:
         if body.strip():
             sections.append((name, body.strip()))
     if not sections or sections[0][0] != "Why":
-        ap.error("--why is empty: the Why is the point of an entry (cadence.md §2)")
+        ap.error("--why is empty: the Why is the point of an entry (cadence.md §2.3)")
     a.added = a.added if a.added is not None else datetime.now(timezone.utc).date().isoformat()
     a.status = a.status if a.status is not None else "Open"
     fields = _fields_given(ap, a)
@@ -1316,7 +1360,7 @@ def new(argv: list[str]) -> int:
         codes.append(w.say("new", f"{LBL.tid_of(a.id)} is in the ledger or its archive already", 2))
     if _field_value(fields, "id take") is not None:
         codes.append(w.say("new", "refused — --field \"Id take=…\": new writes the Id take line itself, from the take "
-                                  "that gave the id; leave it out", 1))
+                                  "that gave the id; leave it out (cadence.md §2.10.3)", 1))
         fields = [(n, v) for n, v in fields if field_key(n) != "id take"]
     if _person_text(w, "new", title=a.title, ask=next((b for n, b in sections if n == "Ask"), None),
                     context=next((b for n, b in sections if n == "Context"), None), answers=answer_secs.get("Answers")):
@@ -1358,7 +1402,7 @@ def new(argv: list[str]) -> int:
         if r.returncode == 3 and res.get("ids"):
             t = res["ids"][0]
             return w.say("new", f"{t} was printed but not reserved ({res.get('why')}) — nothing was written; reserve it "
-                                f"with `ledger_next_id.py --claim {t}`, then run again with --id {t}", 2)
+                                f"with `ledger_next_id.py --claim {t}`, then run again with --id {t} (cadence.md §2.10.1)", 2)
         if r.returncode != 0 or not res.get("ids"):
             return w.say("new", f"no id was taken — {res.get('why')}", 2)
         tid, take = res["ids"][0], res.get("id_take")
@@ -1688,7 +1732,7 @@ def _person_text(w: "_Writer", cmd: str, *, title: str | None = None, ask: str |
         refused = PT.report(f"ledger: {cmd}", what, got) or refused
     if refused:
         print(f"ledger: {cmd}: nothing was written — text a person reads is one plain sentence, an answer says who "
-              "acts, a title is plain words (cadence.md §2.3)", file=sys.stderr)
+              "acts, a title is plain words (cadence.md §2.3.4)", file=sys.stderr)
     return refused
 
 
@@ -1784,7 +1828,8 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
         return w.say("set", "a reassign replaces one decision by one other: set them one at a time", 2)
     refusal = agent_sessions.person_session_refusal()
     if refusal and (added or override is not None or why is not None):  # a reassign or an override: the person's own
-        return w.say("set", f"refused — {refusal}; nothing was written", 1)
+        return w.say("set", f"refused — {refusal}; nothing was written. A reassign or an override is made from the "
+                            "person's own session (cadence.md §2.4.9)", 1)
     if added and override is not None:
         return w.say("set", "--override drops the decision; a Blocked by that swaps it for another is a reassign "
                             "(--why)", 2)
@@ -1800,14 +1845,14 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
     if refusal:   # TD-260: the person's answer already recorded on the default branch is theirs, whoever applies it
         if by != person:
             return w.say("set", f"refused — {refusal}; a session applies only {person}'s own recorded answer "
-                                f"(--by {person}); nothing was written", 1)
+                                f"(--by {person}); nothing was written (cadence.md §2.4.8)", 1)
         recorded = agent_sessions.recorded_answer(w.root, text, gate, label, w.ref)
         if recorded is None:
             return w.say("set", f"refused — {refusal}, and the board at {w.ref} records no answer {label!r} by "
                                 f"{person} to {LBL.tid_of(tid)} {gate} (an open decide item whose Context names it, "
                                 "Decided: by them since the gate was added; one dated the day before it counts only west of "
                                 "UTC, and not where the Log ended an earlier round of the gate on that day or later); "
-                                "nothing was written", 1)
+                                "nothing was written. Leave the lift to them (cadence.md §2.4.7, §2.4.8)", 1)
     try:
         boards, names, repo = _boards(w)
         got = [(b, it) for b, it, st in LB.covers(text, gate, boards, repo) if st in ("open", "decided")]
@@ -1926,7 +1971,8 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
         i = _person_board(boards, who)
         if i is None:
             return w.say("set", f"refused — {who} has no board (no People: line names them on this repo's board or "
-                                f"a roster board), so {what} has nowhere to go; nothing was written", 1)
+                                f"a roster board), so {what} has nowhere to go; nothing was written. Add them to a board's "
+                                "People: line first (cadence.md §2.4.9)", 1)
         where[who] = i
     kw = {"fields": fields, "by": by, **({"why": why} if b else {"override": override})}
     plan = _lb_plan(w, "set", tid, kw, notes=not judge)
@@ -2335,7 +2381,7 @@ def main(argv: list[str] | None = None) -> int:
         return renumber(argv[1:])
     if argv[:1] == ["lift"]:
         return lift(argv[1:])
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pickable", nargs="?", const=True, default=None, metavar="yes|no",
                     help="alone: print the pick order, the blocked entries and the flags; "
                          "with --list/--counts: keep only entries whose derived pickable is yes (or no)")

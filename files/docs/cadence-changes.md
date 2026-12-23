@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — §2's rules are shorter; the cases a tool decides are in that tool's `--help`
+Do: where a page of §2 names a command's `--help` (`ledger.py`, `ledger_next_id.py`, `gate_sweep.py`, `hostlog.py`, `forge.py in-flight`), read it there for the exact cases. The reasons are in `cadence-rationale.md` §2. No rule changed.
+See: cadence.md §2; docs/plans/rule-moves/TD-324.md (agent-cadence); TD-324.
+
 ## 2026-12-22 — §4's rules are shorter; the cases a tool decides are in that tool's `--help`
 Do: where a page of §4 names a command's `--help` (`check_cadence.py`, `precheck.py`, `suite_slot.py`, `review_stats.py`, `forge.py squash-message`), read it there for the exact conditions. The reasons are in `cadence-rationale.md` §4. No rule changed.
 See: cadence.md §4; docs/plans/rule-moves/TD-323.md (agent-cadence); TD-323.

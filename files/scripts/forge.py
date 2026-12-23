@@ -1663,6 +1663,13 @@ def origin_slug(root: "Path | str") -> str:
 # wrote, reviewed, checked and merged the change. squash_message() is the pure part; the model and
 # the merger's name are read exactly as git-hooks/prepare-commit-msg reads them (cadence.md §9.9).
 
+IN_FLIGHT_HELP = """Is ledger entry TD-NNN already being worked (cadence.md §2.9)?
+
+Prints the PRs naming the id in any state, origin's branches naming it, and the entry's Status on origin's default
+branch (fetched first). Exit 1: an open or merged PR (not the one that filed the entry) or a branch names it, or it
+is archived. Exit 0: nothing does. Exit 2: a lookup could not be made, or the id is in neither the ledger nor the
+archive: unchecked, never nothing."""
+
 SQUASH_HELP = """Compose PR N's squash message (cadence.md §4.2) into OUT/subject, OUT/body and OUT/sha. Merges nothing.
 
 The subject is `<title> (#<n>)` (GitLab `(!<n>)`). The body is the PR's commits, then one trailer paragraph,
@@ -1927,7 +1934,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("pairs", nargs="+")
     n = sub.add_parser("nothing-left")
     n.add_argument("number", type=int)
-    i = sub.add_parser("in-flight")
+    i = sub.add_parser("in-flight", description=IN_FLIGHT_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     i.add_argument("id")
     q = sub.add_parser("squash-message", description=SQUASH_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     q.add_argument("number", type=int)

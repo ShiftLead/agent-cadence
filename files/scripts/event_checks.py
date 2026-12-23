@@ -248,7 +248,7 @@ def results(text: str, runner: Runner) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ledger", help="a v1 file or a v2 directory; default: this work tree's docs/ledger/, "
                                      "else docs/technical_debt.md")
     ap.add_argument("--timeout", type=float, default=TIMEOUT, help=f"seconds per forge call (default {TIMEOUT:g})")
