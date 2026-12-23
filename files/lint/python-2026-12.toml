@@ -452,7 +452,7 @@ cure = "`# noqa: <code> <why>`, with the code that is reported."
 tier = "dead"
 lead = "Take away an excuse that excuses nothing."
 why = "it tells the reader of a fault that is not there, and would hide the next one."
-cure = "remove the code the message names, and the comment when none is left."
+cure = "remove the code the message names, and the comment when none is left; `lint.py --fix-stale` does it for you."
 
 [rule.ANN001]  # missing-type-function-argument
 tier = "types"

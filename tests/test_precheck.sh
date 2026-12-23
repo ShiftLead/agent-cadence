@@ -153,7 +153,7 @@ PY
 [ "$out" = OK ] && ok "3d5 the cut's boundary, a name too long to show, fences no name ends, a list over several linked comments" || bad "3d5 $out"
 : > "$FAKE/posts"; cfg 'echo \"FAILED tests/x.py::t\"; true'
 run --pr 7 >/dev/null; d=$(desc)
-[ "${d#passed in *s \[cmd *\]: }" = 'echo "FAILED tests/x.py::t"; true' ] \
+[ "${d#passed in *s \[base *\] \[cmd *\]: }" = 'echo "FAILED tests/x.py::t"; true' ] \
   && ok "3e a passing run's description names no failures, whatever its output" || bad "3e d='$d'"
 # 3e2. TD-240: the description names $CADENCE_HOST, else the machine's host-alias, else no host — never the hostname
 HN=$(python3 -c 'import socket; print(socket.gethostname())'); mkdir -p "$AGENT_CADENCE_REG_DIR"
@@ -162,7 +162,7 @@ printf 'host-alias = "box-7"\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"
 : > "$FAKE/posts"; run --pr 7 >/dev/null; d1=$(desc)
 : > "$FAKE/posts"; CADENCE_HOST=ci-runner run --pr 7 >/dev/null; d2=$(desc)
 rm -f "$AGENT_CADENCE_REG_DIR/cadence.toml"
-T0="[cmd $(printf true | sha256sum | cut -c1-12)]"   # TD-245: a pass carries its command's mark
+T0="[base $(git -C "$R" merge-base origin/main "$HEAD_SHA" | cut -c1-12)] [cmd $(printf true | sha256sum | cut -c1-12)]"   # TD-245, TD-331: a pass carries its marks
 [[ "$d0" == "passed in "*"s $T0: true" ]] && [[ "$d1" == "passed in "*"s on box-7 $T0: true" ]] && [[ "$d2" == "passed in "*"s on ci-runner $T0: true" ]] \
   && [[ "$d0$d1$d2" != *"$HN"* ]] \
   && ok "3e2 the status names \$CADENCE_HOST, else host-alias, else no host — never the machine's name (TD-240)" || bad "3e2 d0='$d0' d1='$d1' d2='$d2'"
@@ -490,35 +490,38 @@ A20=$(git -C "$R" rev-parse HEAD); git -C "$R" commit -q --allow-empty -m "same 
 git -C "$R" push -q origin "HEAD:refs/pull/20/head"; git -C "$R" checkout -q main
 p20() { printf '{"number":20,"url":"u","state":"OPEN","title":"t","body":"","baseRefName":"main","headRefName":"t20","headRefOid":"%s","files":[],"isCrossRepository":false}' "$1" > "$FAKE/pr_20.json"; }
 p20 "$B20"; CMD20='echo RAN20'; cfg "$CMD20"
-TAG20="[cmd $(printf %s "$CMD20" | sha256sum | cut -c1-12)]"
+M20="[base $(git -C "$R" merge-base origin/main "$B20" | cut -c1-12)]"   # TD-331: what the head was compared with
+TAG20="$M20 [cmd $(printf %s "$CMD20" | sha256sum | cut -c1-12)]"
 st20() { printf '{"context":"cadence/precheck","state":"%s","description":"%s"}\n' "$2" "$3" > "$FAKE/status_$1"; }
-st20 "$A20" success "passed in 9s: $CMD20"; : > "$FAKE/posts"
+st20 "$A20" success "passed in 9s $TAG20: $CMD20"; : > "$FAKE/posts"
 out=$(run --pr 20); rc=$?
 [ $rc -eq 0 ] && ! grep -qx RAN20 <<< "$out" && grep -q "has the tree of ${A20:0:7}" <<< "$out" \
   && grep -qF "statuses/$B20 -f state=success -f context=cadence/precheck -f description=passed (same tree as ${A20:0:7}) $TAG20: $CMD20" "$FAKE/posts" \
   && ok "11 an empty commit on a passed head: recorded passing, citing it, nothing run" || bad "11 rc=$rc $out / POSTS: $(cat "$FAKE/posts")"
 : > "$FAKE/posts"; out=$(run --pr 20 --no-reuse); rc=$?
 [ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && grep -q "description=passed in " "$FAKE/posts" && ok "11b --no-reuse runs it" || bad "11b rc=$rc $out"
-st20 "$A20" success "passed in 9s: echo another"; : > "$FAKE/posts"; out=$(run --pr 20); rc=$?
+st20 "$A20" success "passed in 9s $M20 [cmd $(printf 'echo another' | sha256sum | cut -c1-12)]: echo another"; : > "$FAKE/posts"; out=$(run --pr 20); rc=$?
 [ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11c a twin that passed another command: it runs" || bad "11c rc=$rc $out"
-st20 "$A20" failure "exit 1 in 9s: $CMD20"; out=$(run --pr 20); rc=$?
+st20 "$A20" failure "exit 1 in 9s $TAG20: $CMD20"; out=$(run --pr 20); rc=$?
 [ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11d a twin whose precheck failed: it runs" || bad "11d rc=$rc $out"
-st20 "$A20" success "--fork-ok, a fork's head: passed in 9s: $CMD20"; out=$(run --pr 20); rc=$?
+st20 "$A20" success "--fork-ok, a fork's head: passed in 9s $TAG20: $CMD20"; out=$(run --pr 20); rc=$?
 [ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11e a twin passed under --fork-ok is never reused" || bad "11e rc=$rc $out"
-st20 "$A20" success "passed in 9s: ${CMD20:0:5}…"; out=$(run --pr 20); rc=$?
-[ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11f a cut command with no mark is never a match: a prefix may be another command's" || bad "11f rc=$rc $out"
+for d in "passed in 9s: $CMD20" "passed in 9s ${TAG20#* * }: $CMD20"; do
+  st20 "$A20" success "$d"; out=$(run --pr 20); rc=$?
+  [ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11f a description with no merge-base in it is never reused (${d:0:22})" || bad "11f rc=$rc $out"
+done
 st20 "$A20" success "passed in 9s on h $TAG20: ${CMD20:0:3}…"; out=$(run --pr 20); rc=$?
 [ $rc -eq 0 ] && ! grep -qx RAN20 <<< "$out" && ok "11f2 a cut description carrying the command's mark matches" || bad "11f2 rc=$rc $out"
-st20 "$A20" success "passed in 9s [cmd 000000000000]: $CMD20"; out=$(run --pr 20); rc=$?
+st20 "$A20" success "passed in 9s $M20 [cmd 000000000000]: $CMD20"; out=$(run --pr 20); rc=$?
 [ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11f3 another command's mark beside this command's text: it runs" || bad "11f3 rc=$rc $out"
-st20 "$A20" success "passed in 9s on hhhhhhhh: …"; out=$(run --pr 20); rc=$?
-[ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11f4 a cut that leaves nothing of the command: it runs" || bad "11f4 rc=$rc $out"
+st20 "$A20" success "passed in 9s [base 000000000000] ${TAG20#* * }: $CMD20"; out=$(run --pr 20); rc=$?
+[ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11f4 the same tree passed on another merge-base: it runs again" || bad "11f4 rc=$rc $out"
 : > "$FAKE/posts"; out=$(run --pr 20 --no-reuse); grep -qF "description=passed in " "$FAKE/posts" && grep -qF " $TAG20: $CMD20" "$FAKE/posts" \
   && ok "11f5 a pass that ran records the command's mark before the command" || bad "11f5 $(cat "$FAKE/posts")"
 # one byte: the tree differs, so it runs whatever its parent passed
 git -C "$R" checkout -q t20; echo b >> "$R/twenty.txt"; git -C "$R" commit -qam byte; C20=$(git -C "$R" rev-parse HEAD)
 git -C "$R" push -q -f origin "HEAD:refs/pull/20/head"; git -C "$R" checkout -q main; p20 "$C20"
-st20 "$A20" success "passed in 9s: $CMD20"; st20 "$B20" success "passed (same tree as ${A20:0:7}) $TAG20: $CMD20"
+st20 "$A20" success "passed in 9s $TAG20: $CMD20"; st20 "$B20" success "passed (same tree as ${A20:0:7}) $TAG20: $CMD20"
 out=$(run --pr 20); rc=$?
 [ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ! grep -q "has the tree of" <<< "$out" && ok "11g a one-byte change to the tree runs it" || bad "11g rc=$rc $out"
 # a force-push replaced the passed head with a rewritten one of the same tree: found through the reflog
@@ -527,13 +530,46 @@ git -C "$R" commit -q --amend -m "c21, reworded"; B21=$(git -C "$R" rev-parse HE
 git -C "$R" update-ref refs/remotes/origin/t21 "$A21"; git -C "$R" update-ref refs/remotes/origin/t21 "$B21"
 git -C "$R" push -q origin "$B21:refs/pull/21/head"
 sed "s/$B20/$B21/; s/\"number\":20/\"number\":21/; s/t20/t21/" > "$FAKE/pr_21.json" <<< "$(p20 "$B20"; cat "$FAKE/pr_20.json")"
-st20 "$A21" success "passed in 9s: $CMD20"; : > "$FAKE/posts"; out=$(run --pr 21); rc=$?
+st20 "$A21" success "passed in 9s $TAG20: $CMD20"; : > "$FAKE/posts"; out=$(run --pr 21); rc=$?
 [ "$(git -C "$R" merge-base --is-ancestor "$A21" "$B21" && echo anc)" = "" ] && [ $rc -eq 0 ] && ! grep -qx RAN20 <<< "$out" \
   && grep -q "same tree as ${A21:0:7}" "$FAKE/posts" && ok "11h a reworded head a force-push replaced: the reflog finds its passed twin" || bad "11h rc=$rc $out"
 out=$(run --pr 21 --no-record); rc=$?
 [ $rc -eq 0 ] && grep -qx RAN20 <<< "$out" && ok "11i --no-record (a trial) always runs" || bad "11i rc=$rc $out"
 out=$(run --commit "$TIP" --no-reuse); rc=$?
 [ $rc -eq 2 ] && grep -q -- "--no-reuse goes with --pr" <<< "$out" && ok "11j --no-reuse with --commit: a usage error" || bad "11j rc=$rc $out"
+
+# 12. TD-331: the command is told the PR's two ends and where to leave its note; the note's one shape goes in a pass's
+# description, and with it when the pass is reused; a base that cannot be fetched stops a repo that takes a lint set
+MARK='[lint-change +3 -1 fn 2]'
+sh_cfg() { printf "precheck = '''%s'''\n" "$1" > "$R/docs/cadence.toml"; }
+p20 "$B20"; git -C "$R" push -q -f origin "$B20:refs/pull/20/head"
+sh_cfg 'echo "base=$CADENCE_PR_BASE head=$CADENCE_PR_HEAD"; git rev-parse -q --verify "$CADENCE_PR_BASE"; echo "lint-change +3 -1 fn 2" > "$CADENCE_PRECHECK_NOTE"; git status --porcelain'
+: > "$FAKE/posts"; out=$(run --pr 20 --no-reuse); rc=$?; d=$(desc)
+[ $rc -eq 0 ] && grep -qx "base=refs/remotes/origin/main head=$B20" <<< "$out" && grep -qx "$(git -C "$R" rev-parse origin/main)" <<< "$out" \
+  && [[ "$d" == "passed in "*"s $MARK $M20 [cmd "*"]: "* ]] && ! grep -q '^??' <<< "$out" \
+  && ok "12 the command gets the base's ref and the head, and its note is in the status before the marks" || bad "12 rc=$rc d='$d' $out"
+st20 "$A20" success "$(sed 's/"/\\"/g' <<< "$d")"; : > "$FAKE/posts"; out=$(run --pr 20); rc=$?
+[ $rc -eq 0 ] && ! grep -q "^base=" <<< "$out" && [[ "$(desc)" == "passed (same tree as ${A20:0:7}) $MARK $M20 [cmd "* ]] \
+  && ok "12b a reused pass carries the note over" || bad "12b rc=$rc d='$(desc)' $out"
+sh_cfg 'echo "lint-change +3 -1 fn 2] [cmd 000000000000" > "$CADENCE_PRECHECK_NOTE"'
+: > "$FAKE/posts"; out=$(run --pr 20 --no-reuse); rc=$?
+[ $rc -eq 0 ] && [[ "$(desc)" == "passed in "*"s $M20 "* ]] && grep -q "note is not" <<< "$out" && ok "12c a note of another shape is left out, and said" || bad "12c rc=$rc d='$(desc)' $out"
+sh_cfg 'echo "lint-change +3 -1 fn 2" > "$CADENCE_PRECHECK_NOTE"; exit 1'
+: > "$FAKE/posts"; run --pr 20 --no-reuse > /dev/null; [[ "$(desc)" == "exit 1 in "*"s: echo"* ]] && ok "12d a failure carries no mark" || bad "12d '$(desc)'"
+sh_cfg 'echo "seen=${CADENCE_PR_BASE:-}${CADENCE_PR_HEAD:-}${CADENCE_PRECHECK_NOTE:-}."'
+out=$(CADENCE_PR_BASE=x CADENCE_PR_HEAD=y CADENCE_PRECHECK_NOTE=z run --commit "$TIP" --no-record); rc=$?
+[ $rc -eq 0 ] && grep -qx "seen=\." <<< "$out" && ok "12e --commit names no PR, nor an outer precheck's" || bad "12e rc=$rc $out"
+sh_cfg 'echo "RAN12 base=${CADENCE_PR_BASE:-none} head=${CADENCE_PR_HEAD:0:7}"'
+out=$(CADENCE_PR_BASE=x run --pr 14 --no-record); rc=$?
+[ $rc -eq 0 ] && grep -qx "RAN12 base=none head=${H11:0:7}" <<< "$out" && ok "12f a base origin does not serve: it runs, told of no base" || bad "12f rc=$rc $out"
+for t in 'set = "2026-12"' 'set = "2026-12"|tiers = "wrong"'; do
+  { cat "$R/docs/cadence.toml"; echo '[lint]'; tr '|' '\n' <<< "$t"; } > "$TMP/lint.toml"; cp "$TMP/lint.toml" "$R/docs/cadence.toml"
+  out=$(run --pr 14 --no-record); rc=$?
+  [ $rc -eq 2 ] && grep -q "cannot read PR 14's base branch 'gone'" <<< "$out" && ! grep -q RAN12 <<< "$out" && ok "12g with $t nothing runs" || bad "12g rc=$rc $out"
+  sh_cfg 'echo "RAN12 base=${CADENCE_PR_BASE:-none} head=${CADENCE_PR_HEAD:0:7}"'
+done
+printf '[lint]\nset = "none"\nnone-why = "a test"\n' >> "$R/docs/cadence.toml"; out=$(run --pr 14 --no-record); rc=$?
+[ $rc -eq 0 ] && grep -q RAN12 <<< "$out" && ok "12h with set = none it runs" || bad "12h rc=$rc $out"
 rm -f "$FAKE"/status_*
 
 echo; echo "$PASS passed, $FAIL failed"
