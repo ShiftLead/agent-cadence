@@ -59,7 +59,8 @@ first such entry, in the file's order. A file no entry covers, a diff that canno
 --commit runs the full `precheck`. The status's description names the command that ran. Such a
 command takes no suite slot (TD-328) unless the repo's `precheck-paths-suite` is `on`, for a repo whose
 docs-only command runs tests; `precheck` itself, and so every --commit run, always takes one, and a precheck
-run inside the command takes no second one. How slots are counted and who goes first: suite_slot.py --help.
+run inside the command takes no second one. How slots are counted and who goes first, and the line each run leaves
+of its wait, time, CPU and memory (TD-360): suite_slot.py --help.
 
 A head whose tree already passed (TD-245): --pr first looks for an earlier head of the same PR with
 the identical tree (`git rev-parse <sha>^{tree}`) — among the head's own commits not on its base and
@@ -590,8 +591,12 @@ def main(argv: list[str] | None = None) -> int:
     # before the clean worktree is made, and is said on stderr at once and each minute (suite_slot.py)
     # TD-328: a [precheck-paths] command is no suite unless the repo says its docs-only command runs tests
     counted = not narrowed or str(paths_suite or "off").strip().lower() == "on"
+    # TD-360: what the run used, one line beside the slots when it ends; it never raises and changes no verdict
+    use = S.Use(what if a.commit is None else "main", repo_name(root), commit=sha, cmd=cmd_tag(cmd),
+                scope="docs-only" if narrowed else "full")
+    ended: str | None = "not-run"
     try:
-        slot = S.take(what if a.commit is None else "main", repo=repo_name(root)) if counted else None
+        slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use) if counted else None
     except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
         print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
         slot = None
@@ -604,6 +609,7 @@ def main(argv: list[str] | None = None) -> int:
         gone = overtaken(fg, a.pr, sha) if a.pr is not None else None
         if gone:
             slot.release()
+            use.finish(ended)
             for sig, was in saved.items():
                 signal.signal(sig, was)
             print(f"precheck: {gone}", file=sys.stderr)
@@ -648,6 +654,7 @@ def main(argv: list[str] | None = None) -> int:
         p = subprocess.Popen(["bash", "-c", cmd], cwd=wt, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
                              preexec_fn=oom_first,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        ended = None   # until it is known: an error of this program's own is no verdict
         failures: list[str] = []
 
         def tee() -> None:
@@ -666,10 +673,12 @@ def main(argv: list[str] | None = None) -> int:
         reader = threading.Thread(target=tee, daemon=True)
         reader.start()
         try:
+            use.begin(p.pid)   # its sampling thread starts here, after the fork above
             try:
                 rc = p.wait(timeout=bound)
             except subprocess.TimeoutExpired:   # TD-305: a slot is never held for good
                 timed_out = True
+                use.look()   # the last sight of what the kill below ends
                 span = f"{bound / 60:.0f}-minute" if bound >= 60 else f"{bound:.0f}-second"
                 print(f"precheck: ended at the {span} bound on a suite slot "
                       "(CADENCE_SUITE_MAX, seconds: raise it for a longer suite); nothing is recorded (cadence.md §4.12.4)", file=sys.stderr, flush=True)
@@ -679,6 +688,8 @@ def main(argv: list[str] | None = None) -> int:
                     pass
                 p.wait()
                 rc = 124
+            ended = "bound" if timed_out else "passed" if rc == 0 else "failed"
+            use.end(ended)
             reader.join(DRAIN)
             if reader.is_alive():   # a grandchild still holds the output open: the command is over, so it goes
                 try:
@@ -686,14 +697,18 @@ def main(argv: list[str] | None = None) -> int:
                 except ProcessLookupError:
                     pass
                 reader.join(DRAIN)
-        except BaseException:
+        except BaseException as e:
             try:
                 os.killpg(p.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
             p.wait()
+            use.end("stopped" if isinstance(e, (SystemExit, KeyboardInterrupt)) else None)   # before the cleanup below
             raise
         took = time.monotonic() - t0
+    except (SystemExit, KeyboardInterrupt):
+        ended = "stopped"
+        raise
     finally:
         for sig in saved:   # a second signal must not cut the cleanup short
             signal.signal(sig, signal.SIG_IGN)
@@ -706,6 +721,7 @@ def main(argv: list[str] | None = None) -> int:
         git("worktree", "prune", cwd=root)
         if slot is not None:
             slot.release()
+        use.finish(ended)
         for sig, was in saved.items():
             signal.signal(sig, was)
 
