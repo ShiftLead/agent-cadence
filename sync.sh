@@ -99,6 +99,7 @@ SYNC_FILES=(
     "scripts/cadence_layer.py"
     "scripts/cadence_rule.py"
     "docs/guides/README.md"
+    "docs/guides/builder.md"
     "docs/guides/reviewer.md"
     "docs/parity-pairs.md"
     "scripts/lift.py"

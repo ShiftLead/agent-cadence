@@ -162,6 +162,23 @@ PY
 u=""; for n in 4.8.2 4.8.3 4.8.4 4.8.10 4.9 4.9.1; do grep -q "^- \*\*§$n\*\* " "$DC/files/docs/guides/reviewer.md" || u+=" §$n"; done
 [ -z "$u" ] && ok "reviewer.md has each rule its role follows every time (the design's draft)" || bad "reviewer.md lacks:$u"
 
+u=""; for n in 1.1 2.9 4.1 1.3 2.1 2.12 3.6 7.9 7.10 4.12 4.8 2.6 4.11; do grep -q "^- \*\*§$n\*\* " "$DC/files/docs/guides/builder.md" || u+=" §$n"; done
+[ -z "$u" ] && ok "builder.md has each rule its role follows every time (the design's draft)" || bad "builder.md lacks:$u"
+# its example titles go to the reader of titles: the good one passes, the bad one is refused (TD-320)
+out=$(PYTHONPATH="$DC/files/scripts" python3 - "$DC/files/docs/guides/builder.md" 2>&1 <<'PY'
+import re, sys
+import person_text as P
+ex = open(sys.argv[1], encoding="utf-8").read().partition("## Example: an entry's title")[2]
+good, bad = (re.search(rf"- \*\*{w}:\*\* \*(.+?)\*(?: |$)", ex, re.M).group(1) for w in ("Good", "Bad"))
+print("ok" if not P.title_problems(good) and P.title_problems(bad) else f"good: {P.title_problems(good)}; bad: {P.title_problems(bad)}")
+PY
+)
+[ "$out" = ok ] && ok "builder.md's good title passes the title check and its bad one is refused" || bad "builder.md's example: $out"
+# §4.14 is the opening's two binding pieces, which the opening no longer holds (decision 1)
+out=$(R 4.14); open14=$(sed '/^## 1\. /q' "$DC/files/docs/cadence.md")
+[[ "$out" == *"A rule names the action"*"Repo-specific commands are marked"* ]] && [[ "$open14" != *"names the action"* && "$open14" != *"Repo-specific commands"* ]] \
+  && grep -q 'cadence.md §4.14' "$DC/files/docs/procedures/cadence.md" && ok "§4.14 holds what bound in the opening, and the procedure points to it" || bad "§4.14: ${out:0:200}"
+
 # a copied lead that changes fails, and --write cures it: on a copy of the real rulebook and guides
 G="$TMP/g"; mkdir -p "$G"; cp -r "$DC/files/docs/cadence.md" "$DC/files/docs/guides" "$G/"
 sed -i 's/^- \*\*§4\.8\.2\*\* \*\*[^*]*\*\*/- **§4.8.2** **Read it somewhere else.**/' "$G/cadence.md"
