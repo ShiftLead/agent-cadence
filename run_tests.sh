@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_tests.sh [-j N] [--strict] [DIR] — the whole suite, as one pass/fail (TD-047).
+# run_tests.sh [-j N] [--strict] [--only FILE] [DIR] — the whole suite, as one pass/fail (TD-047).
 #
 # Runs every DIR/*.sh (default: tests/) in its own bash, N at a time (default 4, TD-352; -j 1 is
 # one after another), and reads each suite's own tally — its last "N passed, M failed" line. A
@@ -19,18 +19,23 @@
 # did not run. Exit 0 all green, 1 any failure (or strict skip), 2 bad usage / no suites,
 # 128 + the signal when stopped (INT, TERM, HUP), with nothing left running.
 #
+# --only FILE runs only the suites FILE names, one a line (blank lines and lines starting "#" are passed
+# over): tests/ledger_readers.txt is what a ledger- or board-only PR runs (TD-361). A name DIR lacks is
+# exit 2, so that a renamed suite never drops out unseen.
+#
 # Lives at the repo root, not in tests/, so the suite loop never runs it. Tooling; never
 # synced.
 set -u
 # The suites that take longest, longest first (seconds in TD-352's Log). A name DIR lacks is passed over.
 LONGEST=(test_check_cadence.sh)
 
-usage() { echo "run_tests: $1 (usage: run_tests.sh [-j N] [--strict] [DIR])" >&2; exit 2; }
-strict=0; jobs=4; DIR=""
+usage() { echo "run_tests: $1 (usage: run_tests.sh [-j N] [--strict] [--only FILE] [DIR])" >&2; exit 2; }
+strict=0; jobs=4; DIR=""; only=""
 [ -n "${CI:-}" ] && strict=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --strict) strict=1 ;;
+        --only) [ -n "${2:-}" ] || usage "--only needs a file"; only="$2"; shift ;;
         -j) [ $# -ge 2 ] || usage "-j needs a number"; jobs="$2"; shift ;;
         -j*) jobs="${1#-j}" ;;
         -*) usage "unknown option $1" ;;
@@ -43,6 +48,15 @@ done
 [ -d "$DIR" ] || { echo "run_tests: no such directory: $DIR" >&2; exit 2; }
 shopt -s nullglob
 suites=("$DIR"/*.sh)
+if [ -n "$only" ]; then
+    names=$(grep -vE '^[[:space:]]*(#|$)' "$only" | sort -u)
+    [ -r "$only" ] && [ -n "$names" ] || { echo "run_tests: --only $only names no suite" >&2; exit 2; }
+    suites=()
+    while read -r name; do
+        [ -f "$DIR/$name" ] && [[ "$name" == *.sh ]] || { echo "run_tests: $only names $name, which is no suite in $DIR" >&2; exit 2; }
+        suites+=("$DIR/$name")
+    done <<< "$names"
+fi
 n=${#suites[@]}
 [ "$n" -gt 0 ] || { echo "run_tests: no *.sh suites in $DIR" >&2; exit 2; }
 [ "$jobs" -le "$n" ] || jobs=$n

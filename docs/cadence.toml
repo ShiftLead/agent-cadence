@@ -16,6 +16,12 @@ publish-gate = "required"
 # A public repo's ledger-id takes never name the machine (TD-124, cadence.md §2.10).
 ledger-ids-host = "off"
 
+# A PR that changes only the ledger or the board runs this instead (cadence.md §4.12.8, TD-361): the ledger
+# check, the test files that read either (tests/ledger_readers.txt, which tests/test_ledger_readers.sh keeps
+# right) and the publish gate above. It is short, so it takes no suite slot (`precheck-paths-suite` is unset).
+[precheck-paths]
+"docs/ledger/* docs/user_attention.md docs/user_attention/*" = "python3 files/scripts/ledger.py --check && CI=true ./run_tests.sh --only tests/ledger_readers.txt && git ls-files -z | python3 files/scripts/cadence_layer.py --publish-check --accept docs/publish-accept.txt --files-from -"
+
 # What is far-reaching here (cadence.md §4.8, TD-281, set by the person on 2026-11-17, TD-289): every
 # payload change reaches every consumer, so a design whose builds change the rules every session
 # reads, the procedures, the seeds, or the scripts that decide whose Go counts is the person's to go.

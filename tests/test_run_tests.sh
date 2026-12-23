@@ -137,7 +137,19 @@ for d in 0 .002 .004 .006 .008 .01 .015 .02 .03 .05 .08; do
 done
 [ -z "$odd" ] && ok "stopped while it starts: exit 143, nothing left holding its output" || bad "early stop:$odd"
 
-for a in "-j" "-j 0" "-j x" "-x"; do run $a "$G"; [ $rc -eq 2 ] || { bad "usage '$a' rc=$rc: $out"; a=""; break; }; done
+# --only (TD-361): the suites a file names, and no name dropped unseen
+printf '# a comment\n\nb.sh\n' > "$TMP/only"; run --only "$TMP/only" "$F"
+[ $rc -eq 0 ] && grep -q "^1 suites, 2 passed, 0 failed" <<< "$out" && ok "--only runs the suites its file names, and no other" || bad "--only rc=$rc: $out"
+printf 'b.sh\nc.sh\n' > "$TMP/only"; run --only "$TMP/only" "$F"
+[ $rc -eq 1 ] && grep -qx "FAILED: c.sh" <<< "$out" && ok "--only: a listed suite that fails fails the run" || bad "--only fail rc=$rc: $out"
+printf 'g.sh\n' > "$TMP/only"; out=$(CI=true bash "$W" --only "$TMP/only" "$S" 2>&1); rc=$?
+[ $rc -eq 1 ] && ok "--only: a skip fails the run under CI" || bad "--only skip rc=$rc: $out"
+odd=""; printf 'b.sh\ngone.sh\n' > "$TMP/only"; run --only "$TMP/only" "$F"; [ $rc -eq 2 ] && grep -q "names gone.sh" <<< "$out" || odd="$odd gone($rc)"
+printf '# none\n' > "$TMP/only"; run --only "$TMP/only" "$F"; [ $rc -eq 2 ] || odd="$odd empty($rc)"
+run --only "$TMP/nofile" "$F"; [ $rc -eq 2 ] || odd="$odd nofile($rc)"
+[ -z "$odd" ] && ok "--only: a suite that is not there, an empty list and no list are exit 2" || bad "--only:$odd: $out"
+
+for a in "-j" "-j 0" "-j x" "-x" "--only"; do if [ "$a" = --only ]; then run --only; else run $a "$G"; fi; [ $rc -eq 2 ] || { bad "usage '$a' rc=$rc: $out"; a=""; break; }; done
 [ -n "$a" ] && ok "a bad worker count or option: exit 2"
 
 echo "$PASS passed, $FAIL failed"

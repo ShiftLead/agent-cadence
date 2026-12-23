@@ -1,0 +1,37 @@
+# The test files that read this repo's own ledger or board (docs/ledger/, docs/user_attention.md,
+# docs/user_attention/). A PR that changes nothing else is prechecked by these alone: docs/cadence.toml's
+# [precheck-paths] runs `run_tests.sh --only` on this file (TD-361). One a line. A test missing here lets a
+# ledger PR that breaks it merge, so tests/test_ledger_readers.sh fails when an unlisted test uses this
+# checkout's root in a way that can reach docs/ledger or the board.
+#
+# That test only searches the text. It cannot see a script that finds the repo by itself, from its working
+# directory or its own path. To look for real, commit and run `python3 tests/trace_ledger_readers.py`: it
+# runs every test under strace and prints what each one reads (last run of all 97: 2026-12-23).
+test_hostlog.sh
+test_ledger.sh
+test_ledger_archive.sh
+test_ledger_fmt.sh
+test_ledger_links.sh
+test_ledger_migrate_body.sh
+test_one_name.sh
+test_parity.sh
+
+# Traced, and left out because a PR's edit of the ledger or the board cannot change what they find:
+#   test_open_prs_at_start.sh, test_remote_tier_gitlab.sh: the default board's git blob ids, at origin's
+#     default branch and at the merge-base, never at the PR's head
+#   test_board_row.sh: `git log HEAD` over docs/user_attention.md, looking for lines only its fixtures hold
+
+# Unlisted tests that use the checkout's root, with how many lines do, and what they read there. When the
+# count changes the test above fails: look at the new line, then correct the count or list the test.
+# root: test_board_kinds.sh 1 files/ alone
+# root: test_cadence_rule.sh 1 greps files, launcher, README.md and CLAUDE.md
+# root: test_forge.sh 1 greps files/scripts
+# root: test_launcher.sh 1 runs the launcher, which reads docs/cadence.toml and files/
+# root: test_ledger_next_id.sh 1 git grep over files, launcher, README.md and CLAUDE.md
+# root: test_ledger_v2.sh 1 files/ and tests/fixtures/
+# root: test_ledgerboard_fixtures.sh 1 checksums tests/ledgerboard/
+# root: test_lift.sh 1 files/ alone
+# root: test_lint.sh 1 ruff over files/scripts and launcher
+# root: test_readme_sync_table.sh 1 sync.sh, README.md and files/
+# root: test_rule_moves.sh 2 files/ and docs/plans/rule-moves/
+# root: test_sync_provenance.sh 1 git ls-files on files/
