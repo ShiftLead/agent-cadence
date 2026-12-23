@@ -135,6 +135,26 @@ id=$(grep -oE "[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}" <<<"$out" | head -1)
   && ok "add: committed alone under the append subject" || bad "add commit: $(git -C "$R" log -1 --format=%s)"
 "$EDIT" list --board "$S" | grep -q "^$id	" && ok "list: the new item by its id" || bad "list: $("$EDIT" list --board "$S")"
 
+# --- 7b) TD-348: add --help names all a decide needs, and a decide written to it is accepted; each part left out is refused
+help=$("$EDIT" add --help); part=${help#*add --kind decide needs}; miss=""
+[ "$part" != "$help" ] || miss=" heading"
+needs=$(cd "$DC/files/scripts" && python3 -c 'import ledgerboard as LB; print(*LB.DECIDE_NEEDS)')
+for w in "--board" "--text" "one plain question of at most 25 words" "--due" "--answer" "two or more" "saying who acts" "carrying ' (default)'" \
+         "--detail" $needs "--default N is optional" "§3.3" "§3.5"; do grep -qF -- "$w" <<<"$part" || miss="$miss | $w"; done
+[ -n "$needs" ] && [ -z "$miss" ] && ok "add --help names every part a decide needs" || bad "add --help lacks:$miss"
+DET='{"context": "c.", "question": "q?", "recommended": "r."}'; A1="Yes — a session does it"; A2="No — you keep it as it is"
+dec() { "$EDIT" add --board "$S" --kind decide --no-commit --plan "$@" >/dev/null 2>"$TMP/err"; }
+dec --text "Shall we go?" --due "$FUT" --answer "$A1" --answer "$A2" --detail "$DET"; r0=$?
+[ $r0 = 0 ] && ok "a decide with just those parts, and no --default, is accepted" || bad "decide as the help says rc=$r0: $(cat "$TMP/err")"
+got=""
+dec --text "Go." --due "$FUT" --answer "$A1" --answer "$A2" --detail "$DET"; got="$got$?"
+dec --text "Shall we go?" --answer "$A1" --answer "$A2" --detail "$DET"; got="$got$?"
+dec --text "Shall we go?" --due "$FUT" --answer "$A1" --detail "$DET"; got="$got$?"
+dec --text "Shall we go?" --due "$FUT" --answer "Yes" --answer "$A2" --detail "$DET"; got="$got$?"
+dec --text "Shall we go?" --due "$FUT" --answer "Yes (default) — a session does it" --answer "$A2" --detail "$DET"; got="$got$?"
+dec --text "Shall we go?" --due "$FUT" --answer "$A1" --answer "$A2" --detail '{"context": "c.", "question": "q?"}'; got="$got$?"
+[ "$got" = 111111 ] && ok "a decide missing any one of them is refused" || bad "decide missing a part: $got"
+
 # --- 8) --no-commit writes a board outside git; a commit outside git is refused
 mkdir -p "$TMP/nogit/b"; printf '# b\n\nLedgerboard: 3\n\nPeople: Alex\n' > "$TMP/nogit/b/README.md"
 printf '## outside git\n\n**Added:** %s\n**Due:** %s\n**Answers:** hold | go\n' "$PAST" "$FUT" > "$TMP/nogit/b/$Q.md"
