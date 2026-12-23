@@ -410,6 +410,34 @@ for name, text, want in cases:
     got = ids(text)
     ok(f"edge e {name}: the rows read") if got == want else bad(f"edge e {name}", got)
 
+# --- TD-371: a table whose header has no opening or closing pipe refuses the record, a decided one too; what is no such header does not
+HEADS = {n: next(ln for ln in three.split("\n") if ln.startswith(f"| {f} |")) for n, f in (("Reviews", "review"), ("findings", "id"))}
+for table, h in HEADS.items():
+    for w, cut in CUTS:
+        for decided in ("pending", "2026-01-02"):
+            rc, out, err, j = run(three.replace(h, cut(h)).replace("**Decided:** pending", f"**Decided:** {decided}"))
+            name = f"header a the {table} header with no {w} pipe, Decided: {decided}"
+            if rc == 2 and not out and j is None and f"the {table} table's header {cut(h)!r} has no {w} |" in err:
+                ok(name + ": refused, naming it")
+            else:
+                bad(name, f"rc={rc} out={out!r} err={err!r}")
+rc, out, err, j = run(three.replace("**Source:** rounds", "**Source:** odd").replace(HEADS["Reviews"], HEADS["Reviews"][:-2]).replace(HEADS["findings"], HEADS["findings"][2:]))
+ok("header b both headers cut and another problem: each named") if rc == 2 and "'odd'" in err and "the Reviews table's" in err and "the findings table's" in err else bad("header b", (rc, err))
+fh = HEADS["findings"]
+bare = three.split(fh)[0]
+for name, text, want in (
+        ("no findings table at all", bare, (R, [], 0, 0)),
+        ("a sentence that opens as a header, with no delimiter row under it", bare + "id | round, in words\n\nmore\n", (R, [], 0, 0)),
+        ("... with a rule under it", bare + "id | round, in words\n---\n", (R, [], 0, 0)),
+        ("a cut header in a comment", bare + f"<!--\n{fh[:-2]}\n|---|---|\n-->\n", (R, [], 0, 0)),
+        ("a header whose only pipes are escaped", bare + "id \\| round\n|---|\n", (R, [], 0, 0))):
+    got = ids(text)
+    ok(f"header c {name}: read as clean") if got == want else bad(f"header c {name}", got)
+for name, text in (("an escaped last pipe", three.replace(fh, fh[:-1] + "\\|")), ("a delimiter row with no outer pipes", three.replace(fh + "\n|---|---|---|---|---|---|---|", fh[2:-2] + "\n---|---|---|---|---|---|---")),
+                   ("a whole table after it", three.replace(fh, fh[:-2]) + "\n" + fh + "\n|---|---|---|---|---|---|---|\n")):
+    rec, probs = M.parse_record(text, "x", "r", 1)
+    ok(f"header d {name}: refused") if rec is None and "the findings table's header" in probs[-1] else bad(f"header d {name}", probs)
+
 # --- TD-354: a comment mark quoted in a finding is text; a real comment is still not read
 three = (Rec().row(1, "design", ("minor", "applied"), ("build-changing", "open")).row(1, "closing-read", ("minor", "applied"))
          .row(2, "design", ("minor", "applied")).row(2, "design", ("build-changing", "applied"), ("minor", "applied")))

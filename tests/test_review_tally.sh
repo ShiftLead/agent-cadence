@@ -105,6 +105,14 @@ fixture; sed -i '/^| F2 /s/ |$//' "$REC"; refuse "4o a findings row with no clos
 fixture; sed -i '/^| F2 /s/^| //' "$REC"; refuse "4p a findings row with no opening pipe" "findings row 'F2 .*it has no opening |"
 fixture; sed -i '/^| R3 /s/ |$//' "$REC"; refuse "4q a Reviews row with no closing pipe" "Reviews row '| R3 .*it has no closing |"
 fixture; sed -i '/^| R3 /s/^| //' "$REC"; refuse "4r a Reviews row with no opening pipe" "Reviews row 'R3 .*it has no opening |"
+# TD-371: a header with no opening or closing pipe, of either table; no findings table at all is still clean
+for t in "id findings" "review Reviews"; do
+  read -r first name <<< "$t"
+  fixture; sed -i "/^| $first /s/ |\$//" "$REC"; refuse "4s the $name header with no closing pipe" "the $name table's header '| $first .*has no closing |"
+  fixture; sed -i "/^| $first /s/^| //" "$REC"; refuse "4t the $name header with no opening pipe" "the $name table's header '$first .*has no opening |"
+done
+fixture; sed -i '/^| id /,$d' "$REC"; rs --tally TD-1 >"$TMP/out" 2>"$TMP/err"; rc=$?
+[ $rc = 0 ] && grep -q '^| all | 2: 0 build-changing, 0 minor |' "$TMP/out" && [ ! -s "$TMP/err" ] && ok "4u no findings table at all: clean" || bad "4u rc=$rc $(cat "$TMP/out" "$TMP/err")"
 # TD-354: findings that quote a comment's marks, in two rows, or the opening one alone over a tallies block
 for close in '^| F4 ' '^$'; do
   fixture; rs --tally TD-1 --write >/dev/null; rs --tally TD-1 >"$TMP/plain"

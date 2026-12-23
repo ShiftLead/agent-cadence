@@ -94,17 +94,18 @@ THE TALLIES (TD-247)
 --tally counts one record's findings by class and its tokens, per round and in all, so nobody keeps a
 count by hand. --write puts the block at the record's end, or in the place of the one it holds,
 between the two `tallies` comment lines; a rewrite with the same rows changes nothing. It refuses
-(exit 2, nothing written) a record with a row it cannot read, since the counts would be short, and
-one whose tallies lines are not one pair. --verdict warns when a record's block is not what its rows
+(exit 2, nothing written) a record it cannot read, one with a row it cannot read, since the counts would be
+short, and one whose tallies lines are not one pair. --verdict warns when a record's block is not what its rows
 give. A finding is counted in its review's round, a `person` one in its own round cell.
 
 Exit: 0, or 2 on a usage error (no roster, a --repo that is not a directory), for --tally on no record
 or one it refuses (above), and for --verdict on an input it cannot resolve: the design's entry in
-neither the ledger nor its archive, no record, a missing or unknown Class:, a Source: backfill record, or a
+neither the ledger nor its archive, no record, a missing or unknown Class:, a Reviews or findings table whose header
+lacks a column, or its opening or closing `|` (TD-371), a Source: backfill record, or a
 pending record with a row of either table that is not read (TD-349), named: one whose cell count is not its
 header's (a pipe inside a cell is written `\\|`), one with no opening or no closing `|` (TD-364), a Reviews row with
 no R<n> or no round, or one that repeats an R<n>, and a finding by a review the table lacks or by a judge. A decided
-record answers `done` whatever its rows.
+record that can be read answers `done` whatever its rows.
 """
 
 from __future__ import annotations
@@ -147,6 +148,7 @@ TALLY_BEGIN_RE = re.compile(r"^<!-- tallies:.*-->[ \t]*$", re.M)
 TALLY_END_RE = re.compile(r"^<!-- /tallies -->[ \t]*$", re.M)
 CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")  # a pipe written `\|` is a cell's text, not its end (TD-349)
 ROW_TAIL_RE = re.compile(r"(?<!\\)\|[ \t]*((?:<!--(?:(?!-->).)*-->\s*)+)$")  # comments after a row's last pipe
+DELIMITER_RE = re.compile(r"^(?=.*-)(?=.*\|)[\s|:-]+$")  # the line under a table's header
 TABLE_FIRSTS = ("review", "id", "in round")  # the first header cell of each table a record holds
 VERDICT_HEAD_RE = re.compile(r"^(Go|Hold)\b[^(]*\(R(\d+)\)", re.I)
 
@@ -200,13 +202,16 @@ def uncommented(text: str) -> str:
     return "".join(out) + text[at:]
 
 
-def table(text: str, first: str) -> tuple[list[str] | None, list[list[str] | str]]:
+def table(text: str, first: str) -> tuple[list[str] | str | None, list[list[str] | str]]:
     """(the header's cells lowercased, the data rows) of the Markdown table whose header's first cell is
     ``first``; (None, []) when there is none. A row is its cells, or its line as written when that holds an unescaped
     pipe and lacks the opening or the closing one, which GitHub renders as a row too (TD-364). A line with no unescaped
-    pipe ends the table."""
+    pipe ends the table. A header that lacks the opening or the closing pipe over a delimiter row, a header on GitHub too,
+    is given as its line, with no rows: columns() refuses it (TD-371). Of two tables the first counts, whole or not."""
     lines = uncommented(text).split("\n")
     for i, line in enumerate(lines):
+        if _cut_header(line, first) and i + 1 < len(lines) and DELIMITER_RE.match(lines[i + 1]):
+            return line.strip(), []
         cells = _cells(line)
         if cells and cells[0].lower() == first and i + 1 < len(lines) and set(lines[i + 1].replace("|", "").strip()) <= set("-: "):
             rows: list[list[str] | str] = []
@@ -224,12 +229,21 @@ def table(text: str, first: str) -> tuple[list[str] | None, list[list[str] | str
     return None, []
 
 
-def columns(head: list[str] | None, need: tuple[str, ...], path: Path | str, name: str) -> tuple[dict[str, int] | None, str]:
+def _cut_header(line: str, first: str) -> bool:
+    """Whether ``line`` is a table's header with ``first`` as its first cell and no opening or no closing pipe."""
+    s = line.strip()
+    return bool(_lacks(s) and CELL_SPLIT_RE.search(s)) and CELL_SPLIT_RE.split(s.removeprefix("|"))[0].strip().lower() == first
+
+
+def columns(head: list[str] | str | None, need: tuple[str, ...], path: Path | str, name: str) -> tuple[dict[str, int] | None, str]:
     """Each needed column's index in ``head``, read by its name (TD-293: a writer may add a column, such
     as a separate mechanism, and a table read by position would misread every cell after it); (None, the
-    problem) when the header lacks one. No table at all is no columns and no problem."""
+    problem) when the header lacks one, or its opening or closing pipe (TD-371). No table at all is no columns and no
+    problem."""
     if head is None:
         return {}, ""
+    if isinstance(head, str):
+        return None, f"{path}: the {name} table's header {head!r} has no {_lacks(head)} | — the record is not read"
     idx = {h: i for i, h in reversed(list(enumerate(head)))}
     missing = [n for n in need if n not in idx]
     if missing:
@@ -245,14 +259,18 @@ def _cells(line: str) -> list[str] | None:
     return [c.strip().replace("\\|", "|") for c in CELL_SPLIT_RE.split(s[1:-1])]
 
 
+def _lacks(line: str) -> str:
+    """Which of its two outer pipes a table line lacks: "opening", "closing", both, or ""; an escaped one closes nothing."""
+    return " and ".join(w for w, there in (("opening", line.startswith("|")),
+                                           ("closing", line.endswith("|") and not line.endswith("\\|"))) if not there)
+
+
 def _not_read(row: list[str] | str, head: list[str]) -> str:
     """A table() row that is not read, quoted with why, or "" when it is read: one with no opening or closing pipe
     (TD-364), or one whose cell count is not its header's, since which cell is the class cannot be known, and a
     guess can count a build-changing finding as none (TD-349)."""
     if isinstance(row, str):
-        lacks = " and ".join(w for w, there in (("opening", row.startswith("|")),
-                                                ("closing", row.endswith("|") and not row.endswith("\\|"))) if not there)
-        return f"{row!r} not read: it has no {lacks or 'cell between its'} |"
+        return f"{row!r} not read: it has no {_lacks(row) or 'cell between its'} |"
     if len(row) == len(head):
         return ""
     return f"{' | '.join(row)!r} not read: {len(row)} cells where its header has {len(head)}; a pipe inside a cell is written \\|"
@@ -987,7 +1005,7 @@ def verdict(root: Path, td: int, after_round: bool) -> dict:
     path = record_path(root, td)
     rec, probs = read_record(path, root.name, td)
     if rec is None:
-        raise Unresolvable(probs[0] if probs else f"{path}: cannot be read")
+        raise Unresolvable("; ".join(probs) or f"{path}: cannot be read")
     if rec["source"] == "backfill":
         raise Unresolvable(f"{path}: Source: backfill — a record written after the fact has no rounds to end")
     if rec["decided"] == "pending" and rec["dropped"]:
@@ -1113,7 +1131,7 @@ def tally(root: Path, td: int, write: bool) -> tuple[list[str], str]:
     path = record_path(root, td)
     rec, probs = read_record(path, root.name, td)
     if rec is None:
-        raise Unresolvable(probs[0] if probs else f"{path}: cannot be read")
+        raise Unresolvable("; ".join(probs) or f"{path}: cannot be read")
     if bad := bad_rows(rec):
         raise Unresolvable("a row is not read, so the counts would be short: " + "; ".join(bad))
     if not write:

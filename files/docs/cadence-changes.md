@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — A review record whose table header has no opening or closing pipe is refused, not read as having no table
+Do: open and close the header row of the Reviews and findings tables with `|`. `review_stats.py --tally` and `--verdict` exit 2 naming a header that lacks either pipe, and the gate sweep names the record and does not record its Go: fix the header and run it again.
+See: cadence.md §4.8.18; TD-371.
+
 ## 2026-12-23 — A review record's row with no opening or closing pipe is named as not read, and the rows after it count
 Do: open and close each Reviews and findings row with `|`, and close a comment after a row on that row's line. `review_stats.py --tally`, and `--verdict` on a pending record, exit 2 naming a row that lacks either pipe: fix it and run it again.
 See: cadence.md §4.8.18; TD-364.
