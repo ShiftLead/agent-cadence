@@ -1,6 +1,6 @@
 # ADR 2026-12-23: a check gates a merge only when it can be right about the change itself; the forge watches for secrets and vulnerable packages, and the rest is the audit's
 
-**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so it waits for Paul's Go. Record: `docs/reviews/TD-327.md`; in plain words, `docs/synopses/TD-327.md`.
+**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so it waits for Paul's Go. The rounds ended after three by the stop rule on a counted **Go**, which the judge confirmed: build-changing findings of the design reviews were 4, 2, 0. Record: `docs/reviews/TD-327.md`; in plain words, `docs/synopses/TD-327.md`.
 **Date:** 2026-12-23
 **Related:** TD-327 (this design); TD-316 (the rules about code and the scan before a push; PR #393 waits for Paul), TD-317 (the lint set and the type checker; PR #329 waits for Paul), TD-034 (the settings script and its line in the attention report); shiftlead#TD-3471 (an import rule with no test)
 
