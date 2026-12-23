@@ -200,6 +200,18 @@ lp set TD-004 --blocked-by "" --by Alex --ask "$TMP/ask.md" >/dev/null 2>"$TMP/e
 lp set TD-004 --owner person --blocked-by "decision (Alex)" --ask "$TMP/ask.md" >/dev/null 2>"$TMP/err" \
   && grep -qx '\*\*Blocked by:\*\* decision (Alex)' "$L/TD-004.md" && grep -qx '\*\*Ask:\*\* Should it go ahead?' "$L/TD-004.md" \
   && ok "set --ask writes the Owner, its decision gate and its Ask in one write" || bad "gated owner: $(cat "$TMP/err")"
+# TD-348: --ask with nothing to ride on is refused, naming --ask and the edit command, which then does it
+cp "$L/TD-004.md" "$TMP/td4a"
+lp set TD-004 --ask "$TMP/ask.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 2 ] && grep -q -- '--ask alone sets nothing' "$TMP/err" && cmp -s "$L/TD-004.md" "$TMP/td4a" \
+  && grep -qF -- "ledger.py edit TD-004 --section Ask --from $TMP/ask.md\`" "$TMP/err" \
+  && ok "set --ask alone is refused, exit 2, naming the edit command" || bad "set --ask alone (rc=$rc): $(cat "$TMP/err")"
+printf 'Should it go ahead now?\n' > "$TMP/ask2.md"
+lp edit TD-004 --section Ask --from "$TMP/ask2.md" >/dev/null 2>"$TMP/err" && grep -qx '\*\*Ask:\*\* Should it go ahead now?' "$L/TD-004.md" \
+  && ok "the edit command the refusal names rewrites a gated entry's Ask" || bad "edit Ask: $(cat "$TMP/err")"
+lp set TD-004 >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 2 ] && grep -q 'give at least one field' "$TMP/err" && ok "set with nothing at all keeps its own message" || bad "bare set (rc=$rc): $(cat "$TMP/err")"
+cp "$TMP/td4a" "$L/TD-004.md"
 # TD-284 (ledgerboard v3.3): the Ask's context in its own **Context:** section, through set --context
 printf 'The reader is `cache.py`.\n' > "$TMP/ctx1.md"
 lp set TD-004 --context "$TMP/ctx1.md" >/dev/null 2>"$TMP/err"; rc=$?

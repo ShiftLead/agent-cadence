@@ -76,6 +76,7 @@ failed (the files are restored). It never exits 3, the ledger writer's ``needs``
 """
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
@@ -176,10 +177,26 @@ def person_text_refused(a) -> bool:
     return PT.report("board_edit", f"the {a.kind} line", problems)
 
 
+def _decide_help() -> str:
+    """The help's last part: all that ``add --kind decide`` refuses a line for lacking, so a session reads it once
+    and not one refusal at a time (TD-348). The word limit and the detail's parts are ledgerboard's own names."""
+    *parts, last = LB.DECIDE_NEEDS
+    return f"""add --kind decide needs all of these, and is refused without any one:
+  --text      one plain question of at most {LB.SENTENCE_WORDS} words, ending in ?, with no code in it
+  --due       YYYY-MM-DD
+  --answer    two or more, each '<label> — <consequence>' saying who acts (I'll…, you…,
+              a session…), and none carrying ' (default)'
+  --detail    a JSON object with at least {', '.join(parts)} and {last}
+--default N is optional: the 0-based index of the answer you recommend; it writes the
+' (default)' mark. The rules for the text are cadence.md §3.3 and §3.5."""
+
+
 def _parse(argv: list[str]):
     ap = LBB.parser()
     ap.prog = "board_edit.py"
     ap.description = __doc__.split("\n", 1)[0]
+    ap.epilog = _decide_help()
+    ap.formatter_class = argparse.RawDescriptionHelpFormatter  # the epilog's lines as written
     ap.add_argument("--no-commit", action="store_true", help="a write: write the files only")
     ap.set_defaults(tool=TOOL)
     a = ap.parse_args(argv)

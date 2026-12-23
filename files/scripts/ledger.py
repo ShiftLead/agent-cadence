@@ -167,6 +167,7 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -1425,6 +1426,11 @@ def edit(cmd: str, argv: list[str]) -> int:
             kw["title"] = a.title
         answer_secs = _answer_sections(ap, a)
         if not kw["fields"] and a.title is None and a.context is None and not answer_secs:
+            if a.ask is not None:  # the flag that was given, and the command that does it (TD-348)
+                ap.error("--ask alone sets nothing: it is written beside another change. To rewrite the Ask of an entry "
+                         f"that has its decision gate, run `ledger.py edit {a.id} --section Ask --from {shlex.quote(a.ask)}`. "
+                         "To add a gate with its Ask, give --blocked-by \"decision (<person>)\" too, after any "
+                         "blockers it keeps")
             ap.error("give at least one field, --title, --context, --answers or --lifts, to set")
         if answer_secs and a.by is not None:
             ap.error("--answers and --lifts write the entry's own answers, --by lifts a decision: give one")
