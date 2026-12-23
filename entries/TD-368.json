@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-368",
+ "holder": null,
  "branch": "td-368-secret-scan",
  "pr": 411,
  "entered_at": "2026-12-23T18:32:18Z",
@@ -16,11 +16,103 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "The design is finished and in PR #411, reviewed, prechecked and with a counted Go the judge confirmed. The entry asks for Paul's Go before it is done, so the pull request leaves TD-368 open, held on decision (Paul), with its build TD-378 filed held, and does not archive it.",
+   "by": "ao-agent-cadence-build-td-368",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-agent-cadence-build-td-368",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:32:17Z",
+    "ended": "2026-12-23T19:13:07Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 113875,
+      "cache_write": 120369,
+      "input": 6,
+      "output": 11673,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.031
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 11661748,
+      "cache_write": 259440,
+      "input": 142,
+      "output": 66243,
+      "turns": 55,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7333
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 9936949,
+      "cache_write": 735575,
+      "input": 206,
+      "output": 163546,
+      "turns": 96,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.5719
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-23T19:13:07Z"
+  }
+ ],
+ "intent": {
+  "person": "Paul",
+  "ask": "Shall each push be searched for keys and passwords on the machine it leaves, rather than paying for GitHub's own protection?",
+  "context": "The design is finished and in PR #411, reviewed, prechecked and with a counted Go the judge confirmed. The entry asks for Paul's Go before it is done, so the pull request leaves TD-368 open, held on decision (Paul), with its build TD-378 filed held, and does not archive it.",
+  "answers": {
+   "Go \u2014 a session records your Go on the design, lands its pull request and releases the one piece of work that builds it; you install one free program on each computer": "build",
+   "Change it first \u2014 a session revises the design as your note says, or runs one more review round if you ask for that, and then asks you again": "build",
+   "Drop it \u2014 nobody builds it, the pull request is closed, and nothing looks for secrets in a push from a private repo; its open pull request is closed too": {
+    "archive": true
+   },
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Nothing looks for a key or password in a push from your private repos. GitHub's paid protection would cost at least 50 dollars a month, is not available for the repo in your personal account, and by default would have refused one of 35 findings in their histories. A free program on each computer would search every push instead.",
+   "rounds": [],
+   "open": "When the search is slow, missing or broken, the push goes on and says it was not searched. A private push from a computer without the program is still unseen. Most lock files, binary files and vendored code are not searched. The same question is a board item in the pull request, so answering here settles both.",
+   "links": [
+    "[Pull request #411](https://github.com/ShiftLead/agent-cadence/pull/411)",
+    "[Synopsis](https://github.com/ShiftLead/agent-cadence/blob/530ec45b9e97631231a2fcd6fef2aca69e335bfa/docs/synopses/TD-368.md)"
+   ],
+   "full": "The design is finished and in PR #411, reviewed, prechecked and with a counted Go the judge confirmed. The entry asks for Paul's Go before it is done, so the pull request leaves TD-368 open, held on decision (Paul), with its build TD-378 filed held, and does not archive it.",
+   "recommend": "Go",
+   "because": "Three review rounds ended with nothing left that would change what gets built, and an independent judge agreed.",
+   "by": "ao-agent-cadence-build-td-368"
+  },
+  "at": "2026-12-23T19:13:07Z",
+  "nonce": "b854fe1e9c3b-47e18b5d93708a0d",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-368": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null
 }
