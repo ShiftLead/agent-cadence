@@ -236,10 +236,11 @@ refusal git-hooks/pre-push "cadence.md §4.1: use a PR"
 refusal install_git_hooks.sh "cadence.md §4.1: use a PR"
 
 # the no-ask flag names the entry, and the cure its writer takes: the Ask alone beside a gate, with its gate where there is none
-printf '# L\n\n## TD-001: a\n\n**Priority:** Low\n**Added:** 2020-01-01\n**Status:** Open\n**Blocked by:** decision (Alex)\n\n**Why:** x\n\n## TD-002: b\n\n**Priority:** Low\n**Added:** 2020-01-01\n**Owner:** Alex\n**Status:** Open\n\n**Why:** x\n' > "$TMP/l.md"
+printf '# L\n\n## TD-001: a\n\n**Priority:** Low\n**Added:** 2020-01-01\n**Status:** Open\n**Blocked by:** decision (Alex)\n\n**Why:** x\n\n## TD-002: b\n\n**Priority:** Low\n**Added:** 2020-01-01\n**Owner:** Alex\n**Status:** Open\n\n**Why:** x\n\n## TD-003: c\n\n**Priority:** Low\n**Added:** 2020-01-01\n**Owner:** Alex\n**Status:** Open\n**Blocked by:** decision (Alex)\n\n**Why:** x\n' > "$TMP/l.md"
 flags=$(cd "$TMP" && "$S/ledger.py" --check --ledger l.md 2>&1)
 grep 'TD-001 waits' <<< "$flags" | grep -qF '`ledger.py edit TD-001 --section Ask --from FILE` (cadence.md §2.3.2)' \
   && grep 'TD-002 waits.*Ask' <<< "$flags" | grep -qF '`ledger.py set TD-002 --blocked-by "<its blockers>, decision (<person>)" --ask FILE`' \
+  && grep 'TD-003 waits' <<< "$flags" | grep -qF '`ledger.py edit TD-003 --section Ask --from FILE`' \
   && ok "no-ask names the entry and the command that works on it" || bad "no-ask: $flags"
 
 # each table of moves: its rows are whole, and each heading is a rule

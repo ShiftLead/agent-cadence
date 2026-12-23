@@ -45,7 +45,7 @@ so a card the person placed keeps its place — then
 the blocked entries with their blockers, then flags: a rank file line it cannot read, a blocker that names no
 entry in the ledger or the archive, an item the field cannot read, a Type it does not know
 (read as debt), and a block whose
-blockers are all archived (pickable now; the field can go). Which entries a given picker
+blockers are all archived ``Resolved`` (pickable now; the field can go). Which entries a given picker
 also excludes (a sibling's lease, a brief's own rules) is the picker's business, not this.
 ``--list`` prints every entry the filters keep, in the same order; ``--where`` terms are ANDed,
 match the first word case-insensitively, and ``FIELD=`` keeps an entry without the field.
@@ -640,10 +640,11 @@ def ask_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     then = _bodies(old) if old is not None else {}
     base = _base_ids(ledger, old)
     now = _bodies(ledger)
+    gated = {e["id"] for e in LB.entries(ledger) if LB.parse_blocked(e["blocked_raw"] or "")[1]}
     return [{"level": "info", "id": tid, "field": "ask", "kind": "no-ask",
              "standing": _same_body(then.get(base.get(tid)), now.get(tid)),
              "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one question a cold reader "
-                     "can decide from: " + (f"`ledger.py edit {tid} --section Ask --from FILE`" if why.startswith("decision (")
+                     "can decide from; in a split ledger: " + (f"`ledger.py edit {tid} --section Ask --from FILE`" if tid in gated
                      else f"`ledger.py set {tid} --blocked-by \"<its blockers>, decision (<person>)\" --ask FILE`, with its gate")
                      + " (cadence.md §2.3.2)"}
             for tid, why in ask_missing(ledger, archive).items()]
