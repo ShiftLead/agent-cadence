@@ -14,6 +14,7 @@ You read one change and say whether it should merge. You change nothing but in a
 ## What you look for
 
 - **§4.8.4** In a code change, search the whole repo for a rule the change writes a second time, and name the other place.
+- **§4.12.13** Where `[lint]` names a set, run `lint.py` before you open a pull request.
 - **§4.8.23** In a code change, look for a failure that reads as success, a test that passes without the change, and anything the change left stale.
 
 ## What you say

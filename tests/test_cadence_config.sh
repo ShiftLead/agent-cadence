@@ -144,6 +144,52 @@ out=$(python3 "$SCRIPT" --repo "$R" --check); rc=$?
   && ok "14i --check: [precheck-paths] in the machine file, an empty command and an empty glob list" || bad "14i rc=$rc $out"
 rm -f "$R/docs/cadence.toml" "$AGENT_CADENCE_REG_DIR/cadence.toml"
 
+# 14j. [lint] (TD-330): the set a repo takes, its keys checked, its defaults filled in, read from a file's text too
+lint_out() { printf '[lint]\n%s\n' "$1" > "$R/docs/cadence.toml"; out=$(python3 "$SCRIPT" --repo "$R" --check); rc=$?; }
+lint_out 'set = "2026-12"
+[lint.drop]
+"B008" = "a test"
+"F401 @ **/__init__.py" = "a test"'
+[ "$rc" = 0 ] && PYTHONPATH="$DC/files/scripts" python3 -c 'import cadence_config as c, sys; e = c.lint_settings(c.sources(sys.argv[1]))
+assert e == {"set": "2026-12", "none-why": None, "tiers": ["bug", "dead", "types", "complexity", "style"], "type-checker": "off", "skip": [],
+  "exempt": ["tests/**", "**/test_*.py", "**/conftest.py"], "drops": [("B008", None, "a test"), ("F401", "**/__init__.py", "a test")]}, e
+assert c.lint_from_text(open(sys.argv[1] + "/docs/cadence.toml").read()) == e
+assert c.lint_from_text("precheck = \"x\"") is None
+assert c.lint_from_text("[lint]\nset = \"2026-12\"\ntiers = \"all\"")["tiers"] == list(c.LINT_TIERS)
+for bad in ("[lint", "[lint]\nset = \"2026-12\"\ntiers = \"bugs\""):
+    try: c.lint_from_text(bad)
+    except c.ConfigError: pass
+    else: raise AssertionError(bad)' "$R" \
+  && ok "14j [lint] reads with its defaults, from the file and from text" || bad "14j rc=$rc $out"
+lint_bad() { lint_out "$2"; [ "$rc" = 1 ] && grep -qF -- "$3" <<< "$out" && ok "$1" || bad "$1: rc=$rc $out"; }
+S='set = "2026-12"'
+lint_bad "14k --check: no set" 'skip = []' '[lint] has no `set`: name a generation (2026-12'
+lint_bad "14k a set this payload does not hold" 'set = "2020-01"' "no lint set '2020-01'"
+lint_bad "14k set = none with no reason" 'set = "none"' 'needs its reason in `none-why`'
+lint_bad "14k an unknown key" "$S
+colour = 1" "[lint] unknown key 'colour'"
+lint_bad "14k an unknown tier" "$S
+tiers = \"bug, bugs\"" '[lint] tiers must be "all" or'
+lint_bad "14k the type checker, before it is built" "$S
+type-checker = \"on\"" "no type checker is run yet"
+lint_bad "14k a skip that is no list" "$S
+skip = \"a/**\"" "skip must be a list of glob strings"
+lint_bad "14k a drop of a code the set does not hold" "$S
+drop = { \"T201\" = \"x\" }" "the set 2026-12 holds no T201"
+lint_bad "14k a drop with no reason" "$S
+drop = { \"B008\" = \"\" }" "'B008' needs its reason"
+lint_bad "14k a drop with an empty glob" "$S
+drop = { \"B008 @ \" = \"x\" }" 'must be a code, or "<code> @ <glob>"'
+lint_bad "14k a drop of RUF100, with a glob or without" "$S
+drop = { \"RUF100 @ src/**\" = \"x\" }" "RUF100 is always on and cannot be dropped"
+lint_out 'set = "none"
+none-why = "x"'
+[ "$rc" = 0 ] && ok "14l set = none with its reason is clean" || bad "14l $out"
+mv "$R/docs/cadence.toml" "$AGENT_CADENCE_REG_DIR/cadence.toml"
+out=$(python3 "$SCRIPT" --repo "$R" --check); rc=$?
+[ "$rc" = 1 ] && grep -q "\[lint\] is the repo's decision" <<< "$out" && ok "14m [lint] in the machine's file is flagged" || bad "14m $out"
+rm -f "$AGENT_CADENCE_REG_DIR/cadence.toml"
+
 # 10. parity (cadence §7.9): KEYS ↔ the seed's commented lines ↔ §9.18, key and default
 # (the repo's own keys — REPO_KEYS, no default — are shown in the seed as an example, 10c; so is a
 # KEYS key with no default of its own, fact-check-model, 10e)
