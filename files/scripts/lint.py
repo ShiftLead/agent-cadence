@@ -340,7 +340,9 @@ class Excuse:
         codes, marked = list(dict.fromkeys(codes)), list(dict.fromkeys(marked))
         ahead, tail = self.parts()
         if codes:
-            tail = re.sub(r"^(?:[A-Z]+[0-9]+[\s,:;.]*)+", "", tail)   # `# noqa F401`, `# noqa: F401:why`: ruff would read them as codes
+            tail = re.sub(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+", "", tail)   # `# noqa F401`, `# noqa: F401:why`: ruff would read them as codes
+            if re.match(r"[A-Z]+[0-9]", tail):   # and `S3Client is slow` as a code it cannot read, which voids the excuse
+                tail = f"- {tail}"
             excuse = f"# noqa: {', '.join(codes)}" + (f" {tail}" if tail else "")
             if marked:
                 excuse += f"{' ' if tail else '  '}[cadence-baseline: {', '.join(marked)}]"
@@ -596,15 +598,15 @@ class Ruff:
         return sorted(files - self.twins)
 
     def check_ignored(self, files: list[str], config: RuffConfig, report: Report) -> None:
-        """Refuse a tracked file only an ignore file keeps from ruff: named to it, ruff reads it."""
+        """Refuse a tracked file only an ignore file keeps from ruff: with those not read, ruff finds it."""
         tracked = git_files(self.root, "--", "*.py", "*.pyi")
         unread = [f for f in tracked if f not in {*files, *self.twins} and os.path.isfile(os.path.join(self.root, f))]
-        if unread:
-            p = self.call("check", *self.check_args(config), "--show-files", "--", *unread)
+        if self.outside_skip(unread):
+            p = self.call("check", *self.check_args(config), "--no-respect-gitignore", "--show-files", ".")
             if p.returncode:
                 raise CannotRun("", f"ruff check --show-files failed (exit {p.returncode}): {p.stderr.strip()}")
-            report.refused += [("ignored", f"{os.path.relpath(line, self.root)}: git tracks it, and an ignore file hides it from ruff")
-                               for line in p.stdout.splitlines() if line.endswith((".py", ".pyi"))]
+            found = {os.path.relpath(line, self.root) for line in p.stdout.splitlines()}
+            report.refused += [("ignored", f"{f}: git tracks it, and an ignore file hides it from ruff") for f in unread if f in found]
 
     def has_code(self) -> bool:
         """Whether there is anything to run ruff for: a Python file, or a config, which can name files of other names."""
@@ -1129,8 +1131,8 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, report: Report
                 if tool:
                     then, now = was.read_config(), tool.read_config()
                     older = [was.requires_python(), tool.requires_python()]
-                    if None not in older and int(older[1][3:]) < int(older[0][3:]):
-                        weaker.append(f"pyproject.toml: `requires-python` goes back from {older[0]} to {older[1]}, which some rules do not ask of")
+                    if older[0] and (not older[1] or int(older[1][3:]) < int(older[0][3:])):
+                        weaker.append(f"pyproject.toml: `requires-python` goes back from {older[0]} to {older[1] or 'none'}, of which some rules ask less")
                     lost = [c for c in then.extend_select if c not in now.extend_select]
                     if then.rest != now.rest or lost:
                         weaker.append(f"{now.name or then.name}: the root ruff config is not the merge-base's"

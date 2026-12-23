@@ -29,6 +29,7 @@ recorded; ln -s a.py "$R/src/link.py"; echo 'line-length = 90' | put conf/r.cfg;
 put src/b.py <<< 'X = 1'; passes "2g links to a recorded file and to a config are read alike on both sides"
 recorded; echo 'import os' >> "$R/src/a.py"
 for f in .gitignore src/.ignore; do put $f <<< 'a.py'; fails "2h a tracked file hidden by $f fails" "src/a.py: git tracks it, and an ignore file hides it"; rm "$R/$f"; done
+back; put scripts/b.py <<< 'import os'; put ruff.toml <<< 'include = ["src/**/*.py"]'; main; passes "2i one the config's own include leaves out is the repo's choice"
 
 # 3. a changed function gives its hints
 recorded
