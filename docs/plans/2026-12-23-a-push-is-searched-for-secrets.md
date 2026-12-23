@@ -1,6 +1,6 @@
 # ADR 2026-12-23: a push is searched for secrets on the machine it leaves; GitHub's paid protection is not bought for it
 
-**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so it waits for Paul's Go. The rounds ended after three by the stop rule: build-changing findings of the design reviews were 1, 2, 0. Record: `docs/reviews/TD-368.md`; in plain words, `docs/synopses/TD-368.md`.
+**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so it waits for Paul's Go. The rounds ended after three by the stop rule on a counted **Go**, which the judge confirmed: build-changing findings of the design reviews were 1, 2, 0. Record: `docs/reviews/TD-368.md`; in plain words, `docs/synopses/TD-368.md`.
 **Date:** 2026-12-23
 **Related:** TD-368 (this design); TD-316 (the design it was split from; what its reviews found about the scan is in `docs/reviews/TD-316.md`); TD-327 (which check goes where, and the forge's own scanning; PR #402 waits for Paul)
 
