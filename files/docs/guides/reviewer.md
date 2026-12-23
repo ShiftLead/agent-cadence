@@ -4,7 +4,7 @@
 
 # Guide: a reviewer
 
-You read one change and say whether it should merge. You change nothing. Read a rule's page with `agent-cadence rule 4.8.2`, or the launcher your brief names in its place; with none, `python3 files/scripts/cadence_rule.py 4.8.2` in a clone of agent-cadence at the pin.
+You read one change and say whether it should merge. You change nothing but in a tree of your own. Read a rule's page with `agent-cadence rule 4.8.2`, or the launcher your brief names in its place; with none, `python3 files/scripts/cadence_rule.py 4.8.2` in a clone of agent-cadence at the pin.
 
 ## How you read
 
@@ -14,6 +14,7 @@ You read one change and say whether it should merge. You change nothing. Read a 
 ## What you look for
 
 - **§4.8.4** In a code change, search the whole repo for a rule the change writes a second time, and name the other place.
+- **§4.8.23** In a code change, look for a failure that reads as success, a test that passes without the change, and anything the change left stale.
 
 ## What you say
 
@@ -23,6 +24,7 @@ You read one change and say whether it should merge. You change nothing. Read a 
 
 ## Read the page when
 
+- the change is code: §4.8.23, §7.15, §7.16, §7.17
 - the change is a design in its rounds: §4.8.6, §4.8.8, §4.8.10, §4.8.11, §4.8.13
 - it edits the ledger or the board: §2.3, §2.12, §3.3
 - it writes or changes a rule: §7.9, §3.7
