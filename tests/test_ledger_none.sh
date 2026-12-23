@@ -21,6 +21,7 @@ echo "a fixture." > "$TMP/why.md"
 git init -q -b main "$TMP/bare"
 git init -q -b main "$TMP/v1"
 printf '# Ledger\n\n## TD-001: x\n\n**Priority:** Low\n**Status:** Open\n' > "$TMP/v1/docs/technical_debt.md"
+cp "$TMP/v1/docs/technical_debt.md" "$TMP/plain.md"
 
 CMDS=(
   "ledger.py fmt"
@@ -55,6 +56,7 @@ every "outside a git repo: no ledger found, no work tree, no --split" "$TMP/plai
 every "a repo with no ledger: no ledger found, no --split" "$TMP/bare" none
 every "a repo with a v1 ledger: --split first" "$TMP/v1" v1
 every "--ledger naming a v1 file: --split first" "$TMP/plain" v1 --ledger "$TMP/v1/docs/technical_debt.md"
+every "--ledger naming a v1 file of another name: --split first" "$TMP/plain" v1 --ledger "$TMP/plain.md"
 every "--ledger naming a file that is not there: no ledger found, no --split" "$TMP/plain" none --ledger "$TMP/bare/docs/technical_debt.md"
 
 echo "---- $PASS passed, $FAIL failed"
