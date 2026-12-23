@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/scripts/git-hooks/prepare-commit-msg
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
-# Adds the working agent as a co-author of the commit (cadence.md §9 "Agent co-author",
+# Adds the working agent as a co-author of the commit (cadence.md §9.9,
 # TD-067): `Co-Authored-By: $AGENT_NAME <$AGENT_NAME@<domain>>`. Tool-neutral — every
 # tool ends at `git commit`, so Codex or an on-prem model gets the same trailer Claude
 # Code adds for itself. The orchestrator exports AGENT_NAME (the short name, e.g.

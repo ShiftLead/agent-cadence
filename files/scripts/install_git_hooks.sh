@@ -3,7 +3,7 @@
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
 #
 # install_git_hooks.sh [REPO] — put this repo's git hooks in force in EVERY worktree of
-# the clone, whatever branch each is on (TD-055, cadence.md §4 "Give the rule teeth").
+# the clone, whatever branch each is on (TD-055, cadence.md §4.7).
 #
 # Why not core.hooksPath: a relative core.hooksPath resolves against each worktree's own
 # working tree, so a worktree on a branch without scripts/git-hooks/ (pre-adoption, an old

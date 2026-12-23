@@ -6,7 +6,7 @@
 #   adopt_repo_settings.sh [--check|--apply [--yes]] [--no-auto-delete] [owner/repo | host/group/repo]
 #
 # The cadence mandates squash merges (cadence.md §4) and recommends GitHub's
-# "Automatically delete head branches" (§4, "Give the rule teeth"); on GitLab
+# "Automatically delete head branches" (§4.7); on GitLab
 # the same is merge_method ff + squash_option always, the delete-source-branch
 # default and a squash_commit_template that keeps the trailers (§4.2). They live
 # only in prose, and prose is not re-read: measured 2026-08-27, auto-delete was
