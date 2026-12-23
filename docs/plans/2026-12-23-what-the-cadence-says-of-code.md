@@ -38,7 +38,7 @@
   | planted, of 8 | 6 | 7 |
   | one commit | not timed | 0.3 s |
 
-  By their files, all 14 betterleaks findings are test fixtures and vendored minified scripts. It can scan a list of commits (`--commit-list-file`), works in a linked worktree, redacts what it prints, checks no key against a provider unless asked, and loads no settings file from the repo it scans. A secret added in one commit and removed in the next is found; one in a merge's own resolution or in a commit message is found only when asked for (`--include`). Its exit code does not tell a finding from most errors, both 1; its JSON report does, by its findings and its `scan.state`. The eighth planted secret, a Doppler service token (`dp.st.…`), is missed by both, whose rule knows only `dp.pt.`; three lines of settings beside the tool's own rules found it.
+  By their files, all 14 betterleaks findings are test fixtures and vendored minified scripts. It can scan a list of commits (`--commit-list-file`), works in a linked worktree, redacts what it prints, checks no key against a provider unless asked, and loads no settings file from the repo it scans. A secret added in one commit and removed in the next is found; one in a commit message is found when asked for (`--include=commit-messages`). `--include=merges` finds one typed into a merge's own resolution, and also reports every line a clean merge of `main` brings in, which the remote already has. Its exit code does not tell a finding from most errors, both 1; its JSON report does, by its findings and its `scan.state`. The eighth planted secret, a Doppler service token (`dp.st.…`), is missed by both, whose rule knows only `dp.pt.`; three lines of settings beside the tool's own rules found it.
 - **Paul, 2026-12-17**, in short: an on-prem model may need more explicit guidance; enforce with tools and put the guidance in the failure messages; yes to saying what a good type hint is.
 
 ## Options
@@ -99,7 +99,7 @@ The procedure's step 3, which gives a code reviewer its prompt, cites §4.8.23 b
 
 **`files/scripts/check_secrets.py`**, run by the shipped `pre-push` hook after its main-branch guard, on the ref lines git gives the hook. For each ref that is not a deletion it takes the commits the remote lacks (`git rev-list <local sha> --not --remotes=<remote>`, the remote being the hook's first argument), and runs one scan of them all:
 
-`betterleaks git --redact --no-banner -s --include=merges,commit-messages -c <settings> [--ignore-file docs/secrets-accept.txt] --commit-list-file=- -o <report> .`
+`betterleaks git --redact --no-banner -s --include=commit-messages -c <settings> [--ignore-file docs/secrets-accept.txt] --commit-list-file=- -o <report> .`
 
 `<settings>` is `files/scripts/check_secrets.toml`: the tool's own rules (`[extend] useDefault = true`) and one more for Doppler's other tokens. With no commit to scan it runs nothing. The scanner's own output is captured and never shown; the script reads the report (a `.json` file) alone.
 
@@ -127,7 +127,7 @@ pre-push: BLOCKED — a secret is in the commits you are pushing (cadence.md §7
 
 `docs/secrets-accept.txt` holds a hash of the value and not the value, and is made by hand when first needed.
 
-**What it does not do.** It holds only where the hook runs: a machine with no launcher, a clone whose own `pre-push` hook or `core.hooksPath` was kept, and a repo that opted out of the hook push unscanned, `required` or not. It reads no old history: a repo that wants that runs the scanner once by hand. The forge's own scanning, and turning it on, is TD-327's.
+**What it does not do.** It holds only where the hook runs: a machine with no launcher or one that cannot resolve the pin, a clone whose own `pre-push` hook or `core.hooksPath` was kept, and a repo that opted out of the hook push unscanned, `required` or not. A secret typed only while a merge's conflict is resolved is not seen: `--include=merges` would refuse a push for what `main` already holds. It reads no old history: a repo that wants that runs the scanner once by hand. The forge's own scanning, and turning it on, is TD-327's.
 
 ## The builds
 
@@ -136,7 +136,7 @@ Each is `Part of` TD-316 and held by Paul's decision; they touch different files
 | | Build | Done when |
 |---|---|---|
 | 1 | **The rules and the reviewer's question.** §7.15 to §7.19 and §4.8.23 in `cadence.md`; the two guides; the procedure's prompt; each reason in `cadence-rationale.md`, with the counts above; the numbers in `tests/fixtures/rule_numbers.txt`; `tests/test_parity.sh` holds that the procedure cites §4.8.23, and that §4.8.23 cites the three; one `cadence-changes.md` entry | `cadence_rule.py --guides --check` passes, both guides are within 4,000 characters, and removing the procedure's citation fails a test |
-| 2 | **The scan before a push.** `check_secrets.py` and its settings; the hook's call; `secret-scan` in `cadence_config.py`, the seed and §9.18.4; §7.20, its number in `rule_numbers.txt`, its reason in `cadence-rationale.md` and its line in `builder.md`; the payload lists (`sync.sh`, README); one `cadence-changes.md` entry with the install line. Tests are offline, with a stand-in scanner on `PATH` that records its arguments and answers as the real one did, captured once | in a fixture repo a push with a finding is refused with the text above and no value in it; a clean one passes in silence; a missing, failing or hung scanner, and a report that is not whole, print *not scanned* and pass, and are refused with exit 1 under `required`, through the shim too; a deletion and a push with no new commit scan nothing; a linked worktree's push is scanned; the main-branch guard refuses as before. Its pull request says what the real scanner did with a planted Doppler token |
+| 2 | **The scan before a push.** `check_secrets.py` and its settings; the hook's call; `secret-scan` in `cadence_config.py`, the seed and §9.18.4; §7.20, its number in `rule_numbers.txt`, its reason in `cadence-rationale.md` and its line in `builder.md`; the payload lists (`sync.sh`, README); one `cadence-changes.md` entry with the install line. Tests are offline, with a stand-in scanner on `PATH` that records its arguments and answers as the real one did, captured once | in a fixture repo a push with a finding is refused with the text above and no value in it; a clean one passes in silence; a missing, failing or hung scanner, and a report that is not whole, print *not scanned* and pass, and are refused with exit 1 under `required`, through the shim too; a deletion and a push with no new commit scan nothing; a linked worktree's push is scanned; a merge of a `main` that holds a finding is pushed; the main-branch guard refuses as before. Its pull request says what the real scanner did with a planted Doppler token |
 
 ## Consequences
 
