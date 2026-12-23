@@ -119,7 +119,7 @@ for c in "$W" "$TMP/w2"; do
 [ -e "$TMP/bar/done-\$\$-\$(basename "$c")" ] && exit 0
 [ -e "$TMP/bar/once-$(basename "$c")" ] && exit 0
 touch "$TMP/bar/once-$(basename "$c")" "$TMP/bar/at-$(basename "$c")"
-for _ in \$(seq 1 100); do [ "\$(ls "$TMP/bar" | grep -c '^at-')" -ge 2 ] && exit 0; sleep 0.05; done
+for _ in \$(seq 1 600); do [ "\$(ls "$TMP/bar" | grep -c '^at-')" -ge 2 ] && exit 0; sleep 0.05; done
 exit 0
 EOF
   chmod +x "$c/.git/hooks/pre-push"
@@ -139,7 +139,7 @@ for c in "$W" "$TMP/w2"; do
 #!/usr/bin/env bash
 [ -e "$TMP/bar/once-$(basename "$c")" ] && exit 0
 touch "$TMP/bar/once-$(basename "$c")" "$TMP/bar/at-$(basename "$c")"
-for _ in \$(seq 1 100); do [ "\$(ls "$TMP/bar" | grep -c '^at-')" -ge 2 ] && exit 0; sleep 0.05; done
+for _ in \$(seq 1 600); do [ "\$(ls "$TMP/bar" | grep -c '^at-')" -ge 2 ] && exit 0; sleep 0.05; done
 exit 0
 EOF
   chmod +x "$c/.git/hooks/pre-push"
@@ -220,14 +220,14 @@ cat > "$TMP/slow/git" <<EOF
 #!/usr/bin/env bash
 if [[ " \$* " == *" push "* ]] && [ ! -e "$TMP/bar/once" ]; then
   touch "$TMP/bar/once" "$TMP/bar/at-b"
-  for _ in \$(seq 1 200); do $(command -v git) -C "$O" rev-parse -q --verify refs/heads/cadence/ledger-ids >/dev/null && break; sleep 0.05; done
+  for _ in \$(seq 1 600); do $(command -v git) -C "$O" rev-parse -q --verify refs/heads/cadence/ledger-ids >/dev/null && break; sleep 0.05; done
 fi
 exec $(command -v git) "\$@"
 EOF
 chmod +x "$TMP/slow/git"
 export GIT_AUTHOR_DATE="@1700000000 +0000" GIT_COMMITTER_DATE="@1700000000 +0000"
 (cd "$TMP/w2" && PATH="$TMP/slow:$PATH" python3 "$NEXT" --by same > "$TMP/r2" 2>"$TMP/e2"; echo $? > "$TMP/c2") &
-for _ in $(seq 1 200); do [ -e "$TMP/bar/at-b" ] && break; sleep 0.05; done
+for _ in $(seq 1 600); do [ -e "$TMP/bar/at-b" ] && break; sleep 0.05; done
 (cd "$W" && python3 "$NEXT" --by same > "$TMP/r1" 2>"$TMP/e1"; echo $? > "$TMP/c1")
 wait
 unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE

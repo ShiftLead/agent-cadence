@@ -57,5 +57,88 @@ out=$(CI=true bash "$W" "$S" 2>&1); rc=$?
 run "$TMP/nope"; [ $rc -eq 2 ] && ok "no such directory: exit 2" || bad "missing dir rc=$rc"
 mkdir -p "$TMP/empty"; run "$TMP/empty"; [ $rc -eq 2 ] && ok "no suites: exit 2, never a silent pass" || bad "empty rc=$rc"
 
+# --- several at a time (TD-352). A suite that needs another one running waits for its mark, at most
+# 20 s, so a slow machine only makes these slower; a wrong order fails them.
+M="$TMP/marks"; mkdir -p "$M"; export M
+WAIT='wait_for() { for _ in {1..200}; do [ -e "$M/$1" ] && return 0; sleep 0.1; done; return 1; }'
+
+run -j 1 "$G"
+[ $rc -eq 0 ] && grep -Eq "^a.sh +3 passed, 0 failed  ok  [0-9]+s$" <<< "$out" \
+    && ok "-j 1 runs, and a suite's line ends with its seconds" || bad "-j 1 rc=$rc: $out"
+
+# x and y run at once (each waits for the other), and their lines come out whole
+X="$TMP/mix"
+for s in "x y" "y x"; do set -- $s
+    mk "$X" "$1.sh" "$WAIT; echo 'FAIL: $1 one'; touch \"\$M/$1\"; wait_for $2 || echo 'FAIL: $1 ran alone'; echo 'FAIL: $1 two'; echo '0 passed, 2 failed'"
+done
+run "$X"
+blocks=$(grep -E '^[xy]\.sh|^    FAIL' <<< "$out" | sed -E 's/^([xy])\.sh.*/\1/; s/^    FAIL: //' | paste -sd, -)
+[ $rc -eq 1 ] && { [ "$blocks" = "x,x one,x two,y,y one,y two" ] || [ "$blocks" = "y,y one,y two,x,x one,x two" ]; } \
+    && ok "with no option suites run at once, each one's lines printed together" || bad "mixed rc=$rc blocks=$blocks: $out"
+
+# one of each kind, the failing ones ending first and last: the lists are in name order
+K="$TMP/kinds"; rm -f "$M"/*
+mk "$K" a.sh "$WAIT; wait_for d; echo 'FAIL: late'; echo '1 passed, 1 failed'; exit 1"
+mk "$K" b.sh 'echo "SKIP: no ruff"; echo "1 passed, 0 failed"'
+mk "$K" c.sh 'echo "died here"'
+mk "$K" d.sh 'echo "2 passed, 0 failed"; touch "$M/d"; exit 3'
+run -j 2 "$K"
+[ $rc -eq 1 ] && grep -qx "FAILED: a.sh c.sh d.sh" <<< "$out" && grep -q "^4 suites, 4 passed, 1 failed, 1 skipped" <<< "$out" \
+    && grep -q "^c.sh .*FAIL (no tally)" <<< "$out" && grep -q "^    died here" <<< "$out" && grep -q "^d.sh .*FAIL (exit 3)" <<< "$out" \
+    && ok "-j 2: a failing suite, one with no tally and a bad exit each fail the run, named in order" || bad "-j 2 rc=$rc: $out"
+rm "$K/a.sh" "$K/c.sh" "$K/d.sh"; cp "$G"/*.sh "$K/"; mk "$K" s.sh 'echo "SKIP: no ruff"; echo "1 passed, 0 failed"'
+run -j 3 "$K"; r1=$rc; run -j 3 --strict "$K"
+[ $r1 -eq 0 ] && [ $rc -eq 1 ] && grep -q "  SKIP s.sh: no ruff" <<< "$out" && grep -q "1 skip(s) under --strict/CI" <<< "$out" \
+    && ok "-j 3: a SKIP passes, and fails under --strict" || bad "-j 3 skip r1=$r1 rc=$rc: $out"
+
+# the longest first: every other suite waits for its start, so started last it would find them all failed
+LONG=$(sed -n 's/^LONGEST=(\(.*\))$/\1/p' "$W"); first=${LONG%% *}
+O="$TMP/order"; rm -f "$M"/*
+mk "$O" "$first" 'touch "$M/long"; echo "1 passed, 0 failed"'
+for s in a b c; do mk "$O" "$s.sh" "$WAIT; wait_for long && echo '1 passed, 0 failed' || echo '0 passed, 1 failed'"; done
+run -j 2 "$O"
+[ -n "$first" ] && [ $rc -eq 0 ] && ok "the longest suite starts first" || bad "order first='$first' rc=$rc: $out"
+gone=""; for s in $LONG; do [ -f "$DC/tests/$s" ] || gone="$gone $s"; done
+[ -z "$gone" ] && ok "every suite the longest-first list names exists" || bad "LONGEST names no such suite:$gone"
+
+# a worker ended from outside: its suite is a failure, not a gap
+D="$TMP/dead"; mk "$D" a.sh 'echo "1 passed, 0 failed"'; mk "$D" k.sh 'kill -9 $PPID; echo "1 passed, 0 failed"'
+run -j 2 "$D"
+[ $rc -eq 1 ] && grep -q "k.sh .*FAIL (did not finish)" <<< "$out" && ok "a suite whose worker was killed fails the run" || bad "dead worker rc=$rc: $out"
+
+# stopped by a signal: its exit code, no process left, the suites' own cleanup run, nothing new started
+Q="$TMP/stop"
+mk "$Q" a.sh 'trap "touch \"\$M/cleaned\"" EXIT; sleep 300 & echo $! > "$M/a.bg"; echo $$ > "$M/a.pid"; touch "$M/a"; wait'
+mk "$Q" b.sh 'trap "" TERM HUP INT; echo $$ > "$M/b.pid"; touch "$M/b"; while :; do sleep 0.2; done'
+mk "$Q" c.sh 'touch "$M/c"; echo "1 passed, 0 failed"'
+eval "$WAIT"
+for how in TERM HUP INT 'TERM group' 'HUP group' 'INT group'; do   # group: as a closed terminal or `timeout` sends it
+    read -r sig group <<< "$how"
+    rm -rf "$M"; mkdir -p "$M" "$TMP/runtmp"
+    # python starts it with the signals at their defaults: bash would start a background job with INT ignored
+    TMPDIR="$TMP/runtmp" python3 -c 'import os, signal, sys
+os.setpgid(0, 0)
+for s in ("INT", "TERM", "HUP"): signal.signal(getattr(signal, "SIG" + s), signal.SIG_DFL)
+os.execvp("bash", ["bash"] + sys.argv[1:])' "$W" -j 2 "$Q" > "$M/out" 2>&1 & p=$!
+    wait_for a; wait_for b
+    if [ -n "$group" ]; then kill -"$sig" -- -$p; else kill -"$sig" $p; fi
+    wait $p; rc=$?
+    left=""; for f in a.pid a.bg b.pid; do q=$(cat "$M/$f"); kill -0 "$q" 2>/dev/null && left="$left $f"; done
+    [ $rc -eq $((128 + $(kill -l $sig))) ] && [ -z "$left" ] && [ -e "$M/cleaned" ] && [ ! -e "$M/c" ] && [ -z "$(ls -A "$TMP/runtmp")" ] \
+        && ok "stopped by $how: exit $rc, no suite or child of one left, no new suite, its temp directory gone" \
+        || bad "stop $how rc=$rc left=$left tmp=$(ls -A "$TMP/runtmp"): $(cat "$M/out")"
+done
+
+# stopped while it starts, at any moment: it ends, and so does everything that holds its output
+odd=""; mk "$TMP/early" a.sh 'sleep 60'; cp "$TMP/early/a.sh" "$TMP/early/b.sh"
+for d in 0 .002 .004 .006 .008 .01 .015 .02 .03 .05 .08; do
+    out=$(timeout 30 bash -c 'bash "$1" "$2" 2>&1 & p=$!; sleep "$3"; kill -TERM $p; wait $p; echo "rc $?"' _ "$W" "$TMP/early" "$d")
+    grep -qx "rc 143" <<< "$out" || odd="$odd [$d: $out]"
+done
+[ -z "$odd" ] && ok "stopped while it starts: exit 143, nothing left holding its output" || bad "early stop:$odd"
+
+for a in "-j" "-j 0" "-j x" "-x"; do run $a "$G"; [ $rc -eq 2 ] || { bad "usage '$a' rc=$rc: $out"; a=""; break; }; done
+[ -n "$a" ] && ok "a bad worker count or option: exit 2"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

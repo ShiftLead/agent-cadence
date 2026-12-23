@@ -13,6 +13,7 @@ export TMP   # the embedded Python's mkdtemp goes under it (TD-225)
 # and a run from inside a real clone would ask GitHub. A stub that always fails = offline.
 mkdir -p "$TMP/nogh"; printf '#!/bin/sh\nexit 1\n' > "$TMP/nogh/gh"; chmod +x "$TMP/nogh/gh"
 export PATH="$TMP/nogh:$PATH"
+export HOME="$TMP/home"; mkdir -p "$HOME"   # TD-352: never the machine's own
 export XDG_CONFIG_HOME="$TMP/config"
 # A fresh CI runner has no global git identity (TD-047): the fixtures commit with this one.
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t

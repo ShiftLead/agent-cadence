@@ -139,11 +139,11 @@ if echo "$out" | grep -q "local item"; then ok "auth failure leaves local intact
 
 # --- 7) hung probe -> budget trips -> incomplete-note
 reset_fake
-# 3 slow repos: the first two burn the 1.5s budget on 1s+0.5s timeouts, so the
+# 3 slow repos: the first two burn the 4.5s budget on 3s+1.5s timeouts, so the
 # THIRD is refused outright — that refusal is what sets the exhausted flag.
 printf '[{"nameWithOwner":"tester/slow1","isArchived":false},{"nameWithOwner":"tester/slow2","isArchived":false},{"nameWithOwner":"tester/slow3","isArchived":false}]\n' > "$FAKE/list_tester.json"
-echo 5 > "$FAKE/sleep_probe"
-out=$(ATTENTION_GH_TIMEOUT=1 ATTENTION_GH_BUDGET=1.5 python3 "$NEW" --report --remote 2>/dev/null)
+echo 15 > "$FAKE/sleep_probe"
+out=$(ATTENTION_GH_TIMEOUT=3 ATTENTION_GH_BUDGET=4.5 python3 "$NEW" --report --remote 2>/dev/null)
 if echo "$out" | grep -q "remote tier incomplete (budget exhausted"; then
   ok "budget exhaustion -> incomplete-note"; else bad "budget: $(echo "$out" | grep '⚠')"; fi
 

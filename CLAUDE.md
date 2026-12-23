@@ -12,6 +12,7 @@ agent-cadence is the **canonical source** of a working-cadence system (docs + st
 
 ```bash
 ./run_tests.sh                  # full suite as one pass/fail (the precheck runs it with CI=true; a SKIP fails under CI or --strict)
+                                #  several files at a time (-j N)
 for t in tests/*.sh; do bash "$t"; done   # the same by hand (each file prints its own "N passed, M failed";
                                 #  `bash tests/*.sh` runs ONLY the first file — the rest become its $@)
 bash tests/test_p2_report.sh    # one suite
@@ -34,7 +35,7 @@ files/scripts/cadence_hooks.sh --list     # the SessionStart hook set; a new hoo
 
 **Any ad-hoc run of `agent-cadence adopt` or `sync.sh --pin` against a fixture or a scratch path must set `AGENT_CADENCE_REG_DIR=$(mktemp -d)` first.** Registering the target in this machine's roster (`~/.config/agent-cadence/repos.txt`) is their last mutating step (one writer, `launcher/words.py` `_register`), the file is append-only with no auto-clean, and removing a bad line is manual. The committed test suites already isolate; ad-hoc and review-time runs are the gap — a reviewer polluted the real roster with `/tmp` fixture paths on 2026-08-10. `AGENT_CADENCE_REG_DIR` moves only the roster (every reader and writer honours it, cadence.md §9), so `gh` keeps its credentials; the older `XDG_CONFIG_HOME=$(mktemp -d)` recipe hid them (TD-029, resolved 2026-09-25). `sync-all.sh`, which read its targets from the roster (TD-048), is retired with the copy (TD-129, 2026-10-28), and `consumers.txt` is read by nothing (delete it).
 
-Tests are plain bash: each is self-contained, overrides `HOME`/`XDG_CONFIG_HOME` (and PATH-shims `gh`) so the real registry, real `~/.claude`, and the network are never touched. Keep new tests fully offline and fixture-driven, and **derive date fixtures from the run date** — hardcoded calendar dates rot the suite (TD-24).
+Tests are plain bash: each is self-contained (`run_tests.sh` runs several at once, TD-352), shares no state with another and leaves room for a busy machine where it waits on a clock, overrides `HOME`/`XDG_CONFIG_HOME` (and PATH-shims `gh`) so the real registry, real `~/.claude`, and the network are never touched. Keep new tests fully offline and fixture-driven, and **derive date fixtures from the run date** — hardcoded calendar dates rot the suite (TD-24).
 
 ## Layout that matters
 

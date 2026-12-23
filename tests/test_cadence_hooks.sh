@@ -76,14 +76,14 @@ out=$(unframe <<< "$out")
 $out"
 
 # --- 4) a slow child is cut at the per-child timeout; the rest still run
-stub check_anchor.py 'echo anchor-start; sleep 5; echo anchor-late'
+stub check_anchor.py 'echo anchor-start; sleep 20; echo anchor-late'
 chmod +x "$R/scripts/hydrate_worktree.sh"
 start=$(date +%s)
-out=$(CLAUDE_PROJECT_DIR="$R" CADENCE_HOOK_CHILD_TIMEOUT=1 "$R/scripts/cadence_hooks.sh" --session-start 2>"$R/.err"); rc=$?
+out=$(CLAUDE_PROJECT_DIR="$R" CADENCE_HOOK_CHILD_TIMEOUT=2 "$R/scripts/cadence_hooks.sh" --session-start 2>"$R/.err"); rc=$?
 took=$(( $(date +%s) - start ))
-grep -q "cadence_hooks: check_anchor.py was stopped after 1s" "$R/.err" && ok "a child stopped at the bound is named on stderr (TD-058), not silent" || bad "no kill line: $(cat "$R/.err")"
+grep -q "cadence_hooks: check_anchor.py was stopped after 2s" "$R/.err" && ok "a child stopped at the bound is named on stderr (TD-058), not silent" || bad "no kill line: $(cat "$R/.err")"
 echo "$out" | grep -q "anchor-start" && ! echo "$out" | grep -q "anchor-late" && echo "$out" | grep -q "changes:--hook" \
-  && [ $rc -eq 0 ] && [ $took -lt 5 ] && ok "slow child cut at the child timeout (${took}s), later children ran, exit 0" || bad "timeout: rc=$rc took=${took}s
+  && [ $rc -eq 0 ] && [ $took -lt 20 ] && ok "slow child cut at the child timeout (${took}s), later children ran, exit 0" || bad "timeout: rc=$rc took=${took}s
 $out"
 stub check_anchor.py 'echo "anchor:$*"'
 # check_base.py carries its own, shorter bound (10 s): it is offline, so the settings
