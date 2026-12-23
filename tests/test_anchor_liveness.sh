@@ -49,7 +49,7 @@ sleep 300 & SLEEP_PID=$!; PIDS="$SLEEP_PID"
 ln -s "$(command -v python3)" "$TMP/node"
 "$TMP/node" -c 'import time; time.sleep(300)' & NODE_PID=$!
 PIDS="$PIDS $NODE_PID"
-sleep 1
+for _ in {1..100}; do [ "$(cat "/proc/$NODE_PID/comm" 2>/dev/null)" = node ] && break; sleep 0.1; done
 
 ticks() { # $1=pid -> /proc/<pid>/stat field 22; split after the LAST ')' because
           # comm is parenthesized and may itself contain spaces or parens.

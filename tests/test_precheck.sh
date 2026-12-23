@@ -166,9 +166,9 @@ T0="[cmd $(printf true | sha256sum | cut -c1-12)]"   # TD-245: a pass carries it
 [[ "$d0" == "passed in "*"s $T0: true" ]] && [[ "$d1" == "passed in "*"s on box-7 $T0: true" ]] && [[ "$d2" == "passed in "*"s on ci-runner $T0: true" ]] \
   && [[ "$d0$d1$d2" != *"$HN"* ]] \
   && ok "3e2 the status names \$CADENCE_HOST, else host-alias, else no host — never the machine's name (TD-240)" || bad "3e2 d0='$d0' d1='$d1' d2='$d2'"
-: > "$FAKE/posts"; cfg 'sleep 30 & echo $! > $FAKE_DIR/bg; echo \"FAILED: test_bg.sh\"; exit 1'
+: > "$FAKE/posts"; cfg 'sleep 90 & echo $! > $FAKE_DIR/bg; echo \"FAILED: test_bg.sh\"; exit 1'
 t0=$(date +%s); run --pr 7 >/dev/null; t1=$(date +%s); d=$(desc)
-[ $((t1 - t0)) -lt 20 ] && [[ "$d" == *": test_bg.sh; "* ]] && ! kill -0 "$(cat "$FAKE/bg")" 2>/dev/null \
+[ $((t1 - t0)) -lt 60 ] && [[ "$d" == *": test_bg.sh; "* ]] && ! kill -0 "$(cat "$FAKE/bg")" 2>/dev/null \
   && ok "3f a grandchild holding the output open does not hold the precheck (killed once the drain lapses)" || bad "3f took $((t1-t0))s d='$d'"
 
 # 3g. a parametrized id with a space is named whole, a bare word after ERROR is not; and a closed stdout
@@ -197,12 +197,12 @@ out=$(CADENCE_REPO_ROOT="$TMP/live" run --pr 7 --no-record); rc=$?
 
 # 5c. TD-210: a precheck stopped by SIGTERM or SIGHUP (`timeout`, a stopped background task) mid-run
 # removes its clean worktree and temp dir, exits 128 + the signal, and records nothing
-cfg 'sleep 30 & echo $! > $FAKE_DIR/grandchild; touch $FAKE_DIR/started; wait'
+cfg 'sleep 90 & echo $! > $FAKE_DIR/grandchild; touch $FAKE_DIR/started; wait'
 for sig in TERM HUP; do
   : > "$FAKE/posts"; rm -f "$FAKE/started" "$FAKE/grandchild"; WT0=$(wts); T5="$TMP/tmp5c-$sig"; mkdir -p "$T5"
   ( cd "$R" && exec env CADENCE_PRECHECK_DIR="$T5" python3 "$SCRIPT" --pr 7 ) > "$TMP/out5c" 2>&1 &
   pid=$!
-  for _ in $(seq 100); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
+  for _ in $(seq 300); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
   inrun=$(wts)
   kill -s "$sig" "$pid"; wait "$pid"; rc=$?
   want=$((128 + $(kill -l "$sig")))
@@ -223,10 +223,10 @@ out=$( cd "$R" && CADENCE_PRECHECK_DIR="$T5" python3 "$SCRIPT" --pr 7 --no-recor
 # 5f. TD-223: a SIGKILL skips every cleanup; the next precheck reaps this user's precheck-* older than a
 # day (and prunes the clone's entry), and leaves a fresh one and any other name alone
 T5="$TMP/tmp5f"; mkdir -p "$T5"; WT0=$(wts)
-cfg 'touch $FAKE_DIR/started; exec sleep 3'; rm -f "$FAKE/started"   # its own session: a bounded orphan once the parent is killed
+cfg 'touch $FAKE_DIR/started; exec sleep 20'; rm -f "$FAKE/started"   # its own session: a bounded orphan once the parent is killed
 ( cd "$R" && exec env CADENCE_PRECHECK_DIR="$T5" python3 "$SCRIPT" --pr 7 --no-record ) > "$TMP/out5f" 2>&1 &
 pid=$!
-for _ in $(seq 100); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
+for _ in $(seq 300); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
 kill -KILL "$pid"; wait "$pid" 2>/dev/null
 left=$(ls -d "$T5"/precheck-* 2>/dev/null | head -1)
 mkdir -p "$T5/precheck-9-fresh" "$T5/keepme-old"; touch -d '2 days ago' "$T5/keepme-old"
@@ -242,7 +242,7 @@ cfg 'touch $FAKE_DIR/started; sleep 1'
 : > "$FAKE/posts"; rm -f "$FAKE/started"
 ( cd "$R" && trap '' HUP && exec python3 "$SCRIPT" --pr 7 ) > "$TMP/out5d" 2>&1 &
 pid=$!
-for _ in $(seq 100); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
+for _ in $(seq 300); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
 kill -s HUP "$pid"; wait "$pid"; rc=$?
 [ $rc -eq 0 ] && grep -q "state=success" "$FAKE/posts" && ! grep -q "stopped by signal" "$TMP/out5d" \
   && ok "5d an ignored SIGHUP (nohup) stays ignored: the run completes and records" || bad "5d rc=$rc $(cat "$TMP/out5d")"

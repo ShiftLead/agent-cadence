@@ -12,6 +12,8 @@ unset CADENCE_SUITE_SLOT CADENCE_SUITE_SID CADENCE_SUITE_UNATTENDED
 export AGENT_CADENCE_REG_DIR="$TMP/reg"; mkdir -p "$AGENT_CADENCE_REG_DIR"   # the machine's cadence.toml (TD-328)
 mkdir -p "$HOME"
 PASS=0; FAIL=0
+# The waits here are long enough for a machine busy with other suites (TD-352): a run that must succeed is
+# cut at 30 s, one that must still be waiting at 6 s.
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 py() { PYTHONPATH="$SCRIPTS" python3 -c "$@"; }
@@ -25,7 +27,7 @@ open(sys.argv[2], "w").write("none" if s is None else f"{s.n} {s.env()['CADENCE_
 time.sleep(float(sys.argv[1]))
 EOF
 hold() { PYTHONPATH="$SCRIPTS" python3 "$TMP/hold.py" "$1" "$2" & }
-waitfor() { for _ in $(seq 1 100); do [ -s "$1" ] && return 0; sleep 0.1; done; return 1; }
+waitfor() { for _ in $(seq 1 300); do [ -s "$1" ] && return 0; sleep 0.1; done; return 1; }
 
 # 1. the limit file sets N; without one, the machine's own default is 1 or more
 mkdir -p "$CADENCE_SUITE_DIR"; echo 3 > "$CADENCE_SUITE_DIR/limit"
@@ -37,9 +39,9 @@ d=$(py 'import suite_slot as S; n, src = S.limit(); print(n, "|", src)')
 
 # 2. with N=1 a second run waits while the first holds slot-0, saying who holds it
 echo 1 > "$CADENCE_SUITE_DIR/limit"
-hold 30 "$TMP/h1"; H1=$!
+hold 90 "$TMP/h1"; H1=$!
 waitfor "$TMP/h1"
-out=$(timeout 3 env PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; S.take("main", repo="x")' 2>&1); rc=$?
+out=$(timeout 6 env PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; S.take("main", repo="x")' 2>&1); rc=$?
 [ $rc -eq 124 ] && grep -q "waiting for a suite slot, 1 of 1 held (r PR 1, 0m)" <<< "$out" \
   && ok "2 a second run waits and names the holder" || bad "2 rc=$rc $out"
 
@@ -52,16 +54,16 @@ rm -f "$CADENCE_SUITE_DIR/slot-5"
 
 # 4. a run inside the holder (its CADENCE_SUITE_SLOT) takes none and does not wait
 line=$(cat "$TMP/h1"); slotenv=${line#* }
-out=$(timeout 3 env CADENCE_SUITE_SLOT="$slotenv" PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(S.take("x"))' 2>&1); rc=$?
+out=$(timeout 30 env CADENCE_SUITE_SLOT="$slotenv" PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(S.take("x"))' 2>&1); rc=$?
 [ $rc -eq 0 ] && [ "$out" = None ] && ok "4 a nested run takes no slot" || bad "4 rc=$rc $out"
 
 # 5. a SIGKILLed holder frees its slot at once: the next run takes slot-0
 kill -9 $H1; wait $H1 2>/dev/null
-out=$(timeout 3 env PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(S.take("main").n)' 2>&1); rc=$?
+out=$(timeout 30 env PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(S.take("main").n)' 2>&1); rc=$?
 [ $rc -eq 0 ] && [ "$out" = 0 ] && ok "5 a killed holder's slot is free" || bad "5 rc=$rc $out"
 
 # 6. the nested marker of a holder that has ended no longer counts
-out=$(timeout 3 env CADENCE_SUITE_SLOT="$slotenv" PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(S.take("x").n)' 2>&1); rc=$?
+out=$(timeout 30 env CADENCE_SUITE_SLOT="$slotenv" PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(S.take("x").n)' 2>&1); rc=$?
 [ $rc -eq 0 ] && [ "$out" = 0 ] && ok "6 a dead holder's marker takes a slot of its own" || bad "6 rc=$rc $out"
 
 # 7. a directory that cannot be used is one warning, and the run goes on uncounted
@@ -70,12 +72,12 @@ grep -q "runs uncounted" <<< "$out" && [ "$(tail -1 <<< "$out")" = None ] && ok 
 
 # 8. with N=2 the second slot is refused when memory is short, and taken when it is not
 echo 2 > "$CADENCE_SUITE_DIR/limit"
-hold 30 "$TMP/h2"; H2=$!; waitfor "$TMP/h2"
-out=$(timeout 3 env PYTHONPATH="$SCRIPTS" python3 -c '
+hold 90 "$TMP/h2"; H2=$!; waitfor "$TMP/h2"
+out=$(timeout 6 env PYTHONPATH="$SCRIPTS" python3 -c '
 import suite_slot as S
 S._meminfo = lambda k: 2 * S.GB
 S.take("y")' 2>&1); rc=$?
-out2=$(timeout 3 env PYTHONPATH="$SCRIPTS" python3 -c '
+out2=$(timeout 30 env PYTHONPATH="$SCRIPTS" python3 -c '
 import suite_slot as S
 S._meminfo = lambda k: 64 * S.GB
 S._chain = lambda cg: []
@@ -87,8 +89,8 @@ kill $H2 2>/dev/null; wait $H2 2>/dev/null
 # 8b. the wait file says why it waits (TD-308): slot-1 free but refused for memory -> `short`; every slot
 # held -> no `short`; status shows it; the files are gone after
 echo 2 > "$CADENCE_SUITE_DIR/limit"; rm -f "$TMP/h4"
-hold 30 "$TMP/h4"; H4=$!; waitfor "$TMP/h4"
-out=$(timeout 10 env PYTHONPATH="$SCRIPTS" python3 -c '
+hold 90 "$TMP/h4"; H4=$!; waitfor "$TMP/h4"
+out=$(timeout 30 env PYTHONPATH="$SCRIPTS" python3 -c '
 import contextlib, fcntl, io, json, os, suite_slot as S
 S.room = lambda others: "short of memory, 2.1 GB free of 4 needed"
 d = S.slot_dir(); wf = d / f"wait-{os.getpid()}"; seen = []; keep = []
@@ -141,8 +143,8 @@ time.sleep(60)
 PY
 waiter() { PYTHONPATH="$SCRIPTS" python3 "$TMP/waiter.py" "$@" & }
 nwait() { PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; print(len(S.waiters()))'; }
-until_n() { for _ in $(seq 1 100); do [ "$(nwait)" = "$1" ] && return 0; sleep 0.1; done; return 1; }
-lines() { for _ in $(seq 1 100); do [ -f "$TMP/order" ] && [ "$(wc -l < "$TMP/order")" -ge "$1" ] && return 0; sleep 0.1; done; return 1; }
+until_n() { for _ in $(seq 1 300); do [ "$(nwait)" = "$1" ] && return 0; sleep 0.1; done; return 1; }
+lines() { for _ in $(seq 1 300); do [ -f "$TMP/order" ] && [ "$(wc -l < "$TMP/order")" -ge "$1" ] && return 0; sleep 0.1; done; return 1; }
 reset() { for p in "$@"; do kill -CONT "$p" 2>/dev/null; kill "$p" 2>/dev/null; wait "$p" 2>/dev/null; done; rm -f "$TMP/order"; }
 
 # 12. three waiters, two slots: the two that began waiting first take them, though the third looks 20 times as often
@@ -199,7 +201,7 @@ rm -f "$AGENT_CADENCE_REG_DIR/cadence.toml"
 # 17. unattended from CADENCE_SUITE_UNATTENDED, overridden by take(unattended=); the wait file, status and the
 # waiting line say so; an older pin's wait file (no unattended, no seen) reads as interactive and seen
 hold 60 "$TMP/h15"; HA=$!; waitfor "$TMP/h15"
-wf() { timeout 10 env "$@" PYTHONPATH="$SCRIPTS" python3 -c '
+wf() { timeout 30 env "$@" PYTHONPATH="$SCRIPTS" python3 -c '
 import contextlib, io, json, os, sys, suite_slot as S
 kw = {} if sys.argv[1] == "-" else {"unattended": sys.argv[1] == "1"}
 wf = S.slot_dir() / f"wait-{os.getpid()}"; said = []
@@ -225,7 +227,7 @@ print(S.order_key(w, time.time(), 1200)[0], S.seen_lately(w, time.time()))')
 echo 2 > "$CADENCE_SUITE_DIR/limit"; sleep 60 & SL=$!
 PYTHONPATH="$SCRIPTS" python3 -c 'import json, sys, time, suite_slot as S
 pid = int(sys.argv[1]); (S.slot_dir() / f"wait-{pid}").write_text(json.dumps({"pid": pid, "start": S.proc_start(pid), "what": "old", "since": time.time() - 5}))' $SL
-out=$(timeout 3 env PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; S.room = lambda o: None; S.take("new")' 2>&1); rc=$?
+out=$(timeout 6 env PYTHONPATH="$SCRIPTS" python3 -c 'import suite_slot as S; S.room = lambda o: None; S.take("new")' 2>&1); rc=$?
 kill $SL; wait $SL 2>/dev/null; rm -f "$CADENCE_SUITE_DIR/wait-$SL"
 [ $rc -eq 124 ] && grep -qF "1 of 2 held" <<< "$out" && grep -qF "behind 1 waiting (? old" <<< "$out" \
   && ok "18 an older pin's waiter keeps its place" || bad "18 rc=$rc $out"
@@ -262,7 +264,7 @@ out=$(run --pr 7 --no-record); rc=$?
 
 # 10. with N=1 and the slot held, precheck waits, then runs once it frees
 echo 1 > "$CADENCE_SUITE_DIR/limit"; rm -f "$TMP/h3"
-hold 8 "$TMP/h3"; H3=$!; waitfor "$TMP/h3"
+hold 15 "$TMP/h3"; H3=$!; waitfor "$TMP/h3"
 cfg 'echo ran'
 out=$(run --pr 7 --no-record); rc=$?
 wait $H3 2>/dev/null

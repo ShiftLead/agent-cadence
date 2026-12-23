@@ -218,8 +218,8 @@ cp "$TMP/wt.toml" "$TMP/wt/docs/cadence.toml"
 out=$(dc "$R" gc); rc=$?
 [ $rc -eq 0 ] && [[ "$out" == *"unpinned  $TREES/$C4"* ]] && [[ "$out" == *"unpinned  $TREES/$C5"* ]] && [[ "$out" != *"$C1"* ]] && [[ "$out" != *"$C3"* ]] && [ "$(ls "$TREES" | sort)" = "$before" ] \
   && ok "gc: lists the unpinned trees (not the main checkout's, not a worktree's), removes nothing" || bad "gc list: rc=$rc $out"
-python3 -c 'import fcntl, sys, time; f = open(sys.argv[1], "a"); fcntl.flock(f, fcntl.LOCK_EX); print("held", flush=True); time.sleep(2)' "$XDG_CACHE_HOME/agent-cadence/lock" > "$TMP/held" & holder=$!
-for _ in $(seq 50); do [ -s "$TMP/held" ] && break; sleep 0.1; done
+python3 -c 'import fcntl, sys, time; f = open(sys.argv[1], "a"); fcntl.flock(f, fcntl.LOCK_EX); print("held", flush=True); time.sleep(4)' "$XDG_CACHE_HOME/agent-cadence/lock" > "$TMP/held" & holder=$!
+for _ in $(seq 300); do [ -s "$TMP/held" ] && break; sleep 0.1; done
 t0=$(date +%s%N); out=$(dc "$R" gc --apply); rc=$?; t1=$(date +%s%N); wait $holder
 [ $(( (t1 - t0) / 1000000 )) -ge 1000 ] && ok "gc --apply waits for a launcher holding the cache's lock" || bad "gc did not wait: $(( (t1 - t0) / 1000000 ))ms"
 [ $rc -eq 0 ] && [ ! -e "$TREES/$C4" ] && [ ! -e "$TREES/$C5" ] && [ -d "$TREES/$C1" ] && [ -d "$TREES/$C3" ] && ok "gc --apply: removes exactly those" || bad "gc apply: rc=$rc $out; $(ls "$TREES")"

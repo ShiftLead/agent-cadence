@@ -102,7 +102,7 @@ worker() {
     for i in "${order[@]}"; do
         mkdir "$W/$i" 2>/dev/null || continue
         t0=$SECONDS
-        out=$(bash "${suites[i]}" 2>&1 3>&-); rc=$?
+        out=$(bash "${suites[i]}" < /dev/null 2>&1 3>&-); rc=$?   # no input, as under precheck.py
         printf '%s\n' "$out" > "$W/$i/out"
         echo "$rc $((SECONDS - t0))" > "$W/$i/end"
         echo "$i" >&3 || exit 1
