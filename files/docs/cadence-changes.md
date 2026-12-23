@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-23 — Builders and reviewers are told of the three faults code reviews keep finding
-Do: let no failure read as success (§7.15), see each new test fail without its change (§7.16), remove what a change replaces and correct what describes it (§7.17), write type hints that say what a value is (§7.19), and read §7.18 before you add a dependency. Reviewing code: break the change, run its tests and name each break none catches; never run a fork's PR.
+Do: let no failure read as success (§7.15), see each new test fail without its change (§7.16), remove what a change replaces and correct what describes it (§7.17), write type hints that say what a value is (§7.19), and read §7.18 before you add a dependency. Reviewing code: look for the first three; break the change, run its tests and name each break none catches (never on a fork's PR); a bug's fix with no test that fails without it is `build-changing`, unless the PR says why none can hold it and how it was checked.
 See: cadence.md §7.15 to §7.19, §4.8.23; `procedures/cadence.md` step 3; TD-367.
 
 ## 2026-12-23 — A layer's rule may be keyed to the appendix, `§A.1 add: …`

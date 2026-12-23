@@ -247,6 +247,13 @@ for what, phrase in (("has the change broken and its tests run", "break the chan
 ask23 = PAGES.get("4.8.23", "")
 for n in ("7.15", "7.16", "7.17", "4.12.3"):
     check(f"cadence.md §4.8.23 cites §{n}", re.search(rf"§{re.escape(n)}(?![\d.]*\d)", ask23), ask23[:200])
+# the prompt is a second copy of §4.8.23 in words (§7.9), so the rule must go on saying what the prompt says
+for phrase in ("break the change in your own tree", "run the tests that cover it", "name each break that no test catches",
+               "A fork's pull request is read and never run", "a failure that reads as success", "the change left stale",
+               "A bug's fix with no test that fails without it is `build-changing`, unless the pull request says why no test can hold it and how it was checked"):
+    check(f"  ... and §4.8.23 says it too: {phrase[:50]}", phrase in ask23, ask23[:200])
+for guide, line in (("reviewer", "- the change is code: §4.8.23, §7.15, §7.16, §7.17"), ("builder", "- you add a dependency: §7.18")):
+    check(f"guides/{guide}.md says when to read the page: {line[2:]}", line in read(f"files/docs/guides/{guide}.md").splitlines())
 for guide, nums in (("builder", ("7.15", "7.16", "7.17", "7.19")), ("reviewer", ("4.8.23",))):
     lines_ = [CR.GUIDE_LINE_RE.match(l) for l in read(f"files/docs/guides/{guide}.md").splitlines()]
     have = {m.group(1) for m in lines_ if m}

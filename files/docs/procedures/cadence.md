@@ -60,7 +60,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    fork's pull request, which is read and not run, §4.12.3); look for a failure that reads as success
    and for anything left stale, as cadence.md §4.8.23 says; a bug's fix with no test that fails
    without it is `build-changing` unless the pull request says why no test can hold it and how it was
-   checked* (TD-316); with more than one reviewer model (`get review-model`
+   checked* (TD-316; in words and not by its number alone, since a reviewer may not open the page); with more than one reviewer model (`get review-model`
    prints the ordered list), each round is one pass through the list, one review at a time in its
    order, each review's fixes committed before the next. **A design plan's rounds** (cadence
    §4.8.6, §4.8.11) ask for each round from the same list, the fact-checks from
