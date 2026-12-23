@@ -3,18 +3,18 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-319",
+ "holder": null,
  "branch": "build-td-319",
  "pr": 343,
  "entered_at": "2026-12-22T17:47:34Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: Rebase onto main, rerun the precheck, and merge. The far-reaching change is approved under TD-315's design.",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -191,6 +191,121 @@
    "to": "build",
    "head": null,
    "at": "2026-12-22T17:47:34Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-319",
+   "to": "merge",
+   "head": "69201fe04cc00da55318274c59f249d00826976d",
+   "run": {
+    "session": "ao-agent-cadence-build-td-319",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T20:59:59Z",
+    "ended": "2026-12-23T01:00:09Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 5649888,
+      "cache_write": 306701,
+      "input": 104,
+      "output": 25091,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0858
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 2147955,
+      "cache_write": 242811,
+      "input": 50,
+      "output": 26772,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4539
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 3752,
+      "output": 49832,
+      "cache_read": 4656404,
+      "cache_write": 430675,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3883
+      }
+     },
+     "claude-opus-5-6": {
+      "input": 48,
+      "output": 13471,
+      "cache_read": 2125299,
+      "cache_write": 118050,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6391
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 88,
+      "output": 42419,
+      "cache_read": 5056916,
+      "cache_write": 167214,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1046
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 19711,
+      "cache_read": 1348097,
+      "cache_write": 141057,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8962
+      }
+     }
+    },
+    "asks": 1,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-23T01:00:09Z"
   }
  ],
  "intent": null,
@@ -245,6 +360,10 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "69201fe04cc00da55318274c59f249d00826976d",
+  "stage": "build",
+  "outcome": "work-pushed"
+ },
  "gate_after_merge": false
 }
