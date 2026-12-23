@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — §3's rules are shorter; the cases a tool decides are in that tool's `--help`
+Do: where a page of §3 names a command's `--help` (`board_edit.py`, `check_cadence.py`, `nudge_user_attention.py`, `check_tmp.py`, `cadence_changes.py`), read it there for the exact cases. The reasons are in `cadence-rationale.md` §3. No rule changed; §3.3.7's example command is now one `add` takes.
+See: cadence.md §3; docs/plans/rule-moves/TD-325.md (agent-cadence); TD-325.
+
 ## 2026-12-23 — A pipe inside a review record's cell is written `\|`, and `--verdict` refuses a pending record with a row it cannot read
 Do: write `\|` for a pipe in a Reviews or findings row, and give each row as many cells as its header (the topic and its mechanism are one cell). When `review_stats.py --verdict` exits 2 naming a row, fix the row and run it again.
 See: cadence.md §4.8.18; TD-349.

@@ -94,6 +94,16 @@ SessionStart line clips an item at ``MAX_ITEM_CHARS`` but prints a reply tail
 whole after it, and each ``--json`` item carries them as ``replies`` (``by``, ``date``,
 ``text``, in order; empty when there is none).
 
+The SessionStart line (``--report --due-only``, run by cadence_hooks.sh; cadence.md §3.9.1): at most
+12 items (``DUE_ONLY_LIST_CAP``), then how many more; an item's title is clipped at 200 characters
+(``MAX_ITEM_CHARS``). With ``--own-board`` the other repos are one line, counted from their boards on
+disk and never fetched, and the overdue escalation and the board-size warning are this repo's alone.
+With ``--fetch`` it also names this repo's open PRs older than ``pr-stale-days``, one whose files
+already match its base marked *nothing left to merge*; an origin it cannot read gets one line saying
+the PRs were not checked. An item's detail block is never on that line: the full report prints it
+under the item, at most 20 lines (``MAX_DETAIL_LINES``), each clipped, and ``--json`` carries it as
+``detail``. A hidden item (``Hide until:``) is left out everywhere but the board-size count.
+
 Usage:
     nudge_user_attention.py [--board PATH] [--dry-run] [--force-weekly]
     nudge_user_attention.py --report [--board PATH ...] [--fetch] [--due-only] [--json]
@@ -730,7 +740,7 @@ def sweep_note(content: str, today: date) -> str | None:
     """Staleness warning for the board's Swept: stamp, or None when fresh."""
     m = SWEEP_RE.search(content)
     if m is None:
-        return "⚠ never swept (no Swept: header) — run /stranded-work in this repo (cadence.md §3)"
+        return "⚠ never swept (no Swept: header) — run /stranded-work in this repo (cadence.md §3.10)"
     try:
         swept_on = datetime.strptime(m.group("date"), "%Y-%m-%d").date()  # noqa: DTZ007  # local civil dates by design (TD-15)
     except ValueError:
@@ -775,7 +785,7 @@ def sweep_note(content: str, today: date) -> str | None:
         deep_on = swept_on
     if deep_on is None:
         return (f"{NO_DEEP_SWEEP} (quick sweeps only) — the transcript scan that "
-                "recovers closed-session work has not run; run /stranded-work deep (cadence.md §3)")
+                "recovers closed-session work has not run; run /stranded-work deep (cadence.md §3.10)")
     if (today - deep_on).days > LIMITS["deep-sweep-every"]:
         return (f"⚠ last deep sweep {(today - deep_on).days}d ago — quick sweeps since keep the "
                 "board fresh but do not scan transcripts; run /stranded-work deep")
@@ -1841,7 +1851,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
             if n_escalate:
                 # Counts every surfacing item, listed or past the cap — so never "of them".
                 print(f"⚠ {n_escalate} item(s) overdue past their repo's escalate-overdue-days across these boards — "
-                      "`ledger.py new` each as a TD, then `board_edit.py done` it on the board (cadence.md §3)")
+                      "`ledger.py new` each as a TD, then `board_edit.py done` it on the board (cadence.md §3.3.4)")
         if oversized:
             print(f"⚠ board(s) over their repo's board-size-warn — triage them (`board_edit.py done`; durable debt "
                   f"`ledger.py new` first): {', '.join(oversized)}")
@@ -1972,7 +1982,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--board", action="append",
                     help="Path to user_attention.md (default: $USER_ATTENTION_BOARD, then this checkout). "
                          "Repeatable in --report mode; nudge mode takes at most one.")

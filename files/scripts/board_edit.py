@@ -189,7 +189,20 @@ def _decide_help() -> str:
               carrying ' (default)'; write each as '<label> — <consequence>'
   --detail    a JSON object with at least {', '.join(parts)} and {last}
 --default N is optional: the 0-based index of the answer you recommend; it writes the
-' (default)' mark. The rules for the text are cadence.md §3.3 and §3.5."""
+' (default)' mark. The rules for the text are cadence.md §3.3 and §3.5.
+
+add --kind act: --text opens with the task in bold, **<the task>**, one plain sentence, then the
+rest; it takes no --answer. --doer goes on an act alone.
+
+What refuses and what only warns, in a decide or an act (cadence.md §3.3.1): a bold run after a
+decide's opening question is refused, `**Title** — question?` among them. Code in the text after
+the opening, or in the detail's context, caveats, recommended or otherwise, only warns. --context
+names a gate and is not checked. Every problem is listed at once.
+
+A form (cadence.md §3.5.5) is an offered answer `<head>:` or `<head>: <…>`. decide with words that
+begin with its head and colon, in any case, writes `<head>: <words>`; the form as written, or its
+head alone, is refused. A reply that begins so fills the form, and is the decide, on an open,
+undecided decide or look, or a watch with the look's pair; any other words are a reply."""
 
 
 def _parse(argv: list[str]):
@@ -228,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     old = sorted({f for f in RETIRED_FLAGS for x in argv if x == f or x.startswith(f + "=")})
     if old:
-        print(f"board_edit: {' and '.join(old)} retired with ledgerboard v3.0: name the item by --id, as "
+        print(f"board_edit: {' and '.join(old)} retired with ledgerboard v3.0: name the item by --id (cadence.md §3.4), as "
               "`board_edit.py list` or `nudge_user_attention.py --report --json` prints it", file=sys.stderr)
         return 2
     a = _parse(argv)
@@ -261,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
         if person_text_refused(a):
             raise Refused("text a person reads breaks the rules above, so nothing was written — a decide's opening "
                           "is one plain question, an act opens with its task in bold, an answer says who acts "
-                          "(cadence.md §3.3, §3.5)")
+                          "(cadence.md §3.3.1, §3.5)")
         root = _root(Path(a.board)) if a.action in WRITES and not (a.no_commit or a.plan) else None
         plan = LBB.build(a)
         if a.action == "decide" and plan.info.get("entries"):   # the two-file decide lift (TD-218)

@@ -198,15 +198,49 @@ never a fake pass):
               An entry the edit adds or changes that waits on the person (Owner:
               person, decision (<who>), an **Answers:** line) with no **Ask:** line
               in its body is a ⚠ in the detail, never a fail (TD-122).
+    board     a PR that changes the board (cadence §3.4.1): each item's net change, its file at the
+              merge-base (merged: the merge commit's parent) against the head, paired by id. An
+              open item must be its base file replayed through snooze, due, reply, decide or done
+              (fmt first, where the base file was not in the writers' form); a new one the file
+              `add` writes; one the PR both adds and closes its closed file less the Closed: line,
+              judged as a new item (TD-275), so open and merged read alike. An item the PR leaves
+              alone is never judged, and a People: fault only where the PR touches that line. A
+              board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
+              pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
+              accepted, closed lines dated and closed copies of a kept id dropped, nothing else.
+              There a commit's day is read in UTC or in its own zone, the line's own Added and Due
+              days are no evidence, an exact copy is dropped with no ⚠, and a copy that differs
+              is a ⚠ showing both texts where they first part (one whose Decided: differs from the
+              kept one's too).
     gates     a PR that touches the ledger or the board: ledgerboard's tripwire() and
               uncovered_decisions() (SPEC *The merge gate's verdicts*, v2.4) over its
               merge-base (merged: its merge commit's parent) and head, this repo's own
               board alone (TD-218). A `decision (<p>)` an open entry loses with no
               answer, reassign or override for it fails; so does one it gains with no
               board item to answer, and a new gate item none of whose answers lifts.
-              A lift by another than the gate's person, and coverage resting on
-              another repo's board, are a ⚠ (review decides); on a merged PR every
-              finding is a ⚠ (the gate is the merge, as TD-201's). cadence §3.4.
+              A lift by another than the gate's person, coverage resting on
+              another repo's board, a gate whose person this board's People: does not
+              list, and a decision added beside a blocker in flight, which the gate sweep
+              defers (TD-295), are a ⚠ (review decides); on a merged PR every
+              finding is a ⚠ (the gate is the merge, as TD-201's). The one-time migrate
+              commit (`ledger: migrate v<release> (<n> entries)`, the head commit's
+              subject) is exempt, and an entry deleted outright is not read here: only
+              one open at both ends is. cadence §3.4.3.
+    sources   a PR that touches the ledger or docs/ledger/log-sources.toml: `hostlog.py
+              validate` over the head commit, never the working tree. A fault in the file, or
+              an open entry's host-log gate whose source no default or profile declares, fails;
+              a warning is a ⚠, and on a merged PR every finding is (TD-230). cadence §3.4.4.
+    person    an open PR fails that changes docs/ledger/log-sources.toml, the board's Delegates:
+              grants or its People: names (their case and order aside), a README.md renamed away
+              included, or that changes whether its Delegates: line has a fault, since a faulty
+              line grants nothing. A Swept: stamp is neither. Merged: a ⚠. A preamble change
+              it cannot read: unknown (TD-230, TD-292). cadence §3.4.5.
+    reach     an open PR fails whose title names a build, an entry `Part of:` a design whose
+              review record has a Reach: line, when it changes a file a [far-reaching] glob
+              matches and the record's Go by: names nobody on the board's People:. The globs,
+              the record, the board and the build's entry (where the base has it) are read at
+              the merge-base. A record with no Reach: line is not checked; with no People: line
+              the name cannot be checked: unknown while open. Merged: a ⚠ (TD-290). cadence §3.4.7.
     worktree  a merged PR's local worktree is gone or reapable (clean including
               untracked, and landed by the §1 scoped diff); it is normal for it to
               still exist until the anchor's next pull, so existing is not the fault
@@ -2343,7 +2377,7 @@ def v2_cleanup(root, old, base_t, head_t, files):
             fails.append(f"a change no pre-split cleanup makes ({where})")
             break
     if fails:
-        return "fail", fails[0] + " — a cleanup only dates closed lines and drops closed copies of a kept id (TD-277)"
+        return "fail", fails[0] + " — a cleanup only dates closed lines and drops closed copies of a kept id (cadence.md §3.4.2)"
     first = _v2_first_seen(root, old, {line for _, line, _, _ in dated})
     for path, line, day, iid in dated:
         days = first.get(line)
@@ -2356,7 +2390,7 @@ def v2_cleanup(root, old, base_t, head_t, files):
         named = {d for d in own if d <= max(days) and (added is None or d >= added)}
         if day not in days | named:
             return "fail", (f"{iid}: dated Closed: {day}, but its close is on record on {'/'.join(sorted(days))} "
-                            f"and names {', '.join(own) or 'no day'} — a cleanup dates a close by its evidence (TD-277)")
+                            f"and names {', '.join(own) or 'no day'} — a cleanup dates a close by its evidence (cadence.md §3.4.2)")
     def differs(gone, kept):
         """Where a dropped copy and the one kept first part: each one's text around that point."""
         a, k = "\n".join([gone[0], *gone[1]]), "\n".join([kept[0], *kept[1]])
@@ -2402,7 +2436,7 @@ def row_board(pr, root):
                 "so its change is not replayed")
         if pr["state"] == "merged":
             return row("board", "pass", f"⚠ {what} (merged before the board's split)")
-        return row("board", "fail", f"{what} — split it first (board.py split, TD-263)")
+        return row("board", "fail", f"{what} — split it first (ledgerboard's board.py split; cadence.md §3.3, §3.4.2)")
     odd = [m for f in files if f.startswith(BOARD_DIR + "/") and (m := _board_rel_problem(f[len(BOARD_DIR) + 1:]))]
     if odd:
         return row("board", "fail", "; ".join(odd[:3]))
@@ -2415,7 +2449,7 @@ def row_board(pr, root):
     infos = [m for st, m in found if st != "fail"]
     if fails:
         return row("board", "fail", "; ".join(fails[:4]) + (f" (+{len(fails) - 4} more)" if len(fails) > 4 else "")
-                   + " (cadence §3.4: the board is written through board_edit.py)")
+                   + " (cadence.md §3.4.1: the board is written through board_edit.py)")
     return row("board", "pass", "every changed item file is one the writers would write"
                + (" (the board split from its v2 file)" if split else "")
                + (f" — ℹ {'; '.join(infos)}" if infos else ""))
@@ -2525,7 +2559,7 @@ def row_gates(pr, root):
     if fails:
         more = f" (+{len(fails) - 2} more)" if len(fails) > 2 else ""
         return row("gates", "fail", "; ".join(fails[:2]) + more
-                   + " (ledgerboard SPEC *The merge gate's verdicts*: a gate is lifted by its person's answer)" + tail)
+                   + " (ledgerboard SPEC *The merge gate's verdicts*: a gate is lifted by its person's answer; cadence.md §3.4.3)" + tail)
     return row("gates", "pass", "every decision gate removed is accounted for, and every one added has a board item"
                + tail)
 
@@ -2615,7 +2649,7 @@ def row_person(pr, root=None):
     what = f"{', '.join(hit)} is the person's (TD-230)"
     if pr["state"] == "merged":
         return row("person", "pass", f"⚠ {what}: merged — the person merges such a PR")
-    return row("person", "fail", f"{what}: the person reads and merges this PR, never a session")
+    return row("person", "fail", f"{what}: the person reads and merges this PR, never a session (cadence.md §3.4.5)")
 
 
 REVIEWS_DIR = "docs/reviews"   # a design's review record, docs/reviews/TD-NNN.md (cadence §4.8)
@@ -2727,14 +2761,14 @@ def row_reach(pr, root=None):
         what = f"{shown} far-reaching; " + "; ".join(unverified)
         if pr["state"] == "merged":
             return row("reach", "pass", f"⚠ {what}")
-        return row("reach", "unknown", f"{what} — add People: to the board, or the person merges this build")
+        return row("reach", "unknown", f"{what} — add People: to the board, or the person merges this build (cadence.md §3.4.7)")
     if not bad:
         return row("reach", "na" if not any("Go is by" in x for x in notes) else "pass",
                    f"{shown} far-reaching; " + "; ".join(notes))
     what = f"{shown} far-reaching (the base's [far-reaching]), and " + "; ".join(bad)
     if pr["state"] == "merged":
         return row("reach", "pass", f"⚠ {what}: merged — the person merges such a build")
-    return row("reach", "fail", f"{what}: the person reads and merges this build, never a session (TD-281 rule 7)")
+    return row("reach", "fail", f"{what}: the person reads and merges this build, never a session (cadence.md §3.4.7)")
 
 
 def row_sources(pr, root):
@@ -2774,7 +2808,7 @@ def row_sources(pr, root):
     if probs:
         more = f" (+{len(probs) - 2} more)" if len(probs) > 2 else ""
         return row("sources", "fail", "; ".join(probs[:2]) + more
-                   + " — `hostlog.py validate --repo-config docs/ledger/log-sources.toml --ledger docs/ledger`" + tail)
+                   + " — `hostlog.py validate --repo-config docs/ledger/log-sources.toml --ledger docs/ledger` (cadence.md §3.4.4)" + tail)
     return row("sources", "pass", "log-sources.toml checked, and every host-log gate's source is declared" + tail)
 
 

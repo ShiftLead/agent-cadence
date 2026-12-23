@@ -607,7 +607,7 @@ def _not_a_repo_or_error():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="cadence convention changes a session has not seen"
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument(

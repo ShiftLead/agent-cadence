@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/scripts/check_tmp.py
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
-"""Is the shared temp filesystem about to run out? (TD-154, cadence.md §3.9)
+"""Is the shared temp filesystem about to run out? (TD-154, cadence.md §3.9.5, §3.9.6)
 
     check_tmp.py --hook      SessionStart (cadence_hooks.sh): one line, only when the temp
                              filesystem is WARN_PERCENT or more used — of its inodes or its space
@@ -320,7 +320,7 @@ def cleanups(path: str) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Warn before the shared temp filesystem runs out (TD-154).")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--hook", action="store_true", help="SessionStart: a line only past the threshold")
     mode.add_argument("--report", action="store_true", help="/attention: the line, and the largest directories")
