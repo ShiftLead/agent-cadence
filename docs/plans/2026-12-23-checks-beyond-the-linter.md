@@ -1,6 +1,6 @@
 # ADR 2026-12-23: a check gates a merge only when it can be right about the change itself; the forge watches for secrets and vulnerable packages, and the rest is the audit's
 
-**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so it waits for Paul's Go.
+**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so it waits for Paul's Go. Record: `docs/reviews/TD-327.md`; in plain words, `docs/synopses/TD-327.md`.
 **Date:** 2026-12-23
 **Related:** TD-327 (this design); TD-316 (the rules about code and the scan before a push; PR #393 waits for Paul), TD-317 (the lint set and the type checker; PR #329 waits for Paul), TD-034 (the settings script and its line in the attention report); shiftlead#TD-3471 (an import rule with no test)
 
@@ -46,8 +46,8 @@ Proposed; the question for Paul is whether to build this.
 
 | setting | read from | wanted | `--apply` |
 |---|---|---|---|
-| `secret_scanning` | `security_and_analysis.secret_scanning.status` | `enabled`, on a public repo | `PATCH repos/<slug>` |
-| `secret_scanning_push_protection` | the same, `.secret_scanning_push_protection.status` | `enabled`, on a public repo | the same call |
+| `secret_scanning` | `security_and_analysis.secret_scanning.status` | `enabled`, on a public repo | `PATCH repos/<slug>`, its body `{"security_and_analysis": {"secret_scanning": {"status": "enabled"}}}` |
+| `secret_scanning_push_protection` | the same, `.secret_scanning_push_protection.status` | `enabled`, on a public repo | the same call, its own key in the same body |
 | `dependency_alerts` | `GET repos/<slug>/vulnerability-alerts` | on, on every repo | `PUT` on the same path |
 
 - **`enabled` reads `ok` on any repo.** On a repo that is not public the first two are otherwise never wanted and never set: their row reads `n/a`, with *paid on a private repo: yours to turn on*. A script does not start a bill.
@@ -60,7 +60,7 @@ Proposed; the question for Paul is whether to build this.
 - **The attention report's `⚙` line** names a secret setting too when that function says `drift`. It judges the JSON the line already reads, so it costs no call. An unreadable one adds nothing to the line, as now. It does not name the alerts, which would cost one more call for each repo.
 - **Not turned on: Dependabot's own pull requests** (`dependabot_security_updates`). They come from outside the cadence, with no entry and no review.
 
-§4.7 gains the sentence that says so, and the adoption checklist's step 4 names scanning beside the merge settings; build 2 adds *(where the forge refuses no push for a secret: §4.12.13)* there. The change-log entry asks each repo to run `--check` and to put drift to the person before any `--apply`: these are the owner's settings.
+§4.7 gains the sentence that says so, and the adoption checklist's step 4 names scanning beside the merge settings; build 2 adds *(where the forge refuses no push for a secret: §4.12.13)* there. The change-log entry asks each repo to run `--check` and to put drift to the person before any `--apply`: these are the owner's settings. It says *once for each repo: look for the board item first*, since each worktree is shown the entry.
 
 ### 2. Which check goes where: §4.12.13
 
@@ -75,7 +75,7 @@ A new sub-rule, and the home of the set beyond the linter. *§4.12.13* here stan
 > | secrets | the forge, at the push (`adopt_repo_settings.sh`) | after the push it is too late |
 > | faults newly found in a package you have | the forge's alerts, and an audit | they are published with no change of yours |
 > | known faults in a package you add or upgrade | by hand, before you push | it needs the network |
-> | unused code | an audit | the tools name code that is reached by name |
+> | unused functions, classes and files | an audit | the tools name code that is reached by name |
 >
 > - **A package:** `osv-scanner scan source -L <lock file>`. Exit 0 is clean, 1 found something. Anything else, or no such tool here, is *not checked*, whatever its last line says: say so in the pull request, and never call it clean. Cure a fault in a package your change adds or moves, by the version it names; any other is a ledger entry (§2.1). One you must live with goes in `osv-scanner.toml` beside the lock file, with its id, the reason and an `effectiveUntil` date.
 > - **Where the forge refuses no push for a secret** (a private GitHub repo without Secret Protection; GitLab below Ultimate), say so in the repo's map. On GitLab, add its pipeline job `Jobs/Secret-Detection.gitlab-ci.yml`, which finds one after the push: it runs on each push, the exception to §4.12.11. On GitHub nothing looks.
@@ -88,16 +88,16 @@ Neither tool is installed by the cadence, and nothing in the payload needs one t
 
 > **§7.10.1** **Hold each boundary the design states with a test that fails when it is broken, and name that test beside the boundary in the repo's map.** A boundary is a rule about what may import, call or name what: *the core never imports the client*, *only an adapter names a tool*, *standard library only*.
 > - The test's failure says the rule, the place that states it, and the file and line that broke it. An import inside a function counts.
-> - The map (§7.6) states each boundary in one line that ends with its test's name. That is how a session learns which rules a repo has: one with no test beside it is held by nobody. The design's own text is left as it is.
+> - The map (§7.6) states each boundary in one line that ends with its test's name. That is how a session learns which rules a repo has: one with no test is held by nobody, and its line ends with the ledger entry for it. The design's own text is left as it is.
 > - A break that is there already is a line of a list in the test: its file, what it imports, calls or names there, and its ledger entry, one line for each occurrence. The test fails on any break not listed, a second one of the same kind too, and on a listed one that is gone, so the list only shrinks.
 > - A few lines of the test's own are enough for one rule. Use import-linter where a chain of imports matters, or there are several layers.
 > - A boundary no test can judge says so in its line.
 
-**The boundaries a repo has already** are found once: build 2's change-log entry asks each repo to list the boundaries its design states in its map, and to file an entry (§2.1) for each that has no test.
+**The boundaries a repo has already** are found once: build 2's change-log entry asks each repo to list the boundaries its design states in its map, and to file an entry (§2.1) for each that has no test. Until the test exists the boundary's line ends with that entry's ID, so that no second session files it.
 
-**Where sessions meet it.** `designer.md`'s line *the design adds or changes a rule* and `auditor.md`'s *you audit tests or checks* gain the number §7.10.1; `builder.md` gains *you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.13*; `auditor.md` gains *you audit code: §4.12.13*. No guide gains a line that every session reads.
+**Where sessions meet it.** `designer.md` gains *the design states a boundary: §7.10.1*, and `auditor.md`'s *you audit tests or checks* gains that number; `builder.md` gains *you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.13*, joined to TD-316's line on a dependency where that has landed, since the guide has little room left once all three designs are in; `auditor.md` gains *you audit code: §4.12.13*. No guide gains a line that every session reads.
 
-**Beside TD-316 and TD-317.** Nothing here waits for either, and nothing here changes if Paul turns one down. TD-316's §7.18 (a new dependency) asks for *a check for known vulnerabilities* and leaves the tool to this design: whichever of the two is built second adds *(§4.12.13)* there. TD-316's scan before a push covers what the forge does not look at, a private repo's push. If it is built, whichever comes second puts it in §4.12.13, in place of *On GitHub nothing looks*: *Where the scan of §7.20 runs, it looks before the push; elsewhere, on GitHub nothing looks.* Build 2 does this for what has landed, and for what has not writes it in the Log of TD-316's build (TD-367, TD-368), or as a comment on PR #393 while those entries are only there.
+**Beside TD-316 and TD-317.** Nothing here waits for either, and nothing here changes if Paul turns one down. TD-316's §7.18 (a new dependency) asks for *a check for known vulnerabilities* and leaves the tool to this design: whichever of the two is built second adds there: *(§4.12.13; "not checked", said in the pull request, is an answer)*. TD-316's scan before a push covers what the forge does not look at, a private repo's push. If it is built, whichever comes second puts it in §4.12.13, in place of *On GitHub nothing looks*: *Where the scan of §7.20 runs, it looks before the push; elsewhere, on GitHub nothing looks.* The secrets row then names §7.20 beside the forge. Build 2 does this for what has landed, and for what has not writes it in the Log of TD-316's build (TD-367, TD-368), or as a comment on PR #393 while those entries are only there.
 
 ## The builds
 
@@ -105,7 +105,7 @@ Both are `Part of` TD-327 and held by Paul's decision. They touch different rule
 
 | | Build | Done when |
 |---|---|---|
-| 1 | **The forge's scanning.** `forge.py`, `adopt_repo_settings.sh`, `settings_line` in `nudge_user_attention.py`; §4.7 and the adoption checklist; the row of `parity-pairs.md`; one `cadence-changes.md` entry, as section 1 says. Tests with the suites' stand-in `gh` | with a stand-in forge: a public repo with any of the three off is drift, exit 1, and `--apply` turns on that one alone; a private one shows the two as `n/a`, is never sent them, reads `ok` where one is on, and is still drift with its alerts off; a secret setting missing or of another value on a public repo, a missing `visibility`, an alerts answer that is neither 204 nor 404, and a 404 with no admin rights are each exit 2 and write nothing under `--apply`, a drifted merge setting beside them included; with the secret settings' write refused the alerts are still turned on, the forge's words are printed, what was applied is named, and the exit is 2; one that cannot be read back after a write is exit 2; `--no-scanning` reads and writes none of the three; GitLab prints its one line and its exit code is as before; the `⚙` line names a public repo's secret settings and makes no more calls than it did. Then the script is run with `--apply` on this repo, which Paul's Go on this design covers, and its output is in the pull request |
+| 1 | **The forge's scanning.** `forge.py`, `adopt_repo_settings.sh`, `settings_line` in `nudge_user_attention.py`; §4.7 and the adoption checklist; the row of `parity-pairs.md`; one `cadence-changes.md` entry, as section 1 says. Tests with the suites' stand-in `gh` | with a stand-in forge: a public repo with any of the three off is drift, exit 1, and `--apply` turns on that one alone; a private one shows the two as `n/a`, is never sent them (each `PATCH` body the stand-in receives is compared whole), reads `ok` where one is on, and is still drift with its alerts off; a secret setting missing or of another value on a public repo, a missing `visibility`, an alerts answer that is neither 204 nor 404, and a 404 with no admin rights are each exit 2 and write nothing under `--apply`, a drifted merge setting beside them included; with the secret settings' write refused the alerts are still turned on, the forge's words are printed, what was applied is named, and the exit is 2; one that cannot be read back after a write is exit 2; `--no-scanning` reads and writes none of the three; GitLab prints its one line and its exit code is as before; the `⚙` line names a public repo's secret settings and makes no more calls than it did. Then the script is run with `--apply` on this repo, which Paul's Go on this design covers, and its output is in the pull request |
 | 2 | **The two rules, and the first boundary.** §4.12.13 and §7.10.1, their numbers in `tests/fixtures/rule_numbers.txt`, the words section 1 adds to the adoption checklist, their reasons in `cadence-rationale.md` with the trials above, the three guides, one `cadence-changes.md` entry, as section 3 says; what §7.18 and TD-316's scan ask of §4.12.13, as *Beside TD-316 and TD-317* says; and `tests/test_stdlib_only.sh`, which holds this repo's own boundary over the `*.py` files git tracks under `files/scripts` and `launcher` (not the Python inside a shell script, which its line says), with its name at the end of `CLAUDE.md`'s line | `cadence_rule.py --guides --check` passes and every guide is within 4,000 characters; each of the three guides names the numbers section 3 gives it, and the checklist names §4.12.13; the new test passes on the tree, and fails naming the file, the line and the rule when one of them has an `import x` or a `from x import y` of a package that is neither the standard library's nor the repo's own, inside a function too |
 
 ## Consequences
