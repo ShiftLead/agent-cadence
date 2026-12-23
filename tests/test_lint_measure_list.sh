@@ -62,6 +62,7 @@ put lib/a.py <<< 'def f(x): return x'; conf; run --baseline; run --measure src; 
 ln -s ../lib/real.txt "$R/src/link.py"; printf 'import os\n' | put lib/real.txt; run --measure src/link.py; row F401 1 0 && ok "6k a link is counted under its own name" || bad "6k"
 rm "$R/src/link.py"; sed -i 's/  # noqa.*//' "$R"/src/f*.py; ln -s "$R" "$TMP/repo-link"; run --measure "$TMP/repo-link"; row F401 25 0 && ! says "was counted" && ok "6l and a link to the repo is the repo" || bad "6l"
 out=$(cd "$TMP" && python3 "$LINT" --measure "$R" 2>&1); rc=$?; row F401 25 0 && ! says "was counted" && ok "6h and a repo's path is the repo" || bad "6h"
+out=$(cd "$R/src" && python3 "$LINT" --measure 2>&1); rc=$?; row F401 25 0 && says "  b.py: " && ! says "was counted" && ok "6m with no path, a run in a folder of the repo counts the repo" || bad "6m"
 run --measure nowhere; [ "$rc" = 2 ] && says "no such file or folder" && ok "6i a path there is not is refused" || bad "6i"
 
 # 7. other languages, and none

@@ -71,7 +71,7 @@ A run that passes ends with `recorded faults: <n>`, and how many fewer or more t
 The measure (TD-332). `--measure` runs every tier, whatever `tiers` says, with the repo's `exempt`, `skip` and drops where
 it has a [lint]. PATH is a repo, or a file or folder in one, which is then counted alone. *New* is what ruff reports,
 *recorded* what a marker excuses; an excuse with a reason is in neither. A file no rule can read counts as a likely bug,
-`invalid-syntax`. What the repo's `per-file-ignores` hide is counted and named; what its `extend-per-file-ignores` hide
+`invalid-syntax` or `E902`. What the repo's `per-file-ignores` hide is counted and named; what its `extend-per-file-ignores` hide
 can only be named, and what its `exclude` leaves out is not counted, as in any run. The typed share is the functions outside the exempt paths that have every hint the `types` tier asks
 for, dropped codes among them. It recommends the tiers to turn on (bug, dead, types and complexity; one that finds
 nothing; one the repo has on), the codes the repo's own ruff runs today that would stop, and the clean-up's pieces in order, at
@@ -1341,6 +1341,10 @@ def update(root: str, record: bool) -> int:
         raise CannotRun("", f"this is ruff {version}, and this repo's record was made with ruff {held}, which may still need an excuse this one "
                             f"calls stale: install that one, `pip install 'ruff=={held}'`, or run `lint.py --baseline` to move")
     before, after = tool.settle(record)
+    config = tool.read_config()
+    unread = tool.scan(tool.files_read(config)) | {f.path for f in tool.check(config) if f.code in ("invalid-syntax", "E902")}
+    if unread:
+        print(f"warning: {some(sorted(unread))}: cannot be read, so its excuses were left as they are")
     write_record(root, {**({} if record else tools or {}), "ruff": version})
     print(f"lint.py: recorded faults: {after.total()} ({by_code(after)})")
     print(f"  added: {by_code(after - before)}\n  taken away: {by_code(before - after)}")
@@ -1491,7 +1495,9 @@ def measure_repo(root: str, a: argparse.Namespace) -> int:
     at, top = os.path.abspath(os.path.join(a.repo or ".", a.measure)), os.path.realpath(root)
     # a link in the repo is counted under its own name; one from outside it, to the repo, is the repo
     part = os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(at)), os.path.basename(at)), top)
-    found, remarks = measure(root, a.generation, part if a.measure and not part.startswith("..") else os.path.relpath(os.path.realpath(at), top))
+    if part.startswith(".."):
+        part = os.path.relpath(os.path.realpath(at), top)
+    found, remarks = measure(root, a.generation, part if a.measure else ".")
     if a.json:
         print("\n".join(remarks), end="\n" if remarks else "", file=sys.stderr)
         print(json.dumps(found, indent=2))

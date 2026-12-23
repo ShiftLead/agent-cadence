@@ -71,6 +71,7 @@ printf '[per-file-ignores]\n"src/a.py" = ["F401"]\n' | put ruff.toml; run --meas
 put src/bad.py <<< 'def f(:'; run --measure; [ "$rc" = 0 ] && row bug "[1-9]" 0 && row invalid-syntax "[1-9]" 0 && says "src/bad.py: it cannot be parsed, so its functions are not in the typed share" && ok "4d a file no rule can read counts as a likely bug, and the typed share says it is left out" || bad "4d"
 repo; put src/b.py <<< 'import os'; printf '# coding: latin-1\nX = "\xe9"\n' | put src/a.py; ln -s nowhere.py "$R/src/link.py"; put src/n.ipynb <<< '{}'; run --measure
 [ "$rc" = 0 ] && row E902 2 0 && row F401 1 0 && says "src/a.py: it cannot be parsed" && says "1 notebook(s) not read" && ok "4e nor does one ruff cannot open stop the count" || bad "4e"
+put docs/lint-baseline.json <<< "{\"tools\": {\"ruff\": \"$VER\"}}"; run --fix-stale; [ "$rc" = 0 ] && says "warning: src/a.py, src/link.py: cannot be read" && ok "4g --fix-stale names what it could not read" || bad "4g"
 conf 'tiers = "all"'; run --baseline; run; [ "$rc" = 1 ] && [ "$(grep -c '^src/a.py:.*E902' <<< "$out")" = 1 ] && ok "4f a run with the format tier on reports it once" || bad "4f"
 
 finish
