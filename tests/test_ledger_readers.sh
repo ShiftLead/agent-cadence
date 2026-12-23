@@ -28,12 +28,12 @@ for f in sorted(tests.glob("*.sh")):
     names = "|".join(roots) or "(?!)"   # none: a pattern that matches nothing
     var = rf"\$(?:\{{(?:{names})\}}|(?:{names})\b)"
     lines = [(n, x) for n, x in enumerate(src.splitlines(), 1) if not x.lstrip().startswith("#")]
-    # live: docs/ledger, the board or docs/ itself, under the root or, in a test that moves there whole, bare.
+    # live: docs/ledger, the board or docs/ itself, under the root or, after a cd there (the test's own, or the same line's), bare.
     # bare: the root alone, its .git, or a path held in a variable or a glob; or the root found another way
     moved = re.search(rf"^cd \"?{var}\"?(?:\s|$)", src, re.M)
     other = r"BASH_SOURCE|dirname \"?\$0|rev-parse --show-toplevel"
     live = [n for n, x in lines if re.search(var + r"\"?/docs(?:/ledger|/user_attention|/?(?:[^\w/.-]|$)|/[$*])", x)
-            or moved and re.search(r"(?<![\w/.-])(?:\./)?docs/(?:ledger|user_attention)", x)]
+            or (moved or re.search(rf"\bcd \"?{var}\"?(?:\s|$)", x)) and re.search(r"(?<![\w/.-])(?:\./)?docs/(?:ledger|user_attention)", x)]
     bare = [n for n, x in lines if n not in live and re.search(var + r"(?!\"?/(?!\.git\b)\.?\w)", x)
             or n not in live and re.search(other, x) and not re.match(rf"\s*(?:{names})=", x)]
     if live:
@@ -55,14 +55,14 @@ i=0
 for l in 'cat "$DC/docs/ledger/README.md"' 'cat "$DC"/docs/user_attention/*' 'ls ${DC}/docs/ledger' 'cp -r "$DC/docs" x' 'cd "$DC" && ls docs' \
          'git -C "$DC" show HEAD:docs/ledger/README.md' 'cat "$DC/$LEDGER"' 'cp -r "$DC/." x' 'python3 x.py "$DC"' 'ls "$DC"/*' \
          'git --git-dir="$DC/.git" show HEAD:docs/ledger/README.md' 'cat "$(dirname "${BASH_SOURCE[0]}")/../docs/ledger/README.md"' \
-         $'cd "$DC" || exit 1\ncat docs/ledger/README.md'; do
+         $'cd "$DC" || exit 1\ncat docs/ledger/README.md' '( cd "$DC" && grep x files docs/ledger/rank.yml )'; do
     i=$((i+1)); printf '%s\n%s\n' "$root" "$l" > "$T/in$i.sh"
 done
 printf '%s\n' "$root" '# cat "$DC/docs/ledger"' 'S="$DC/files/scripts"; cat "$DC/files/docs/ledger/README.md" "$DC/docs/cadence.toml" "$DC/docs/plans/x.md" "$DC"/tests/*.sh "$DCX"' > "$T/clean.sh"
 printf 'R=$(dirname "$0")/..; cat "$R/docs/ledger/rank.yml"\n' > "$T/odd.sh"
 : > "$TMP/list"; out=$(check "$T" "$TMP/list"); miss=""
 for ((k = 1; k <= i; k++)); do grep -q "^in$k\.sh:" <<< "$out" || miss="$miss in$k"; done
-[ -z "$miss" ] && grep -q '^odd.sh:' <<< "$out" && ! grep -q '^clean' <<< "$out" \
+[ -z "$miss" ] && grep -q "^in$i.sh:2: reads" <<< "$out" && grep -q '^odd.sh:' <<< "$out" && ! grep -q '^clean' <<< "$out" \
     && ok "the search catches $i ways to reach docs/ and an unknown root, and passes a test that reads elsewhere" || bad "search: missed$miss: $out"
 printf 'in1.sh\n# root: in5.sh 1 why\n# root: in9.sh 2 why\n# root: gone.sh 1 why\n' > "$TMP/list"; out=$(check "$T" "$TMP/list")
 ! grep -q '^in[15]\.sh' <<< "$out" && grep -q '^in9.sh: 1 line(s) .* knows 2' <<< "$out" && grep -q '^gone.sh: .*stale' <<< "$out" \

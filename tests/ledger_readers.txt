@@ -7,7 +7,7 @@
 # That test only searches the text, for the root's variable (DC, ROOT) and the usual ways to find it. It cannot
 # see a relative path read from the directory the suite was started in, nor a script that finds the repo by
 # itself, from its working directory or its own path. To look for real, commit and run `python3 tests/trace_ledger_readers.py`: it
-# runs every test under strace and prints what each one reads (last run of all 97: 2026-12-23).
+# runs every test under strace and prints what each one reads (last run of all 98: 2026-12-23).
 test_hostlog.sh
 test_ledger.sh
 test_ledger_archive.sh
