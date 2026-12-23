@@ -90,7 +90,10 @@ give. A finding is counted in its review's round, a `person` one in its own roun
 
 Exit: 0, or 2 on a usage error (no roster, a --repo that is not a directory), for --tally on no record
 or one it refuses (above), and for --verdict on an input it cannot resolve: the design's entry in
-neither the ledger nor its archive, no record, a missing or unknown Class:, or a Source: backfill record.
+neither the ledger nor its archive, no record, a missing or unknown Class:, a Source: backfill record, or a
+pending record with a row of either table that is not read (TD-349), named: one whose cell count is not its
+header's (a pipe inside a cell is written `\\|`), a Reviews row with no R<n> or no round, or one that repeats an
+R<n>, and a finding by a review the table lacks or by a judge. A decided record answers `done` whatever its rows.
 """
 
 from __future__ import annotations
@@ -131,6 +134,7 @@ TALLY_BEGIN = "<!-- tallies: written by `review_stats.py --tally TD-n --write`, 
 TALLY_END = "<!-- /tallies -->"
 TALLY_BEGIN_RE = re.compile(r"^<!-- tallies:.*-->[ \t]*$", re.M)
 TALLY_END_RE = re.compile(r"^<!-- /tallies -->[ \t]*$", re.M)
+CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")  # a pipe written `\|` is a cell's text, not its end (TD-349)
 VERDICT_HEAD_RE = re.compile(r"^(Go|Hold)\b[^(]*\(R(\d+)\)", re.I)
 
 
@@ -168,10 +172,19 @@ def columns(head: list[str] | None, need: tuple[str, ...], path: Path | str, nam
 
 
 def _cells(line: str) -> list[str] | None:
+    """A table row's cells, each `\\|` in one read as `|`; None when the line is no row."""
     s = line.strip()
     if not (s.startswith("|") and s.endswith("|")) or len(s) < 2:
         return None
-    return [c.strip() for c in s[1:-1].split("|")]
+    return [c.strip().replace("\\|", "|") for c in CELL_SPLIT_RE.split(s[1:-1])]
+
+
+def _miscounted(cells: list[str], head: list[str]) -> str:
+    """Why a row whose cell count is not its header's is not read, or "" when it is: which cell is the class
+    cannot be known, and a guess can count a build-changing finding as none (TD-349)."""
+    if len(cells) == len(head):
+        return ""
+    return f"{len(cells)} cells where its header has {len(head)}; a pipe inside a cell is written \\|"
 
 
 def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]:
@@ -212,8 +225,8 @@ def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict 
         return None, probs + [e for e in (err, ferr) if e]
     reviews: dict[str, dict] = {}
     for c in rrows:
-        if len(c) < len(rhead):
-            probs.append(f"{path}: Reviews row {' | '.join(c)!r} not read")
+        if why := _miscounted(c, rhead):
+            probs.append(f"{path}: Reviews row {' | '.join(c)!r} not read: {why}")
             dropped.append(probs[-1])
             continue
         rv, rnd, role, model, tokens, date = (c[rcol[k]] for k in ("review", "round", "role", "model", "tokens", "date"))
@@ -231,10 +244,11 @@ def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict 
         tok = int(tokens.replace(",", "")) if tokens.replace(",", "").isdigit() else None
         reviews[rv] = {"review": rv, "round": int(rnd), "role": kind, "model": model or "?", "tokens": tok,
                        "date": date, "build_changing": 0, "minor": 0, "unlabelled": 0}
+    dropped_reviews = list(dropped)
     findings: list[dict] = []
     for c in frows:
-        if len(c) < len(fhead):
-            probs.append(f"{path}: findings row {' | '.join(c)!r} not read")
+        if why := _miscounted(c, fhead):
+            probs.append(f"{path}: findings row {' | '.join(c)!r} not read: {why}")
             dropped.append(probs[-1])
             continue
         fid, rnd, by, topic, cls_cell, status = (c[fcol[k]].strip() for k in ("id", "round", "by", "topic", "class", "status"))
@@ -261,7 +275,8 @@ def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict 
     return {"repo": repo, "td": td, "design": head.get("design") or "", "class": cls, "decided": decided,
             "source": source, "reviews": order, "findings": findings,
             "reach": head.get("reach"), "verdict": head.get("verdict"), "go_by": head.get("go by"),
-            "holds": head.get("holds"), "bought": head.get("bought"), "dropped": dropped}, probs
+            "holds": head.get("holds"), "bought": head.get("bought"), "dropped": dropped,
+            "dropped_reviews": dropped_reviews}, probs
 
 
 def role_kind(cell: str) -> str:
@@ -904,6 +919,8 @@ def verdict(root: Path, td: int, after_round: bool) -> dict:
         raise Unresolvable(probs[0] if probs else f"{path}: cannot be read")
     if rec["source"] == "backfill":
         raise Unresolvable(f"{path}: Source: backfill — a record written after the fact has no rounds to end")
+    if rec["decided"] == "pending" and rec["dropped"]:
+        raise Unresolvable("a row is not read, so the counts would be short: " + "; ".join(rec["dropped"]))
     entry = next((e for e in ledger_entries(root) if L._num(e["id"]) == td), None)
     if entry is None:
         raise Unresolvable(f"TD-{td:03d} is in neither the ledger nor its archive in {root}")

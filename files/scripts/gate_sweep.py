@@ -327,6 +327,9 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
         rec, _ = RS.parse_record(text, path, repo, num)
         if rec is None or rec["source"] != "rounds":
             continue
+        if rec["dropped_reviews"]:   # a review not read may be later than the Go (TD-349)
+            unread.append("; ".join(rec["dropped_reviews"]))
+            continue
         try:
             # a `gate lift skipped` line, which decide_lift() writes after the lift, is about a part's gate, not this one
             gates = [ln for ln in LB.log_lines(body) if ln["kind"] != "gate-lift-skipped"
