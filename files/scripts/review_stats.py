@@ -79,7 +79,9 @@ quoted is text. (An entry's fields are read by ledgerboard, whose rule is its ow
 the marks are text, so a finding may quote them; a comment after the row's last pipe is still one, if it closes on
 that line. A comment may span lines only where it opens at the start of a line, spaces and other comments
 aside; anywhere else it closes on its line. To comment a row out, open the comment before its first `|`: the row's
-line goes with it, and the rows below are read. As in HTML the first `-->` ends it, one the row quotes too.
+line goes with it, and the rows below are read. One that opens after a row's last pipe and closes on a later line is
+no comment: that row is not read, for want of a closing `|`, and a later line of it that holds no `|` ends the table,
+so close it on the row's line. As in HTML the first `-->` ends it, one the row quotes too.
 
 THE NEXT STEP (TD-281, ADR 2026-11-17-design-round-endings rules 1, 2 and 9)
 --verdict reads one record (the repo --repo names, else the current one) and the design's entry. The
@@ -100,8 +102,9 @@ Exit: 0, or 2 on a usage error (no roster, a --repo that is not a directory), fo
 or one it refuses (above), and for --verdict on an input it cannot resolve: the design's entry in
 neither the ledger nor its archive, no record, a missing or unknown Class:, a Source: backfill record, or a
 pending record with a row of either table that is not read (TD-349), named: one whose cell count is not its
-header's (a pipe inside a cell is written `\\|`), a Reviews row with no R<n> or no round, or one that repeats an
-R<n>, and a finding by a review the table lacks or by a judge. A decided record answers `done` whatever its rows.
+header's (a pipe inside a cell is written `\\|`), one with no opening or no closing `|` (TD-364), a Reviews row with
+no R<n> or no round, or one that repeats an R<n>, and a finding by a review the table lacks or by a judge. A decided
+record answers `done` whatever its rows.
 """
 
 from __future__ import annotations
@@ -197,17 +200,24 @@ def uncommented(text: str) -> str:
     return "".join(out) + text[at:]
 
 
-def table(text: str, first: str) -> tuple[list[str] | None, list[list[str]]]:
+def table(text: str, first: str) -> tuple[list[str] | None, list[list[str] | str]]:
     """(the header's cells lowercased, the data rows) of the Markdown table whose header's first cell is
-    ``first``; (None, []) when there is none."""
+    ``first``; (None, []) when there is none. A row is its cells, or its line as written when that holds an unescaped
+    pipe and lacks the opening or the closing one, which GitHub renders as a row too (TD-364). A line with no unescaped
+    pipe ends the table."""
     lines = uncommented(text).split("\n")
     for i, line in enumerate(lines):
         cells = _cells(line)
         if cells and cells[0].lower() == first and i + 1 < len(lines) and set(lines[i + 1].replace("|", "").strip()) <= set("-: "):
-            rows: list[list[str]] = []
+            rows: list[list[str] | str] = []
             for nxt in lines[i + 2:]:
                 c = _cells(nxt)
-                if c is None or (c[0].lower() != first and c[0].lower() in TABLE_FIRSTS):   # the next table's header: a comment may be all that parts them
+                if c is None or nxt.rstrip().endswith("\\|"):   # an escaped pipe closes no row
+                    if not CELL_SPLIT_RE.search(nxt):
+                        break
+                    rows.append(nxt.strip())
+                    continue
+                if c[0].lower() != first and c[0].lower() in TABLE_FIRSTS:   # the next table's header: a comment may be all that parts them
                     break
                 rows.append(c)
             return [h.lower() for h in cells], rows
@@ -235,12 +245,17 @@ def _cells(line: str) -> list[str] | None:
     return [c.strip().replace("\\|", "|") for c in CELL_SPLIT_RE.split(s[1:-1])]
 
 
-def _miscounted(cells: list[str], head: list[str]) -> str:
-    """Why a row whose cell count is not its header's is not read, or "" when it is: which cell is the class
-    cannot be known, and a guess can count a build-changing finding as none (TD-349)."""
-    if len(cells) == len(head):
+def _not_read(row: list[str] | str, head: list[str]) -> str:
+    """A table() row that is not read, quoted with why, or "" when it is read: one with no opening or closing pipe
+    (TD-364), or one whose cell count is not its header's, since which cell is the class cannot be known, and a
+    guess can count a build-changing finding as none (TD-349)."""
+    if isinstance(row, str):
+        lacks = " and ".join(w for w, there in (("opening", row.startswith("|")),
+                                                ("closing", row.endswith("|") and not row.endswith("\\|"))) if not there)
+        return f"{row!r} not read: it has no {lacks or 'cell between its'} |"
+    if len(row) == len(head):
         return ""
-    return f"{len(cells)} cells where its header has {len(head)}; a pipe inside a cell is written \\|"
+    return f"{' | '.join(row)!r} not read: {len(row)} cells where its header has {len(head)}; a pipe inside a cell is written \\|"
 
 
 def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]:
@@ -281,8 +296,8 @@ def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict 
         return None, probs + [e for e in (err, ferr) if e]
     reviews: dict[str, dict] = {}
     for c in rrows:
-        if why := _miscounted(c, rhead):
-            probs.append(f"{path}: Reviews row {' | '.join(c)!r} not read: {why}")
+        if why := _not_read(c, rhead):
+            probs.append(f"{path}: Reviews row {why}")
             dropped.append(probs[-1])
             continue
         rv, rnd, role, model, tokens, date = (c[rcol[k]] for k in ("review", "round", "role", "model", "tokens", "date"))
@@ -303,8 +318,8 @@ def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict 
     dropped_reviews = list(dropped)
     findings: list[dict] = []
     for c in frows:
-        if why := _miscounted(c, fhead):
-            probs.append(f"{path}: findings row {' | '.join(c)!r} not read: {why}")
+        if why := _not_read(c, fhead):
+            probs.append(f"{path}: findings row {why}")
             dropped.append(probs[-1])
             continue
         fid, rnd, by, topic, cls_cell, status = (c[fcol[k]].strip() for k in ("id", "round", "by", "topic", "class", "status"))

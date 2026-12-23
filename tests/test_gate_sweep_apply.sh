@@ -401,5 +401,15 @@ got=$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(" ".join(r["
 [[ "$got" == "TD-030 TD-031 TD-043 1 "*"TD-041.md: Reviews row 'R2 "*"7 cells where its header has 6"* ]] \
   && ok "13k a record with a Reviews row that is not read is named, and its Go waits" || bad "13k: $got / $js"
 
+# ... and so may one with no opening or closing pipe (TD-364)
+for cut in 's/ |$//' 's/^| //'; do
+  sed -i -e "/R2 | 2 /c| R2 | 2 | design | m | 1 | x |" "$OWN/docs/reviews/TD-041.md"; sed -i -e "/^| R2 /$cut" "$OWN/docs/reviews/TD-041.md"
+  publish "$OWN"; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main
+  js=$(cd "$OWN" && python3 "$S/gate_sweep.py" --json 2>&1)
+  got=$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(" ".join(r["id"] for r in p["records"]), len(p["records_unread"]), p["records_unread"][0])' "$js" 2>&1)
+  [[ "$got" == "TD-030 TD-031 TD-043 1 "*"TD-041.md: Reviews row '"*"R2 "*"it has no "*"ing |"* ]] \
+    && ok "13l a Reviews row cut by $cut: the record is named, and its Go waits" || bad "13l $cut: $got / $js"
+done
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
