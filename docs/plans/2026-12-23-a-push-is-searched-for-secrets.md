@@ -1,81 +1,143 @@
-# Draft for TD-368: each push is scanned for secrets before it leaves the machine
+# ADR 2026-12-23: a push is searched for secrets on the machine it leaves; GitHub's paid protection is not bought for it
 
-**Status:** a draft to start from, neither approved nor reviewed as it stands. It is what TD-316's first design said of the scan, its context, options and build row included, moved here word for word but for a few joining words when Paul split that design on 2026-12-23. TD-368 says what he asked for, which this draft does not answer yet: private repos first, and whether turning on GitHub's own protection would be enough. Rewrite it from there.
+**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so it waits for Paul's Go. Record: `docs/reviews/TD-368.md`; in plain words, `docs/synopses/TD-368.md`.
 **Date:** 2026-12-23
-**Related:** TD-368 (the design this is for); TD-316 (the design it was split from), TD-327 (the forge's own scanning, and turning it on)
-
-What the reviews of TD-316 found about the scan is in `docs/reviews/TD-316.md`: the findings on *what is scanned*, *the scanner's result*, *accepting a value*, *where the hook runs*, *the hook's time limit* and *the refusal's exit code*. The last fix, the 10-second limit (F34, F38), has been read by no design review; the time limit came back in two rounds (F31, F34).
+**Related:** TD-368 (this design); TD-316 (the design it was split from; what its reviews found about the scan is in `docs/reviews/TD-316.md`); TD-327 (which check goes where, and the forge's own scanning; PR #402 waits for Paul)
 
 ## Context
 
-- **Secrets.** The three public repos have GitHub's secret scanning and push protection on (read through `gh api`, 2026-12-23). Nothing looks at a push from a repo whose forge does not do it, and nothing on this machine looks before the push. The precheck runs after a push, when a secret is already on the forge.
-- **Two scanners, tried on 2026-12-23**, each over the whole history of the default branch and over a made repo of eight planted secrets:
+- **The gap.** The precheck runs after a push, when a secret is already on the forge. Nothing on a machine looks before one. The three public repos of this machine's roster have GitHub's secret scanning and push protection on. The four private ones have neither.
+- **What the paid protection is** (GitHub's documentation and price pages, read 2026-12-23). On a private repo, secret scanning and push protection are *GitHub Secret Protection*: $19 a month for each active committer (one whose commit was pushed in the last 90 days), and only on a Team plan ($4 a month for each user) or an Enterprise one. Push protection for users, free and on by default, covers pushes to public repos alone.
+- **Which plans the four private repos are on** (`gh api`, the same day). Three belong to two organizations on the Free plan, which cannot buy it as they are. One belongs to a personal account, for which it is not sold short of an Enterprise with managed users: that repo would have to move to an organization. For the two organizations, three seats between them and one committer in each, the price is $50 a month at the least (3 × $4 and 2 × $19), and $19 more for each further committer.
+- **What it catches and misses.** It looks as the push arrives and refuses it, so a refused secret has left the machine and is not in the repo. By default it refuses the token kinds of known providers, Doppler's among them. Private keys and connection strings are refused only once *generic* patterns are turned on. Passwords are found only by a preview feature billed apart. A push too large to scan in time goes through, with an alert afterwards. Anyone who may push may pass it by giving a reason.
+- **GitLab.** Secret push protection is in the Ultimate tier alone, and a scan that times out lets the push through. The pipeline job is in every tier and looks after the push.
+- **What stands in the histories.** betterleaks 2.0.3 over the default branch of each repo of the roster, 2026-12-23, values redacted and none tried at its provider:
 
-  | | gitleaks 8.30.1 | betterleaks 2.0.3 |
-  |---|---|---|
-  | kept up | *feature complete*, security patches only; its README sends readers to betterleaks | by the same author, last release 2026-12-16 |
-  | licence, form | MIT, one binary (22 MB) | MIT, one binary (28 MB) |
-  | shiftlead, 6,506 commits | 35.1 s, 13 findings | 3.9 s, 9 findings |
-  | this repo, 385 commits | 5.3 s, none | 0.7 s, 3 findings |
-  | ledgerboard, 726 commits | 7.8 s, none | 1.2 s, 2 findings |
-  | planted, of 8 | 6 | 7 |
-  | one commit | not timed | 0.3 s |
+  | | commits | findings | commits with one | longest scan |
+  |---|---|---|---|---|
+  | the four private repos | 5,041 | 35 | 22 | 2.0 s |
+  | the three public ones | 7,693 | 14 | 12 | 3.5 s |
 
-  By their files, all 14 betterleaks findings are test fixtures and vendored minified scripts. It can scan a list of commits (`--commit-list-file`), works in a linked worktree, redacts what it prints, checks no key against a provider unless asked, and loads no settings file from the repo it scans. A secret added in one commit and removed in the next is found; one in a commit message is found when asked for (`--include=commit-messages`). `--include=merges` finds one typed into a merge's own resolution, and also reports every line a clean merge of `main` brings in, which the remote already has. Its exit code does not tell a finding from most errors, both 1; its JSON report does, by its findings and its `scan.state`. The eighth planted secret, a Doppler service token (`dp.st.…`), is missed by both, whose rule knows only `dp.pt.`; three lines of settings beside the tool's own rules found it.
+  In the private repos one of the 35 is a known provider's token, the kind push protection refuses by default. The other 34 are passwords, connection strings, Kubernetes secrets and keys of no named provider. Some do not look like test values, and what they are is with their owner, not in this public file. The 14 in the public repos are test fixtures and vendored scripts.
+- **The scanner.** TD-316's trial of the same day set gitleaks 8.30.1 (security patches only now; 35 s on ShiftLead's history; 6 of 8 planted secrets) beside betterleaks 2.0.3 (its successor, by the same author; 3.9 s; 7 of 8). Both are one MIT binary. betterleaks loads no settings file from the repo it scans, redacts what it prints, and asks no provider about a key unless told to. Its exit code is 1 for a finding and for most errors, so only its JSON report tells them apart. The eighth secret was a Doppler service token: its Doppler rule knows personal tokens alone.
+- **A prototype of the scan below** was run on 2026-12-23 in a made repo, with the real scanner: 0.3 s for one commit, on a machine whose load average was 23. It refused a password, a password in a commit message, and a Doppler service token added in one commit and removed in the next. It let through a clean push, an accepted value, a branch of commits the remote had, a deletion, and a push to a URL of commits another remote had. It read a linked worktree and a clone that borrows its objects. It gave up on a hung scanner at 10 s, and said *not scanned* for a failing one.
 
 ## Options
 
-For secrets: **the forge alone** covers no private repo on a free plan, and finds a secret only as it arrives. **The precheck** runs after the push. **A list of patterns of our own** is a second copy of a list others keep, and always behind it. **A scanner run by the pre-push hook** (chosen) is the last moment a secret is still only here, and that hook already runs in every worktree of an adopted repo. betterleaks rather than gitleaks, for the reasons in the table. It is an outside program, as `gh` and `ruff` are; nothing in the payload comes to need it in order to run.
+1. **Do nothing.** A key pushed to a private repo is found by nobody.
+2. **Buy GitHub's protection.** At least $50 a month, one repo cannot have it where it is, and by default it would have refused one of the 35. It also lets a push through when it is slow. It holds on every machine, and with `--no-verify`, which nothing here does.
+3. **Look after the push**, in the precheck or a GitHub workflow. It is simple and has no push to hold up. But every real finding is then a secret to replace, and one on a branch with no pull request is not looked at.
+4. **A list of patterns of our own.** No tool to install, and a list always behind the ones others keep.
+5. **A scanner run by the pre-push hook** (chosen). It is the last moment a secret is still only here, and the hook already runs in every worktree of an adopted repo. It costs one program to install by hand on each machine. It holds only where the hook runs.
 
-## The scan
+**What was cut from TD-316's scan**, whose rounds did not settle. `secret-scan = "required"` is gone: a hook that `--no-verify` skips cannot promise that every push was scanned, so the setting promised more than it held, and most of the hard cases came from it. `docs/secrets-accept.txt` is gone: a commit is scanned only until the remote has it, so an acceptance is needed for one push and not for ever. One scan covers all of a push's refs, where there was one for each. In their place is a second look by hand, with no time limit.
 
-**`files/scripts/check_secrets.py`**, run by the shipped `pre-push` hook after its main-branch guard, on the ref lines git gives the hook. For each ref that is not a deletion it takes the commits the remote lacks (`git rev-list <local sha> --not --remotes=<remote>`, the remote being the hook's first argument), and runs one scan for each ref that has any. Where that remote has no tracking refs here (a new remote, or a push to a URL) it leaves out what any remote has (`--not --remotes`), so that published history is not read again:
+## Decision
 
-`betterleaks git --redact --no-banner -s --allow-external-objects --include=commit-messages -c <settings> [--ignore-file <accepted>] --commit-list-file=- -o <report> .`
+Proposed; the question for Paul is whether to build this and leave GitHub's paid protection off.
 
-`<settings>` is `files/scripts/check_secrets.toml`: the tool's own rules (`[extend] useDefault = true`) and one more for Doppler's other tokens, `\bdp\.(?:st|sa|scim|audit|ct)\.(?:[a-z0-9_-]{2,35}\.)?[A-Za-z0-9]{40,44}\b`, which found two made-up ones in the trial; the build checks the token kinds against Doppler's own page. `<accepted>` is `docs/secrets-accept.txt` as the pushed commit holds it (`git show <local sha>:…`), written to a temporary file, so that a line nobody committed accepts nothing and every acceptance reaches the review. With no commit to scan it runs nothing. The scanner's own output is captured and never shown; the script reads the report (a `.json` file) alone. It runs with every `BETTERLEAKS_*` variable removed, since they can change a fingerprint, accept from another file, or send what is found to its provider. `--allow-external-objects` is for a clone that borrows another's objects (`git clone --shared`), which is otherwise not scanned.
+**GitHub's own protection is not enough for a private repo, and is not worth its price here.** Each machine looks for itself, before the push. Buying it stays open to Paul as a second layer, and no session turns it on.
 
-| result | the hook |
-|---|---|
-| the report lists a finding, whatever else it says | exit 1, the push is refused, with the text below |
-| exit 0, and the report's `scan.state` is `complete` with no finding | prints nothing; the push goes on |
-| anything else: the scanner is missing, failed, left no whole report or one whose `schema_version` is not the string `"1"`, or was not done 10 seconds after the hook began, all refs together | one line, *not scanned*, with the reason, and the install line where it is missing; the push goes on (exit 0), or is refused (exit 1) where the repo sets `secret-scan = "required"` |
+**Every repo gets the scan alike, public ones too.** The hook cannot know that a repo is public without asking the forge at each push. And in a public repo a password that GitHub does not refuse by default is published at once.
 
-The 10 seconds are one limit for the whole push, since the system's own pushes give up by a clock that counts the hook's time: at 60 seconds in `ledger_next_id.py` and `gate_sweep.py`, at 20 in ShiftLead's `board.py`, or less near the end of a press's own 40. A hung scanner is stopped, and the push goes on, before they do, but for a press already near its end, which can still fail and says so. The longest scan of the trial, a whole history, took 3.9. Every refusal is exit 1 and never 2: the hook's shim reads 2 as *the launcher could not run the pin* and lets the push go. A `docs/cadence.toml` that cannot be read, or a `secret-scan` value it does not know, counts as `required` here and is said in the line, since what the repo asked for is unknown.
+### 1. The script
 
-A failure is never read as clean (§7.15). The scan is a seatbelt, as the main-branch guard is: `git push --no-verify` skips both.
+**`files/scripts/check_secrets.py`**, with its settings beside it in `check_secrets.toml`:
 
-**The setting**, `secret-scan` in the repo's `docs/cadence.toml`, `required` or `off`, unset by default: unset scans where the scanner is installed and warns where it is not. It is a repo key like `publish-gate` (§9.18.4), read from nowhere else. The hook reads the main checkout's file, as the shim does for the pin, so a branch cannot turn its own scan off.
+- **By hand:** `check_secrets.py [<revisions>]` scans the commits `git rev-list <revisions>` names, by default those of `HEAD` that `origin/<default>` lacks; `check_secrets.py HEAD` is the whole history. It has no time limit.
+- **From the hook:** `check_secrets.py --pre-push <remote>` reads git's ref lines from its input. It drops deletions and scans, once for all refs, the commits `git rev-list <local shas> --not --remotes=<remote>` names: what the remote lacks. Where no ref stands under `refs/remotes/<remote>/` (a new remote, or a URL) it is `--not --remotes`, what no remote has. It has 10 seconds from its start, git's own calls included.
 
-**The install line** names the version tried: *install betterleaks 2.0.3 or a later 2.x on your PATH: https://github.com/betterleaks/betterleaks/releases*.
+With no commit to scan it runs nothing and exits 0. Otherwise it runs, with every `BETTERLEAKS_*` variable taken out of the environment, since they can change what is found or send it to its provider:
 
-**The refusal teaches**: for each finding its rule, commit, file and line (or *the commit message*) and its fingerprint, never the value, then:
+`betterleaks git --redact --no-banner -s --allow-external-objects --include=commit-messages -c <settings> --commit-list-file=<file> -o <report>.json .`
+
+`--allow-external-objects` is for a clone that borrows another's objects, which is otherwise not read. The scanner's own output is thrown away. The commit list and the report are in a temporary directory that goes with the run.
+
+`check_secrets.toml` is the tool's own rules (`[extend] useDefault = true`) and one more, `doppler-token-other`, for Doppler's other tokens: `\bdp\.(?:st|sa|scim|audit|ct)\.(?:[a-z0-9_-]{2,35}\.)?[A-Za-z0-9]{40,44}\b`. The builder checks the kinds against Doppler's own page.
+
+**What it answers**, the first row that holds:
+
+| | prints | exit |
+|---|---|---|
+| the report lists a finding that is not accepted, whatever else it says | the refusal below | 3 |
+| the scanner exited 0 and the report has `schema_version` `"1"` and `scan.state` `complete`, or its every finding is accepted and it has those two | nothing; by hand, *no secret found in N commits* | 0 |
+| anything else: the scanner is missing, failed, left no report or one that is not whole, git failed, or the time ran out | one line, *not scanned for secrets*, with the reason and the cure below | 2 |
+
+When the time runs out the scanner's whole process group is ended.
+
+### 2. The hook
+
+`files/scripts/git-hooks/pre-push` reads git's ref lines once, runs its main-branch guard on them as now, and then hands them to the script. **It refuses the push, with exit 1, only on the script's exit 3.** Every other exit lets the push go. An exit that is none of 0, 2 and 3, a crash of the script or no `python3`, prints *not scanned for secrets* first. The refusal is never exit 2, which the hook's shim reads as *the launcher could not run the pin* and lets through.
+
+So a scan that is slow, missing or broken never stops work, and never reads as clean (§7.15): the line says so. **What follows it is the second look:**
+
+- **The session** runs the scan by hand, before it opens the pull request, or before it merges where one is open. If that cannot scan either, it says *not scanned for secrets* in the pull request.
+- **The person**, who alone can install the tool, is told by the full attention report (`nudge_user_attention.py`, not the line at a session's start): one line, once for the machine, when `betterleaks` is not on `PATH` and any repo of the roster does not set the scan `off`.
+
+**Why 10 seconds.** The system's own pushes give up by a clock that counts the hook's time: at 60 seconds in `ledger_next_id.py` and `gate_sweep.py`, and at 20 in ShiftLead's `board.py`, whose whole press has 40. The longest scan above, a whole history, took 3.5. A press with under 10 seconds left can still fail on a hung scanner, and says so, as it does for any slow push.
+
+**`secret-scan = "off"`** in the repo's `docs/cadence.toml` stops the hook's scan and its line, for a repo that does not want it. It is a repo key like `publish-gate` (§9.18.4), whose one value is `off`. The hook reads the main checkout's file, as the shim does for the pin, so a branch cannot turn its own scan off. A file that cannot be read, or any other value, scans. A run by hand scans whatever it says.
+
+### 3. The two texts
+
+For each finding, its rule, commit, file and line (or *the commit message*) and its fingerprint, never the value, and then:
 
 ```
 pre-push: BLOCKED — a secret is in the commits you are pushing (cadence.md §7.20).
   cure: take it out of the commit that adds it (amend it, or rebase); a later commit that deletes it still pushes it.
-  not a secret? in the commit that adds it (amend or rebase), end its line with `betterleaks:allow` and why. Where that commit must stay, or the file takes no comment, commit its fingerprint to docs/secrets-accept.txt.
+  not a secret? end its line with `betterleaks:allow` and why, in the commit that adds it. Where the file takes no comment,
+  or that commit must stay: ALLOW_SECRET=<fingerprint>[,<fingerprint>] git push …, and say so in the pull request.
 ```
 
-**§7.20's text**: *A later commit that deletes it leaves it in the history, so amend or rebase the commit that added it. One that was ever pushed is known: tell the person, who replaces it, before anything else. Keep the value itself out of the ledger, the board and the pull request. A value that is no secret, a test's made-up key, is accepted on its line, in the commit that adds it, with `betterleaks:allow` and the reason; or, where that commit must stay or the file takes no comment, by its fingerprint in `docs/secrets-accept.txt`, one to a line, under a `#` line that says why. The review reads each acceptance.*
+By hand the first line is `check_secrets: a secret is in these commits (cadence.md §7.20).` and the last names the script in place of `git push`.
 
-`docs/secrets-accept.txt` holds a hash of the value and not the value, and is made by hand when first needed.
+```
+pre-push: not scanned for secrets: <reason>. The push goes on.
+  cure: <the install line, where the scanner is missing; then> run `<the script, as this repo runs it>` before you open or merge the pull request (cadence.md §7.20).
+```
 
-**What it does not do.** It holds only where the hook runs: a machine with no launcher or one that cannot resolve the pin, a clone whose own `pre-push` hook or `core.hooksPath` was kept, and a repo that opted out of the hook push unscanned, `required` or not. A secret typed only while a merge's conflict is resolved is not seen: `--include=merges` would refuse a push for what `main` already holds. Nor is an annotated tag's message, nor, on a push to a remote with no tracking refs here, a commit that another remote already has, a private one included. It reads no old history: a repo that wants that runs the scanner once by hand. The forge's own scanning, and turning it on, is TD-327's.
+The install line: *install betterleaks 2.0.3 or a later 2.x on your PATH: https://github.com/betterleaks/betterleaks/releases*. The script as this repo runs it is `agent-cadence run check_secrets.py` in a repo with a pin, else its path, as the attention report's settings line does it.
 
-The refusal, §7.20 (the next free number when this was written), and its lines in the guides: `builder.md`, *Read the page when*: *a push is refused for a secret: §7.20*; `reviewer.md`, *Read the page when*: *the change accepts a value the secret scan found: §7.20*. The rule opens: **When a push is refused for a secret, take the secret out of the commits themselves, and replace a real one that was ever pushed.**
+**The fingerprint** is the scanner's: the SHA-256 of the value, the same in every commit and file. `ALLOW_SECRET` accepts those values for that one run. Anything in it that is not 64 hex digits is named and accepts nothing. The hash of a weak password can be guessed from, so it goes in no file, commit or pull request.
 
-## The build, as it was planned
+### 4. The rule: §7.20
+
+*§7.20* stands for the next free number under §7 when the build lands, and every citation of it follows.
+
+> **§7.20** **When a push is refused for a secret, take the secret out of the commits themselves, and tell the person of a real one that was ever pushed.** The pre-push hook searches the commits the remote lacks, with `check_secrets.py`. A later commit that deletes the secret leaves it in the history: amend or rebase the one that added it.
+> - **One that was ever pushed is known**, on a private repo too: tell the person, who replaces it at its provider, before anything else. Taking it out of the history does not undo it. Never write the value or its fingerprint in the ledger, the board, a commit or the pull request.
+> - **A value that is no secret**, a test's made-up key, is accepted on its line with `betterleaks:allow` and the reason, in the commit that adds it. Where that cannot be, accept it for the one push with `ALLOW_SECRET`, and name its file and the reason in the pull request. The review reads each acceptance.
+> - ***Not scanned for secrets*** is no clean result. Run `check_secrets.py` by hand before you open the pull request, or before you merge where one is open; if that cannot scan either, say *not scanned for secrets* in the pull request.
+> - **It holds only where the hook runs:** not with `--no-verify`, nor in a clone that kept its own hook. A repo that must refuse a secret from anywhere needs its forge to do it (§4.12.13).
+
+`builder.md`, *Read the page when*: *a push is refused for a secret, or was not scanned: §7.20*. `reviewer.md`, the same: *the change accepts a value the secret scan found: §7.20*.
+
+### 5. Beside TD-327
+
+TD-327 has the settings script turn the forge's scanning on for public repos, and leaves a private one's to its owner because it is paid. This design agrees and changes none of it. Its §4.12.13 says where each check belongs, and asks that whichever of the two is built second put the scan there: the secrets row then names §7.20 beside the forge, and *On GitHub nothing looks* becomes *Where the scan of §7.20 runs, it looks before the push; elsewhere, on GitHub nothing looks.* If this build is second, it makes that edit. If it is first, it leaves *(§4.12.13)* out of §7.20's last line and writes in the Log of TD-327's build of the rules (TD-373, on PR #402) that both are to be added. If Paul turns TD-327 down, neither is needed.
+
+### What it does not do
+
+It does not see a secret typed only while a merge's conflict is resolved (reading merges would refuse a push for what `main` already holds), an annotated tag's message, a file over 64 MiB, or, on a push to a remote with no tracking refs here, a commit another remote already has. It reads no old history by itself: the change log asks each repo to run `check_secrets.py HEAD` once. A launcher that must first fetch a new pin takes its own time, before the 10 seconds start.
+
+## The build
+
+One, `Part of` TD-368 and held by Paul's decision.
 
 | Build | Done when |
 |---|---|
-| **The scan before a push.** `check_secrets.py` and its settings; the hook's call; `secret-scan` in `cadence_config.py`, the seed and §9.18.4; §7.20, its number in `rule_numbers.txt`, its reason in `cadence-rationale.md` and its lines in `builder.md` and `reviewer.md`; the payload lists (`sync.sh`, README); one `cadence-changes.md` entry with the install line. Tests are offline, with a stand-in scanner on `PATH` that records its arguments, the commit list on its input, the accepted file's text and its environment, and answers as the real one did, captured once | in a fixture repo a push with a finding is refused with the text above and no value in it; a clean one passes in silence; the scanner's recorded arguments are those above, the settings file, borrowed objects and commit messages among them, with no `BETTERLEAKS_*` variable passed on; the commit list is exactly what the remote lacks; an acceptance in the pushed commit accepts and one left uncommitted does not; `off` scans nothing, a branch that sets `off` is still scanned, and an unreadable or unknown setting acts as `required`; a push to a remote with no tracking refs scans only what no remote has; a missing, failing or hung scanner, and a report that is not whole, print *not scanned* and pass, and are refused with exit 1 under `required`, through the shim too; with a hung scanner and two refs the hook returns within its 10 seconds; a deletion and a push with no new commit scan nothing; a linked worktree's push is scanned; a merge of a `main` that holds a finding is pushed; the main-branch guard refuses as before. Its pull request says what the real scanner did with a planted Doppler token |
+| **The scan before a push.** `check_secrets.py` and `check_secrets.toml`; the hook's call; the attention report's line; `secret-scan` in `cadence_config.py`, the seed and §9.18.4; §7.20, its number in `rule_numbers.txt`, its reason in `cadence-rationale.md`, its lines in `builder.md` and `reviewer.md`; the adoption checklist's step 1 (the scanner is installed beside the launcher); the payload lists (`sync.sh`, README); section 5's edit; one `cadence-changes.md` entry: the install line, what a refused or unscanned push asks, and *once for each repo, run `check_secrets.py HEAD` and tell the person of what looks real*. Tests are offline, with a stand-in scanner on `PATH` that records its arguments, its commit list and its environment, and answers with reports captured from the real one | in a fixture repo: a push with a finding is refused with exit 1, through the shim too, with section 3's text and no value in it, and a clean one passes in silence; the recorded arguments are those above, with no `BETTERLEAKS_*` variable passed on; the commit list is exactly what the remote lacks, for one ref, for two, for a merge of a `main` the remote has, and for a remote with no tracking refs, where it is what no remote has; a deletion and a push of no new commit run no scanner; a scanner that is missing, fails, writes no report, writes one that is not whole or of another version, or hangs, and a script that crashes, each print *not scanned for secrets* and let the push go, the hung one within 10 seconds and with no process of it left; a report that is not whole but lists a finding refuses; `ALLOW_SECRET` accepts the value it names, not a second one, and names a malformed one; `off` in the main checkout scans nothing and prints nothing, while on a branch alone, unreadable or of another value it scans; by hand the exits are 0, 2 and 3, the default is the branch's own commits, and a run past 10 seconds goes on; the attention report has the line when the scanner is missing, not when it is there nor when every repo is `off`, and `--due-only` never has it; the main-branch guard refuses as before. The pull request shows what the real scanner did with a made-up Doppler token of each kind, a password, and a line marked `betterleaks:allow` |
 
 ## Consequences
 
-- Each push takes about a third of a second longer where the scanner is installed, and prints a line where it is not. A repo's first push of a long history takes seconds.
-- Each machine installs one more program by hand to be covered.
+- Each push takes about 0.3 seconds longer where the scanner is installed, and prints two lines where it is not.
+- One more program is installed by hand on each machine, and kept up by hand.
+- By the histories above, about one commit in 230 of the private repos would have been stopped, most for a value that is no secret.
+- A secret pushed from a machine without the scanner, or past the hook, to a private GitHub repo is still found by nobody.
 
 ## Revisit triggers
 
+- Someone Paul does not run machines for pushes to a private repo, or a secret reaches one past the scan: the forge's own protection is then worth its price.
+- GitHub makes it free on private repos, or sells it to a personal account.
 - betterleaks stops being kept, or its false findings stop pushes more than rarely.
+- betterleaks knows Doppler's other tokens: `check_secrets.toml` goes.
