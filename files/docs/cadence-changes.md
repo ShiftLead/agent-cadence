@@ -12,6 +12,18 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — Builders and reviewers are told of the three faults code reviews keep finding
+Do: let no failure read as success (§7.15), see each new test fail without its change (§7.16), remove what a change replaces and correct what describes it (§7.17), write type hints that say what a value is (§7.19), and read §7.18 before you add a dependency. Reviewing code: look for the first three; break the change, run its tests and name each break none catches (never on a fork's PR); a bug's fix with no test that fails without it is `build-changing`, unless the PR says why none can hold it and how it was checked.
+See: cadence.md §7.15 to §7.19, §4.8.23; `procedures/cadence.md` step 3; TD-367.
+
+## 2026-12-23 — A layer's rule may be keyed to the appendix, `§A.1 add: …`
+Do: in your cadence layer, open a rule that changes the appendix with its number (`§A.1`, or `§A` for all of it), as for any other §; until now such a line was read as unkeyed. `cadence_layer.py --effective` shows it, last.
+See: cadence.md §9.18.9; TD-339.
+
+## 2026-12-23 — Each suite run leaves a line of how long it waited and what it used
+Do: read `suite_slot.py usage` for the wait, run time, cores and peak memory per repo and command. A suite that calls `suite_slot.take()` itself calls `slot.ended("passed")` or `slot.ended("failed")` once its workers have ended; without it the line says no outcome. Which run goes when is unchanged.
+See: cadence.md §4.12.4; `suite_slot.py --help`; TD-360.
+
 ## 2026-12-23 — A review record whose table header has no opening or closing pipe is refused, not read as having no table
 Do: open and close the header row of the Reviews and findings tables with `|`. `review_stats.py --tally` and `--verdict` exit 2 naming a header that lacks either pipe, and the gate sweep names the record and does not record its Go: fix the header and run it again.
 See: cadence.md §4.8.18; TD-371.

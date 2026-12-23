@@ -55,7 +55,12 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    or checkout — and you leave its tree alone until it reports; the prompt names the change's
    load-bearing claims, marks which figures are unchecked, and asks for each to be re-derived and
    its premise tested, not only the diff read; a code PR's prompt also says *look for a second copy
-   of a rule, as cadence.md §4.8.4 and §7.9 say, and name the other place* (TD-314); with more than one reviewer model (`get review-model`
+   of a rule, as cadence.md §4.8.4 and §7.9 say, and name the other place* (TD-314), and
+   *break the change, run the tests that cover it and name each break none catches (never on a
+   fork's pull request, which is read and not run, §4.12.3); look for a failure that reads as success
+   and for anything left stale, as cadence.md §4.8.23 says; a bug's fix with no test that fails
+   without it is `build-changing` unless the pull request says why no test can hold it and how it was
+   checked* (TD-316; in words and not by its number alone, since a reviewer may not open the page); with more than one reviewer model (`get review-model`
    prints the ordered list), each round is one pass through the list, one review at a time in its
    order, each review's fixes committed before the next. **A design plan's rounds** (cadence
    §4.8.6, §4.8.11) ask for each round from the same list, the fact-checks from

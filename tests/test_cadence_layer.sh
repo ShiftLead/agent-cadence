@@ -160,7 +160,7 @@ git -C "$OWN" checkout -q -- cadence-personal.md
 
 # 7. the real runner: the layer's frame names it the person's rules, not data
 D="$TMP/consumer"; mkdir -p "$D/scripts"; git init -q -b main "$D"
-cp "$DC/files/scripts/cadence_hooks.sh" "$SCRIPT" "$DC/files/scripts/cadence_config.py" "$D/scripts/"
+cp "$DC/files/scripts/cadence_hooks.sh" "$SCRIPT" "$DC/files/scripts/cadence_config.py" "$DC/files/scripts/cadence_rule.py" "$D/scripts/"
 out=$(cd "$D" && CLAUDE_PROJECT_DIR="$D" "$D/scripts/cadence_hooks.sh" --session-start </dev/null 2>/dev/null)
 grep -A1 -x "\[cadence hook cadence_layer.py — the person's own cadence rules, from the layers their machine's cadence.toml names (cadence.md §9.18)\]" <<< "$out" \
   | tail -1 | grep -q "^The person.s own cadence rules: 1 layer named" \
@@ -466,6 +466,38 @@ out=$(python3 "$SCRIPT" --effective); rc=$?
 $out"
 printf 'just prose\n' > "$K/b/l.md"
 [ -z "$(hook | grep "rules by §")" ] && ok "10h a layer with no keyed rule: no by-§ line at session start" || bad "10h"
+
+# 10n (TD-339): the rule numbers are cadence_rule.py's, the appendix among them
+printf '§a.1 add: lower case\n§A.1 override: mirror nightly\n§9.1 add: x\n§A override: my own\n§A.99 add: none\n' > "$K/a/l.md"
+printf '[[layers]]\npath = "%s"\n' "$K/a/l.md" > "$CFG"
+out=$(python3 "$SCRIPT" --effective); rc=$?
+[ "$rc" = 1 ] && [ "$(grep '^§' <<< "$out" | tr '\n' ' ')" = "§9.1 §A §A.1 §A.99 " ] \
+  && grep -qxF "  layer 1 line 1 add: lower case — superseded by layer 1's §A.1 override (line 2)" <<< "$out" \
+  && grep -qxF "  layer 1 line 2 override: mirror nightly — superseded by layer 1's §A override (line 4)" <<< "$out" \
+  && [ "$(grep '^warning' <<< "$out")" = "warning: layer 1 line 5: §A.99 names no rule in cadence.md, so what it changes is unknown" ] \
+  && ok "10n §A and §A.1 key the appendix, in either case, listed last; §A.99 is unknown" || bad "10n rc=$rc
+$out"
+out=$(hook); rc=$?
+[ "$rc" = 0 ] && grep -qF '; §A: layer 1 overrides; §A.1: nothing holds' <<< "$out" && ok "10o the hook's by-§ line takes an appendix key" || bad "10o rc=$rc
+$out"
+# the same script beside a cadence.md of the test's own: what cadence_rule.py calls no rule keys nothing
+mkdir -p "$TMP/own/scripts" "$TMP/own/docs"; cp -r "$DC/files/scripts/." "$TMP/own/scripts/"
+cat > "$TMP/own/docs/cadence.md" <<'EOF'
+## 1. One
+- **§1.1** **A rule.** It cites **§1.2** in the middle of a line.
+- **§1.1.1** **A sub-rule.**
+```
+## 7. Fenced
+- **§1.3** **Fenced.**
+```
+## Appendix: more
+- **§A.1** **An appendix rule.**
+EOF
+printf '§1 add: x\n§1.1 add: x\n§1.1.1 add: x\n§A.1 add: x\n§1.2 add: x\n§1.3 add: x\n§7 add: x\n' > "$K/a/l.md"
+out=$(python3 "$TMP/own/scripts/cadence_layer.py" --effective); rc=$?
+[ "$rc" = 1 ] && [ "$(grep '^warning' <<< "$out" | grep -o '§[0-9A.]*' | tr '\n' ' ')" = "§1.2 §1.3 §7 " ] \
+  && ok "10p a mid-line or fenced **§N.M**, and a fenced section, are no § to key" || bad "10p rc=$rc
+$out"
 
 # 11. the attention report (TD-126 (3)): an own layer's clone with work no other machine has is
 # a section of --report, read from the setting — the roster is never written and a pin never named
