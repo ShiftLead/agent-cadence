@@ -136,6 +136,23 @@ passes "9c until skip names it, a glob with a comma in it too"
 conf 'skip = ["vendor/**"]' 'exempt = []'
 fails "9d with nothing exempt a test's hints are asked for" "tests/a.py:1:7: ANN001"
 
+# 9e to 9i. ruff's `*` crosses `/`, so a glob covers the folders below too, and --help says so (TD-386)
+nested() { repo "$@"; put tests/s1.py <<< 'import os'; put tests/sub/b.py <<< 'import os'; put other/s2.py <<< 'import os'; }
+only() { run; local got; got=$(grep -oE '^[^ :]+\.py:1:8: F401' <<< "$out" | cut -d: -f1 | sort | paste -sd' ')
+         [ "$rc" = 1 ] && [ "$got" = "$2" ] && ok "$1" || bad "$1 (F401 in: $got)"; }   # the files still read
+nested 'skip = ["tests/s*.py"]'
+only "9e a skip of tests/s*.py covers tests/sub/b.py too" "other/s2.py"
+nested '[lint.drop]' '"F401 @ tests/s*.py" = "a test"'
+only "9f and so does a drop" "other/s2.py"
+nested 'skip = ["s*.py"]'
+only "9g a skip with no / covers that name in any folder" "tests/sub/b.py"
+nested 'skip = ["tests/{s1,s2}.py"]'
+only "9h one that names its files keeps to its folder" "other/s2.py tests/sub/b.py"
+repo 'exempt = ["tests/s*.py"]'; put tests/sub/b.py <<< 'def f(x): return x'
+passes "9i exempt reads its globs alike"
+out=$(python3 "$LINT" --help); rc=$?
+says '`*` crosses `/`: `tests/*.py` covers `tests/sub/b.py` too' && ok "9j --help says it" || bad "9j"
+
 # 10. the config's extend chain, as ruff settles it
 repo 'tiers = "bug, dead"'; printf 'import sys\nimport os\n\nprint(os, sys)\n' | put src/a.py
 mkdir -p "$R/conf"; printf '[lint]\nextend-select = ["I001"]\n' > "$TMP/base.toml"
