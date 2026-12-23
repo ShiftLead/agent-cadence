@@ -1515,6 +1515,11 @@ class MainLine:
         say, and the caller asks git for this branch alone."""
         if self.unreadable or not _listable(names):
             return None
+        # git reads a leading `:`, and `*`, `?` and `[`, in a name it is given as a pattern, so over such a
+        # name the patches compared may leave the file out, or hold another: what the path-limited listing
+        # of one branch alone does not take for a candidate, this list must not either.
+        if any(f.startswith(":") or set(f) & set("*?[") for f in names):
+            return None
         # What is not in base's history is the newest n of the line, wherever base itself lies (a
         # merge-base may be on a merged side branch, and so not on the line at all).
         n = self.at.get(base)

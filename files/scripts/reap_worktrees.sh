@@ -465,6 +465,7 @@ stop_asking() {
 
 reapable=()
 reapable_branch=()
+reapable_at=()
 reapable_subs=()
 report=""
 unseen=0          # worktrees not looked at, or not to the end, when the time ran out
@@ -476,53 +477,14 @@ while read -r c; do
     [[ -n "$c" ]] && LIVE_REAL+=("$(realpath "$c" 2>/dev/null)/")
 done <<< "$LIVE_CWDS"
 
-# Two passes, one report in `git worktree list`'s order. The first asks only whether each one's work
-# has landed; the second makes the other checks, on the landed ones first, since no other can be
-# removed: a run that is cut short has then lost the rows that matter least (TD-362).
-wt_path=(); wt_real=(); wt_branch=(); wt_landed=(); rows=()
-first=(); rest=()
-while read -r path; do
-    [[ -z "$path" ]] && continue
-    path_real="$(realpath "$path" 2>/dev/null)"
-    [[ "$path_real" == "$ROOT_REAL" ]] && continue
-    time_up && { unseen=$((unseen+1)); continue; }
+# at_of <worktree>: the commit and the branch it is on, one word each.
+at_of() { git -C "$1" rev-parse HEAD --abbrev-ref HEAD 2>/dev/null | tr '\n' ' '; }
 
-    branch="$(git -C "$path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
-
-    # landed: compare only the files this branch touched (see header).
-    #
-    # A branch that touches NOTHING is reported "empty", never "landed" — and
-    # that distinction is load-bearing. A worktree created moments ago has no
-    # commits yet, so its diff from the merge-base is empty; calling that
-    # "landed" would mark every freshly-opened topic reapable before its
-    # session has written a line. (Caught exactly that way, against a live
-    # worktree, which is why this is spelled out rather than terse.) Empty
-    # means nothing to prove landed, so it is kept.
-    #
-    # The file list is NUL-separated into an array and passed quoted. An earlier
-    # version interpolated it unquoted, which bash word-split on spaces: the
-    # fragments reached `git diff` as pathspecs matching nothing, and
-    # `--quiet` with a pathspec that matches nothing exits 0 — silently, no
-    # error — so the branch was reported LANDED without its content ever being
-    # compared. Reproduced end to end: a branch whose only work was in a file
-    # absent from origin/main was reaped and its commit left unreachable. Found
-    # by adversarial review, in a repo that already tracked a dozen filenames
-    # containing spaces — a live landmine, not a theoretical one. Any repo with
-    # spaces anywhere in a tracked path has it.
-    landed="no"
-    if [[ "$branch" != "HEAD" && "$branch" != "?" ]]; then
-        landed_of "$branch"; landed="$LANDED"
-    fi
-    time_up && { unseen=$((unseen+1)); continue; }
-    i=${#wt_path[@]}
-    wt_path+=("$path"); wt_real+=("$path_real"); wt_branch+=("$branch"); wt_landed+=("$landed")
-    if [[ "$landed" == "yes" || "$landed" == "since" ]]; then first+=("$i"); else rest+=("$i"); fi
-done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')
-
-for i in ${first[@]+"${first[@]}"} ${rest[@]+"${rest[@]}"}; do
-    time_up && { unseen=$((unseen+1)); continue; }
+# judge <n>: every check but landed on the n-th worktree, and its row and verdict.
+wt_path=(); wt_real=(); wt_branch=(); wt_landed=(); wt_at=(); rows=()
+judge() {
+    local i="$1" n b c row="" blockers subblockers clean idle unlocked nested nested_pid verdict dirt
     path="${wt_path[$i]}"; path_real="${wt_real[$i]}"; branch="${wt_branch[$i]}"; landed="${wt_landed[$i]}"
-    row=""
 
     # clean: untracked scratch counts, because reaping it destroys it.
     # A `git status` that FAILS (directory moved or deleted out from under the
@@ -532,6 +494,12 @@ for i in ${first[@]+"${first[@]}"} ${rest[@]+"${rest[@]}"}; do
     # is one refactor away from being trusted.
     blockers=""
     subblockers=""
+    # the nested check (below) runs beside `git status`: the two are most of a worktree's time
+    nested_pid=""
+    if [[ -x "$HYDRATE" ]]; then
+        within "$HYDRATE" --check --quiet "$path" >/dev/null 2>&1 </dev/null &
+        nested_pid=$!
+    fi
     if git -C "$path" rev-parse --git-dir >/dev/null 2>&1; then
         dirt="$(within git -C "$path" status --porcelain --untracked-files=all 2>/dev/null)"
         [[ $? -eq 124 && $LIMIT -gt 0 ]] && CUT=1   # cut short: no output, and not clean for that
@@ -586,16 +554,18 @@ for i in ${first[@]+"${first[@]}"} ${rest[@]+"${rest[@]}"}; do
     # worktree remove` can see one. `--check` mutates nothing and exits non-zero
     # when anything nested is unsaved, so an absent or failing script reads as
     # "no" and keeps the worktree, never as "yes".
-    if [[ ! -x "$HYDRATE" ]]; then
+    if [[ -z "$nested_pid" ]]; then
         nested="n/a"
-    elif within "$HYDRATE" --check --quiet "$path" >/dev/null 2>&1; then
+    elif wait "$nested_pid"; then
         nested="ok"
     else
         nested="no"
     fi
 
     # Out of time while this one was judged: some of the answers above may be a step cut short.
-    time_up && { unseen=$((unseen+1)); continue; }
+    time_up && { unseen=$((unseen+1)); return; }
+    # A commit or a checkout made in it while it was judged: the landed answer is of another commit.
+    [[ "$(at_of "$path")" == "${wt_at[$i]}" ]] || landed="no"
 
     if [[ ( "$landed" == "yes" || "$landed" == "since" ) && "$clean" == "yes" && "$idle" == "yes" && "$unlocked" == "yes" \
           && ( "$nested" == "ok" || "$nested" == "n/a" ) ]]; then
@@ -607,6 +577,7 @@ for i in ${first[@]+"${first[@]}"} ${rest[@]+"${rest[@]}"}; do
         # the reaper also runs against worktrees it did not create.
         reapable+=("$path")
         reapable_branch+=("$branch")
+        reapable_at+=("${wt_at[$i]}")
         reapable_subs+=("$(git -C "$path" submodule foreach --quiet --recursive pwd 2>/dev/null | head -1)")
     else
         verdict="keep"
@@ -629,6 +600,54 @@ for i in ${first[@]+"${first[@]}"} ${rest[@]+"${rest[@]}"}; do
         done <<< "$subblockers"
     fi
     rows[i]="$row"
+}
+
+# A worktree whose work has landed is judged at once and the others after all of those, since no
+# other can be removed: a run that is cut short has then lost the rows that matter least (TD-362).
+# The report keeps `git worktree list`'s order.
+rest=()
+while read -r path; do
+    [[ -z "$path" ]] && continue
+    path_real="$(realpath "$path" 2>/dev/null)"
+    [[ "$path_real" == "$ROOT_REAL" ]] && continue
+    time_up && { unseen=$((unseen+1)); continue; }
+
+    at="$(at_of "$path")"   # before the landed question, so that a commit made after it shows
+    branch="$(git -C "$path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+
+    # landed: compare only the files this branch touched (see header).
+    #
+    # A branch that touches NOTHING is reported "empty", never "landed" — and
+    # that distinction is load-bearing. A worktree created moments ago has no
+    # commits yet, so its diff from the merge-base is empty; calling that
+    # "landed" would mark every freshly-opened topic reapable before its
+    # session has written a line. (Caught exactly that way, against a live
+    # worktree, which is why this is spelled out rather than terse.) Empty
+    # means nothing to prove landed, so it is kept.
+    #
+    # The file list is NUL-separated into an array and passed quoted. An earlier
+    # version interpolated it unquoted, which bash word-split on spaces: the
+    # fragments reached `git diff` as pathspecs matching nothing, and
+    # `--quiet` with a pathspec that matches nothing exits 0 — silently, no
+    # error — so the branch was reported LANDED without its content ever being
+    # compared. Reproduced end to end: a branch whose only work was in a file
+    # absent from origin/main was reaped and its commit left unreachable. Found
+    # by adversarial review, in a repo that already tracked a dozen filenames
+    # containing spaces — a live landmine, not a theoretical one. Any repo with
+    # spaces anywhere in a tracked path has it.
+    landed="no"
+    if [[ "$branch" != "HEAD" && "$branch" != "?" ]]; then
+        landed_of "$branch"; landed="$LANDED"
+    fi
+    time_up && { unseen=$((unseen+1)); continue; }
+    i=${#wt_path[@]}
+    wt_path+=("$path"); wt_real+=("$path_real"); wt_branch+=("$branch"); wt_landed+=("$landed"); wt_at+=("$at")
+    if [[ "$landed" == "yes" || "$landed" == "since" ]]; then judge "$i"; else rest+=("$i"); fi
+done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')
+
+for i in ${rest[@]+"${rest[@]}"}; do
+    time_up && { unseen=$((unseen+1)); continue; }
+    judge "$i"
 done
 for i in "${!rows[@]}"; do report+="${rows[$i]}"; done
 
@@ -768,6 +787,10 @@ for i in "${!reapable[@]}"; do
             continue
         fi
         force=(--force)
+    fi
+    if [[ "$(at_of "$path")" != "${reapable_at[$i]}" ]]; then   # a commit made since is not landed
+        echo "$path changed since the report — left alone" >&2
+        continue
     fi
     if git worktree remove ${force[@]+"${force[@]}"} "$path" 2>&1; then
         echo "removed worktree $path"

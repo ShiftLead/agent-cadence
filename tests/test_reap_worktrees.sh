@@ -796,6 +796,10 @@ mkwt r25d latin 'echo l > "$(printf "l\351.txt")"; git add -A .; git commit -qm 
 main_edit r25d 'echo later >> "$(printf "l\351.txt")"' "main edits it again"
 mkwt r25d oddname 'echo o > "$(printf "o\001dd.txt")"; git add -A .; git commit -qm odd'; squash r25d oddname
 main_edit r25d 'echo later >> "$(printf "o\001dd.txt")"' "main edits the odd one again"
+# git reads `:x` as a pattern that is not the file: the branch's own `:x` is on no main
+mkwt r25d colon 'echo mine > :x; echo same > colon.txt; git add -A .; git commit -qm colon'
+main_edit r25d 'echo theirs > :x; echo same > colon.txt; git add -A .' "main writes another :x and the same colon.txt"
+main_edit r25d 'echo later >> colon.txt' "main edits colon.txt again"
 # a merge-base that is not on main's first-parent line: a side branch, merged as a merge
 mkwt r25d side 'echo s > side.txt; git add side.txt; git commit -qm side'
 git -C "$R" worktree add -q -b offside "$R/.claude/worktrees/offside" side
@@ -807,7 +811,7 @@ out=$(report r25d)
 for b in aa zz delold oddname offside; do
     grep -q "landed=since .*REAPABLE" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b reads landed=since" || bad "$b: $(verdict_for "$out" $b) / $out"
 done
-for b in boom died latin; do
+for b in boom died latin colon; do
     grep -q "landed=no .*keep" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b, which it cannot answer for, reads landed=no, kept" || bad "$b: $(verdict_for "$out" $b)"
 done
 [ "$(wc -l < "$ASK_LOG")" = 2 ] && ok "one process for the run, and one more after it died" || bad "processes started: $(wc -l < "$ASK_LOG")"
@@ -815,7 +819,7 @@ chk=$(cd "$R" && python3 - "$DC/files/scripts" <<'PY' 2>&1
 import sys
 sys.path.insert(0, sys.argv[1])
 import check_cadence as C
-names = ("aa", "boom", "died", "zz", "delold", "oddname", "offside", "side", "plain")
+names = ("aa", "boom", "died", "zz", "delold", "oddname", "colon", "offside", "side", "plain")
 alone = {b: C.landed_since_edited(".", b) for b in names}
 main = C.MainLine(".")
 together = {b: C.landed_since_edited(".", b, main=main) for b in names}
@@ -856,6 +860,34 @@ out=$(cat "$TMP/r25f.out")
 [ ! -d "$TMP/r25f/.claude/worktrees/found" ] && [ -d "$TMP/r25f/.claude/worktrees/stuck" ] \
     && [ "$(git -C "$TMP/r25f" for-each-ref refs/heads/stuck refs/heads/unseen1 refs/heads/unseen2 | wc -l)" = 3 ] \
     && ! grep -q "nothing was removed" <<< "$out" && ok "--reap at its limit removes what it judged, and nothing it did not look at" || bad "cut --reap: $out"
+# a commit made in a landed worktree while the run judges it, or removes another: it is on no main, so the
+# tree is clean and its landed answer is stale. The nested check stands in for whoever commits.
+for who in early late; do
+    mkrepo r25g$who
+    cat > "$TMP/r25g$who/scripts/hydrate_worktree.sh" <<SH
+#!/usr/bin/env bash
+if case "\$*" in $([ $who = early ] && echo '--check*bbb' || echo '--dehydrate*aaa')) true ;; *) false ;; esac; then
+    cd "$TMP/r25g$who/.claude/worktrees/bbb" && [ ! -e new.txt ] && echo new > new.txt && git add new.txt && git commit -qm "made during the run" >/dev/null
+fi
+exit 0
+SH
+    chmod +x "$TMP/r25g$who/scripts/hydrate_worktree.sh"
+    ( cd "$TMP/r25g$who" && git add -A && git commit -qm "commits meanwhile" && git push -q origin main )
+    for t in aaa bbb; do mkwt r25g$who $t "echo $t > $t.txt; git add $t.txt; git commit -qm $t"; squash r25g$who $t; done
+    out=$(report r25g$who --reap)
+    [ $who = late ] || grep -q "landed=no .*keep" <<< "$(verdict_for "$out" bbb)" || bad "a commit made while it was judged: $(verdict_for "$out" bbb)"
+    [ -f "$TMP/r25g$who/.claude/worktrees/bbb/new.txt" ] && git -C "$TMP/r25g$who" cat-file -e bbb:new.txt 2>/dev/null \
+        && [ ! -d "$TMP/r25g$who/.claude/worktrees/aaa" ] && ok "a commit made during the run ($who) survives --reap" || bad "commit during the run ($who): $out"
+done
+# the time runs out in the landed questions: the landed worktree already judged keeps its row
+mkrepo_ignoring r25h; R="$TMP/r25h"; cp "$DC/files/scripts/check_cadence.py" "$R/scripts/"
+printf '\n\ndef landed_since_edited(*a, **k):\n    import time\n    time.sleep(60)\n' >> "$R/scripts/check_cadence.py"
+( cd "$R" && git add -A && git commit -qm "a question that hangs" && git push -q origin main )
+mkwt r25h judged 'echo j > j.txt; git add j.txt; git commit -qm j'; squash r25h judged
+mkwt r25h waits 'echo w > w.txt; git add w.txt; git commit -qm w'
+out=$(report r25h --quiet --limit 8)
+grep -q "REAPABLE" <<< "$(verdict_for "$out" judged)" && [ -z "$(verdict_for "$out" waits)" ] && grep -q "1 worktree(s) and 0 branch(es) not looked at" <<< "$out" \
+    && ok "cut during a landed question: the worktree judged before it is printed" || bad "cut in the question: $out"
 # nothing found, --quiet: a cut run still speaks. A limit of 1 stops before the first look.
 out=$(report r13 --quiet --limit 1)
 grep -q "1 worktree(s) and 0 branch(es) not looked at" <<< "$out" && ok "--quiet with nothing found, cut: it says how many it left" || bad "cut quiet: '$out'"
