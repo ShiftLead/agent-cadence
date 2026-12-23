@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — A layer's rule may be keyed to the appendix, `§A.1 add: …`
+Do: in your cadence layer, open a rule that changes the appendix with its number (`§A.1`, or `§A` for all of it), as for any other §; until now such a line was read as unkeyed. `cadence_layer.py --effective` shows it, last.
+See: cadence.md §9.18.9; TD-339.
+
 ## 2026-12-23 — Each suite run leaves a line of how long it waited and what it used
 Do: read `suite_slot.py usage` for the wait, run time, cores and peak memory per repo and command. A suite that calls `suite_slot.take()` itself calls `slot.ended("passed")` or `slot.ended("failed")` once its workers have ended; without it the line says no outcome. Which run goes when is unchanged.
 See: cadence.md §4.12.4; `suite_slot.py --help`; TD-360.

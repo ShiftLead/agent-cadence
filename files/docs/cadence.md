@@ -745,7 +745,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - Your own is fetched. The hook says when the clone is behind (pull: this session reads older rules), holds commits not pushed, or has no upstream. When no fetch could be made, it says that its counts are the last fetch's.
 - **§9.18.9** **Open a layer's rule that changes a § with that §, `§4.8 override: …` or `§4.8 add: …`; the repo's CLAUDE.md or AGENTS.md wins over every layer.**
   - **Precedence:** the repo's CLAUDE.md or AGENTS.md, then the layers, a later one over an earlier, then `cadence.md`. A layer is prose: it cannot replace a shared script or turn off a gate. One that cannot be read is a warning, never a failure.
-  - **`override`** replaces that § and its sub-§s as the earlier layers left it. **`add`** stacks on what stands. The line may be bare, a list item or bold.
+  - **`override`** replaces that § and its sub-§s as the earlier layers left it. **`add`** stacks on what stands. The line may be bare, a list item or bold. The § is any section or rule here, the appendix's too (`§A`, `§A.1`).
   - Any other rule is unkeyed: it holds, but no tool can say what it changes.
   - `cadence_layer.py --effective` shows each keyed rule by §, whether it holds or which later override replaced it, and then the unkeyed rules. It warns on a key that names no § here, and on one layer overriding a § twice.
   - The session-start hook ends with a one-line summary of that view. The cadence check reports the layers in one line after its rows, never in a verdict.
