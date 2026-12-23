@@ -11,7 +11,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
 *Why and how: [cadence-rationale.md §1](cadence-rationale.md#1-sessions-and-worktrees) · incidents: [cadence-incidents.md §1](cadence-incidents.md#1-sessions-and-worktrees).*
 
-- **§1.1** **Work in a worktree of your own; the main checkout belongs to one session, the anchor.** One session, the anchor, keeps the main checkout, so that the user can watch its changes in the editor. Every other concurrent session starts in a worktree:
+- **§1.1** **Work in a worktree of your own; the main checkout belongs to one session, the anchor.** One session, the anchor, keeps the main checkout, so that the user can watch its changes in the editor. Every other concurrent session starts in a worktree of its own:
   - In Claude Code: `claude --worktree <name>`.
   - In another tool: `git fetch origin`, then `git worktree add <worktree-root>/<name> -b <branch> origin/main`, then `scripts/hydrate_worktree.sh` in it, and start the session there. The worktree root is the `worktree-root` setting (§9.18.3), default `.claude/worktrees`.
   - Never `scripts/open_worktree.sh` for a worktree only a session will use: it opens an editor window on the person's desktop.
@@ -574,7 +574,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - A **gate** blocks a commit, a push or a merge. It considers only what is entering the repo: `git ls-files`, not a walk of the filesystem.
   - A **detector** hunts for lost or stranded work. It walks the disk, untracked files first.
 - **§7.13** **Put a lesson about how work is done that would hold in another of the person's repos in their cadence layer, citing the memory; a memory alone does not carry it there.**
-  - **Which lessons:** the ledger, the board, review and merge, worktrees, sweeps, memory itself. A memory keeps what is this repo's own: its code, product, data and tools.
+  - Such lessons are on the ledger, the board, review and merge, worktrees, sweeps or memory itself, for instance. A memory keeps what is this repo's own: its code, product, data and tools.
   - Key the rule by the § it changes (§9.18.9). In a repo only the person works in, the memory then points to the layer; elsewhere it stays the rule for everyone without that layer.
   - A layer rule general enough for everyone goes on to agent-cadence as a proposal.
   - A lesson true in any repo, cadence or not (*craft*), goes in `craft.md` beside the layer file. No session start prints it.
@@ -612,7 +612,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - `ledger.py`, for a `<repo>#TD-NNN` blocker (§2.4.2).
   - `review_stats.py`, which rebuilds every roster repo's design-review outcomes into `review-stats/` in the roster's directory. It is run by hand, never by a hook or a sweep; its `--help` has what it reads and writes.
 
-  Python reads it by importing `read_registry()` from `nudge_user_attention.py`, never by typing it again.
+  `ledger.py` imports `read_registry()` from `nudge_user_attention.py`, never typing it again. `check_claude_memory.sh`, `list_sessions.py` and the launcher's `gc` (`launcher/words.py`) each parse the file themselves.
 - **§9.5** **To narrow which repos `/attention remote` finds, list them in `remote_repos.txt`; with none listed it looks at all of yours on GitHub.** The file is optional, in the roster's directory (§9.2), one line each, `#` comments allowed:
   - `owner`, `owner/repo` (github.com's) or `host/owner/repo`.
   - On a GitLab host, `host/group` is a group with its subgroups' projects, or a user; `host/group/…/repo` is a project.
@@ -635,15 +635,15 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
   An unset or dangling `origin/HEAD` falls through; `git remote set-head origin -a` repairs an unset one. The pre-push guard guards the resolved branch **and always `main`**.
 
-  This is the one statement of the rule, and its copies change together (§7.9): the shell `default_branch()` in `git-hooks/pre-push`, `reap_worktrees.sh`, `open_worktree.sh` and `hydrate_worktree.sh`, and the Python one in `check_cadence.py`, `nudge_user_attention.py` and `cadence_changes.py`. `tests/test_default_branch.sh` runs every copy against the same fixtures.
+  This is the one statement of the rule, and its copies change together (§7.9): the shell `default_branch()`, verbatim in `git-hooks/pre-push`, `reap_worktrees.sh`, `open_worktree.sh` and `hydrate_worktree.sh`, and the Python one in `check_cadence.py`, `nudge_user_attention.py` and `cadence_changes.py`. `tests/test_default_branch.sh` runs every copy against the same fixtures.
 - **§9.9** **When you launch agents, export each one's short name as `AGENT_NAME` and its model as `AGENT_MODEL` or in `AGENT_MODEL_FILE`, so that its commits name both.** The hook `scripts/git-hooks/prepare-commit-msg` writes both, whatever tool commits:
   - **`Co-Authored-By: $AGENT_NAME <$AGENT_NAME@<domain>>`.** The name is short (`grinder-ao-1`), never a tmux or session id, in `[A-Za-z0-9._-]+`. The domain is `$AGENT_DOMAIN`, else git config `cadence.agentDomain`, else `shiftlead.placeholder`. With no `AGENT_NAME`, as in a person's shell, there is no such line.
   - **`Agent-Model: <adapter>/<model>`**, with or without a name: the first line of `$AGENT_MODEL_FILE`, which you rewrite when the model changes, else `$AGENT_MODEL`. An amend after a change names the new model alone.
 
-  The hook never blocks a commit, and skips a line already there. It leaves the message of a merge, a squash or `-c`/`-C <other commit>` alone; a cherry-pick or revert resumed after a conflict is the agent's and gets the lines.
+  The hook never blocks a commit, and skips an identical co-author line already there. It leaves the message of a merge, a squash or `-c`/`-C <other commit>` alone; a cherry-pick or revert resumed after a conflict is the agent's and gets the lines.
 
   **How the model is read** is one rule for the hook and for `forge.py squash-message` (its `Merged-by:`), a parity pair (§7.9). The file counts when it is regular and readable, and an empty first line falls through to `$AGENT_MODEL`. Blanks at both ends are stripped. The value is kept only as printable ASCII words single-spaced, at most 120 bytes; one that fails is left out, with no fallback. `forge.py squash-message --help` has the exact bytes. An `AGENT_NAME` that fails its form is left out by the hook, and `squash-message` refuses the merge.
-- **§9.10** **Keep `~/.config` private to one machine: never share it between hosts or bind-mount it into a devcontainer.** A devcontainer needs a `~/.config` volume of its own that persists, or a rebuild loses its roster. A lost roster makes the reports silent, never wrong.
+- **§9.10** **Keep `~/.config` private to one machine: never share it between hosts or bind-mount it into a devcontainer.** The same holds for `$XDG_CONFIG_HOME` where it is set. A devcontainer needs a `~/.config` volume that persists, or a rebuild loses its roster. A lost roster degrades to silence, never to a false warning.
 - **§9.11** **Read a missing roster as no roster on this machine, and a roster line whose repo is gone as a note, never as an error.** With no roster, a feature reads the current repo alone. A line whose path is gone, or is not a git repo, is a note on that repo's row. The roster covers this machine only: other machines' boards are read from their remotes (§9.5).
 
 ### Constellations: one project, several repos
@@ -681,7 +681,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - The format is TOML. A file that holds a setting needs Python 3.11 or newer; an older one exits 2 and names the version.
 - **§9.18.1** **Write a settings file by hand, with a comment for why; a tool only reads it, but for the two exceptions this rule names.** No tool has a `set`: writing the whole file would drop the comments. What a machine writes goes in files the tools own. The two exceptions are text edits that keep every other byte:
   - **Following a layer:** `cadence_layer.py --follow` inserts a `[[layers]]` table in the machine's file, and `--update` moves one `ref` line. The file is put back if it does not then read as the settings it had plus that change.
-  - **The pin (§9.19):** `agent-cadence adopt` appends the `[agent-cadence]` table to a repo's file, and `agent-cadence bump` moves its `ref` line and that line's tag comment.
+  - **The pin (§9.19):** `agent-cadence adopt` appends the `[agent-cadence]` table to a repo's file, and `agent-cadence bump` moves its `ref` line and that line's tag comment, each read back before it replaces the file. The launcher reads that table itself, since it runs before `cadence_config.py` is there.
 - **§9.18.2** **Set a repo's reviewers, its design rounds, its filing question and its sweep's model with these keys.**
   - `review-model` (§4.8, default `sonnet`): the reviewers, one model or a comma-separated list in round order. `get review-model --first` prints round one's.
   - `fact-check-model` (§4.8.8): one model, or `<adapter>/<model>`. Unset, it is the first `review-model`.
@@ -706,7 +706,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - `precheck` (§4.12): the repo's checks as one command, run on a PR's head by `scripts/precheck.py` at the merge gate. Its `[precheck-paths]` table names narrower commands for PRs that touch only matching paths (§4.12.8).
   - `precheck-paths-suite`, `on` or `off`, unset `off`: whether such a narrower command takes a suite slot as `precheck` does (§4.12.4). Set it `on` where that command runs tests, as a top-level key, since every key inside `[precheck-paths]` is a glob list.
   - `ledger-ids-host`, `on` or `off`, unset `on`: whether a take from the ledger-id counter (§2.10) names this machine in its commit. A repo that is public, or about to be, sets `off`.
-  - `publish-gate`, `required` or `off`, unset `off`: `required` makes the publish check (§9.18.12) exit 2 on a machine with no `publish-names`, where it would otherwise pass every name.
+  - `publish-gate`, `required` or `off`, unset `off`: `required` makes the publish check (§9.18.12) exit 2 on a machine with no `publish-names`, where it would otherwise pass every name that list would flag.
   - The opt-outs are the `[not-adopted]` and `[skip-seed]` tables (Adoption checklist step 9), the repo's file only.
 
   `cadence_config.py --check` flags one of these in the machine's file, a value it cannot take, and the retired `post-sync`.
@@ -718,7 +718,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 - **§9.18.6** **Set the person's own keys in the machine's file, never in a repo's: `layers`, `publish-names`, `host-alias`, `grok-homes` and `suite-promote-after`.** No env, and never a repo's file: `cadence_config.py --check` flags one there.
   - `layers`: the person's **cadence layers**, prose rules for all their repos, kept in a file in a git repo they own and cloned on each machine (§9.18.8, Adoption checklist step 12).
   - `publish-names`: an array of names the publish check flags in every file it reads (§9.18.11), such as the person's own or a private organization's. Here, the list itself never enters a tree that goes public.
-  - `host-alias`: the name this machine signs with where a tool writes into a repo. That is the gate sweep's `gate lifted` line (§2.14), the `cadence/precheck` status (§4.12.10) and the harvest's stamp (§7.13). One token of letters, digits and `_ . @ / -`; `$CADENCE_HOST` overrides it for one run. Unset, the sweep signs `gate-sweep` and the other two name no host; no tool falls back to the hostname.
+  - `host-alias`: the name this machine signs with where a tool writes into a repo. That is the gate sweep's `gate lifted` line (§2.14), the `cadence/precheck` status (§4.12.10) and the harvest's stamp (§7.13). One token of letters, digits and `_ . @ / -`; `$CADENCE_HOST` overrides it for one run. Unset, the sweep signs `gate-sweep` and the other two name no host, never the hostname. (An id's take does name the machine, unless `ledger-ids-host` is `off`: §9.18.4.)
   - `grok-homes`: §9.18.7's.
   - `suite-promote-after`: the minutes an unattended run waits for a suite slot before it goes in line as a person's would (§4.12.5). A whole number of 1 or more, 20 when unset.
 - **§9.18.7** **List a machine's other Grok Build homes in `grok-homes`, so that their past sessions are seen.** They count beside `${GROK_HOME:-~/.grok}`, for a launcher that gives each profile a `GROK_HOME` of its own.
@@ -747,9 +747,9 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - Any other rule is unkeyed: it holds, but no tool can say what it changes.
   - `cadence_layer.py --effective` shows each keyed rule by §, whether it holds or which later override replaced it, and then the unkeyed rules. It warns on a key that names no § here, and on one layer overriding a § twice.
   - The session-start hook ends with a one-line summary of that view. The cadence check reports the layers in one line after its rows, never in a verdict.
-- **§9.18.10** **Look in the attention report for a layer's uncommitted or unpushed work; a layer's clone is not on the roster.** The report (`scripts/nudge_user_attention.py --report`, `/attention`) ends with a section naming each of your own layers whose file has uncommitted edits, or whose clone holds unpushed commits, has no upstream, or is behind as of the last fetch (`--fetch` makes one). It names an old harvest stamp there too (§7.13).
+- **§9.18.10** **Look in the attention report for a layer's uncommitted or unpushed work; a layer's clone is not on the roster.** The report (`scripts/nudge_user_attention.py --report`, `/attention`) ends with a section naming each of your own layers whose file has uncommitted edits or was never committed, or whose clone holds unpushed commits, has no upstream, or is behind as of the last fetch (`--fetch` makes one). It names an old harvest stamp there too (§7.13).
 
-  `cadence_layer.py` with no argument lists the layers and whether each was read; `--json` gives a tool the same. **A tool may keep a directory of its own in a layer repo**, as shiftlead's `shiftlead/`: agent-cadence never reads it, and the publish check (§9.18.11) covers it.
+  `cadence_layer.py` with no argument lists the layers and whether each was read; `--json` gives a tool the same. **A tool may keep a directory of its own in a layer repo**, as shiftlead's `shiftlead/`. The tool finds it from the `root` that `--json` gives, and reads a followed layer's at its `ref`. agent-cadence never reads it, and the publish check (§9.18.11) covers it.
 - **§9.18.11** **Before a layer's repo is made public, run `cadence_layer.py --publish-check` and judge each line it names.** It reads every tracked file of each of your own layers' repos, or the files you name. It names each line holding a home-directory path, this machine's name, a repo on the roster, a name in `publish-names` or an email address; `cadence_layer.py --help` has what it leaves alone.
   - Exit 1 is lines for the person to judge, never a block. A file it could not read is named, never passed as clean.
   - It does not read the repo's git history, which goes public too.
@@ -821,7 +821,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
 *Only relevant when a checkout runs inside a container (devcontainer or similar). Why and how: [cadence-rationale.md, Appendix](cadence-rationale.md#appendix-containers-and-claude-durability).*
 
-- **§A.1** **Where the checkout runs in a container, mirror the transcripts in `~/.claude/projects/` onto durable storage, and leave `~/.claude/sessions/` alone.** Use a host bind, or a mirror run by hooks that restores when the volume comes up empty *(adapt per repo)*. A mirror must never break or slow a session:
+- **§A.1** **Where the checkout runs in a container, mirror the transcripts in `~/.claude/projects/` onto durable storage, and leave `~/.claude/sessions/` alone.** Use a host bind, or a mirror run by hooks that restores when the volume comes up empty *(adapt per repo)*. A mirror that runs on session hooks must never break or slow a session:
   - bound its total runtime under the hook's `timeout`, and exit 0 on every failure path;
   - rename copies into place rather than writing them in place, and never delete from the backup;
   - do nothing at all where the container's bind isn't present.
