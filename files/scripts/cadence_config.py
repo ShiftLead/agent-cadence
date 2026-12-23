@@ -10,7 +10,12 @@
     cadence_config.py --json        the same as JSON: {key: {"value": …, "from": …}}
     cadence_config.py --check       name each key no tool reads and each value of the wrong type
                                     in the files below; exit 1 when there is one (the repo's [agent-cadence]
-                                    pin, TD-129, is checked with the launcher's rules)
+                                    pin, TD-129, is checked with the launcher's rules): a repo key or
+                                    table in the machine's file, a machine key in the repo's, a value a
+                                    key cannot take, a [precheck-paths] entry with no glob or an empty
+                                    command, a [far-reaching] `paths` that is not a list of strings, a
+                                    `note` that is not a string or any other key there, and a retired key
+                                    (`post-sync`) by that name, never as an unknown one
 
     cadence_config.py opt-outs --repo DIR
                                     the repo's opt-outs (`agent-cadence adopt`'s reader, cadence.md Adoption
@@ -603,7 +608,7 @@ def optouts(repo: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description="Read the cadence's settings (TD-096).")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", nargs="?", choices=["get", "opt-outs"])
     ap.add_argument("key", nargs="?")
     ap.add_argument("--json", action="store_true")

@@ -1206,19 +1206,19 @@ def row_base(pr, root):
             "base",
             "pass",
             f"stacked on {base} on purpose ({why or 'no reason given'}) — its work reaches "
-            f"{default} only when {base} lands (§1)",
+            f"{default} only when {base} lands (cadence.md §1.3)",
         )
     if pr["state"] == "merged":
         return row(
             "base",
             "fail",
-            f"merged into {base}, not {default} — the work is not on {default} (§1). Recover with "
+            f"merged into {base}, not {default} — the work is not on {default} (cadence.md §1.3). Recover with "
             f"one more PR {base} → {default}; a deliberate stack says so in a `cadence-stack:` body line",
         )
     return row(
         "base",
         "fail",
-        f"base is {base}, not {default} (§1) — {FORGE.retarget_hint(pr['number'], default)}, "
+        f"base is {base}, not {default} (cadence.md §1.3) — {FORGE.retarget_hint(pr['number'], default)}, "
         "or mark a deliberate stack with a `cadence-stack:` line in the PR body",
     )
 
@@ -1589,7 +1589,7 @@ def row_worktree(pr, root):
         return row(
             "worktree",
             "fail",
-            f"{wt} still has {n} modified/untracked file(s) after the merge (§1: scratch must not be lost)",
+            f"{wt} still has {n} modified/untracked file(s) after the merge (scratch must not be lost: cadence.md §1.5)",
         )
     ok = landed(root, wt, branch)
     if ok is None:
@@ -1686,7 +1686,7 @@ def row_deploy(pr, root):
             )
     if not here:
         return row(
-            "deploy", "na", f"no executable {DEPLOY_HOOK} (cadence §5, adapt per repo)"
+            "deploy", "na", f"no executable {DEPLOY_HOOK} (cadence.md §5.1, adapt per repo)"
         )
     sha = pr.get("merge_sha") or pr.get("head_sha") or ""
     try:

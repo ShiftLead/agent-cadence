@@ -104,6 +104,10 @@ the PRs were not checked. An item's detail block is never on that line: the full
 under the item, at most 20 lines (``MAX_DETAIL_LINES``), each clipped, and ``--json`` carries it as
 ``detail``. A hidden item (``Hide until:``) is left out everywhere but the board-size count.
 
+The report ends with the person's own cadence layers that hold work no other machine has, and one whose
+harvest stamp is old (cadence.md §9.18.10): never under ``--due-only``; ``--json`` carries the lines as
+``layers``. ``--fetch`` fetches each clone first; without it, *behind* is as of the last fetch.
+
 ``--unattended`` (with ``--due-only --own-board``; cadence.md §3.9.3) is that line for a session nobody is
 driving: it lists only what a session can act on — a decided item, a due item with a reply, a due
 ``watch``, a date that cannot be read, a board in a newer format — under the same clip and cap. This
@@ -1961,7 +1965,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
                         body.append(f"  {extra}")
                         routine.add(body[-1])
         for why in limits_problems:
-            body.append(f"  ⚠ a threshold setting cannot be read: {why} (cadence.md §9.18)")
+            body.append(f"  ⚠ a threshold setting cannot be read: {why} (cadence.md §9.18.3)")
         if note:
             body.append(f"  note: {note}")
         if fr is not None:

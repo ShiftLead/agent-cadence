@@ -651,7 +651,7 @@ nested_unsaved() {
     if ! base="$(nested_base "$w")"; then
         # Cannot compare, so cannot claim it is saved. "I don't know" routes to
         # "keep", the same way reap's __UNKNOWN__ registry does.
-        echo "cannot tell what it holds (no default branch on origin to compare against — cadence.md §9 rule)"
+        echo "cannot tell what it holds (no default branch on origin to compare against — cadence.md §9.8)"
         return 0
     fi
     mb="$(git -C "$w" merge-base "$base" HEAD 2>/dev/null)"
@@ -791,7 +791,7 @@ hydrate_nested() {
                         rc=1; continue
                     fi
                 else
-                    warn "  WARN      $path has no default branch on origin to branch from (cadence.md §9 rule) — skipped"
+                    warn "  WARN      $path has no default branch on origin to branch from (cadence.md §9.8) — skipped"
                     rc=1; continue
                 fi
             fi
@@ -909,7 +909,7 @@ if [[ "$MODE" == hook ]]; then
     if [[ ${#MISSING[@]} -gt 0 ]]; then
         echo "⚠ This worktree is missing ${#MISSING[@]} thing(s) git does not track: ${MISSING[*]}"
         echo "  Run: $SELF '$WT'"
-        echo "  (cadence.md §1 — a worktree carries only what the repo tracks; the siblings and"
+        echo "  (cadence.md §1.8 — a worktree carries only what the repo tracks; the siblings and"
         echo "   .claude/settings.local.json have to be brought in.)"
     fi
     if [[ ${#STALE[@]} -gt 0 ]]; then

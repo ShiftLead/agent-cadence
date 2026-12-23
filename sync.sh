@@ -38,7 +38,7 @@ if [ "$PIN" = 0 ]; then
     [ "$MOVED" = 1 ] && { echo "ERROR: --siblings-moved goes with --pin (a constellation's home, TD-147)" >&2; exit 1; }
     echo "ERROR: sync.sh no longer copies into a repo (TD-129): adopt a new repo with" >&2
     echo "  agent-cadence -C <this clone> adopt <repo>" >&2
-    echo "and move a synced one to a pin with ./sync.sh --pin <repo> (cadence.md §9.19)" >&2
+    echo "and move a synced one to a pin with ./sync.sh --pin <repo> (cadence.md §9.19.5)" >&2
     exit 1
 fi
 [ -n "$TARGET" ] || { echo "usage: sync.sh --pin [--siblings-moved] /path/to/target-repo" >&2; exit 1; }
