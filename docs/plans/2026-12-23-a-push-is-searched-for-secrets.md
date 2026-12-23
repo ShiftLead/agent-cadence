@@ -1,6 +1,6 @@
 # Draft for TD-368: each push is scanned for secrets before it leaves the machine
 
-**Status:** a draft to start from, neither approved nor reviewed as it stands. It is section 3 of TD-316's first design, moved here word for word but for its links when Paul split that design on 2026-12-23. TD-368 says what he asked for, which this draft does not answer yet: private repos first, and whether turning on GitHub's own protection would be enough. Rewrite it from there.
+**Status:** a draft to start from, neither approved nor reviewed as it stands. It is what TD-316's first design said of the scan, its context, options and build row included, moved here word for word but for a few joining words when Paul split that design on 2026-12-23. TD-368 says what he asked for, which this draft does not answer yet: private repos first, and whether turning on GitHub's own protection would be enough. Rewrite it from there.
 **Date:** 2026-12-23
 **Related:** TD-368 (the design this is for); TD-316 (the design it was split from), TD-327 (the forge's own scanning, and turning it on)
 
