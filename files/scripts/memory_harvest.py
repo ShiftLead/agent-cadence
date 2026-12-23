@@ -70,7 +70,8 @@ THE STAMP
 by the attention report, which warns once it is past nudge_user_attention.HARVEST_STALE_DAYS. The
 pattern is the reader's HARVEST_RE, imported here and never re-typed (parity pair, cadence.md §7.9);
 the layer reader skips the line, so it is never taken for a rule. <n> is the roster repos whose
-memories were read.
+memories were read. The host is the machine's `host-alias` (cadence.md §9.18.6); with none the stamp
+names no host, never the machine's own name.
 
 The record is read whole before anything is written: a line in its table that does not parse,
 a second row for one memory, or a second table is refused with its line number, never dropped by
@@ -472,7 +473,7 @@ def print_inventory(repos: list[dict], rpath: Path | None, rnote: str) -> None:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="memory_harvest.py", description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(prog="memory_harvest.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     inv = sub.add_parser("inventory", help="every memory on the roster, and what the record says of it")
     inv.add_argument("--json", action="store_true")

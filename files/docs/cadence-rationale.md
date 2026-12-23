@@ -7,6 +7,10 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 ## 1. Sessions and worktrees
 
+### §1.1 One anchor, worktrees for the rest
+
+- **Cut (TD-326, 2026-12-23):** a shared checkout means one HEAD, one index and one set of working files, and two sessions on one checkout have collided in real commits. The worktree root is a setting since TD-101. `open_worktree.sh` is the person's since TD-139: it leaves an editor window on their desktop for every worktree it makes.
+
 ### §1.2 Worktree lifecycle
 
 - **Worktree lifecycle:** a worktree lives exactly as long as its unmerged work — remove it once its PRs merge. Starting *additional* work in an existing worktree is fine (fresh branch off updated `origin/main`; the worktree is the isolation unit, not the branch). Squash merges mean branches never register as merged: `git branch -D` is expected, and before discarding a worktree verify its content is on main (`git diff origin/main HEAD -- <your files>` is empty). **A session resumed on a topic branch is told at SessionStart** when that branch has already landed (never `git log origin/main..<branch>`, which lists a squash-merged branch as pending forever), when merging it into main would now conflict, and when main is 20+ commits past its fork point — `scripts/check_base.py`, offline, reusing `check_cadence.py`'s landed tests (TD-061); silent otherwise.
@@ -76,6 +80,10 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 ### §1.11 Finding a past session
 
 - **Finding a past session to resume:** run `scripts/list_sessions.py` — a generated index over the local transcripts (start/last-activity times, how each session started and ended, the directory each session ran from, branch tags, and a PARKED-ITEMS flag for sessions with entries on the attention board). Richer than `/resume`'s blurbs, always current, and never needs maintaining because it's derived on demand. `--repo` is repeatable: when several repos run Claude sessions on one machine, pass each one for a single combined index — the Where directory column is what tells the repos (and their worktrees) apart, since every repo has its own "main". *(adapt per repo)* Optionally cron it every ~10 min to a gitignored file (e.g. `docs/session_index.md`) so the index is always sitting there to glance at — write atomically (`> tmp && mv`) so a reader never sees a half-written file; the cron wrapper (`generate_session_index.sh REPO OUT EXTRA_REPO...`) takes the extra repos as trailing args.
+
+### §1.13 One machine's view
+
+- **Cut (TD-326, 2026-12-23):** the scripts read a tool's sessions through one adapter (TD-100), with a backend for Claude Code, Gemini CLI (TD-109), Codex (TD-102) and Grok Build (TD-252). The channels that cross machines are the git remote, the board and the ledger, and only once pushed.
 
 ### §1.14 ~/.claude may be ephemeral
 
@@ -339,6 +347,10 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 ## 7. Memory and docs
 
+### §7.1 One memory, one fact
+
+- **Cut (TD-326, 2026-12-23):** the directory's name is Claude Code's, kept for every tool so that no repo's memories move (TD-095). Filenames are underscored and slugs hyphenated, which is how a link written as a filename came to name nothing (TD-140).
+
 ### §7.2 Memories are git-tracked
 
 - **Memories are git-tracked and committed** like any other doc — that's what makes them durable across machines and visible in review. Claude Code must be pointed at the repo dir via the `autoMemoryDirectory` setting, and a SessionStart hook (`scripts/check_claude_memory.sh` here) guards against the silent failure mode where memory falls back to `~/.claude/projects/.../memory/` outside the repo and is never committed.
@@ -350,11 +362,17 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 ### §7.4 Cite, never restate
 
+- **Cut (TD-326, 2026-12-23):** a procedure has its own file, and a tool's command only points there, since TD-093; the second copy of each `SKILL.md`, for Codex and Gemini CLI, came with TD-127.
 - **Briefs, CLAUDE.md and skills cite a convention by section; they never restate it.** "Merge per `/cadence` (cadence §4)", not the loop in prose: a restated rule is a copy that goes stale the day the rule changes (the 2026-09-11 grinder brief carried the old review loop the evening the new one landed). The one place a rule is written is cadence.md; the one place a *change* to it is announced is `docs/cadence-changes.md` (§3), added in the same PR.
 
 ### §7.5 Architecture decisions get ADRs
 
+- **Cut (TD-326, 2026-12-23):** a decided ADR is never rewritten so that the reasoning behind each decision stays readable as it was. The clause for a rule replaced in part, and the review record's own file, are TD-204's.
 - **Its lead (TD-322, 2026-12-22):** the lead replaced the title *Architecture decisions get ADRs* (TD-069, 2026-09-27).
+
+### §7.6 The repo's map
+
+- **Cut (TD-326, 2026-12-23):** the map is `AGENTS.md` because Codex and most agent tools read it (TD-092). Gemini CLI does not unless told, which the seeded `.gemini/settings.json` does (TD-111).
 
 ### §7.8 Load-bearing content never lives in churn files
 
@@ -379,6 +397,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 ### §7.13 A process rule is not a memory's to keep
 
+- **Cut (TD-326, 2026-12-23):** the clone check is TD-135, `craft.md` TD-141 and the stamp's signature TD-242: the layer may be read by others, so the stamp never names the machine by its own name.
 - **A process rule found in one repo's memory is usually wanted in all of them.** Sessions record how the person wants a situation handled as `feedback` memories, and many are process rules — merging, review, the ledger, the board, worktrees — found the hard way. Held in one repo's memory, the rule never reaches the next repo, which meets the same situation and asks the person again, and the copies drift as each repo amends its own: on 2026-10-23 three repos held about 230 memories, 134 of them `feedback`. A rule held only in memory is also §7.3's decision-only-in-memory case, repeated across the roster. The person's layer (§9.18) is the home because it follows the person rather than the repo; agent-cadence receives only what is general for everyone, as a proposal, so one person's preferences never become everyone's rules (TD-128). The harvest is started only by the person, never by a hook or a sweep, because it reads other repos' memories and proposes changes to the system; and its record lives in the layer repo because it names private repos and memory files (TD-090). Decided 2026-10-23 (`docs/plans/2026-10-23-memory-harvest.md` in agent-cadence).
 - **Its lead (TD-322, 2026-12-22):** the lead replaced the title *A process rule is not a memory's to keep* (TD-125).
 
@@ -408,8 +427,37 @@ between machines via git). The roster of cadence repos on a given machine is inh
 machine-local, so it gets exactly one machine-local file, and every machine-scope feature
 reads it instead of keeping a private list:
 
+### §9.2 The roster's directory
+
+- **Cut (TD-326, 2026-12-23):** `AGENT_CADENCE_REG_DIR` exists because pointing `XDG_CONFIG_HOME` at a temp dir hid `gh`'s credentials too (TD-029). glab 1.123 keeps its config in `~/.config/glab-cli` whatever `XDG_CONFIG_HOME` says.
+
+### §9.3 Who writes the roster
+
+- **Cut (TD-326, 2026-12-23):** a forgotten override put `/tmp` fixtures on the real roster twice, and every reader then polled them (TD-068). Until 2026-10-28 `sync.sh` registered each repo it copied into, and `sync-all.sh` the agent-cadence clone; the clone is by hand since both went (TD-129).
+
+### §9.4 Who reads the roster
+
+- **Cut (TD-326, 2026-12-23):** the readers by entry: `list_sessions.py --roster` TD-28, `ledger.py` TD-071, `review_stats.py` TD-204, whose `review-stats/` is output and never state.
+
+### §9.5 The remote tier's filter
+
+- **Cut (TD-326, 2026-12-23):** the remote tier is TD-6 (plan 2026-08-13), its GitLab forms TD-110, and the line for a host with no backend TD-103.
+
+### §9.6 Branches kept on purpose
+
+- **Cut (TD-326, 2026-12-23):** the opt-out is TD-034.
+
+### §9.7 One spelling for a repo
+
+- **Cut (TD-326, 2026-12-23):** the read-time pass is a second defence: a duplicate or a symlink-spelled line that a writer let through must never give a repo two report rows.
+
+### §9.8 The default branch
+
+- **Cut (TD-326, 2026-12-23):** one rule since TD-042. The pre-push guard keeps `main` always, because a gate errs toward blocking: a clone whose `origin/HEAD` is unset must not lose the guard on `main` to a machine-wide `init.defaultBranch`.
+
 ### §9.9 Agent co-author
 
+- **Cut (TD-326, 2026-12-23):** the name is tool-neutral, so that Codex or an on-prem model gets the trailer Claude Code adds for itself. A merge's or a squash's message is git's, and `-c`/`-C` takes someone else's. A cherry-pick or revert resumed after a conflict arrives at the hook as `merge` too. `Agent-Model:` (TD-181) replaces the one in the message's trailer block; one typed into the body above it is left as text. The orchestrator rewrites the file on a model switch (ShiftLead's design §4.2), so the hook never calls it. The one reading is TD-232.
 - **Its lead (TD-322, 2026-12-22):** the lead replaced the title *Agent co-author* (TD-067).
 
 ### §9.10 Machine-locality assumption
@@ -424,6 +472,7 @@ checkout of an already-registered repo from false-warning).
 
 ### §9.12 A constellation installs cadence once
 
+- **Cut (TD-326, 2026-12-23):** the sibling line is the home's whole runner rather than scripts picked by hand (TD-147).
 - **Divided by number (TD-321, 2026-12-22):** §9.12.2 *Pinning a home* (TD-147).
 
 > **A constellation installs cadence ONCE, in a repo it names the home. It is a convention, not a feature.**
@@ -531,12 +580,24 @@ for having watched this run.
 
 ### §9.18 Settings: why TOML, and why no tool writes it
 
+- **Cut (TD-326, 2026-12-23):** what the shorter rules no longer say.
+  - **The exceptions (§9.18.1)** are TD-130's and TD-129's. The launcher reads the pin's table itself, since it runs before any tree, and so `cadence_config.py`, exists.
+  - **The keys by entry (§9.18.2 to §9.18.4):** the reviewers' list and the fact-checker TD-203, the Hold rule TD-281, `review-outcomes` TD-204; `agents` TD-100, the five thresholds TD-134, `attention-scope` TD-146 (the env's `own` is TD-077's), `worktree-root` TD-101, `forge` TD-103 to TD-105; `precheck` TD-117, `[precheck-paths]` TD-155, `precheck-paths-suite` TD-328, `ledger-ids-host` TD-124, `publish-gate` TD-189. `post-sync` (TD-113) named a command `sync.sh` ran after it wrote the files, and nothing has run it since 2026-10-28 (TD-169).
+  - **The person's keys (§9.18.6):** `layers` TD-126, `publish-names` TD-090, `host-alias` TD-240, `grok-homes` TD-301, `suite-promote-after` TD-328. An alias rather than a rename, because other systems use the hostname and it may not change. `suite-promote-after` is read from the machine's file only, so that every waiter on a machine orders the others by the same value.
+  - **Grok's homes (§9.18.7):** no tool reads a launcher's own list of profiles, which is the launcher's file and whose shape is not ours to follow.
+  - **A layer's own place (§9.18.10):** the roster lists cadence repos and a layer's clone is not one, so the report reads the `layers` setting. `--json` for a tool is TD-132.
+  - **The publish check (§9.18.11, §9.18.12)** is TD-090's scrub for one repo's tree, and a gate since TD-189. Through `xargs` a long list was split into runs that each printed a summary and judged the accept list against their part alone, calling stale a line another part needs, and dead a link into another part (TD-241). The list names what matched nothing so that it cannot rot quietly.
 - **Divided by number (TD-321, 2026-12-22):** §9.18 *Settings* (TD-096).
 
 Before TD-096 the review model was a word in prose ("Sonnet") in a synced file, so a repo that wanted another reviewer — or a tool for which that model does not exist — had to edit a file the next sync reverts. §4.8's rule is *an independent, cheaper reviewer*; the model is policy, and policy belongs to the repo. The format was decided by the person on 2026-10-12. YAML is not in Python's stdlib and bash cannot read it, which breaks the stdlib-only rule; JSON has no comments, and a settings line exists to say why; INI is stdlib but its dialect is loose. TOML has a spec, comments and types, and `tomllib` reads it — from Python 3.11, the one cost. Writing TOML is not in the stdlib, and that is accepted because nothing needs to write the file: `json`, `configparser` and the third-party `tomli-w` all drop comments on a write — the very lines that say why. So the rule is that people write the file and tools only read it, and machine state goes to files the tools own. One reader (`cadence_config.py`) rather than a parser per script is the §7 parity rule applied in advance: the opt-out line grammar of `cadence-local.conf` already has two hand-written readers (sync.sh's bash and `sync-all.sh`), the shape this avoids.
 
 ### §9.19 A pinned agent-cadence
 
+- **Cut (TD-326, 2026-12-23):** what the shorter rules no longer say.
+  - **A bump's pointers (§9.19.3):** a fix to a pointer reaches a pinned repo by the bump (TD-158). A pointer counts as never edited when it equals any version of it in the new pin's history, with or without the synced-file header, which a seeded pointer leaves out since it is the repo's own. The bump is the target's since TD-174.
+  - **The change log (§9.19.2)** is read from the source's file at the pin on `origin/<default>`, from the cache (TD-250).
+  - **The migration (§9.19.5):** the reinstalled shims run the main checkout's `scripts/git-hooks` copy until the pull request merges and main pins. The SessionStart rewrite is a text edit that keeps every other byte and is read back first (TD-149): the old line finds nothing once the copy is retired, and says nothing. `sync.sh`'s copy mode, `--verify`, its lock and `sync-all.sh` went on 2026-10-28 (TD-129).
+  - **The launcher (§9.19.6)** is the one unpinned piece, so it is kept small and frozen.
 - **Divided by number (TD-321, 2026-12-22):** §9.19 *A pinned agent-cadence* (TD-129; the decision is dev-cadence's private plan *2026-10-25-pinned-not-synced*).
 
 ## Appendix: containers and `~/.claude` durability

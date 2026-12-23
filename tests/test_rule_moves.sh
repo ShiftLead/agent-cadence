@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# What a cut of a rule sent to a tool is printed by that tool (TD-323 for §4, TD-324 for §2, TD-325 for §3, ADR
+# What a cut of a rule sent to a tool is printed by that tool (TD-323 for §4, TD-324 for §2, TD-325 for §3,
+# TD-326 for §1, §5 to §9 and the appendix, ADR
 # docs/plans/2026-12-17-role-guides-and-rule-pages.md, decision 6: an edge case a tool decides goes to
 # that tool's message or --help, with the test that shows it; decision 7: a refusal says what is wrong,
 # its cure and the rule's number).
@@ -45,6 +46,10 @@ help_of "$TMP/board" "$S/board_edit.py" --help
 help_of "$TMP/nudge" "$S/nudge_user_attention.py" --help
 help_of "$TMP/tmp" "$S/check_tmp.py" --help
 help_of "$TMP/changes" "$S/cadence_changes.py" --help
+help_of "$TMP/config" "$S/cadence_config.py" --help
+help_of "$TMP/layer" "$S/cadence_layer.py" --help
+help_of "$TMP/harvest" "$S/memory_harvest.py" --help
+help_of "$TMP/reap" bash "$S/reap_worktrees.sh" --help
 help_of "$TMP/inflight" "$S/forge.py" in-flight --help
 
 holds "forge.py squash-message --help: the squash's form (§4.2)" "$TMP/squash" <<'P'
@@ -268,6 +273,44 @@ holds "cadence_changes.py --help: what the hook reads in a pinned repo (§3.7)" 
 entries reach a session started after it; and a *behind* line
 P
 
+holds "cadence_config.py --help: what --check flags, and the format (§9.18, §9.18.4, §9.18.5)" "$TMP/config" <<'P'
+a repo key or table in the machine's file, a machine key in the repo's, a value a key cannot take
+a [precheck-paths] entry with no glob or an empty command
+a [far-reaching] `paths` that is not a list of strings, a `note` that is not a string or any other key there
+(`post-sync`) by that name, never as an unknown one
+nor is one holding only comments and blank lines
+read by far_reaching()
+P
+holds "cadence_layer.py --help: the fetch, the hook's warnings and the publish check (§9.18.6, §9.18.8 to §9.18.12)" "$TMP/layer" <<'P'
+it fetches its branch's upstream (no prune, no tags, no gc)
+When no fetch could be made (it failed, was stopped, or the budget was spent) the counts are the last fetch's, said to be stale.
+(at most five warnings)
+this machine's name (and its short name, the part before the first `-`)
+an email at a reserved domain
+each layer's path, file, repo root, kind (own | followed), ref, commit, note and error
+NUL-separated (`-` is stdin
+P
+five=$(PYTHONPATH="$S" python3 -c 'import cadence_layer as C; print(C.HOOK_WARNINGS)')
+[ "$five" = 5 ] && ok "cadence_layer.py's HOOK_WARNINGS is the five its --help says" || bad "HOOK_WARNINGS is '$five'; --help says five"
+holds "memory_harvest.py --help: the clone and the stamp (§7.13)" "$TMP/harvest" <<'P'
+on its default branch, nothing staged or modified, nothing untracked but .claude/
+as a header line of the own layer file, in place of the last one; the only writer of the stamp
+with none the stamp names no host, never the machine's own name
+P
+holds "reap_worktrees.sh --help: what counts as reapable (§1.9)" "$TMP/reap" <<'P'
+no modified, no untracked AND no ignored files
+no live Claude session has its cwd inside the worktree
+nothing inside it belonging to ANOTHER repo holds unsaved work
+P
+holds "nudge_user_attention.py --help: the layers section (§9.18.10)" "$TMP/nudge" <<'P'
+never under ``--due-only``; ``--json`` carries the lines as ``layers``
+P
+holds "forge.py squash-message --help: how a model is read (§9.9)" "$TMP/squash" <<'P'
+(an unterminated line counts, NUL bytes are dropped)
+in the C locale whatever the session's, blanks at both ends (space, tab, LF, VT, FF, CR) are stripped
+at most 120 bytes: one that fails is left out, with no fallback
+P
+
 # §3.3.7's command is one `add` takes: its flags, with the placeholders filled, are planned and not refused
 B="$TMP/r/docs/user_attention"; mkdir -p "$B"; git init -q "$TMP/r"
 sed 's/^People:.*//' "$DC/files/docs/user_attention/README.md" > "$B/README.md"; printf '\nPeople: alex\n' >> "$B/README.md"
@@ -325,6 +368,12 @@ refusal check_cadence.py "reads and merges this build, never a session (cadence.
 refusal nudge_user_attention.py "it on the board (cadence.md §3.3.4)"
 refusal nudge_user_attention.py "run /stranded-work in this repo (cadence.md §3.10)"
 refusal git-hooks/pre-push "cadence.md §4.1: use a PR"
+refusal check_cadence.py "not {default} (cadence.md §1.3)"
+refusal check_cadence.py "scratch must not be lost: cadence.md §1.5)"
+refusal cadence_layer.py "not read — {e} (cadence.md §9.18.8)"
+refusal nudge_user_attention.py "cannot be read: {why} (cadence.md §9.18.3)"
+refusal ../../launcher/words.py "(cadence.md §9.12.2), then rerun with --siblings-moved"
+refusal ../../sync.sh "./sync.sh --pin <repo> (cadence.md §9.19.5)"
 refusal install_git_hooks.sh "cadence.md §4.1: use a PR"
 
 # the no-ask flag names the entry, and the cure its writer takes: the Ask alone beside a gate, with its gate where there is none

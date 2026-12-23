@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — The rules of §1, §5 to §9 and the appendix are shorter; the cases a tool decides are in that tool's `--help`
+Do: where a page names a command's `--help` (`cadence_config.py`, `cadence_layer.py`, `memory_harvest.py`, `forge.py squash-message`, `reap_worktrees.sh`, `review_stats.py`), read it there for the exact cases. The reasons are in `cadence-rationale.md`. No rule changed.
+See: cadence.md §1, §5 to §9, §A; docs/plans/rule-moves/TD-326.md (agent-cadence); TD-326.
+
 ## 2026-12-23 — An unattended session's start line counts the items that wait on the person, and lists only what a session can act on
 Do: in an unattended session (`CADENCE_ATTENTION_SCOPE=own`), act on what the line lists: a decided item, a due item with a reply, a due `watch`, an unreadable date, a newer-format board. Leave the items it only counts to the person: never file, close or triage them on your own. Every other session's line is as it was.
 See: cadence.md §3.9.3; TD-351.

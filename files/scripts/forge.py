@@ -1675,7 +1675,13 @@ SQUASH_HELP = """Compose PR N's squash message (cadence.md §4.2) into OUT/subje
 The subject is `<title> (#<n>)` (GitLab `(!<n>)`). The body is the PR's commits, then one trailer paragraph,
 last. One commit gives its body; several give each as `* <subject>` and its body, oldest first. The
 trailers are the ones cadence.md §4.2 lists, in its order: Co-Authored-By once per email with case ignored, the
-commits' own before the authors not among them; Agent-Model every distinct model the commits name, first seen first."""
+commits' own before the authors not among them; Agent-Model every distinct model the commits name, first seen first.
+
+Merged-by names the merging session as the commit hook reads it (cadence.md §9.9). The model is the first line of
+$AGENT_MODEL_FILE when that is a regular, readable file (an unterminated line counts, NUL bytes are dropped), else
+$AGENT_MODEL; an empty first line falls through to it. Then, in the C locale whatever the session's, blanks at both ends
+(space, tab, LF, VT, FF, CR) are stripped, and the value is kept only as printable ASCII words single-spaced, at most
+120 bytes: one that fails is left out, with no fallback. An AGENT_NAME that is not [A-Za-z0-9._-]+ is refused."""
 
 
 class SquashRefused(Exception):

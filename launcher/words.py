@@ -290,7 +290,7 @@ def w_gc(args):
         return fail("gc takes only --apply")
     roster = _roster()
     if not roster:
-        return fail("no roster, or an empty one (cadence.md §9) — cannot tell which trees are pinned, "
+        return fail("no roster, or an empty one (cadence.md §9.2) — cannot tell which trees are pinned, "
                     "so none is removed")
     trees = os.path.join(_cache(), "trees")
     if args != ["--apply"]:
@@ -1193,7 +1193,7 @@ def w_adopt(args):
                         "scripts/, which the migration removes:\n"
                         + "".join(f"    {c}\n" for c in callers)
                         + "  move each sibling's SessionStart off the home's scripts/ first, in that sibling's own PR "
-                        "(cadence.md §9.12), then rerun with --siblings-moved — nothing changed")
+                        "(cadence.md §9.12.2), then rerun with --siblings-moved — nothing changed")
         for c in callers:
             print(f"  WARN  {c} — --siblings-moved given: that sibling's session start breaks until its PR lands")
     toml_path = os.path.join(dest, "docs", "cadence.toml")

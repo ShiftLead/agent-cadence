@@ -61,7 +61,8 @@ edits are already theirs. The hook never clones or pulls, and never fetches a pi
 one's own it fetches its branch's upstream (no prune, no tags, no gc) and says when the clone is
 behind — the session would read older rules — or holds commits not pushed, which no other machine
 has; a detached HEAD, no upstream or a local-branch upstream is said as such. The whole run, every
-git call and fetch included, keeps to RUN_BUDGET seconds, inside the runner's 10 s bound.
+git call and fetch included, keeps to RUN_BUDGET seconds, inside the runner's 10 s bound. When no fetch
+could be made (it failed, was stopped, or the budget was spent) the counts are the last fetch's, said to be stale.
 
 Precedence: the repo's own CLAUDE.md or AGENTS.md first, then the layers (a later one winning
 over an earlier one), then cadence.md. A layer is prose: it cannot replace a shared script or
@@ -75,7 +76,7 @@ Rules keyed by §: a layer line that starts `§4.8 override: …` or `§4.8 add:
 other unnoticed. An override replaces that § and its sub-§s as the earlier layers left it; an add
 stacks on what stands. Any other paragraph or list item is an unkeyed rule — it holds, and is
 listed as such. The hook ends with a one-line summary of the by-§ view, and warns on a key naming a § that
-cadence.md does not have, or one layer overriding the same § twice; --effective prints it whole
+cadence.md does not have, or one layer overriding the same § twice (at most five warnings); --effective prints it whole
 (it never fetches).
 
 Exit codes (without --hook): 0 every layer read, or none set; 1 a layer could not be read (or,
@@ -398,7 +399,7 @@ def hook() -> int:
     try:
         layers = setting()
     except cadence_config.ConfigError as e:
-        print(f"cadence layers: not read — {e} (cadence.md §9.18); this session runs without them")
+        print(f"cadence layers: not read — {e} (cadence.md §9.18.8); this session runs without them")
         return 0
     if not layers:
         return 0
@@ -477,7 +478,7 @@ def listing() -> int:
         print(f"cadence_layer: {e}", file=sys.stderr)
         return 2
     if not layers:
-        print(f"no layers set (the layers key in {cadence_config.machine_path()}, cadence.md §9.18)")
+        print(f"no layers set (the layers key in {cadence_config.machine_path()}, cadence.md §9.18.8)")
         return 0
     rc = 0
     for i, entry in enumerate(layers, 1):
@@ -682,7 +683,7 @@ def show_effective() -> int:
         print(f"cadence_layer: {e}", file=sys.stderr)
         return 2
     if not layers:
-        print(f"no layers set (the layers key in {cadence_config.machine_path()}, cadence.md §9.18)")
+        print(f"no layers set (the layers key in {cadence_config.machine_path()}, cadence.md §9.18.8)")
         return 0
     return effective_view([read(entry, fetch=False) for entry in layers])
 
@@ -1006,7 +1007,7 @@ def attention(fetch: bool = False) -> list[str]:
     try:
         layers = setting()
     except cadence_config.ConfigError as e:
-        return [f"⚠ not read — {e} (cadence.md §9.18)"]
+        return [f"⚠ not read — {e} (cadence.md §9.18.8)"]
     out = []
     for i, entry in enumerate(layers, 1):
         if entry.get("ref"):
