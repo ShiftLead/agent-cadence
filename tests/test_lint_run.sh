@@ -241,7 +241,7 @@ repo; put src/a.py <<< 'import os  # noqa: F401, F401 a test'
 fails "16b a code written twice in an excuse is still reported" "duplicated"
 repo; put src/a.py <<< 'X = 1'; printf 'exclude = ["*"]\n' | put ruff.toml
 passes "16c a config that leaves out every file"
-says "warning: ruff read no file" && ok "16d and that is said" || bad "16d"
+says "warning: ruff found no file to read" && ok "16d and that is said" || bad "16d"
 repo; printf 'import os\n' | put tool.script; printf 'extend-include = ["*.script"]\n[extension]\nscript = "python"\n' | put ruff.toml
 fails "16e a script the config names is read, with no .py file here" "tool.script:1:8: F401"
 repo; echo 'import os' > "$R/new.py"; out=$(python3 "$LINT" --repo "$R" 2>&1); rc=$?

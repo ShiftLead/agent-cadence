@@ -173,7 +173,7 @@ class Ruff:
             report.notes.append(f"{len(books)} notebook(s) not read ({books[0]}…): an excuse cannot be written into one")
         all_stale = "dead" in self.lint["tiers"] or cadence_config.LINT_ALWAYS in extended
         if not self.reads_any(config):
-            report.notes.append("warning: ruff read no file: `[lint] skip`, or its own config, leaves out every one here")
+            report.notes.append("warning: ruff found no file to read: if there is code here, `[lint] skip` or the ruff config leaves it out")
         found = self.ask(["check", "--no-cache", "--output-format", "json", *self.check_args(config), "."])
         report.faults = [f for f in map(self.judge_excuse, found) if f and (all_stale or not self.is_authors_stale(f))]
         if "format" in self.lint["tiers"]:
