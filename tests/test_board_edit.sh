@@ -139,7 +139,7 @@ id=$(grep -oE "[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}" <<<"$out" | head -1)
 help=$("$EDIT" add --help); part=${help#*add --kind decide needs}; miss=""
 [ "$part" != "$help" ] || miss=" heading"
 needs=$(cd "$DC/files/scripts" && python3 -c 'import ledgerboard as LB; print(*LB.DECIDE_NEEDS)')
-for w in "--text" "one plain question of at most 25 words" "--due" "--answer" "two or more" "saying who acts" "none carrying ' (default)'" \
+for w in "--board" "--text" "one plain question of at most 25 words" "--due" "--answer" "two or more" "saying who acts" "carrying ' (default)'" \
          "--detail" $needs "--default N is optional" "§3.3" "§3.5"; do grep -qF -- "$w" <<<"$part" || miss="$miss | $w"; done
 [ -n "$needs" ] && [ -z "$miss" ] && ok "add --help names every part a decide needs" || bad "add --help lacks:$miss"
 DET='{"context": "c.", "question": "q?", "recommended": "r."}'; A1="Yes — a session does it"; A2="No — you keep it as it is"

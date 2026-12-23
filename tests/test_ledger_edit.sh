@@ -203,9 +203,12 @@ lp set TD-004 --owner person --blocked-by "decision (Alex)" --ask "$TMP/ask.md" 
 # TD-348: --ask with nothing to ride on is refused, naming --ask and the edit command, which then does it
 cp "$L/TD-004.md" "$TMP/td4a"
 lp set TD-004 --ask "$TMP/ask.md" >/dev/null 2>"$TMP/err"; rc=$?
-[ $rc -eq 2 ] && grep -q -- '--ask alone sets nothing' "$TMP/err" && cmp -s "$L/TD-004.md" "$TMP/td4a" \
+[ $rc -eq 2 ] && grep -q -- '--ask has no change to ride on' "$TMP/err" && cmp -s "$L/TD-004.md" "$TMP/td4a" \
   && grep -qF -- "ledger.py edit TD-004 --section Ask --from $TMP/ask.md\`" "$TMP/err" \
   && ok "set --ask alone is refused, exit 2, naming the edit command" || bad "set --ask alone (rc=$rc): $(cat "$TMP/err")"
+lp set TD-004 --ledger "$L" --ask "$TMP/ask.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 2 ] && grep -qF -- "--from $TMP/ask.md --ledger $L\`" "$TMP/err" && ok "and the command it names keeps the --ledger given" \
+  || bad "set --ask alone with --ledger (rc=$rc): $(cat "$TMP/err")"
 printf 'Should it go ahead now?\n' > "$TMP/ask2.md"
 lp edit TD-004 --section Ask --from "$TMP/ask2.md" >/dev/null 2>"$TMP/err" && grep -qx '\*\*Ask:\*\* Should it go ahead now?' "$L/TD-004.md" \
   && ok "the edit command the refusal names rewrites a gated entry's Ask" || bad "edit Ask: $(cat "$TMP/err")"

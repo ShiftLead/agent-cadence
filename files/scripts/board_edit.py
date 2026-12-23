@@ -182,10 +182,11 @@ def _decide_help() -> str:
     and not one refusal at a time (TD-348). The word limit and the detail's parts are ledgerboard's own names."""
     *parts, last = LB.DECIDE_NEEDS
     return f"""add --kind decide needs all of these, and is refused without any one:
+  --board     the board, as for every action
   --text      one plain question of at most {LB.SENTENCE_WORDS} words, ending in ?, with no code in it
   --due       YYYY-MM-DD
-  --answer    two or more, each '<label> — <consequence>' saying who acts (I'll…, you…,
-              a session…), and none carrying ' (default)'
+  --answer    two or more, each saying who acts (I'll…, you…, a session…) and none
+              carrying ' (default)'; write each as '<label> — <consequence>'
   --detail    a JSON object with at least {', '.join(parts)} and {last}
 --default N is optional: the 0-based index of the answer you recommend; it writes the
 ' (default)' mark. The rules for the text are cadence.md §3.3 and §3.5."""
