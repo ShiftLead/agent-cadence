@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": "parts",
  "blocked": null,
  "answers": {
   "Close the parent entry": {
