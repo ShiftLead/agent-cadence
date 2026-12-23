@@ -139,7 +139,7 @@ ${guard}if [ -n \"\$d\" ] && grep -qsE '^[[:space:]]*\\[agent-cadence\\][[:space
         agent-cadence hook \"\${0##*/}\" \"\$@\"$feed
         rc=\$?
         [ \"\$rc\" -ne 2 ] && exit \"\$rc\"
-        echo \"git hook shim: the agent-cadence launcher could not run this repo's pin (above) — the \${0##*/} hook did not run (TD-129)\" >&2
+        echo \"git hook shim: the agent-cadence launcher could not run this repo's pin (above) — the \${0##*/} hook did not run (agent-cadence#TD-129)\" >&2
     else
         echo \"git hook shim: this repo pins agent-cadence (docs/cadence.toml) but no agent-cadence launcher is on PATH — the \${0##*/} hook did not run; $INSTALL\" >&2
     fi
@@ -147,7 +147,7 @@ ${guard}if [ -n \"\$d\" ] && grep -qsE '^[[:space:]]*\\[agent-cadence\\][[:space
 fi
 hook=\"\${d%/*}/$rel/\${0##*/}\"
 [ -n \"\$d\" ] && [ -x \"\$hook\" ] && exec \"\$hook\" \"\$@\"$feed
-echo \"git hook shim: \$hook is missing or not executable — the \${0##*/} hook did not run (TD-055)\" >&2
+echo \"git hook shim: \$hook is missing or not executable — the \${0##*/} hook did not run (agent-cadence#TD-055)\" >&2
 exit 0
 "
     if [ "$(cat "$dst" 2>/dev/null)" != "${shim%$'\n'}" ]; then
