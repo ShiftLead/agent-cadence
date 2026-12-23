@@ -48,8 +48,8 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
   In a pull request, an added or edited entry whose decision gate has no Ask fails the `ledger` row (§2.4.1); one that waits on the person another way with no Ask is a warning.
 - **§2.3.3** **When an Ask's answers are not *Go | Not yet*, write them on the entry's Answers line, and on its Lifts line which of them lift the gate.** `ledger.py new` and `set` write them, with `--answers` and `--lifts`, in the same write as the gate and the Ask. Each is one line:
-  - `**Answers:** Works (default) — a session archives it | Not right — a session files a fix`. Each answer names who acts (§2.3.4).
-  - `**Lifts:** Works`. With no Lifts line, `Go` lifts.
+  - `**Answers:**`, such as `Works (default) — a session archives it | Not right — a session files a fix`. Each answer names who acts (§2.3.4).
+  - `**Lifts:**`, the ones that lift, such as `Works`. With no Lifts line, `Go` lifts.
 
   The gate sweep offers them on the entry's `decide` item in place of *Go | Not yet* (§2.14.4), so the person's press of a lifting one lifts the gate. Answers it could not offer are refused: none that lifts, two marked `(default)`, a Lifts with no Answers.
 - **§2.3.4** **Write an Ask, its answers and a title to the four rules for text a person reads; the commands that write them refuse what breaks the first three.**
