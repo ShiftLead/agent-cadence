@@ -134,7 +134,7 @@ print("ok")' "$DC/files/scripts" "$RAISED" 2>&1)
 out=$(rep --due-only)
 grep "soaked 3 days" <<< "$out" | grep -qF "(due today · default: Works)" && grep "new report merged" <<< "$out" | grep -qF "(due today)" \
   && ok "the due line's tag shows a live look's default, and none where there is none" || bad "live look tag: $out"
-# the words are written in three places and read by tools: cadence.md §3.5's table, the seed board, the change log
+# the words are written in three places and read by tools: cadence.md §3.5.6's table, the seed board, the change log
 got=$(python3 - "$DC" <<'PY' 2>&1
 import re, sys
 from pathlib import Path
@@ -153,7 +153,7 @@ for rel, unescape in (("files/docs/cadence.md", True), (seed, False), ("files/do
 print("ok")
 PY
 )
-[ "$got" = ok ] && ok "parity: §3.5's table, the seed board and cadence-changes.md write the live look's pair as LIVE_LOOK_ANSWERS" || bad "live look parity: $got"
+[ "$got" = ok ] && ok "parity: §3.5.6's table, the seed board and cadence-changes.md write the live look's pair as LIVE_LOOK_ANSWERS" || bad "live look parity: $got"
 # the default as one press: board_edit.py decide with the default's text writes Decided: as any answer,
 # and the item becomes its session's work order — on a look as on a decide
 G="$TMP/g"; git init -q -b main "$G"; mkdir -p "$G/docs"; cp -R "$B" "$G/docs/user_attention"; cp "$B.md" "$G/docs/user_attention.md"
