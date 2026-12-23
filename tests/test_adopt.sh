@@ -191,6 +191,11 @@ T="$TMP/t4"; newrepo "$T"; mkdir -p "$T/scripts"; echo x > "$T/scripts/cadence_h
 refuse "a repo carrying a synced copy (the migration is sync.sh's)" "carries synced copies (scripts/cadence_hooks.sh" "$T"
 T="$TMP/t5"; newrepo "$T"; mkdir -p "$T/docs"; echo x > "$T/docs/cadence-sync.lock"
 refuse "a repo with a sync lock" "carries synced copies (docs/cadence-sync.lock" "$T"
+# TD-319: a payload path added after the copy mode ended was never copied into a repo, so a file there is its own
+T="$TMP/t4own"; newrepo "$T"; mkdir -p "$T/docs/guides"; echo "# our guides" > "$T/docs/guides/README.md"; echo "# ours" > "$T/docs/parity-pairs.md"
+out=$(adopt "$T"); rc=$?
+[ $rc -eq 0 ] && [ "$(cat "$T/docs/guides/README.md" "$T/docs/parity-pairs.md")" = $'# our guides\n# ours' ] && ! grep -q "synced" <<< "$(grep WARN <<< "$out")" \
+    && ok "a repo with a docs/guides/README.md of its own adopts, its file untouched" || bad "own guides rc=$rc: $out"
 refuse "agent-cadence's own clone" "is an agent-cadence clone" "$CL"
 mkdir -p "$TMP/plain"; refuse "not a git checkout" "is not a git checkout" "$TMP/plain"
 T="$TMP/t8"; newrepo "$T"; mkdir -p "$T/docs"; printf 'agent-cadence.source = "x"\nagent-cadence.ref = "y"\n' > "$T/docs/cadence.toml"

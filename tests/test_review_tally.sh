@@ -103,10 +103,10 @@ done
 
 # 5. the rule is written in each place a session reads it
 D="$DC/files/docs"
-s48=$(sed -n '/^- \*\*§4.8\*\*/,/^- \*\*§4.9\*\*/p' "$D/cadence.md" | sed '$d'); s49=$(grep '^- \*\*§4.9\*\*' "$D/cadence.md")
+s48=$(python3 "$DC/files/scripts/cadence_rule.py" --whole 4.8); s49=$(python3 "$DC/files/scripts/cadence_rule.py" 4.9.1)
 case "$s48" in *"all minor is re-run at most once"*"over the changed lines only"*"--tally TD-<n> --write"*) ok "5 §4.8: one re-run over the changed lines, the counts generated";; *) bad "5 §4.8";; esac
 case "$s48" in *"until it raises nothing"*) bad "5b §4.8 still repeats until it raises nothing";; *) ok "5b §4.8 no longer repeats until nothing is raised";; esac
-case "$s49" in *"with minor findings is not a \`BLOCK\`"*) ok "5c §4.9: SHIP with minor findings is not a BLOCK";; *) bad "5c §4.9";; esac
+case "$s49" in *"with minor findings is not a \`BLOCK\`"*) ok "5c §4.9.1: SHIP with minor findings is not a BLOCK";; *) bad "5c §4.9.1";; esac
 grep -q 're-run at most once' "$D/procedures/cadence.md" && grep -q -- '--tally TD-<n> --write' "$D/procedures/cadence.md" && ! grep -q 'nothing to change' "$D/procedures/cadence.md" \
   && ok "5d the procedure says the same" || bad "5d"
 
