@@ -25,8 +25,10 @@ when basenames collide:
 
 It resolves through this machine's roster (cadence.md §9, ``$AGENT_CADENCE_REG_DIR`` honoured) to
 that clone's ledger and archive, read from its ``origin/<default>`` when the ref exists, else its
-working tree; it lifts when the entry is in that archive. Anything it cannot resolve keeps the block. **Pickable is derived, never written:** an entry is pickable when
-it has no Blocked by field, or every entry it names is archived and it names no decision.
+working tree; it lifts as a local blocker does. Anything it cannot resolve keeps the block. **Pickable is derived, never written:** an entry is pickable when
+every entry it is blocked by is archived ``Resolved`` (or ``Superseded`` by one that ends ``Resolved``; a
+``Dropped`` one holds), it names no decision and no event, any ``until`` date has come (the UTC day), and no
+open entry is ``Part of`` it (cadence.md §2.4.3).
 So archiving a blocker makes its dependents pickable with no further edit. A written
 ``**Pickable:**`` line is only a field: it never overrides the derived one, and a disagreement is flagged.
 
@@ -34,10 +36,12 @@ An entry may also carry ``**Type:** debt | feature`` (cadence.md §2.11); no fie
 Within one Priority, debt is picked before features.
 
 ``--pickable`` prints the pick order — the rank (ledgerboard SPEC *The rank*, TD-119): entries fall into
-cards (joined by Blocked by), cards go by key, and within a card an entry follows what it is blocked by. An
-entry's key is its line in the rank file beside the ledger (``<ledger stem>_rank.yml``,
-``docs/technical_debt_rank.yml``) when it has one, else Priority (High, Medium, Low, then anything else),
-then Type (debt before feature), then id; a card's key is its best lined key, else its best one — then
+cards (joined by Blocked by or Part of), cards go by key, and within a card an entry follows what it is blocked by
+and its parts. An
+entry's key is its line in the rank file beside the ledger (``docs/ledger/rank.yml``, or
+a one-file ledger's ``docs/technical_debt_rank.yml``) when it has one, else Priority (High, Medium, Low, then anything else),
+then Type (debt before feature), then id; a card's key is its best lined key, else its best one,
+so a card the person placed keeps its place — then
 the blocked entries with their blockers, then flags: a rank file line it cannot read, a blocker that names no
 entry in the ledger or the archive, an item the field cannot read, a Type it does not know
 (read as debt), and a block whose
@@ -160,12 +164,10 @@ package's table: 0 ok, 1 refused, 2 usage or unreadable, 3 needs (an id the run 
 cross-repo successor), 4 a write failed, every file restored. ``--check`` exits 1 when an error flag stands.
 
 WHAT CADENCE.MD §2 LEAVES TO THIS HELP
-A Blocked by item (§2.4.1, §2.4.2). The old decision form, ``decision (<who>) — …``, is an error in a v2 ledger and
-an ℹ in a v1 one, and keeps the block; so do an entry archived with a Status word ledgerboard does not know, and a
-Superseded chain that does not end in Resolved. ``new`` and ``set`` ask the other repo's forge, 30 s in all, whether
+A Blocked by item (§2.4.1, §2.4.2). The old decision form, ``decision (<who>) — …``, is an error and keeps the
+block. An entry archived with a Status word ledgerboard does not know keeps it too, and so does a Superseded chain
+that does not end in Resolved. ``new`` and ``set`` ask the other repo's forge, 30 s in all, whether
 an open PR adds an entry its clone lacks; a forge they cannot read refuses the block.
-A card's key (§2.4.4) is its best lined key where any of its entries has a line in the rank file, else its best key,
-so a card the person placed keeps its place.
 Part of (§2.4.5). ``--check`` flags as errors one that names another repo's entry, a non-id or a second parent (no
 parent is then read) and one that names no entry. One that names an archived entry is an ℹ. A cycle of Blocked by and
 Part of edges (a parent waits on its part), and a parent whose Blocked by still names its own part or a part's part,
@@ -640,8 +642,10 @@ def ask_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     now = _bodies(ledger)
     return [{"level": "info", "id": tid, "field": "ask", "kind": "no-ask",
              "standing": _same_body(then.get(base.get(tid)), now.get(tid)),
-             "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one question a cold "
-                     "reader can decide from: `ledger.py edit {tid} --section Ask --from FILE` adds it (cadence.md §2.3.2)"}
+             "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one question a cold reader "
+                     "can decide from: " + (f"`ledger.py edit {tid} --section Ask --from FILE`" if why.startswith("decision (")
+                     else f"`ledger.py set {tid} --blocked-by \"<its blockers>, decision (<person>)\" --ask FILE`, with its gate")
+                     + " (cadence.md §2.3.2)"}
             for tid, why in ask_missing(ledger, archive).items()]
 
 

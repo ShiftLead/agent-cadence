@@ -1377,8 +1377,8 @@ def row_ledger(pr, root=None):
     return row(
         "ledger",
         "fail",
-        f"{', '.join(tds)} named in the title but the PR touches neither ledger file: write what it did on the entry with `ledger.py note` or `archive` "
-        "(cadence.md §2.6, §2.7)",
+        f"{', '.join(tds)} named in the title but the PR touches neither ledger file: write on the entry what the PR did — "
+        "in a split ledger `ledger.py note` or `archive` (cadence.md §2.6, §2.7)",
     )
 
 
@@ -2541,9 +2541,9 @@ def gate_fix(kind, text):
                 "--text \"<the Ask: one question>\" --due <date> --answer \"<a> — <who acts>\" --answer \"<b> — <who acts>\" "
                 "--lift <each answer that "
                 "ends the wait> --detail '{\"context\": [...], \"question\": ..., \"recommended\": ...}' --no-commit` "
-                "(cadence.md §2.14.2)")
+                "(cadence.md §3.4.3)")
     if kind == "decision-no-lift":
-        return f"{text}: give it `--lift <the answer that ends the wait>` (cadence.md §2.3.3)"
+        return f"{text}: give it `--lift <the answer that ends the wait>` (cadence.md §3.4.3)"
     return text
 
 

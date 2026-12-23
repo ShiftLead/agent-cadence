@@ -653,7 +653,7 @@ def main(argv: list[str] | None = None) -> int:
         if res["unread"]:
             print("ledger_next_id: open PRs not read: " + ", ".join(res["unread"]), file=sys.stderr)
         if rc == 3:
-            print(f"ledger_next_id: NOT reserved — {res['why']}; once origin answers, reserve it with --claim "
+            print(f"ledger_next_id: NOT reserved — {res['why']}; once that is cured, reserve it with --claim "
                   "(cadence.md §2.10.1)", file=sys.stderr)
         elif rc == 2:
             print(f"ledger_next_id: refused — {res['why']}", file=sys.stderr)

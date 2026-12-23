@@ -106,6 +106,9 @@ build-changing count is at least the one before and the last is not zero; a desi
 While Holds: names the last round nothing is counted yet: the next step is the revision.
 --verdict warns when the record's tallies block is not what its rows give.
 P
+holds "review_stats.py --help: what the backfill lists (§2.13)" "$TMP/stats" <<'P'
+entries that cite a design (directly, or through a cited build's Part of:)
+P
 holds "precheck.py --help: the head, a fork, the worktree and the slot (§4.12.2 to §4.12.6)" "$TMP/precheck" <<'P'
 while origin's branch (`git ls-remote`) is at another commit, or this checkout, on that branch, holds a commit the head lacks
 exits 2 before fetching it
@@ -144,10 +147,12 @@ only while fewer live waiters are ahead of it than slots are free
 A waiter not seen for three looks (15 s, a stopped process) is passed over
 P
 holds "ledger.py --help: what a Blocked by item, a card and a Part of do at the edges (§2.4.1, §2.4.2, §2.4.4, §2.4.5)" "$TMP/ledger" <<'P'
-The old decision form, ``decision (<who>) — …``, is an error in a v2 ledger and an ℹ in a v1 one
-an entry archived with a Status word ledgerboard does not know
+The old decision form, ``decision (<who>) — …``, is an error and keeps the block
+An entry archived with a Status word ledgerboard does not know keeps it too
 30 s in all
-A card's key (§2.4.4) is its best lined key where any of its entries has a line in the rank file, else its best key
+a card's key is its best lined key, else its best one, so a card the person placed keeps its place
+cards (joined by Blocked by or Part of)
+a ``Dropped`` one holds
 names another repo's entry, a non-id or a second parent (no parent is then read)
 A cycle of Blocked by and Part of edges (a parent waits on its part)
 P
@@ -157,6 +162,7 @@ refused as ``answers-unusable``
 found by its number, not its spelling
 names its ``Part of`` parent and lists the entry in ``Parts:``
 an answer dated the day before the ``gate added`` line counts too, unless the Log lifts or reassigns that gate on the answer's day or later
+``set`` writes ``gate added`` for a gate it adds
 ``new`` writes neither that line nor ``filed by`` yet
 P
 holds "ledger.py --help: the forms and the split (§2.8, §2.12.3, §2.12.5, §2.12.8)" "$TMP/ledger" <<'P'
@@ -217,6 +223,8 @@ refusal check_cadence.py "(cadence.md §2.6, §2.7)"
 refusal ledger.py "fetch\` and run again (cadence.md §2.4.2)"
 refusal ledger.py "(cadence.md §2.4.7, §2.4.8)"
 refusal ledger.py "person's own session (cadence.md §2.4.9)"
+refusal ledger.py "\`ledger.py --split\` first (cadence.md §2.12.9)"
+refusal check_cadence.py "ends the wait>\` (cadence.md §3.4.3)"
 refusal ledger.py "a title is plain words (cadence.md §2.3.4)"
 refusal ledger.py "is written so (cadence.md §2.12.3)"
 refusal ledger.py "(cadence.md §2.14.2), or give the work to a lane and drop the Ask"
@@ -226,6 +234,13 @@ refusal lift.py "cadence.md §2.4.7: lifting a decision gate is the person's act
 refusal nudge_user_attention.py "agent-cadence bump\` (cadence.md §2.12.7)"
 refusal git-hooks/pre-push "cadence.md §4.1: use a PR"
 refusal install_git_hooks.sh "cadence.md §4.1: use a PR"
+
+# the no-ask flag names the entry, and the cure its writer takes: the Ask alone beside a gate, with its gate where there is none
+printf '# L\n\n## TD-001: a\n\n**Priority:** Low\n**Added:** 2020-01-01\n**Status:** Open\n**Blocked by:** decision (Alex)\n\n**Why:** x\n\n## TD-002: b\n\n**Priority:** Low\n**Added:** 2020-01-01\n**Owner:** Alex\n**Status:** Open\n\n**Why:** x\n' > "$TMP/l.md"
+flags=$(cd "$TMP" && "$S/ledger.py" --check --ledger l.md 2>&1)
+grep 'TD-001 waits' <<< "$flags" | grep -qF '`ledger.py edit TD-001 --section Ask --from FILE` (cadence.md §2.3.2)' \
+  && grep 'TD-002 waits.*Ask' <<< "$flags" | grep -qF '`ledger.py set TD-002 --blocked-by "<its blockers>, decision (<person>)" --ask FILE`' \
+  && ok "no-ask names the entry and the command that works on it" || bad "no-ask: $flags"
 
 # each table of moves: its rows are whole, and each heading is a rule
 out=$(python3 - "$DC" <<'PY'
