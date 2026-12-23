@@ -44,7 +44,7 @@
 ## Options
 
 1. **Do nothing.** The same three faults go on being found one review at a time, or not found.
-2. **Say all eight to every session.** Eight more lines in each guide, five of them against faults no review has reported, and the three that matter are harder to see.
+2. **Say all eight to every session.** Eight more lines in each guide, five of them against faults reviews report rarely or never, and the three that matter are harder to see.
 3. **A page of good practice** the guides point to. Most sessions do not open a page (above).
 4. **Each item where its evidence puts it** (chosen): a tool where one can judge it; a line in the builder's guide and a question to the reviewer for the three that reviews keep finding; a line for the type hints, which Paul asked for and most changes to Python write; a page looked up when it applies for what seldom arises; left out, with what would bring it back, for the rest.
 
@@ -136,7 +136,7 @@ pre-push: BLOCKED — a secret is in the commits you are pushing (cadence.md §7
 
 ## The builds
 
-Each is `Part of` TD-316 and held by Paul's decision; they touch different files but for `cadence.md`, `builder.md`, `rule_numbers.txt`, `cadence-rationale.md` and `cadence-changes.md`, so the second is blocked by the first. Neither needs the other: if the design is split, build 1 with sections 1 and 2 stands alone, and the scan (§7.20, section 3, build 2) goes on as a design of its own. All but two of the design reviews' eight build-changing findings are about the scan.
+Each is `Part of` TD-316 and held by Paul's decision; they touch different files but for `cadence.md`, `builder.md`, `reviewer.md`, `rule_numbers.txt`, `cadence-rationale.md` and `cadence-changes.md`, so the second is blocked by the first. Neither needs the other: if the design is split, build 1 with sections 1 and 2 stands alone, and the scan (§7.20, section 3, build 2) goes on as a design of its own. All but two of the design reviews' eight build-changing findings are about the scan.
 
 | | Build | Done when |
 |---|---|---|
