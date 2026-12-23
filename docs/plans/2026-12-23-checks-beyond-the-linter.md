@@ -17,7 +17,7 @@
   | osv-scanner 2.8.1 (one binary, 63 MB) | ShiftLead's `pdm.lock`, 53 packages | 0.6 s; one package with a known vulnerability, `certifi`, which nothing had reported |
   | | the network cut | exit 127, and a last line that says *0 vulnerabilities* |
   | | a clean file; a directory with nothing to read | exit 0; exit 128 |
-  | | an `osv-scanner.toml` beside the lock file, with an id, a reason and an end date | passed over until the date, reported again after it |
+  | | an `osv-scanner.toml` beside the lock file, with an id, a reason and an `effectiveUntil` date | passed over until the date, reported again after it |
   | pip-audit 2.10.1 | a `requirements.txt` | 0.9 s, found what is known; it has no option for a `pdm.lock` or a `package-lock.json` |
   | import-linter 2.18 | ShiftLead, *`sessionorc` never imports `shiftlead`*, and a planted import inside a function | 0.3 s; kept, then broken with the module and line named |
   | ten lines of `ast` | the same | 2.6 s; the same line named |
@@ -50,13 +50,13 @@ Proposed; the question for Paul is whether to build this.
 | `secret_scanning_push_protection` | the same, `.secret_scanning_push_protection.status` | `enabled`, on a public repo | the same call |
 | `dependency_alerts` | `GET repos/<slug>/vulnerability-alerts` | on, on every repo | `PUT` on the same path |
 
-- **On a repo that is not public the first two are never wanted and never set**: their row reads `n/a`, with *paid on a private repo: yours to turn on*. A script does not start a bill.
+- **`enabled` reads `ok` on any repo.** On a repo that is not public the first two are otherwise never wanted and never set: their row reads `n/a`, with *paid on a private repo: yours to turn on*. A script does not start a bill.
 - **`n/a` is no drift** and does not change the exit code. Drift in this table counts as drift does today: `--check` exits 1, and `--apply` asks once for both tables, writes only what differs, and reads again until it agrees or the tries run out.
-- **What cannot be read is *cannot verify*, exit 2**, as now: a public repo whose `security_and_analysis` is missing, or an answer to the alerts' `GET` that is neither 204 nor 404. A 404 is read as *off* only once the repo's own JSON says `permissions.admin` is true, since a token without admin rights gets a 404 too.
+- **What cannot be read is *cannot verify*, exit 2**, as now: a public repo whose `security_and_analysis` is missing, or an answer to the alerts' `GET` that is neither 204 nor 404. A 404 is read as *off* only once the repo's own JSON says `permissions.admin` is true, since GitHub lets only an admin read it. **Either table unreadable, `--apply` writes nothing**, in both.
 - **A write the forge refuses** is printed with the forge's own message, and the script exits 2. The merge settings are written first, so a refusal here leaves them applied, and the script says which were.
-- **On GitLab** the table is one line: *scanning: not checked; secret push protection and dependency scanning need GitLab Ultimate. Instead: cadence.md §4.12.13.*
-- **The list has one home**, `forge.py`: `wanted`, `repo-settings` and `patch-settings` carry the three names, and the shell script still only compares. `settings_wanted` keeps the four merge settings, since the attention report reads it as fields of one JSON.
-- **The attention report's `⚙` line** names the two secret settings too when a public repo has one off. They are in the JSON it already reads, so it costs no call. It does not name the alerts, which would cost one more call for each repo.
+- **On GitLab** the table is one line, information alone: *scanning: not checked; secret push protection and dependency scanning need GitLab Ultimate. In any tier, the pipeline's secret detection job looks for secrets after a push.*
+- **The rule has one home**, `forge.py`, apart from the merge settings: `settings_wanted` and the commands `wanted`, `repo-settings` and `patch-settings` stay as they are. A new function takes the repo's JSON and judges the two secret settings; a new command, `forge.py scanning <slug>`, adds the alerts and prints one line for each setting, its name, its state (`ok`, `drift`, `n/a`, `unreadable`) and what was read; `forge.py set-scanning <slug> <name>…` writes the named ones. The shell script prints the states, counts them and decides nothing.
+- **The attention report's `⚙` line** names a secret setting too when that function says `drift`. It judges the JSON the line already reads, so it costs no call. An unreadable one adds nothing to the line, as now. It does not name the alerts, which would cost one more call for each repo.
 - **Not turned on: Dependabot's own pull requests** (`dependabot_security_updates`). They come from outside the cadence, with no entry and no review.
 
 §4.7 gains the sentence that says so, and the adoption checklist's step 4 names scanning beside the merge settings.
@@ -65,17 +65,19 @@ Proposed; the question for Paul is whether to build this.
 
 A new sub-rule, and the home of the set beyond the linter:
 
-> **§4.12.13** **Put a check in `precheck` only when it judges the change alone and is right when it fails; leave what changes overnight to the forge, and what needs a reader to the audit.**
+> **§4.12.13** **Put a check in `precheck` only when it judges the change alone and is right when it fails; leave the rest to the forge or to an audit.**
 >
 > | check | where | why there |
 > |---|---|---|
 > | tests, the linter, the type checker | `precheck` | they judge the tree and nothing else |
 > | the design's boundaries (§7.10.1) | `precheck`, as tests | the same |
-> | secrets, vulnerable packages | the forge (`adopt_repo_settings.sh`) | new ones are published after the merge |
-> | a package's known faults | by hand, when a change adds or upgrades one, and in an audit | it needs the network |
+> | secrets | the forge, at the push (`adopt_repo_settings.sh`) | after the push it is too late |
+> | faults newly found in a package you have | the forge's alerts, and an audit | they are published with no change of yours |
+> | known faults in a package you add or upgrade | by hand, before you push | it needs the network |
 > | unused code | an audit | the tools name code that is reached by name |
 >
-> - **A package:** `osv-scanner scan source -L <lock file>`. Exit 0 is clean, 1 found something. Anything else is *not checked*, whatever its last line says: say so in the pull request, and never call it clean. Cure a fault by the version it names. One you must live with goes in `osv-scanner.toml` beside the lock file, with its id, the reason and an `ignoreUntil` date.
+> - **A package:** `osv-scanner scan source -L <lock file>`. Exit 0 is clean, 1 found something. Anything else is *not checked*, whatever its last line says: say so in the pull request, and never call it clean. Cure a fault by the version it names. One you must live with goes in `osv-scanner.toml` beside the lock file, with its id, the reason and an `effectiveUntil` date.
+> - **Where the forge has no scanning for secrets** (a private repo with no paid plan), GitLab's pipeline job finds one after the push, and on GitHub nothing looks: say so in the repo's map.
 > - **An audit of code** runs that on each lock file, and `vulture <paths> --min-confidence 60` on Python. Each package fault is an entry. Vulture's list is where to look, never what to delete: search the whole repo for the name, scripts, templates and strings included, before you file one.
 > - **Not recommended as a gate:** copy-paste detection (the copy that matters is one rule written two ways, which a reader finds, §4.8.4); a check of declared dependencies, until its settings know the repo's packages; mutation testing, which runs the tests once for every change it makes.
 
@@ -91,7 +93,7 @@ Neither tool is installed by the cadence. A session without one says *not checke
 
 **Where sessions meet it.** `designer.md`'s line *the design adds or changes a rule* and `auditor.md`'s *you audit tests or checks* gain the number §7.10.1; `builder.md` gains *you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.13*; `auditor.md` gains *you audit code: §4.12.13*. No guide gains a line that every session reads.
 
-**Beside TD-316 and TD-317.** Nothing here waits for either, and nothing here changes if Paul turns one down. TD-316's §7.18 (a new dependency) asks for *a check for known vulnerabilities* and leaves the tool to this design: whichever of the two is built second adds *(§4.12.13)* there. TD-316's scan before a push looks at what the forge cannot see, a private repo's push; the two do not overlap in code.
+**Beside TD-316 and TD-317.** Nothing here waits for either, and nothing here changes if Paul turns one down. TD-316's §7.18 (a new dependency) asks for *a check for known vulnerabilities* and leaves the tool to this design: whichever of the two is built second adds *(§4.12.13)* there. TD-316's scan before a push covers what the forge does not look at, a private repo's push. If it is built, whichever comes second puts it in §4.12.13, in the secrets row and in place of *on GitHub nothing looks*. Build 2 does this for what has landed, and writes it in the Log of TD-316's build (TD-367, TD-368) that has not.
 
 ## The builds
 
@@ -99,8 +101,8 @@ Both are `Part of` TD-327 and held by Paul's decision. They touch different rule
 
 | | Build | Done when |
 |---|---|---|
-| 1 | **The forge's scanning.** `forge.py`, `adopt_repo_settings.sh`, `settings_line` in `nudge_user_attention.py`; §4.7 and the adoption checklist; the row of `parity-pairs.md`; one `cadence-changes.md` entry that tells each repo to run `--check`. Tests with the suites' stand-in `gh` | with a stand-in forge: a public repo with any of the three off is drift, exit 1, and `--apply` turns on that one alone; a private one shows the two as `n/a`, is never sent them, and is still drift with its alerts off; a missing `security_and_analysis` on a public repo, an alerts answer that is neither 204 nor 404, and a 404 with no admin rights are each exit 2; a refused write prints the forge's words, exits 2 and says what was applied; GitLab prints its one line and its exit code is as before; the `⚙` line names a public repo's secret settings and makes no more calls than it did. Then the script is run with `--apply` on this repo, and its output is in the pull request |
-| 2 | **The two rules, and the first boundary.** §4.12.13 and §7.10.1, their numbers in `tests/fixtures/rule_numbers.txt`, their reasons in `cadence-rationale.md` with the trials above, the three guides, one `cadence-changes.md` entry; and `tests/test_stdlib_only.sh`, which holds this repo's own boundary, with its name at the end of `CLAUDE.md`'s line | `cadence_rule.py --guides --check` passes and every guide is within 4,000 characters; the new test passes on the tree, and fails naming the file, the line and the rule when a script imports a package from outside the standard library, inside a function too |
+| 1 | **The forge's scanning.** `forge.py`, `adopt_repo_settings.sh`, `settings_line` in `nudge_user_attention.py`; §4.7 and the adoption checklist; the row of `parity-pairs.md`; one `cadence-changes.md` entry that tells each repo to run `--check`. Tests with the suites' stand-in `gh` | with a stand-in forge: a public repo with any of the three off is drift, exit 1, and `--apply` turns on that one alone; a private one shows the two as `n/a`, is never sent them, reads `ok` where one is on, and is still drift with its alerts off; a missing `security_and_analysis` on a public repo, an alerts answer that is neither 204 nor 404, and a 404 with no admin rights are each exit 2 and write nothing under `--apply`; a refused write prints the forge's words, exits 2 and says what was applied; GitLab prints its one line and its exit code is as before; the `⚙` line names a public repo's secret settings and makes no more calls than it did. Then the script is run with `--apply` on this repo, and its output is in the pull request |
+| 2 | **The two rules, and the first boundary.** §4.12.13 and §7.10.1, their numbers in `tests/fixtures/rule_numbers.txt`, their reasons in `cadence-rationale.md` with the trials above, the three guides, one `cadence-changes.md` entry; what §7.18 and TD-316's scan ask of §4.12.13, as *Beside TD-316 and TD-317* says; and `tests/test_stdlib_only.sh`, which holds this repo's own boundary, with its name at the end of `CLAUDE.md`'s line | `cadence_rule.py --guides --check` passes and every guide is within 4,000 characters; the new test passes on the tree, and fails naming the file, the line and the rule when a script imports a package from outside the standard library, inside a function too |
 
 ## Consequences
 
