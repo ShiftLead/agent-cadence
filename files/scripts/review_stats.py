@@ -74,11 +74,12 @@ A review "raises" a build-changing finding by its labelled rows; a review with `
 labelled build-changing reads by the trial's total-findings proxy instead.
 
 COMMENTS (TD-354)
-An HTML comment in a record or a ledger entry is not read, and a mark that is only quoted is text. Inside a
-line that starts with `|` the marks are text, so a finding may quote them; a comment after the row's last
-pipe is still one. A comment may span lines only where it opens at the start of a line, spaces and other comments
+An HTML comment in a record, or in an entry's text as --candidates searches it, is not read, and a mark that is only
+quoted is text. (An entry's fields are read by ledgerboard, whose rule is its own.) Inside a line that starts with `|`
+the marks are text, so a finding may quote them; a comment after the row's last pipe is still one, if it closes on
+that line. A comment may span lines only where it opens at the start of a line, spaces and other comments
 aside; anywhere else it closes on its line. To comment a row out, open the comment before its first `|`: the row's
-line goes with it, and the rows below are read.
+line goes with it, and the rows below are read. As in HTML the first `-->` ends it, one the row quotes too.
 
 THE NEXT STEP (TD-281, ADR 2026-11-17-design-round-endings rules 1, 2 and 9)
 --verdict reads one record (the repo --repo names, else the current one) and the design's entry. The
@@ -142,7 +143,7 @@ TALLY_END = "<!-- /tallies -->"
 TALLY_BEGIN_RE = re.compile(r"^<!-- tallies:.*-->[ \t]*$", re.M)
 TALLY_END_RE = re.compile(r"^<!-- /tallies -->[ \t]*$", re.M)
 CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")  # a pipe written `\|` is a cell's text, not its end (TD-349)
-ROW_TAIL_RE = re.compile(r"(?<!\\)\|[ \t]*(<!--[^|]*-->)\s*$")  # a comment after a row's last pipe
+ROW_TAIL_RE = re.compile(r"(?<!\\)\|[ \t]*((?:<!--(?:(?!-->).)*-->\s*)+)$")  # comments after a row's last pipe
 TABLE_FIRSTS = ("review", "id", "in round")  # the first header cell of each table a record holds
 VERDICT_HEAD_RE = re.compile(r"^(Go|Hold)\b[^(]*\(R(\d+)\)", re.I)
 
@@ -153,8 +154,8 @@ VERDICT_HEAD_RE = re.compile(r"^(Go|Hold)\b[^(]*\(R(\d+)\)", re.I)
 def comments(text: str) -> list[tuple[int, int]]:
     """Each HTML comment's (start, end) in ``text``, in order; a mark a table row or a sentence quotes opens none
     (TD-354). A comment may span lines only where nothing but spaces and other comments come before it on its line; after
-    other text it closes on its line. In a line that starts with ``|`` only one after the last pipe counts. A comment
-    alone on its lines takes the last one's newline with it: the blank line it would leave ends a table."""
+    other text it closes on its line. In a line that starts with ``|`` only one after the last pipe counts. Comments
+    alone on their lines are one span over those lines, indent and newline too: the blank line left would end a table."""
     out: list[tuple[int, int]] = []
     pos = 0
     while pos < len(text):
@@ -182,7 +183,7 @@ def comments(text: str) -> list[tuple[int, int]]:
                 eol = text.find("\n", at)
                 eol = len(text) if eol < 0 else eol
         if bare and len(out) > first and not text[at:eol].strip():
-            out[-1] = (out[-1][0], min(eol + 1, len(text)))
+            out[first:] = [(pos, min(eol + 1, len(text)))]
         pos = eol + 1
     return out
 
@@ -206,7 +207,7 @@ def table(text: str, first: str) -> tuple[list[str] | None, list[list[str]]]:
             rows: list[list[str]] = []
             for nxt in lines[i + 2:]:
                 c = _cells(nxt)
-                if c is None or c[0].lower() in TABLE_FIRSTS:   # the next table's header: a comment may be all that parts them
+                if c is None or (c[0].lower() != first and c[0].lower() in TABLE_FIRSTS):   # the next table's header: a comment may be all that parts them
                     break
                 rows.append(c)
             return [h.lower() for h in cells], rows

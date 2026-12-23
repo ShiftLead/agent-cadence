@@ -434,6 +434,7 @@ for name, text in (
         ("two comments on one line", plain.replace(F2, f"{F2}\n<!-- {extra} --> <!-- {extra} -->")),
         ("a row that quotes the opening mark", plain.replace(F2, f"{F2}\n<!-- {extra.replace('| x |', '| `<!--` |')} -->")),
         ("a comment after a row's last pipe", plain.replace(F2, f"{F2} <!-- a note -->")),
+        ("a comment with a pipe after a row's last pipe", plain.replace(F2, f"{F2} <!-- was minor|open --> <!-- b \\| c -->")),
         ("a comment before a row", plain.replace(F2, f"<!-- a note --> {F2}"))):
     same(f"mark c a real comment, {name}: not read, and the rows after it are", text)
 old = Rec("wide").rounds(3, 3).text().replace("# Review record: x", "")
@@ -441,7 +442,11 @@ same("mark d a commented-out record above", "<!--\n" + old + "-->\n" + plain)
 same("mark e a comment alone between the two tables", plain.replace("\n\n| id |", "\n<!-- the findings -->\n| id |"))
 same("mark f a mark quoted in a line of prose", plain.replace("\n| review |", "\nThe seed quotes `<!--` here.\n\n| review |") + "\nand `-->` there\n")
 same("mark g a header line that quotes the opening mark", plain.replace("docs/plans/x.md", "docs/plans/x.md, on `<!--`"))
-same("mark h an opening mark that nothing closes", plain.replace("\n| review |", "\n<!-- a stray mark\n\n| review |"))
+same("mark i an indented comment above a header line", plain.replace("**Class:**", "  <!-- a --> <!-- b -->\n**Class:**").replace("**Decided:**", "\t<!-- c\nd -->  \n**Decided:**"))
+rep = plain.replace(F2, "| id | round | by | topic | finding | class | status |\n" + F2)
+rc, out, err, _ = run(rep)
+ok("mark j a findings header repeated among the rows: refused, never a short count") if rep != plain and rc == 2 and not out and "not read" in err else bad("mark j", (rc, out, err))
+same("mark k an opening mark that nothing closes", plain.replace("\n| review |", "\n<!-- a stray mark\n\n| review |"))
 
 print(f"---- {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
