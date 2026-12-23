@@ -190,8 +190,8 @@ while time.time() < end:
     os.waitpid(pid, 0)
 PY
 samplers() {   # samplers PID...: the live samplers of this tree that watch one of PID...
-  ps -A -o args= | awk -v me="$SCRIPTS/suite_slot.py" -v pids="$*" 'BEGIN { split(pids, a, " "); for (i in a) own[a[i]] }
-    { for (i = 1; i < NF; i++) if ($i == me && $(i + 1) == "_watch" && $(i + 2) in own) print "sampler of " $(i + 2) }'
+  ps -A -o args= | awk -v me="$SCRIPTS/suite_slot.py" -v pids="$*" 'BEGIN { n = split(pids, a, " ") }
+    { for (i = 1; i <= n; i++) if (index($0, me " _watch " a[i] " ")) print "sampler of " a[i] }'
 }
 rm -f "$TMP/h7"; CADENCE_SUITE_DIR="$TMP/other" hold 90 "$TMP/h7"; H=$!; waitfor "$TMP/h7"   # another suite, alive throughout
 r=""; own=""; for i in 1 2 3 4 5 6; do rm -f "$TMP/f7"; PYTHONPATH="$SCRIPTS" python3 "$TMP/forks.py" "$TMP/f7" 2>/dev/null & P=$!; own+="$P "; waitfor "$TMP/f7"; sleep 0.3; kill $P; wait $P; r+="$? "; done
