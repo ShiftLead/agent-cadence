@@ -10,10 +10,36 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Release 4.0 is out": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "1ef0cf10c88c-7186d1a62e39209c",
+  "ask": "Has ledgerboard release 4.0 been cut, so this work can start?",
+  "context": "TD-337 cannot be built until ledgerboard cuts v4.0: its TD-341 fix is merged but no tag carries it. PR #362 (merged) gates TD-337, TD-346 and TD-297 on that tag.",
+  "answers": {
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Release 4.0 is out \u2014 a session takes the new release into this repo and builds the fix": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "When you mark a board question Not clear and later answer it, the review check wrongly fails that change. Ledgerboard has the fix. This repo can only take it from a tagged release, then test it.",
+   "rounds": [],
+   "open": "Release 4.0 is yours to cut, or to tell a session to cut; ledgerboard's board has an item for it, due 2027-01-05. Two other entries here wait on the same release. All three are now recorded as waiting on it, and that wait lifts by itself once it is out.",
+   "links": [],
+   "full": "TD-337 cannot be built until ledgerboard cuts v4.0: its TD-341 fix is merged but no tag carries it. PR #362 (merged) gates TD-337, TD-346 and TD-297 on that tag.",
+   "recommend": "Not yet",
+   "because": "The newest release is 3.5, and the fix this work needs is finished but in no release.",
+   "by": "ao-agent-cadence-build-td-337"
+  },
+  "at": "2026-12-23T01:34:27Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -66,31 +92,7 @@
    "at": "2026-12-23T01:34:27Z"
   }
  ],
- "intent": {
-  "person": "Paul",
-  "ask": "Has ledgerboard release 4.0 been cut, so this work can start?",
-  "context": "TD-337 cannot be built until ledgerboard cuts v4.0: its TD-341 fix is merged but no tag carries it. PR #362 (merged) gates TD-337, TD-346 and TD-297 on that tag.",
-  "answers": {
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Release 4.0 is out \u2014 a session takes the new release into this repo and builds the fix": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "When you mark a board question Not clear and later answer it, the review check wrongly fails that change. Ledgerboard has the fix. This repo can only take it from a tagged release, then test it.",
-   "rounds": [],
-   "open": "Release 4.0 is yours to cut, or to tell a session to cut; ledgerboard's board has an item for it, due 2027-01-05. Two other entries here wait on the same release. All three are now recorded as waiting on it, and that wait lifts by itself once it is out.",
-   "links": [],
-   "full": "TD-337 cannot be built until ledgerboard cuts v4.0: its TD-341 fix is merged but no tag carries it. PR #362 (merged) gates TD-337, TD-346 and TD-297 on that tag.",
-   "recommend": "Not yet",
-   "because": "The newest release is 3.5, and the fix this work needs is finished but in no release.",
-   "by": "ao-agent-cadence-build-td-337"
-  },
-  "at": "2026-12-23T01:34:27Z",
-  "nonce": "1ef0cf10c88c-7186d1a62e39209c",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-337": {}
