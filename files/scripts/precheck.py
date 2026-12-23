@@ -596,43 +596,47 @@ def main(argv: list[str] | None = None) -> int:
                 scope="docs-only" if narrowed else "full")
     ended: str | None = "not-run"
     try:
-        slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use) if counted else None
-    except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
-        print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
-        slot = None
-    if not counted:
-        print(f"precheck: a [precheck-paths] command takes no suite slot ({PATHS_SUITE} is not on)",
-              file=sys.stderr, flush=True)
-    if slot is not None and slot.waited >= 1:
-        print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
-        # TD-357: the head was read before the wait; a run on a commit since replaced would only hold the slot
-        gone = overtaken(fg, a.pr, sha) if a.pr is not None else None
-        if gone:
-            slot.release()
-            use.finish(ended)
-            for sig, was in saved.items():
-                signal.signal(sig, was)
-            print(f"precheck: {gone}", file=sys.stderr)
-            return 2
-    # TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are
-    # leftovers: removed here, and the clone's entries for them pruned
-    base, why = tree_dir()
-    if why:
-        print(f"precheck: {why} — the clean worktree goes in {base}", file=sys.stderr)
-    # the temp directory too: a run before TD-306 made its worktree there
-    stale = [x for d in dict.fromkeys((base, tempfile.gettempdir())) for x in T.reap(d, ("precheck-*",))[0]]
-    if stale:
-        git("worktree", "prune", cwd=root)
-        print(f"precheck: removed {len(stale)} clean worktree(s) older than a day that an earlier run left",
-              file=sys.stderr)
-    prefix = f"precheck-{a.pr if a.commit is None else sha[:7]}-"
-    try:
-        tmp = tempfile.mkdtemp(prefix=prefix, dir=base)
-    except OSError as e:   # a directory that cannot take one: the temp directory, as before TD-306
-        print(f"precheck: cannot make the clean worktree in {base}: {e.strerror or e} — it goes in "
-              f"{tempfile.gettempdir()}", file=sys.stderr)
-        tmp = tempfile.mkdtemp(prefix=prefix)
-    wt = Path(tmp) / "head"
+        try:
+            slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use) if counted else None
+        except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
+            print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
+            slot = None
+        if not counted:
+            print(f"precheck: a [precheck-paths] command takes no suite slot ({PATHS_SUITE} is not on)",
+                  file=sys.stderr, flush=True)
+        if slot is not None and slot.waited >= 1:
+            print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
+            # TD-357: the head was read before the wait; a run on a commit since replaced would only hold the slot
+            gone = overtaken(fg, a.pr, sha) if a.pr is not None else None
+            if gone:
+                slot.release()
+                use.finish(ended)
+                for sig, was in saved.items():
+                    signal.signal(sig, was)
+                print(f"precheck: {gone}", file=sys.stderr)
+                return 2
+        # TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are
+        # leftovers: removed here, and the clone's entries for them pruned
+        base, why = tree_dir()
+        if why:
+            print(f"precheck: {why} — the clean worktree goes in {base}", file=sys.stderr)
+        # the temp directory too: a run before TD-306 made its worktree there
+        stale = [x for d in dict.fromkeys((base, tempfile.gettempdir())) for x in T.reap(d, ("precheck-*",))[0]]
+        if stale:
+            git("worktree", "prune", cwd=root)
+            print(f"precheck: removed {len(stale)} clean worktree(s) older than a day that an earlier run left",
+                  file=sys.stderr)
+        prefix = f"precheck-{a.pr if a.commit is None else sha[:7]}-"
+        try:
+            tmp = tempfile.mkdtemp(prefix=prefix, dir=base)
+        except OSError as e:   # a directory that cannot take one: the temp directory, as before TD-306
+            print(f"precheck: cannot make the clean worktree in {base}: {e.strerror or e} — it goes in "
+                  f"{tempfile.gettempdir()}", file=sys.stderr)
+            tmp = tempfile.mkdtemp(prefix=prefix)
+        wt = Path(tmp) / "head"
+    except BaseException as e:   # stopped, or no clean worktree to be made: it waited and ran nothing
+        use.finish("stopped" if isinstance(e, (SystemExit, KeyboardInterrupt)) else ended)
+        raise
     try:
         w = git("worktree", "add", "-q", "--detach", str(wt), sha, cwd=root)
         if w.returncode != 0:
@@ -673,7 +677,7 @@ def main(argv: list[str] | None = None) -> int:
         reader = threading.Thread(target=tee, daemon=True)
         reader.start()
         try:
-            use.begin(p.pid)   # its sampling thread starts here, after the fork above
+            use.begin(p.pid)
             try:
                 rc = p.wait(timeout=bound)
             except subprocess.TimeoutExpired:   # TD-305: a slot is never held for good
@@ -721,9 +725,9 @@ def main(argv: list[str] | None = None) -> int:
         git("worktree", "prune", cwd=root)
         if slot is not None:
             slot.release()
-        use.finish(ended)
         for sig, was in saved.items():
             signal.signal(sig, was)
+        use.finish(ended)   # it may wait for another run's write, so a stop must count again
 
     if timed_out:
         return 124

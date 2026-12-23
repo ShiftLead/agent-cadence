@@ -58,7 +58,8 @@ CADENCE_SUITE_DIR elsewhere afterwards. A field the holder cannot know is null:
     cpu_s       CPU seconds: the cgroup's `cpu.stat` where the run has a cgroup of its own (one that held no
                 other process when it began), else the rusage of the children, with the holder's own where the
                 holder is the suite. rusage misses a process that outlives the run or is never waited for, such
-                as a tmux server; a precheck ended by a kill takes the last sample of its processes' times if more
+                as a tmux server; a precheck ended by a kill takes the last sample of its processes' times if more.
+                A small process of ours takes the samples: a cgroup's figures count it, the others do not
     peak_mem    bytes: the cgroup's `memory.peak` where it is the run's own, else the most that the run's
                 processes held together (PSS), sampled at least every 5 s, so a shorter peak can be missed
     mem_by      `cgroup` or `pss`. A cgroup's figure counts file cache, PSS does not
@@ -87,8 +88,9 @@ import json
 import math
 import os
 import resource
+import select
+import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 
@@ -411,12 +413,14 @@ def _append(path: Path, rec: dict) -> None:
         had = path.read_bytes() if path.exists() else b""
         new = json.dumps(rec).encode() + b"\n"
         lines = had.splitlines(keepends=True)
+        if lines and not had.endswith(b"\n"):   # a line cut short by a full disk is closed first
+            lines[-1] += b"\n"
         if len(lines) >= USE_LINES:
             tmp = path.parent / ".use.tmp"
             tmp.write_bytes(b"".join(lines[len(lines) - USE_LINES + 1:]) + new)
             os.replace(tmp, path)
         else:
-            with open(path, "ab") as f:   # a line cut short by a full disk is closed first
+            with open(path, "ab") as f:
                 f.write((b"\n" if had and not had.endswith(b"\n") else b"") + new)
     finally:
         os.close(fd)
@@ -435,18 +439,16 @@ class Use:
                                         "peak_mem", "mem_by", "others", "limit", "unattended", "cores"))
         self.rec.update(repo=repo or None, what=what, cmd=cmd, scope=scope, commit=commit,
                         unattended=unattended_env() if unattended is None else unattended)
-        self.root = 0
+        self.root = self.skip = 0
         self.t0: float | None = None
         # all set here: a signal's exception may leave begin() at any line, and end() still has to answer
         self.cpu0: float | None = None
         self.cg: Path | None = None
         self.cg0: tuple[float | None, int | None] = (None, None)
-        self.gap = self.due = 0.0
-        self.stop = threading.Event()
+        self.pipe = -1   # what the sampler has seen, read at the end
         self.over = self.written = False
         self.peak = self.ticks = 0
         self.seen: set[tuple[int, int]] = set()
-        self.thread: threading.Thread | None = None
 
     def begin(self, child: int | None = None) -> None:
         """The run starts: `child` is its process, or None when this process is the suite."""
@@ -456,47 +458,51 @@ class Use:
     def _begin(self, child: int | None) -> None:
         self.root = child or self.pid
         self.t0 = time.monotonic()
+        _try_(self._sampler)
         self.cpu0 = _try_(lambda: _rusage(child is None))
         self.cg = _try_(_own_cgroup)
         self.cg0 = (_cpu_stat(self.cg), _num(self.cg / "memory.peak")) if self.cg else (None, None)
         self.rec["others"] = _try_(lambda: sum(1 for h in holders(self.path.parent) if h.get("pid") != self.pid))
         self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
         self.rec["cores"] = _try_(_cores)
-        self.gap = SAMPLE / 32
-        self.due = self.t0 + self.gap
-        if child is None:   # a fork beside a thread warns from Python 3.12 on: no thread is there while the suite forks
-            _try_(lambda: os.register_at_fork(before=self._pause, after_in_parent=self._watch))
-        self._watch()
 
     def look(self) -> None:
         """One sample of the run's processes: their PSS together, and their CPU."""
         with contextlib.suppress(Exception):
             procs = _procs()
-            pids = _tree(self.root, procs, self.seen)
+            pids = _tree(self.root, procs, self.seen) - {self.skip}
             self.seen = {(p, procs[p][2]) for p in pids}
             self.ticks = max(self.ticks, sum(procs[p][3] for p in pids))
             self.peak = max(self.peak, sum(_pss(p) or 0 for p in pids))
 
-    def _loop(self, stop: threading.Event) -> None:
-        while not stop.wait(max(0.0, self.due - time.monotonic())):
-            self.look()
-            self.gap = min(SAMPLE, self.gap * 2)
-            self.due = time.monotonic() + self.gap
+    def _sampler(self) -> None:
+        """Start the process that looks at the run while it runs (watch()). Not a thread: one makes a fork of the
+        suite warn from Python 3.12 on, and hooks around the fork would swallow a signal's exception. It is no child
+        of ours either, so a suite that waits for any child never meets it. It ends when our end of the pipe closes."""
+        self.pipe, w = os.pipe()
+        try:
+            os.set_blocking(self.pipe, False)
+            subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "_watch", str(self.root), str(w)], pass_fds=(w,),
+                           cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=10, check=False)
+        finally:
+            os.close(w)
 
-    def _watch(self) -> None:
-        if self.over or self.thread is not None or os.getpid() != self.pid:
+    def _seen_by_sampler(self) -> None:
+        """Take in the most the sampler saw, and let it end."""
+        fd, self.pipe = self.pipe, -1
+        if fd < 0:
             return
-        self.stop = threading.Event()
-        t = threading.Thread(target=self._loop, args=(self.stop,), name="suite-use", daemon=True)
-        with contextlib.suppress(Exception):   # no thread to be had: no samples
-            t.start()
-            self.thread = t
-
-    def _pause(self) -> None:
-        t, self.thread = self.thread, None
-        if t is not None and os.getpid() == self.pid:
-            self.stop.set()
-            t.join(1.0)
+        try:
+            data = b""
+            with contextlib.suppress(BlockingIOError):
+                while b := os.read(fd, 65536):
+                    data += b
+            for line in data.splitlines():
+                peak, ticks = map(int, line.split())
+                self.peak, self.ticks = max(self.peak, peak), max(self.ticks, ticks)
+        finally:
+            os.close(fd)
 
     def end(self, how: str | None = None) -> None:
         if self.over or os.getpid() != self.pid:
@@ -512,7 +518,7 @@ class Use:
         if self.t0 is None:
             return
         self.rec["ran_s"] = round(time.monotonic() - self.t0, 1)
-        self._pause()
+        _try_(self._seen_by_sampler)
         cpu = _try_(lambda: _rusage(self.root == self.pid) - self.cpu0)
         if self.root != self.pid and how in ("bound", "stopped"):   # what a kill ended was never waited for by its parent
             cpu = max(cpu or 0.0, self.ticks / os.sysconf("SC_CLK_TCK"))
@@ -535,6 +541,27 @@ class Use:
         except Exception as e:   # noqa: BLE001 — the record never stops a run
             with contextlib.suppress(Exception):
                 print(f"suite slot: what this run used is not recorded ({e})", file=sys.stderr, flush=True)
+
+
+def watch(root: int, fd: int) -> None:
+    """The sampler: a process of its own, in its own session, that looks at `root`'s run and writes `<peak> <ticks>`
+    to `fd` as they grow, until the run's root ends or the pipe's reader is gone."""
+    if os.fork():
+        os._exit(0)   # our starter waits for this one alone
+    os.setsid()
+    u = Use("")
+    u.root, u.skip = root, os.getpid()
+    start, gap, told = proc_start(root), SAMPLE / 32, (0, 0)
+    os.set_blocking(fd, False)
+    gone = select.poll()
+    gone.register(fd, 0)   # POLLERR alone: no reader is left
+    while not gone.poll(gap * 1000) and start is not None and proc_start(root) == start:
+        u.look()
+        if u.peak > told[0] or u.ticks > told[1] * 1.01:   # few lines, however long the run: the pipe never fills
+            told = (u.peak, u.ticks)
+            with contextlib.suppress(BlockingIOError):
+                os.write(fd, b"%d %d\n" % told)
+        gap = min(SAMPLE, gap * 2)
 
 
 def read_use(d: Path | None = None) -> list[dict]:
@@ -754,6 +781,10 @@ def print_usage(rows: list[dict], path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if len(argv) == 3 and argv[0] == "_watch":   # started by Use, never by hand
+        with contextlib.suppress(BrokenPipeError):
+            watch(int(argv[1]), int(argv[2]))
+        return 0
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0

@@ -115,11 +115,17 @@ cp "$TMP/pr.keep" "$FAKE/pr.json"; git -C "$R" push -q -f origin "$SHA:refs/pull
 [ "$rc $a" = "0 OK" ] && ok "4 a docs-only run leaves a line with no wait" || bad "4 rc=$rc $a"
 
 # 5. a holder that called take() is the suite. ended() writes its line once and keeps the slot; it may move HOME
-# and the slots first; a fork of it writes nothing, and forks beside no thread (Python 3.12 warns of one)
+# and the slots first; a fork of it writes nothing, and no thread or child of ours is there (Python 3.12 warns of a fork beside a thread)
 cat > "$TMP/suite.py" <<'PY'
 import os, subprocess, sys, time, suite_slot as S
 s = S.take("by hand", repo="r2", unattended=False)
 os.environ["CADENCE_SUITE_DIR"] = os.environ["HOME"] = sys.argv[2]
+import threading
+assert threading.active_count() == 1
+try:
+    os.waitpid(-1, os.WNOHANG); sys.exit("a child that is not the suite's own")
+except ChildProcessError:
+    pass
 pid = os.fork()
 if pid == 0:
     sys.exit(0)   # runs this process's atexit too
@@ -156,7 +162,7 @@ done
 CADENCE_SUITE_DIR="$TMP/blocked" py 'import sys, suite_slot as S; S.take("x"); sys.exit(5)' 2>/dev/null; r+="$? "
 py 'import sys, suite_slot as S
 def no(*a): raise RuntimeError("no")
-S._procs = S._rusage = S._cores = S._own_cgroup = no
+S.Use._sampler = S._procs = S._rusage = S._cores = S._own_cgroup = no
 s = S.take("blind"); s.ended("passed"); sys.exit(6)' 2>/dev/null; r+="$?"
 a=$(last "r['what'] == 'blind' and r['ended'] == 'passed' and r['cpu_s'] is r['peak_mem'] is r['mem_by'] is r['cores'] is None and r['ran_s'] is not None")
 [ "$r $a" = "0 1 0 1 0 1 5 6 OK" ] && [ "$(grep -c "state=success" "$FAKE/posts")" = 3 ] && grep -q "is not recorded" "$TMP/o31" \
@@ -171,6 +177,33 @@ for name in ("_rusage", "_own_cgroup", "_cores", "limit"):
     except SystemExit as e: setattr(S, name, was); u.end("stopped"); u.finish("stopped"); print(e.code, S.read_use()[-1]["what"] == name, S.read_use()[-1]["ended"])' 2>&1 | sort | uniq -c | tr -s ' ')
 [ "$out" = " 4 143 True stopped" ] && ok "7b a signal at any step of the record's start keeps the exit code and the line" || bad "7b $out"
 
+# 7c. a stop while the holder forks is never lost, and the sampler ends with it
+cat > "$TMP/forks.py" <<'PY'
+import os, signal, sys, time, suite_slot as S
+def stop(*a): raise SystemExit(143)
+signal.signal(signal.SIGTERM, stop)
+s = S.take("forks"); open(sys.argv[1], "w").write("x"); end = time.time() + 20
+while time.time() < end:
+    pid = os.fork()
+    if pid == 0: os._exit(0)
+    os.waitpid(pid, 0)
+PY
+r=""; for i in 1 2 3 4 5 6; do rm -f "$TMP/f7"; PYTHONPATH="$SCRIPTS" python3 "$TMP/forks.py" "$TMP/f7" 2>/dev/null & P=$!; waitfor "$TMP/f7"; sleep 0.3; kill $P; wait $P; r+="$? "; done
+left=x; for _ in $(seq 100); do left=$(ps -A -o args= | grep -F "$SCRIPTS/suite_slot.py _watch" | grep -v grep); [ -z "$left" ] && break; sleep 0.1; done
+[ "$r" = "143 143 143 143 143 143 " ] && [ -z "$left" ] && ok "7c a stop while the suite forks stands, and no sampler is left" || bad "7c r=$r left=$left"
+
+# 7d. a precheck stopped, or failing, between its slot and its run still leaves its line, and its error
+pc() { ( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import os, signal, sys, precheck as P
+def stop(): os.kill(os.getpid(), signal.SIGTERM)
+def full(*a, **k): raise OSError(28, "no space")
+if sys.argv[1] == "stop": P.tree_dir = stop
+else: P.tempfile.mkdtemp = full
+sys.exit(P.main(["--pr", "7"]))' "$1" ) >/dev/null 2>&1; }
+cfg 'echo ran'; n0=$(wc -l < "$USE")
+pc stop; r=$?; a=$(last "len(ls) == $n0 + 1 and r['ended'] == 'stopped' and r['ran_s'] is None and r['waited_s'] is not None")
+pc full; r2=$?; b=$(last "len(ls) == $n0 + 2 and r['ended'] == 'not-run' and r['ran_s'] is None")
+[ "$r $r2 $a $b" = "143 1 OK OK" ] && ok "7d stopped or failing before its run, a precheck leaves its line" || bad "7d r=$r $r2 a=$a b=$b"
+
 # 8. the file keeps its newest lines, a torn line is closed and passed over, and runs ending together keep theirs
 out=$(CADENCE_SUITE_DIR="$TMP/bound" py '
 import json, subprocess, sys, suite_slot as S
@@ -183,9 +216,12 @@ print([r["n"] for r in S.read_use()])
 ps = [subprocess.Popen([sys.executable, "-c", "import sys, suite_slot as S\nfor i in range(20): S._append(S.slot_dir() / S.USE_FILE, {\"n\": sys.argv[1]})", str(k)]) for k in range(6)]
 print([x.wait() for x in ps], len(S.read_use()))
 S.USE_LINES = 10
-for i in range(100, 125): S._append(p, {"n": i})
+for i in range(100, 106): S._append(p, {"n": i})
+with open(p, "ab") as f: f.write(b"{\"to")   # torn at the bound
+S._append(p, {"n": 106}); print(S.read_use()[-1]["n"])
+for i in range(107, 125): S._append(p, {"n": i})
 print([r["n"] for r in S.read_use()] == list(range(115, 125)), sorted(x.name for x in p.parent.iterdir()))' 2>&1 | tr '\n' ' ')
-[ "$out" = "[0, 1, 2, 4] [0, 0, 0, 0, 0, 0] 124 True ['.use.lock', 'use.jsonl'] " ] \
+[ "$out" = "[0, 1, 2, 4] [0, 0, 0, 0, 0, 0] 124 106 True ['.use.lock', 'use.jsonl'] " ] \
   && ok "8 the file is bounded, oldest lines dropped first; runs ending together keep theirs" || bad "8 $out"
 
 # 9. a cgroup of the run's own gives its CPU and its peak; a peak from before the run does not count; one shared
