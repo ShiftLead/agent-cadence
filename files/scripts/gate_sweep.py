@@ -345,7 +345,9 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
             fresh = all(A._answers_gate_added(day, date.fromisoformat(d), []) for d in since)
         except (LB.Refused, ValueError):
             continue   # a Log or a date that cannot be read: not known to be this Go's
-        if fresh:
+        if fresh and rec["dropped_reviews"]:   # a review not read may be later than the Go (TD-349)
+            unread.append("; ".join(rec["dropped_reviews"]))
+        elif fresh:
             out.append({"id": entry["id"], "path": path, "person": person, "date": day.isoformat(), "item": r["item"].id})
     return out
 

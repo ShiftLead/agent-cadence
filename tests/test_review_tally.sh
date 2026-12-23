@@ -91,8 +91,15 @@ fixture; sed -i 's/^| F5 | 2 /| F5 | ? /' "$REC"; refuse "4c a person's finding 
 fixture; rs --tally TD-1 --write >/dev/null; sed -i '/^<!-- \/tallies -->/d' "$REC"; refuse "4d a tallies block with no end" "not one"
 rs --verdict TD-1 2>"$TMP/err" >/dev/null; grep -q 'tallies:.*not one' "$TMP/err" && ok "4e ... and --verdict warns of it" || bad "4e $(cat "$TMP/err")"
 fixture; rs --tally TD-1 --write >/dev/null; sed -i '/^<!-- tallies:/d' "$REC"; refuse "4h a tallies block with no beginning" "not one"
-fixture; rs --tally TD-1 --write >/dev/null; sed -i 's/^| F2 | 1 | R2 /| F2 | 1 | R9 /' "$REC"; rs --verdict TD-1 2>"$TMP/err" >/dev/null
-grep -q 'tallies cannot be checked while a row is not read: fix the row' "$TMP/err" && ok "4i an unread row: --verdict says to fix the row first" || bad "4i $(cat "$TMP/err")"
+fixture; rs --tally TD-1 --write >/dev/null; sed -i 's/^| F2 | 1 | R2 /| F2 | 1 | R9 /' "$REC"; rs --verdict TD-1 >"$TMP/out" 2>"$TMP/err"; rc=$?
+[ $rc = 2 ] && [ ! -s "$TMP/out" ] && grep -q 'cannot count the verdict.*F2 names review .R9' "$TMP/err" && ok "4i an unread row: --verdict refuses, naming it (TD-349)" || bad "4i rc=$rc $(cat "$TMP/out" "$TMP/err")"
+sed -i 's/^\*\*Decided:\*\* pending/**Decided:** 2026-01-02/' "$REC"; rs --verdict TD-1 >"$TMP/out" 2>"$TMP/err"; rc=$?
+[ $rc = 0 ] && [ "$(tail -1 "$TMP/out")" = "next: done" ] && grep -q 'tallies cannot be checked while a row is not read: fix the row' "$TMP/err" && ok "4j ... a decided record answers done, and is told to fix the row" || bad "4j rc=$rc $(cat "$TMP/out" "$TMP/err")"
+# TD-349: an escaped pipe is a cell's text; a row with more cells than its header is not read
+fixture; rs --tally TD-1 >"$TMP/plain"; sed -i 's/^\(| F2 .*| \)x |/\1`a \\| b` or \\| |/' "$REC"
+grep -qF '`a \| b` or \| |' "$REC" && rs --tally TD-1 >"$TMP/out" 2>"$TMP/err" && cmp -s "$TMP/out" "$TMP/plain" && [ ! -s "$TMP/err" ] && ok "4k a finding with escaped pipes tallies the same" || bad "4k $(cat "$TMP/out" "$TMP/err")"
+fixture; sed -i 's/^| F2 | 1 | R2 | t |/| F2 | 1 | R2 | t | a mechanism |/' "$REC"; refuse "4l a findings row with an extra cell" "F2.*8 cells where its header has 7"
+fixture; sed -i 's/^| R3 | 2 | design |/| R3 | 2 | design | extra |/' "$REC"; refuse "4m a Reviews row with an extra cell" "R3.*7 cells where its header has 6"
 rs --tally TD-2 >/dev/null 2>"$TMP/err"; [ $? = 2 ] && grep -q 'no docs/reviews/TD-002.md' "$TMP/err" && ok "4f no record: exit 2" || bad "4f $(cat "$TMP/err")"
 u=0
 for args in "--write" "--tally nope" "--tally TD-1 --json" "--tally TD-1 --verdict TD-1" "--write --verdict TD-1" "--tally TD-1 --after-round" "--tally TD-1 --since 2026-01-01"; do
@@ -109,6 +116,20 @@ case "$s48" in *"until it raises nothing"*) bad "5b §4.8 still repeats until it
 case "$s49" in *"with minor findings is not a \`BLOCK\`"*) ok "5c §4.9.1: SHIP with minor findings is not a BLOCK";; *) bad "5c §4.9.1";; esac
 grep -q 're-run at most once' "$D/procedures/cadence.md" && grep -q -- '--tally TD-<n> --write' "$D/procedures/cadence.md" && ! grep -q 'nothing to change' "$D/procedures/cadence.md" \
   && ok "5d the procedure says the same" || bad "5d"
+
+T="$D/adr-template.md"
+want="id round by topic finding class status"
+tpl=$(sed -n 's/^| id | \(.*\) |$/id | \1/p' "$T" | sed 's/ | / /g')
+rule=$(python3 - "$D/cadence.md" <<'PY'
+import re, sys
+s = re.search(r"The \*\*findings table\*\* has seven columns: (.*?)\.", open(sys.argv[1]).read()).group(1)
+while (t := re.sub(r"\([^()]*\)", "", s)) != s:
+    s = t
+print(" ".join(x.strip() for x in s.split(",")))
+PY
+)
+[ "$tpl" = "$want" ] && [ "$rule" = "$want" ] && ok "5e §4.8.18 and the template name the same seven columns" || bad "5e template: $tpl; rule: $rule"
+case "$s48" in *'a pipe inside a cell as `\|`'*) grep -qF 'a pipe inside a cell as `\|`' "$T" && ok "5f ... and the escape";; *) false;; esac || bad "5f"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

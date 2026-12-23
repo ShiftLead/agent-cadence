@@ -392,5 +392,13 @@ out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
 has "record TD-030 Go by Alex: its PR #70 was closed unmerged — not reopened" && has "record TD-031 Go by Alex: its PR #72 merged and origin/main still lacks it — fetch, then sweep" \
   && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] && ok "13i its PR closed or merged: not opened again, said" || bad "13i: $out"
 
+# a Reviews row that is not read may be a review later than the Go: named, never recorded over (TD-349)
+sed -i 's/^| R1 .*/&\n| R2 | 2 | design | m | an extra cell | 1 | x |/' "$OWN/docs/reviews/TD-041.md" "$OWN/docs/reviews/TD-039.md"   # 39's Go is not recorded anyway: not named
+publish "$OWN"; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main
+js=$(cd "$OWN" && python3 "$S/gate_sweep.py" --json 2>&1)
+got=$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(" ".join(r["id"] for r in p["records"]), len(p["records_unread"]), p["records_unread"][0])' "$js" 2>&1)
+[[ "$got" == "TD-030 TD-031 TD-043 1 "*"TD-041.md: Reviews row 'R2 "*"7 cells where its header has 6"* ]] \
+  && ok "13k a record with a Reviews row that is not read is named, and its Go waits" || bad "13k: $got / $js"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

@@ -354,6 +354,30 @@ for name, text, col in (("hdr d a findings header with no class column", base.te
     else:
         bad(name, f"rc={rc} out={out!r} err={err!r}")
 
+# --- TD-349: a pipe quoted in a finding, and a row that is not read
+two = Rec().rounds(1, 1)
+j0, _ = expect("pipe a two rounds with one applied build-changing finding each: closing-read", two, "closing-read")
+esc = two.text().replace("| t | x |", "| t | `a \\| b` \\| c |")
+j1, err = expect("pipe b the same with escaped pipes in the findings", esc, "closing-read")
+if "\\|" in esc and j0 == j1 and not err.replace("review_stats.py: warning: no Reach: line — read as far-reaching", "").strip():
+    ok("pipe c ... every count the same, no row warned of")
+else:
+    bad("pipe c", (j1, err))
+plain = two.text()
+for name, text, says in (
+        ("drop a a finding with an unescaped pipe", plain.replace("| F2 | 2 | R2 | t | x |", "| F2 | 2 | R2 | t | a | b |"), "F2 | 2 | R2 | t | a | b | build-changing | applied' not read: 8 cells where its header has 7"),
+        ("drop b a finding with an extra cell last", plain.replace("| F2 | 2 | R2 | t | x | build-changing | applied |", "| F2 | 2 | R2 | t | x | build-changing | applied | y |"), "8 cells where its header has 7"),
+        ("drop c a finding with a cell too few", plain.replace("| F2 | 2 | R2 | t | x |", "| F2 | 2 | R2 | t |"), "6 cells where its header has 7"),
+        ("drop d a Reviews row with an extra cell", plain.replace("| R2 | 2 | design |", "| R2 | 2 | design | y |"), "7 cells where its header has 6"),
+        ("drop e a Reviews row with no round", plain.replace("| R2 | 2 | design |", "| R2 | two | design |"), "Reviews row 'R2 | two")):
+    for after in (False, True):
+        rc, out, err, j = run(text, after=after)
+        if text != plain and rc == 2 and not out and j is None and "cannot count the verdict" in err and says in err:
+            ok(name + (" (--after-round)" if after else "") + ": exit 2 naming the row, no verdict")
+        else:
+            bad(name, f"after={after} rc={rc} out={out!r} err={err!r}")
+    expect(name + ": a decided record answers done", text.replace("**Decided:** pending", "**Decided:** 2026-01-02"), "done")
+
 print(f"---- {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
 PY
