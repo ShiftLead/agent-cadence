@@ -424,7 +424,7 @@ def _append(path: Path, rec: dict) -> None:
 
 class Use:
     """One run's line (the module's docstring). `begin()` when it starts to run, `end(how)` when it stops
-    (the first call counts), `finish(how)` writes the line, once. None of them raises."""
+    (the first call counts), `finish(how)` writes the line, once. None of them raises an error of its own."""
 
     def __init__(self, what: str, repo: str = "", unattended: bool | None = None, commit: str | None = None,
                  cmd: str | None = None, scope: str | None = None) -> None:
@@ -437,6 +437,12 @@ class Use:
                         unattended=unattended_env() if unattended is None else unattended)
         self.root = 0
         self.t0: float | None = None
+        # all set here: a signal's exception may leave begin() at any line, and end() still has to answer
+        self.cpu0: float | None = None
+        self.cg: Path | None = None
+        self.cg0: tuple[float | None, int | None] = (None, None)
+        self.gap = self.due = 0.0
+        self.stop = threading.Event()
         self.over = self.written = False
         self.peak = self.ticks = 0
         self.seen: set[tuple[int, int]] = set()
@@ -444,8 +450,10 @@ class Use:
 
     def begin(self, child: int | None = None) -> None:
         """The run starts: `child` is its process, or None when this process is the suite."""
-        if not self.on:
-            return
+        if self.on:
+            _try_(lambda: self._begin(child))
+
+    def _begin(self, child: int | None) -> None:
         self.root = child or self.pid
         self.t0 = time.monotonic()
         self.cpu0 = _try_(lambda: _rusage(child is None))
@@ -496,6 +504,9 @@ class Use:
         self.over = True
         self.rec["at"] = round(time.time(), 1)
         self.rec["ended"] = how if how in ENDS else None
+        _try_(lambda: self._measure(how))
+
+    def _measure(self, how: str | None) -> None:
         if self.rec["limit"] is None and self.on:
             self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
         if self.t0 is None:
@@ -694,7 +705,7 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
                             break
                     use.rec["waited_s"] = round(time.time() - t0, 1)
                     if own:
-                        _try_(use.begin)
+                        use.begin()
                         atexit.register(use.finish)
                     return Slot(fd, i, d / f"slot-{i}", time.time() - t0, use if own else None)
             mark()

@@ -162,6 +162,15 @@ a=$(last "r['what'] == 'blind' and r['ended'] == 'passed' and r['cpu_s'] is r['p
 [ "$r $a" = "0 1 0 1 0 1 5 6 OK" ] && [ "$(grep -c "state=success" "$FAKE/posts")" = 3 ] && grep -q "is not recorded" "$TMP/o31" \
   && ok "7 an unwritable directory or an unreadable figure changes no verdict or exit code" || bad "7 r=$r a=$a $(cat "$TMP/o31")"
 
+# 7b. a signal while the record is being started: the run's own exit code stands, and the line is written
+out=$(py 'import suite_slot as S
+def sig(): raise SystemExit(143)
+for name in ("_rusage", "_own_cgroup", "_cores", "limit"):
+    was = getattr(S, name); u = S.Use(name); setattr(S, name, lambda *a: sig())
+    try: u.begin(1)
+    except SystemExit as e: setattr(S, name, was); u.end("stopped"); u.finish("stopped"); print(e.code, S.read_use()[-1]["what"] == name, S.read_use()[-1]["ended"])' 2>&1 | sort | uniq -c | tr -s ' ')
+[ "$out" = " 4 143 True stopped" ] && ok "7b a signal at any step of the record's start keeps the exit code and the line" || bad "7b $out"
+
 # 8. the file keeps its newest lines, a torn line is closed and passed over, and runs ending together keep theirs
 out=$(CADENCE_SUITE_DIR="$TMP/bound" py '
 import json, subprocess, sys, suite_slot as S
