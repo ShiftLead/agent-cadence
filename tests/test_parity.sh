@@ -123,9 +123,9 @@ check("cadence.md §2.11 names the Type vocabulary TYPES", m and [x.strip() for 
       m.group(1) if m else "no §2.11 `**Type:** …` phrase")
 
 # --- 3c2) §2.12 header block: the cadence's field list and the seed template -> ledger.py
-m = re.search(r"\*\*§2\.12\*\*.*?The cadence defines `([^`]+)`", sec2)
-check("cadence.md §2.12 names exactly CADENCE_FIELDS", m and [LG.field_key(x) for x in m.group(1).split(",")] == list(LG.CADENCE_FIELDS),
-      m.group(1) if m else "no §2.12 'The cadence defines `…`' phrase")
+m = re.search(r"The cadence defines `([^`]+)`", PAGES["2.12.1"])
+check("cadence.md §2.12.1 names exactly CADENCE_FIELDS", m and [LG.field_key(x) for x in m.group(1).split(",")] == list(LG.CADENCE_FIELDS),
+      m.group(1) if m else "no §2.12.1 'The cadence defines `…`' phrase")
 g = re.search(r"^.*<!-- Entry template:\n\n## TD-001:[^\n]*\n\n(.*?)\n\n", tmpl, re.S | re.M)
 fields = LG.header_block(g.group(1)) if g else {}
 # Id take is written only by the counter's take (TD-188), so a new entry's template leaves it out;
@@ -138,9 +138,9 @@ check("the seed template carries **Location:** as a body section after the Why",
 m = re.search(r"`(Fields: [^`]+)`", tmpl)
 vocab, bad = LG.declared(m.group(1) + "\n") if m else ({}, ["no example"])
 check("the seed template's Fields: example parses", vocab and not bad, (vocab, bad))
-m = re.search(r"\*\*§2\.12\*\*.*?\(`(Fields: [^`]+)`\)", sec2)
+m = re.search(r"\(`(Fields: [^`]+)`\)", PAGES["2.12.1"])
 vocab, bad = LG.declared(m.group(1) + "\n") if m else ({}, ["no example"])
-check("cadence.md §2.12's Fields: example parses", vocab and not bad, (vocab, bad))
+check("cadence.md §2.12.1's Fields: example parses", vocab and not bad, (vocab, bad))
 
 # --- 3d) every rule number in cadence.md is used once (a new rule takes the next free number),
 #         sub-rules' §N.M.K included (TD-318). The rule grammar is cadence_rule.py's alone: its
@@ -217,7 +217,7 @@ check("  ... and its item step opens with its path", "synopsis's path" in steps.
 #         and sends the reader to §7.9, and the procedure's reviewer prompt asks it by citing both (§7.4)
 sec79 = PAGES["7.9"].partition("- **§7.9** ")[2]
 check("cadence.md §7.9 opens with the rule, before the parity remedy",
-      sec79.startswith("**One rule has one home") and "**Parity rules get written down once.**" in sec79, sec79[:80])
+      sec79.startswith("**Find the rule, check or parser that exists and use it") and "**Parity rules get written down once.**" in sec79, sec79[:80])
 home = sec79.partition("**Parity rules get written down once.**")[0]
 for what, phrase in (("asks a second copy for its reason", "**A second copy needs a reason, written beside it**"),
                      ("asks for a test", "A test then fails when the two differ"),

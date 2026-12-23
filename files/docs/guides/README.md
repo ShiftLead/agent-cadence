@@ -7,6 +7,7 @@ A guide is the one page a session reads for its role; it reads any rule by its n
 
 | Guide | For |
 |---|---|
+| [`builder.md`](builder.md) | writes the code, tests or documents of an entry |
 | [`reviewer.md`](reviewer.md) | reads a pull request or a design and gives a verdict |
 
 ## Keeping a guide true

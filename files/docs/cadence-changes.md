@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-22 — A builder's prompt opens with the builder's guide; §2 and §4's long rules have sub-rules
+Do: start a session that builds an entry with *read the file `agent-cadence path guides/builder.md` prints and work by it*, in place of sending it to §1 to §4, and name the guide in your repo's `AGENTS.md` where it says to read the rules. §2.3, §2.4, §2.10, §2.12, §2.14, §4.2, §4.6 and §4.12 are now read by part (`agent-cadence rule 2.12` lists the parts); *Forges* is §4.14. No rule changed.
+See: guides/README.md; cadence.md §2, §4; TD-320.
+
 ## 2026-12-22 — Taking a ledger ID is never a probe; ShiftLead's front end is `ao td reserve` (was `ao td next`)
 Do: take an ID only to file an entry, since a take spends the IDs it reserves. To see the next number, read main's ledger and archive, the open PRs and the counter: `git fetch origin cadence/ledger-ids && git show FETCH_HEAD:LAST`. Write `ao td reserve` in your repo's own docs; the old name still works.
 See: cadence.md §2.10; TD-182.

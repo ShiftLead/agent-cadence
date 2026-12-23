@@ -141,9 +141,9 @@ for c in "TD-001 --by Kim" "TD-001 --by=" "TD-008" "TD-005" "TD-999" "nonsense";
 done
 
 # --- 4) the words every CLI reads say so too (TD-341): §2.4, the seeded map, a changes entry
-rule=$(python3 "$S/cadence_rule.py" 2.4)
+rule=$(python3 "$S/cadence_rule.py" 2.4.7)
 [[ "$rule" == *"A lift is the person's act"* && "$rule" == *'`agent-cadence lift TD-n --answer <label>`'* && "$rule" == *"The helper decides"* ]] \
-  && ok "cadence.md §2.4: a lift is the person's act, by the helper, which decides" || bad "§2.4 does not carry the lift rule"
+  && ok "cadence.md §2.4.7: a lift is the person's act, by the helper, which decides" || bad "§2.4.7 does not carry the lift rule"
 para=$(awk -v RS= "/^\*\*Lifting a person's gate is the person's act\*\*/" "$DC/files/AGENTS.md" | tr '\n' ' ')
 [[ "$para" == *"(§2.4)"* && "$para" == *"Only the person's own session"* && "$para" == *'`agent-cadence lift TD-n --answer <label>`'* && "$para" == *"helper decides, and its refusal is never worked around"* && "$para" == *"An unattended session never runs it"* ]] \
   && ok "the seeded AGENTS.md carries the lift rule and its §" || bad "seed paragraph: $para"
