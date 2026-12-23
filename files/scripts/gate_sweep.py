@@ -292,7 +292,8 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
     lift with *Go* (an item can read Go while *Back to Design* lifted the gate); and no gate added and no review
     run may be later than the answer: that is a new question. The record must be ``rounds`` with a line
     still ``pending``; what it already says otherwise is never changed. A record that cannot be read is named in
-    ``unread``."""
+    ``unread``: one the reader refuses whole (a table's header with no closing pipe, TD-371) only where the Go would
+    otherwise be recorded, since its reviews may be later than the Go."""
     answered: dict[int, list[dict]] = {}
     for r in LB._read_boards(boards, repo):
         it = r["item"]
@@ -324,8 +325,8 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
             continue
         if text is None or recorded(text, person, day) is None:
             continue
-        rec, _ = RS.parse_record(text, path, repo, num)
-        if rec is None or rec["source"] != "rounds":
+        rec, probs = RS.parse_record(text, path, repo, num)
+        if rec is not None and rec["source"] != "rounds":
             continue
         try:
             # a `gate lift skipped` line, which decide_lift() writes after the lift, is about a part's gate, not this one
@@ -341,11 +342,13 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
                     and date.fromisoformat(last["date"]) > day + timedelta(days=1)):
                 continue
             since = [*(ln["date"] for ln in gates if ln["kind"] == "gate-added"),
-                     *(v["date"] for v in rec["reviews"] if RS.DATE_RE.fullmatch(v["date"]))]
+                     *(v["date"] for v in (rec["reviews"] if rec else []) if RS.DATE_RE.fullmatch(v["date"]))]
             fresh = all(A._answers_gate_added(day, date.fromisoformat(d), []) for d in since)
         except (LB.Refused, ValueError):
             continue   # a Log or a date that cannot be read: not known to be this Go's
-        if fresh and rec["dropped_reviews"]:   # a review not read may be later than the Go (TD-349)
+        if fresh and rec is None:
+            unread.append("; ".join(probs))
+        elif fresh and rec["dropped_reviews"]:   # a review not read may be later than the Go (TD-349)
             unread.append("; ".join(rec["dropped_reviews"]))
         elif fresh:
             out.append({"id": entry["id"], "path": path, "person": person, "date": day.isoformat(), "item": r["item"].id})
