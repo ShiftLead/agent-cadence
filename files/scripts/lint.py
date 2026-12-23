@@ -28,7 +28,8 @@ Only --baseline and --fix-stale write. A repo takes a set in docs/cadence.toml (
     "F401 @ **/__init__.py" = "a package's re-exports"
 
 The globs are ruff's, and its `*` crosses `/`: `tests/*.py` covers `tests/sub/b.py` too, as `tests/**/*.py` does. One with
-no `/` (`s*.py`) covers a file of that name in any folder. For the files of one folder alone, name them: `tests/{a,b}.py`.
+no `/` (`s*.py`) covers a file of that name in any folder; in `skip` alone it covers a folder of that name too (`vendor`), at any depth,
+with all it holds. For the files of one folder alone, name them: `tests/{a,b}.py`.
 
 What decides, between the set and the repo's own ruff config (ruff.toml, .ruff.toml or pyproject.toml at the root):
     - The set's codes, and the settings its file holds (a complexity of 10), win over the config's.
