@@ -65,14 +65,15 @@ done
 W=""; workers=(); sig=0
 trap '[ -z "$W" ] || rm -rf "$W"' EXIT
 trap 'sig=1' HUP; trap 'sig=2' INT; trap 'sig=15' TERM
-W=$(mktemp -d) || exit 2
+no_dir() { [ "$sig" = 0 ] && exit 2; exit $((128 + sig)); }   # a signal to the group can end mktemp itself
+W=$(mktemp -d) || no_dir
 
 # Every process below the workers, theirs included: one pid a line. They share this run's process
 # group (precheck.py ends that whole group), and the group may hold our caller, so it is never signalled.
 # A child whose suite ended before it hangs below nobody: it is known by the run's mark in its environment.
 tree() {
     local marked
-    marked=$(grep -lsF "RUN_TESTS_RUN=$W" /proc/[0-9]*/environ | cut -d/ -f3 | tr '\n' ' ')
+    marked=$(grep -lsF "RUN_TESTS_RUN=$W" /dev/null /proc/[0-9]*/environ | cut -d/ -f3 | tr '\n' ' ')
     ps -A -o pid= -o ppid= | awk -v roots="${workers[*]} $marked" '
         { kids[$2] = kids[$2] " " $1; alive[$1] = 1 }
         END { m = split(roots, q, " ")
@@ -90,7 +91,6 @@ stop() {   # $1 = the signal's number
         [ -z "$pids" ] || kill -STOP $pids 2>/dev/null
     done
     if [ -n "$pids" ]; then
-        kill -KILL "${workers[@]}" 2>/dev/null   # first, so that none starts another suite
         kill -TERM $pids 2>/dev/null; kill -CONT $pids 2>/dev/null
         for _ in {1..20}; do kill -0 $pids 2>/dev/null || break; sleep 0.1; done
         kill -KILL $pids 2>/dev/null
@@ -103,7 +103,7 @@ stop() {   # $1 = the signal's number
 # A suite gets neither end of it, so that nothing a suite leaves behind can hold it open. A signal
 # sent to the whole group (a closed terminal, `timeout`) must not end a worker before its suite, which
 # stop() finds through it: the worker only takes no more suites.
-mkfifo "$W/done" || exit 2
+mkfifo "$W/done" || no_dir
 exec 5<> "$W/done" 4< "$W/done" 3> "$W/done" 5>&-   # 5 only keeps the other two from waiting for each other
 worker() {
     local i t0 out rc over=""
