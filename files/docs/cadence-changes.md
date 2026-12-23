@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — Each suite run leaves a line of how long it waited and what it used
+Do: read `suite_slot.py usage` for the wait, run time, cores and peak memory per repo and command. A suite that calls `suite_slot.take()` itself calls `slot.ended("passed")` or `slot.ended("failed")` once its workers have ended; without it the line says no outcome. Which run goes when is unchanged.
+See: cadence.md §4.12.4; `suite_slot.py --help`; TD-360.
+
 ## 2026-12-23 — A review record whose table header has no opening or closing pipe is refused, not read as having no table
 Do: open and close the header row of the Reviews and findings tables with `|`. `review_stats.py --tally` and `--verdict` exit 2 naming a header that lacks either pipe, and the gate sweep names the record and does not record its Go: fix the header and run it again.
 See: cadence.md §4.8.18; TD-371.
