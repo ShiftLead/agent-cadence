@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What a cut of a rule sent to a tool is printed by that tool (TD-323 for §4, TD-324 for §2, ADR
+# What a cut of a rule sent to a tool is printed by that tool (TD-323 for §4, TD-324 for §2, TD-325 for §3, ADR
 # docs/plans/2026-12-17-role-guides-and-rule-pages.md, decision 6: an edge case a tool decides goes to
 # that tool's message or --help, with the test that shows it; decision 7: a refusal says what is wrong,
 # its cure and the rule's number).
@@ -41,6 +41,10 @@ help_of "$TMP/nextid" "$S/ledger_next_id.py" --help
 help_of "$TMP/sweep" "$S/gate_sweep.py" --help
 help_of "$TMP/events" "$S/event_checks.py" --help
 help_of "$TMP/hostlog" "$S/hostlog.py" --help
+help_of "$TMP/board" "$S/board_edit.py" --help
+help_of "$TMP/nudge" "$S/nudge_user_attention.py" --help
+help_of "$TMP/tmp" "$S/check_tmp.py" --help
+help_of "$TMP/changes" "$S/cadence_changes.py" --help
 help_of "$TMP/inflight" "$S/forge.py" in-flight --help
 
 holds "forge.py squash-message --help: the squash's form (§4.2)" "$TMP/squash" <<'P'
@@ -205,6 +209,83 @@ Exit 1: an open or merged PR (not the one that filed the entry) or a branch name
 unchecked, never nothing
 P
 
+holds "board_edit.py --help: what refuses and what warns, and a form (§3.3.1, §3.5.3, §3.5.5)" "$TMP/board" <<'P'
+`**Title** — question?` among them
+Code in the text after the opening, or in the detail's context, caveats, recommended or otherwise, only warns.
+names a gate and is not checked
+Every problem is listed at once.
+--doer goes on an act alone.
+the form as written, or its head alone, is refused
+undecided decide or look, or a watch with the look's pair; any other words are a reply
+P
+holds "check_cadence.py --help: the board row and the clean-up before a split (§3.4.1, §3.4.2)" "$TMP/check" <<'P'
+its base file replayed through snooze, due, reply, decide or done
+its closed file less the Closed: line, judged as a new item
+a People: fault only where the PR touches that line
+the base refused by split_board() and the head accepted
+a commit's day is read in UTC or in its own zone
+an exact copy is dropped with no ⚠
+showing both texts where they first part (one whose Decided: differs from the kept one's too)
+P
+holds "check_cadence.py --help: the gates, sources, person and reach rows (§3.4.3, §3.4.4, §3.4.5, §3.4.7)" "$TMP/check" <<'P'
+ledgerboard's tripwire() and uncovered_decisions()
+a gate whose person this board's People: does not list
+a decision added beside a blocker in flight
+(`ledger: migrate v<release> (<n> entries)`, the head commit's subject) is exempt
+an entry deleted outright is not read here
+`hostlog.py validate` over the head commit
+a warning is a ⚠, and on a merged PR every finding is
+grants or its People: names (their case and order aside), a README.md renamed away included
+changes whether its Delegates: line has a fault, since a faulty line grants nothing
+A Swept: stamp is neither.
+the build's entry (where the base has it) are read at the merge-base
+A record with no Reach: line is not checked; with no People: line the name cannot be checked: unknown while open.
+P
+holds "nudge_user_attention.py --help: the line at session start (§3.3.3, §3.3.6, §3.3.8, §3.9.1, §3.9.4)" "$TMP/nudge" <<'P'
+an item's title is clipped at 200 characters
+counted from their boards on disk and never fetched
+the overdue escalation and the board-size warning are this repo's alone
+at most 20 lines (``MAX_DETAIL_LINES``), each clipped, and ``--json`` carries it as ``detail``
+NUDGE_COMMAND env var
+TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID env vars
+P
+# the figures are the script's own: one that changes fails here until the help says so
+caps=$(PYTHONPATH="$S" python3 -c 'import nudge_user_attention as N; print(f"at most {N.DUE_ONLY_LIST_CAP} items (``DUE_ONLY_LIST_CAP``)\nclipped at {N.MAX_ITEM_CHARS} characters\nat most {N.MAX_DETAIL_LINES} lines")')
+[ -n "$caps" ] || bad "the three limits could not be read from nudge_user_attention.py"
+holds "nudge_user_attention.py --help: its three limits are the script's" "$TMP/nudge" <<< "$caps"
+holds "check_tmp.py --help: which directory, and what is reaped (§3.9.5, §3.9.6)" "$TMP/tmp" <<'P'
+$CLAUDE_CODE_TMPDIR, else $TMPDIR, else /tmp
+stopped at WALK_BUDGET seconds
+nothing in its tree newer, since a live tree is written at depth
+(``tmp`` + 8, ``tmp.`` + 10) or ``precheck-*``
+read-only directories made writable first
+(3 days: a resumed session expects its scratchpad)
+Nothing is reaped when the directory is ``/``, the home directory or above it, or inside ``~/.claude``
+It says what it removed and the entries it freed.
+P
+holds "cadence_changes.py --help: what the hook reads in a pinned repo (§3.7)" "$TMP/changes" <<'P'
+``files/docs/cadence-changes.md`` at origin's pin, read from the launcher's cache
+entries reach a session started after it; and a *behind* line
+P
+
+# §3.3.7's command is one `add` takes: its flags, with the placeholders filled, are planned and not refused
+B="$TMP/r/docs/user_attention"; mkdir -p "$B"; git init -q "$TMP/r"
+sed 's/^People:.*//' "$DC/files/docs/user_attention/README.md" > "$B/README.md"; printf '\nPeople: alex\n' >> "$B/README.md"
+python3 - "$DC" "$B" "$S/board_edit.py" > "$TMP/add.out" 2>&1 <<'PY'
+import datetime, re, shlex, subprocess, sys
+dc, board, edit = sys.argv[1:]; sys.path.insert(0, f"{dc}/files/scripts")
+import cadence_rule as CR
+page = {r.number: r.page for r in CR.parse(open(f"{dc}/files/docs/cadence.md", encoding="utf-8").read())[1]}["3.3.7"]
+cmd = re.search(r"```\n(.*?)\n\s*```", page, re.S).group(1)
+due = (datetime.date.today() + datetime.timedelta(days=7)).isoformat()
+for a, b in (("TD-NNN", "TD-001"), ("YYYY-MM-DD", due), ("<id>", "0a1b2c3d"), ("<host>", "testhost")):
+    cmd = cmd.replace(a, b)
+argv = shlex.split(cmd.replace("\\\n", " "))
+assert argv[0] == "scripts/board_edit.py", argv[0]
+sys.exit(subprocess.run([sys.executable, edit, *argv[1:], "--board", board, "--plan"], check=False).returncode)
+PY
+[ $? = 0 ] && grep -qF 'Nightly (default) — a session sets it up | Weekly' "$TMP/add.out" && ok "§3.3.7's command is one board_edit.py add takes, and writes §3.3.6's answers" || bad "§3.3.7's command: $(cat "$TMP/add.out")"
+
 # the refusals the cut rules lean on, each with its rule's number (decision 7)
 refusal() { grep -qF -- "$2" "$S/$1" && ok "$1 names the rule: $2" || bad "$1 lacks: $2"; }
 refusal precheck.py "--fork-ok (cadence.md §4.12.3)"
@@ -232,6 +313,17 @@ refusal ledger_next_id.py "(cadence.md §2.10.1)"
 refusal ledger_next_id.py "--show TD-N\`; cadence.md §2.10.3)"
 refusal lift.py "cadence.md §2.4.7: lifting a decision gate is the person's act"
 refusal nudge_user_attention.py "agent-cadence bump\` (cadence.md §2.12.7)"
+refusal board_edit.py "(cadence.md §3.3.1, §3.5)"
+refusal board_edit.py "name the item by --id (cadence.md §3.4)"
+refusal check_cadence.py "(cadence.md §3.4.1: the board is written through board_edit.py)"
+refusal check_cadence.py "a cleanup only dates closed lines and drops closed copies of a kept id (cadence.md §3.4.2)"
+refusal check_cadence.py "a cleanup dates a close by its evidence (cadence.md §3.4.2)"
+refusal check_cadence.py "a gate is lifted by its person's answer; cadence.md §3.4.3)"
+refusal check_cadence.py "(cadence.md §3.4.4)"
+refusal check_cadence.py "reads and merges this PR, never a session (cadence.md §3.4.5)"
+refusal check_cadence.py "reads and merges this build, never a session (cadence.md §3.4.7)"
+refusal nudge_user_attention.py "it on the board (cadence.md §3.3.4)"
+refusal nudge_user_attention.py "run /stranded-work in this repo (cadence.md §3.10)"
 refusal git-hooks/pre-push "cadence.md §4.1: use a PR"
 refusal install_git_hooks.sh "cadence.md §4.1: use a PR"
 
