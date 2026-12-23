@@ -251,6 +251,7 @@ TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID env vars
 P
 # the figures are the script's own: one that changes fails here until the help says so
 caps=$(PYTHONPATH="$S" python3 -c 'import nudge_user_attention as N; print(f"at most {N.DUE_ONLY_LIST_CAP} items (``DUE_ONLY_LIST_CAP``)\nclipped at {N.MAX_ITEM_CHARS} characters\nat most {N.MAX_DETAIL_LINES} lines")')
+[ -n "$caps" ] || bad "the three limits could not be read from nudge_user_attention.py"
 holds "nudge_user_attention.py --help: its three limits are the script's" "$TMP/nudge" <<< "$caps"
 holds "check_tmp.py --help: which directory, and what is reaped (§3.9.5, §3.9.6)" "$TMP/tmp" <<'P'
 $CLAUDE_CODE_TMPDIR, else $TMPDIR, else /tmp
