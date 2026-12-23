@@ -100,6 +100,14 @@ fixture; rs --tally TD-1 >"$TMP/plain"; sed -i 's/^\(| F2 .*| \)x |/\1`a \\| b` 
 grep -qF '`a \| b` or \| |' "$REC" && rs --tally TD-1 >"$TMP/out" 2>"$TMP/err" && cmp -s "$TMP/out" "$TMP/plain" && [ ! -s "$TMP/err" ] && ok "4k a finding with escaped pipes tallies the same" || bad "4k $(cat "$TMP/out" "$TMP/err")"
 fixture; sed -i 's/^| F2 | 1 | R2 | t |/| F2 | 1 | R2 | t | a mechanism |/' "$REC"; refuse "4l a findings row with an extra cell" "F2.*8 cells where its header has 7"
 fixture; sed -i 's/^| R3 | 2 | design |/| R3 | 2 | design | extra |/' "$REC"; refuse "4m a Reviews row with an extra cell" "R3.*7 cells where its header has 6"
+# TD-354: findings that quote a comment's marks, in two rows, or the opening one alone over a tallies block
+for close in '^| F4 ' '^$'; do
+  fixture; rs --tally TD-1 --write >/dev/null; rs --tally TD-1 >"$TMP/plain"
+  sed -i -e '/^| F2 /s/| x |/| a `<!--` mark |/' -e "/$close/s/| x |/| a \`-->\` mark |/" "$REC"; cp "$REC" "$TMP/before"
+  grep -qF '| a `<!--` mark |' "$REC" && rs --tally TD-1 >"$TMP/out" 2>"$TMP/err" && cmp -s "$TMP/out" "$TMP/plain" && [ ! -s "$TMP/err" ] \
+    && rs --tally TD-1 --write >/dev/null && cmp -s "$REC" "$TMP/before" && ! rs --verdict TD-1 2>&1 | grep -q tallies \
+    && ok "4n quoted comment marks tally the same, and the block stays current ($close)" || bad "4n $close $(cat "$TMP/out" "$TMP/err")"
+done
 rs --tally TD-2 >/dev/null 2>"$TMP/err"; [ $? = 2 ] && grep -q 'no docs/reviews/TD-002.md' "$TMP/err" && ok "4f no record: exit 2" || bad "4f $(cat "$TMP/err")"
 u=0
 for args in "--write" "--tally nope" "--tally TD-1 --json" "--tally TD-1 --verdict TD-1" "--write --verdict TD-1" "--tally TD-1 --after-round" "--tally TD-1 --since 2026-01-01"; do

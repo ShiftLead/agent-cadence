@@ -73,6 +73,13 @@ A review "raises" a build-changing finding by its labelled rows; a review with `
 (a backfill record's counted-only findings, or a malformed row in a rounds record) and none
 labelled build-changing reads by the trial's total-findings proxy instead.
 
+COMMENTS (TD-354)
+An HTML comment in a record or a ledger entry is not read, and a mark that is only quoted is text. Inside a
+line that starts with `|` the marks are text, so a finding may quote them; a comment after the row's last
+pipe is still one. A comment may span lines only where it opens at the start of a line, spaces and other comments
+aside; anywhere else it closes on its line. To comment a row out, open the comment before its first `|`: the row's
+line goes with it, and the rows below are read.
+
 THE NEXT STEP (TD-281, ADR 2026-11-17-design-round-endings rules 1, 2 and 9)
 --verdict reads one record (the repo --repo names, else the current one) and the design's entry. The
 next step follows rule 9's order — decided, a standing Hold (revise), a bought round not yet run (round) or run (item), the
@@ -135,23 +142,71 @@ TALLY_END = "<!-- /tallies -->"
 TALLY_BEGIN_RE = re.compile(r"^<!-- tallies:.*-->[ \t]*$", re.M)
 TALLY_END_RE = re.compile(r"^<!-- /tallies -->[ \t]*$", re.M)
 CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")  # a pipe written `\|` is a cell's text, not its end (TD-349)
+ROW_TAIL_RE = re.compile(r"(?<!\\)\|[ \t]*(<!--[^|]*-->)\s*$")  # a comment after a row's last pipe
+TABLE_FIRSTS = ("review", "id", "in round")  # the first header cell of each table a record holds
 VERDICT_HEAD_RE = re.compile(r"^(Go|Hold)\b[^(]*\(R(\d+)\)", re.I)
 
 
 # ---------------------------------------------------------------- reading
 
 
+def comments(text: str) -> list[tuple[int, int]]:
+    """Each HTML comment's (start, end) in ``text``, in order; a mark a table row or a sentence quotes opens none
+    (TD-354). A comment may span lines only where nothing but spaces and other comments come before it on its line; after
+    other text it closes on its line. In a line that starts with ``|`` only one after the last pipe counts. A comment
+    alone on its lines takes the last one's newline with it: the blank line it would leave ends a table."""
+    out: list[tuple[int, int]] = []
+    pos = 0
+    while pos < len(text):
+        eol = text.find("\n", pos)
+        eol = len(text) if eol < 0 else eol
+        first, at, bare = len(out), pos, True   # bare: only spaces and comments so far
+        while True:
+            if bare and text[at:eol].lstrip().startswith("|"):
+                m = ROW_TAIL_RE.search(text, at, eol)
+                if m:
+                    out.append(m.span(1))
+                break
+            a = text.find("<!--", at, eol)
+            if a < 0:
+                bare = bare and not text[at:eol].strip()
+                break
+            bare = bare and not text[at:a].strip()
+            b = text.find("-->", a + 4) if bare else text.find("-->", a + 4, eol)
+            if b < 0:
+                bare = False
+                break
+            at = b + 3
+            out.append((a, at))
+            if at > eol:
+                eol = text.find("\n", at)
+                eol = len(text) if eol < 0 else eol
+        if bare and len(out) > first and not text[at:eol].strip():
+            out[-1] = (out[-1][0], min(eol + 1, len(text)))
+        pos = eol + 1
+    return out
+
+
+def uncommented(text: str) -> str:
+    """``text`` with its comments() taken out."""
+    out, at = [], 0
+    for a, b in comments(text):
+        out.append(text[at:a])
+        at = b
+    return "".join(out) + text[at:]
+
+
 def table(text: str, first: str) -> tuple[list[str] | None, list[list[str]]]:
     """(the header's cells lowercased, the data rows) of the Markdown table whose header's first cell is
     ``first``; (None, []) when there is none."""
-    lines = LB.COMMENT_RE.sub("", text).split("\n")
+    lines = uncommented(text).split("\n")
     for i, line in enumerate(lines):
         cells = _cells(line)
         if cells and cells[0].lower() == first and i + 1 < len(lines) and set(lines[i + 1].replace("|", "").strip()) <= set("-: "):
             rows: list[list[str]] = []
             for nxt in lines[i + 2:]:
                 c = _cells(nxt)
-                if c is None:
+                if c is None or c[0].lower() in TABLE_FIRSTS:   # the next table's header: a comment may be all that parts them
                     break
                 rows.append(c)
             return [h.lower() for h in cells], rows
@@ -201,7 +256,7 @@ def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict 
     ``path`` names it in the problems."""
     probs: list[str] = []
     dropped: list[str] = []  # the problems that leave a row out of the counts
-    head = {m.group(1).lower(): m.group(2) for m in HEADER_RE.finditer(LB.COMMENT_RE.sub("", text))}
+    head = {m.group(1).lower(): m.group(2) for m in HEADER_RE.finditer(uncommented(text))}
     cls = LB.first_word(head.get("class"))
     if cls not in CLASSES:
         return None, [f"{path}: Class {head.get('class')!r} is neither in-repo nor wide"]
@@ -307,7 +362,7 @@ def entry_bodies(root: Path) -> dict[str, str]:
     led, arch = L.read_pair(rel, L.ARCHIVE_REL if rel == L.LEDGER_REL else None, rio)
     out: dict[str, str] = {}
     for text in (led or "", arch or ""):
-        text = LB.COMMENT_RE.sub("", text)
+        text = uncommented(text)
         for m in LB.HEADING_RE.finditer(text):
             nxt = LB.SECTION_RE.search(text, m.end())
             out.setdefault(m.group(1), text[m.end(): nxt.start() if nxt else len(text)])
