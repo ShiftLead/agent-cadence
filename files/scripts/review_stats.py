@@ -146,7 +146,7 @@ def table(text: str, first: str) -> tuple[list[str] | None, list[list[str]]]:
     return None, []
 
 
-def columns(head: list[str] | None, need: tuple[str, ...], path: Path, name: str) -> tuple[dict[str, int] | None, str]:
+def columns(head: list[str] | None, need: tuple[str, ...], path: Path | str, name: str) -> tuple[dict[str, int] | None, str]:
     """Each needed column's index in ``head``, read by its name (TD-293: a writer may add a column, such
     as a separate mechanism, and a table read by position would misread every cell after it); (None, the
     problem) when the header lacks one. No table at all is no columns and no problem."""
@@ -168,12 +168,18 @@ def _cells(line: str) -> list[str] | None:
 
 def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]:
     """(the record, its problems) of one ``docs/reviews/TD-NNN.md``; the record is None when it cannot be read at all."""
-    probs: list[str] = []
-    dropped: list[str] = []  # the problems that leave a row out of the counts
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError as e:
         return None, [f"{path}: {e}"]
+    return parse_record(text, path, repo, td)
+
+
+def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict | None, list[str]]:
+    """read_record() on a record's text, wherever it was read (the gate sweep reads origin's tree, TD-344);
+    ``path`` names it in the problems."""
+    probs: list[str] = []
+    dropped: list[str] = []  # the problems that leave a row out of the counts
     head = {m.group(1).lower(): m.group(2) for m in HEADER_RE.finditer(LB.COMMENT_RE.sub("", text))}
     cls = LB.first_word(head.get("class"))
     if cls not in CLASSES:
