@@ -18,6 +18,13 @@ a pure function; this script is the I/O around it:
   edit in progress), else its working tree. Nothing is fetched: a stale clone reads stale, and a board
   missing from a clone counts as not covering (§3.2). This repo's own board must be there: event items go
   on it. A clone whose origin is this repo's (another worktree) is read once, as this repo.
+- **What it files, and when not** (cadence.md §2.14.4). An event check's error is an ``act`` item, never read as
+  not yet; an event that can no longer happen (its PR closed unmerged) or still waits past the event age is a
+  ``decide``; a decision whose person no board lists, and a lift PR closed unmerged, are ``act`` items. A decision is
+  deferred while its entry's Blocked by names a blocker in flight: an open entry here, another repo's id the roster
+  reads open, or, for a part whose ``Part of`` parent carries the same gate, the parent's blocker. An item is filed
+  only when none for that gate is open or decided, and none was answered, nor the gate kept waiting, within the
+  re-ask window.
 - **The event checks.** Each open ``event (<name>)`` gate's check runs through ``event_checks.py`` (its
   host rules and four outcomes), and its outcomes are ``sweep()``'s ``results``.
 - **A ``host-log`` gate no host answers** (TD-230; ``unanswered()``): ``sweep()`` gets no outcome for it and
@@ -62,7 +69,7 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   as last fetched, and a stale one shows as a conflict on that PR.
 - The PRs are reviewed and merged like any (cadence.md §4). Findings reach the person as every board item
   does, through the session-start report. A push is never forced: a branch left on origin with no PR is
-  named, to delete; a PR the forge would not open has its pushed branch deleted again. **What runs the sweep is the person's choice** (cadence.md §2.14): by hand,
+  named, to delete; a PR the forge would not open has its pushed branch deleted again. **What runs the sweep is the person's choice** (cadence.md §2.14.4): by hand,
   a session, or daily from the timer ``gate_sweep_timer.sh`` writes, which fetches first. The plan reads what is fetched: fetch first.
 
 The re-ask window and the event age
@@ -338,7 +345,9 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
             fresh = all(A._answers_gate_added(day, date.fromisoformat(d), []) for d in since)
         except (LB.Refused, ValueError):
             continue   # a Log or a date that cannot be read: not known to be this Go's
-        if fresh:
+        if fresh and rec["dropped_reviews"]:   # a review not read may be later than the Go (TD-349)
+            unread.append("; ".join(rec["dropped_reviews"]))
+        elif fresh:
             out.append({"id": entry["id"], "path": path, "person": person, "date": day.isoformat(), "item": r["item"].id})
     return out
 
@@ -696,7 +705,7 @@ def apply(top: Path, p: dict, be, *, today_local: date, today_utc: date, by: str
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--timeout", type=float, default=E.TIMEOUT, help="seconds per forge call of an event check")
     ap.add_argument("--reask-days", type=int, default=LB.SWEEP_REASK_DAYS)

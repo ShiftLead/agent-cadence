@@ -554,7 +554,7 @@ rm -f "$TMP/bin/gh"
 
 # 23. TD-182: a take is never a probe. §2.10's own read command prints the last id given and spends nothing
 RULE=$(python3 "$DC/files/scripts/cadence_rule.py" 2.10)
-grep -qF '**A take is never a probe (TD-182):**' <<< "$RULE" && ok "23 §2.10 says a take is never a probe" || bad "23 §2.10 lacks the rule"
+grep -qF '**A take is never a probe:**' <<< "$RULE" && ok "23 §2.10 says a take is never a probe" || bad "23 §2.10 lacks the rule"
 cmd=$(grep -oE '`git fetch origin cadence/ledger-ids[^`]*`' <<< "$RULE" | tr -d '`')
 mkrepo "$O" "$W"; take "$W" >/dev/null; before=$(git -C "$O" rev-parse refs/heads/cadence/ledger-ids)
 out=$(cd "$W" && bash -c "${cmd:-false}" 2>"$TMP/err"); rc=$?

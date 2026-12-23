@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/scripts/lift.py
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
-"""The person's lift of their ``decision (<person>)`` gate, as one narrow command (TD-340, cadence.md §2.4).
+"""The person's lift of their ``decision (<person>)`` gate, as one narrow command (TD-340, cadence.md §2.4.7).
 
     agent-cadence lift TD-n --answer <label> [--by <person>] [--ledger DIR]
 
@@ -30,7 +30,7 @@ import ledger as L
 import ledgerboard as LB
 from ledgerboard import ledger as LBL
 
-RULE = "cadence.md §2.4: lifting a decision gate is the person's act, from a session they started and drive"
+RULE = "cadence.md §2.4.7: lifting a decision gate is the person's act, from a session they started and drive"
 
 
 def say(text: str, code: int) -> int:

@@ -165,14 +165,14 @@ class FormatTooNew(ValueError):
 def checked(text, where: object):
     """`text` (a ledger's text, or a board's ``Board``) once ledgerboard's version_problem() finds nothing in it;
     else FormatTooNew naming
-    `where` (TD-133, cadence.md §2.12). The spec's rule is that a reader meeting a newer major reads
+    `where` (TD-133, cadence.md §2.12.7). The spec's rule is that a reader meeting a newer major reads
     nothing and says so, and no parser checks for its caller — so every agent-cadence script that
     parses a ledger or a board reads it through here (this script, ledger.py, ledger_next_id.py,
     check_cadence.py), and a reader added later does too; board_edit.py, which imports ledgerboard
     alone, calls version_problem() itself."""
     why = version_problem(text if isinstance(text, Board) else (text or ""))
     if why:
-        raise FormatTooNew(f"{where}: {why}")
+        raise FormatTooNew(f"{where}: {why}. The cure is an `agent-cadence bump` (cadence.md §2.12.7)")
     return text
 
 def _default_boards() -> list[Path]:
