@@ -52,9 +52,15 @@ with the person's credentials in reach — the clean worktree is no sandbox. So 
 the head is a fork's (the forge's `cross_repo`) and, when it is or the forge does not say, exits 2
 before fetching it. --fork-ok runs it anyway, and the recorded status's description says so.
 
+The command learns what the PR is compared with (TD-331): --pr fetches the PR's base branch from origin and exports
+`CADENCE_PR_BASE` (its fetched ref) and `CADENCE_PR_HEAD` (the head's sha), which lint.py reads. A base that cannot be
+fetched is no error, and CADENCE_PR_BASE is left out, but where the repo's `[lint] set` names a lint set nothing runs.
+`CADENCE_PRECHECK_NOTE` names a file outside the worktree the command may write one line to, `lint-change +<a> -<r> fn <m>`;
+a pass carries it in its description, and a line of any other shape is ignored. --commit exports none of the three.
+
 A PR may get a narrower command (TD-155): `[precheck-paths]` in docs/cadence.toml maps globs to a
-command, and when every file the PR changes (a three-dot diff against its base branch, fetched
-from origin) matches one entry's globs, that entry's command runs instead of `precheck` — the
+command, and when every file the PR changes (a three-dot diff against its base branch)
+matches one entry's globs, that entry's command runs instead of `precheck` — the
 first such entry, in the file's order. A file no entry covers, a diff that cannot be read, or
 --commit runs the full `precheck`. The status's description names the command that ran. Such a
 command takes no suite slot (TD-328) unless the repo's `precheck-paths-suite` is `on`, for a repo whose
@@ -65,18 +71,20 @@ of its wait, time, CPU and memory (TD-360): suite_slot.py --help.
 A head whose tree already passed (TD-245): --pr first looks for an earlier head of the same PR with
 the identical tree (`git rev-parse <sha>^{tree}`) — among the head's own commits not on its base and
 the values this clone's reflogs saw the branch take, which keep a head a force-push replaced — that
-carries a passing `cadence/precheck` for the same command — its description's `[cmd <12 hex>]` mark (a
-sha256 of the command, before the `: `, so a forge's cut never reaches it), or for a description from before
-the mark the whole command text, never a cut prefix. Found, the head is recorded passing as
-`passed (same tree as <sha>)… [cmd …]: <cmd>` and nothing runs; any change to the tree,
-even one byte, runs the command. --no-reuse, --no-record and a fork's head always run it.
+carries a passing `cadence/precheck` for the same command and the same merge-base with the PR's base branch — its
+description's `[base <12 hex>] [cmd <12 hex>]` marks (the merge-base's sha, and a
+sha256 of the command, before the `: `, so a forge's cut never reaches them). A description with no such marks is
+never reused. Found, the head is recorded passing as
+`passed (same tree as <sha>)… [base …] [cmd …]: <cmd>`, with the twin's `[lint-change …]` mark where it has one, and
+nothing runs; any change to the tree, even one byte, or another merge-base runs the command. --no-reuse, --no-record and a fork's head always run it.
 
 The status is a commit status, not a CI run: it uses no Actions minutes, and it stays on the
 commit after the session ends. Its description names the command's exit code, the time it
 took and the host it ran on.
 
 The status's description (cadence.md §4.12.10; 140 characters on GitHub, 255 on GitLab, cut with `…`) is
-`<passed|exit N> in <s>s[ on <host>][ [cmd <12 hex>]]: <cmd>`, the `[cmd …]` mark on a pass alone. <host> is
+`<passed|exit N> in <s>s[ on <host>][ [lint-change +<a> -<r> fn <m>]][ [base <12 hex>]][ [cmd <12 hex>]]: <cmd>`,
+the marks on a pass alone, [base …] with --pr. <host> is
 $CADENCE_HOST, else the machine's `host-alias`, else left out, never the machine's own name (TD-240).
 A red status names the failing tests (TD-227), pytest's short-summary FAILED/ERROR <nodeid> and
 run_tests.sh's `FAILED: <suites>`, before the command, so that a cut falls on the command:
@@ -92,7 +100,7 @@ printed, and a grandchild that holds the output open 5 s after the command exits
 
 Exit: 0 the command passed and the status is recorded (or --no-record); 1 it failed (a failure
 status is recorded); 2 nothing ran — no `precheck` set, the PR is not open, its head cannot
-be fetched, its head is a fork's without --fork-ok (TD-207), its head is not the pushed commit (TD-186), its head moved or it was merged or closed during the wait for a suite slot (TD-357: read the line, only a moved head is run again), a --commit that is not on origin's default branch, or a usage error; 3 it passed but the status could not be recorded (the ci row
+be fetched, its base branch cannot be fetched and the repo takes a lint set (TD-331), its head is a fork's without --fork-ok (TD-207), its head is not the pushed commit (TD-186), its head moved or it was merged or closed during the wait for a suite slot (TD-357: read the line, only a moved head is run again), a --commit that is not on origin's default branch, or a usage error; 3 it passed but the status could not be recorded (the ci row
 will not see it). Stdlib only.
 """
 
@@ -163,15 +171,34 @@ def on_default(root: str, commit: str) -> str | None:
     return sha
 
 
-def changed_files(root: str, base: str | None, sha: str) -> list[str] | None:
-    """TD-155: the paths the PR changes — ``origin/<base>...<sha>``, renames as their two paths —
-    after fetching the base branch; None when that cannot be read."""
+def fetch_base(root: str, base: str | None, sha: str) -> tuple[str, str] | str:
+    """TD-331: (the PR's base branch as a ref just fetched from origin, its merge-base with the head), else why not."""
     if not base:
-        return None
+        return "the forge names no base branch"
     ref = f"refs/remotes/origin/{base}"
     try:
-        if git("fetch", "-q", "--no-tags", "origin", f"+refs/heads/{base}:{ref}", cwd=root).returncode != 0:
-            return None
+        f = git("fetch", "-q", "--no-tags", "origin", f"+refs/heads/{base}:{ref}", cwd=root)
+        if f.returncode != 0:
+            return (f.stderr.strip().splitlines() or ["not served"])[-1]
+        merge_base = git("merge-base", ref, sha, cwd=root).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return "git timed out"
+    return (ref, merge_base) if merge_base else f"it has no commit in common with {sha[:7]}"
+
+
+def takes_lint_set(files: list[tuple[str, dict]]) -> bool:
+    """Whether [lint] names a set, or cannot be read, which lint.py then fails."""
+    try:
+        lint = C.lint_settings(files)
+    except C.ConfigError:
+        return True
+    return lint is not None and lint["set"] != "none"
+
+
+def changed_files(root: str, ref: str, sha: str) -> list[str] | None:
+    """TD-155: the paths the PR changes — ``<ref>...<sha>``, renames as their two paths; None when
+    that cannot be read."""
+    try:
         d = git("diff", "--name-only", "--no-renames", "-z", f"{ref}...{sha}", cwd=root)
     except subprocess.TimeoutExpired:
         return None
@@ -258,25 +285,50 @@ def cmd_tag(cmd: str) -> str:
     return f"[cmd {hashlib.sha256(cmd.encode('utf-8')).hexdigest()[:12]}]"
 
 
-CMD_TAG_RE = re.compile(r" (\[cmd [0-9a-f]{12}\]): ")
+def base_tag(merge_base: str) -> str:
+    """TD-331: the mark of what the head was compared with, `[base <12 hex>]`, just before the command's."""
+    return f"[base {merge_base[:12]}]"
 
 
-def passed_for(desc: str | None, cmd: str) -> bool:
-    """Whether a passing `cadence/precheck` description is a pass of `cmd` (TD-245): its `[cmd …]` mark is
-    cmd_tag(cmd), or — a description from before the mark — the whole text after the first `: ` is `cmd`
-    exactly. A cut command (ending `…`) with no mark is never a match: a prefix may be another command's.
+TAGS_RE = re.compile(r" (\[base [0-9a-f]{12}\] \[cmd [0-9a-f]{12}\]): ")
+NOTE_RE = re.compile(r"lint-change \+\d+ -\d+ fn \d+")   # what lint.py writes where a commit has a `Lint-change:` trailer
+LINT_MARK_RE = re.compile(rf" (\[{NOTE_RE.pattern}\])(?= \[base [0-9a-f]{{12}}\] \[cmd )")   # check_cadence.py's ci row reads it too
+
+
+def lint_mark(desc: str | None) -> str:
+    """The `[lint-change +<a> -<r> fn <m>]` mark of a passing description (TD-331), "" with none."""
+    m = LINT_MARK_RE.search(desc or "")
+    return m[1] if m else ""
+
+
+def read_note(path: Path) -> str:
+    """The line the command left in CADENCE_PRECHECK_NOTE, as a mark; "" with none. The command is the PR's code, so
+    nothing but that one shape is taken."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read(200).strip()
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError) as e:
+        print(f"precheck: the command's note cannot be read: {e}", file=sys.stderr)
+        return ""
+    if NOTE_RE.fullmatch(text):
+        return f"[{text}]"
+    print("precheck: the command's note is not `lint-change +<a> -<r> fn <m>`, so it is left out", file=sys.stderr)
+    return ""
+
+
+def passed_for(desc: str | None, cmd: str, merge_base: str) -> bool:
+    """Whether a passing `cadence/precheck` description is a pass of `cmd` against this merge-base (TD-245, TD-331): its
+    marks are base_tag(merge_base) and cmd_tag(cmd). One with no such marks is never a match.
     A `--fork-ok` run's or a failure's description does not start `passed ` and is never a pass to reuse."""
-    if not desc or not desc.startswith("passed ") or ": " not in desc:
-        return False
-    m = CMD_TAG_RE.search(desc)
-    if m:
-        return m.group(1) == cmd_tag(cmd)
-    return desc.split(": ", 1)[1] == cmd
+    m = TAGS_RE.search(desc or "")
+    return bool(m) and (desc or "").startswith("passed ") and m[1] == f"{base_tag(merge_base)} {cmd_tag(cmd)}"
 
 
-def same_tree_pass(fg, root: str, pr: dict, sha: str, cmd: str) -> tuple[str, str] | None:
+def same_tree_pass(fg, root: str, pr: dict, sha: str, cmd: str, merge_base: str) -> tuple[str, str] | None:
     """TD-245: (an earlier head of this PR whose tree is the head's own, the description of the passing
-    `cadence/precheck` it carries for this same command), else None. The candidates are local: the PR's own
+    `cadence/precheck` it carries for this same command and merge-base), else None. The candidates are local: the PR's own
     commits (the head's ancestors not on its base) and every value this clone saw its branch take (the
     reflogs of origin's branch and of a local branch of that name, which keep a head a force-push replaced).
     Only an identical tree is a twin — `git rev-parse <c>^{tree}`, never a diff judged small — and only the
@@ -300,7 +352,7 @@ def same_tree_pass(fg, root: str, pr: dict, sha: str, cmd: str) -> tuple[str, st
         except F.ForgeUnreadable:
             continue   # an unreadable status is no pass
         for st in sts:
-            if st.get("conclusion") == "success" and passed_for(st.get("description"), cmd):
+            if st.get("conclusion") == "success" and passed_for(st.get("description"), cmd, merge_base):
                 return c, st.get("description") or ""
     return None
 
@@ -483,6 +535,7 @@ def main(argv: list[str] | None = None) -> int:
         cmd, _ = C.resolve("precheck", files)
         entries = C.precheck_paths(files)
         paths_suite, _ = C.resolve(PATHS_SUITE, files)
+        linted = takes_lint_set(files)
     except C.ConfigError as e:
         print(f"precheck: {e}", file=sys.stderr)
         return 2
@@ -492,6 +545,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd = str(cmd)   # resolve() typed it object; a repo key is a checked non-empty string
 
     fork = False
+    based: tuple[str, str] | None = None   # TD-331: the PR's base branch, fetched, and the merge-base
     narrowed = False   # TD-328: a [precheck-paths] command ran in place of `precheck`
     if a.commit is not None:
         sha = on_default(root, a.commit)
@@ -554,8 +608,15 @@ def main(argv: list[str] | None = None) -> int:
         fork = pr.get("cross_repo") is not False   # only --fork-ok gets here with one
         if fork:
             what += " (a fork's head, run under --fork-ok)"
+        got_base = fetch_base(root, pr.get("base"), sha)
+        if isinstance(got_base, tuple):
+            based = got_base
+        elif linted:
+            print(f"precheck: cannot read PR {a.pr}'s base branch {pr.get('base')!r} from origin ({got_base}), and the lint set "
+                  "this repo takes is held against it — nothing ran; run it again (cadence.md §4.12.13)", file=sys.stderr)
+            return 2
         if entries:
-            paths = changed_files(root, pr.get("base"), sha)
+            paths = changed_files(root, based[0], sha) if based else None
             hit = narrow(entries, paths)
             if hit:
                 cmd = hit[1]
@@ -566,10 +627,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"precheck: cannot read PR {a.pr}'s changed files — the full `precheck` runs")
         # TD-245: a head whose tree an earlier head of this PR already passed with this command is recorded
         # passing on that pass, never run again; a trial (--no-record) and a fork's head always run
-        twin = None if (a.no_reuse or a.no_record or fork) else same_tree_pass(fg, root, pr, sha, cmd)
-        if twin:
-            host = C.host_name(root)
-            desc = f"passed (same tree as {twin[0][:7]}){f' on {host}' if host else ''} {cmd_tag(cmd)}: {cmd}"
+        twin = None if (a.no_reuse or a.no_record or fork or not based) else same_tree_pass(fg, root, pr, sha, cmd, based[1])
+        if twin and based:
+            host, mark = C.host_name(root), lint_mark(twin[1])
+            desc = (f"passed (same tree as {twin[0][:7]}){f' on {host}' if host else ''}{f' {mark}' if mark else ''} "
+                    f"{base_tag(based[1])} {cmd_tag(cmd)}: {cmd}")
             print(f"precheck: {what} at {sha[:7]} has the tree of {twin[0][:7]}, whose {CONTEXT} passed "
                   f"({twin[1]}) — recorded passing without running it (TD-245; --no-reuse runs it)")
             try:
@@ -633,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"precheck: cannot make the clean worktree in {base}: {e.strerror or e} — it goes in "
                   f"{tempfile.gettempdir()}", file=sys.stderr)
             tmp = tempfile.mkdtemp(prefix=prefix)
-        wt = Path(tmp) / "head"
+        wt, note = Path(tmp) / "head", Path(tmp) / "note"
     except BaseException as e:   # stopped, or no clean worktree to be made: it waited and ran nothing
         use.finish("stopped" if isinstance(e, (SystemExit, KeyboardInterrupt)) else ended)
         raise
@@ -646,7 +708,10 @@ def main(argv: list[str] | None = None) -> int:
         t0 = time.monotonic()
         # the launcher's CADENCE_REPO_ROOT names the checkout this ran from, not the clean worktree: a
         # suite that inherits it reads the live checkout in place of its fixtures (agent-cadence's own did)
-        env = {k: v for k, v in os.environ.items() if k != "CADENCE_REPO_ROOT"}
+        # and an outer precheck's PR is not this one (TD-331)
+        env = {k: v for k, v in os.environ.items() if k not in ("CADENCE_REPO_ROOT", "CADENCE_PR_BASE", "CADENCE_PR_HEAD", "CADENCE_PRECHECK_NOTE")}
+        if a.commit is None:
+            env.update(CADENCE_PR_HEAD=sha, CADENCE_PRECHECK_NOTE=str(note), **({"CADENCE_PR_BASE": based[0]} if based else {}))
         if slot is not None:   # a suite run inside this one takes no second slot
             env.update(slot.env())
         bound = suite_max() if slot is not None else None
@@ -710,6 +775,7 @@ def main(argv: list[str] | None = None) -> int:
             use.end("stopped" if isinstance(e, (SystemExit, KeyboardInterrupt)) else None)   # before the cleanup below
             raise
         took = time.monotonic() - t0
+        mark = read_note(note) if rc == 0 else ""
     except (SystemExit, KeyboardInterrupt):
         ended = "stopped"
         raise
@@ -738,7 +804,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if ok else 1
     names = [] if ok else list(dict.fromkeys(failures))
     host = C.host_name(root)   # $CADENCE_HOST, else host-alias, else no host: never the machine's own name (TD-240)
-    tag = f" {cmd_tag(cmd)}" if ok else ""   # TD-245: a pass names its command past any cut; a failure keeps its room
+    # TD-245, TD-331: a pass names its command, its merge-base and its lint change past any cut; a failure keeps its room
+    tag = "".join(f" {t}" for t in (mark, base_tag(based[1]) if based else "", cmd_tag(cmd)) if t) if ok else ""
     head = f"{'passed' if ok else f'exit {rc}'} in {took:.0f}s{f' on {host}' if host else ''}{tag}: "
     if fork:
         head = f"--fork-ok, a fork's head: {head}"

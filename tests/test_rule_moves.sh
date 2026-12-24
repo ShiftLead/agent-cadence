@@ -129,14 +129,14 @@ this process keeps its own score
 it goes in the temp directory, said on stderr
 P
 holds "precheck.py --help: the narrower command and the reuse (§4.12.8, §4.12.9)" "$TMP/precheck" <<'P'
-a three-dot diff against its base branch, fetched from origin
+a three-dot diff against its base branch
 The status's description names the command that ran.
 among the head's own commits not on its base and the values this clone's reflogs saw the branch take
-`[cmd <12 hex>]` mark (a sha256 of the command, before the `: `, so a forge's cut never reaches it)
-never a cut prefix
+`[base <12 hex>] [cmd <12 hex>]` marks (the merge-base's sha, and a sha256 of the command, before the `: `, so a forge's cut never reaches them)
+A description with no such marks is never reused.
 P
 holds "precheck.py --help: the red status and its comment (§4.12.10)" "$TMP/precheck" <<'P'
-`<passed|exit N> in <s>s[ on <host>][ [cmd <12 hex>]]: <cmd>`
+`<passed|exit N> in <s>s[ on <host>][ [lint-change +<a> -<r> fn <m>]][ [base <12 hex>]][ [cmd <12 hex>]]: <cmd>`
 140 characters on GitHub, 255 on GitLab
 `exit N in <s>s on <host>: <the names that fit>, +N more`: every name shown is a whole id, there is no command, and the count is the names left out
 `<!-- cadence/precheck <sha> -->`, its first fenced block holds one `- <id>` a line, and the command follows

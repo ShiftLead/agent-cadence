@@ -91,6 +91,8 @@ SYNC_FILES=(
     "scripts/adopt_repo_settings.sh"
     "scripts/check_cadence.py"
     "scripts/precheck.py"
+    "scripts/lint.py"
+    "lint/python-2026-12.toml"
     "scripts/suite_slot.py"
     "scripts/check_base.py"
     "scripts/check_tmp.py"

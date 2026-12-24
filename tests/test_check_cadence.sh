@@ -301,6 +301,13 @@ cirow "$out" | grep -q "carries no cadence/precheck status — run agent-cadence
 st cadence/precheck success; out=$(run --pr 31); rc=$?
 [ "$(rowstat "$out" ci)" = PASS ] && [ $rc -eq 0 ] && cirow "$out" | grep -q "2 check run(s) green" \
   && ok "ci: a cadence/precheck success status passes the row, read beside the check runs" || bad "ci precheck success: rc=$rc $(cirow "$out")"
+# TD-331: a pass whose commits let more past the lint says so in the row; the words in a command are no mark
+stl() { printf '{"statuses":[{"context":"cadence/precheck","state":"%s","description":"%s"}]}' "$1" "$2" > "$FAKE/statuses_hhh2222.json"; }
+MK="[lint-change +8 -2 fn 1]"; MB="[base 0123456789ab] [cmd 0123456789ab]: make"
+for d in "passed in 9s on h $MK $MB" "passed (same tree as abcdef1) $MK $MB" "--fork-ok, a fork's head: passed in 9s $MK $MB"; do
+  stl success "$d"; out=$(run --pr 31); [ "$(rowstat "$out" ci)" = PASS ] && cirow "$out" | grep -qF "; $MK" && ok "ci: the lint change is shown (${d:0:18})" || bad "ci lint change '$d': $(cirow "$out")"
+done
+stl success "passed in 9s $MB $MK"; out=$(run --pr 31); [ "$(rowstat "$out" ci)" = PASS ] && ! cirow "$out" | grep -qF "$MK" && ok "ci: a command that holds the words is no mark" || bad "ci lint words: $(cirow "$out")"
 st cadence/precheck failure; out=$(run --pr 31); rc=$?
 [ "$(rowstat "$out" ci)" = FAIL ] && [ $rc -eq 1 ] && cirow "$out" | grep -q "not green on hhh2222: cadence/precheck" \
   && ok "ci: a failed precheck fails the row — the merge waits" || bad "ci precheck failure: rc=$rc $(cirow "$out")"

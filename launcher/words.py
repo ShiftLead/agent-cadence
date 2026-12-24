@@ -1284,7 +1284,7 @@ def w_adopt(args):
                 before = f.read()
         else:
             before = bodies.get("docs/cadence.toml", b"").decode("utf-8")   # seeded below, then pinned
-        block = ("\n# The agent-cadence this repo runs (TD-129): `source` is never moved by a bump, and `ref` is a\n"
+        block = ("\n# The agent-cadence this repo runs (agent-cadence#TD-129): `source` is never moved by a bump, and `ref` is a\n"
                  f"# full commit, moved by `agent-cadence bump` in a reviewed PR. Written by `{word}`.\n"
                  f'[agent-cadence]\nsource = "{source}"\nref = "{ref}"' + (f"   # {tag}" if tag else "") + "\n")
         after = before + ("" if not before or before.endswith("\n") else "\n") + block

@@ -12,6 +12,22 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-23 — Recorded lint faults are repaired a piece at a time, one ledger entry after another
+Do: where `[lint]` names a set and faults are recorded, keep one entry with `Clean-up: lint` open: file the first in the pull request that records the baseline, and the next in the one that closes the last, with the command `lint.py --next` prints. A stranded-work sweep runs `lint.py --next --check` and acts on what it names. A repo with no `[lint]` has nothing to do.
+See: cadence.md §4.12.14; `procedures/stranded-work.md` step 2; TD-370.
+
+## 2026-12-23 — A repo's old lint faults are recorded, and only new ones fail
+Do: where `[lint]` names a set, cure a new fault or excuse it with a reason, never with a `[cadence-baseline: …]` marker of your own; give a function you change its type hints; run `lint.py --fix-stale` when a marked fault is cured. To record more or let more pass on purpose, say why in a commit's `Lint-change: <why>` trailer, and judge that reason when you review one. `precheck.py` no longer reuses a pass recorded before this, or made against another merge-base.
+See: cadence.md §4.12.13, §4.12.9; `lint.py --help`; TD-331.
+
+## 2026-12-23 — A bare `TD-NNN` in a file `agent-cadence adopt` seeded may be agent-cadence's entry, not your repo's
+Do: in a repo adopted before this, write agent-cadence's ids in its seeds (`AGENTS.md`, `docs/cadence.toml`, `.gitattributes`, the board's README) as `agent-cadence#TD-NNN`; no tool rewrites these. Leave the line in `.claude/settings.json` as it is: tools compare it. The next `agent-cadence bump` refreshes the skill pointers you never edited and keeps an edited one; the git hook shims keep the old words until `agent-cadence adopt` is run on the repo again.
+See: cadence.md §2.2; TD-343.
+
+## 2026-12-23 — Where a repo's `[lint]` names a recommended lint set, run `lint.py` before you open a pull request
+Do: run `agent-cadence run lint.py`, cure what it names, and turn a rule off only in `[lint.drop]`, with its reason. A repo with no `[lint]` has nothing to do: the Python set is on trial in agent-cadence alone, so add no `[lint]` to another repo yet.
+See: cadence.md §4.12.13; `lint.py --help`; TD-330.
+
 ## 2026-12-23 — Builders and reviewers are told of the three faults code reviews keep finding
 Do: let no failure read as success (§7.15), see each new test fail without its change (§7.16), remove what a change replaces and correct what describes it (§7.17), write type hints that say what a value is (§7.19), and read §7.18 before you add a dependency. Reviewing code: look for the first three; break the change, run its tests and name each break none catches (never on a fork's PR); a bug's fix with no test that fails without it is `build-changing`, unless the PR says why none can hold it and how it was checked.
 See: cadence.md §7.15 to §7.19, §4.8.23; `procedures/cadence.md` step 3; TD-367.

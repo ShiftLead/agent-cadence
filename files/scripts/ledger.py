@@ -91,7 +91,7 @@ its archive — in ledgerboard's canonical form (``canonical()``, SPEC *Ledger e
 the heading, the header block in its field order, the body byte for byte, LF line endings. An entry
 ``canonical()`` refuses is named with its hand fix and left alone. ``--check`` prints the entries that
 would change and writes nothing. Exit 1 when an entry was refused, or under ``--check`` would change;
-2 for a v1 ledger (split first), an id in neither directory, or a ledger ``v2_problems()`` faults.
+2 for a v1 ledger (split first), no ledger at all, an id in neither directory, or a ledger ``v2_problems()`` faults.
 
 ``migrate-body`` (TD-283) is ``fmt``'s twin over ledgerboard's ``plan_migrate_body()`` (v3.3, its TD-133): each
 entry's body leads respelled so ``--check`` flags none of ``lead-form``, ``glued-lead`` or ``field-lines``
@@ -113,7 +113,7 @@ and no open PR there that adds it (TD-246: one that does is written, with a note
 all judged once before the take, under a provisional id, so a refusal spends no id, then again with the
 id flags. Every one of those checks runs before the first refusal ends the run, so one run names every problem it
 can read (TD-313); ledgerboard's own writer still stops at its first. ``--field "Id take=…"`` is refused: ``new`` writes it.
-It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1 ledger (split first), or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
+It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1 ledger (split first), no ledger at all, or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
 
 ``set``, ``note`` and ``edit`` (TD-199) change one open entry through ledgerboard's writer (``plan_edit()``),
 in canonical form: ``set`` takes ``new``'s field flags (an empty value removes the field), ``note`` appends
@@ -127,7 +127,7 @@ ledgerboard's ``lift_gate()``, and answers the covering board item (``board.py d
 logs why it could not; ``--why`` swaps the decision for another person's (a reassign) and ``--override WHY``
 drops it with anyone's ``--by``, each with the board notices it owes (``_set_moved``) — on another roster repo's
 board by a PR opened there and left for its review, its URL printed (TD-226). Exit 0 written; 1
-refused; 2 a usage error, an unknown id, or a v1 ledger; 4 a write failed.
+refused; 2 a usage error, an unknown id, a v1 ledger, or no ledger at all; 4 a write failed.
 
 ``archive`` and ``reopen`` (TD-200) move one entry between the ledger and ``archive/``: ``edit_entry()``'s
 archived or reopened form, ``relink()`` for the other directory, then ``git mv`` (a rename for a file git
@@ -367,6 +367,20 @@ def layout_at(rel: str, arel: str | None, io: tuple[LB.Ls, LB.Read]) -> tuple[st
 def v2_unread(ledger: str, io: tuple[LB.Ls, LB.Read]) -> str:
     """Why a v2 ledger may not be read as its files say (``LB.v2_problems()``), or "" (a v1 file: always "")."""
     return "; ".join(LB.v2_problems(ledger, *io))
+
+
+def not_v2(ledger: Path) -> str:
+    """Why a command that needs a v2 directory cannot use ``ledger``, which is not one: a v1 ledger there or
+    beside it, to split first, or no ledger at all (TD-345) — then also whether git finds a work tree there,
+    since ``_toplevel()`` falls back to the current directory without saying so."""
+    v1 = ledger.with_name(Path(LEDGER_REL).name)
+    if ledger.is_file() or v1.is_file():
+        return f"{ledger} is not a v2 directory — a v1 ledger: `ledger.py --split` first (cadence.md §2.12.9)"
+    where = f"{ledger} does not exist" if ledger == v1 else f"neither {ledger} nor {v1} exists"
+    here = next((p for p in ledger.parents if p.is_dir()), Path())
+    if _git(here, "rev-parse", "--show-toplevel") is None:
+        where += f", and git finds no work tree at {here}"
+    return f"no ledger found — {where}"
 
 
 def _resolved_dates(arch: str | None) -> dict[int, str]:
@@ -1054,7 +1068,7 @@ def fmt(argv: list[str], cmd: str = "fmt") -> int:
     ledger = Path(a.ledger) if a.ledger else _toplevel() / LEDGER_DIR_REL
     io = fs_io()
     if io[0](str(ledger)) is None:
-        print(f"ledger: {cmd}: {ledger} is not a v2 directory — a v1 ledger: `ledger.py --split` first (cadence.md §2.12.9)", file=sys.stderr)
+        print(f"ledger: {cmd}: {not_v2(ledger)}", file=sys.stderr)
         return 2
     why = v2_unread(str(ledger), io)
     if why:
@@ -1154,7 +1168,7 @@ class _Writer:
         ledger = Path(arg) if arg else _toplevel() / LEDGER_DIR_REL
         io = fs_io()
         if io[0](str(ledger)) is None:
-            return cls.say(cmd, f"{ledger} is not a v2 directory — a v1 ledger: `ledger.py --split` first (cadence.md §2.12.9)", 2)
+            return cls.say(cmd, not_v2(ledger), 2)
         why = v2_unread(str(ledger), io)
         if why:
             return cls.say(cmd, f"not read — {ledger}: {why}", 2)

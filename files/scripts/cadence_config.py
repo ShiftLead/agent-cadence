@@ -14,7 +14,8 @@
                                     table in the machine's file, a machine key in the repo's, a value a
                                     key cannot take, a [precheck-paths] entry with no glob or an empty
                                     command, a [far-reaching] `paths` that is not a list of strings, a
-                                    `note` that is not a string or any other key there, and a retired key
+                                    `note` that is not a string or any other key there, a [lint] key or
+                                    value lint.py cannot take (LINT_FIELDS below), and a retired key
                                     (`post-sync`) by that name, never as an unknown one
 
     cadence_config.py opt-outs --repo DIR
@@ -36,7 +37,8 @@ Where a value comes from, the first that has it (cadence.md §9.18):
     default  KEYS below
 A repo key (REPO_KEYS below: precheck, ledger-ids-host, precheck-paths-suite, publish-gate) has the repo row only — no env, no machine file, no
 default: it is a decision about that one repo; so are its tables — the opt-outs, the pin,
-[precheck-paths] (TD-155, read by precheck_paths()) and [far-reaching] (TD-281, read by far_reaching()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes, suite-promote-after) has the
+[precheck-paths] (TD-155, read by precheck_paths()), [far-reaching] (TD-281, read by far_reaching()) and
+[lint] (TD-330, read by lint_settings(), and from a file's text by lint_from_text()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes, suite-promote-after) has the
 machine row only — no env, no repo file, no default: it belongs to the person, and follows them
 from repo to repo rather than travelling with any one (TD-126).
 
@@ -369,6 +371,135 @@ def _far_problems(label: str, v) -> list[str]:
     return out
 
 
+# The recommended lint set a repo takes (TD-330, cadence.md §4.12.13): a table in the repo's file, run by
+# lint.py, whose --help says what each key does. `set` names a generation: the files <language>-<YYYY-MM>.toml
+# in the payload's lint/, one a language. A key left out takes its default here; `set` has none.
+LINT_TABLE = "lint"
+LINT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lint")
+LINT_TIERS = ("bug", "dead", "types", "complexity", "style", "format")   # the clean-up's order
+LINT_FIELDS = ("set", "none-why", "tiers", "type-checker", "exempt", "skip", "drop")
+LINT_DEFAULTS = {"tiers": "bug, dead, types, complexity, style", "type-checker": "off",
+                 "exempt": ["tests/**", "**/test_*.py", "**/conftest.py"], "skip": [], "drop": {}}
+LINT_ALWAYS = "RUF100"   # always on: without it a stale excuse would hide the next fault
+_GENERATION_RE = re.compile(r"\d{4}-\d{2}")
+
+
+def lint_generations() -> list[str]:
+    """The generations this payload holds, oldest first."""
+    try:
+        names = os.listdir(LINT_DIR)
+    except OSError as e:
+        raise ConfigError(f"{LINT_DIR}: {e.strerror or e}: this agent-cadence has no lint sets") from None
+    return sorted({m[1] for n in names if (m := re.fullmatch(r"[a-z]+-(\d{4}-\d{2})\.toml", n))})
+
+
+def lint_generation(name: str) -> dict[str, dict]:
+    """{language: its file's table} for one generation. Raises ConfigError on one the payload does not hold."""
+    known = lint_generations()
+    if name not in known:
+        raise ConfigError(f"no lint set {name!r} in this agent-cadence (it holds: {', '.join(known) or 'none'})")
+    out = {}
+    for n in sorted(os.listdir(LINT_DIR)):
+        if n.endswith(f"-{name}.toml"):
+            out[n.removesuffix(f"-{name}.toml")] = load(os.path.join(LINT_DIR, n)) or {}
+    return out
+
+
+def split_drop(key: str) -> tuple[str, str | None]:
+    """A [lint.drop] key: `CODE`, off everywhere, or `CODE @ <glob>`, off in the files the glob names."""
+    code, at, glob = key.partition(" @ ")
+    return code.strip(), glob.strip() if at else None
+
+
+def lint_settings(files: list[tuple[str, dict]]) -> dict | None:
+    """The repo's [lint] with its defaults filled in, or None with no table: `set` (a generation, "none", or None
+    when it is not written), `none-why`, `tiers` (a list, in LINT_TIERS' order), `type-checker`, `exempt`, `skip`,
+    and `drops`, a list of (code, glob or None, why). Raises ConfigError, a line each, on what --check would name."""
+    for label, table in files:
+        if label != REPO_FILE or LINT_TABLE not in table:
+            continue
+        problems = _lint_problems(label, table[LINT_TABLE])
+        if problems:
+            raise ConfigError("\n".join(problems))
+        t = {**LINT_DEFAULTS, **table[LINT_TABLE]}
+        return {"set": t.get("set"), "none-why": t.get("none-why"), "tiers": _lint_tiers(t["tiers"]),
+                "type-checker": t["type-checker"], "exempt": list(t["exempt"]), "skip": list(t["skip"]),
+                "drops": [(*split_drop(k), why) for k, why in t["drop"].items()]}
+    return None
+
+
+def lint_from_text(text: str) -> dict | None:
+    """lint_settings() of a docs/cadence.toml given as text: the file as it was at another commit."""
+    try:
+        import tomllib
+    except ImportError:
+        raise ConfigError(f"{REPO_FILE}: reading it needs Python >= 3.11 (tomllib); this is "
+                          f"{sys.version.split()[0]}") from None
+    try:
+        return lint_settings([(REPO_FILE, tomllib.loads(text))])
+    except ValueError as e:
+        raise ConfigError(f"{REPO_FILE}: {e}") from None
+
+
+def _lint_tiers(v: str) -> list[str]:
+    """`all`, or the tiers on by name, comma-separated; in LINT_TIERS' order."""
+    names = [n.strip() for n in v.split(",")] if isinstance(v, str) else []
+    if names == ["all"]:
+        return list(LINT_TIERS)
+    if not names or any(n not in LINT_TIERS for n in names):
+        raise ValueError(f"must be \"all\" or a comma-separated list of {', '.join(LINT_TIERS)}, not {v!r}")
+    return [t for t in LINT_TIERS if t in names]
+
+
+def _lint_problems(label: str, v) -> list[str]:
+    if label != REPO_FILE:
+        return [f"{label}: [{LINT_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
+    if not isinstance(v, dict):
+        return [f"{label}: {LINT_TABLE} must be a table ([{LINT_TABLE}]), not {v!r}"]
+    at = f"{label}: [{LINT_TABLE}]"
+    out = [f"{at} unknown key {k!r} (known: {', '.join(LINT_FIELDS)})" for k in v if k not in LINT_FIELDS]
+    codes, name = None, v.get("set")
+    if name is None:
+        out.append(f"{at} has no `set`: name a generation ({', '.join(lint_generations()) or 'none here'}), or \"none\" with its reason in `none-why`")
+    elif name == "none":
+        why = v.get("none-why")
+        if not isinstance(why, str) or not why.strip():
+            out.append(f"{at} set = \"none\" needs its reason in `none-why`, a non-empty string")
+    elif not isinstance(name, str) or not _GENERATION_RE.fullmatch(name):
+        out.append(f"{at} set must be a generation (YYYY-MM) or \"none\", not {name!r}")
+    else:
+        try:
+            codes = {c for lang in lint_generation(name).values() for c in lang.get("rule", {})}
+        except ConfigError as e:
+            out.append(f"{at} set: {e}")
+    if "tiers" in v:
+        try:
+            _lint_tiers(v["tiers"])
+        except ValueError as e:
+            out.append(f"{at} tiers {e}")
+    if v.get("type-checker", "off") not in ("on", "off"):
+        out.append(f"{at} type-checker must be on or off, not {v['type-checker']!r}")
+    elif v.get("type-checker") == "on":
+        out.append(f"{at} type-checker = \"on\": no type checker is run yet (TD-333); write \"off\"")
+    for k in ("exempt", "skip"):
+        if not isinstance(v.get(k, []), list) or not all(isinstance(g, str) and g.strip() for g in v.get(k, [])):
+            out.append(f"{at} {k} must be a list of glob strings, not {v[k]!r}")
+    drops = v.get("drop", {})
+    if not isinstance(drops, dict):
+        return [*out, f"{at} drop must be a table ([{LINT_TABLE}.drop]), not {drops!r}"]
+    for k, why in drops.items():
+        code, glob = split_drop(k)
+        if code == LINT_ALWAYS:
+            out.append(f"{label}: [{LINT_TABLE}.drop] {k!r}: {LINT_ALWAYS} is always on and cannot be dropped")
+        elif not code or glob == "" or "@" in code:
+            out.append(f"{label}: [{LINT_TABLE}.drop] {k!r} must be a code, or \"<code> @ <glob>\"")
+        elif codes is not None and code not in codes:
+            out.append(f"{label}: [{LINT_TABLE}.drop] {k!r}: the set {name} holds no {code}")
+        if not isinstance(why, str) or not why.strip():
+            out.append(f"{label}: [{LINT_TABLE}.drop] {k!r} needs its reason, a non-empty string, not {why!r}")
+    return out
+
+
 LEGACY_FILE = "docs/cadence-local.conf"   # TD-072's line grammar, still read until each repo moves
 SEP = "\x1f"   # opt-outs' field separator: non-whitespace, so an empty field survives `read`
 
@@ -507,6 +638,8 @@ def check(files: list[tuple[str, dict]]) -> list[str]:
                 problems += _paths_problems(label, v)
             elif k == FAR_TABLE:
                 problems += _far_problems(label, v)
+            elif k == LINT_TABLE:
+                problems += _lint_problems(label, v)
             elif k in REPO_KEYS and label != REPO_FILE:
                 problems.append(f"{label}: {k} is the repo's decision — put it in {REPO_FILE}; not read here")
             elif k in MACHINE_KEYS and label == REPO_FILE:
