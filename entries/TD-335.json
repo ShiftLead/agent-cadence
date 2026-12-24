@@ -6,47 +6,15 @@
  "holder": null,
  "branch": "build-td-335",
  "pr": 463,
- "entered_at": "2026-12-24T16:07:06Z",
+ "entered_at": "2026-12-24T22:38:58Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Try the merge again": {
-   "merge": true
-  },
-  "Back to Build": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "3a1fe45a541d-f49e455618d42c61",
-  "ask": "The merge of this entry needs you, what next?",
-  "context": "The merge gate failed on reach, which needs a person.",
-  "answers": {
-   "Try the merge again \u2014 the home runs the gate and merges": {
-    "merge": true
-   },
-   "Back to Build \u2014 a session starts this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "No session wrote this question: the home did, from its own record. The merge gate failed on reach, which needs a person.",
-   "rounds": [],
-   "open": null,
-   "links": [
-    "[Pull request #463](https://github.com/ShiftLead/agent-cadence/pull/463)",
-    "[Synopsis](https://github.com/ShiftLead/agent-cadence/blob/3fc3896eea223b0622dc66bf8f4877ee41e9fbe3/docs/synopses/TD-317.md)"
-   ],
-   "full": "The merge gate failed on reach, which needs a person.",
-   "recommend": null,
-   "because": "no session has weighed the answers.",
-   "by": null
-  },
-  "at": "2026-12-24T17:33:45Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Back to Build \u2014 a session starts this stage again",
  "verdicts": {},
  "history": [
   {
@@ -104,6 +72,15 @@
    "by": "home",
    "reason": "merge-person",
    "at": "2026-12-24T17:33:45Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Back to Build \u2014 a session starts this stage again",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-24T22:38:58Z"
   }
  ],
  "intent": null,
@@ -113,10 +90,6 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": {
-  "head": "3fc3896eea223b0622dc66bf8f4877ee41e9fbe3",
-  "stage": "build",
-  "outcome": "work-pushed"
- },
+ "merging": null,
  "gate_after_merge": false
 }
