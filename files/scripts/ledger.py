@@ -1487,6 +1487,7 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     if not ID_ITEM_RE.match(a.id):
         ap.error(f"an entry's id is TD-n, not {a.id!r}")
     kw: dict = {"today": datetime.now(timezone.utc).date().isoformat()}  # the UTC day; v2.5 dates a gate a set adds
+    answer_secs: dict[str, str] = {}  # the Answers and Lifts a set gives, or the one section an edit gives
     if cmd == "set":
         kw["fields"] = dict(given := _fields_given(ap, a))
         if a.title is not None:
@@ -1540,6 +1541,7 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
             kw.update(section=a.section, words=_read_body(ap, "--from", a.src).strip())
             if not kw["words"]:
                 ap.error("--from is empty: a section is never emptied by edit (--remove removes it)")
+            answer_secs = {a.section: kw["words"]}
 
     w = _Writer.open(cmd, a.ledger)
     if isinstance(w, int):
@@ -1556,9 +1558,11 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
             stop = True
         if a.by is not None:
             return _set_lift(w, a.id, kw["fields"], a.by, a.answer, a.why, a.override, judge=stop)
-        if answer_secs:
-            return _set_answers(w, a.id, kw, answer_secs, judge=stop)
-    return _lb_edit(w, cmd, a.id, kw, judge=stop)
+    code = _set_answers(w, a.id, kw, answer_secs, judge=stop) if cmd == "set" and answer_secs \
+        else _lb_edit(w, cmd, a.id, kw, judge=stop)
+    if code == 1:
+        _say_answers_pair(w, a.id, answer_secs, a.ledger)
+    return code
 
 
 def lift(argv: list[str]) -> int:
@@ -1599,10 +1603,15 @@ def lift(argv: list[str]) -> int:
     return 0
 
 
-def _blocked_raw(w: "_Writer", tid: str) -> str:
-    """The open entry's Blocked by as written, or "" (an unknown or archived id is the writer's to refuse)."""
+def _entry_now(w: "_Writer", tid: str) -> str | None:
+    """The entry's text on disk, open or archived, or None for an unknown id: either is the writer's to refuse."""
     found = LB.entry_path(str(w.ledger), tid, w.io[0])
-    text = w.io[1](found) if found else None
+    return w.io[1](found) if found else None
+
+
+def _blocked_raw(w: "_Writer", tid: str) -> str:
+    """The open entry's Blocked by as written, or "" where there is none to read."""
+    text = _entry_now(w, tid)
     return (LB.entries(text)[0]["blocked_raw"] or "") if text and LB.entries(text) else ""
 
 
@@ -1671,6 +1680,31 @@ def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bo
             return w.say("set", f"the write failed, every file restored: {e}", 4)
     print(LB.entry_path(str(w.ledger), tid, w.io[0]))
     return 0
+
+
+def _say_answers_pair(w: _Writer, tid: str, given: Mapping[str, str], ledger: str | None) -> None:
+    """After a refused write that gave one of an entry's Answers and Lifts and not the other, where the two would not
+    agree: the command that writes both (TD-359). They disagree when a label the Lifts names (``Go`` with no Lifts)
+    is none of the answers' labels, in any case and spacing. A Lifts that adds a mark or a consequence to a label it
+    shares with the answers (``Yes (default)``) is refused too, but is cured alone, so its label is read as theirs."""
+    new = {k: LB.COMMENT_RE.sub("", v) for name, v in given.items() if (k := LB._section_key(name)) in LB.ANSWER_FIELDS}
+    text = _entry_now(w, tid)
+    if len(new) != 1 or text is None:
+        return
+    try:
+        body = LB._entry_parts(LB.COMMENT_RE.sub("", text))[2]
+    except LB.Refused:  # an entry no writer can change, both together or not: the refusal just printed says why
+        return
+    had = [(k, LB._answer_value(" ".join(sec.split()))) for lead, sec in LB._entry_sections(body)
+           if lead is not None and (k := LB._section_key(lead)) in LB.ANSWER_FIELDS]
+    if len(dict(had)) != len(had):  # a section twice: `set` with both is refused too, and says so
+        return
+    labels = {k: {" ".join(LB.split_answer(x)[0].split()).lower() for x in LB.parse_answers_value(v)}
+              for k, v in {"lifts": "Go", **dict(had), **new}.items()}
+    if labels["lifts"] - labels.get("answers", set()):
+        at = f" --ledger {shlex.quote(ledger)}" if ledger else ""
+        w.say(w.cmd, "the Answers and the Lifts change together: "
+                     f"`ledger.py set {tid} --answers '…' --lifts '…'{at}` writes both at once", 1)
 
 
 def _set_text(led: "LBL.Ledger", tid: str, kw: dict) -> dict[Path, str] | None:
