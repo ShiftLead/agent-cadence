@@ -42,7 +42,8 @@ worktree's copy of the file (missing file → all of them), or dated within the 
 the headings in the marker. Entries are append-only (an amendment is a new dated
 entry), which is what makes a heading diff sufficient.
 
-Silent when nothing. Exit 0 on every path; never a traceback into a session's context.
+Silent when there is nothing to say; one line when the check itself failed. Exit 0 on every
+path; never a traceback into a session's context.
 Stdlib only. In --hook: local git plumbing calls, each bounded to 5 s against a hang (not to
 fit a sum: with every one at its bound the total passes 25 s), and at most one network
 fetch (above). The runner's 25 s child bound (cadence_hooks.sh) is the real ceiling — it
@@ -605,7 +606,7 @@ def _not_a_repo_or_error():  # noqa: ANN202  [cadence-baseline: ANN202]
     return (err.splitlines() or [f"git rev-parse exited {p.returncode}"])[0]
 
 
-def main(argv=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -637,8 +638,9 @@ def main(argv=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
         if args.hook:
             return hook(root)
         return listing(root, args.since, args.json)
-    except Exception as e:  # never a traceback into a session's context  # noqa: BLE001  [cadence-baseline: BLE001]
+    except Exception as e:  # noqa: BLE001 — never a traceback into a session's context: one line says what failed
         if args.hook:
+            print(f"⚠ cadence-changes check did not run: {type(e).__name__}: {e}")
             return 0
         print(f"cadence_changes: {type(e).__name__}: {e}", file=sys.stderr)
         return 2

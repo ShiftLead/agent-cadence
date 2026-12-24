@@ -113,6 +113,22 @@ out=$(run --pr 7); rc=$?; rm -f "$FAKE/comment_fails"
 [ $rc -eq 1 ] && grep -q "their comment could not be posted" <<< "$out" && [[ "$(desc)" == *" more" ]] && [ -z "$(turl)" ] && grep -q "state=failure" "$FAKE/posts" \
   && ok "3d3 a refused comment: said, the status recorded without a link" || bad "3d3 rc=$rc $out / $(cat "$FAKE/posts")"
 : > "$FAKE/posts"; run --pr 7 --no-record >/dev/null; [ "$(ncom)" = 0 ] && [ ! -s "$FAKE/posts" ] && ok "3d4 --no-record posts no comment" || bad "3d4 $(ncom)"
+# TD-387: an output line whose reading fails is told in the red status, and the output is still drained to its end
+cat > "$TMP/unread.py" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import precheck as P
+real = P.failed_names
+def names(line):
+    if "BADLINE" in line:
+        raise ValueError("no")
+    return real(line)
+P.failed_names = names
+sys.exit(P.main(sys.argv[2:]))
+PY
+: > "$FAKE/posts"; cfg 'echo BADLINE; echo \"FAILED a.py::t - boom\"; exit 1'
+out=$(cd "$R" && python3 "$TMP/unread.py" "$DC/files/scripts" --pr 7 2>&1); rc=$?
+[ $rc -eq 1 ] && [[ "$(desc)" == *": (an output line not read: ValueError), a.py::t; echo"* ]] && ok "3d5 an output line that cannot be read is said, and the next still names its test" || bad "3d5 rc=$rc d='$(desc)' $out"
 # the boundaries, a hostile name and a list past one comment, on the functions themselves
 out=$(python3 - "$DC/files/scripts" <<'PY' 2>&1
 import re, sys

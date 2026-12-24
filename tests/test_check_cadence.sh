@@ -1334,5 +1334,23 @@ out=$(run --pr 1 --structural --trailers "$TMP/gatefile"); rc=$?
 out=$(run --since 7d --structural); rc=$?
 [ $rc -eq 2 ] && echo "$out" | grep -q "never --trailers or --since" && ok "TD-244 --structural with --since is a usage error" || bad "TD-244 structural since: rc=$rc $out"
 
+# --- TD-387: a carve-out that crashes is named on a review row that does not pass, and the next one is still asked
+got=$(python3 - "$DC/files/scripts" <<'P'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+def boom(pr, root): raise KeyError("oid")
+none = lambda pr, root: None
+C.row_lift_pr, C.row_ledger_lift_pr, C.row_board_edit_pr, C.row_queue_edit_pr = boom, none, none, none
+for st in ("fail", "unknown", "pass"):
+    C.row_review = lambda pr, st=st: C.row("review", st, "the comments")
+    print(C.board_edit_or_review({}, None)["detail"])
+C.row_queue_edit_pr = lambda pr, root: C.row("review", "pass", "queue")
+print(C.board_edit_or_review({}, None)["detail"])
+P
+)
+said="the comments — a tool's carve-out could not be read (boom: KeyError: 'oid')"
+[ "$got" = "$(printf '%s\n' "$said" "$said" "the comments" "queue")" ] && ok "TD-387 a crashed carve-out is named where the review row does not pass" || bad "TD-387 carve-out crash: $got"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

@@ -88,7 +88,8 @@ the marks on a pass alone, [base …] with --pr. <host> is
 $CADENCE_HOST, else the machine's `host-alias`, else left out, never the machine's own name (TD-240).
 A red status names the failing tests (TD-227), pytest's short-summary FAILED/ERROR <nodeid> and
 run_tests.sh's `FAILED: <suites>`, before the command, so that a cut falls on the command:
-`exit N in <s>s on <host>: <failures>; <cmd>`. Output of any other kind adds no name. When the names do not
+`exit N in <s>s on <host>: <failures>; <cmd>`. Output of any other kind adds no name; a line whose
+reading fails adds `(an output line not read: <error>)`. When the names do not
 all fit whole it is `exit N in <s>s on <host>: <the names that fit>, +N more`: every name shown is a whole
 id, there is no command, and the count is the names left out. Every name is then in a comment on the PR (on
 the commit, under --commit) that the status's target_url links to (TD-303): its first line is
@@ -737,8 +738,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
                         out = None
                 try:
                     failures.extend(failed_names(raw.decode("utf-8", errors="replace")))
-                except Exception:   # noqa: BLE001, S110 — a name we cannot read never stops the drain [cadence-baseline: S110]
-                    pass
+                except Exception as e:   # noqa: BLE001 — a name we cannot read never stops the drain: the red status says so
+                    failures.append(f"(an output line not read: {type(e).__name__})")
         reader = threading.Thread(target=tee, daemon=True)
         reader.start()
         try:
