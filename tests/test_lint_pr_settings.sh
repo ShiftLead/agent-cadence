@@ -58,4 +58,8 @@ put src/n.py <<< 'import os  # noqa'; fails "6g one that names no rule fails" "i
 printf 'import sys  # noqa: T201\n' | put src/old.py; save x; g update-ref refs/remotes/origin/main HEAD; run --baseline; save x -m "Lint-change: a test"
 passes "6h a line --baseline wrote on is not asked for the reason it never had"
 
+# an `enable` ends a wide excuse, and so is none itself (TD-391)
+recorded; printf '# ruff: disable[F401]\nimport os\n' | put src/b.py; save b; g update-ref refs/remotes/origin/main HEAD
+echo '# ruff: enable[F401]' >> "$R/src/b.py"; passes "an added enable lets nothing more pass"
+
 finish
