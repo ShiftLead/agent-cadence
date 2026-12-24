@@ -238,4 +238,49 @@ import os' "10d with the dead tier off it is its author's"
 printf 'try:\n    X = 1\nexcept Exception:  # noqa: BLE001  [cadence-baseline: BLE001]  # ruff: ignore[F811]\n    X = 2\n' | put src/a.py; cp "$R/src/a.py" "$TMP/a.py"; run --fix-stale
 cmp -s "$R/src/a.py" "$TMP/a.py" && ok "10f beside a marker too" || { out="$out$(cat "$R/src/a.py")"; bad "10f"; }
 
+# 11. an excuse a comment only quotes keeps its words: ruff reads it, so the line is named, and nothing is written (TD-388)
+repo 'tiers = "bug, dead"'; save x
+quotes() {   # quotes NAME TEXT [LINES]: neither command writes, and each names the lines
+  local how; printf '{"tools": {"ruff": "%s"}}\n' "$VER" | put docs/lint-baseline.json; put src/a.py <<< "$2"
+  for how in --baseline --fix-stale; do
+    run $how; [ "$rc" = 2 ] && says "${3:-src/a.py:1}: the comment quotes an excuse" && says "without its \`#\`" && says "nothing was written" && [ "$(cat "$R/src/a.py")" = "$2" ] && ok "11 $1: $how" || { out="$out$(cat "$R/src/a.py")"; bad "11 $1: $how"; }
+  done
+}
+quotes "two forms" 'X = 1  # the forms `# noqa F401` and then `# noqa: F401:why`'
+quotes "a line of its own" '# Write `# noqa F401`, never that.'
+quotes "in the midst of quoted code" '# From `import os  # noqa: F401 why` to this.'
+quotes "in double backticks" '# From ``import os  # noqa: F401 why`` to this.'
+quotes "in double quotes" 'X = 1  # not "# noqa: F401 why"'
+quotes "in single quotes" "X = 1  # don't write '# noqa: F401 why'"
+quotes "a marker alone" 'X = 1  # as in `[cadence-baseline: F401]`'
+quotes "one of more than its line" '# As in `# ruff: noqa: F811 why`.'
+quotes "every line is named at once" '# Write `# noqa F401`.
+X = 1
+# Or `# noqa F841`.' 'src/a.py:1, src/a.py:3'
+put src/a.py <<< 'import os  # as in `# noqa: F401` here'; run --baseline
+[ "$rc" = 2 ] && says "src/a.py:1: the comment quotes an excuse" && ok "11b a fault beside one ruff cannot read, which would void what is written, is named" || bad "11b"
+printf 'X = 1  # the forms `noqa F401` and then `noqa: F401:why`\n' | put src/a.py; cp "$R/src/a.py" "$TMP/a.py"; run --baseline
+cmp -s "$R/src/a.py" "$TMP/a.py" && passes "11c quoted without its #, as the cure says, it is left and passes" || bad "11c"
+printf "X = 1  # don't # noqa: F401 it's\nY = 1  # the \`Y\` # noqa: F401 a \`Z\`\n" | put src/a.py; run --fix-stale
+is src/a.py "X = 1  # don't
+Y = 1  # the \`Y\`" "11d an apostrophe or a quoted word ahead of a real excuse is no quote of it"
+printf 'X = 1  # `# noqa: F401`\nimport os  # noqa: F811\n' | put src/a.py; run --fix-stale
+is src/a.py 'X = 1  # `# noqa: F401`
+import os' "11e a quote nothing is to be done about stops nothing"
+
+# 12. what goes from an excuse with no marker is said (TD-388)
+put src/a.py <<'P'
+# ruff: noqa: F811
+import os  # noqa: F401, E711 mine
+X = 1  # noqa: F841 why
+Y = 1  # noqa
+Z = 1  # noqa: F401  [cadence-baseline: F401]
+P
+cp "$R/src/a.py" "$TMP/a.py"; run --fix-stale
+[ "$rc" = 0 ] && says "  taken away: F401 1" && says "  taken away from excuses with no marker: E711 1, F811 1, F841 1, a bare \`noqa\` 1, in src/a.py" && ok "12 --fix-stale counts it apart" || bad "12"
+run --fix-stale; says "taken away: none" && ! says "no marker" && ok "12b and says nothing of it where there is none" || bad "12b"
+cp "$TMP/a.py" "$R/src/a.py"; run --baseline; says "with no marker: E711 1, F811 1, F841 1, a bare \`noqa\` 1, in src/a.py" && ok "12c so does --baseline" || bad "12c"
+printf 'import os  # noqa\n# ruff: disable[F811]\nX = 1\n# ruff: enable[F811]\n' | put src/a.py; run --baseline
+says "with no marker: F811 1, in" && ok "12d a bare one that gets its codes is not taken, and a pair counts once" || bad "12d"
+
 finish

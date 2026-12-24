@@ -55,6 +55,8 @@ of ruff it ran to docs/lint-baseline.json, a tool's file. Another version may ju
 that fails under one says so first. A marker whose code is dropped, off or exempt there is stale, as one that excuses
 nothing is: --fix-stale takes both away. In an excuse of more than its line (`# ruff: noqa: F811`, `# flake8: noqa: F811`,
 `# ruff: file-ignore[…]`, `disable[…]` with its `enable[…]`, `ignore[…]`) a stale code goes in the same way.
+What goes from an excuse with no marker is counted apart. ruff reads an excuse that a comment only quotes (`# noqa F401` in
+backticks) as a real one: where either command would have to rewrite it, it writes nothing and names the lines.
 
 What a pull request may not do, against the merge-base of its base branch and its head (the working tree, by hand):
     - record more faults of a rule than the merge-base does, counted over the whole repo;
@@ -368,6 +370,11 @@ class Excuse:
             return MARKER_LIKE_RE.sub("", self.comment).rstrip(), ""
         return self.comment[:m.start()].rstrip(), MARKER_LIKE_RE.sub("", self.comment[m.end():]).strip(" \t,")
 
+    def start(self) -> int:
+        """Where in the comment its `noqa` opens, or its marker where there is no `noqa`."""
+        m = NOQA_RE.search(self.comment) or MARKER_RE.search(self.comment)
+        return m.start() if m else len(self.comment)
+
     def unexplained(self) -> set[str]:
         """The codes that give no reason; {""} for an excuse that names no code."""
         if not self.named or (self.codes and re.search(r"\w", self.parts()[1])):
@@ -389,6 +396,14 @@ class Excuse:
             excuse = tail[tail.index("#"):] if "#" in tail else ""
         comment = "  ".join(filter(None, [ahead, excuse]))
         return f"{self.before}{comment}" if comment else self.before.rstrip()
+
+
+def quoted(comment: str, start: int) -> bool:
+    """Whether what opens at `start` stands in quotes or backticks in the comment, so that its author writes about an
+    excuse. ruff reads it as one all the same."""
+    ahead, rest = comment[:start], comment[start:]
+    return any(q in rest and (ahead.endswith(q) or q != "'" and len(re.findall(f"{q}+", ahead)) % 2)   # `don't` opens no quote
+               for q in "`\"'")
 
 
 def narrowed(comment: str, start: int, gone: set[str]) -> str:
@@ -492,6 +507,7 @@ class Ruff:
         self.wide_at: dict[tuple[str, str], list[str]] = {}
         self.said: dict[tuple[str, int], tuple[str, str]] = {}   # (path, row): a line's text ahead of its comment, and that
         self.wide_stale: dict[tuple[str, int], list[tuple[int, set[str]]]] = {}   # where in it one of `wide` opens, its stale codes
+        self.taken: list[tuple[str, str]] = []                # (path, code): what settle() took from an excuse with no marker
 
     def start(self, report: Report) -> tuple[RuffConfig, set[str], set[str]]:
         """What every run settles first: (the repo's config, the codes that are on, those `extend-select` names)."""
@@ -894,6 +910,7 @@ class Ruff:
             raise CannotRun("", f"the `format` tier is on, and the format has no record: run `ruff format` first, in a commit that does "
                                 f"nothing else ({some(sorted(loose))})")
         kept: dict[str, bytes] = {}
+        self.taken = []
         before: Counter[str] | None = None
         try:
             for _ in range(PASSES + 1):
@@ -930,6 +947,27 @@ class Ruff:
         if whole:
             raise CannotRun("file-excuse", f"{some(whole)}: excuses every rule in the file, so there is nothing to record: take it away first")
 
+    def refuse_quoted(self, of_line: set[tuple[str, int]]) -> None:
+        """Stop where a line to be rewritten, for its own excuse (`of_line`) or for one of more than the line, only quotes
+        that excuse: the rewrite would cut the author's words."""
+        starts = [(at, self.excuses[at].start()) for at in of_line if at in self.excuses]
+        starts += [(at, start) for at, wide in self.wide_stale.items() for start, _ in wide]
+        places = sorted({at for at, start in starts if quoted(self.said[at][1], start)})
+        if places:
+            raise CannotRun("", f"{', '.join(f'{path}:{row}' for path, row in places)}: the comment quotes an excuse, which ruff reads as a real "
+                                "one, and to settle it would cut the comment's words: quote it without its `#` (`noqa: F401`), then run this again")
+
+    def note_taken(self, stale: dict[tuple[str, int], set[str]], emptied: set[tuple[str, int]]) -> None:
+        """Keep what goes from the excuses no marker counts, for update() to say. `emptied`: the bare ones that go whole."""
+        for at, excuse in self.excuses.items():
+            self.taken += [(at[0], c) for c in sorted(stale.get(at, set()) & set(excuse.codes) - set(excuse.marked))]
+        self.taken += [(path, "a bare `noqa`") for path, _ in sorted(emptied)]
+        for (path, row), wide in self.wide_stale.items():
+            for start, gone in wide:
+                m = WIDE_RE.match(self.said[path, row][1][start:])
+                if m and m["form"] != "enable":   # it goes with its `disable`, which is counted
+                    self.taken += [(path, c) for c in sorted(gone)]
+
     def plan(self, files: list[str], config: RuffConfig, on: set[str], all_stale: bool, record: bool) -> dict[tuple[str, int], str | None]:
         """The line each excuse should be on, as it should read: {(path, row): its new text, None for a line that goes}."""
         unread = self.scan(files)
@@ -944,6 +982,8 @@ class Ruff:
             at = (f.path, self.excuse_row[f] or f.row)
             if at in bare and f.code not in NOT_RECORDED:
                 named[at].add(f.code)
+        self.refuse_quoted({*stale, *add, *bare})
+        self.note_taken(stale, {at for at, e in self.excuses.items() if e.blanket and at in {*stale, *bare} and not add.get(at) and not named.get(at)})
         edits: dict[tuple[str, int], str | None] = {}
         texts: dict[str, tuple[list[str], dict[int, tuple[str, str]]]] = {}   # a file's lines, and its comments by row
         for at in sorted({*stale, *add, *bare, *self.wide_stale}):
@@ -1451,6 +1491,8 @@ def update(root: str, record: bool) -> int:
     write_record(root, {**({} if record else tools or {}), "ruff": version})
     print(f"lint.py: recorded faults: {after.total()} ({by_code(after)})")
     print(f"  added: {by_code(after - before)}\n  taken away: {by_code(before - after)}")
+    if tool.taken:
+        print(f"  taken away from excuses with no marker: {by_code(Counter(c for _, c in tool.taken))}, in {some(sorted({p for p, _ in tool.taken}))}")
     stops = tool.would_stop(lint["tiers"]) if record else None
     if stops:
         print(stops)
