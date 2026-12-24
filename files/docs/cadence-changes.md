@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-24 — The settings script also checks the forge's own scanning, for secrets and for packages with known faults
+Do: once for each repo, run `agent-cadence run adopt_repo_settings.sh --check` and put any drift to the person before any `--apply`: these are the owner's settings. Look for the board item first, since each worktree is shown this entry. A repo that keeps one off on purpose passes `--no-scanning`.
+See: cadence.md §4.7; `adopt_repo_settings.sh --help`; TD-372.
+
 ## 2026-12-23 — Recorded lint faults are repaired a piece at a time, one ledger entry after another
 Do: where `[lint]` names a set and faults are recorded, keep one entry with `Clean-up: lint` open: file the first in the pull request that records the baseline, and the next in the one that closes the last, with the command `lint.py --next` prints. A stranded-work sweep runs `lint.py --next --check` and acts on what it names. A repo with no `[lint]` has nothing to do.
 See: cadence.md §4.12.14; `procedures/stranded-work.md` step 2; TD-370.
