@@ -16,6 +16,7 @@ DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg"; mkdir -p "$HOME"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE  # a hook's: the scratch repo below is the one written
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
@@ -311,23 +312,36 @@ in the C locale whatever the session's, blanks at both ends (space, tab, LF, VT,
 at most 120 bytes: one that fails is left out, with no fallback
 P
 
-# §3.3.7's command is one `add` takes: its flags, with the placeholders filled, are planned and not refused
-B="$TMP/r/docs/user_attention"; mkdir -p "$B"; git init -q "$TMP/r"
+# §3.3.7's command, run by a shell from a repo's root as the page prints it, writes §3.3.6's item whole (TD-355).
+# Only the placeholders are filled and no option is added: one added here would hide what the page leaves out
+R="$TMP/r"; B="$R/docs/user_attention"; mkdir -p "$B"; ln -s "$S" "$R/scripts"
+git init -q "$R"; git -C "$R" config user.name t; git -C "$R" config user.email t@example.invalid
+cp "$DC/files/docs/user_attention.md" "$B.md"
 sed 's/^People:.*//' "$DC/files/docs/user_attention/README.md" > "$B/README.md"; printf '\nPeople: alex\n' >> "$B/README.md"
-python3 - "$DC" "$B" "$S/board_edit.py" > "$TMP/add.out" 2>&1 <<'PY'
-import datetime, re, shlex, subprocess, sys
-dc, board, edit = sys.argv[1:]; sys.path.insert(0, f"{dc}/files/scripts")
+git -C "$R" add docs; git -C "$R" commit -qm board
+python3 - "$DC" "$R" > "$TMP/add.out" 2>&1 <<'PY'
+import datetime, difflib, pathlib, re, subprocess, sys, textwrap
+dc, repo = sys.argv[1:]; sys.path.insert(0, f"{dc}/files/scripts")
 import cadence_rule as CR
-page = {r.number: r.page for r in CR.parse(open(f"{dc}/files/docs/cadence.md", encoding="utf-8").read())[1]}["3.3.7"]
-cmd = re.search(r"```\n(.*?)\n\s*```", page, re.S).group(1)
-due = (datetime.date.today() + datetime.timedelta(days=7)).isoformat()
-for a, b in (("TD-NNN", "TD-001"), ("YYYY-MM-DD", due), ("<id>", "0a1b2c3d"), ("<host>", "testhost")):
-    cmd = cmd.replace(a, b)
-argv = shlex.split(cmd.replace("\\\n", " "))
-assert argv[0] == "scripts/board_edit.py", argv[0]
-sys.exit(subprocess.run([sys.executable, edit, *argv[1:], "--board", board, "--plan"], check=False).returncode)
+pages = {r.number: r.page for r in CR.parse(open(f"{dc}/files/docs/cadence.md", encoding="utf-8").read())[1]}
+today = datetime.date.today()
+def block(rule):
+    """The rule's example with its placeholders filled; a date is the due date, but Added: is today's."""
+    text = textwrap.dedent(re.search(r"```\n(.*?)\n\s*```", pages[rule], re.S).group(1))
+    text = text.replace("**Added:** YYYY-MM-DD", f"**Added:** {today}")
+    for a, b in (("TD-NNN", "TD-001"), ("YYYY-MM-DD", str(today + datetime.timedelta(days=7))), ("<id>", "0a1b2c3d"), ("<host>", "testhost")):
+        text = text.replace(a, b)
+    return text
+rc = subprocess.run(["bash", "-c", block("3.3.7")], cwd=repo, check=False).returncode
+items = sorted(pathlib.Path(repo, "docs/user_attention").glob("2*.md"))
+if rc or len(items) != 1:
+    sys.exit(f"exit {rc}, {len(items)} item(s) written")
+if subprocess.run(["git", "status", "--porcelain", "docs"], cwd=repo, capture_output=True, text=True, check=True).stdout:
+    sys.exit("the item was written and not committed")
+diff = list(difflib.unified_diff(block("3.3.6").strip().splitlines(), items[0].read_text(encoding="utf-8").strip().splitlines(), "§3.3.6", "written", lineterm=""))
+sys.exit("\n".join(diff) if diff else 0)
 PY
-[ $? = 0 ] && grep -qF 'Nightly (default) — a session sets it up | Weekly' "$TMP/add.out" && ok "§3.3.7's command is one board_edit.py add takes, and writes §3.3.6's answers" || bad "§3.3.7's command: $(cat "$TMP/add.out")"
+[ $? = 0 ] && ok "§3.3.7's command, run as the page prints it, writes §3.3.6's item" || bad "§3.3.7's command as printed: $(cat "$TMP/add.out")"
 
 # the refusals the cut rules lean on, each with its rule's number (decision 7)
 refusal() { grep -qF -- "$2" "$S/$1" && ok "$1 names the rule: $2" || bad "$1 lacks: $2"; }

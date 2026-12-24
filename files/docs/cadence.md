@@ -271,18 +271,19 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
   - **Context:** A few sentences: what happened, what is at stake, what has been done already.
     - bullets wherever a list reads more clearly than a sentence — options, numbers, steps
-  - **Question:** The one thing being asked, as a question.
-  - **Caveats:** What each answer costs or risks, and what nobody knows yet. (Omit when there are none.)
+  - **Question:** The one thing being asked, as a question?
+  - **Caveats:** What each answer costs or risks, and what nobody knows yet.
   - **Recommended:** Nightly — why, in one sentence. **Otherwise:** Weekly, if …; No backup, if ….
   ```
-  `**Context:**` names an entry, a pull request (`PR #N`) or a branch. Where they apply, `**Doer:**`, `**Hide until:**`, `**Decided:**` and `**Closed:**` are fields too; each has its command (§3.5.1, §3.5.3, §3.9, §3.4).
+  Leave out **Caveats:** when there are none. `**Context:**` names an entry, a pull request (`PR #N`) or a branch. Where they apply, `**Doer:**`, `**Hide until:**`, `**Decided:**` and `**Closed:**` are fields too; each has its command (§3.5.1, §3.5.3, §3.9, §3.4).
 - **§3.3.7** **Give `board_edit.py add` the item's header as options and its detail block as JSON in `--detail`.** §3.3.6's example is written by the command below. The writer opens **Recommended:** with the default's label itself, so give only the words after it.
   ```
-  scripts/board_edit.py add --kind decide --text "Back up the notices share?" --context TD-NNN --due YYYY-MM-DD \
+  scripts/board_edit.py add --board docs/user_attention --kind decide \
+    --text "Back up the notices share?" --context TD-NNN --due YYYY-MM-DD \
     --session <id> --host <host> --default 0 --answer "Nightly — a session sets it up" \
     --answer "Weekly — a session sets it up weekly" --answer "No backup — nothing changes, as you choose" \
     --detail '{"context": ["A few sentences: what happened, what is at stake, what has been done already.",
-                           "bullets wherever a list reads more clearly than a sentence"],
+                           "bullets wherever a list reads more clearly than a sentence — options, numbers, steps"],
                "question": "The one thing being asked, as a question?",
                "caveats": "What each answer costs or risks, and what nobody knows yet.",
                "recommended": "why, in one sentence.", "otherwise": "Weekly, if …; No backup, if …"}'
