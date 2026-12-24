@@ -64,7 +64,7 @@ cfg() { mkdir -p "$R/docs"; printf "precheck = '''%s'''\n" "$1" > "$R/docs/caden
 workers() { printf '[[suite-workers]]\nhost = "far1"\ndir = "sw"\nrepos = ["repo"]\nmemory = "1M"\ncpus = 3\n%s\n' "${1:-}" > "$AGENT_CADENCE_REG_DIR/cadence.toml"; }
 fresh() { rm -f "$FAKE"/{posts,ssh,systemctl,unit,down,cut,nostart}; touch "$FAKE/posts"; }
 run() { ( cd "$R" && timeout 60 python3 "$SCRIPTS/precheck.py" "$@" 2>&1 ); }
-clean() { [ -z "$(ls "$FAR/sw/runs")" ] && [ -z "$(git --git-dir="$FAR/sw/repos/repo.git" for-each-ref)" ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ]; }
+clean() { [ -z "$(ls "$FAR/sw/runs")" ] && [ -z "$(git --git-dir="$FAR/sw/repos/repo.git" for-each-ref refs/precheck)" ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ]; }
 
 # 1. with no worker named nothing is asked of ssh
 fresh; cfg 'pwd'; out=$(run --pr 7); rc=$?
@@ -99,6 +99,14 @@ git -C "$R" tag v1 main; git -C "$R" tag -a -m t v2 main
 refs='git remote get-url origin; git rev-parse origin/main origin/HEAD "v1^{commit}" "v2^{commit}" HEAD; git describe origin/main; git status --short'
 fresh; cfg "$refs"; far=$(run --commit "$(git -C "$R" rev-parse main)" --no-record | grep -v '^precheck'); near=$(CADENCE_SUITE_WORKERS=off run --commit "$(git -C "$R" rev-parse main)" --no-record | grep -v '^precheck')
 [ -n "$far" ] && [ "$(grep . <<< "$far")" = "$near" ] && grep -qx "$R.git" <<< "$far" && [ "$(wc -l <<< "$near")" = 7 ] && clean && ok "3c the same refs, tags and origin as a clean worktree here" || bad "3c far=$far near=$near"
+
+# 3d. a later run sends only what is new: the worker keeps one ref to the default branch
+kept() { find "$FAR/sw/repos/repo.git/objects" -type f | wc -l; }
+fresh; cfg pwd; run --pr 7 --no-record > /dev/null; n=$(kept); out=$(run --pr 7 --no-record); rc=$?
+[ $rc -eq 0 ] && [ "$(git --git-dir="$FAR/sw/repos/repo.git" rev-parse refs/keep/main)" = "$(git -C "$R" rev-parse main)" ] \
+  && have=$(git --git-dir="$FAR/sw/repos/repo.git" for-each-ref --format='%(refname)') && [ "$have" = refs/keep/main ] \
+  && [ "$(git -C "$R" push -n --porcelain "$FAR/sw/repos/repo.git" --no-verify main:refs/keep/main | grep -c '^=')" = 1 ] && [ "$(kept)" = "$n" ] \
+  && ok "3d the default branch stays there, and a second run of the commit adds no object" || bad "3d rc=$rc n=$n now=$(kept) $have $out"
 
 # 4. output that looks like a verdict is not one
 fresh; cfg 'echo "cadence-suite-worker 0123 0 1 1"; exit 5'; out=$(run --pr 7); rc=$?

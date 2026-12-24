@@ -115,6 +115,7 @@ START = r"""
 old=$(($(date +%s) - 86400))
 { ls runs; git --git-dir="$G" for-each-ref --format='%(refname:lstrip=2)' refs/precheck/ | cut -d/ -f1; } | sort -u |
   while read -r x; do case $x in [0-9]*-*) [ "${x%%-*}" -ge "$old" ] || gone "$x" ;; esac; done
+git --git-dir="$G" update-ref refs/keep/main "$keep" 2>/dev/null   # no run takes it away, so the next push sends only what is new
 mkdir "runs/$id" && printf %s "$inner" > "runs/$id/run" || exit 97
 """
 
@@ -296,7 +297,7 @@ def run(j: dict) -> int:
     inner = _vars(id=j["id"], repo=j["repo"], sha=j["sha"], pr="1" if j["pr"] else "", cmd=j["cmd"], nonce=nonce, **refs) + GONE + RUN
     props = {"MemoryMax": w["memory"], "MemorySwapMax": "0", "CPUQuota": f"{w['cpus'] * 100}%", "RuntimeMaxSec": j["bound"],
              "OOMScoreAdjust": 1000, "TimeoutStopSec": 20}
-    script = _vars(dir=w["dir"], id=j["id"], repo=j["repo"], inner=inner) + 'cd "$HOME/$dir" || exit 96; B=$PWD\n' + GONE + START + " ".join(
+    script = _vars(dir=w["dir"], id=j["id"], repo=j["repo"], keep=refs["main_sha"] or j["sha"], inner=inner) + 'cd "$HOME/$dir" || exit 96; B=$PWD\n' + GONE + START + " ".join(
         ["exec systemd-run", "--user", "--wait", "--pipe", "--quiet", "--collect", f"--unit={j['unit']}",
          *(f"--property={k}={v}" for k, v in props.items()),
          'env -i B="$B" HOME="$B/home" USER="$USER" LOGNAME="$USER" SHELL=/bin/bash LANG=C.UTF-8 TERM=dumb',
