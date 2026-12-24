@@ -107,7 +107,7 @@ repo's ledger, as its own PR, before the repo takes ledgerboard v4.0, which read
 id already taken (written at §2.2's width, ``TD-3`` as ``TD-003``), ``Id take`` that take's nonce (a take
 with none, made before the counter wrote one, is refused as the gate fails it) — judged as
 the gate judges it, so in a repo whose counter has no take yet an id nobody took is not caught. It refuses the write on every flag the entry brings
-that ``--check --since origin/<default>`` counts as an error (``cross-repo`` a note), on a wait written in
+that ``--check --since origin/<default>`` counts as an error (``cross-repo`` always a note), on a wait written in
 prose (``prose-wait``), and on a ``<repo>#TD-n`` blocker whose roster repo was read and has no such entry
 and no open PR there that adds it (TD-246: one that does is written, with a note naming the PR) —
 all judged once before the take, under ``--id``'s id or, with none or one the ledger holds, a provisional one (TD-350), so a refusal spends no id, then again with the
@@ -116,7 +116,8 @@ can read (TD-313); ledgerboard's own writer still stops at its first. ``--field 
 It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1 ledger (split first), no ledger at all, or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
 
 ``set``, ``note`` and ``edit`` (TD-199) change one open entry through ledgerboard's writer (``plan_edit()``),
-in canonical form: ``set`` takes ``new``'s field flags (an empty value removes the field), ``note`` appends
+in canonical form: ``set`` takes ``new``'s field flags (an empty value removes the field, and ``--location``
+takes no other: Location is a section, ``edit``'s), ``note`` appends
 a dated line to the Log, ``edit`` replaces one section (or adds it where SPEC puts it). Each refuses
 as ``new`` does — a flag the edit brings that the gate fails, a prose wait on the entry, a ``<repo>#TD-n``
 blocker ``set`` adds whose roster repo lacks it, every refusal in one run (TD-313) — and an entry
@@ -151,7 +152,8 @@ adds an id: then it asks origin for the counter (``git ls-remote``, and a fetch 
 2 when the ledger, or ``--since``'s ref, cannot be read or the arguments are unusable, or the
 ledger or archive declares a newer major of the format than the ``ledgerboard`` package reads
 (``Ledgerboard: N``, TD-133) — then nothing was read. A cross-repo blocker whose ledger declares
-one stays blocked, and says why. A detector,
+one stays blocked, and says why. One in a repo this machine does not have stays blocked too, and ``--check`` notes that
+it was not checked, which is no error (TD-421). A detector,
 never a gate (cadence.md §7): ``--check`` is what lets a caller choose to gate on it.
 
 ``--pickable``, ``--list``, ``--counts``, ``--fields`` and ``--summary`` are ledgerboard's reports
@@ -414,28 +416,30 @@ class Roster:
 
     def __init__(self) -> None:
         self._roots: list[Path] | None = None
+        self._no_file = False   # no roster file at all; set with _roots
         self._paths: dict[Path, tuple[str, str]] | None = None
         self._read: dict[Path, dict] = {}
 
-    def _find(self, repo: str) -> tuple[Path | None, str]:
+    def _hits(self, repo: str) -> list[Path]:
+        """The roster clones a ``<repo>`` names: none, one, or more where it is ambiguous."""
         if self._roots is None:
             reg = N.read_registry()
-            self._roots = reg or []
-            if reg is None:
-                return None, "no roster on this machine"
+            self._roots, self._no_file = reg or [], reg is None
         if "/" in repo:   # an origin path: ledgerboard's origin_path(), an exact match before a suffix one (TD-217)
             want = repo.lower()
             if self._paths is None:   # each clone's origin read once: (its origin_key, its origin_path)
                 urls = {r: (_git(r, "remote", "get-url", "origin") or "").strip() for r in self._roots}
                 self._paths = {r: (LB.origin_key(u) or "", LB.origin_path(u) or "") for r, u in urls.items()}
             paths = self._paths
-            hits = [r for r, (_, p) in paths.items() if p == want] or \
+            return [r for r, (_, p) in paths.items() if p == want] or \
                 [r for r, (_, p) in paths.items() if p.endswith("/" + want)] or \
                 [r for r, (k, _) in paths.items() if k == want]   # host/owner/name, as the old URL suffix matched
-        else:
-            hits = [r for r in self._roots if r.name.lower() == repo.lower()]
+        return [r for r in self._roots if r.name.lower() == repo.lower()]
+
+    def _find(self, repo: str) -> tuple[Path | None, str]:
+        hits = self._hits(repo)
         if not hits:
-            return None, "not on this machine's roster"
+            return None, "no roster on this machine" if self._no_file else "not on this machine's roster"
         if len(hits) > 1:
             return None, (f"{len(hits)} roster repos are named {repo} — write owner/name")
         return hits[0], ""
@@ -500,8 +504,9 @@ class Roster:
         out = {"item": item, "repo": repo, "root": None, "source": None, "state": "unresolved", "resolved": None,
                "why": ""}
         root, why = self._find(repo)
-        if root is None:
-            out["why"] = why
+        if root is None or not root.is_dir():   # not on this machine: a roster line whose clone is gone, too (TD-421)
+            out["why"] = why or f"its clone {root} is not on this machine"
+            out["absent"] = root is not None or not self._hits(repo)   # two of the name are here: the id's fault
             return out
         st = self.state(root, tid, repo)
         out.update(root=str(root), source=st["source"], state=st["state"], why=st["why"], resolved=st["resolved"])
@@ -527,8 +532,27 @@ def check(ledger: str, archive: str, old: str | None = None, roster: Roster | No
           rank_text: str | None = None, today: date | str | None = None) -> list[dict]:
     """ledgerboard's check (--check's flags, the rank file's too), with this machine's roster resolving cross-repo items.
     (v2.5 flags a field below an entry's header block, ``below-header``, where v2.4 raised; ledger.py's guard
-    for v2.4 is gone, TD-222.)"""
-    return LB.check(ledger, archive, old, (roster or Roster()).resolve, rank_text=rank_text, today=_today(today))
+    for v2.4 is gone, TD-222.)
+
+    TD-421: a blocker in a repo this machine does not have is no fault of the ledger's, so its ``cross-repo`` flag is
+    an ℹ note that it was not checked. One whose repo is here and lacks the entry, cannot be read, or shares its
+    name with another stays an error."""
+    roster = roster or Roster()
+    absent: dict[str, str] = {}   # the item as written -> why its repo is not here
+
+    def resolve(item: str) -> dict:
+        x = roster.resolve(item)
+        if x.get("absent"):
+            absent[item] = x["why"]
+        return x
+
+    recs = LB.check(ledger, archive, old, resolve, rank_text=rank_text, today=_today(today))
+    for r in recs:
+        if r["kind"] == "cross-repo":
+            item = r["text"].split(": cannot resolve ", 1)[-1].split(" — ", 1)[0]
+            if item in absent:
+                r.update(level="info", text=f"ℹ {r['id']}: {item} is not checked — {absent[item]}; the block stays")
+    return recs
 
 
 # TD-166: a wait on another entry belongs in Blocked by (cadence.md §2.4), where --pickable resolves it; one
@@ -1461,7 +1485,8 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         "edit": "replace one section of an open entry (or add it where SPEC puts it)"}[cmd])
     ap.add_argument("id", metavar="TD-n")
     if cmd == "set":
-        _field_flags(ap, {})
+        _field_flags(ap, {"location": "only an empty value, which removes a retired header Location: write the "
+                                      "section with edit --section Location"})
         ap.add_argument("--title", help=f"{TITLE_HELP}; logged retitled: was \"<old>\" (ledgerboard v2.8, TD-265)")
         ap.add_argument("--by", help="who lifts the decision this Blocked by drops: that gate's person, from a "
                                      "session they started (never git's user.name)")
@@ -1481,7 +1506,8 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         ap.add_argument("--section", required=True, help="the section's name: Why, Fix, Done when, …")
         ap.add_argument("--from", dest="src", metavar="FILE", help=f"its new text from a file, or - for stdin; {BOLD_HELP}")
         ap.add_argument("--remove", action="store_true", help="remove the section, in place of --from: only one "
-                        "named Title or as a header field (ledgerboard v2.8, TD-265)")
+                        "named Title or as a header field (ledgerboard v2.8, TD-265), or the Ask of an entry with "
+                        "no decision (v3.1)")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
     if not ID_ITEM_RE.match(a.id):
@@ -1490,6 +1516,10 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     answer_secs: dict[str, str] = {}  # the Answers and Lifts a set gives, or the one section an edit gives
     if cmd == "set":
         kw["fields"] = dict(given := _fields_given(ap, a))
+        at = f" --ledger {shlex.quote(a.ledger)}" if a.ledger else ""  # for a command an error names
+        if (_field_value(given, "location") or "").strip():  # the writer would rewrite a header Location in place
+            ap.error(f"Location is a section, not a header field: write it with `ledger.py edit {a.id} --section "
+                     f"Location --from FILE{at}` (an empty --location removes a retired header field)")
         if a.title is not None:
             if not a.title.strip():
                 ap.error("--title is empty: an entry keeps a title")
@@ -1499,7 +1529,6 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         answer_secs = _answer_sections(ap, a)
         if not kw["fields"] and a.title is None and a.context is None and not answer_secs:
             if a.ask is not None:  # the flag that was given, and the command that does it (TD-348)
-                at = f" --ledger {shlex.quote(a.ledger)}" if a.ledger else ""
                 ap.error("--ask has no change to ride on: it is written beside another one. To rewrite the Ask of an entry "
                          f"that has its decision gate, run `ledger.py edit {a.id} --section Ask --from {shlex.quote(a.ask)}{at}`. "
                          "To add a gate with its Ask, give --blocked-by \"decision (<person>)\" too, after any "
@@ -2160,6 +2189,7 @@ def _notices_pr(root: Path, specs: list[dict], closes: list, done_why: str, me: 
         board = str(wt / BOARD_REL)
         for it in closes:
             LBB.apply(LBB.plan_edit(board, "done", it.id, why=done_why))
+        filed: list[str] = []   # the PR body's lines, in the words the board got
         for spec in specs:
             s = dict(spec)
             s["context"] = re.sub(r"^TD-\d+", xid, s["context"])
@@ -2167,13 +2197,13 @@ def _notices_pr(root: Path, specs: list[dict], closes: list, done_why: str, me: 
             if s.get("detail"):
                 s["detail"] = {k: [bare.sub(xid, x) for x in v] if isinstance(v, list) else bare.sub(xid, v)
                                for k, v in s["detail"].items()}
+            filed.append(f"- [{s['kind']}] {s['text']}")
             LBB.apply(LBB.plan_add(board, s.pop("text"), **s))
         what = f"moved to {to}" if to else "lifted by override"
         subject = f"board: {xid} {gate} {what} — the notices ({repo}'s ledger.py set)"
-        body = (f"`ledger.py set` in {repo} changed {xid}'s `{gate}` ({what}, by {by}: {said}), and the notices it owes "
-                f"belong on this repo's board, whose `People:` names the person (TD-226):\n\n"
-                + "\n".join([*(f"- close: {it.id} {it.words[:80]}" for it in closes),
-                             *(f"- [{s['kind']}] {s['text']}" for s in specs)])
+        body = (f"`ledger.py set` in {repo} changed {xid}'s `{gate}` ({what}, by {by}: {bare.sub(xid, said)}), and the notices it owes "
+                f"belong on this repo's board, whose `People:` names the person (agent-cadence#TD-226):\n\n"
+                + "\n".join([*(f"- close: {it.id} {it.words[:80]}" for it in closes), *filed])
                 + f"\n\nThis PR belongs with {repo}'s PR carrying that ledger change: merge it once that one is "
                   "merged, and close it if that one is closed. Review it like any PR (cadence.md §4).")
         try:

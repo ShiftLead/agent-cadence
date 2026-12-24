@@ -543,7 +543,27 @@ one() { # label, kind, id-or-null — judges the ledger just written to $CL
 { printf '# ledger\n\nFields: Owner = grinder | designer\n\n'; ent TD-001 '**Priority:** Low' '**Owner:** nobody' '**Status:** Open'; } > "$CL"; one "a value outside a declared vocabulary" vocabulary TD-001
 { printf '# ledger\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open' '**Blocked by:** after lunch'; } > "$CL"; one "an unreadable Blocked by item" blocked-item TD-001
 { printf '# ledger\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open' '**Blocked by:** TD-999'; } > "$CL"; one "a Blocked by naming no entry" blocked-unknown TD-001
-{ printf '# ledger\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open' '**Blocked by:** nowhere#TD-001'; } > "$CL"; one "an unresolvable cross-repo item" cross-repo TD-001
+# TD-421: another repo's entry. Its repo not here (no roster, not on it, a roster line whose clone is gone) is an ℹ
+# note, rc 0, with and without --since; a repo that is here and lacks the entry, has no ledger or shares its name is an error
+xone() { # label, the blocker, error | info, words of the flag
+  local out rc s n=0; { printf '# ledger\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open' "**Blocked by:** $2"; } > "$CL"
+  for s in "" "--since HEAD"; do out=$(chk --json $s); rc=$?
+    echo "$out" | python3 -c 'import json,sys; f=[x for x in json.load(sys.stdin)["flags"] if x["kind"]=="cross-repo"]; assert len(f)==1 and f[0]["level"]==sys.argv[1] and sys.argv[2] in f[0]["text"] and f[0]["text"].endswith("the block stays") and int(sys.argv[3])==(sys.argv[1]=="error"), f' "$3" "$4" $rc && n=$((n+1)); done
+  [ $n = 2 ] && ok "--check: $1 is $3" || bad "$1: rc=$rc $out"
+}
+printf '# ledger\n\n' > "$CL"; cgit add -A; cgit commit -qm base
+xone "another repo's entry with no roster" nowhere#TD-001 info "nowhere#TD-001 is not checked — no roster on this machine"
+mkdir -p "$TMP/xr/here/docs" "$TMP/xr/a/twin" "$TMP/xr/b/twin" "$TMP/xr/bare"; printf '# ledger\n\n## TD-002: x\n\n**Status:** Open\n' > "$TMP/xr/here/docs/technical_debt.md"
+printf '%s\n' "$TMP/xr/here" "$TMP/xr/a/twin" "$TMP/xr/b/twin" "$TMP/xr/bare" "$TMP/xr/gone" > "$TMP/reg/repos.txt"
+xone "one whose repo is not on the roster" nowhere#TD-001 info "is not checked — not on this machine"
+xone "one named owner/name that is not on the roster" o/nowhere#TD-001 info "is not checked — not on this machine"
+xone "one whose roster line names a clone that is gone" gone#TD-001 info "gone is not on this machine"
+xone "one its repo here does not have" here#TD-999 error "cannot resolve here#TD-999 — here has no TD-999"
+xone "one whose repo here has no ledger" bare#TD-001 error "cannot resolve bare#TD-001 — no readable"
+xone "one whose name two repos here share" twin#TD-001 error "2 roster repos are named twin"
+for d in a b; do git init -q "$TMP/xr/$d/twin"; git -C "$TMP/xr/$d/twin" remote add origin https://example.invalid/o/twin.git; done
+xone "one whose owner/name two clones here share" o/twin#TD-001 error "2 roster repos are named o/twin"
+rm "$TMP/reg/repos.txt"
 { printf '# ledger\n\nFields: Owner\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open'; } > "$CL"; one "a Fields: line it cannot read" fields-decl null
 # ℹ lines stay information without --since: a written Pickable that disagrees, an undeclared field
 { printf '# ledger\n\nFields: Owner = grinder | designer\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open' '**Pickable:** no — design-first: later' '**Owner:** grinder'; } > "$CL"

@@ -25,7 +25,9 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    `python3 scripts/check_cadence.py --pr <n> --structural`: the rows that need no precheck (`pr`,
    `review`, `base`, `ledger`, `board`, `gates`, `sources`, `person`, `reach`), in seconds. Fix any fail now —
    each names the command or line that cures it — since a fix moves the head and a precheck on the old
-   head is spent; its pass merges nothing.
+   head is spent; its pass merges nothing. **Right after a push, add `--expect "$(git rev-parse HEAD)"`** (TD-379):
+   without it the run may judge the previous head and repeat its fails. The first line names the head judged;
+   exit 3 with a `head` row names two shas, and nothing was judged: on an open PR, run it again once the forge has the push.
    **The repo's precheck (TD-117, cadence §4.12):** when `python3 scripts/cadence_config.py get precheck`
    prints a command, run `python3 scripts/precheck.py --pr <n>` next, on every head you mean to merge.
    It runs that command in a clean worktree at the PR's head and records a `cadence/precheck`

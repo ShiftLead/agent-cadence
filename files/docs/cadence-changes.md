@@ -16,6 +16,14 @@ the convention (cadence.md §7).
 Do: in a repo with no `[lint]`, run `agent-cadence run lint.py --measure`, which changes nothing, and put to the person whether to take the set; look for a ledger entry or a board item that asks it first. Where they say yes, one pull request adds the table, runs `lint.py --baseline`, and puts `agent-cadence run lint.py &&` first in `precheck`. Where `lint.py` says the repo's own ruff runs `RUF100`, add that code to the `ignore` it names.
 See: cadence.md §4.12.13, §9.18.1; `agent-cadence run lint.py --help`; TD-335.
 
+## 2026-12-24 — The ledger check passes on a machine without your other repos
+Do: read an ℹ *is not checked* line from `ledger.py --check` as no fault: that blocker's repo is not on this machine. Never drop the blocker for it. A repo that is here and lacks the entry is still an error.
+See: cadence.md §2.4.2, §2.12.2; TD-421.
+
+## 2026-12-24 — The merge gate says which head it judged, and takes `--expect`
+Do: right after a push, run `check_cadence.py --pr <n> --structural --expect "$(git rev-parse HEAD)"`, and read the head its first line names. Exit 3 with a `head` row names two shas, and nothing was judged: on an open pull request, run it again once the forge has the push.
+See: cadence.md §4.12.1; TD-379.
+
 ## 2026-12-24 — A precheck may run its suite on another machine the person names
 Do: nothing, unless this machine's `cadence.toml` has `[[suite-workers]]`. Then read the precheck's lines: they say which worker ran it, or why it ran here. When only a worker fails a test, run it again with `CADENCE_SUITE_WORKERS=off`.
 See: cadence.md §4.12.16, §9.18.6; `suite_worker.py --help`; TD-401.
