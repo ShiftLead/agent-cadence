@@ -518,6 +518,7 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
         with Scratch(root_p, f"origin/{default}", branch) as wt:
             path = str(wt / LB.BOARD_V2_PATH)   # the stub names the directory; a v2 board is refused (split first)
             _writable(path, board)
+            filed: list[str] = []   # the PR body's lines, in the words the board got
             for it in items:
                 # sweep() writes the Context as <repo>#TD-n; a bare TD-n in the words would read as that repo's own
                 m = re.match(r"\S+#(TD-\d+)\b", it["context"])
@@ -525,7 +526,9 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
                 fix = partial(bare.sub, f"{repo.lower()}#{m.group(1)}") if m and bare else (lambda x: x)
                 detail = ({k: [fix(x) for x in v] if isinstance(v, list) else fix(v)
                            for k, v in it["detail"].items()} if it["detail"] else None)
-                LBB.apply(LBB.plan_add(path, fix(it["text"]), due=today_local.isoformat(), context=it["context"],
+                text = fix(it["text"])
+                filed.append(f"- file: [{it['kind']}] {text} — Context: {it['context']}")
+                LBB.apply(LBB.plan_add(path, text, due=today_local.isoformat(), context=it["context"],
                                        kind=it["kind"], answers=it["answers"], default=it["default"],
                                        detail=detail, lifts=it["lifts"], session=session, host=by,
                                        today=today_local, tool="gate-sweep"))
@@ -535,10 +538,9 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
                                         why=f"the gate sweep of {repo}: its condition no longer holds"))
                 closed += 1
             subject = f"board: {repo}'s gate sweep {today_utc.isoformat()} — {len(items)} filed, {closed} closed"
-            body = "\n".join([f"The gate sweep of {repo} (its TD-219; ledgerboard's target design §3.2) found items "
-                              "that belong on this repo's board, whose `People:` names the person (TD-229).", ""]
-                             + [f"- file: [{it['kind']}] {it['text']} — Context: {it['context']}" for it in items]
-                             + [f"- close: {k}" for k in keys]
+            body = "\n".join([f"The gate sweep of {repo} (agent-cadence#TD-219; ledgerboard's target design §3.2) found items "
+                              "that belong on this repo's board, whose `People:` names the person (agent-cadence#TD-229).", ""]
+                             + filed + [f"- close: {k}" for k in keys]
                              + ["", "Review it like any PR (cadence.md §4)."])
             url = _ship(root_p, wt, be2, branch, default, subject, body)
         return f"board {board}: opened {url}"
@@ -546,7 +548,7 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
         return f"board {board}: not done — {e}"
 
 
-def _record_go(top: Path, x: dict, opened: list[dict], be, default: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _record_go(top: Path, x: dict, opened: list[dict], be: F.GitHub | F.GitLab, default: str) -> str:
     """Write one of ``unrecorded_gos()`` into its review record by a PR of its own. One line: what was done."""
     who = f"record {x['id']} Go by {x['person']}"
     branch = f"{RECORD_BRANCH}{x['id']}/go-{x['date']}"
@@ -570,7 +572,7 @@ def _record_go(top: Path, x: dict, opened: list[dict], be, default: str) -> str:
                         f"review record: {x['person']}'s Go of {x['date']}, as the board holds it (gate sweep)",
                         f"{x['person']} answered Go on {x['id']}'s design on {x['date']} (board item {x['item']}), and "
                         f"`{x['path']}` still said `pending`. This writes `Go by:` and `Decided:` there and nothing "
-                        "else (TD-344), so the `reach` row of the cadence check reads the Go; a build's open PR "
+                        "else (agent-cadence#TD-344), so the `reach` row of the cadence check reads the Go; a build's open PR "
                         "needs a rebase onto it.\n\nA reviewer checks both lines against the board item.")
         return f"{who}: opened {url}"
     except (RuntimeError, F.ForgeUnreadable, OSError, ValueError, subprocess.SubprocessError) as e:
@@ -645,7 +647,7 @@ def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, tod
                     raise RuntimeError(f"ledger.py lift: {(r.stderr or r.stdout).strip()}")
                 why = "date reached" if x["kind"] == "until" else f"its check passed: {x['evidence']}"
                 url = _ship(top, wt, be, branch, default, f"{tid}: lift {gate} — {why} (gate sweep)",
-                            f"The gate sweep (TD-219) lifts `{gate}` from {tid}: {why}.\n\n"
+                            f"The gate sweep (agent-cadence#TD-219) lifts `{gate}` from {tid}: {why}.\n\n"
                             "A reviewer re-runs the check from the evidence in the Log line before merging "
                             "(ledgerboard's target design §4.2: a lifted gate never re-arms).")
             said.append(f"lift {tid} {gate}: opened {url}")
@@ -696,9 +698,10 @@ def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, tod
                                         today=today_local, tool="gate-sweep"))
                 closed += 1
             # No TD-n in the subject: the cadence check's ledger row reads one as work the PR does, and this PR
-            # touches no ledger file (TD-276); the body names TD-219 as the tool's origin.
+            # touches no ledger file (TD-276); the body names agent-cadence#TD-219 as the tool's origin,
+            # never bare: the repo swept has a TD-219 of its own (cadence.md §2.2, TD-382).
             subject = f"board: gate sweep {today_utc.isoformat()} — {len(items)} filed, {closed} closed"
-            body = "\n".join(["The gate sweep (TD-219; ledgerboard's target design §3.2) on this repo's own board.", ""]
+            body = "\n".join(["The gate sweep (agent-cadence#TD-219; ledgerboard's target design §3.2) on this repo's own board.", ""]
                              + [f"- file: [{it['kind']}] {it['text']} — Context: {it['context']}" for it in items]
                              + [f"- close: {k}" for k in keys])
             url = _ship(top, wt, be, branch, default, subject, body)

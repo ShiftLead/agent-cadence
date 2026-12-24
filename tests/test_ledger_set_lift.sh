@@ -325,6 +325,10 @@ f=$(flat "$BD"); n=$(onb notices/w-TD-002-lee)
   && ! uc | grep -q "decision-uncovered" \
   && ok "a reassign to a person on another roster board: a's notices here, b's decide item there by a PR left open" \
   || bad "reassign elsewhere (rc=$rc): $(cat "$TMP/err") | $out | $n | $(cat "$GH_LOG")"
+# ... and that PR's title and body name no entry bare, this repo's or agent-cadence's (cadence.md §2.2, TD-382)
+x=$(grep -oP '(?<![#\w/.-])TD-\d+(?![\w/-]|\.\w)' "$GH_LOG" | sort -u)
+[ -z "$x" ] && grep -qF 'names the person (agent-cadence#TD-226):' "$GH_LOG" && grep -q 'say, and w#TD-002\.), and the notices' "$GH_LOG" \
+  && ok "the notices PR holds no bare id (TD-382)" || bad "bare in the notices PR: $x | $(cat "$GH_LOG")"
 reset
 out=$(lp set TD-040 --blocked-by "" --by Robin --override "Lee is away" 2>"$TMP/err"); rc=$?
 [ $rc -eq 0 ] && ! grep -q 'Blocked by' "$L/TD-040.md" && same $BS \
@@ -332,6 +336,8 @@ out=$(lp set TD-040 --blocked-by "" --by Robin --override "Lee is away" 2>"$TMP/
   && grep -q '^pr create --head notices/w-TD-040-override ' "$GH_LOG" \
   && ok "an override for a person on another roster board: the fyi there by a PR, this board untouched" \
   || bad "override elsewhere (rc=$rc): $(cat "$TMP/err") | $out | $(onb notices/w-TD-040-override)"
+grep -q "^- \[fyi\] w#TD-040.s decision (Lee) was lifted by override" "$GH_LOG" \
+  && ok "... the PR's body lists the item in the words the board got (TD-382)" || bad "override body: $(cat "$GH_LOG")"
 reset
 out=$(lp set TD-020 --blocked-by "decision (Sam)" --by Robin --why "Sam owns it now" 2>"$TMP/err"); rc=$?
 f=$(flat "$BD"); n=$(onb notices/w-TD-020-sam)

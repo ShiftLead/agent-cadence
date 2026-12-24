@@ -2166,6 +2166,7 @@ def _notices_pr(root: Path, specs: list[dict], closes: list, done_why: str, me: 
         board = str(wt / BOARD_REL)
         for it in closes:
             LBB.apply(LBB.plan_edit(board, "done", it.id, why=done_why))
+        filed: list[str] = []   # the PR body's lines, in the words the board got
         for spec in specs:
             s = dict(spec)
             s["context"] = re.sub(r"^TD-\d+", xid, s["context"])
@@ -2173,13 +2174,13 @@ def _notices_pr(root: Path, specs: list[dict], closes: list, done_why: str, me: 
             if s.get("detail"):
                 s["detail"] = {k: [bare.sub(xid, x) for x in v] if isinstance(v, list) else bare.sub(xid, v)
                                for k, v in s["detail"].items()}
+            filed.append(f"- [{s['kind']}] {s['text']}")
             LBB.apply(LBB.plan_add(board, s.pop("text"), **s))
         what = f"moved to {to}" if to else "lifted by override"
         subject = f"board: {xid} {gate} {what} — the notices ({repo}'s ledger.py set)"
-        body = (f"`ledger.py set` in {repo} changed {xid}'s `{gate}` ({what}, by {by}: {said}), and the notices it owes "
-                f"belong on this repo's board, whose `People:` names the person (TD-226):\n\n"
-                + "\n".join([*(f"- close: {it.id} {it.words[:80]}" for it in closes),
-                             *(f"- [{s['kind']}] {s['text']}" for s in specs)])
+        body = (f"`ledger.py set` in {repo} changed {xid}'s `{gate}` ({what}, by {by}: {bare.sub(xid, said)}), and the notices it owes "
+                f"belong on this repo's board, whose `People:` names the person (agent-cadence#TD-226):\n\n"
+                + "\n".join([*(f"- close: {it.id} {it.words[:80]}" for it in closes), *filed])
                 + f"\n\nThis PR belongs with {repo}'s PR carrying that ledger change: merge it once that one is "
                   "merged, and close it if that one is closed. Review it like any PR (cadence.md §4).")
         try:

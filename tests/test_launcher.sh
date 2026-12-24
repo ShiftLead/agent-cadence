@@ -326,6 +326,15 @@ cmp -s "$RP/.claude/skills/edited/SKILL.md" "$TMP/edited.before" && [[ "$out" ==
 [ "$(cat "$RP/.agents/skills/attention/SKILL.md")" = "$want" ] && [[ "$out" == *"- seed \`.agents/skills/attention/SKILL.md\`: missing"* ]] \
   && [[ "$out" == *"- keep \`.claude/skills/current/SKILL.md\`: already the new pin's text"* ]] \
   && ok "bump seeds a pointer new at the pin, keeps a current one; the body names every pointer" || bad "pointer seed: $out"
+b="${out#*--- the bump PR\'s body}"
+[ "$b" != "$out" ] && [[ "$b" == *"(agent-cadence#TD-158:"* ]] && ! grep -qP '(?<![#\w/.-])TD-\d+' <<< "$b" \
+  && ok "the bump PR's body names agent-cadence's entry as agent-cadence#TD-NNN, never bare (TD-382)" || bad "bump body bare: $b"
+# ... and it carries the headings of cadence-changes.md as written, so none may hold a bare id
+heads() { grep '^## ' "$1"; }
+bareh() { grep -P '(?<![#\w/.-])TD-\d+'; }
+[ "$(heads "$DC/files/docs/cadence-changes.md" | wc -l)" -gt 50 ] && ! heads "$DC/files/docs/cadence-changes.md" | bareh >/dev/null \
+  && bareh >/dev/null <<< "## 2026-01-01 — A rule (TD-382)" \
+  && ok "no heading of cadence-changes.md names an entry bare: the bump PR's body carries it (TD-382)" || bad "bare heading: $(heads "$DC/files/docs/cadence-changes.md" | bareh)"
 
 # a pointer that is a link is never written through; a write that fails leaves the pin where it was
 RQ="$TMP/pointed2"; git init -q -b main "$RQ"; mkdir -p "$RQ/docs" "$RQ/.claude/skills/attention"
@@ -391,6 +400,7 @@ printf '[agent-cadence]\nsource = "file://%s"\nref = "%s"\n' "$SK" "$K1" > "$RK/
 out=$(dc "$RK" bump "$K2"); rc=$?
 [ $rc -eq 0 ] && [[ "$out" == *"open PRs whose new entries carry no **Id take:**"* ]] && [[ "$out" == *"- #7: TD-009 cwd=$RK"* ]] \
   && ok "bump across TD-188 step 4 lists the open PRs with no Id take, read in the consumer" || bad "bump id take: rc=$rc $out"
+[[ "$out" == *"(agent-cadence#TD-188 step 4"* ]] && ok "... naming agent-cadence's entry as agent-cadence#TD-NNN: the consumer's PR carries it (TD-382)" || bad "bump id take bare: $out"
 out=$(dc "$RK" bump "$K3"); rc=$?
 [ $rc -eq 0 ] && [[ "$out" != *"Id take"* ]] && [[ "$out" == *"cadence-changes since the old pin"* ]] && [[ "$out" != *"warning"* ]] \
   && ok "a bump past that step lists nothing (and warns of nothing)" || bad "bump id take later: rc=$rc $out"

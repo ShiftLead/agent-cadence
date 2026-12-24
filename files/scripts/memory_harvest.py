@@ -117,7 +117,7 @@ ROW_RE = re.compile(r"^\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*([0-9a-f]{12})\s*\|\
                     r"\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([^|]*?)\s*\|\s*$")
 PREAMBLE = """# Memory harvest record
 
-Every memory the harvest has judged (agent-cadence `docs/procedures/memory-harvest.md`, TD-125):
+Every memory the harvest has judged (agent-cadence `docs/procedures/memory-harvest.md`, agent-cadence#TD-125):
 the repo, the file, the first 12 hex of its sha256 when judged, the verdict, the date and where
 it went. `memory_harvest.py record` writes this table and nothing else does — never edit it by
 hand. A memory whose text changed since its row is shown again at the next run.

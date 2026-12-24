@@ -480,7 +480,7 @@ def _hand_off(source, new):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, 
     return 2   # not reached
 
 
-def _without_take(bare, old, new, root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _without_take(bare: str, old: str, new: str, root: str) -> None:
     """TD-188 step 4: on the bump that crosses it (the old pin's ``ledger_next_id.py`` has no
     ``--without-take``, so its gate still took ``Taken by``, at every pin before the step), the open PRs
     whose new entries carry no ``**Id take:**``, which the ``ledger`` row fails from this pin — listed by
@@ -495,7 +495,7 @@ def _without_take(bare, old, new, root):  # noqa: ANN001, ANN202  [cadence-basel
         print("warning: the open PRs were not read for a missing Id take (this bump runs the old pin's code): "
               "run `agent-cadence run ledger_next_id.py --without-take` once the bump is merged", file=sys.stderr)
         return
-    head = ("open PRs whose new entries carry no **Id take:** (TD-188 step 4: the `ledger` row fails them "
+    head = ("open PRs whose new entries carry no **Id take:** (agent-cadence#TD-188 step 4: the `ledger` row fails them "
             "from this pin; add the line each take printed, `ledger_next_id.py --show TD-N` to recover it):")
     try:
         r = subprocess.run([sys.executable, script, "--without-take"], cwd=root, capture_output=True,
@@ -515,7 +515,7 @@ def _without_take(bare, old, new, root):  # noqa: ANN001, ANN202  [cadence-basel
         print(f"warning: {ln}", file=sys.stderr)
 
 
-def w_bump(args):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     if len(args) > 1 or (args and args[0].startswith("-")):
         return fail("bump takes at most one tag or commit")
     root = os.environ.get("CADENCE_REPO_ROOT", "").strip()
@@ -630,7 +630,7 @@ def w_bump(args):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN2
         print(f"- {h}")
     _without_take(bare, old, new, root)
     if pointers:
-        print("skill pointers (TD-158: an unedited one follows the pin):")
+        print("skill pointers (agent-cadence#TD-158: an unedited one follows the pin):")
         for rel, action, _, why in pointers:
             print(f"- {action} `{rel}`: {why}")
     return 0

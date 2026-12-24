@@ -132,6 +132,8 @@ SHA=$(sha256sum "$M/feedback_merge.md" | cut -c1-12)
 [ "$rc" = 0 ] && grep -qxF "| alpha | feedback_merge.md | $SHA | covered | $TODAY | cadence §4.6 |" "$REC" \
   && grep -qxF "| Repo | Memory | sha | Verdict | Judged | Where |" "$REC" && grep -q "never edit it by" "$REC" \
   && ok "16 record writes the row, header and preamble beside the own layer" || bad "16 rc=$rc '$out' $(cat "$REC" 2>&1)"
+grep -qF 'agent-cadence#TD-125' "$REC" && ! grep -qP '(?<!agent-cadence#)\bTD-\d+' "$REC" \
+  && ok "16a its preamble names no entry of agent-cadence's bare: the layer is another repo (TD-382)" || bad "16a $(cat "$REC")"
 mh record alpha plain.md repo-local >/dev/null 2>&1
 grep -qxF "| alpha | plain.md | $(sha256sum "$M/plain.md" | cut -c1-12) | repo-local | $TODAY | — |" "$REC" && ok "16b --where defaults to —" || bad "16b $(cat "$REC")"
 out=$(mh inventory)
