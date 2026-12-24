@@ -10,10 +10,40 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Merge it": "build",
+  "Change it first": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "8d8958cc2d63-7f37867d8e24c5fe",
+  "ask": "May the approved scanning design, now covering GitLab and other hosts, be merged while its entry stays open until both builds are done?",
+  "context": "The design in PR #402 is finished with Paul's Go recorded and the GitLab and other-hosts part Paul asked for added, reviewed (13 findings, all fixed) and precheck green at 1f4fa9b. It cannot end work-pushed because it does not archive TD-327: the entry's Done when needs its builds TD-372 and TD-373 landed. Those builds are still held by decision (Paul), since the recorded Go names TD-327 alone. The pull request needs merging with the entry left open.",
+  "answers": {
+   "Merge it \u2014 a session merges the pull request and keeps this entry open; you are then asked, once for each, to release the two builds": "build",
+   "Change it first \u2014 a session revises the GitLab and other hosts part as your note says, then asks you again": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The design has a script check that a code host looks for leaked keys and for packages with known faults, and adds two rules on checks. You approved it and asked for GitLab too. On GitLab it now checks for both; on Bitbucket and others it says nothing was checked and what that host offers.",
+   "rounds": [],
+   "open": "The usual automatic merge needs this entry closed, which would be untrue before the builds land. Both builds are still held, because your recorded approval names only the design and a session may not release them. What GitLab answers on its top paid plan could not be tried.",
+   "links": [
+    "[Pull request #402](https://github.com/ShiftLead/agent-cadence/pull/402)"
+   ],
+   "full": "The design in PR #402 is finished with Paul's Go recorded and the GitLab and other-hosts part Paul asked for added, reviewed (13 findings, all fixed) and precheck green at 1f4fa9b. It cannot end work-pushed because it does not archive TD-327: the entry's Done when needs its builds TD-372 and TD-373 landed. Those builds are still held by decision (Paul), since the recorded Go names TD-327 alone. The pull request needs merging with the entry left open.",
+   "recommend": "Merge it",
+   "because": "You already approved the design, the part you asked for has been reviewed and its faults fixed, and all checks pass.",
+   "by": "ao-agent-cadence-build-td-327"
+  },
+  "at": "2026-12-24T01:27:10Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -157,34 +187,7 @@
    "at": "2026-12-24T01:27:10Z"
   }
  ],
- "intent": {
-  "person": "Paul",
-  "ask": "May the approved scanning design, now covering GitLab and other hosts, be merged while its entry stays open until both builds are done?",
-  "context": "The design in PR #402 is finished with Paul's Go recorded and the GitLab and other-hosts part Paul asked for added, reviewed (13 findings, all fixed) and precheck green at 1f4fa9b. It cannot end work-pushed because it does not archive TD-327: the entry's Done when needs its builds TD-372 and TD-373 landed. Those builds are still held by decision (Paul), since the recorded Go names TD-327 alone. The pull request needs merging with the entry left open.",
-  "answers": {
-   "Merge it \u2014 a session merges the pull request and keeps this entry open; you are then asked, once for each, to release the two builds": "build",
-   "Change it first \u2014 a session revises the GitLab and other hosts part as your note says, then asks you again": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "The design has a script check that a code host looks for leaked keys and for packages with known faults, and adds two rules on checks. You approved it and asked for GitLab too. On GitLab it now checks for both; on Bitbucket and others it says nothing was checked and what that host offers.",
-   "rounds": [],
-   "open": "The usual automatic merge needs this entry closed, which would be untrue before the builds land. Both builds are still held, because your recorded approval names only the design and a session may not release them. What GitLab answers on its top paid plan could not be tried.",
-   "links": [
-    "[Pull request #402](https://github.com/ShiftLead/agent-cadence/pull/402)"
-   ],
-   "full": "The design in PR #402 is finished with Paul's Go recorded and the GitLab and other-hosts part Paul asked for added, reviewed (13 findings, all fixed) and precheck green at 1f4fa9b. It cannot end work-pushed because it does not archive TD-327: the entry's Done when needs its builds TD-372 and TD-373 landed. Those builds are still held by decision (Paul), since the recorded Go names TD-327 alone. The pull request needs merging with the entry left open.",
-   "recommend": "Merge it",
-   "because": "You already approved the design, the part you asked for has been reviewed and its faults fixed, and all checks pass.",
-   "by": "ao-agent-cadence-build-td-327"
-  },
-  "at": "2026-12-24T01:27:10Z",
-  "nonce": "8d8958cc2d63-7f37867d8e24c5fe",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-327": {
