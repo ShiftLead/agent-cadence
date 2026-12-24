@@ -48,7 +48,7 @@ For the type checker: **pyright** has no baseline. **mypy** is the fastest here 
 
 ## Decision
 
-Decided, but for JavaScript and TypeScript (*The builds*).
+Decided. JavaScript and TypeScript have a design of their own (*The builds*).
 
 ### 1. The set: a file for each language, in generations
 

@@ -1,6 +1,6 @@
 # ADR 2026-12-24: the recommended lint set reads JavaScript and TypeScript through the repo's own ESLint, records old faults as one count a file and rule, and leaves types to the repo's own compiler
 
-**Status:** proposed; Paul's Go is asked for. Four review rounds ended by the stop rule: the design reviews raised 2, 1, 1 and 0 build-changing findings, each fixed and read, and an independent judge confirmed the counted **Go**. Class: **wide** (it adds to what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and `files/scripts/cadence_config.py`, both in this repo's `[far-reaching]`, and what a repo's precheck fails on once it takes the new generation). Record: `docs/reviews/TD-414.md`; in plain words, `docs/synopses/TD-414.md`.
+**Status:** accepted, on Paul's Go of 2026-12-24. Four review rounds ended by the stop rule: the design reviews raised 2, 1, 1 and 0 build-changing findings, each fixed and read, and an independent judge confirmed the counted **Go**. Class: **wide** (it adds to what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and `files/scripts/cadence_config.py`, both in this repo's `[far-reaching]`, and what a repo's precheck fails on once it takes the new generation). Record: `docs/reviews/TD-414.md`; in plain words, `docs/synopses/TD-414.md`.
 **Date:** 2026-12-24
 **Related:** TD-414 (this design), TD-334 (its one build); TD-317 and its plan, `docs/plans/2026-12-17-recommended-lint-set-and-baseline.md`, called *the lint design* here: the set, its generations, `[lint]`, the record's rules, the teaching, the measure and the clean-up are its, and hold for JavaScript as they stand unless this text says otherwise; TD-335 (adoption), TD-333 (Python's type checker)
 
@@ -44,7 +44,7 @@ For the record, **an excuse on each line**, as ruff's is, would follow a renamed
 
 ## Decision
 
-Proposed, for Paul's Go.
+Decided.
 
 ### 1. What is read, and by what
 
@@ -121,7 +121,7 @@ What it does not see, and this design accepts: in one file, a fault cured and an
 
 ## The build
 
-One build, TD-334, `Part of` TD-414. It is blocked by TD-335, since the one repo it serves cannot take the set before adoption is out and both change `lint.py` and `adopt`; TD-333 may come before or after it. ESLint's own parts go in one class beside `Ruff` in `lint.py`, or in a module beside it.
+One build, TD-334. It comes after TD-335, which is built (#463), since the one repo it serves could not take the set before adoption was out; TD-333 may come before or after it. ESLint's own parts go in one class beside `Ruff` in `lint.py`, or in a module beside it.
 
 **How it is tested.** The suite stays offline: a fixture package holds a `node_modules/.bin/eslint` that is a script printing the JSON a real ESLint printed for the same files, captured once and committed beside it. One suite in `tests/tools/` runs the real ESLint 9 and 10, by hand, and the pull request says that it ran.
 
