@@ -150,7 +150,7 @@ summary() {   # $1 = a suite's index, $2 = its exit code, $3 = its seconds: what
     echo "${verdict%% *} $p $f" > "$W/$i/end"   # last: with it, the others are whole
 }
 
-# until every worker is started and recorded, a signal is only noted: stop() could miss one
+# a signal is only noted, for the whole run; the loop that reads the pipe acts on it, once every worker is recorded
 W=""; workers=(); sig=0
 trap '[ -z "$W" ] || rm -rf "$W"' EXIT
 trap 'sig=1' HUP; trap 'sig=2' INT; trap 'sig=15' TERM
@@ -200,10 +200,14 @@ report() {   # $1 = a suite's index: its line, and its failures
         [ "$p" = "?" ] || { total_pass=$((total_pass + p)); total_fail=$((total_fail + f)); }
     fi
 }
+index=""
 while :; do
     stop_if_told
-    # a second at most, then the signals are looked at again; past 128 is that limit, any other failure the pipe's end
-    if read -r -t 1 i <&4; then report "$i"; elif [ $? -le 128 ]; then break; fi
+    # a second at most, then the signals are looked at again; past 128 is that limit, any other failure the
+    # pipe's end. A read its limit ends keeps what it had of a line, so the rest is put after it
+    part=""; read -r -t 1 part <&4; rc=$?
+    index+="$part"
+    if [ $rc = 0 ]; then report "$index"; index=""; elif [ $rc -le 128 ]; then break; fi
 done
 stop_if_told
 # a worker the kernel ended (out of memory) sent nothing for its suite: that is a failure, never a gap
