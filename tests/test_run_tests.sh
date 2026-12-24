@@ -177,8 +177,8 @@ wait $g
 
 # started by a suite's clean-up, after the tree was first listed
 rm -rf "$M"; mkdir -p "$M"
-mk "$TMP/late" a.sh "$WAIT; "'trap "( trap \"\" TERM; exec sleep 300 ) & echo \$! > \"\$M/late.pid\"; exit 1" TERM; wait_for b-up; touch "$M/up"; while :; do sleep 0.1; done'
-mk "$TMP/late" b.sh 'trap "sleep 1; touch \"\$M/cleaned\"; exit 1" TERM; touch "$M/b-up"; while :; do sleep 0.1; done'
+mk "$TMP/late" a.sh "$WAIT; "'trap "( trap \"\" TERM; exec sleep 300 ) & echo \$! > \"\$M/late.pid\"; exit 1" TERM; echo $$ > "$M/a.pid"; wait_for b-up; touch "$M/up"; while :; do sleep 0.1; done'
+mk "$TMP/late" b.sh 'trap "sleep 1; touch \"\$M/cleaned\"; exit 1" TERM; echo $$ > "$M/b.pid"; touch "$M/b-up"; while :; do sleep 0.1; done'
 stop_with : "$TMP/late" up
 q=$(cat "$M/late.pid"); there "$q" && left=yes || left=""
 [ $rc -eq 143 ] && [ -e "$M/cleaned" ] && ok "a suite has time to clean up before it is killed" || bad "clean-up rc=$rc: $(ls "$M" | tr '\n' ' ')$(cat "$M/out")"
