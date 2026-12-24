@@ -157,6 +157,19 @@ t=$(grep "^pr create --head sweep/$TODAY " "$GH_LOG" | sed 's/.* --title //; s/ 
   && [ -z "$(ls "$TMP" | grep gate-sweep-)" ] \
   && ok "4a the checkout as it was: no commit, no edit, no worktree, branch or temp dir left" || bad "4a: $(git -C "$OWN" worktree list; git -C "$OWN" branch)"
 
+# TD-382 (cadence.md §2.2): bare <text> names each bare TD-n in it that is no entry of the fixture's own ledger: this
+# repo's own id, which the repo that reads it takes for its entry. bare_oth <text>: any bare id at all, since
+# another repo's board and PR name none of the swept repo's bare either. An id in a path or a branch is no bare id.
+ids() { grep -oP '(?<![#\w/.-])TD-\d+(?![\w/-]|\.\w)' <<< "$1" | sort -u; }
+bare() { local i; for i in $(ids "$1"); do [ -n "$(find "$OWN/docs/ledger" -name "$i.md")" ] || echo "$i"; done; }
+bare_oth() { ids "$1"; }
+prs() { awk -v p="$1" '/^(oth: )?(pr|api) /{on = index($0, p) == 1} on' "$GH_LOG"; }   # the logged PRs, body and all, opened by a command that starts so
+mine=$(prs "pr create"); theirs=$(prs "oth: pr create")
+grep -qF 'The gate sweep (agent-cadence#TD-219) lifts `until' <<< "$mine" && grep -qF 'The gate sweep (agent-cadence#TD-219; ledgerboard' <<< "$mine" \
+  && [ -z "$(bare "$mine$b")" ] && ok "4b the lift and sweep PRs and the board hold no bare id of this repo's (TD-382)" || bad "4b: $(bare "$mine$b") in $mine / $b"
+grep -qF 'names the person (agent-cadence#TD-229)' <<< "$theirs" && grep -qF 'file: [decide] Rename it, as o/own#TD-002 says' <<< "$theirs" \
+  && [ -z "$(bare_oth "$theirs$ob")" ] && ok "4c another repo's PR and board hold no bare id, the swept repo's included (TD-382)" || bad "4c: $(bare_oth "$theirs$ob") in $theirs / $ob"
+
 # 5. idempotent: the PRs open, a second run opens nothing
 printf '[{"number":100,"headRefName":"lift/TD-003/until-%s","files":[]},{"number":101,"headRefName":"lift/TD-004/landed","files":[]},{"number":102,"headRefName":"sweep/%s","files":[]}]' "$PAST" "$TODAY" > "$FIX/open.json"
 printf '[{"number":55,"headRefName":"notices/o-own-sweep-%s","files":[]}]' "$TODAY" > "$FIX/oth_open.json"
@@ -359,6 +372,8 @@ grep -A1 '^\*\*Reach' <<< "$(shown "record/TD-031/go-$LOCAL:docs/reviews/TD-031.
   && ok "13d a record with no Go by: line gains one after its Reach:" || bad "13d: $(shown "record/TD-031/go-$LOCAL:docs/reviews/TD-031.md")"
 t=$(grep "^pr create --head $B30 " "$GH_LOG" | sed 's/.* --title //; s/ --body .*//')
 [ "$t" = "review record: Alex's Go of $LOCAL, as the board holds it (gate sweep)" ] && ok "13e its title names no TD (TD-276)" || bad "13e: $t"
+p=$(prs "pr create --head record/")
+grep -qF 'nothing else (agent-cadence#TD-344)' <<< "$p" && [ -z "$(bare "$p")" ] && ok "13n a Go's PR holds no bare id of this repo's (TD-382)" || bad "13n: $(bare "$p") in $p"
 [ -z "$(git -C "$OWN" status --porcelain)" ] && [ "$(git -C "$OWN" worktree list | wc -l)" = 1 ] && [ -z "$(git -C "$OWN" branch --list 'record/*')" ] \
   && ok "13f the checkout as it was" || bad "13f"
 
