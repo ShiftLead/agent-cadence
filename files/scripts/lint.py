@@ -397,7 +397,7 @@ def narrowed(comment: str, start: int, gone: set[str]) -> str:
     group = "list" if m and m["form"] else "codes"
     if not m or not m[group]:
         return comment
-    codes = CODE_RE.findall(m[group]) if group == "codes" else [c.strip() for c in m[group].split(",")]
+    codes = CODE_RE.findall(m[group]) if group == "codes" else [c.strip() for c in m[group].split(",") if c.strip()]
     left = [c for c in dict.fromkeys(codes) if c not in gone]
     if left:
         return comment[:start + m.start(group)] + ", ".join(left) + comment[start + m.end(group):]

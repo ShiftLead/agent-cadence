@@ -212,6 +212,9 @@ same "a comment beside it stays" '# Say it. # ruff: noqa: F811 # And this.\nX = 
 same "a stale excuse of the line beside it goes" 'X = 1  # noqa: F811  # ruff: ignore[F401]\nY = 1  # ruff: ignore[F401]  # noqa: F811\n' 'X = 1\nY = 1\n'
 same "one that holds stays as it is" 'import os  # NOQA:F401 why  # ruff: ignore[F811]\n' 'import os  # NOQA:F401 why\n'
 wide "a fault on its own line" 'import os  # ruff: ignore[F811]\n' 'import os\n' "import os$F401\n"
+same "a comma after the last code" 'X = 1  # ruff: ignore[F811,]\nimport os  # ruff: ignore[F811, F401,]\n' 'X = 1\nimport os  # ruff: ignore[F401]\n'
+same "two of them on a line" '# ruff: noqa: F811  # ruff: noqa: F841\nX = 1\n' 'X = 1\n'
+same "a code named twice that holds stays" '# ruff: noqa: F401, F401\nimport os\n' '# ruff: noqa: F401\nimport os\n'
 same "line ends are kept" 'X = 1\r\n# ruff: noqa: F811\r\nY = 1\r\n' 'X = 1\r\nY = 1\r\n'
 printf '# ruff: noqa: F811\nimport os  # noqa: F401  [cadence-baseline: F401]\n' | put src/a.py; save x
 run --next; [ "$rc" = 0 ] && says "F401" && ok "10b --next reads the record beside one" || bad "10b"
@@ -231,5 +234,8 @@ P
 conf 'tiers = "bug"'; printf '# ruff: noqa: F811\nimport os\n' | put src/a.py; run --fix-stale
 is src/a.py '# ruff: noqa: F811
 import os' "10d with the dead tier off it is its author's"
+
+printf 'import os  # noqa: F401  [cadence-baseline: F401]  # ruff: ignore[F811]\n' | put src/a.py; cp "$R/src/a.py" "$TMP/a.py"; run --fix-stale
+cmp -s "$R/src/a.py" "$TMP/a.py" && ok "10f beside a marker too" || { out="$out$(cat "$R/src/a.py")"; bad "10f"; }
 
 finish
