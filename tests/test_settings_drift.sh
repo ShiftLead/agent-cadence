@@ -47,6 +47,20 @@ put true true false false
     && ok "drift: one line naming each setting, pointing at the adopt script" || bad "drift: $(line "$R")"
 CADENCE_REPO_ROOT="$R" line "$R" | grep -qF "— \`agent-cadence run adopt_repo_settings.sh --check\` for the detail" \
     && ok "drift from a pin: the hint is the launcher's word (TD-164)" || bad "drift pinned: $(CADENCE_REPO_ROOT="$R" line "$R")"
+# a public repo's secret settings, from the same one call (TD-372); never the alerts, nor a private repo's
+scan() { printf '{"allow_squash_merge": true, "allow_merge_commit": %s, "allow_rebase_merge": false, "delete_branch_on_merge": true, "visibility": %s, "permissions": {"admin": true}, "security_and_analysis": %s}\n' "$@" > "$GH_JSON"; }
+OFF='{"secret_scanning": {"status": "disabled"}, "secret_scanning_push_protection": {"status": "disabled"}}'
+scan false '"public"' "$OFF"; : > "$GH_LOG"
+line "$R" | grep -q "differ from cadence.md §4: secret_scanning off, secret_scanning_push_protection off — " && [ "$(sort -u "$GH_LOG")" = "api repos/tester/thing" ] \
+    && ok "a public repo's secret scanning off is named, from the one call it already made" || bad "secrets: $(line "$R") / $(cat "$GH_LOG")"
+: > "$GH_LOG"; line "$R" > /dev/null; [ "$(wc -l < "$GH_LOG")" = 1 ] && ok "…one call and no more" || bad "calls: $(cat "$GH_LOG")"
+scan true '"public"' "${OFF/disabled/enabled}"
+line "$R" | grep -q ": allow_merge_commit on, secret_scanning_push_protection off — " && ok "…beside a merge setting, and only the one that is off" || bad "secrets+merge: $(line "$R")"
+scan false '"private"' "$OFF"; [ "$(line "$R")" = NONE ] && ok "…a private repo's is paid: nothing said" || bad "private: $(line "$R")"
+for u in null '{"secret_scanning": {"status": "odd"}}'; do
+    scan false '"public"' "$u"; [ "$(line "$R")" = NONE ] && ok "…an unreadable one adds nothing ($u)" || bad "unreadable $u: $(line "$R")"
+done
+scan false null "$OFF"; [ "$(line "$R")" = NONE ] && ok "…and no visibility adds nothing" || bad "no visibility: $(line "$R")"
 put true true false null
 [ "$(line "$R")" = NONE ] && ok "a null field (a non-admin): nothing said — never a guess" || bad "null: $(line "$R")"
 touch "$GH_FAIL"; [ "$(line "$R")" = NONE ] && ok "gh cannot answer: nothing said" || bad "gh fail: $(line "$R")"; rm "$GH_FAIL"

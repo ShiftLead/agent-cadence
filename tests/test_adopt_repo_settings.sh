@@ -29,6 +29,11 @@ if [ "$1" = "api" ] && [ "$2" = "-X" ] && [ "$3" = "PATCH" ]; then
   done
   echo "{}"; exit 0
 fi
+# the scanning table's reads (TD-372; tests/test_adopt_scanning.sh covers it): all three on
+[ "$1 $2" = "api -i" ] && { echo "HTTP/2.0 204 No Content"; exit 0; }
+if [ "$1" = "api" ] && [ "$#" = 2 ] && [[ "$2" == repos/* ]]; then
+  echo '{"visibility": "public", "permissions": {"admin": true}, "security_and_analysis": {"secret_scanning": {"status": "enabled"}, "secret_scanning_push_protection": {"status": "enabled"}}}'; exit 0
+fi
 if [ "$1" = "api" ] && [[ "$2" == repos/* ]]; then
   # TD-107: $FAKE/lag holds how many reads still return the values from before the PATCH
   if [ -s "$FAKE/lag" ] && [ "$(cat "$FAKE/lag")" -gt 0 ] && [ -f "$FAKE/stale" ]; then
@@ -151,7 +156,7 @@ rm -f "$FAKE/noop"
 reset_fixture true false false false; rm -f "$FAKE/stale"; echo 2 > "$FAKE/lag"
 out=$(bash "$S" --apply --yes tester/thing 2>&1); rc=$?
 if [ "$rc" = 0 ] && echo "$out" | grep -q "applied (after 3 reads" && ! echo "$out" | grep -q "did not stick" \
-   && [ "$(grep -c '^api repos/' "$FAKE/calls.log")" = 4 ]; then ok "a lagging read settles: applied after 3 reads, exit 0"
+   && [ "$(grep -c '^api repos/.*--jq' "$FAKE/calls.log")" = 4 ]; then ok "a lagging read settles: applied after 3 reads, exit 0"
 else bad "lagging read (rc=$rc): $out"; fi
 # …and a lag longer than the reads allowed is still reported, naming how many reads it made
 reset_fixture true false false false; rm -f "$FAKE/stale"; echo 9 > "$FAKE/lag"

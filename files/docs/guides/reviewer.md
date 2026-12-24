@@ -30,6 +30,7 @@ You read one change and say whether it should merge. You change nothing but in a
 - it edits the ledger or the board: §2.3, §2.12, §3.3
 - it writes or changes a rule: §7.9, §3.7
 - it records a decision: §7.5
+- the change accepts a value the secret scan found: §7.20
 
 ## Example
 

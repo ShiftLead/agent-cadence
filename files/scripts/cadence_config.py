@@ -35,7 +35,7 @@ Where a value comes from, the first that has it (cadence.md §9.18):
     machine  cadence.toml in the roster's directory — $AGENT_CADENCE_REG_DIR, else
              ${XDG_CONFIG_HOME:-~/.config}/agent-cadence (§9.2), so a test's override moves it too
     default  KEYS below
-A repo key (REPO_KEYS below: precheck, ledger-ids-host, precheck-paths-suite, publish-gate) has the repo row only — no env, no machine file, no
+A repo key (REPO_KEYS below: precheck, ledger-ids-host, precheck-paths-suite, publish-gate, secret-scan) has the repo row only — no env, no machine file, no
 default: it is a decision about that one repo; so are its tables — the opt-outs, the pin,
 [precheck-paths] (TD-155, read by precheck_paths()), [far-reaching] (TD-281, read by far_reaching()) and
 [lint] (TD-330, read by lint_settings(), and from a file's text by lint_from_text()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes, suite-promote-after, suite-workers) has the
@@ -178,6 +178,7 @@ REPO_KEYS = {
     "ledger-ids-host": "on | off: whether a take from the ledger-id counter names this machine in its commit (TD-124); unset reads as on — off for a repo that is public, or about to be",
     "precheck-paths-suite": "on | off: whether a [precheck-paths] command counts as a full suite, taking a suite slot as `precheck` does (TD-328); unset reads as off — on for a repo whose docs-only command runs tests",
     "publish-gate": "required | off: whether `cadence_layer.py --publish-check` must have the machine's publish-names to run here (TD-189); required for a repo that is public, whose precheck runs the gate — unset reads as off",
+    "secret-scan": "off: the pre-push hook does not search this repo's pushes for keys and passwords (§7.20, TD-378), read from the main checkout; unset, or any other value, it does",
 }
 
 # Keys a tool once read and nothing reads now: --check names each by what became of it, rather
@@ -318,7 +319,7 @@ def host_name(repo: str | None = None) -> str | None:
 
 
 # A repo key with a fixed vocabulary: the values check() accepts (resolve() still hands over the string).
-REPO_CHOICES = {"ledger-ids-host": ("on", "off"), "publish-gate": ("required", "off"), "precheck-paths-suite": ("on", "off")}
+REPO_CHOICES = {"ledger-ids-host": ("on", "off"), "publish-gate": ("required", "off"), "precheck-paths-suite": ("on", "off"), "secret-scan": ("off",)}
 
 
 # key -> a function returning the value to use, or raising ValueError naming what is wrong.

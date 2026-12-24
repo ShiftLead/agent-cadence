@@ -125,6 +125,13 @@
 #
 #   publish-gate = "required"
 
+# --- whether each push is searched for keys and passwords (agent-cadence#TD-378, cadence.md §7.20): read from
+# the main checkout's file only, so a branch cannot turn its own search off. The pre-push hook searches the
+# commits the remote lacks, with betterleaks, and refuses a push that adds a secret. "off", its one value, stops
+# that and its line; say why beside it. Unset, it searches.
+#
+#   secret-scan = "off"
+
 # --- opt-outs (cadence.md Adoption checklist step 9): what this repo does not adopt, each
 # naming the ADR that decided it. Read by `agent-cadence adopt` (through `cadence_config.py
 # opt-outs`). Nothing uncommented here means the whole cadence is adopted.
