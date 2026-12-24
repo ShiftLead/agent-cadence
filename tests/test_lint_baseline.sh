@@ -263,7 +263,7 @@ quotes "one of more than its line" '# As in `# ruff: noqa: F811 why`.'
 quotes "every line is named at once" '# Write `# noqa F401`.
 X = 1
 # Or `# noqa F841`.' 'src/a.py:1, src/a.py:3'
-for c in '`# noqa: F401` here' '`# noqa` here' '`# noqa F401` here' '`[cadence-baseline: …]` here'; do   # ruff cannot read the first two, which void what is written after them; the last hides the fault
+for c in '`# noqa: F401` here' '`# noqa` here' '`# noqa F401` here' '`[cadence-baseline: …]` here'; do   # ruff cannot read the first two, which void what is written after them; the third hides the fault
   put src/a.py <<< "import os  # as in $c"; run --baseline
   [ "$rc" = 2 ] && says "src/a.py:1: the comment quotes an excuse" && ok "11b a fault beside $c is named" || bad "11b $c"
 done
