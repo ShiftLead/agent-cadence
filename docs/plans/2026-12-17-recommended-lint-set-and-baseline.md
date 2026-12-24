@@ -195,7 +195,7 @@ A family has one text, saying what its codes share and pointing to `ruff rule <c
    entries: [{title, tier, priority: "Medium" | "Low", paths, count}]}}
 ```
 
-A field is added under a new `schema`, never changed under an old one. A **function** in the typed share is every `def` and `async def`, nested ones and methods included, outside the exempt paths; an `@overload` stub is left out, and a lambda is no function. A language with no files is left out. One the measure cannot read is `{measured: false, why}`, never a count of 0. A language the set has no file for is named, *not measured*: `javascript` and `typescript`, each told by its files' names. `entries` ends with one entry for each other tier with faults, its `tier` not among `tiers`.
+A field is added under a new `schema`, never changed under an old one. A **function** in the typed share is every `def` and `async def`, nested ones and methods included, outside the exempt paths; an `@overload` stub is left out, and a lambda is no function. A language with no files is left out. One the measure cannot read is `{measured: false, why}`, never a count of 0. A language the set has no file for is named, *not measured*. `entries` ends with one entry for each other tier with faults, its `tier` not among `tiers`.
 
 ### 6. The clean-up's order
 
