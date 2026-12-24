@@ -224,7 +224,8 @@ class CannotRun(Exception):
 
 
 def git_files(root: str, *args: str) -> list[str]:
-    p = subprocess.run(["git", "-C", root, "ls-files", "-z", *args], capture_output=True, text=True, check=False)
+    p = subprocess.run(["git", "-C", root, "ls-files", "-z", *args], capture_output=True, text=True,
+                       errors="surrogateescape", check=False)   # a name git lists need not be UTF-8
     if p.returncode:
         raise CannotRun("", f"git ls-files failed: {p.stderr.strip()}")
     return sorted({f for f in p.stdout.split("\0") if f})
@@ -547,7 +548,7 @@ class Ruff:
     def format_args(self, config: RuffConfig) -> list[str]:
         return self.base_args(config, [*UNREAD, "*.md"])
 
-    def check_args(self, config: RuffConfig) -> list[str]:
+    def check_args(self, config: RuffConfig, unread: Iterable[str] = ()) -> list[str]:
         # A config's `fix` or `fix-only` would rewrite the files and report what is left, so a fault would pass.
         out = ["--no-fix", "--no-fix-only", "--select", ",".join(sorted(self.asked))]
         if config.extend_select:
@@ -566,7 +567,7 @@ class Ruff:
                 off.setdefault(glob, set()).add(code)
         if off:
             out += ["--config", f"lint.extend-per-file-ignores = {toml_value({g: sorted(c) for g, c in off.items()})}"]
-        return out + self.base_args(config, UNREAD)
+        return out + self.base_args(config, [*UNREAD, *unread])
 
     # -- running it
 
@@ -695,11 +696,21 @@ class Ruff:
         tracked = git_files(self.root, "--", "*.py", "*.pyi")
         unread = [f for f in tracked if f not in {*files, *self.twins} and os.path.isfile(os.path.join(self.root, f))]
         if self.outside_skip(unread):
-            p = self.call("check", *self.check_args(config), "--no-respect-gitignore", "--show-files", ".")
+            args = self.check_args(config, self.untracked_configs())
+            p = self.call("check", *args, "--no-respect-gitignore", "--show-files", ".")
             if p.returncode:
                 raise CannotRun("", f"ruff check --show-files failed (exit {p.returncode}): {p.stderr.strip()}")
             found = {os.path.relpath(line, self.root) for line in p.stdout.splitlines()}
             report.refused += [("ignored", f"{f}: git tracks it, and an ignore file hides it from ruff") for f in unread if f in found]
+
+    def untracked_configs(self) -> list[str]:
+        """A glob for each folder git tracks nothing in and a ruff config lies in, as in an ignored `env/`. Its config is
+        not the repo's, and one this ruff cannot read would stop the run (TD-383)."""
+        folders = [f for f in git_files(self.root, "-o", "--directory") if f.endswith("/")]
+        held = [f.rstrip("/") for f in folders
+                if any(name in files for _, _, files in os.walk(os.path.join(self.root, f)) for name in CONFIG_NAMES)]
+        # `./` holds a glob to the root: without it `env` is a folder of that name at any depth
+        return ["./" + re.sub(r"[*?\[{}]", r"[\g<0>]", f.replace("\\", "\\\\")) for f in held]
 
     def has_code(self) -> bool:
         """Whether there is anything to run ruff for: a Python file, or a config, which can name files of other names."""
@@ -1064,16 +1075,17 @@ class Ruff:
         return ruff
 
     def requires_python(self) -> str | None:
-        """ruff's name for the oldest Python the root's pyproject.toml supports, 3.7 at the least, which is the oldest
-        ruff knows; None where it does not say."""
+        """ruff's name for the oldest Python the root's pyproject.toml names as a lower bound, 3.7 at the least, which is
+        the oldest ruff knows; None where it names none. As in ruff, the lowest of several counts, and a bare `>=3` names none."""
         path = os.path.join(self.root, "pyproject.toml")
         try:
             project = (cadence_config.load(path) or {}).get("project", {})
         except cadence_config.ConfigError as e:
             raise CannotRun("config-unreadable", f"pyproject.toml: {e}") from None
         spec = project.get("requires-python") if isinstance(project, dict) else None
-        m = re.search(r"(?:>=|~=|==)\s*3\.(\d+)", spec) if isinstance(spec, str) else None
-        return f"py3{max(int(m[1]), 7)}" if m else None
+        bounds = re.findall(r"(?:>=?|~=|==)\s*(\d+)\.(\d+)", spec) if isinstance(spec, str) else []
+        oldest = min(((int(major), int(minor)) for major, minor in bounds), default=(4, 0))
+        return f"py3{max(oldest, (3, 7))[1]}" if oldest < (4, 0) else None
 
     def read_config(self) -> RuffConfig:
         """The config at the repo's root, as ruff would settle it: a file's own keys over those of the one it extends."""
