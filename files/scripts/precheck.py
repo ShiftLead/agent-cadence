@@ -90,7 +90,7 @@ A red status names the failing tests (TD-227), pytest's short-summary FAILED/ERR
 run_tests.sh's `FAILED: <suites>`, before the command, so that a cut falls on the command:
 `exit N in <s>s on <host>: <failures>; <cmd>`. Output of any other kind adds no name; a line whose
 reading fails adds `(an output line not read: <error>)` before them, counted as a name. When the names do not
-all fit whole it is `exit N in <s>s on <host>: <the names that fit>, +N more`: every test shown is a whole
+all fit whole it is `exit N in <s>s on <host>: <the names that fit>, +N more`: every name shown is a whole
 id, there is no command, and the count is the names left out. Every name is then in a comment on the PR (on
 the commit, under --commit) that the status's target_url links to (TD-303): its first line is
 `<!-- cadence/precheck <sha> -->`, its first fenced block holds one `- <id>` a line, and the command follows.
