@@ -5,7 +5,7 @@
 # Offline: real pushes into bare remotes in a temp dir, with a stand-in scanner on PATH that answers with reports captured
 # from the real one (tests/fixtures/betterleaks/). A planted "secret" is the word PLANTED-<word>.
 set -u
-DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 . "$DC/tests/fixtures/secrets_repo.sh"
 R="$TMP/r"; mkrepo "$R"
 

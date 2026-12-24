@@ -3,7 +3,7 @@
 # the hook at 10 seconds, by hand never. The four cases run side by side. tests/test_check_secrets.sh's head says how the
 # stand-in scanner works. Offline.
 set -u
-DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 . "$DC/tests/fixtures/secrets_repo.sh"
 
 # --- 14) what hangs is ended: the scanner at 10 seconds with its child, a git, and an interrupted run; by hand there is no limit

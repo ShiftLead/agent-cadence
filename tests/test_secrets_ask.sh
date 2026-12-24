@@ -5,7 +5,7 @@
 # counted back from today; for each, --due-only has a line exactly when --ask has something to do. Offline.
 set -u
 export TZ=UTC
-DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 . "$DC/tests/fixtures/secrets_repo.sh"
 if [ -e /.dockerenv ] || [ -e /run/.containerenv ]; then echo "SKIP: --ask does nothing in a container"; echo "---- 0 passed, 0 failed"; exit 0; fi
 EDIT="$S/board_edit.py"; NUDGE="$S/nudge_user_attention.py"
@@ -162,9 +162,12 @@ fresh; W="$C/a-wt"; git -C "$A" worktree add -q -b older "$W" origin/main; quest
 [ "$rc" = 0 ] && grep -qF "merge the default branch into this branch, then run this again. Nothing was written." <<< "$out" && [ -z "$(dirty "$W")" ] && [ "$(cat "$REC")" = "$before" ] \
   && ok "8 an older checkout is told to merge first" || bad "8 rc=$rc $out"
 
-# --- 9) two at once file one
-fresh; (cd "$A" && "$CS" --ask >/dev/null 2>&1) & (cd "$B" && "$CS" --ask >/dev/null 2>&1) & wait
-[ $(($(nitems "$A") + $(nitems "$B"))) = 1 ] && [ "$(listed | wc -w)" = 1 ] && ok "9 two runs at once file one question" || bad "9 $(nitems "$A") $(nitems "$B") $(cat "$REC")"
+# --- 9) two at once file one: the second reads the record and the boards only once it has the lock
+fresh; mkfifo "$C/go"; ( exec 9>"$C/reg/secrets-asked.lock"; flock 9; echo held > "$C/held"; read -r _ < "$C/go" ) & holder=$!
+for _ in $(seq 100); do [ -s "$C/held" ] && break; sleep 0.1; done
+(cd "$B" && "$CS" --ask > "$C/second" 2>&1) & asker=$!; bg="$holder $asker"
+sleep 2; n=$(nitems "$B"); question "$A" 1; echo > "$C/go"; wait "$asker"; r=$?; wait "$holder"
+[ "$r" = 0 ] && [ "$n" = 0 ] && [ "$(nitems "$B")" = 0 ] && [ "$(listed)" = "$id" ] && ok "9 a run waits for another's, then sees what that one asked and files nothing" || bad "9 $r $n $(nitems "$B") $(cat "$C/second" "$REC")"
 
 # --- 10) the full report's line: once for the machine, and never the session-start one
 full() { fl=$(cd "$TMP" && python3 "$NUDGE" --report "$@" 2>/dev/null | grep -c "pushes from this machine are not searched for secrets: install betterleaks"); }
