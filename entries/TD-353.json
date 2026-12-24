@@ -10,10 +10,42 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Release 4.0 is out": "build",
+  "Drop it": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "3736ca54943d-4d7f94cadc93ed2e",
+  "ask": "Has ledgerboard release 4.0 been cut, so the work to make ledger filing faster can start?",
+  "context": "TD-353 cannot be built until ledgerboard cuts v4.0: its TD-388 is merged but no tag carries it (newest v3.5). PR #439, reviewed SHIP and precheck green, gates the entry on that tag as its Fix says; it is ready to merge and archives nothing.",
+  "answers": {
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Release 4.0 is out \u2014 a session takes the new release into this repo and builds the rest": "build",
+   "Drop it \u2014 the home archives the entry, and filing stays slow until another entry takes in the release": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Filing one entry in a large ledger takes about half a minute, because the same entries are checked over and over. Ledgerboard now has the main part of the cure. This repo can only take it from a tagged release, then finish its own small part and measure.",
+   "rounds": [],
+   "open": "Release 4.0 is yours to cut, or to tell a session to cut. Three other entries here wait on it too. Pull request 439 records this wait, which then lifts by itself once the release is out. It is reviewed, its checks pass, and it still needs merging, by you or the home.",
+   "links": [],
+   "full": "TD-353 cannot be built until ledgerboard cuts v4.0: its TD-388 is merged but no tag carries it (newest v3.5). PR #439, reviewed SHIP and precheck green, gates the entry on that tag as its Fix says; it is ready to merge and archives nothing.",
+   "recommend": "Not yet",
+   "because": "The newest release is 3.5, and the speed-up this work needs is finished but in no release.",
+   "by": "ao-agent-cadence-build-td-353"
+  },
+  "at": "2026-12-24T05:08:42Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -66,34 +98,7 @@
    "at": "2026-12-24T05:08:42Z"
   }
  ],
- "intent": {
-  "person": "Paul",
-  "ask": "Has ledgerboard release 4.0 been cut, so the work to make ledger filing faster can start?",
-  "context": "TD-353 cannot be built until ledgerboard cuts v4.0: its TD-388 is merged but no tag carries it (newest v3.5). PR #439, reviewed SHIP and precheck green, gates the entry on that tag as its Fix says; it is ready to merge and archives nothing.",
-  "answers": {
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Release 4.0 is out \u2014 a session takes the new release into this repo and builds the rest": "build",
-   "Drop it \u2014 the home archives the entry, and filing stays slow until another entry takes in the release": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Filing one entry in a large ledger takes about half a minute, because the same entries are checked over and over. Ledgerboard now has the main part of the cure. This repo can only take it from a tagged release, then finish its own small part and measure.",
-   "rounds": [],
-   "open": "Release 4.0 is yours to cut, or to tell a session to cut. Three other entries here wait on it too. Pull request 439 records this wait, which then lifts by itself once the release is out. It is reviewed, its checks pass, and it still needs merging, by you or the home.",
-   "links": [],
-   "full": "TD-353 cannot be built until ledgerboard cuts v4.0: its TD-388 is merged but no tag carries it (newest v3.5). PR #439, reviewed SHIP and precheck green, gates the entry on that tag as its Fix says; it is ready to merge and archives nothing.",
-   "recommend": "Not yet",
-   "because": "The newest release is 3.5, and the speed-up this work needs is finished but in no release.",
-   "by": "ao-agent-cadence-build-td-353"
-  },
-  "at": "2026-12-24T05:08:42Z",
-  "nonce": "3736ca54943d-4d7f94cadc93ed2e",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-353": {}
