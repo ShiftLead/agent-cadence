@@ -1395,7 +1395,8 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         code, tiers, lint_said = _lint_measure(dest)
         off, table = _lint_off(bodies["docs/cadence.toml"].decode("utf-8"), tiers if code else "all")
         if os.path.lexists(toml_path):
-            lint_said += _lint_steps(table)
+            # an earlier adopt's own table, commented out, is not to be added a second time
+            lint_said += _lint_steps(None if re.search(rb"(?m)^# \[lint\]$", raw) else table)
         elif code:
             before = off
             after = before + block   # a comment in place of a table: it reads back as the text checked above did

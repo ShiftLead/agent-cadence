@@ -566,8 +566,7 @@ class Ruff:
         # `--extend-exclude` splits a glob at its commas (`{a,b}`); the setting does not, and adds to the repo's too.
         out = ["--force-exclude", "--config", f"extend-exclude = {toml_value([*self.lint['skip'], *unread])}"]
         if config.name is None:
-            target = self.requires_python()
-            out += ["--isolated", *(["--config", f"target-version = {toml_value(target)}"] if target else [])]
+            out += self.bare_args()
         return out
 
     def format_args(self, config: RuffConfig) -> list[str]:
@@ -618,7 +617,9 @@ class Ruff:
         """Its faults. `self.excuse_row` then gives the line each one's excuse belongs on, where it can have one."""
         p = self.call(*args)
         try:
-            found = json.loads(p.stdout)
+            # with no file to read `ruff format` says so on stderr alone, and prints no JSON
+            none = p.returncode == 0 and not p.stdout.strip() and "No Python files found" in p.stderr
+            found = [] if none else json.loads(p.stdout)
             # `ruff format` exits 2 for a file it cannot parse or read and reports it like any other fault; any other 2 is a
             # failed run. The one it cannot read is `io` there, and E902 to `ruff check`.
             if p.returncode not in (0, 1) and not any(d["code"] in ("invalid-syntax", "io") for d in found):
@@ -684,13 +685,15 @@ class Ruff:
         extended = self.covered(config.extend_select, f"{config.name}: extend-select")
         return (self.asked | extended) - self.dropped, extended
 
-    def own_args(self, config: RuffConfig) -> list[str]:
-        """What makes ruff run as the repo's own does, by its config alone."""
-        return ["--config", os.path.join(self.root, config.name)] if config.name else ["--isolated"]
+    def bare_args(self) -> list[str]:
+        """ruff with no config, neither one above the repo nor the person's own; the Python version is `requires-python`'s."""
+        target = self.requires_python()
+        return ["--isolated", *(["--config", f"target-version = {toml_value(target)}"] if target else [])]
 
     def own_rules(self, config: RuffConfig) -> set[str]:
         """The codes the repo's own ruff runs."""
-        p = self.call("check", *self.own_args(config), "--no-force-exclude", "--show-settings", os.path.abspath(__file__))
+        own = ["--config", os.path.join(self.root, config.name)] if config.name else ["--isolated"]
+        p = self.call("check", *own, "--no-force-exclude", "--show-settings", os.path.abspath(__file__))
         if p.returncode:
             raise CannotRun("config-unreadable", f"{config.name or 'ruff'}: {p.stderr.strip()}")
         return set(self.rules_shown(p))
@@ -702,9 +705,12 @@ class Ruff:
         code = cadence_config.LINT_ALWAYS
         why = f"{code}, so its `ruff check --fix` would delete the excuses of rules it does not run itself"
         if config.name is None:
-            return f"no ruff config, and ruff's defaults run {why}: write a `ruff.toml` at the root that holds `lint.ignore = [\"{code}\"]`"
-        # one written in the old top-level form is added to there, since ruff would read a `lint.ignore` beside it alone
-        key = next((k for shown, k, _ in config.ignore if shown == config.name and k in ("ignore", "lint.ignore")), "lint.ignore")
+            return f"no ruff config, and ruff's defaults run {why}: write a `ruff.toml` at the root that holds `lint.ignore = [\"{code}\"]`" + (
+                # below the oldest Python ruff knows, a config of its own would have it take its default instead
+                " and `target-version = \"py37\"`" if self.requires_python() == "py37" else "")
+        # ruff reads the old top-level `ignore` only while there is no `lint.ignore`
+        keys = {k for shown, k, _ in config.ignore if shown == config.name}
+        key = "ignore" if "ignore" in keys and "lint.ignore" not in keys else "lint.ignore"
         return f"{config.name}: it runs {why}: add \"{code}\" to its `{'tool.ruff.' if config.name == 'pyproject.toml' else ''}{key}`"
 
     def check_own_unused(self, found: list[Fault], config: RuffConfig, report: Report) -> None:
@@ -719,10 +725,15 @@ class Ruff:
             if f.code == cadence_config.LINT_ALWAYS:
                 here.setdefault((f.path, f.row), set()).update(CODE_RE.findall(f.message))
         lost = []
-        for f in self.ask(["check", *self.own_args(config), "--no-fix", "--no-fix-only", "--no-cache", "--force-exclude",
+        # with a config, ruff finds it: named by --config, it would not take `requires-python` from the pyproject.toml beside it
+        for f in self.ask(["check", *([] if config.name else self.bare_args()), "--no-fix", "--no-fix-only", "--no-cache", "--force-exclude",
                            "--output-format", "json", "--", *paths]):
-            codes = set(CODE_RE.findall(f.message)) & set(self.rules) if f.code == cadence_config.LINT_ALWAYS else set()
-            codes -= here.get((f.path, f.row), set())
+            if f.code != cadence_config.LINT_ALWAYS:
+                continue
+            at, named = (f.path, f.row), set(CODE_RE.findall(f.message))
+            codes = (named & set(self.rules)) - here.get(at, set())
+            if not named and at not in here:   # a bare `noqa`
+                codes = {"every rule"}
             if codes:
                 lost.append(f"{f.path}:{f.row} ({', '.join(sorted(codes))})")
         if lost:

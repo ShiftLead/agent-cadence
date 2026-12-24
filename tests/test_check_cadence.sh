@@ -451,6 +451,9 @@ echo 'agent-cadence run lint.py' >> "$R/tools/precheck.sh"; lintrow 'precheck = 
 ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in a tracked file it names" || bad "ci lint in a script: $(cirow "$out")"
 printf 'x:\n\tagent-cadence run lint.py\n' > "$R/Makefile"; lintrow 'precheck = "make x"'
 ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in the root's Makefile" || bad "ci lint in Makefile: $(cirow "$out")"
+printf 'x:\n' > "$R/Makefile"
+for f in pyproject.toml package.json; do echo 'agent-cadence run lint.py' > "$R/$f"; lintrow 'precheck = "make x"'; rm "$R/$f"
+  ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in the root's $f" || bad "ci lint in $f: $(cirow "$out")"; done
 git -C "$R" rm -q --cached tools/precheck.sh; rm -r "$R/tools" "$R/Makefile"; printf 'precheck = "make check"\n' > "$R/docs/cadence.toml"
 # the shapes a block-only reader misses (review of #363): a flow mapping keeps its filters, a
 # `!` branch pattern excludes, `types:` ends a filter list, and `- push` may sit at column 0

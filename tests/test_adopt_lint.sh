@@ -48,6 +48,7 @@ printf 'line-length = 99\n[lint]\nselect = ["F"]\n[lint.per-file-ignores]\n"src/
 grep -A3 '^# \[lint\]$' "$R/docs/cadence.toml" | cmp -s - <(printf '# [lint]\n# set = "2026-12"\n# tiers = "bug, dead, types, complexity"\n# type-checker = "off"\n') && ok "3a it is commented out, with the measured tiers" || bad "3a $(tail -12 "$R/docs/cadence.toml")"
 says "python: what the set 2026-12 finds, by tier: bug 1, dead 1, types 7, complexity 0, style 1, format " && ok "3b the counts are told" || bad "3b"
 says "turns off F401 in src/i.py" && says "turn each per-file ignore above into a drop" && says "3. agent-cadence run lint.py --baseline" && ok "3c and the per-file ignores to turn into drops, and the next step" || bad "3c"
+before=$(cat "$R/docs/cadence.toml"); adopt; [ "$(cat "$R/docs/cadence.toml")" = "$before" ] && says "1. uncomment the [lint] table" && ! says "add this table" && ok "3f adopted again, it is still told to uncomment the table it has" || bad "3f"
 main; sed -i '/^# \[lint\]$/,/^# type-checker/s/^# //' "$R/docs/cadence.toml"; printf '\n[lint.drop]\n"F401 @ src/i.py" = "a test"\n' >> "$R/docs/cadence.toml"; put ruff.toml <<< 'line-length = 99'; own | cat - "$R/ruff.toml" > "$TMP/c"; cp "$TMP/c" "$R/ruff.toml"
 run --baseline; [ "$rc" = 0 ] && save x -m "Lint-change: a first record"; passes "3d the steps it gives take the set"
 new; put src/a.py <<< '"""Clean."""'; own | put ruff.toml; adopt
@@ -59,6 +60,8 @@ new; code; put ruff.toml <<< 'line-length = '; adopt
   && ok "4 a ruff config that cannot be read stops nothing else, and is told" || bad "4"
 fake '[ "$1" = --version ] && { echo "ruff 0.1.0"; exit 0; }'; new; code; PATH="$TMP/bin:$PATH" adopt
 [ "$rc" = 0 ] && grep -qx '# tiers = "bug, dead, types, complexity"' "$R/docs/cadence.toml" && says "ruff 0.1.0 is older than" && says "pip install" && ok "4a so with a ruff too old, which gives the install line" || bad "4a"
+out=$(cd "$DC" && python3 -c 'import sys; sys.path[:0] = ["launcher", "files/scripts"]; import lint, words; print(words.LINT_FALLBACK == ", ".join(lint.ALWAYS_ON))'); rc=$?
+[ "$out" = True ] && ok "4b the usual tiers are lint.py's ALWAYS_ON" || bad "4b"
 
 # 5. a docs/cadence.toml that exists is the repo's own
 new; code; printf 'review-model = "haiku"\n' | put docs/cadence.toml; adopt
