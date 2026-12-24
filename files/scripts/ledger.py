@@ -107,7 +107,7 @@ repo's ledger, as its own PR, before the repo takes ledgerboard v4.0, which read
 id already taken (written at §2.2's width, ``TD-3`` as ``TD-003``), ``Id take`` that take's nonce (a take
 with none, made before the counter wrote one, is refused as the gate fails it) — judged as
 the gate judges it, so in a repo whose counter has no take yet an id nobody took is not caught. It refuses the write on every flag the entry brings
-that ``--check --since origin/<default>`` counts as an error (``cross-repo`` a note), on a wait written in
+that ``--check --since origin/<default>`` counts as an error (``cross-repo`` always a note), on a wait written in
 prose (``prose-wait``), and on a ``<repo>#TD-n`` blocker whose roster repo was read and has no such entry
 and no open PR there that adds it (TD-246: one that does is written, with a note naming the PR) —
 all judged once before the take, under ``--id``'s id or, with none or one the ledger holds, a provisional one (TD-350), so a refusal spends no id, then again with the
@@ -152,7 +152,8 @@ adds an id: then it asks origin for the counter (``git ls-remote``, and a fetch 
 2 when the ledger, or ``--since``'s ref, cannot be read or the arguments are unusable, or the
 ledger or archive declares a newer major of the format than the ``ledgerboard`` package reads
 (``Ledgerboard: N``, TD-133) — then nothing was read. A cross-repo blocker whose ledger declares
-one stays blocked, and says why. A detector,
+one stays blocked, and says why. One in a repo this machine does not have stays blocked too, and ``--check`` notes that
+it was not checked, which is no error (TD-421). A detector,
 never a gate (cadence.md §7): ``--check`` is what lets a caller choose to gate on it.
 
 ``--pickable``, ``--list``, ``--counts``, ``--fields`` and ``--summary`` are ledgerboard's reports
@@ -415,28 +416,30 @@ class Roster:
 
     def __init__(self) -> None:
         self._roots: list[Path] | None = None
+        self._no_file = False   # no roster file at all; set with _roots
         self._paths: dict[Path, tuple[str, str]] | None = None
         self._read: dict[Path, dict] = {}
 
-    def _find(self, repo: str) -> tuple[Path | None, str]:
+    def _hits(self, repo: str) -> list[Path]:
+        """The roster clones a ``<repo>`` names: none, one, or more where it is ambiguous."""
         if self._roots is None:
             reg = N.read_registry()
-            self._roots = reg or []
-            if reg is None:
-                return None, "no roster on this machine"
+            self._roots, self._no_file = reg or [], reg is None
         if "/" in repo:   # an origin path: ledgerboard's origin_path(), an exact match before a suffix one (TD-217)
             want = repo.lower()
             if self._paths is None:   # each clone's origin read once: (its origin_key, its origin_path)
                 urls = {r: (_git(r, "remote", "get-url", "origin") or "").strip() for r in self._roots}
                 self._paths = {r: (LB.origin_key(u) or "", LB.origin_path(u) or "") for r, u in urls.items()}
             paths = self._paths
-            hits = [r for r, (_, p) in paths.items() if p == want] or \
+            return [r for r, (_, p) in paths.items() if p == want] or \
                 [r for r, (_, p) in paths.items() if p.endswith("/" + want)] or \
                 [r for r, (k, _) in paths.items() if k == want]   # host/owner/name, as the old URL suffix matched
-        else:
-            hits = [r for r in self._roots if r.name.lower() == repo.lower()]
+        return [r for r in self._roots if r.name.lower() == repo.lower()]
+
+    def _find(self, repo: str) -> tuple[Path | None, str]:
+        hits = self._hits(repo)
         if not hits:
-            return None, "not on this machine's roster"
+            return None, "no roster on this machine" if self._no_file else "not on this machine's roster"
         if len(hits) > 1:
             return None, (f"{len(hits)} roster repos are named {repo} — write owner/name")
         return hits[0], ""
@@ -501,8 +504,9 @@ class Roster:
         out = {"item": item, "repo": repo, "root": None, "source": None, "state": "unresolved", "resolved": None,
                "why": ""}
         root, why = self._find(repo)
-        if root is None:
-            out["why"] = why
+        if root is None or not root.is_dir():   # not on this machine: a roster line whose clone is gone, too (TD-421)
+            out["why"] = why or f"its clone {root} is not on this machine"
+            out["absent"] = root is not None or not self._hits(repo)   # two of the name are here: the id's fault
             return out
         st = self.state(root, tid, repo)
         out.update(root=str(root), source=st["source"], state=st["state"], why=st["why"], resolved=st["resolved"])
@@ -528,8 +532,27 @@ def check(ledger: str, archive: str, old: str | None = None, roster: Roster | No
           rank_text: str | None = None, today: date | str | None = None) -> list[dict]:
     """ledgerboard's check (--check's flags, the rank file's too), with this machine's roster resolving cross-repo items.
     (v2.5 flags a field below an entry's header block, ``below-header``, where v2.4 raised; ledger.py's guard
-    for v2.4 is gone, TD-222.)"""
-    return LB.check(ledger, archive, old, (roster or Roster()).resolve, rank_text=rank_text, today=_today(today))
+    for v2.4 is gone, TD-222.)
+
+    TD-421: a blocker in a repo this machine does not have is no fault of the ledger's, so its ``cross-repo`` flag is
+    an ℹ note that it was not checked. One whose repo is here and lacks the entry, cannot be read, or shares its
+    name with another stays an error."""
+    roster = roster or Roster()
+    absent: dict[str, str] = {}   # the item as written -> why its repo is not here
+
+    def resolve(item: str) -> dict:
+        x = roster.resolve(item)
+        if x.get("absent"):
+            absent[item] = x["why"]
+        return x
+
+    recs = LB.check(ledger, archive, old, resolve, rank_text=rank_text, today=_today(today))
+    for r in recs:
+        if r["kind"] == "cross-repo":
+            item = r["text"].split(": cannot resolve ", 1)[-1].split(" — ", 1)[0]
+            if item in absent:
+                r.update(level="info", text=f"ℹ {r['id']}: {item} is not checked — {absent[item]}; the block stays")
+    return recs
 
 
 # TD-166: a wait on another entry belongs in Blocked by (cadence.md §2.4), where --pickable resolves it; one

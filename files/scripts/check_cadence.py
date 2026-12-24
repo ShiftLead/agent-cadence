@@ -1243,7 +1243,7 @@ def row_base(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN2
     )
 
 
-def ledger_edit_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # noqa: C901  [cadence-baseline: C901]
     """TD-073: `ledger.py --check --since` on this PR's ledger edit. Returns (errors, note):
     errors is a list of flag texts that fail the row, note a clause for the row's detail
     ("" when there is nothing to say). Reads commits, never the working tree — the check
@@ -1300,7 +1300,7 @@ def ledger_edit_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baselin
             recs += L.canonical_flags(lp, now_io, then_io)
     errors = [r["text"] for r in recs if r["level"] == "error" and r["kind"] != "cross-repo"]
     errors = [r["text"] for r in lost if r["level"] == "error"] + errors
-    xrepo = [r["text"] for r in recs if r["level"] == "error" and r["kind"] == "cross-repo"]
+    xrepo = [r["text"] for r in recs if r["kind"] == "cross-repo" and not r["standing"]]   # an error or a note (TD-421)
     note = "ledger fields checked"
     for r in lost:
         if r["level"] == "info":
