@@ -382,8 +382,8 @@ OOM_ADJ = "/proc/self/oom_score_adj"   # TD-307: the command's own, written in t
 def oom_first() -> None:
     """Run in the command's child after fork, before exec (Popen's preexec_fn): raise its OOM score to
     the most, which the command and all it starts inherit, so a full machine's OOM killer ends a test
-    worker before a person's session (TD-307). Raising one's own score needs no privilege. A write that
-    fails (no /proc, not Linux, read-only) is ignored: the command runs as it would have. No thread of
+    worker before a person's session (TD-307). A run on a worker is raised there, not the ssh here
+    (TD-417). Raising one's own score needs no privilege. A write that fails (no /proc, not Linux, read-only) is ignored: the command runs as it would have. No thread of
     this process is running at the fork (the tee starts after), so a Python preexec_fn is safe here."""
     try:
         fd = os.open(OOM_ADJ, os.O_WRONLY)
