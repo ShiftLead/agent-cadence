@@ -368,6 +368,38 @@ $out"
 out=$(cd "$G" && python3 "$SCRIPT" --publish-check --files-from "$TMP/nolist" 2>&1); rc=$?
 [ "$rc" = 2 ] && grep -qF "cannot be read" <<< "$out" && ok "9n4 a list that cannot be read: exit 2" || bad "9n4 rc=$rc
 $out"
+# 9o (TD-385): a run without --accept, in a repo whose precheck passes a list, ends by naming the list
+# and precheck's own command; it still shows every finding, and the exit code is as before
+printf 'Jordan\n' > "$G/docs/e.md"; git -C "$G" add -A
+GATE="git ls-files -z | python3 $SCRIPT --publish-check --accept accept.txt --files-from -"
+printf 'precheck = "./lint && %s; true"\n' "$GATE" > "$G/docs/cadence.toml"
+printf '* *\n' > "$G/accept.txt"
+plain=$(cd "$G" && printf 'precheck = "./lint"\n' > "$TMP/none.toml" && cp docs/cadence.toml "$TMP/gate.toml" && cp "$TMP/none.toml" docs/cadence.toml \
+  && python3 "$SCRIPT" --publish-check docs/e.md 2>&1); prc=$?
+cp "$TMP/gate.toml" "$G/docs/cadence.toml"
+out=$(cd "$G/docs" && python3 "$SCRIPT" --publish-check e.md 2>&1); rc=$?
+last=$(tail -n1 <<< "$out")
+[ "$rc" = 1 ] && grep -qxF "e.md:1: a name your publish-names lists (Jordan)" <<< "$out" && grep -qF "listed in accept.txt" <<< "$last" \
+  && [ "${last##*run from "$G": }" = "$GATE" ] \
+  && ok "9o without --accept: every finding shown, exit 1, and the last line names precheck's list and command" || bad "9o rc=$rc
+$out"
+out=$(cd "$G" && bash -c "${last##*run from "$G": }" 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -q "^gate: 0 findings to judge" <<< "$out" && ok "9o2 the command named runs as printed, and judges with the list" || bad "9o2 rc=$rc
+$out"
+[ "$prc" = 1 ] && [ "$(wc -l <<< "$plain")" = 2 ] && grep -q "is not read$" <<< "$(tail -n1 <<< "$plain")" \
+  && ok "9o3 a precheck that names no list: the finding and the summary, nothing more" || bad "9o3 rc=$prc
+$plain"
+printf 'clean\n' > "$G/docs/f.md"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/f.md 2>&1); rc=$?
+[ "$rc" = 0 ] && ! grep -q "accept" <<< "$out" && ok "9o4 nothing found: exit 0, no list named" || bad "9o4 rc=$rc
+$out"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/f.md "$P/notes.md" 2>&1); rc=$?
+[ "$rc" = 1 ] && ! grep -q "accept" <<< "$out" && ok "9o5 findings only in another repo: this repo's list is not named" || bad "9o5 rc=$rc
+$out"
+printf 'precheck = 3\n' > "$G/docs/cadence.toml"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/e.md 2>&1); rc=$?
+[ "$rc" = 1 ] && grep -q "no accept list was looked for: .*precheck must be" <<< "$out" && ok "9o6 a precheck that cannot be read is said; the exit code stands" || bad "9o6 rc=$rc
+$out"
 rm -f "$CFG"
 
 # 10. rules keyed by § (TD-126 (4a)/(4b)): precedence across two layers, found mechanically

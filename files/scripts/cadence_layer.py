@@ -27,6 +27,8 @@
                                to a file not there is a finding too, and it ends `gate: …`. In a repo
                                whose docs/cadence.toml sets publish-gate = "required" the gate exits
                                2 on a machine with no publish-names, which would otherwise pass everything.
+                               Without --accept every finding is shown, and where the repo it runs in
+                               has a precheck that passes a list, the last line names it and the command
                                --files-from LIST reads the files to check, NUL-separated (`-` is
                                stdin, as `git ls-files -z |` writes it), so the whole tree is one run
                                with one summary and one judgement of --accept — never under xargs,
@@ -99,6 +101,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -560,11 +563,36 @@ CODE_SPAN_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 DEAD_LINK_RE = re.compile(r"\]\((?!https?:|mailto:|#|/)([^)\s#]+)")
 
 
+def accept_hint(repo: str | None, settings: list[tuple[str, dict]], found_in: list[str]) -> str:
+    """The line a run without --accept ends with when it has findings in `repo` (the one it runs in) and
+    that repo's `precheck` passes an accept list: the list, and precheck's own command, which judges the
+    whole tree (over a few files --accept calls a link to an unnamed file dead). "" when there is none.
+    The list is only named, never applied: a check with no --accept shows every finding (TD-385)."""
+    # a finding in another repo (one's layer, checked from here) is not this list's to judge
+    if not repo or not any(cadence_config.repo_root(os.path.dirname(os.path.abspath(f))) == repo
+                           for f in dict.fromkeys(found_in)):
+        return ""
+    try:
+        precheck, _ = cadence_config.resolve("precheck", settings)
+    except cadence_config.ConfigError as e:
+        return f"note: no accept list was looked for: {e}"
+    for part in re.split(r"&&|\|\||[;\n]", str(precheck or "")):   # the shell's commands, a pipeline kept whole
+        try:
+            words = shlex.split(part)
+        except ValueError:   # cut inside a quote (`bash -c "a && b"`): no command to hand over
+            continue
+        if "--publish-check" in words and "--accept" in words[:-1]:
+            return (f"note: this repo's precheck accepts the findings listed in {words[words.index('--accept') + 1]}, which this "
+                    f"run did not read. To see only what is left to judge, run from {repo}: {part.strip()}")
+    return ""
+
+
 def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     try:
         targets, notes = publish_targets(files)
         repo = cadence_config.repo_root(os.getcwd())
-        gate_key, _ = cadence_config.resolve("publish-gate", cadence_config.sources(repo))
+        settings = cadence_config.sources(repo)
+        gate_key, _ = cadence_config.resolve("publish-gate", settings)
     except cadence_config.ConfigError as e:
         print(f"cadence_layer: {e}", file=sys.stderr)
         return 2
@@ -660,6 +688,9 @@ def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: 
           + " — the current tree only: git history goes public too, and is not read")
     partial = read < len(targets) or any("no clean bill" in n for n in notes)
     if rules is None:
+        hint = accept_hint(repo, settings, [f for f, *_ in findings])
+        if hint:
+            print(hint)
         return 1 if found else (2 if partial else 0)
     for n, p, w, t, used in rules:
         if not used:
