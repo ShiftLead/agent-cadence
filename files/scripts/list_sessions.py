@@ -63,6 +63,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_sessions
 from agent_sessions import PROJECT_DIR_MAX, munge, project_dirs  # noqa: F401
 from ledgerboard import load_board  # sibling SYNC package (TD-263)
+from nudge_user_attention import read_registry  # the roster's one parser (TD-366)
 
 
 def short_path(p: Path) -> str:
@@ -347,24 +348,9 @@ def default_repo() -> str:
 
 
 def roster_repos() -> list[Path]:
-    """The machine roster's repos (cadence.md §9 path spec: canonicalized, deduped at
-    read time; a missing roster is an empty list, a gone path is skipped)."""
-    # the machine-scope dir as nudge_user_attention.machine_dir() resolves it (TD-029)
-    reg = (Path(os.environ["AGENT_CADENCE_REG_DIR"]) if os.environ.get("AGENT_CADENCE_REG_DIR")
-           else Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "agent-cadence") / "repos.txt"
-    try:
-        lines = reg.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    out: list[Path] = []
-    for line in lines:
-        line = line.split("#", 1)[0].strip()   # comments as nudge's read_registry() takes them
-        if not line:
-            continue
-        p = Path(line).resolve()
-        if p.is_dir() and p not in out:
-            out.append(p)
-    return out
+    """The machine roster's repos that are here (cadence.md §9.4): a missing roster is an empty list,
+    a gone path is skipped, and a roster that cannot be read raises OSError."""
+    return [p for p in read_registry() or [] if p.is_dir()]
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -528,7 +514,11 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
 
     repos = [Path(r).resolve() for r in (args.repos or ([] if args.roster else [default_repo()]))]
     if args.roster:
-        repos += [r for r in roster_repos() if r not in repos]
+        try:
+            repos += [r for r in roster_repos() if r not in repos]
+        except OSError as e:
+            print(f"The machine roster cannot be read: {e}", file=sys.stderr)
+            return 1
         if not repos:
             print("No repos: the machine roster is empty or missing, and no --repo was given.")
             return 1

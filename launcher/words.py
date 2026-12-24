@@ -79,6 +79,7 @@ import os
 import re
 import shutil
 import sys
+import types
 
 TREE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PAYLOAD = os.path.join(TREE, "files")
@@ -213,16 +214,14 @@ def _cache():  # noqa: ANN202  [cadence-baseline: ANN202]
     return os.path.join(base, "agent-cadence")
 
 
-def _roster():  # noqa: ANN202  [cadence-baseline: ANN202]
-    """The roster's repos (cadence.md §9), or None when there is no roster."""
-    d = os.environ.get("AGENT_CADENCE_REG_DIR") or os.path.join(
-        os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config"), "agent-cadence")
-    try:
-        with open(os.path.join(d, "repos.txt"), encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
-    except OSError:
-        return None
-    return [p for p in (raw.split("#", 1)[0].strip() for raw in lines) if p]
+def _nudge() -> types.ModuleType:
+    """The tree's nudge_user_attention.py, whose read_registry() is the roster's one parser (cadence.md §9.4)."""
+    scripts = os.path.join(PAYLOAD, "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    sys.dont_write_bytecode = True   # the tree stays as clean as it was (a pin names a commit)
+    import nudge_user_attention
+    return nudge_user_attention
 
 
 def _pinned(checkout):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
@@ -285,10 +284,13 @@ def _plan(roster):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN
     return keep, problems, names
 
 
-def w_gc(args):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def w_gc(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     if args not in ([], ["--apply"]):
         return fail("gc takes only --apply")
-    roster = _roster()
+    try:
+        roster = [str(p) for p in _nudge().read_registry() or []]
+    except OSError as e:
+        return fail(f"the roster cannot be read ({e}) — cannot tell which trees are pinned, so none is removed")
     if not roster:
         return fail("no roster, or an empty one (cadence.md §9.2) — cannot tell which trees are pinned, "
                     "so none is removed")
@@ -655,23 +657,22 @@ def _under_temp(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN20
     return False
 
 
-def _register(root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _register(root: str) -> None:
     """Append root to the roster, adopt's last step (cadence.md §9; the retired copy's too): idempotent, under
-    flock, never a temp-dir repo onto a roster outside one; a failure is a warning, never fatal."""
+    flock, never a temp-dir repo onto a roster outside one; a failure is a warning, never fatal. Whether root
+    is there already is read_registry()'s to say, so a line its readers take for root is never doubled (TD-366)."""
     import fcntl
-    d = os.environ.get("AGENT_CADENCE_REG_DIR") or os.path.join(
-        os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config"), "agent-cadence")
-    reg = os.path.join(d, "repos.txt")
+    nudge = _nudge()
+    d, reg = str(nudge.machine_dir()), str(nudge.registry_path())
     if _under_temp(root) and not _under_temp(d):
         print(f"  WARN  {root} is in a temp dir and {reg} is not — registration skipped (a fixture on the "
               "machine roster is polled by every roster reader). Set AGENT_CADENCE_REG_DIR=$(mktemp -d) for a test run.")
         return
     try:
         os.makedirs(d, exist_ok=True)
-        with open(reg, "a+", encoding="utf-8") as f:
+        with open(reg, "a", encoding="utf-8") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
-            f.seek(0)
-            if root in f.read().splitlines():
+            if os.path.realpath(root) in map(str, nudge.read_registry() or []):
                 print(f"  reg   already in machine registry ({reg})")
                 return
             f.write(root + "\n")

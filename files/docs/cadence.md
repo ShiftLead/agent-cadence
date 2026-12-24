@@ -657,7 +657,9 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - `ledger.py`, for a `<repo>#TD-NNN` blocker (§2.4.2).
   - `review_stats.py`, which rebuilds every roster repo's design-review outcomes into `review-stats/` in the roster's directory. It is run by hand, never by a hook or a sweep; its `--help` has what it reads and writes.
 
-  `ledger.py` imports `read_registry()` from `nudge_user_attention.py`, never typing it again. `check_claude_memory.sh`, `list_sessions.py` and the launcher's `gc` (`launcher/words.py`) each parse the file themselves.
+  - `agent-cadence gc` (`launcher/words.py`), for the trees the roster's repos pin.
+
+  `read_registry()` in `nudge_user_attention.py` is the file's one parser: each of these calls it, and a new reader imports it and never types it again. So does `_register`, the one writer (§9.3), to see whether a repo is there. Check #6's shell alone spells the file's path again, so that a machine with no roster starts no Python; its row is in [parity-pairs.md](parity-pairs.md).
 - **§9.5** **To narrow which repos `/attention remote` finds, list them in `remote_repos.txt`; with none listed it looks at all of yours on GitHub.** The file is optional, in the roster's directory (§9.2), one line each, `#` comments allowed:
   - `owner`, `owner/repo` (github.com's) or `host/owner/repo`.
   - On a GitLab host, `host/group` is a group with its subgroups' projects, or a user; `host/group/…/repo` is a project.
@@ -671,7 +673,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - The root is the parent of `git rev-parse --git-common-dir`, which holds from any worktree, then put through `realpath`.
   - A writer canonicalizes before it looks whether the line is there. A reader canonicalizes and drops duplicates again, so that a second line or a symlink's spelling never gives a repo two rows.
   - Where `realpath` or `flock` is missing, skip that step and rely on the reader's.
-  - The sites: `_register` in `launcher/words.py` (`adopt`, `sync.sh --pin`), check #6 of `check_claude_memory.sh`, and in Python `read_registry()` of `nudge_user_attention.py` and `list_sessions.py --roster`.
+  - The sites: `_register` in `launcher/words.py` (`adopt`, `sync.sh --pin`), whose callers hand it the canonical root; `main_root()` in check #6 of `check_claude_memory.sh`; and `read_registry()` of `nudge_user_attention.py`, for every reader (§9.4).
 - **§9.8** **Where these docs say `main`, read the repo's default branch, resolved in the one order this rule gives.** It is the first of these that exists as `refs/remotes/origin/<name>`, and `main` if none does:
   1. the target of `origin/HEAD` (`git symbolic-ref refs/remotes/origin/HEAD`);
   2. `init.defaultBranch`;
