@@ -263,6 +263,9 @@ def _plain_names(x: object) -> bool:
     return isinstance(x, list) and all(map(_text(r"[A-Za-z0-9_][A-Za-z0-9_.+-]*"), x))
 
 
+HOST_TOKEN_RE = re.compile(r"[A-Za-z0-9_.@/-]+")
+
+
 # suite-workers' fields: (is the value one, what it must be)
 WORKER_FIELDS: dict[str, tuple[Callable[[object], bool], str]] = {
     "host": (_text(r"[A-Za-z0-9_][A-Za-z0-9_.@-]*"), "a name `ssh` takes"),
@@ -272,7 +275,7 @@ WORKER_FIELDS: dict[str, tuple[Callable[[object], bool], str]] = {
     "cpus": (_whole, "a whole number of 1 or more"),
     "slots": (_whole, "a whole number of 1 or more"),
     "needs": (_plain_names, "an array of commands' names"),
-    "name": (lambda x: x is None or _text(r"[A-Za-z0-9_.@/-]+")(x), "one token of letters, digits and _ . @ / -"),
+    "name": (lambda x: x is None or _text(HOST_TOKEN_RE.pattern)(x), "one token of letters, digits and _ . @ / -"),
 }
 
 
@@ -291,9 +294,6 @@ def _workers(v: object) -> list[dict]:
     if len({w["host"] for w in out}) != len(out):
         raise ValueError("each host may be named once")
     return out
-
-
-HOST_TOKEN_RE = re.compile(r"[A-Za-z0-9_.@/-]+")
 
 
 def _alias(v: object) -> str:

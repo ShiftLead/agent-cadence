@@ -49,6 +49,7 @@ Each run leaves one JSON line in `use.jsonl` beside the slots when it ends (TD-3
 about which run goes when. The path is resolved when the run begins to wait, so a holder may point HOME or
 CADENCE_SUITE_DIR elsewhere afterwards. A field the holder cannot know is null:
     at          when it ended, seconds since 1970
+    worker      the worker's host, only on a run sent to one (suite_worker.py, TD-401)
     repo, what  as in the slot's record; `cmd` the `[cmd <12 hex>]` mark of the command (precheck.py); `commit`
     scope       `full`, or `docs-only` for a [precheck-paths] command
     ended       `passed`, `failed`, `bound` (at CADENCE_SUITE_MAX), `stopped` (by a signal), or `not-run`: it

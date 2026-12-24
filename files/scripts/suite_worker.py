@@ -57,7 +57,9 @@ import suite_slot as S  # noqa: E402 a sibling, found by the line above
 
 KEY = "suite-workers"
 ENV_OFF = "CADENCE_SUITE_WORKERS"
-SSH = ("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4")
+# nothing is forwarded, whatever ~/.ssh/config says: a suite there runs as the login and could use a forwarded agent's keys
+SSH = ("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4",
+       "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes")
 PROBE_S = 12.0    # the longest a look at a worker may take; the wait for a slot stands still meanwhile
 SEND_S = 300.0    # the longest a push of the commit may take
 STOP_S = 30.0
@@ -86,6 +88,7 @@ gone() {
 # The unit's whole script, a file there: systemd rewrites `$$` and `${x}` in a unit's arguments, so the repo's command is
 # never one. The checkout is a repository of the run's own over the shared objects, so no other run moves its refs.
 # The mark is printed only when the command itself exited: a stop or a cap leaves none.
+# The note's 200 is what precheck.py's read_note reads.
 RUN = r"""
 trap 'gone "$id"' EXIT; trap 'exit 143' TERM INT HUP
 W="$B/runs/$id"; H="$W/head"
@@ -260,6 +263,16 @@ def read_result(path: Path) -> dict | None:
     return r if isinstance(r, dict) and isinstance(r.get("rc"), int) else None
 
 
+def no_login(url: str) -> str:
+    """A URL with its login taken out: all of it over http(s), where the user's name may be a token, and the
+    password alone over another scheme. Up to the last `@` before the path, so a raw one in a password goes too."""
+    m = re.match(r"([A-Za-z][A-Za-z0-9+.-]*://)([^/]*)@", url)
+    if not m:
+        return url
+    user = "" if m[1].lower() in ("http://", "https://") else m[2].split(":")[0]
+    return f"{m[1]}{user}{'@' if user else ''}{url[m.end():]}"
+
+
 def _refs(root: str, base: str) -> dict[str, str]:
     """What the checkout there needs to read as a clean worktree here: origin's URL with no login in it, and its default
     branch and the PR's base with their commits. A ref this clone does not have is left out."""
@@ -268,7 +281,7 @@ def _refs(root: str, base: str) -> dict[str, str]:
     import nudge_user_attention as N  # sibling SYNC script: the default-branch rule (§9)
     main = f"refs/remotes/origin/{N.default_branch(Path(root))}"
     main_sha, base_sha = (git("rev-parse", "--verify", "-q", f"{r}^{{commit}}") if r else "" for r in (main, base))
-    return {"url": re.sub(r"^(https?://)[^/@]*@", r"\1", git("remote", "get-url", "origin")),
+    return {"url": no_login(git("remote", "get-url", "origin")),
             "main": main if main_sha else "", "main_sha": main_sha, "base": base if base_sha else "", "base_sha": base_sha}
 
 

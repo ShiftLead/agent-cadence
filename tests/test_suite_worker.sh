@@ -10,7 +10,7 @@ trap 'chmod -R u+rwX "$TMP"; rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 export CADENCE_PRECHECK_DIR="$TMP/pre" CADENCE_SUITE_DIR="$TMP/slots" FAKE="$TMP/fake" FAR="$TMP/far"
-unset CADENCE_FORGE CADENCE_SUITE_SLOT CADENCE_SUITE_WORKERS CADENCE_HOST CADENCE_SUITE_MAX
+unset CADENCE_FORGE CADENCE_SUITE_SLOT CADENCE_SUITE_WORKERS CADENCE_HOST CADENCE_SUITE_MAX CADENCE_SUITE_UNATTENDED
 mkdir -p "$HOME" "$AGENT_CADENCE_REG_DIR" "$CADENCE_PRECHECK_DIR" "$CADENCE_SUITE_DIR" "$FAKE" "$FAR/sw" "$TMP/bin"
 echo 1 > "$CADENCE_SUITE_DIR/limit"
 PASS=0; FAIL=0
@@ -19,8 +19,10 @@ bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
 cat > "$TMP/bin/ssh" <<'S'
 #!/usr/bin/env bash
-while [ "${1:-}" = -o ]; do shift 2; done
+opts=
+while [ "${1:-}" = -o ]; do opts="$opts $2"; shift 2; done
 h=$1; shift
+for o in ForwardAgent=no ForwardX11=no ClearAllForwardings=yes; do [[ " $opts " == *" $o "* ]] || echo "$o: $*" >> "$FAKE/forwarded"; done
 echo "$h" >> "$FAKE/ssh"
 [ -e "$FAKE/down" ] && { echo "ssh: connect to host $h port 22: No route to host" >&2; exit 255; }
 unset CADENCE_SUITE_DIR CADENCE_SUITE_WORKERS
@@ -34,10 +36,12 @@ while [[ "$1" == --* ]]; do shift; done
 [ -e "$FAKE/nostart" ] && { echo "Failed to start transient service unit" >&2; exit 1; }
 # as systemd does to a unit's arguments: ${x} from the manager's environment, and $$ to $
 a=(); for x in "$@"; do a+=("$(perl -pe 's/\$\$/\0/g; s/\$\{(\w+)\}/$ENV{$1} \/\/ ""/ge; s/\0/\$/g' <<< "$x")"); done; set -- "${a[@]}"
+[ -e "$FAKE/newcomer" ] && printf '{"pid":%s,"start":%s,"repo":"x","what":"newcomer","since":%s,"seen":%s}' \
+  $(cat "$FAKE/newcomer") "$(date +%s.%N)" $(($(date +%s) + 600)) > "$FAKE/../slots/wait-$(cut -d' ' -f1 "$FAKE/newcomer")"
 [ -e "$FAKE/cut" ] && { "$@" | grep -v cadence-suite-worker; exit 255; }   # the link drops before the verdict
 exec "$@"
 S
-printf '#!/usr/bin/env bash\necho "$*" >> "$FAKE/systemctl"\n' > "$TMP/bin/systemctl"
+printf '#!/usr/bin/env bash\necho "$*" >> "$FAKE/systemctl"\n[ "$2" = stop ] && [ -e "$FAKE/int" ] && kill -INT "$(cat "$FAKE/int")"\nexit 0\n' > "$TMP/bin/systemctl"
 cat > "$TMP/bin/gh" <<'S'
 #!/usr/bin/env bash
 case "$1 $2" in
@@ -62,7 +66,7 @@ pr() { printf '{"number":7,"url":"u","state":"OPEN","title":"t","body":"","baseR
 pr false
 cfg() { mkdir -p "$R/docs"; printf "precheck = '''%s'''\n" "$1" > "$R/docs/cadence.toml"; }
 workers() { printf '[[suite-workers]]\nhost = "far1"\ndir = "sw"\nrepos = ["repo"]\nmemory = "1M"\ncpus = 3\n%s\n' "${1:-}" > "$AGENT_CADENCE_REG_DIR/cadence.toml"; }
-fresh() { rm -f "$FAKE"/{posts,ssh,systemctl,unit,down,cut,nostart}; touch "$FAKE/posts"; }
+fresh() { rm -f "$FAKE"/{posts,ssh,systemctl,unit,down,cut,nostart,newcomer,int}; touch "$FAKE/posts"; }
 run() { ( cd "$R" && timeout 60 python3 "$SCRIPTS/precheck.py" "$@" 2>&1 ); }
 clean() { [ -z "$(ls "$FAR/sw/runs")" ] && [ -z "$(git --git-dir="$FAR/sw/repos/repo.git" for-each-ref refs/precheck)" ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ]; }
 
@@ -81,9 +85,19 @@ grep -q "statuses/$SHA -f state=success .*description=passed in [0-9]*s on b1 \[
   && ok "2b the pass names the worker's name and carries the command's note" || bad "2b $(cat "$FAKE/posts")"
 grep -qx -- "--property=MemoryMax=1M" "$FAKE/unit" && grep -qx -- "--property=CPUQuota=300%" "$FAKE/unit" && grep -qx -- "--property=MemorySwapMax=0" "$FAKE/unit" \
   && ok "2c the unit has the memory and CPU caps and no swap" || bad "2c $(cat "$FAKE/unit")"
+grep -qx -- "--property=RuntimeMaxSec=[1-9][0-9]*" "$FAKE/unit" && ok "2f the unit ends by itself at a time limit" || bad "2f $(cat "$FAKE/unit")"
 clean && ! grep -q cadence-suite-worker <<< "$out" && ! grep -q stop "$FAKE/systemctl" && ok "2d nothing is left on either machine, and the verdict's line is not printed" || bad "2d $(ls -R "$FAR/sw/runs") $out"
 tail -1 "$CADENCE_SUITE_DIR/use.jsonl" | python3 -c 'import json,sys; r = json.load(sys.stdin); sys.exit(not (r["worker"] == "far1" and r["ended"] == "passed" and r["cores"] == 3))' \
   && ok "2e the run's line names the worker" || bad "2e $(tail -1 "$CADENCE_SUITE_DIR/use.jsonl")"
+
+[ -s "$FAKE/ssh" ] && [ ! -e "$FAKE/forwarded" ] && ok "2g no ssh of the look, the push or the run forwards anything" || bad "2g $(cat "$FAKE/forwarded")"
+out=$(PYTHONPATH="$SCRIPTS" python3 -c 'import suite_worker as W
+for u in ("https://tok@h/r", "HTTP://a:p@ss@h/r", "ssh://git:pw@h/r", "ssh://git@h/r", "git@h:o/r", "https://h/o/r@v"): print(W.no_login(u))')
+[ "$out" = "$(printf '%s\n' https://h/r HTTP://h/r ssh://git@h/r ssh://git@h/r git@h:o/r https://h/o/r@v)" ] && ok "2h no login goes in origin's URL" || bad "2h $out"
+
+git init -q "$TMP/login"; git -C "$TMP/login" remote add origin https://tok@example.invalid/r
+out=$(PYTHONPATH="$SCRIPTS" python3 -c 'import sys, suite_worker as W; print(W._refs(sys.argv[1], "")["url"])' "$TMP/login")
+[ "$out" = https://example.invalid/r ] && ok "2i the URL sent to the worker is the one with no login" || bad "2i $out"
 
 # 3. a red there is a red; with no name the status names no host
 workers; fresh; cfg 'echo "FAILED tests/a.py::t - x"; exit 4'; out=$(run --pr 7); rc=$?
@@ -124,6 +138,13 @@ workers; fresh; touch "$FAKE/cut"; cfg 'pwd; true'; out=$(run --pr 7 --no-reuse)
 [ $rc -eq 0 ] && grep -q "gave no verdict" <<< "$out" && grep -q "^$CADENCE_PRECHECK_DIR/.*/head$" <<< "$out" && [ "$(wc -l < "$FAKE/posts")" = 1 ] \
   && grep -q "^--user stop cadence-suite-" "$FAKE/systemctl" && ok "6 no verdict: stopped there, run again here, one status recorded" || bad "6 rc=$rc $(cat "$FAKE/systemctl") $out"
 
+# 6f. the run that lost its worker keeps its place: one that joined the line meanwhile waits behind it
+sleep 120 & late=$!
+fresh; touch "$FAKE/cut"; echo "$late $(PYTHONPATH="$SCRIPTS" python3 -c "import suite_slot as S; print(S.proc_start($late))")" > "$FAKE/newcomer"
+out=$(run --pr 7 --no-reuse --no-record); rc=$?
+[ $rc -eq 0 ] && [ -e "$CADENCE_SUITE_DIR/wait-$late" ] && ok "6f it goes before a newcomer to the line" || bad "6f rc=$rc $out"
+kill $late; rm -f "$CADENCE_SUITE_DIR/wait-$late" "$FAKE/newcomer" "$FAKE/cut"
+
 fresh; touch "$FAKE/nostart"; out=$(run --pr 7 --no-reuse); rc=$?
 [ $rc -eq 0 ] && grep -q "gave no verdict" <<< "$out" && clean && ok "6b the unit never starts: here, and nothing is left there" || bad "6b rc=$rc $out"
 mkdir -p "$FAR/sw/runs/1000-aa"; git --git-dir="$FAR/sw/repos/repo.git" update-ref refs/precheck/1000-aa/head "$SHA"; fresh; out=$(run --pr 7 --no-reuse); clean && ok "6c what a kill left over a day ago goes" || bad "6c $(ls "$FAR/sw/runs") $out"
@@ -159,6 +180,15 @@ python3 "$SCRIPTS/suite_worker.py" status > "$TMP/st"; grep -q "^far1, repo: rea
 kill -TERM $first; wait $first; rc=$?
 [ $rc -eq 143 ] && grep -q "^--user stop cadence-suite-" "$FAKE/systemctl" && ok "9c a stopped precheck stops the unit there" || bad "9c rc=$rc $(cat "$FAKE/systemctl" "$TMP/first")"
 
+# 9e. an interrupt that arrives during the cleanup does not cut it short
+fresh; cfg 'echo up >> "$HOME/up"; sleep 30'; rm -f "$FAR/sw/home/up"
+( cd "$R" && exec python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp("python3", ["python3", *sys.argv[1:]])' \
+    "$SCRIPTS/precheck.py" --pr 7 --no-reuse --no-record ) > "$TMP/second" 2>&1 & second=$!
+for _ in $(seq 200); do [ -e "$FAR/sw/home/up" ] && break; sleep 0.1; done
+echo "$second" > "$FAKE/int"; kill -TERM $second; wait $second; rc=$?
+[ $rc -eq 143 ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ] && ok "9e a second signal leaves no tree behind" || bad "9e rc=$rc $(ls "$CADENCE_PRECHECK_DIR") $(cat "$TMP/second")"
+rm -f "$FAKE/int"
+
 # 9d. a worker is left to an earlier waiter that asks for it, and to no other; a run that lost its worker keeps its place
 out=$(PYTHONPATH="$SCRIPTS" CADENCE_SUITE_DIR="$TMP/line" python3 - <<'P'
 import json, os, subprocess, time
@@ -172,9 +202,10 @@ def pool(*hosts):
     p = W.Pool.__new__(W.Pool); p.repo = "y"; p.left = [{"host": h, "slots": 1} for h in hosts]; return p
 h = S.take("PR 2", repo="y", pool=pool("a", "b")); print(h.w["host"], asked); h.release()
 h = S.take("PR 2", repo="y", pool=pool("a"), since=now - 90); print(h.w["host"], h.since == now - 90); h.release()
+h = S.take("PR 3", repo="y", since=now - 90); print(h.n); h.release()
 other.kill()
 P
-); [ "$out" = "$(printf "b ['b']\na True")" ] && ok "9d the line, worker by worker" || bad "9d $out"
+); [ "$out" = "$(printf "b ['b']\na True\n0")" ] && ok "9d the line, worker by worker" || bad "9d $out"
 
 # 10. the setting: the person's file alone, each field checked
 chk() { python3 "$SCRIPTS/cadence_config.py" --repo "$R" --check 2>&1; }

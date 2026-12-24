@@ -68,6 +68,11 @@ docs-only command runs tests; `precheck` itself, and so every --commit run, alwa
 run inside the command takes no second one. How slots are counted and who goes first, and the line each run leaves
 of its wait, time, CPU and memory (TD-360): suite_slot.py --help.
 
+A run may go to another of the person's machines (TD-401): a free slot of a worker named in `suite-workers` is
+taken before one here, the command runs there in place of a clean worktree here, and the status is recorded from
+here. A worker that gives no verdict records nothing, and the run starts again on this machine, in its old place in
+the line (suite_worker.py --help; CADENCE_SUITE_WORKERS=off uses no worker).
+
 A head whose tree already passed (TD-245): --pr first looks for an earlier head of the same PR with
 the identical tree (`git rev-parse <sha>^{tree}`) — among the head's own commits not on its base and
 the values this clone's reflogs saw the branch take, which keep a head a force-push replaced — that
@@ -717,6 +722,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         # the launcher's CADENCE_REPO_ROOT names the checkout this ran from, not the clean worktree: a
         # suite that inherits it reads the live checkout in place of its fixtures (agent-cadence's own did)
         # and an outer precheck's PR is not this one (TD-331)
+        # a run on a worker gets none of this: suite_worker.py's RUN sets these variables again, so a new one goes in both
         env = {k: v for k, v in os.environ.items() if k not in ("CADENCE_REPO_ROOT", "CADENCE_PR_BASE", "CADENCE_PR_HEAD", "CADENCE_PRECHECK_NOTE")}
         if a.commit is None:
             env.update(CADENCE_PR_HEAD=sha, CADENCE_PRECHECK_NOTE=str(note), **({"CADENCE_PR_BASE": based[0]} if based else {}))
