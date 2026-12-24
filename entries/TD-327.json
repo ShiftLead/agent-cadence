@@ -3,13 +3,13 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": null,
+ "holder": "ao-agent-cadence-build-td-327",
  "branch": "build-td-327",
  "pr": 402,
  "entered_at": "2026-12-24T00:20:48Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -78,7 +78,30 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-agent-cadence-build-td-327": {}
+  "ao-agent-cadence-build-td-327": {
+   "claude-opus-5-6": {
+    "input": 154,
+    "output": 56147,
+    "cache_read": 11862540,
+    "cache_write": 239355,
+    "turns": 59,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 5.4109
+    }
+   },
+   "claude-sonnet-5-6": {
+    "input": 146,
+    "output": 106809,
+    "cache_read": 7354324,
+    "cache_write": 603935,
+    "turns": 64,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 4.2196
+    }
+   }
+  }
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
