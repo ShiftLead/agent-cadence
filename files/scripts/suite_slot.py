@@ -11,10 +11,12 @@ takes the first it can `flock` without waiting, lowest first, and writes into it
 so any end of the holder frees it, a kill included, and nothing is swept. A reader takes no lock: a
 slot whose pid and start time are no live process's, or whose text is empty or half-written, is free.
 
-N is the number in the directory's `limit` file (a whole number, 1 or more; an orchestrator such as
-shiftlead's host agent writes it from its setting), else this machine's own: the smaller of half the
-memory limit over 3 GB (SUITE_GB) and the cores over 4, rounded down, never below one, read from the
-caller's own cgroup or the nearest ancestor that sets a limit, else the machine's.
+N is the number in the directory's `limit` file (a whole number, 1 or more), else the caller's default: the
+smaller of half the memory limit over 3 GB (SUITE_GB) and the cores over 4, rounded down, never below one,
+read from the caller's own cgroup or the nearest ancestor that sets a limit, else the machine's. The file
+holds what an orchestrator such as shiftlead's host agent writes: its setting, or its own default when
+nobody set one. It does not say which, so `status` names the file and shows the caller's default beside it
+(TD-363). The two may differ, since an orchestrator may run in another cgroup: ask the writer why.
 
 `slot-0` is always taken when free, so one suite always runs. A higher slot is kept only if, at the
 take, memory leaves room: the caller's cgroup and each ancestor with a limit, and the machine's
@@ -75,7 +77,8 @@ A run inside a holder leaves none, nor does a pass taken over from an earlier he
 stopped while it writes its line, or a holder that called `take()` and is ended by a signal it does not catch: no handler is installed in it. The
 file keeps the newest 5000 lines. A line that cannot be measured or written stops nothing.
 
-    suite_slot.py status        the limit, where it came from, the holders and the waiters (--json)
+    suite_slot.py status        the limit, where it came from, the holders and the waiters (--json, where `from` is
+                                where the limit came from and `caller_default` what a run from this shell gets with no file)
     suite_slot.py usage         per repo and command: the runs, and the median and 90th percentile of the wait,
                                 the run time, the cores used and the peak memory, each over the lines that have it (--json)
 """
@@ -212,7 +215,7 @@ def _cpus(chain: list[Path]) -> float:
 
 
 def default_limit() -> tuple[int, str]:
-    """This machine's own N, and what it came from."""
+    """The N a run started by this caller gets with no `limit` file, and its working: it reads the caller's own cgroup."""
     chain = _chain(_cgroup_of())
     mem = next((m for m in (_mem_limit(c) for c in chain) if m), None)
     where = "the cgroup's" if mem else "the machine's"
@@ -222,12 +225,17 @@ def default_limit() -> tuple[int, str]:
     return n, f"half of {mem / GB:.0f} GB over {SUITE_GB:.0f} GB, {cores:g} cores over 4, {where}"
 
 
+def _from_file(d: Path) -> str:
+    return f"from {d / 'limit'}"
+
+
 def limit(d: Path | None = None) -> tuple[int, str]:
+    """N, and where it came from: the `limit` file, which does not say whether a person chose its number, else the default."""
     d = d or slot_dir()
     try:
         v = (d / "limit").read_text(encoding="utf-8").strip()
         if v.isdigit() and int(v) >= 1:
-            return int(v), f"set ({d / 'limit'})"
+            return int(v), _from_file(d)
     except OSError:
         pass
     return default_limit()
@@ -828,11 +836,16 @@ def main(argv: list[str] | None = None) -> int:
         print_usage(rows, d / USE_FILE)
         return 0
     n, src = limit(d)
+    own, working = default_limit()
     hs, ws = (holders(d), waiters(d)) if d.is_dir() else ([], [])
     if "--json" in argv:
-        print(json.dumps({"dir": str(d), "limit": n, "from": src, "holders": hs, "waiters": ws}))
+        print(json.dumps({"dir": str(d), "limit": n, "from": src, "caller_default": own, "holders": hs, "waiters": ws}))
         return 0
-    print(f"suites at once: {n} ({src})")
+    if src == _from_file(d):
+        print(f"suites at once: {n}, {src} (its writer says why: on a ShiftLead machine, `ao doctor`)")
+        print(f"with no file, a run started here would allow {own}: {working}")
+    else:
+        print(f"suites at once: {n} ({src})")
     for h in hs:
         print(f"  {h['slot']}: {_who(h)} (pid {h['pid']})")
     for w in ws:
