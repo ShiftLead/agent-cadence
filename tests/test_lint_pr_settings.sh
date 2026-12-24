@@ -4,7 +4,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
 # 4. what lets more pass
-recorded '[lint.drop]' '"B008" = "a test"'; printf '[lint.per-file-ignores]\n"src/*" = ["T201"]\n' | put ruff.toml; save r; g update-ref refs/remotes/origin/main HEAD
+recorded '[lint.drop]' '"B008" = "a test"'; own '[lint.per-file-ignores]' '"src/*" = ["T201"]' | put ruff.toml; save r; g update-ref refs/remotes/origin/main HEAD
 weaker() {   # weaker NAME WORDS: fails without the trailer, passes with it
   fails "4 $1 fails" "$2" "Say why this pull request lets more pass"
   save x -m "Lint-change: a test"; run; [ "$rc" = 0 ] && says "$2" && ok "4 $1 passes with the trailer, and is listed" || bad "4 $1, with the trailer"
@@ -17,9 +17,9 @@ conf "$D" "$B" '"B007" = "a test"'; weaker "a new drop" "drops B007"
 conf "$D" "$B" '"B007 @ src/*" = "a test"'; weaker "a new drop with a glob" "drops B007 in src/*"
 conf 'tiers = "bug, dead, types, complexity"' "$D" "$B"; weaker "a tier off" "turns the tier \`style\` off"
 printf '[lint]\nset = "none"\nnone-why = "a test"\n' | put docs/cadence.toml; weaker "a set given up" 'set is "none", and was "2026-12"'
-printf '[lint.per-file-ignores]\n"src/*" = ["T201"]\n"lib/*" = ["T201"]\n' | put ruff.toml; weaker "a longer per-file-ignores" "ruff.toml: the root ruff config is not the merge-base's"
-printf '[lint]\nexternal = ["X"]\n[lint.per-file-ignores]\n"src/*" = ["T201"]\n' | put ruff.toml; weaker "an external" "the root ruff config is not"
-rm "$R/ruff.toml"; weaker "no ruff config any more" "the root ruff config is not"
+own '[lint.per-file-ignores]' '"src/*" = ["T201"]' '"lib/*" = ["T201"]' | put ruff.toml; weaker "a longer per-file-ignores" "ruff.toml: the root ruff config is not the merge-base's"
+printf '[lint]\nignore = ["RUF100"]\nexternal = ["X"]\n[lint.per-file-ignores]\n"src/*" = ["T201"]\n' | put ruff.toml; weaker "an external" "the root ruff config is not"
+own | put ruff.toml; weaker "a ruff config with nothing left to hide" "the root ruff config is not"
 put docs/lint-baseline.json <<< '{"tools": {"ruff": "0.99.0"}}'; weaker "another version of ruff" "ruff moves from $VER to 0.99.0"
 printf '[lint]\nselect = ["F"]\nextend-select = ["ICN001"]\nignore = ["T201"]\n[lint.per-file-ignores]\n"src/*" = ["T201"]\n' | put ruff.toml
 passes "4b a select, an ignore and a code added to extend-select need no trailer"; save x; g update-ref refs/remotes/origin/main HEAD
@@ -29,7 +29,7 @@ printf 'nonsense' | put docs/cadence.toml; save x; g update-ref refs/remotes/ori
 fails "4d a merge-base whose settings cannot be read is not taken for one with none" "the merge-base's [lint] cannot be read"
 
 recorded; conf '[lint.drop]' '"BLE001 @ src/**" = "a test"'; save x -m "Lint-change: a test"; run; says "lint-change +0 -1 fn 0" && ok "4e a marker no longer in force is not counted" || bad "4e"
-recorded; put ruff.toml <<< 'line-length = '; save x; g update-ref refs/remotes/origin/main HEAD; g rm -q -f ruff.toml
+recorded; put ruff.toml <<< 'line-length = '; save x; g update-ref refs/remotes/origin/main HEAD; own | put ruff.toml
 fails "4f a merge-base whose ruff config is broken counts as empty" "the merge-base cannot be read as this set reads it" "BLE001: 1 recorded here, and 0"
 save x -m "Lint-change: a config that could not be read"; passes "4g and its cure passes with the trailer"
 recorded; printf '[project]\nname = "x"\nversion = "1"\nrequires-python = ">=3.12"\n' | put pyproject.toml; save x; g update-ref refs/remotes/origin/main HEAD

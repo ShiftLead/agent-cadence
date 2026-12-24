@@ -145,7 +145,10 @@ never a fake pass):
               recorded missing hint), so read its reason (TD-331).
               On an OPEN PR a ⚠ names a repo with no `precheck` and each tracked
               workflow under .github/workflows/ that runs on every pull_request or
-              push to the default branch (cadence §4.12.11), never the verdict. The
+              push to the default branch (cadence §4.12.11), never the verdict. So
+              does a repo whose [lint] names a set (cadence §4.12.13) while the text
+              `lint.py` is in none of the `precheck` command, a tracked file it names,
+              and the root's pyproject.toml, package.json and Makefile (TD-335). The
               fork-only form is not one (cadence §4.12.3): every job's `if:` requires
               a head repo other than the base,
               `github.event.pull_request.head.repo.full_name != github.repository`,
@@ -929,6 +932,40 @@ def actions_warnings(root, default, precheck_set):  # noqa: ANN001, ANN201  [cad
     return warns
 
 
+LINT_WIRING = ("pyproject.toml", "package.json", "Makefile")   # where a repo's own runner may name the command
+
+
+def lint_warnings(root: str | None, precheck: str | None) -> list[str]:
+    """TD-335: the ⚠ of a repo whose `[lint]` names a set that nothing in its precheck seems to run: `lint.py` is in
+    neither the command, a tracked file the command names, nor the root's LINT_WIRING."""
+    if not root:
+        return []
+    try:
+        import cadence_config as C
+        lint = C.lint_settings(C.sources(root))
+    except ImportError:
+        return []   # no settings reader, no [lint]: as _precheck()
+    except C.ConfigError as e:
+        return [f"docs/cadence.toml's [lint] cannot be read, so whether `precheck` runs it is not known: {e}"]
+    if lint is None or lint["set"] == "none" or "lint.py" in (precheck or ""):
+        return []
+    listed = git(["ls-files", "-z"], cwd=root)
+    if listed is None:
+        return ["git cannot list this repo's files, so whether `precheck` runs the [lint] set is not known"]
+    words = {os.path.normpath(w) for w in re.split(r"[\s;&|()<>'\"=]+", precheck or "") if w}
+    looked = [*sorted(words & set(listed.split("\0"))), *(n for n in LINT_WIRING if os.path.isfile(os.path.join(root, n)))]
+    for rel in looked:
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
+                if "lint.py" in fh.read():
+                    return []
+        except OSError as e:
+            return [f"{rel} cannot be read ({e.strerror}), so whether `precheck` runs the [lint] set is not known"]
+    where = ", ".join(["`precheck`" if precheck else "`precheck` (not set)", *dict.fromkeys(looked)])
+    return [f"[lint] takes the set {lint['set']} and nothing seems to run it: no `lint.py` in {where} — put "
+            "`agent-cadence run lint.py &&` first in `precheck` (cadence.md §4.12.13)"]
+
+
 # TD-163: the events whose runs cannot post a check run on a PR's head unless someone points
 # them there — every other event counts (pull_request_review, issue_comment, workflow_run, …:
 # a run on any event can post to any sha through the API), so a trigger nobody listed fails closed.
@@ -990,7 +1027,7 @@ def head_workflows(root, sha, default=None, head_branch=None, cross_repo=None): 
     return found
 
 
-def row_ci(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_ci(pr: dict, root: str | None = None) -> dict:
     if pr.get("state") == "open" and root:
         # TD-186: right after a push the forge still names the previous head, and a stale green
         # there reads as the PR's while `gh pr merge` merges the commit nothing checked
@@ -1003,6 +1040,7 @@ def row_ci(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, A
     if pr.get("state") == "open":
         want, unread = _precheck()
         warns = actions_warnings(root, pr.get("base") or "main", bool(want) or bool(unread))
+        warns += [] if unread else lint_warnings(root, want)
         if warns:
             r["detail"] += "".join(f"; ⚠ {w}" for w in warns)
     return r

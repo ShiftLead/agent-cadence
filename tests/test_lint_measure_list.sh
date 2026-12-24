@@ -66,7 +66,7 @@ out=$(cd "$R/src" && python3 "$LINT" --measure 2>&1); rc=$?; row F401 25 0 && sa
 run --measure nowhere; [ "$rc" = 2 ] && says "no such file or folder" && ok "6i a path there is not is refused" || bad "6i"
 
 # 7. other languages, and none
-repo; put web/a.js <<< 'let x = 1'; put web/b.ts <<< 'let x = 1'; j
+repo; rm "$R/ruff.toml"; put web/a.js <<< 'let x = 1'; put web/b.ts <<< 'let x = 1'; j
 got "7 a language the set has no file for is named, and one with no files left out" 'd["languages"]' '{"javascript": {"measured": false, "why": "the set 2026-12 has no file for it"}, "typescript": {"measured": false, "why": "the set 2026-12 has no file for it"}}'
 got "7b with no code every tier is recommended" '[len(rec["tiers"]), rec["entries"], d["tools"]]' '[6, [], {}]'
 conf 'skip = ["web/**"]'; run --measure; says "no code here that a set covers" && ok "7c a skipped one is not named" || bad "7c"
@@ -83,6 +83,6 @@ g checkout -q main; run; last "8e on the default branch there is no base" "recor
 g checkout -q topic; g reset -q --hard main; printf '[lint]\nset = 5\n' | put docs/cadence.toml; save bad; g update-ref refs/remotes/origin/main HEAD
 conf; save y -m "Lint-change: a test"; run; last "8f nor one that can be read" "recorded faults: 8"
 g checkout -q -- .; printf 'extend = "gone.toml"\n' | put ruff.toml; save bad; g update-ref refs/remotes/origin/main HEAD
-rm "$R/ruff.toml"; save z -m "Lint-change: a test"; run; last "8g nor one whose ruff config cannot be read" "recorded faults: 8"
+own | put ruff.toml; save z -m "Lint-change: a test"; run; last "8g nor one whose ruff config cannot be read" "recorded faults: 8"
 
 finish

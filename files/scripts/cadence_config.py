@@ -593,7 +593,7 @@ def load(path: str) -> dict | None:
                 text = f.read()
         except OSError as e:
             raise ConfigError(f"{path}: {e}") from None
-        # the SEED as synced is comments alone: nothing written, so nothing to misread
+        # comments alone: nothing written, so nothing to misread
         if all(not ln.strip() or ln.lstrip().startswith("#") for ln in text.splitlines()):
             return {}
         raise ConfigError(f"{path}: reading it needs Python >= 3.11 (tomllib); this is "

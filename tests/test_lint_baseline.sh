@@ -137,7 +137,7 @@ other --baseline; [ "$rc" = 0 ] && grep -q 0.99.0 "$R/docs/lint-baseline.json" &
 for t in '{"tools": {"ruff": 1}}' 'x' '[]'; do put docs/lint-baseline.json <<< "$t"; run; [ "$rc" = 2 ] && says "docs/lint-baseline.json cannot be read" && ok "7e a record of $t stops the run" || bad "7e $t"; done
 
 # 8. a repo with no code, then its first
-repo; run --baseline; is docs/lint-baseline.json '{
+repo; rm "$R/ruff.toml"; run --baseline; is docs/lint-baseline.json '{
   "tools": {}
 }' "8 with no Python the record names no tool"
 passes "8b and passes"; put src/a.py <<< 'X = 1'

@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-24 — A repo may take the recommended Python lint rules
+Do: in a repo with no `[lint]`, run `agent-cadence run lint.py --measure`, which changes nothing, and put to the person whether to take the set; look for a ledger entry or a board item that asks it first. Where they say yes, one pull request adds the table, runs `lint.py --baseline`, and puts `agent-cadence run lint.py &&` first in `precheck`. Where `lint.py` says the repo's own ruff runs `RUF100`, add that code to the `ignore` it names.
+See: cadence.md §4.12.13, §9.18.1; `agent-cadence run lint.py --help`; TD-335.
+
 ## 2026-12-24 — A precheck may run its suite on another machine the person names
 Do: nothing, unless this machine's `cadence.toml` has `[[suite-workers]]`. Then read the precheck's lines: they say which worker ran it, or why it ran here. When only a worker fails a test, run it again with `CADENCE_SUITE_WORKERS=off`.
 See: cadence.md §4.12.16, §9.18.6; `suite_worker.py --help`; TD-401.

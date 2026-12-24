@@ -376,6 +376,25 @@ out=$(cd "$RH" && timeout 60 python3 "$L" bump "$H5" 2>&1); rc=$?
   && ok "bump to a target needing a newer launcher: refused at the hand-off, nothing written" || bad "bump hand-off interface: rc=$rc $out"
 
 echo
+# TD-335: a bump names the new pin's newest lint set to a repo with no [lint] or an older set, and writes none
+SL="$TMP/srcl"; git init -q -b main "$SL"; mkdir -p "$SL/launcher" "$SL/files/lint"
+cp "$DC/launcher/words.py" "$DC/launcher/agent_cadence.py" "$SL/launcher/"; echo 1 > "$SL/launcher/INTERFACE"
+git -C "$SL" add -A && git -C "$SL" commit -qm l1; L1=$(git -C "$SL" rev-parse HEAD)
+touch "$SL/files/lint/python-2026-12.toml" "$SL/files/lint/python-2027-02.toml" "$SL/files/lint/README.md"
+git -C "$SL" add -A && git -C "$SL" commit -qm l2; L2=$(git -C "$SL" rev-parse HEAD)
+RL="$TMP/linted"; git init -q -b main "$RL"; mkdir -p "$RL/docs"
+lintbump() {   # lintbump NAME WANTED [LINE…] — a bump of a repo with these settings; WANTED is in what it prints, or "" for no word of lint
+  local name="$1" want="$2" rest; shift 2
+  { printf '[agent-cadence]\nsource = "file://%s"\nref = "%s"\n' "$SL" "$L1"; [ $# = 0 ] || printf '%s\n' "$@"; } > "$RL/docs/cadence.toml"
+  rest=$(sed "s/$L1/$L2/" "$RL/docs/cadence.toml"); out=$(dc "$RL" bump "$L2"); rc=$?
+  [ $rc -eq 0 ] && [ "$(cat "$RL/docs/cadence.toml")" = "$rest" ] && { [ -n "$want" ] && [[ "$out" == *"$want"* ]] || [[ -z "$want" && "$out" != *"lint set"* ]]; } \
+    && ok "bump and the lint set: $name" || bad "bump lint, $name: rc=$rc $out"
+}
+lintbump "no [lint]: the newest is named, with the command that measures it" "holds the lint set 2027-02, and this repo has no [lint] in docs/cadence.toml. \`agent-cadence run lint.py --measure --set 2027-02\`"
+lintbump "an older set: the newer is named" "holds the lint set 2027-02, and this repo takes 2026-12." '[lint]' 'set = "2026-12"'
+lintbump "the newest taken: nothing said" "" '[lint]' 'set = "2027-02"'
+lintbump "none taken, with its reason: nothing said" "" '[lint]' 'set = "none"' 'none-why = "a test"'
+
 # TD-188 step 4: the bump that crosses it (the old pin's ledger_next_id.py has no --without-take, so its gate
 # took Taken by) lists the open PRs whose new entries carry no Id take, by the new tree's --without-take; a
 # later bump does not, and a listing that fails is a warning after the pin is written

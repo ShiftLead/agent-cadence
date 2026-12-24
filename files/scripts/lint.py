@@ -42,6 +42,9 @@ What decides, between the set and the repo's own ruff config (ruff.toml, .ruff.t
     - The rest (line length, `exclude`, the Python version) is the repo's.
     - With no config at the root ruff is run as if there were none anywhere, so that one above the repo, or the
       person's own, never decides; the Python version is then `requires-python`'s.
+    - Its own RUF100 must be off, by its `ignore`, or its `ruff check --fix` would delete the excuses of rules it does not
+      run itself. ruff has it on by default, with no config too. `--measure` says what to write; `--baseline` refuses
+      where it would leave a marker, and a run fails where the repo's own ruff calls an excuse in use here unused.
 RUF100, an excuse that excuses nothing, always runs. An author's excuse for a code this run does not ask about is left
 alone, and with the `dead` tier off only an excuse the baseline wrote is reported.
 
@@ -163,6 +166,11 @@ OWN = {
         "why": "a per-file ignore gives no reason, and nobody sees that the rule is off there.",
         "cure": "take the code out of the config and write the drop: in `[lint.drop]`, `\"<code> @ <glob>\" = \"<why>\"`; "
                 "or name the files in `[lint] exempt` or `skip`."},
+    "own-unused": {
+        "lead": f"Have this repo's own ruff leave `{cadence_config.LINT_ALWAYS}` to `lint.py`.",
+        "why": "it runs fewer rules than the set, or runs them more loosely, so it calls their excuses unused, and its "
+               "`ruff check --fix` would delete them.",
+        "cure": f"put `{cadence_config.LINT_ALWAYS}` in its `ignore`, as the line above says; `lint.py` goes on checking for stale excuses."},
     "ignored": {
         "lead": "Let the linter read every file git tracks, or name it in `[lint] skip`.",
         "why": "ruff leaves out what a `.gitignore` or `.ignore` names, tracked or not, so its faults pass with nobody seeing it.",
@@ -534,6 +542,8 @@ class Ruff:
         for path in self.scan(files) - broken:
             report.refused.append(("", f"{path}: ruff reads this file and Python {sys.version.split()[0]} does not, so its excuses were not read"))
         report.faults, _ = self.judge(found, on, self.all_stale(extended))
+        if not self.measuring:
+            self.check_own_unused(found, config, report)
         if "format" in self.lint["tiers"]:
             report.faults += [f for f in self.unformatted(config) if f.path not in broken]
         return report
@@ -674,17 +684,57 @@ class Ruff:
         extended = self.covered(config.extend_select, f"{config.name}: extend-select")
         return (self.asked | extended) - self.dropped, extended
 
+    def own_args(self, config: RuffConfig) -> list[str]:
+        """What makes ruff run as the repo's own does, by its config alone."""
+        return ["--config", os.path.join(self.root, config.name)] if config.name else ["--isolated"]
+
+    def own_rules(self, config: RuffConfig) -> set[str]:
+        """The codes the repo's own ruff runs."""
+        p = self.call("check", *self.own_args(config), "--no-force-exclude", "--show-settings", os.path.abspath(__file__))
+        if p.returncode:
+            raise CannotRun("config-unreadable", f"{config.name or 'ruff'}: {p.stderr.strip()}")
+        return set(self.rules_shown(p))
+
+    def own_unused(self, config: RuffConfig) -> str | None:
+        """How to stop the repo's own ruff from calling the set's excuses unused, in a line; None where it does not look."""
+        if cadence_config.LINT_ALWAYS not in self.own_rules(config):
+            return None
+        code = cadence_config.LINT_ALWAYS
+        why = f"{code}, so its `ruff check --fix` would delete the excuses of rules it does not run itself"
+        if config.name is None:
+            return f"no ruff config, and ruff's defaults run {why}: write a `ruff.toml` at the root that holds `lint.ignore = [\"{code}\"]`"
+        # one written in the old top-level form is added to there, since ruff would read a `lint.ignore` beside it alone
+        key = next((k for shown, k, _ in config.ignore if shown == config.name and k in ("ignore", "lint.ignore")), "lint.ignore")
+        return f"{config.name}: it runs {why}: add \"{code}\" to its `{'tool.ruff.' if config.name == 'pyproject.toml' else ''}{key}`"
+
+    def check_own_unused(self, found: list[Fault], config: RuffConfig, report: Report) -> None:
+        """Refuse a repo whose own ruff calls an excuse of the set unused that is in use here. `found` is what this run
+        reported: an excuse both call unused is truly stale."""
+        paths = sorted({path for path, _ in self.said})
+        cure = self.own_unused(config) if paths else None
+        if cure is None:
+            return
+        here: dict[tuple[str, int], set[str]] = {}
+        for f in found:
+            if f.code == cadence_config.LINT_ALWAYS:
+                here.setdefault((f.path, f.row), set()).update(CODE_RE.findall(f.message))
+        lost = []
+        for f in self.ask(["check", *self.own_args(config), "--no-fix", "--no-fix-only", "--no-cache", "--force-exclude",
+                           "--output-format", "json", "--", *paths]):
+            codes = set(CODE_RE.findall(f.message)) & set(self.rules) if f.code == cadence_config.LINT_ALWAYS else set()
+            codes -= here.get((f.path, f.row), set())
+            if codes:
+                lost.append(f"{f.path}:{f.row} ({', '.join(sorted(codes))})")
+        if lost:
+            report.refused.append(("own-unused", f"{some(lost)}: excused here, and unused to this repo's own ruff. {cure}"))
+
     def would_stop(self, tiers: list[str]) -> str | None:
         """What the repo's own ruff runs today and would not under these tiers of the set, in a line; None for nothing."""
         config = self.read_config()
-        own = ["--config", os.path.join(self.root, config.name), "--no-force-exclude"] if config.name else ["--isolated"]
-        p = self.call("check", *own, "--show-settings", os.path.abspath(__file__))
-        if p.returncode:
-            raise CannotRun("config-unreadable", f"{config.name or 'ruff'}: {p.stderr.strip()}")
         kept = {c for c, t in self.rules.items() if t in tiers} | {cadence_config.LINT_ALWAYS} | self.dropped
         if config.extend_select:
             kept |= set(self.enabled("--preview", "--select", ",".join(config.extend_select))[0])
-        lost = sorted(set(self.rules_shown(p)) - kept)
+        lost = sorted(self.own_rules(config) - kept)
         if not lost:
             return None
         cure = "name in `extend-select` those to keep"
@@ -908,6 +958,7 @@ class Ruff:
         if record and "format" in self.lint["tiers"] and loose:
             raise CannotRun("", f"the `format` tier is on, and the format has no record: run `ruff format` first, in a commit that does "
                                 f"nothing else ({some(sorted(loose))})")
+        cure = self.own_unused(config) if record else None
         kept: dict[str, bytes] = {}
         self.taken = []
         before: Counter[str] | None = None
@@ -915,6 +966,8 @@ class Ruff:
             for _ in range(PASSES + 1):
                 edits = self.plan(files, config, on, self.all_stale(extended), record)
                 before = self.record if before is None else before
+                if cure and (self.record or any(MARKER_RE.search(line or "") for line in edits.values())):
+                    raise CannotRun("own-unused", cure)
                 if not edits:
                     return before, self.record
                 touched = self.write(edits, kept)
@@ -1202,7 +1255,7 @@ class Ruff:
                 said = "" if not self.measuring else "; not counted, since ruff cannot be told to pass over it" if "extend-" in key else "; counted here"
                 report.refused.append(("per-file-ignore", f"{shown}{self.line_of(shown, glob)}: `{key}` turns off {some(hidden)} in {glob}{said}"))
         for shown, key, selectors in config.ignore:
-            hidden = sorted(self.covered(selectors, f"{shown}: {key}") & on)
+            hidden = sorted((self.covered(selectors, f"{shown}: {key}") & on) - {cadence_config.LINT_ALWAYS})   # own_unused() asks for that one
             if hidden:
                 report.notes.append(f"warning: {shown}: `{key}` names {some(hidden)}, which the set still checks, so an editor and this "
                                     "check disagree: drop it in [lint.drop] with a reason, or take it out there")
@@ -1580,6 +1633,8 @@ def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[st
         report = tool.run()
         out["tools"]["ruff"] = tool.version
         remarks += [*(line for _, line in report.refused), *report.notes]
+        if any(key == "per-file-ignore" for key, _ in report.refused):
+            remarks.append("turn each per-file ignore above into a drop with its reason, in `[lint.drop]`: `\"<code> @ <glob>\" = \"<why>\"`")
         files = [f for f in tool.files if inside(f)]
         new = [f for f in report.faults if inside(f.path) and tool.tier_of(f.code)]
         recorded = [f for f in tool.held if inside(f.path)]
@@ -1608,7 +1663,21 @@ def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[st
     stops = tool.would_stop(on) if out["tools"] else None
     if part != ".":
         remarks.append(f"only {part} was counted, so what is recommended is for it alone")
-    return out, remarks + ([stops] if stops else [])
+    return out, [*remarks, *filter(None, [stops, quiet_first(tool)])]
+
+
+def quiet_first(tool: Ruff) -> str | None:
+    """What the repo's own ruff config needs before the set's first excuse. A repo with no Python yet may have no ruff
+    either, and that fails no measure: it is told how to install it."""
+    try:
+        if not tool.has_code():
+            tool.check_version()
+        cure = tool.own_unused(tool.read_config())
+    except CannotRun as e:
+        if tool.has_code():
+            raise
+        return f"before the first Python file: {e.line}"
+    return f"before the first excuse or `--baseline`: {cure}" if cure else None
 
 
 def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:  # noqa: C901  [cadence-baseline: C901]
