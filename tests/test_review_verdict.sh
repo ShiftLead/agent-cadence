@@ -255,6 +255,48 @@ else:
 expect("9k a record lacking Holds, Bought, Verdict, Go by: read as none, pending: judge", Rec().rounds(2, 0), "judge")
 expect("9l Holds: none reads as no Hold", (lambda r: (r.head.update(Holds="none", Bought="none"), r)[1])(Rec().rounds(2, 0)), "judge")
 
+# --- TD-356: rounds start at 1, so a 0 in Bought: or Holds: is left out, with a warning, and reads as none does
+CURE = "rounds start at 1; for no round write none"
+
+
+def zero(name, make, line, want, value="0", like="none", says=CURE, also=(), **kw):
+    """``line`` set to ``value`` gives every count and the next step that ``like`` gives, and warns with ``says``;
+    ``like``, and each value in ``also``, gives the same with no such warning."""
+    got = {}
+    for v in (like, value, *also):
+        r = make()
+        r.head[line] = v
+        j, err = expect(f"{name}, {line}: {v!r}", r, want, **kw)
+        got[v] = ({k: x for k, x in j.items() if k != "warnings"} if j else None, [ln for ln in err.split("\n") if f"{line}:" in ln])
+    lines = got.pop(value)
+    if lines[0] and all(g == (lines[0], []) for g in got.values()) and len(lines[1]) == 1 and f"{line}: {value!r}" in lines[1][0] and says in lines[1][0]:
+        ok(f"{name}, {line}: {value!r} counts as {like!r} does, and it alone warns")
+    else:
+        bad(f"{name}, {line}: {value!r}", (lines, got))
+
+
+def unread():
+    return Rec().rounds(2, 0).row(2, "fact-check", ("build-changing", "applied"))
+
+
+def held():
+    return judged(Rec().rounds(4, 3, 2, 1, 0, reopen=(2, 3, 4)), verdict="Hold")
+
+
+ZERO = (("zero a a closing read that raised a build-changing finding, within the cap", lambda: unread().row(2, "closing-read", ("build-changing", "applied")), "round", {}),
+        ("zero b two rounds, the last one clean", lambda: Rec().rounds(2, 0), "judge", {}),
+        ("zero c a judge's confirmed Go on a routine design", lambda: judged(Rec().rounds(2, 0)), "go", {}),
+        ("zero d an unread build-changing finding", unread, "closing-read", {}),
+        ("zero e after-round, a finding just raised", lambda: Rec().rounds(2), "continue", {"after": True}),
+        ("zero f after-round, a counted Hold", lambda: Rec().rounds(1, 2, 2), "hold", {"after": True}),
+        ("zero g a judge's confirmed first Hold", held, "revise", {"toml": "design-rounds = 6\n"}))
+for name, make, want, kw in ZERO:
+    for line in ("Bought", "Holds"):
+        zero(name, make, line, want, also=("", None) if name.startswith("zero b") else (), **kw)   # None: no such line
+zero("zero h a 0 beside a round", lambda: Rec().rounds(5, 4, 3, 2), "Bought", "round", value="0, 4", like="4")
+zero("zero i a 0 beside a round", lambda: Rec().rounds(5, 4, 3, 2), "Holds", "revise", value="0, 4", like="4")
+zero("zero j a 0 in another form", lambda: Rec().rounds(2, 0), "Bought", "judge", value="0 (none)", says="read as []")
+
 # --- the cap
 j, _ = expect("cap a wide design's 5th of 6 rounds, One more round: round",
               Rec("wide").rounds(6, 5, 4, 3, 2).row(5, "closing-read", ("build-changing", "applied")), "round")
