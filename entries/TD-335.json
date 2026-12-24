@@ -10,10 +10,42 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Try the merge again": {
+   "merge": true
+  },
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "3a1fe45a541d-f49e455618d42c61",
+  "ask": "The merge of this entry needs you, what next?",
+  "context": "The merge gate failed on reach, which needs a person.",
+  "answers": {
+   "Try the merge again \u2014 the home runs the gate and merges": {
+    "merge": true
+   },
+   "Back to Build \u2014 a session starts this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "No session wrote this question: the home did, from its own record. The merge gate failed on reach, which needs a person.",
+   "rounds": [],
+   "open": null,
+   "links": [
+    "[Pull request #463](https://github.com/ShiftLead/agent-cadence/pull/463)",
+    "[Synopsis](https://github.com/ShiftLead/agent-cadence/blob/3fc3896eea223b0622dc66bf8f4877ee41e9fbe3/docs/synopses/TD-317.md)"
+   ],
+   "full": "The merge gate failed on reach, which needs a person.",
+   "recommend": null,
+   "because": "no session has weighed the answers.",
+   "by": null
+  },
+  "at": "2026-12-24T17:33:45Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -74,34 +106,7 @@
    "at": "2026-12-24T17:33:45Z"
   }
  ],
- "intent": {
-  "person": "Paul",
-  "ask": "The merge of this entry needs you, what next?",
-  "context": "The merge gate failed on reach, which needs a person.",
-  "answers": {
-   "Try the merge again \u2014 the home runs the gate and merges": {
-    "merge": true
-   },
-   "Back to Build \u2014 a session starts this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "No session wrote this question: the home did, from its own record. The merge gate failed on reach, which needs a person.",
-   "rounds": [],
-   "open": null,
-   "links": [
-    "[Pull request #463](https://github.com/ShiftLead/agent-cadence/pull/463)",
-    "[Synopsis](https://github.com/ShiftLead/agent-cadence/blob/3fc3896eea223b0622dc66bf8f4877ee41e9fbe3/docs/synopses/TD-317.md)"
-   ],
-   "full": "The merge gate failed on reach, which needs a person.",
-   "recommend": null,
-   "because": "no session has weighed the answers.",
-   "by": null
-  },
-  "at": "2026-12-24T17:33:45Z",
-  "nonce": "3a1fe45a541d-f49e455618d42c61",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-335": {}
