@@ -86,10 +86,10 @@ done
 [ "$added" = " off unlisted" ] && ok "the writer adds the two not listed, and no other" || bad "the writer added:$added (want: off unlisted) $(cat "$TMP/out")"
 
 #        A path the file cannot hold is refused each time, never written.
-for r in 'has#hash' 'blank '; do
+for r in 'has#hash' 'blank ' $'two\nlines'; do
   mkdir -p "$TMP/w/odd"; printf '%s\n' "$TMP/plain" > "$TMP/w/odd/repos.txt"
   out=$(AGENT_CADENCE_REG_DIR="$TMP/w/odd" python3 -c 'import sys, words; words._register(sys.argv[1])' "$TMP/$r" 2>&1); rc=$?
-  [ $rc -eq 0 ] && [[ "$out" == *"WARN"*"cannot hold '$TMP/$r'"* ]] && [ "$(cat "$TMP/w/odd/repos.txt")" = "$TMP/plain" ] \
+  [ $rc -eq 0 ] && [[ "$out" == *"WARN"*"cannot hold '$TMP/${r//$'\n'/\\n}'"* ]] && [ "$(cat "$TMP/w/odd/repos.txt")" = "$TMP/plain" ] \
     && ok "the writer refuses '$r', which would read back as another path" || bad "'$r': rc=$rc $out / $(cat "$TMP/w/odd/repos.txt")"
 done
 
@@ -117,7 +117,10 @@ PY
 )
 printf '%s\n/nul\0byte\n' "$TMP/plain" > "$REG"
 nul=$(python3 -c 'import sys, words; words._register(sys.argv[1]); print("gc", words.w_gc(["--apply"]))' "$TMP/last" 2>&1)
-[[ "$nul" == *"WARN  could not append"* ]] && [[ "$nul" == *"the roster cannot be read"* ]] && [[ "$nul" == *"gc 2"* ]] && [[ "$nul" != *Traceback* ]] && ok "a NUL byte in a path: the writer warns and gc refuses, no traceback" || bad "NUL: $nul"
+out=$(python3 "$DC/files/scripts/list_sessions.py" --roster 2>&1); rc=$?
+[[ "$nul" == *"WARN  could not append"* ]] && [[ "$nul" == *"the roster cannot be read"* ]] && [[ "$nul" == *"gc 2"* ]] && [[ "$nul" != *Traceback* ]] \
+  && [ $rc -eq 1 ] && [[ "$out" == "The machine roster cannot be read: "* ]] \
+  && ok "a NUL byte in a path: the writer warns, gc refuses and list_sessions.py says so, no traceback" || bad "NUL: $nul / rc=$rc $out"
 [[ "$got" == *"the roster cannot be read"*"none is removed"*"gc 2"* ]] && [[ "$got" == *"The machine roster cannot be read: "*"the-roster"*"ls 1"* ]] \
   && ok "gc and list_sessions.py --roster say a roster cannot be read" || bad "unreadable roster: $got"
 

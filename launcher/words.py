@@ -661,7 +661,7 @@ def _register(root: str) -> None:
     """Append root to the roster, adopt's last step (cadence.md §9; the retired copy's too): idempotent, under
     flock, never a temp-dir repo onto a roster outside one; a failure is a warning, never fatal. Whether root
     is there already is read_registry()'s to say, so a line its readers take for root is never doubled, and a
-    path that would read back as another (a `#`, a blank at an end) is refused (TD-366)."""
+    path that would read back as another (a `#`, a blank at an end, a line break) is refused (TD-366)."""
     import fcntl
     nudge = _nudge()
     d, reg = str(nudge.machine_dir()), str(nudge.registry_path())
@@ -669,8 +669,8 @@ def _register(root: str) -> None:
         print(f"  WARN  {root} is in a temp dir and {reg} is not — registration skipped (a fixture on the "
               "machine roster is polled by every roster reader). Set AGENT_CADENCE_REG_DIR=$(mktemp -d) for a test run.")
         return
-    if nudge.registry_entry(root) != root:
-        print(f"  WARN  {reg} cannot hold {root!r} (a `#` starts a comment there, and a blank at either end is dropped) "
+    if nudge.registry_entry(root) != root or root.splitlines() != [root]:
+        print(f"  WARN  {reg} cannot hold {root!r} (a `#` starts a comment there, a blank at either end is dropped, and a line is one path) "
               "— registration skipped: no view across this machine will show the repo until its path changes")
         return
     try:
