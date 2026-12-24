@@ -110,7 +110,7 @@ def _unreadable(d: Path) -> "str | None":
 # The neutral operations
 # ----------------------------------------------------------------------------------------
 
-def live(repo: "Path | str | None" = None) -> Seen:
+def live(repo: "Path | str | None" = None) -> Seen:  # noqa: C901  [cadence-baseline: C901]
     """Live sessions on this machine: items are dicts with at least tool, id, pid, cwd
     (Claude's own registry keys — sessionId, startedAt, procStart — are kept alongside)."""
     out, want = Seen(), wanted(repo)
@@ -151,7 +151,7 @@ def live(repo: "Path | str | None" = None) -> Seen:
     return out
 
 
-def history_dirs(repo: Path) -> Seen:
+def history_dirs(repo: Path) -> Seen:  # noqa: C901  [cadence-baseline: C901]
     """Where each tool keeps this repo's transcripts: items are (tool, dir, worktree name or
     None), each dir's files listed by transcripts(). A listed tool with no transcript store
     at all is blind; one whose store exists but holds nothing for this repo is simply empty.
@@ -192,7 +192,7 @@ def history_dirs(repo: Path) -> Seen:
     return out
 
 
-def ever_ran(repo: Path) -> "bool | None":
+def ever_ran(repo: Path) -> "bool | None":  # noqa: C901  [cadence-baseline: C901]
     """Whether any session ever ran in this repo, its worktrees or a subdirectory: True,
     False, or None when a listed tool cannot be looked at. Deliberately broad for Claude:
     every project dir whose name starts with the repo's munged path counts, which also
@@ -386,7 +386,7 @@ def gemini_live() -> list[dict]:
     return out
 
 
-def _gemini_text(content) -> str:
+def _gemini_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """A Gemini message's text: a string, or a list of {text} parts."""
     if isinstance(content, str):
         return content
@@ -395,7 +395,7 @@ def _gemini_text(content) -> str:
     return ""
 
 
-def gemini_scan(path: Path) -> "dict | None":
+def gemini_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C901]
     """One chat file: its id and start from the first record, `last` from the newest
     lastUpdated (a $set's, else the file's mtime), the first user text past Gemini's own
     <session_context> preamble, the last model reply and a $set summary."""
@@ -623,7 +623,7 @@ def codex_live() -> list[dict]:
     return out
 
 
-def _codex_text(content) -> str:
+def _codex_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """A Codex message's text: its list of {type: input_text|output_text, text} parts."""
     if isinstance(content, str):
         return content
@@ -632,7 +632,7 @@ def _codex_text(content) -> str:
     return ""
 
 
-def codex_scan(path: Path) -> "dict | None":
+def codex_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C901]
     """One rollout: its id and start from session_meta, `last` from the newest record's
     timestamp, the first user text past Codex's own preamble, and the last assistant text —
     a response_item from the assistant, or a task_complete's last_agent_message."""
@@ -957,7 +957,7 @@ def _grok_open_rows(homes: list[Path]) -> "tuple[list[tuple[Path, dict]], list[s
     return rows, blind
 
 
-def grok_live() -> "tuple[list[dict], list[str]]":
+def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-baseline: C901]
     """Running Grok Build sessions, from /proc, and what keeps the answer partial. A grok
     process (a grok child of one in the same cwd folded into it) is one item for each row its
     home's active_sessions.json holds for it (same pid and pid_start), with the row's id and
@@ -1012,7 +1012,7 @@ def grok_live() -> "tuple[list[dict], list[str]]":
     return out, blind
 
 
-def _grok_text(content) -> str:
+def _grok_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """An update's text: a {type: text, text} block, or a list of {type: content, content: {…}} wrappers."""
     if isinstance(content, dict):
         if isinstance(content.get("content"), dict):
@@ -1023,7 +1023,7 @@ def _grok_text(content) -> str:
     return ""
 
 
-def grok_scan(path: Path) -> "dict | None":
+def grok_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C901]
     """One session's updates.jsonl: its id is its directory's name, its start summary.json's
     created_at (else the first record's time), `last` the newest record's time, the first
     user prompt and the last agent message (chunks of one message joined)."""
@@ -1069,7 +1069,7 @@ def grok_scan(path: Path) -> "dict | None":
     if isinstance(summary.get("session_summary"), str):
         info["summary"] = summary["session_summary"]
 
-    def when(v) -> "datetime | None":
+    def when(v) -> "datetime | None":  # noqa: ANN001  [cadence-baseline: ANN001]
         try:
             if isinstance(v, str):  # nanoseconds on 1.0.77: fromisoformat takes six digits at most
                 d = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", v.replace("Z", "+00:00")))
@@ -1439,7 +1439,7 @@ def person_session_refusal(env: "dict | None" = None) -> "str | None":
     return None
 
 
-def _answers_gate_added(decided, since, ends: "list[str]") -> bool:
+def _answers_gate_added(decided, since, ends: "list[str]") -> bool:  # noqa: ANN001  [cadence-baseline: ANN001]
     """Whether an answer the board dates ``decided`` can be to the gate the Log dates ``since`` (None: no line, so
     any answer can). The board is dated by the local clock and the ledger by the UTC day (ledgerboard's SPEC), so
     west of UTC a gate added in the evening carries the next day's date, and a press that same evening reads a day
@@ -1454,7 +1454,7 @@ def _answers_gate_added(decided, since, ends: "list[str]") -> bool:
     return decided >= first and not any(d >= decided.isoformat() for d in ends)
 
 
-def recorded_answer(root, entry_text: str, gate: str, label: str, ref: str,
+def recorded_answer(root, entry_text: str, gate: str, label: str, ref: str,  # noqa: ANN001  [cadence-baseline: ANN001]
                     board_rel: str = "docs/user_attention.md") -> "str | None":
     """Where the person recorded the answer ``label`` to this entry's ``gate`` (``decision (<p>)``) — None when
     nowhere (TD-260, ShiftLead TD-1796). A session ``person_session_refusal()`` refuses may still lift a gate

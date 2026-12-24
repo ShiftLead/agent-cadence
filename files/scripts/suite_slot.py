@@ -388,7 +388,7 @@ def _rusage(own: bool) -> float:
     return sum(r.ru_utime + r.ru_stime for r in rs)
 
 
-def _try_(fn):
+def _try_(fn):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """fn(), or None when it cannot say: a figure that cannot be had is null."""
     try:
         return fn()
@@ -655,7 +655,7 @@ def _try(d: Path, n: int) -> int | None:
     return fd
 
 
-def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time.sleep,
+def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time.sleep,  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
          unattended: bool | None = None, use: Use | None = None) -> Slot | None:
     """Wait for and take a slot; None when this run is nested or the directory cannot be used (said once).
     `say` prints a line (default: stderr). `unattended` says no person waits on this run (default: whether
@@ -764,7 +764,7 @@ def print_usage(rows: list[dict], path: Path) -> None:
         print(f"no runs recorded in {path}")
         return
 
-    def cell(v: list | None, show) -> str:
+    def cell(v: list | None, show) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return " / ".join(show(x) for x in v) if v else "-"
 
     def secs(x: float) -> str:
@@ -778,7 +778,7 @@ def print_usage(rows: list[dict], path: Path) -> None:
     wide = [max(len(row[i]) for row in table) for i in range(len(table[0]))]
     print(f"each figure: median / 90th percentile ({path})")
     for row in table:
-        print("  ".join(c.ljust(w) for c, w in zip(row, wide)).rstrip())
+        print("  ".join(c.ljust(w) for c, w in zip(row, wide)).rstrip())  # noqa: B905  [cadence-baseline: B905]
 
 
 def main(argv: list[str] | None = None) -> int:

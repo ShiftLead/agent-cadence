@@ -96,9 +96,9 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cadence_config  # noqa: E402
-import cadence_layer  # noqa: E402
-from nudge_user_attention import (  # noqa: E402
+import cadence_config
+import cadence_layer
+from nudge_user_attention import (
     HARVEST_RE,
     default_branch,
     read_registry,
@@ -383,7 +383,7 @@ def disk_memories(mdir: Path) -> dict[str, bytes]:
     return out
 
 
-def inventory(record: dict[tuple[str, str], dict]) -> list[dict]:
+def inventory(record: dict[tuple[str, str], dict]) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
     roster = read_registry()
     if roster is None:
         raise FileNotFoundError(f"no roster at {registry_path()}")
@@ -472,7 +472,7 @@ def print_inventory(repos: list[dict], rpath: Path | None, rnote: str) -> None:
                 print(f"      {_clip(m['name'])} — {_clip(m['description'])}")
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(prog="memory_harvest.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     inv = sub.add_parser("inventory", help="every memory on the roster, and what the record says of it")

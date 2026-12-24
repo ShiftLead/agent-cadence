@@ -250,7 +250,7 @@ class Base:
         p = subprocess.run(["git", "-C", self.root, "cat-file", "blob", f"{self.commit}:{path}"], capture_output=True, check=False)
         return p.stdout if p.returncode == 0 else None
 
-    def export(self, dest: str, pattern: str) -> None:
+    def export(self, dest: str, pattern: str) -> None:  # noqa: C901  [cadence-baseline: C901]
         """Write to `dest` the files whose text matches this extended regex, and those that say what a linter reads
         (every TOML file and the ignore files), so that it can be run on them as they were."""
         listed = git(self.root, "ls-tree", "-r", "-z", self.commit)
@@ -377,7 +377,7 @@ class Excuse:
         codes, marked = list(dict.fromkeys(codes)), list(dict.fromkeys(marked))
         ahead, tail = self.parts()
         if codes:
-            tail = re.sub(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+", "", tail)   # `# noqa F401`, `# noqa: F401:why`: ruff would read them as codes
+            tail = re.sub(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+", "", tail)   # a reason that opens with a code (`F401`, `F401:why`): ruff would read it as one more
             if re.match(r"[A-Z]+[0-9]", tail):   # and `S3Client is slow` as a code it cannot read, which voids the excuse
                 tail = f"- {tail}"
             excuse = f"# noqa: {', '.join(codes)}" + (f" {tail}" if tail else "")
@@ -1236,7 +1236,7 @@ def lets_more_pass(old: dict | None, new: dict) -> list[str]:
     return out
 
 
-def compare(root: str, base: Base, lint: dict, tool: Ruff | None, report: Report) -> int | None:
+def compare(root: str, base: Base, lint: dict, tool: Ruff | None, report: Report) -> int | None:  # noqa: C901  [cadence-baseline: C901]
     """Hold a pull request to its merge-base; `tool` has run, or is None where there was nothing to run it on. Returns
     how many faults the merge-base records, None where that cannot be read."""
     weaker: list[str] = []
@@ -1440,7 +1440,7 @@ def tally(new: Iterable[Fault], recorded: Iterable[Fault]) -> dict[str, int]:
     return {"new": len(list(new)), "recorded": len(list(recorded))}
 
 
-def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[str]]:
+def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[str]]:  # noqa: C901  [cadence-baseline: C901]
     """(what --json prints, the remarks beside it), over the files under `part`, "." for all."""
     try:
         own = cadence_config.lint_settings([(cadence_config.REPO_FILE, cadence_config.load(os.path.join(root, cadence_config.REPO_FILE)) or {})])
@@ -1497,7 +1497,7 @@ def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[st
     return out, remarks + ([stops] if stops else [])
 
 
-def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:
+def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:  # noqa: C901  [cadence-baseline: C901]
     print(f"lint.py --measure: set {found['set']}{''.join(f'; {t} {v}' for t, v in found['tools'].items())}")
     if not found["languages"]:
         print("no code here that a set covers")

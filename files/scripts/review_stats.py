@@ -121,10 +121,10 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cadence_config as C  # noqa: E402  # sibling SYNC script: the one settings reader (§9.18)
-import ledger as L  # noqa: E402  # sibling SYNC script: the ledger reader and the Roster
-import ledgerboard as LB  # noqa: E402  # sibling SYNC file: the ledger format
-import nudge_user_attention as N  # noqa: E402  # sibling SYNC script: the roster and machine_dir (§9)
+import cadence_config as C  # sibling SYNC script: the one settings reader (§9.18)
+import ledger as L  # sibling SYNC script: the ledger reader and the Roster
+import ledgerboard as LB  # sibling SYNC file: the ledger format
+import nudge_user_attention as N  # sibling SYNC script: the roster and machine_dir (§9)
 
 REVIEWS_DIR = "docs/reviews"
 OUT_DIR = "review-stats"
@@ -285,7 +285,7 @@ def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]
     return parse_record(text, path, repo, td)
 
 
-def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict | None, list[str]]:
+def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict | None, list[str]]:  # noqa: C901  [cadence-baseline: C901]
     """read_record() on a record's text, wherever it was read (the gate sweep reads origin's tree, TD-344);
     ``path`` names it in the problems."""
     probs: list[str] = []
@@ -543,21 +543,21 @@ def repo_caps(root: str) -> dict:
 # ---------------------------------------------------------------- the port: aggregate.py
 
 
-def med(xs):
+def med(xs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return statistics.median(xs) if xs else None
 
 
-def fmt(x):
+def fmt(x):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if x is None:
         return "n/a"
     return ("%g" % x) if isinstance(x, float) else str(x)
 
 
-def in_aggregates(D):
+def in_aggregates(D):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return [r for r in D if r.get("mode", "rounds") == "rounds" and r.get("reviews") and r.get("rounds")]
 
 
-def last3(r):
+def last3(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """Index (1-based) of the last review with >=3 findings; None if findings are not known for at least half the reviews."""
     d = r.get("reviews_detail") or []
     if not d:
@@ -569,7 +569,7 @@ def last3(r):
     return max(idx) if idx else 0
 
 
-def block(recs):
+def block(recs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     rv = [r["reviews"] for r in recs]
     rd = [r["rounds"] for r in recs]
     cnt = Counter(rd)
@@ -579,7 +579,7 @@ def block(recs):
                 rd=(med(rd), max(rd) if rd else None, min(rd) if rd else None), dist=dist, within=within)
 
 
-def l3(recs):
+def l3(recs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     vals = [(r, last3(r)) for r in recs]
     vals = [(r, v) for r, v in vals if v is not None]
     idx = [v for r, v in vals]
@@ -587,7 +587,7 @@ def l3(recs):
     return dict(n=len(vals), med_idx=med(idx), min=min(idx) if idx else None, max=max(idx) if idx else None, med_rounds=med(rds))
 
 
-def aggregate_lines(D) -> list[str]:
+def aggregate_lines(D) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
     """The aggregate.py lines this port reproduces, formatted as it formats them."""
     recs = in_aggregates(D)
     B = {c: block([r for r in recs if r["class"] == c]) for c in CLASSES}
@@ -615,11 +615,11 @@ def aggregate_lines(D) -> list[str]:
 # ---------------------------------------------------------------- the port: trial_rules.py
 
 
-def is_ready(v):
+def is_ready(v):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return v is not None and v.strip().lower() in ("ready", "no findings")
 
 
-def raises(r, variant):
+def raises(r, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     bc = r.get("build_changing")
     if bc is not None:
         return bc >= 1
@@ -635,13 +635,13 @@ def raises(r, variant):
     return tf is None or tf >= 1
 
 
-def size_of(d):
+def size_of(d):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     models = d.get("models") or []
     det = {r["model"] for r in d["reviews_detail"]}
     return max(len(models), len(det), 1)
 
 
-def simulate(d, cap, variant):
+def simulate(d, cap, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     rv = d["reviews_detail"]
     size = size_of(d)
     n = len(rv)
@@ -654,20 +654,20 @@ def simulate(d, cap, variant):
     return dict(end="open", round=len(chunks), sim=n, n=n, size=size)
 
 
-def cap_of(d, cap=None):
+def cap_of(d, cap=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The design's cap: ``cap`` when the caller varies it, else its repo's for its class."""
     return cap if cap is not None else (d.get("caps") or {"in-repo": 4, "wide": 6})[d["class"]]
 
 
-def pct(a, b):
+def pct(a, b):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return "%d/%d (%d%%)" % (a, b, round(100 * a / b)) if b else "0/0"
 
 
-def tmed(xs):
+def tmed(xs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return statistics.median(xs) if xs else float("nan")
 
 
-def trial_aggregate(designs, variant, cap=None):
+def trial_aggregate(designs, variant, cap=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     out = {}
     for cls in CLASSES:
         ds = [d for d in designs if d["class"] == cls]
@@ -679,7 +679,7 @@ def trial_aggregate(designs, variant, cap=None):
     return out
 
 
-def trial_lines(D) -> list[str]:
+def trial_lines(D) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
     """The trial: trial_rules.py's per-design, aggregate and sensitivity tables, each design at its repo's caps."""
     designs = [d for d in D if d.get("mode") != "parallel" and d.get("reviews_detail")]
     out: list[str] = []
@@ -729,7 +729,7 @@ def trial_lines(D) -> list[str]:
 # ---------------------------------------------------------------- the outcomes
 
 
-def outcome_lines(D, escapes: list[dict], aged_days: int) -> list[str]:
+def outcome_lines(D, escapes: list[dict], aged_days: int) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
     """Escape rates per class, build-changing per round, tokens by model, and the escapes not counted."""
     out: list[str] = []
     w = out.append
@@ -747,7 +747,7 @@ def outcome_lines(D, escapes: list[dict], aged_days: int) -> list[str]:
     for c in CLASSES:
         n = max((len(r["build_changing_per_round"]["reviews"]) for r in D if r["class"] == c), default=0)
 
-        def col(key, i, c=c):
+        def col(key, i, c=c):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
             return sum(r["build_changing_per_round"].get(key, [])[i] for r in D
                        if r["class"] == c and i < len(r["build_changing_per_round"].get(key, [])))
         w("- **%s:** %s." % (c, ", ".join("round %d: %d / %d / %d; %d" % (i + 1, col("reviews", i), col("fact_checks", i),
@@ -777,7 +777,7 @@ def outcome_lines(D, escapes: list[dict], aged_days: int) -> list[str]:
     return out
 
 
-def per_design_lines(D) -> list[str]:
+def per_design_lines(D) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
     out = ["## Per design\n",
            "| repo | design | class | source | decided | age | reviews | fact-checks | closing reads | judge runs | rounds | build-changing per round (reviews / fact-checks / closing reads) | tokens by model | escapes |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -787,14 +787,14 @@ def per_design_lines(D) -> list[str]:
             r["repo"], r["plan"][:70].replace("|", "/"), r["class"], r["source"], r["decided"],
             "-" if r["age_days"] is None else "%dd" % r["age_days"], r["reviews"], r["fact_checks"],
             r.get("closing_reads", 0), r.get("judges", 0), r["rounds"],
-            " ".join("%d/%d/%d" % x for x in zip(per["reviews"], per["fact_checks"], per.get("closing_reads", [0] * len(per["reviews"])))) or "-",
+            " ".join("%d/%d/%d" % x for x in zip(per["reviews"], per["fact_checks"], per.get("closing_reads", [0] * len(per["reviews"])))) or "-",  # noqa: B905  [cadence-baseline: B905]
             ", ".join("%s %d" % kv for kv in sorted(r["tokens_by_model"].items())) or "-",
             "; ".join(d["where"] for d in r["post_build_defects"]) or "-"))
     out.append("")
     return out
 
 
-def write_out(D, escapes, probs, aged_days, today) -> Path:
+def write_out(D, escapes, probs, aged_days, today) -> Path:  # noqa: ANN001  [cadence-baseline: ANN001]
     d = N.machine_dir() / OUT_DIR
     d.mkdir(parents=True, exist_ok=True)
     (d / "design-rounds.json").write_text(json.dumps(D, indent=1) + "\n", encoding="utf-8")
@@ -823,7 +823,7 @@ def where_cited(body: str, start: int) -> str:
     return label
 
 
-def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:
+def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:  # noqa: C901  [cadence-baseline: C901]
     """{cites: [...], designs_without_record: [...]} — the backfill's mechanical half; judges nothing."""
     cites = []
     for root in scope.roots:
@@ -905,7 +905,7 @@ def count_verdict(rec: dict, hold_n: int, cap: int, warn: list[str] | None = Non
                      if f["by"] != "person" and rows[pos[f["by"]]]["role"] == "design" and f["class"] == "build-changing"
                      and REOPENS_RE.search(f["status"]) and rows[pos[f["by"]]]["round"] in window})
     last_n = [counts[n] for n in window[-hold_n:]]
-    not_falling = len(window) >= hold_n and all(b >= a for a, b in zip(last_n, last_n[1:])) and last_n[-1] > 0
+    not_falling = len(window) >= hold_n and all(b >= a for a, b in zip(last_n, last_n[1:])) and last_n[-1] > 0  # noqa: B905  [cadence-baseline: B905]
     # read: a design review or a closing read runs after the finding's review in the table's order
     readers = [i for i, r in enumerate(rows) if r["role"] in ("design", "closing-read")]
     unread = [f for f in rec["findings"] if f["by"] != "person" and not any(i > pos[f["by"]] for i in readers)]
@@ -932,7 +932,7 @@ def count_verdict(rec: dict, hold_n: int, cap: int, warn: list[str] | None = Non
     }
 
 
-def next_step(rec: dict, c: dict, entry: dict, after_round: bool, warn: list[str]) -> str:
+def next_step(rec: dict, c: dict, entry: dict, after_round: bool, warn: list[str]) -> str:  # noqa: C901  [cadence-baseline: C901]
     """Rule 9's next step: --after-round's `hold | end | continue`, else *What --verdict prints at 3*, in that order."""
     if rec["decided"] != "pending":
         return "done"
@@ -1148,7 +1148,7 @@ def tally(root: Path, td: int, write: bool) -> tuple[list[str], str]:
     return tally_lines(rec), f"{'wrote the tallies in' if new != text else 'the tallies are current in'} {path}"
 
 
-def main_tally(a) -> int:
+def main_tally(a) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]
     td, root = named_design(a, a.tally, "--tally")
     if root is None:
         return 2
@@ -1174,7 +1174,7 @@ def roots_for(repo: str | None) -> tuple[list[Path], Path | None, str]:
     return [p for p in reg if p.is_dir()], None, ""
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(prog="review_stats.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", help="read this repo only, not the roster")
@@ -1234,7 +1234,7 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-def named_design(a, value: str, flag: str) -> tuple[int, Path | None]:
+def named_design(a, value: str, flag: str) -> tuple[int, Path | None]:  # noqa: ANN001  [cadence-baseline: ANN001]
     """(the design's number, the repo) a --verdict or --tally names; the repo is None after a usage error is said."""
     m = re.fullmatch(r"(?:TD-)?(\d+)", value.strip(), re.I)
     if not m:
@@ -1247,7 +1247,7 @@ def named_design(a, value: str, flag: str) -> tuple[int, Path | None]:
     return int(m.group(1)), root
 
 
-def main_verdict(a) -> int:
+def main_verdict(a) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]
     td, root = named_design(a, a.verdict, "--verdict")
     if root is None:
         return 2

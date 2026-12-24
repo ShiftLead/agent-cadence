@@ -50,9 +50,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import forge as F  # noqa: E402  # sibling SYNC script: the one place a forge's CLI runs
-import ledger as L  # noqa: E402  # sibling SYNC script: the ledger's readers and the roster resolver
-import ledgerboard as LB  # noqa: E402  # sibling SYNC file: the ledger format, defined once
+import forge as F  # sibling SYNC script: the one place a forge's CLI runs
+import ledger as L  # sibling SYNC script: the ledger's readers and the roster resolver
+import ledgerboard as LB  # sibling SYNC file: the ledger format, defined once
 
 TIMEOUT = 30.0  # s per forge call: a check past it is an error (§4.2)
 HOSTLOG_TIMEOUT = 120.0  # s per host-log check: the reader's own budget is at most 90 s (TD-045 rule 13)
@@ -197,7 +197,7 @@ class Runner:
         return {"outcome": out["outcome"], "evidence": out.get("evidence") if out["outcome"] == "passed" else None,
                 "why": None if out["outcome"] == "passed" else (out.get("problem") or f"{out.get('count', 0)} counted")}
 
-    def run(self, gate: dict) -> dict:
+    def run(self, gate: dict) -> dict:  # noqa: C901  [cadence-baseline: C901]
         """One gate's ``{outcome, evidence, why}``: evidence only on passed, why on every other outcome;
         ``outcome`` None is no outcome (a host-log check this host does not answer)."""
         if gate["problem"] or gate["check"] is None:

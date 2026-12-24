@@ -39,13 +39,13 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_cadence import default_branch, git, landed, landed_since_edited  # noqa: E402
+from check_cadence import default_branch, git, landed, landed_since_edited
 
 BEHIND_WARN = 20          # commits on origin/<default> past the fork point
 FETCH_STALE_HOURS = 24
 
 
-def _its_pr(root, branch):
+def _its_pr(root, branch):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """" Its PR: <the forge's command>", or "" when the forge here has no backend (TD-103)."""
     try:
         import forge  # sibling SYNC script
@@ -54,7 +54,7 @@ def _its_pr(root, branch):
         return ""
 
 
-def facts(root):
+def facts(root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     branch = (git(["symbolic-ref", "-q", "--short", "HEAD"], cwd=root) or "").strip()
     if not branch:
         return []  # detached: no branch of its own to judge
@@ -115,7 +115,7 @@ def facts(root):
     return out if real else []
 
 
-def main(argv=None):
+def main(argv=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     argv = sys.argv[1:] if argv is None else argv
     hook = "--hook" in argv
     root = (git(["rev-parse", "--show-toplevel"], cwd=os.environ.get("CLAUDE_PROJECT_DIR") or None) or "").strip()
