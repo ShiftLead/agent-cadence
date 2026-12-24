@@ -45,7 +45,7 @@ JUDGE = {
 }
 
 
-def load():
+def load():  # noqa: ANN201  [cadence-baseline: ANN201]
     with open(DATA) as f:
         data = json.load(f)
     kept, skipped = [], Counter()
@@ -59,11 +59,11 @@ def load():
     return kept, skipped
 
 
-def is_ready(v):
+def is_ready(v):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return v is not None and v.strip().lower() in ("ready", "no findings")
 
 
-def raises(r, variant):
+def raises(r, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     bc = r.get("build_changing")
     if bc is not None:
         return bc >= 1
@@ -79,17 +79,17 @@ def raises(r, variant):
     return tf is None or tf >= 1 or False
 
 
-def is_unknown(r):
+def is_unknown(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return r.get("build_changing") is None and r.get("verdict") is None and r.get("total_findings") is None
 
 
-def size_of(d):
+def size_of(d):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     models = d.get("models") or []
     det = {r["model"] for r in d["reviews_detail"]}
     return max(len(models), len(det), 1)
 
 
-def simulate(d, cap, variant):
+def simulate(d, cap, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     rv = d["reviews_detail"]
     size = size_of(d)
     n = len(rv)
@@ -104,26 +104,26 @@ def simulate(d, cap, variant):
     return dict(end="open", round=len(chunks), sim=n, n=n, size=size)
 
 
-def real_defects(d):
+def real_defects(d):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return [x for x in d.get("post_build_defects") or [] if not x["what"].startswith("(questionable)")]
 
 
-def judge_key(d):
+def judge_key(d):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     for k in JUDGE:
         if k in d["plan"]:
             return k
     return None
 
 
-def pct(a, b):
+def pct(a, b):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return "%d/%d (%d%%)" % (a, b, round(100 * a / b)) if b else "0/0"
 
 
-def med(xs):
+def med(xs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return statistics.median(xs) if xs else float("nan")
 
 
-def aggregate(designs, caps, variant):
+def aggregate(designs, caps, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     out = {}
     for cls in ("in-repo", "wide"):
         ds = [d for d in designs if d["class"] == cls]
@@ -141,7 +141,7 @@ def aggregate(designs, caps, variant):
     return out
 
 
-def main():
+def main():  # noqa: ANN201, C901  [cadence-baseline: ANN201, C901]
     designs, skipped = load()
     L = []
     w = L.append

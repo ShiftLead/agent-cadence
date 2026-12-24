@@ -199,7 +199,7 @@ GITLAB_NO_PROJECT = ('PRs not checked: the forge is GitLab, but origin names no 
                      "about (forge = \"gitlab\" needs an origin like gitlab.example/group/repo)")
 
 
-def backend(root: "Path | str | None" = None, **kw) -> "GitHub | GitLab":
+def backend(root: "Path | str | None" = None, **kw) -> "GitHub | GitLab":  # noqa: ANN003  [cadence-baseline: ANN003]
     """The backend for the repo at root (default: the current directory's). Raises
     ForgeUnreadable with the "PRs not checked" line for a forge with no backend."""
     kind, host = origin_forge(Path(root or "."))
@@ -233,7 +233,7 @@ class NoForge:
         return []
 
     @staticmethod
-    def pr(n) -> dict:
+    def pr(n) -> dict:  # noqa: ANN001  [cadence-baseline: ANN001]
         raise ForgeUnreadable(forge_unread_line("none"))
 
     @staticmethod
@@ -309,7 +309,7 @@ class _CLI:
         msg = (err or out).strip()
         raise ForgeUnreadable(msg.splitlines()[-1] if msg else f"{self.cli} failed")
 
-    def _json(self, args: list[str]):
+    def _json(self, args: list[str]):  # noqa: ANN202  [cadence-baseline: ANN202]
         try:
             return json.loads(self._run(args))
         except ValueError as e:
@@ -356,7 +356,7 @@ class _CLI:
     def open_prs_files(self, limit: int = 100) -> list[dict]:
         raise ForgeUnreadable(self._no_events())
 
-    def pr_diff(self, n) -> str:
+    def pr_diff(self, n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         raise ForgeUnreadable(self._no_events())
 
     def create_pr(self, head: str, base: str, title: str, body: str) -> str:
@@ -393,11 +393,11 @@ class GitHub(_CLI):
     auto_delete = "delete_branch_on_merge"
 
     @staticmethod
-    def ref(n) -> str:
+    def ref(n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return f"#{n}"
 
     @staticmethod
-    def retarget_hint(n, base: str) -> str:
+    def retarget_hint(n, base: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         # Not `gh pr edit --base` (TD-143): on gh 2.46 it fails on the retired Projects
         # (classic) GraphQL field and leaves the base as it was. gh fills {owner}/{repo}.
         return f"`gh api -X PATCH repos/{{owner}}/{{repo}}/pulls/{n} -f base={base}`, before deleting the old base"
@@ -432,7 +432,7 @@ class GitHub(_CLI):
             "commits": len(p["commits"]) if isinstance(p.get("commits"), list) else None,
         }
 
-    def pr(self, n) -> dict:
+    def pr(self, n) -> dict:  # noqa: ANN001  [cadence-baseline: ANN001]
         return self.record(self._json(["pr", "view", str(n), "--json", PR_FIELDS]))
 
     @staticmethod
@@ -479,7 +479,7 @@ class GitHub(_CLI):
             out.append(rec)
         return out
 
-    def comments(self, n) -> list[dict]:
+    def comments(self, n) -> list[dict]:  # noqa: ANN001  [cadence-baseline: ANN001]
         """[{author, created_at, updated_at, body}], oldest first as the forge lists them."""
         raw = self._json(["api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{n}/comments"])
         return [{"author": (c.get("user") or {}).get("login"), "created_at": c.get("created_at"),
@@ -488,7 +488,7 @@ class GitHub(_CLI):
     def commit_parents(self, sha: str) -> int:
         return len(self._json(["api", f"repos/{{owner}}/{{repo}}/commits/{sha}"]).get("parents", []))
 
-    def commit_list(self, n) -> list[dict]:
+    def commit_list(self, n) -> list[dict]:  # noqa: ANN001  [cadence-baseline: ANN001]
         """The PR's commits, oldest first, as squash_message() takes them (TD-232). GitHub's list
         stops at 250, so its length is compared with the PR's own `commits` count: a mismatch raises
         ForgeUnreadable, and a longer PR is never squashed with part of its trailers."""
@@ -606,7 +606,7 @@ class GitHub(_CLI):
             raise ForgeUnreadable("gh gave no html_url for the new comment")
         return str(url)
 
-    def post_pr_comment(self, n, body: str) -> str:
+    def post_pr_comment(self, n, body: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         """Post ``body`` as a comment on PR ``n``; its URL (TD-303)."""
         return self._comment(f"repos/{{owner}}/{{repo}}/issues/{int(n)}/comments", body)
 
@@ -615,11 +615,11 @@ class GitHub(_CLI):
         return self._comment(f"repos/{{owner}}/{{repo}}/commits/{sha}/comments", body)
 
     @staticmethod
-    def head_ref(n) -> str:
+    def head_ref(n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         """The ref origin serves a PR's head under — a fork's head included."""
         return f"refs/pull/{int(n)}/head"
 
-    def _not_started(self, run_id) -> str | None:
+    def _not_started(self, run_id) -> str | None:  # noqa: ANN001  [cadence-baseline: ANN001]
         """The annotation saying Actions never started this check run's job, or None. An
         unreadable answer is None: the run stays red, as it read before."""
         try:
@@ -795,7 +795,7 @@ class GitHub(_CLI):
                 for p in self._json(["pr", "list", "--state", "open", "--limit", str(limit),
                                      "--json", "number,headRefName,files"])]
 
-    def pr_diff(self, n) -> str:
+    def pr_diff(self, n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return self._run(["pr", "diff", str(int(n))], env=_QUIET)
 
     def create_pr(self, head: str, base: str, title: str, body: str) -> str:
@@ -847,18 +847,18 @@ class GitLab(_CLI):
                        + ("(agent-cadence run adopt_repo_settings.sh)" if os.environ.get("CADENCE_REPO_ROOT", "").strip()
                           else "(scripts/adopt_repo_settings.sh)"))   # TD-164: a pinned repo has no scripts/
 
-    def __init__(self, slug: str | None = None, **kw):
+    def __init__(self, slug: str | None = None, **kw):  # noqa: ANN003  [cadence-baseline: ANN003]
         super().__init__(slug=slug, **kw)
         host, _, path = (slug or "").partition("/")
         self.host, self.path = host or "gitlab.com", path
         self.project = f"projects/{quote(path, safe='')}"
 
     @staticmethod
-    def ref(n) -> str:
+    def ref(n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return f"!{n}"
 
     @staticmethod
-    def retarget_hint(n, base: str) -> str:
+    def retarget_hint(n, base: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return f"`glab mr update {n} --target-branch {base}`"
 
     @staticmethod
@@ -871,7 +871,7 @@ class GitLab(_CLI):
     def _api(self, endpoint: str, *extra: str) -> list[str]:
         return ["api", "--hostname", self.host, endpoint, *extra]
 
-    def _get(self, endpoint: str, paginate: bool = False):
+    def _get(self, endpoint: str, paginate: bool = False):  # noqa: ANN202  [cadence-baseline: ANN202]
         if not paginate:
             return self._json(self._api(endpoint))
         try:
@@ -907,7 +907,7 @@ class GitLab(_CLI):
             "draft": bool(m.get("draft")),
         }
 
-    def pr(self, n) -> dict:
+    def pr(self, n) -> dict:  # noqa: ANN001  [cadence-baseline: ANN001]
         rec = self.record(self._get(f"{self.project}/merge_requests/{int(n)}"))
         diffs = self._get(f"{self.project}/merge_requests/{int(n)}/diffs?per_page=100", paginate=True)
         rec["files"] = [d.get("new_path") for d in diffs or []]
@@ -1022,7 +1022,7 @@ class GitLab(_CLI):
                         "files": [d.get("new_path") for d in diffs or []]})
         return out
 
-    def pr_diff(self, n) -> str:
+    def pr_diff(self, n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         """MR ``!n``'s changes as one unified diff: each file's ``---``/``+++`` lines and its hunks. A file
         GitLab leaves out (``too_large`` or ``collapsed``, its ``diff`` empty) makes it unreadable, never
         a diff that silently lacks a line the gate sweep looks for."""
@@ -1093,7 +1093,7 @@ class GitLab(_CLI):
             out.append(rec)
         return out
 
-    def comments(self, n, timeout: float | None = None) -> list[dict]:
+    def comments(self, n, timeout: float | None = None) -> list[dict]:  # noqa: ANN001  [cadence-baseline: ANN001]
         """[{author, created_at, updated_at, body}] of the MR's notes, oldest first, GitLab's
         own events (system notes) left out. A token that cannot read notes gets 403 here —
         "cannot read", never "no review" (…/discussions would answer [] instead)."""
@@ -1112,7 +1112,7 @@ class GitLab(_CLI):
     def commit_parents(self, sha: str) -> int:
         return len(self._get(f"{self.project}/repository/commits/{sha}").get("parent_ids") or [])
 
-    def commit_list(self, n) -> list[dict]:
+    def commit_list(self, n) -> list[dict]:  # noqa: ANN001  [cadence-baseline: ANN001]
         """The MR's commits, oldest first, as squash_message() takes them (TD-232). GitLab lists them
         newest first and with no cap or count to compare, so `--paginate` reading every page is the
         check: a page that cannot be read raises ForgeUnreadable."""
@@ -1172,7 +1172,7 @@ class GitLab(_CLI):
         return out
 
     @staticmethod
-    def head_ref(n) -> str:
+    def head_ref(n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return f"refs/merge-requests/{int(n)}/head"
 
     def statuses(self, sha: str, name: str | None = None) -> list[dict]:
@@ -1207,7 +1207,7 @@ class GitLab(_CLI):
                             "-f", f"description={fit(description, self.STATUS_LIMIT)}",
                             *(["-f", f"target_url={target_url}"] if target_url else [])), env=_QUIET_GLAB)
 
-    def post_pr_comment(self, n, body: str) -> str:
+    def post_pr_comment(self, n, body: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         """Post ``body`` as a note on MR ``n``; its URL (TD-303). Not yet run against a real project: GitLab's
         documented create, whose answer carries the note's id and no URL, so the URL is made from it."""
         note = self._object(self._run(self._api(f"{self.project}/merge_requests/{int(n)}/notes", "-X", "POST",
@@ -1443,7 +1443,7 @@ def head_lag(root: "Path | str", pr: dict, timeout: float = 10.0) -> tuple[str, 
 PR_SEARCH_LIMIT = 100   # in_flight's page per search; a full one reads as "cannot see all"
 
 
-def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tuple[list[str], int]:
+def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tuple[list[str], int]:  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
     """Is ledger entry `tid` (TD-NNN) already being worked — cadence.md §2.9's check before a TD,
     or one step of one, and again right before the work starts. Three lookups, one line each:
     the PRs naming the id in any state, origin's branches naming it (`td137-…`, `TD-137-…`), and
@@ -1562,7 +1562,7 @@ def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tu
     return lines, 0
 
 
-def _ts(s):
+def _ts(s):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """An ISO time as an aware datetime; a bare date or a zoneless time reads as UTC, so
     `--since 2026-10-01` compares with GitLab's zoned merged_at instead of raising."""
     from datetime import datetime, timezone
@@ -1592,7 +1592,7 @@ def _pages(text: str) -> list:
     return out
 
 
-def show(v) -> str:
+def show(v) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """A setting's value as one `name=value` line carries it: true/false/null, a plain word
     as is, anything with a newline, a quote or a space as a JSON string (GitLab's template)."""
     if v is None:
@@ -1603,7 +1603,7 @@ def show(v) -> str:
     return v if re.fullmatch(r"[A-Za-z0-9_.:-]+", v) else json.dumps(v)
 
 
-def unshow(v: str):
+def unshow(v: str):  # noqa: ANN201  [cadence-baseline: ANN201]
     """show()'s inverse: true/false as booleans, a JSON string as its text, else the word."""
     if v in ("true", "false"):
         return v == "true"
@@ -1819,7 +1819,7 @@ def _email(value: str) -> str:
     return (m.group(1) if m else value).strip().lower()
 
 
-def squash_message(title: str, ref: str, commits: list[dict], gate: list[str], merger: str,
+def squash_message(title: str, ref: str, commits: list[dict], gate: list[str], merger: str,  # noqa: C901  [cadence-baseline: C901]
                    override: str | None = None) -> tuple[str, str]:
     """(subject, body) of the squash: `<title> (<ref>)`; a one-commit PR's body is that commit's body,
     a longer one's each commit oldest first as `* <subject>` then its body; then one blank line and
@@ -1887,7 +1887,7 @@ def read_gate(path: str, n: int) -> tuple[str, list[str], str | None]:
     return expect, lines, unverified
 
 
-def squash_files(f, n: int, gate: str, out: str, why: str | None, env: "dict | None" = None) -> None:
+def squash_files(f, n: int, gate: str, out: str, why: str | None, env: "dict | None" = None) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
     """`forge.py squash-message`: DIR/subject, DIR/body and DIR/sha for PR n, composed from the gate
     file and the PR's commits (TD-177's design 2). Merges nothing. Raises SquashRefused or
     ForgeUnreadable with the reason when it composes nothing."""
@@ -1922,7 +1922,7 @@ def squash_files(f, n: int, gate: str, out: str, why: str | None, env: "dict | N
             fh.write(text)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     import argparse
     ap = argparse.ArgumentParser(description="the forge adapter (TD-103)")
     sub = ap.add_subparsers(dest="cmd", required=True)

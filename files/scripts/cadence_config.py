@@ -96,7 +96,7 @@ KEYS = {
 }
 
 
-def _count(v) -> int:
+def _count(v) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]
     """A threshold (TD-134): a whole number >= 1, as a TOML integer or a string of one."""
     if isinstance(v, bool) or not (isinstance(v, int) or (isinstance(v, str) and v.strip().isascii() and v.strip().isdigit())):
         raise ValueError(f"must be a whole number of 1 or more, not {v!r}")
@@ -110,7 +110,7 @@ COUNT_KEYS = ("sweep-every", "deep-sweep-every", "pr-stale-days", "escalate-over
               "design-rounds", "design-rounds-wide", "design-hold-rounds")
 
 
-def _hold_rounds(v) -> int:
+def _hold_rounds(v) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]
     """design-hold-rounds (TD-281): a count of at least 2 — one round cannot show a trend."""
     try:
         n = _count(v)
@@ -292,7 +292,7 @@ PIN_FIELDS = ("source", "ref")
 PIN_SOURCE_RE = r"[A-Za-z][A-Za-z0-9+.-]*://\S+|[^/\s:]+:\S+|/\S*"   # the launcher's SOURCE_RE
 
 
-def _pin_problems(label: str, v) -> list[str]:
+def _pin_problems(label: str, v) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
     if label != REPO_FILE:
         return [f"{label}: [{PIN_TABLE}] is the repo's pin — put it in {REPO_FILE}; not read here"]
     if not isinstance(v, dict):
@@ -326,7 +326,7 @@ def precheck_paths(files: list[tuple[str, dict]]) -> list[tuple[list[str], str]]
     return []
 
 
-def _paths_problems(label: str, v) -> list[str]:
+def _paths_problems(label: str, v) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
     if label != REPO_FILE:
         return [f"{label}: [{PATHS_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
     if not isinstance(v, dict):
@@ -357,7 +357,7 @@ def far_reaching(files: list[tuple[str, dict]]) -> dict | None:
     return None
 
 
-def _far_problems(label: str, v) -> list[str]:
+def _far_problems(label: str, v) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
     if label != REPO_FILE:
         return [f"{label}: [{FAR_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
     if not isinstance(v, dict):
@@ -451,7 +451,7 @@ def _lint_tiers(v: str) -> list[str]:
     return [t for t in LINT_TIERS if t in names]
 
 
-def _lint_problems(label: str, v) -> list[str]:
+def _lint_problems(label: str, v) -> list[str]:  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
     if label != REPO_FILE:
         return [f"{label}: [{LINT_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
     if not isinstance(v, dict):
@@ -572,7 +572,7 @@ def sources(repo: str | None) -> list[tuple[str, dict]]:
     return out
 
 
-def resolve(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:
+def resolve(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:  # noqa: C901  [cadence-baseline: C901]
     if key in REPO_KEYS:
         for label, table in files:
             if label == REPO_FILE and key in table:
@@ -611,7 +611,7 @@ def first(models: str) -> str:
     return models.split(",")[0].strip()
 
 
-def _valid(key: str, v, label: str):
+def _valid(key: str, v, label: str):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     if key not in VALIDATE:
         return v
     try:
@@ -620,7 +620,7 @@ def _valid(key: str, v, label: str):
         raise ConfigError(f"{label}: {key} {e}") from None
 
 
-def check(files: list[tuple[str, dict]]) -> list[str]:
+def check(files: list[tuple[str, dict]]) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     problems = []
     for label, table in files:
         for k, v in table.items():
@@ -740,7 +740,7 @@ def optouts(repo: str) -> list[str]:
     return out
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", nargs="?", choices=["get", "opt-outs"])
     ap.add_argument("key", nargs="?")
@@ -781,7 +781,7 @@ def main(argv: list[str]) -> int:
                 value = first(value)
             print(value if isinstance(value, str) else json.dumps(value))
             return 0
-        rows = {k: dict(zip(("value", "from"), resolve(k, files))) for k in ALL_KEYS}
+        rows = {k: dict(zip(("value", "from"), resolve(k, files), strict=True)) for k in ALL_KEYS}
     except ConfigError as e:
         print(f"cadence_config: {e}", file=sys.stderr)
         return 2

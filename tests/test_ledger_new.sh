@@ -6,7 +6,8 @@
 # what the gate would fail is refused before any take (an unknown Type, a prose wait), and so is a
 # cross-repo blocker its roster repo does not have; --id files under a taken id and refuses an
 # untaken one; a v1 ledger, two stdin sections and missing --priority/--why are usage errors.
-# One run names every refusal, and --help says the rules it refuses on (TD-313).
+# One run names every refusal, and --help says the rules it refuses on (TD-313) and the values Type and
+# Priority take; a refusal under --id names that id (TD-350).
 # Offline: origin is a local bare repo, the roster a temp dir; HOME/XDG are temp dirs.
 set -u
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -242,6 +243,32 @@ h=$(COLUMNS=2000 lp new --help)
 grep -q -- '--title .*plain words.*no file path, code name.*such as "' <<< "$h" && grep -q -- '--id .*Id take line is written from that take' <<< "$h" \
   && [ "$(grep -cE -- '--(why|fix|done-when) FILE .*no paragraph after its first may open in bold' <<< "$h")" = 3 ] \
   && ok "new --help states the title's rule, the bold rule and that --id writes Id take" || bad "help: $h"
+
+# TD-350: a refusal names the id --id gave, and a provisional one only without it; --help names the values
+was=$(last "$O")
+lp new --id TD-900 --title typed --priority Low --type bug --why "$TMP/why.md" >/dev/null 2>"$TMP/err"; r1=$?
+lp new --id TD-77 --title typed --priority Low --type bug --why "$TMP/why.md" >/dev/null 2>"$TMP/err2"; r2=$?
+[ $r1 -eq 1 ] && [ "$(grep -oE 'TD-[0-9]+' "$TMP/err" | sort -u)" = TD-900 ] && grep -q "TD-900: unknown Type 'bug'" "$TMP/err" \
+  && ! grep -q provisional "$TMP/err" && grep -q 'nothing was written' "$TMP/err" \
+  && [ $r2 -eq 1 ] && [ "$(grep -oE 'TD-[0-9]+' "$TMP/err2" | sort -u)" = TD-077 ] && [ "$(last "$O")" = "$was" ] \
+  && ok "a refusal under --id names that id, at §2.2's width, and no other, and calls it provisional nowhere" \
+  || bad "--id refusal (r1=$r1 r2=$r2): $(cat "$TMP/err" "$TMP/err2")"
+lp new --title typed --priority Low --type bug --why "$TMP/why.md" >/dev/null 2>"$TMP/err"; r1=$?
+p=$(sed -n "s/.*refused — ⚠ \(TD-[0-9]*\): unknown Type 'bug'.*/\1/p" "$TMP/err")
+lp new --id TD-001 --title typed --priority Low --type bug --why "$TMP/why.md" >/dev/null 2>"$TMP/err2"; r2=$?
+[ $r1 -eq 1 ] && [ -n "$p" ] && grep -q "no id was taken and nothing was written ($p above is provisional)" "$TMP/err" \
+  && [ $r2 -eq 2 ] && grep -q 'TD-001 is in the ledger' "$TMP/err2" && grep -q "$p: unknown Type" "$TMP/err2" \
+  && grep -q "($p above is provisional)" "$TMP/err2" && [ "$(last "$O")" = "$was" ] \
+  && ok "without --id, or with one the ledger holds, the refusal names a provisional id and says so" \
+  || bad "provisional (r1=$r1 r2=$r2 p=$p): $(cat "$TMP/err" "$TMP/err2")"
+lp new --id TD-000 --title typed --priority Low --why "$TMP/why.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 2 ] && grep -q "id is TD-n, n from 1, not 'TD-000'" "$TMP/err" && ! grep -q Traceback "$TMP/err" \
+  && ok "--id TD-000 is a usage error, not a traceback" || bad "TD-000 (rc=$rc): $(cat "$TMP/err")"
+for c in new set; do
+  h=$(COLUMNS=2000 lp "$c" --help)
+  grep -q -- '--priority PRIORITY .*High, Medium or Low' <<< "$h" && grep -q -- '--type TYPE .*debt or feature' <<< "$h" \
+    && ok "$c --help names the values Priority and Type take" || bad "$c help: $h"
+done
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

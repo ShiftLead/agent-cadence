@@ -88,9 +88,9 @@ import uuid
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cadence_config as C  # noqa: E402  # sibling SYNC script: the one settings reader (§9.18)
-import forge as F  # noqa: E402  # sibling SYNC script: the forge's open PRs and their head refs
-import ledger as L  # noqa: E402  # sibling SYNC script: the ledger paths and the format's readers
+import cadence_config as C  # sibling SYNC script: the one settings reader (§9.18)
+import forge as F  # sibling SYNC script: the forge's open PRs and their head refs
+import ledger as L  # sibling SYNC script: the ledger paths and the format's readers
 
 COUNTER = "cadence/ledger-ids"
 COUNTER_REF = f"refs/heads/{COUNTER}"
@@ -153,8 +153,8 @@ def tid(n: int) -> str:
 
 # -- the open PRs: one read, shared with check_cadence.py's ledger row -------------------------
 
-def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, base: bool = False,
-             notes: list | None = None, be=None) -> tuple[dict, list]:
+def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, base: bool = False,  # noqa: C901  [cadence-baseline: C901]
+             notes: list | None = None, be=None) -> tuple[dict, list]:  # noqa: ANN001  [cadence-baseline: ANN001]
     """({n: {"head": ids, "base": ids | None, "sha": head}}, unread) for the forge's open PRs. Each head is
     fetched by the forge's head_ref into PR_NS (one fetch, head by head if the batch fails), and
     its ledger and archive read whole. With base, the ids at each head's merge-base with
@@ -428,7 +428,7 @@ def porcelain_line(out: str, err: str) -> str:
     return lines[-1] if lines else "push failed"
 
 
-def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:
+def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:  # noqa: C901  [cadence-baseline: C901]
     res: dict = {"ids": [], "reserved": False, "taken_by": None, "id_take": None, "why": "", "unread": [], "warnings": []}
     warnings = res["warnings"]
     default = L.N.default_branch(root)
@@ -568,7 +568,7 @@ def show(root: Path, n: int, by: str | None, as_json: bool) -> int:
     return 0 if res["id_take"] else 2
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--count", type=int, default=1, help=f"how many ids, 1 to {MAX_COUNT}")
     ap.add_argument("--by", help="who takes them (a front end passes its caller's name); default the "

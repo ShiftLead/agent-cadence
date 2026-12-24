@@ -88,7 +88,8 @@ the marks on a pass alone, [base …] with --pr. <host> is
 $CADENCE_HOST, else the machine's `host-alias`, else left out, never the machine's own name (TD-240).
 A red status names the failing tests (TD-227), pytest's short-summary FAILED/ERROR <nodeid> and
 run_tests.sh's `FAILED: <suites>`, before the command, so that a cut falls on the command:
-`exit N in <s>s on <host>: <failures>; <cmd>`. Output of any other kind adds no name. When the names do not
+`exit N in <s>s on <host>: <failures>; <cmd>`. Output of any other kind adds no name; a line whose
+reading fails adds `(an output line not read: <error>)` before them, counted as a name. When the names do not
 all fit whole it is `exit N in <s>s on <host>: <the names that fit>, +N more`: every name shown is a whole
 id, there is no command, and the count is the names left out. Every name is then in a comment on the PR (on
 the commit, under --commit) that the status's target_url links to (TD-303): its first line is
@@ -216,7 +217,7 @@ def narrow(entries: list[tuple[list[str], str]], paths: list[str] | None) -> tup
     return None
 
 
-def read_head(fg, n: int, root: str, fork_ok: bool = False) -> tuple[dict, str] | int:
+def read_head(fg, n: int, root: str, fork_ok: bool = False) -> tuple[dict, str] | int:  # noqa: ANN001  [cadence-baseline: ANN001]
     """(the PR, its head sha) once that head is fetched from origin, else the exit code, having
     said why. A fork's head, or one the forge does not say is not a fork's, is refused before it
     is fetched unless `fork_ok` (TD-207)."""
@@ -250,7 +251,7 @@ def read_head(fg, n: int, root: str, fork_ok: bool = False) -> tuple[dict, str] 
     return pr, sha
 
 
-def overtaken(fg, n: int, sha: str) -> str | None:
+def overtaken(fg, n: int, sha: str) -> str | None:  # noqa: ANN001  [cadence-baseline: ANN001]
     """TD-357: why PR ``n``'s head ``sha``, read before the wait for a suite slot, is no longer worth a run:
     the PR has another head, or is not open. None when it is as it was, or cannot be read (said here).
     Not read_head(): that refuses a PR it cannot read, and fetches."""
@@ -326,7 +327,7 @@ def passed_for(desc: str | None, cmd: str, merge_base: str) -> bool:
     return bool(m) and (desc or "").startswith("passed ") and m[1] == f"{base_tag(merge_base)} {cmd_tag(cmd)}"
 
 
-def same_tree_pass(fg, root: str, pr: dict, sha: str, cmd: str, merge_base: str) -> tuple[str, str] | None:
+def same_tree_pass(fg, root: str, pr: dict, sha: str, cmd: str, merge_base: str) -> tuple[str, str] | None:  # noqa: ANN001  [cadence-baseline: ANN001]
     """TD-245: (an earlier head of this PR whose tree is the head's own, the description of the passing
     `cadence/precheck` it carries for this same command and merge-base), else None. The candidates are local: the PR's own
     commits (the head's ancestors not on its base) and every value this clone saw its branch take (the
@@ -496,7 +497,7 @@ def comment_parts(sha: str, rc: int, names: list[str], cmd: str) -> list[str]:
     return out
 
 
-def post_names(fg, n: int | None, sha: str, parts: list[str]) -> str:
+def post_names(fg, n: int | None, sha: str, parts: list[str]) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """Post the parts on PR ``n`` (on the commit when None), last first so each links to the next; the
     first one's URL, which the status links to."""
     url = ""
@@ -507,7 +508,7 @@ def post_names(fg, n: int | None, sha: str, parts: list[str]) -> str:
     return url
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--pr", type=int)
@@ -737,8 +738,8 @@ def main(argv: list[str] | None = None) -> int:
                         out = None
                 try:
                     failures.extend(failed_names(raw.decode("utf-8", errors="replace")))
-                except Exception:   # noqa: BLE001 — a name we cannot read never stops the drain
-                    pass
+                except Exception as e:   # noqa: BLE001 — a name we cannot read never stops the drain: the red status says so
+                    failures.insert(0, f"(an output line not read: {type(e).__name__})")   # first, so that no long list hides it
         reader = threading.Thread(target=tee, daemon=True)
         reader.start()
         try:

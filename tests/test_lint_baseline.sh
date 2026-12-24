@@ -188,4 +188,54 @@ print(wrong or "OK")
 P
 ); rc=$?; [ "$out" = OK ] && ok "9 $i forms of an excuse are read as ruff reads them" || bad "9"
 
+# 10. a stale code of an excuse that excuses more than its line goes, and the comment with it when none is left (TD-391)
+repo 'tiers = "bug, dead"'; save x
+wide() {   # wide NAME TEXT WANTED RECORDED: --baseline makes WANTED of it, and --fix-stale does where nothing is to be recorded
+  printf '{"tools": {"ruff": "%s"}}\n' "$VER" | put docs/lint-baseline.json; printf "$2" | put src/a.py
+  run --baseline; [ "$rc" = 0 ] && [ "$(cat "$R/src/a.py"; echo .)" = "$(printf "$4"; echo .)" ] && passes "10 $1: --baseline" || { out="$out$(cat "$R/src/a.py")"; bad "10 $1: --baseline"; }
+  printf "$2" | put src/a.py; run; says RUF100 || bad "10 $1: it is not stale to begin with"
+  run --fix-stale; [ "$rc" = 0 ] && [ "$(cat "$R/src/a.py"; echo .)" = "$(printf "$3"; echo .)" ] && ok "10 $1: --fix-stale" || { out="$out$(cat "$R/src/a.py")"; bad "10 $1: --fix-stale"; }
+}
+same() { wide "$1" "$2" "$3" "$3"; }
+F401='  # noqa: F401  [cadence-baseline: F401]'
+for c in '# ruff: noqa: F811' '# flake8: noqa: F811' '# ruff: file-ignore[F811]' '# ruff: disable[F811]' '# ruff: ignore[F811]' '# ruff: noqa: F811 because' '# ruff: noqa: F811 F811'; do
+  same "$c" "$c\nX = 1\n" 'X = 1\n'
+done
+wide "the file's own fault is recorded" '# ruff: noqa: F811\nimport os\n' 'import os\n' "import os$F401\n"
+same "the code that holds stays" '# ruff: noqa: F811, F401 why\nimport os\n' '# ruff: noqa: F401 why\nimport os\n'
+same "in brackets too" '# ruff: file-ignore[F811, F401] why\nimport os\n' '# ruff: file-ignore[F401] why\nimport os\n'
+same "an author's code that is not asked for stays" '# ruff: noqa: F811, T201\nX = 1\n' '# ruff: noqa: T201\nX = 1\n'
+same "a disable and its enable go together" 'X = 1\n# ruff: disable[F811]\nY = 1\n# ruff: enable[F811]\n' 'X = 1\nY = 1\n'
+same "and are cut alike" '# ruff: disable[F811, F401]\nimport os\n# ruff: enable[F811, F401]\nimport re  # noqa: F401 why\n' '# ruff: disable[F401]\nimport os\n# ruff: enable[F401]\nimport re  # noqa: F401 why\n'
+same "at the end of a line" 'X = "\xc3\xa9"  # ruff: ignore[F811]\n' 'X = "\xc3\xa9"\n'
+same "a comment beside it stays" '# Say it. # ruff: noqa: F811 # And this.\nX = 1\n' '# Say it. # And this.\nX = 1\n'
+same "a stale excuse of the line beside it goes" 'X = 1  # noqa: F811  # ruff: ignore[F401]\nY = 1  # ruff: ignore[F401]  # noqa: F811\n' 'X = 1\nY = 1\n'
+same "one that holds stays as it is" 'import os  # NOQA:F401 why  # ruff: ignore[F811]\n' 'import os  # NOQA:F401 why\n'
+wide "a fault on its own line" 'import os  # ruff: ignore[F811]\n' 'import os\n' "import os$F401\n"
+same "a comma after the last code" 'import os  # ruff: ignore[F811, F401,]\nX = 1  # ruff: ignore[F811,]\n' 'import os  # ruff: ignore[F401]\nX = 1\n'
+same "two of them on a line" '# ruff: file-ignore[F811]  # ruff: noqa: F841\nX = 1\n' 'X = 1\n'
+same "a code named twice that holds stays" '# ruff: noqa: F401, F401\nimport os\n' '# ruff: noqa: F401\nimport os\n'
+same "line ends are kept" 'X = 1\r\n# ruff: noqa: F811\r\nY = 1\r\n' 'X = 1\r\nY = 1\r\n'
+printf '# ruff: noqa: F811\nimport os  # noqa: F401  [cadence-baseline: F401]\n' | put src/a.py; save x
+run --next; [ "$rc" = 0 ] && says "F401" && ok "10b --next reads the record beside one" || bad "10b"
+printf 'import os  # noqa  # ruff: ignore[F811]\n' | put src/a.py; run --fix-stale; is src/a.py 'import os  # noqa' "10c --fix-stale leaves a bare noqa beside one"
+out=$(python3 - "$DC/files/scripts" <<'P'
+import sys
+sys.path.insert(0, sys.argv[1])
+import lint
+tool = lint.Ruff("/", {"rule": {}}, {"drops": [], "tiers": []})
+tool.wide_stale = {("src/a.py", 1): [(0, {"E501"})]}
+try:
+    print("left as", tool.narrow_wide(("src/a.py", 1), "# ruff: noqa: F811"))
+except lint.CannotRun as e:
+    print(e.args, vars(e))
+P
+); rc=$?; says 'src/a.py:1: `# ruff: noqa: F811` excuses more than its line, and is stale for E501: take that out of the comment by hand' && ok "10e one it cannot cut is refused, with its cure" || bad "10e"
+conf 'tiers = "bug"'; printf '# ruff: noqa: F811\nimport os\n' | put src/a.py; run --fix-stale
+is src/a.py '# ruff: noqa: F811
+import os' "10d with the dead tier off it is its author's"
+
+printf 'try:\n    X = 1\nexcept Exception:  # noqa: BLE001  [cadence-baseline: BLE001]  # ruff: ignore[F811]\n    X = 2\n' | put src/a.py; cp "$R/src/a.py" "$TMP/a.py"; run --fix-stale
+cmp -s "$R/src/a.py" "$TMP/a.py" && ok "10f beside a marker too" || { out="$out$(cat "$R/src/a.py")"; bad "10f"; }
+
 finish

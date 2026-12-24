@@ -247,5 +247,18 @@ AGENT_CADENCE_REG_DIR="$TMP/none" python3 "$RS" >/dev/null 2>&1; rc1=$?
 python3 "$RS" --repo "$TMP/nope" >/dev/null 2>&1; rc2=$?
 [ "$rc1" = 2 ] && [ "$rc2" = 2 ] && ok "11 no roster or a missing --repo exits 2" || bad "11 rc=$rc1/$rc2"
 
+# TD-387: the per-round column is reviews / fact-checks / closing reads, a round a group; an older record has no closing reads
+got=$(python3 - "$DC/files/scripts" <<'P'
+import sys
+sys.path.insert(0, sys.argv[1])
+import review_stats as S
+r = dict.fromkeys(("repo", "plan", "class", "source", "decided"), "x") | dict.fromkeys(("reviews", "fact_checks", "rounds"), 2)
+r |= {"age_days": None, "tokens_by_model": {}, "post_build_defects": []}
+for per in ({"reviews": [1, 2], "fact_checks": [3, 4], "closing_reads": [5, 6]}, {"reviews": [1, 2], "fact_checks": [3, 4]}):
+    print(S.per_design_lines([r | {"build_changing_per_round": per}])[3].split(" | ")[11])
+P
+)
+[ "$got" = "$(printf '%s\n' '1/3/5 2/4/6' '1/3/0 2/4/0')" ] && ok "TD-387 the per-round column's order" || bad "TD-387 per-round column: $got"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

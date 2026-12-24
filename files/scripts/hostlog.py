@@ -72,7 +72,7 @@ except ImportError:  # pragma: no cover — 3.9+ has it
     ZoneInfoNotFoundError = Exception  # type: ignore[assignment,misc]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ledgerboard as LB  # noqa: E402  # sibling SYNC package: the check line, since and the count, defined once
+import ledgerboard as LB  # sibling SYNC package: the check line, since and the count, defined once
 
 # ---------------------------------------------------------------------------------------------
 # The configuration's vocabulary (rules 8, 9, 11)
@@ -130,7 +130,7 @@ def format_problem(fmt: str) -> str | None:
     return None
 
 
-def source_problems(table: object, where: str, *, host: bool = False) -> list[str]:
+def source_problems(table: object, where: str, *, host: bool = False) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """Every problem of one source table alone (rule 8): its keys, their types and forms. ``host`` is the
     host's own `[repos."R".sources.<name>]`, which may also hold `public_kinds`."""
     if not isinstance(table, dict):
@@ -191,7 +191,7 @@ def parse_toml(text: str, what: str) -> dict:
         raise ConfigError(f"{what} does not parse: {e}") from None
 
 
-def repo_problems(conf: dict) -> list[str]:
+def repo_problems(conf: dict) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """Every per-table problem of the repo's file (rule 8): any one refuses the whole file."""
     out = []
     for k in conf:
@@ -228,7 +228,7 @@ def repo_problems(conf: dict) -> list[str]:
     return out
 
 
-def host_problems(conf: dict) -> list[str]:
+def host_problems(conf: dict) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """Every problem of the host's file (rules 9, 11): any one makes it unreadable, an error for every repo."""
     out = []
     for k in conf:
@@ -449,7 +449,7 @@ class Budget:
             raise LimitHit(f"max_seconds ({self.lim['max_seconds']}) reached")
 
 
-def zip_entries(raw, size: int) -> int | None:
+def zip_entries(raw, size: int) -> int | None:  # noqa: ANN001  [cadence-baseline: ANN001]
     """A zip's entry count from its end-of-central-directory record, read before the directory is parsed
     (None when it cannot be found, or the zip64 marker stands in it: the size charge bounds those)."""
     tail = min(size, 22 + 65535)
@@ -479,7 +479,7 @@ def sniff(head: bytes) -> str | None:
     return None
 
 
-def _decompressor(kind: str):
+def _decompressor(kind: str):  # noqa: ANN202  [cadence-baseline: ANN202]
     if kind == "gzip":
         return zlib.decompressobj(16 + zlib.MAX_WBITS)
     if kind == "bzip2":
@@ -496,7 +496,7 @@ class Stream(io.RawIOBase):
 
     OUT = CHUNK * 4
 
-    def __init__(self, raw, kind: str | None, budget: Budget, head: bytes = b"") -> None:
+    def __init__(self, raw, kind: str | None, budget: Budget, head: bytes = b"") -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
         self.raw, self.kind, self.budget = raw, kind, budget
         self.d = _decompressor(kind) if kind else None
         self.pending, self.tail, self.out = head, b"", b""
@@ -543,7 +543,7 @@ class Stream(io.RawIOBase):
         self.budget.take(len(got))
         return got
 
-    def readinto(self, b) -> int:
+    def readinto(self, b) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]
         while not self.out and not self.eof:
             self.out = self._more()
         n = min(len(b), len(self.out))
@@ -568,7 +568,7 @@ def read_n(s: Stream, n: int) -> bytes:
 # Rule 12: records
 # ---------------------------------------------------------------------------------------------
 
-def parse_iso_time(value: str, tz) -> datetime | None:
+def parse_iso_time(value: str, tz) -> datetime | None:  # noqa: ANN001  [cadence-baseline: ANN001]
     """jsonl's `at` string, in the design's ISO subset only (never fromisoformat): an aware UTC time, or
     None when the form or a value is out of range. A time with no zone is read in ``tz`` (fold=0)."""
     m = ISO_RE.fullmatch(value)
@@ -617,7 +617,7 @@ class Lines:
     """`records = "lines"`: strftime formats tried in order, the first to match locking the file in; a line
     that matches no format (or another one, once locked) continues the record before it."""
 
-    def __init__(self, src: dict, tz, mtime: float, skip) -> None:
+    def __init__(self, src: dict, tz, mtime: float, skip) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
         self.formats = [(f, len(f.split()), not re.search(r"%[Yy]", f.replace("%%", ""))) for f in src["at"]]
         self.tz, self.kind, self.skip = tz, src.get("kind"), skip
         try:
@@ -645,7 +645,7 @@ class Lines:
             return dt, rest
         return None
 
-    def records(self, lines, max_record: int):
+    def records(self, lines, max_record: int):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
         cur: dict | None = None
         size = 0
         for line in lines:
@@ -674,7 +674,7 @@ class Lines:
             yield cur
 
 
-def jsonl_records(lines, src: dict, tz, skip):
+def jsonl_records(lines, src: dict, tz, skip):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     fields = {"at": "at", **src.get("fields", {})}
     for line in lines:
         try:
@@ -696,7 +696,7 @@ def jsonl_records(lines, src: dict, tz, skip):
                "repo": _str(_dotted(obj, fields["repo"])) if "repo" in fields else None}
 
 
-def split_lines(stream, max_line: int, skip):
+def split_lines(stream, max_line: int, skip):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """Decoded lines (UTF-8, invalid bytes replaced), a line past ``max_line`` bytes skipped and counted."""
     buf = b""
     over = False
@@ -809,7 +809,7 @@ class Reader:
             except Exception as e:  # noqa: BLE001 — one file's failure is its error; the read goes on (rule 10)
                 self.errors.append(f"{p}: cannot be read: {type(e).__name__}: {e}")
 
-    def one_file(self, p: str, real: str) -> None:
+    def one_file(self, p: str, real: str) -> None:  # noqa: C901  [cadence-baseline: C901]
         problem, vis = self.roots.judge(real)
         if problem:
             self.errors.append(problem)
@@ -876,7 +876,7 @@ class Reader:
         else:
             self.errors.append(f"{name}: {e}")
 
-    def archive(self, p: str, raw, head: bytes, kind: str | None, young: bool, vis: str) -> None:
+    def archive(self, p: str, raw, head: bytes, kind: str | None, young: bool, vis: str) -> None:  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
         outer = Stream(raw, kind if kind in ("gzip", "bzip2", "xz") else None, self.budget, head)
         members = self.src.get("members", ["**/*"])
         try:
@@ -915,7 +915,7 @@ class Reader:
             else:
                 self.errors.append(f"{p}: a corrupt archive: {e}")
 
-    def zip_members(self, p: str, fobj, members: list[str], vis: str, young: bool) -> None:
+    def zip_members(self, p: str, fobj, members: list[str], vis: str, young: bool) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
         with zipfile.ZipFile(fobj) as zf:
             for info in zf.infolist():
                 self.budget.tick()
@@ -936,7 +936,7 @@ class Reader:
                 except Exception as e:  # noqa: BLE001 — encrypted, an unsupported method, a corrupt member
                     self.errors.append(f"{p}!{info.filename}: cannot be read: {type(e).__name__}: {e}")
 
-    def tar_members(self, p: str, stream, members: list[str], vis: str, young: bool) -> None:
+    def tar_members(self, p: str, stream, members: list[str], vis: str, young: bool) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
         with tarfile.open(fileobj=stream, mode="r|") as tf:
             for ti in tf:
                 self.budget.tick()
@@ -952,7 +952,7 @@ class Reader:
                 if m is not None:
                     self.member(f"{p}!{ti.name}", m, ti.mtime, vis, young)
 
-    def member(self, name: str, m, mtime: float, vis: str, young: bool) -> None:
+    def member(self, name: str, m, mtime: float, vis: str, young: bool) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
         """An archive member, read in memory, never extracted: one layer of its own compression."""
         head = m.read(512)
         kind = sniff(head)
@@ -1019,7 +1019,7 @@ def result(outcome: str, *, count: int = 0, evidence: str | None = None, skipped
             "problem": problem}
 
 
-def run_check(line: str, *, repo_text: str, host_path: str, repo: str, visibility: str,
+def run_check(line: str, *, repo_text: str, host_path: str, repo: str, visibility: str,  # noqa: C901  [cadence-baseline: C901]
               since: str | None, profiles: list[str] | None = None) -> dict:
     """One `host-log` check's outcome on this host, by rule 2's order of tests."""
     chk = LB.parse_check(line)
@@ -1123,7 +1123,7 @@ def validate(repo_path: str, ledger: str | None) -> tuple[list[str], list[str]]:
     return validate_text(text, repo_path, led)
 
 
-def validate_text(text: str, where: str, ledger_text: str | None) -> tuple[list[str], list[str]]:
+def validate_text(text: str, where: str, ledger_text: str | None) -> tuple[list[str], list[str]]:  # noqa: C901  [cadence-baseline: C901]
     """``validate()`` on texts: the repo file's ``text`` (``where`` names it in a problem) and, given, the
     ledger's open text — so the merge gate can judge a commit's files without a checkout (TD-230)."""
     try:
@@ -1157,7 +1157,7 @@ def validate_text(text: str, where: str, ledger_text: str | None) -> tuple[list[
     return probs, warns
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(prog="hostlog.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="one host-log check's outcome on this host, as one JSON object")

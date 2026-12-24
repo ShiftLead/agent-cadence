@@ -3,11 +3,12 @@
 # People write it; tools only read it.
 
 # The merge gate (cadence.md §4.12): `files/scripts/precheck.py --pr <n>` runs this in a clean
-# worktree at the PR's head and records cadence/precheck on it. CI=true makes a SKIP fail. The
+# worktree at the PR's head and records cadence/precheck on it. The lint set below runs first, so a new
+# fault fails in seconds and not after the suite. CI=true makes a SKIP fail. The
 # publish gate runs last (TD-189): this repo is public, so a PR that adds a private name — a machine
 # path, a repo on the roster, a name the machine's publish-names lists — fails here, before it is
 # published by merging. Findings meant to be public are accepted in docs/publish-accept.txt.
-precheck = "ruff check files/scripts/ && CI=true ./run_tests.sh && git ls-files -z | python3 files/scripts/cadence_layer.py --publish-check --accept docs/publish-accept.txt --files-from -"
+precheck = "python3 files/scripts/lint.py && CI=true ./run_tests.sh && git ls-files -z | python3 files/scripts/cadence_layer.py --publish-check --accept docs/publish-accept.txt --files-from -"
 
 # The publish gate needs the machine's publish-names to run here; a machine without them exits 2
 # rather than pass every name the list would flag (TD-189).
@@ -22,6 +23,16 @@ ledger-ids-host = "off"
 # §9.18.4's advice: eight files in under a minute, on about one core, are no suite, and need no slot.
 [precheck-paths]
 "docs/ledger/* docs/user_attention.md docs/user_attention/*" = "python3 files/scripts/ledger.py --check && CI=true ./run_tests.sh --only tests/ledger_readers.txt && git ls-files -z | python3 files/scripts/cadence_layer.py --publish-check --accept docs/publish-accept.txt --files-from -"
+
+# The recommended lint set, on trial here (cadence.md §4.12.13, TD-336). The faults there were on the day it was taken are
+# recorded on their lines and worked off by the open `Clean-up: lint` entry (§4.12.14). `style` and `format` are each
+# turned on by the pull request that cures theirs. ruff.toml's `extend-select` keeps what the repo already checked of `style`.
+[lint]
+set = "2026-12"
+tiers = "bug, dead, types, complexity"
+type-checker = "off"
+# both vendored and byte-held (vendor_ledgerboard.sh): a fault there is ledgerboard's to cure
+skip = ["files/scripts/ledgerboard/**", "tests/ledgerboard/**"]
 
 # What is far-reaching here (cadence.md §4.8, TD-281, set by the person on 2026-11-17, TD-289): every
 # payload change reaches every consumer, so a design whose builds change the rules every session

@@ -83,14 +83,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agent_sessions  # noqa: E402  # sibling SYNC script: the session adapter — who is running a lift (TD-218)
-import ledgerboard as LB  # noqa: E402  # sibling SYNC package: the board format (ShiftLead/ledgerboard; the vendored tag is tests/ledgerboard.MANIFEST's)
-import person_text as PT  # noqa: E402  # sibling SYNC script: text a person reads, checked at its writer (TD-268)
+import agent_sessions  # sibling SYNC script: the session adapter — who is running a lift (TD-218)
+import ledgerboard as LB  # sibling SYNC package: the board format (ShiftLead/ledgerboard; the vendored tag is tests/ledgerboard.MANIFEST's)
+import person_text as PT  # sibling SYNC script: text a person reads, checked at its writer (TD-268)
 from ledgerboard import (
-    Refused,  # noqa: E402,F401  # re-exported: tests reach it as board_edit.Refused
+    Refused,  # re-exported: tests reach it as board_edit.Refused
 )
 from ledgerboard import (
-    board as LBB,  # noqa: E402  # sibling SYNC package: the board writer (ShiftLead/ledgerboard v3.0)
+    board as LBB,  # sibling SYNC package: the board writer (ShiftLead/ledgerboard v3.0)
 )
 
 TOOL = "board_edit"
@@ -160,7 +160,7 @@ def reply_fills_form(item: LB.BoardItem | None, text: str) -> str | None:
     return LB.fill_form(text, item.answers)
 
 
-def person_text_refused(a) -> bool:
+def person_text_refused(a) -> bool:  # noqa: ANN001  [cadence-baseline: ANN001]
     """TD-268: an ``add`` of a ``decide`` or ``act`` line is held to the person-text rules (``person_text.py``):
     every problem printed, True when one refuses the write (rules 1–3; rule 4 warns)."""
     if a.action != "add" or a.kind not in ("decide", "act"):
@@ -205,7 +205,7 @@ head alone, is refused. A reply that begins so fills the form, and is the decide
 undecided decide or look, or a watch with the look's pair; any other words are a reply."""
 
 
-def _parse(argv: list[str]):
+def _parse(argv: list[str]):  # noqa: ANN202  [cadence-baseline: ANN202]
     ap = LBB.parser()
     ap.prog = "board_edit.py"
     ap.description = __doc__.split("\n", 1)[0]
@@ -234,7 +234,7 @@ def _parse(argv: list[str]):
     return a
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] in RETIRED:
         print(f"board_edit: {RETIRED[argv[0]]}", file=sys.stderr)

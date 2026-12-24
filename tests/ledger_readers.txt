@@ -33,7 +33,7 @@ test_parity.sh
 # root: test_ledger_v2.sh 1 files/ and tests/fixtures/
 # root: test_ledgerboard_fixtures.sh 1 checksums tests/ledgerboard/
 # root: test_lift.sh 1 files/ alone
-# root: test_lint.sh 1 ruff over files/scripts and launcher
+# root: test_lint.sh 1 lint.py over this checkout, which reads its Python, ruff.toml and docs/cadence.toml
 # root: test_lint_baseline.sh 1 sources tests/fixtures/lint_repo.sh, which uses files/scripts alone
 # root: test_lint_measure.sh 1 sources tests/fixtures/lint_repo.sh too
 # root: test_lint_measure_list.sh 1 sources tests/fixtures/lint_repo.sh too

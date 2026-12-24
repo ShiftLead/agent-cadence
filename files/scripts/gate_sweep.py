@@ -93,18 +93,19 @@ import subprocess
 import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agent_sessions as A  # noqa: E402  # sibling SYNC script: whether an answer's day can be to a gate's (TD-338)
-import cadence_config as C  # noqa: E402  # sibling SYNC script: the settings, host-alias among them (TD-240)
-import event_checks as E  # noqa: E402  # sibling SYNC script: the event runner
-import forge as F  # noqa: E402  # sibling SYNC script: the one place a forge's CLI runs
-import ledger as L  # noqa: E402  # sibling SYNC script: the ledger's readers and the roster
-import ledgerboard as LB  # noqa: E402  # sibling SYNC file: the formats and sweep(), defined once
-import nudge_user_attention as N  # noqa: E402  # sibling SYNC script: the roster and default-branch readers
-import review_stats as RS  # noqa: E402  # sibling SYNC script: the review record's reader
-from ledgerboard import board as LBB  # noqa: E402  # the package's board writer
+import agent_sessions as A  # sibling SYNC script: whether an answer's day can be to a gate's (TD-338)
+import cadence_config as C  # sibling SYNC script: the settings, host-alias among them (TD-240)
+import event_checks as E  # sibling SYNC script: the event runner
+import forge as F  # sibling SYNC script: the one place a forge's CLI runs
+import ledger as L  # sibling SYNC script: the ledger's readers and the roster
+import ledgerboard as LB  # sibling SYNC file: the formats and sweep(), defined once
+import nudge_user_attention as N  # sibling SYNC script: the roster and default-branch readers
+import review_stats as RS  # sibling SYNC script: the review record's reader
+from ledgerboard import board as LBB  # the package's board writer
 
 
 class Unreadable(Exception):
@@ -156,7 +157,7 @@ def board_of(root: Path) -> tuple[tuple | None, str]:
     return (origin_url(root), root.name, board), source
 
 
-def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, today_local: date,
+def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, today_local: date,  # noqa: C901  [cadence-baseline: C901]
          reask_days: int = LB.SWEEP_REASK_DAYS, event_age_days: int = LB.SWEEP_EVENT_AGE_DAYS) -> dict:
     """The sweep's plan for the repo at ``top``: sweep()'s ``{to_file, to_close, lifts}``, with ``repo``,
     ``source``, ``boards`` (each board read, by its sweep name) and ``checks`` (each event gate's outcome).
@@ -279,7 +280,7 @@ def unanswered(text: str, checks: list[dict], boards: list, repo: str, today_utc
 ROUNDS_ANSWER = "one more round"   # the answer only a design's end-of-rounds item offers (cadence.md §4.8.19)
 
 
-def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,
+def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
                    unread: list[str]) -> list[dict]:
     """Each design whose person's Go is on a board and not in its review record (TD-344): ``{id, path, person,
     date, item}``. A Go pressed in a tool lifts the gates in a PR that may touch no other file (cadence.md
@@ -442,7 +443,7 @@ class Scratch:
             quiet("branch", "-D", self.branch)
 
 
-def _ship(top: Path, wt: Path, be, branch: str, base: str, subject: str, body: str) -> str:
+def _ship(top: Path, wt: Path, be, branch: str, base: str, subject: str, body: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """Commit everything in ``wt``, push ``branch``, open its PR; the PR's URL."""
     for args in (("add", "-A"), ("commit", "-q", "-m", subject)):
         r = _git(wt, *args)
@@ -481,7 +482,7 @@ def _writable(path: str, name: str) -> None:
 OTHER_BRANCH = "notices/"        # a PR on another repo's board: notices/<this repo>-sweep-<UTC date> (TD-229)
 
 
-def _other_board(top: Path, repo: str, board: str, root: str | None, items: list[dict], keys: list[str], be, *,
+def _other_board(top: Path, repo: str, board: str, root: str | None, items: list[dict], keys: list[str], *,
                  today_local: date, today_utc: date, by: str) -> str:
     """File ``items`` on, and close ``keys`` on, another roster repo's ``board`` by a PR in that repo (TD-229, as
     ``ledger.py set``'s notices do since TD-226): a temporary worktree of its clone at ``root``, at its
@@ -521,7 +522,7 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
                 # sweep() writes the Context as <repo>#TD-n; a bare TD-n in the words would read as that repo's own
                 m = re.match(r"\S+#(TD-\d+)\b", it["context"])
                 bare = L.bare_id(m.group(1)) if m else None
-                fix = (lambda x: bare.sub(f"{repo.lower()}#{m.group(1)}", x)) if bare else (lambda x: x)
+                fix = partial(bare.sub, f"{repo.lower()}#{m.group(1)}") if m and bare else (lambda x: x)
                 detail = ({k: [fix(x) for x in v] if isinstance(v, list) else fix(v)
                            for k, v in it["detail"].items()} if it["detail"] else None)
                 LBB.apply(LBB.plan_add(path, fix(it["text"]), due=today_local.isoformat(), context=it["context"],
@@ -545,7 +546,7 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
         return f"board {board}: not done — {e}"
 
 
-def _record_go(top: Path, x: dict, opened: list[dict], be, default: str) -> str:
+def _record_go(top: Path, x: dict, opened: list[dict], be, default: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """Write one of ``unrecorded_gos()`` into its review record by a PR of its own. One line: what was done."""
     who = f"record {x['id']} Go by {x['person']}"
     branch = f"{RECORD_BRANCH}{x['id']}/go-{x['date']}"
@@ -576,7 +577,7 @@ def _record_go(top: Path, x: dict, opened: list[dict], be, default: str) -> str:
         return f"{who}: not done — {e}"
 
 
-def apply(top: Path, p: dict, be, *, today_local: date, today_utc: date, by: str) -> list[str]:
+def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, today_utc: date, by: str) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """Make the plan's writes on this repo's forge (§4.4): each lift and each recorded Go as its own tool PR, and the items and
     closes on this repo's own board as one sweep PR. What was done or skipped, one line each; RuntimeError /
     ForgeUnreadable stop only the PR they hit."""
@@ -665,7 +666,7 @@ def apply(top: Path, p: dict, be, *, today_local: date, today_utc: date, by: str
     for board in sorted({*p["to_file"], *p["to_close"]} - {own}):
         got, ks = list(p["to_file"].get(board, [])), list(p["to_close"].get(board, []))
         if got or ks:
-            said.append(_other_board(top, p["repo"], board, roots.get(board), got, ks, be,
+            said.append(_other_board(top, p["repo"], board, roots.get(board), got, ks,
                                      today_local=today_local, today_utc=today_utc, by=by))
 
     items = list(p["to_file"].get(own, [])) + extra
@@ -707,7 +708,7 @@ def apply(top: Path, p: dict, be, *, today_local: date, today_utc: date, by: str
     return said
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--timeout", type=float, default=E.TIMEOUT, help="seconds per forge call of an event check")

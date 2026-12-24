@@ -349,12 +349,12 @@ LEDGER_V2_RE = re.compile(r"docs/ledger/(?:README\.md|(?:archive/)?TD-\d+\.md)")
 ARCHIVE_LOST = "⚠ the archive lost "   # ledger.archive_loss_flags()'s error, which the row names first (TD-179)
 
 
-def ledger_touched(files):
+def ledger_touched(files):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The ledger paths among a PR's files: v1's two files, or a v2 ledger's README and entry files."""
     return [p for p in files or [] if p in LEDGER_FILES or LEDGER_V2_RE.fullmatch(p)]
 
 
-def ledger_pair_at(L, root, ref):
+def ledger_pair_at(L, root, ref):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(ledger text, archive text, why not, (ledger path, archive path)) at ``ref``, in whichever layout
     it has there (ledger.py's layout_at()): text None when there is no ledger at ref, why a v2 ledger's
     damage (v2_problems())."""
@@ -373,7 +373,7 @@ class GhError(Exception):
     pass
 
 
-def run(cmd, cwd=None, env=None):
+def run(cmd, cwd=None, env=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     try:
         p = subprocess.run(
             cmd, cwd=cwd, capture_output=True, text=True, timeout=60, check=False, env=env
@@ -397,7 +397,7 @@ F: Any = None
 FORGE: Any = None   # the backend for this run
 
 
-def parse_ts(s):
+def parse_ts(s):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if not s:
         return None
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
@@ -413,19 +413,19 @@ GIT_ENV = {
 }
 
 
-def git(args, cwd=None):
+def git(args, cwd=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     try:
         return run(["git", *args], cwd=cwd, env=GIT_ENV)
     except GhError:
         return None
 
 
-def repo_root():
+def repo_root():  # noqa: ANN201  [cadence-baseline: ANN201]
     top = git(["rev-parse", "--show-toplevel"])
     return top.strip() if top else None
 
 
-def load_forge(root):
+def load_forge(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The backend for root, or the reason there is none: the TD-098 "PRs not checked"
     line for a forge the cadence cannot read yet, or forge.py missing beside this script."""
     global F, FORGE
@@ -447,13 +447,13 @@ def load_forge(root):
 # --- rows -------------------------------------------------------------------------
 
 
-def row(rule, status, detail) -> dict[str, Any]:
+def row(rule, status, detail) -> dict[str, Any]:  # noqa: ANN001  [cadence-baseline: ANN001]
     # Any, not str: review's row carries `acknowledged: True` (TD-076), which a strict checker
     # in a consumer (its pyright) refuses on a dict inferred as dict[str, str].
     return {"rule": rule, "status": status, "detail": detail}
 
 
-def merge_parents(sha, root):
+def merge_parents(sha, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """How many parents the merge commit has: from git when this clone holds the commit
     (TD-103 — git already knows), else from the forge. Zero from git is never believed: a
     shallow clone's boundary commit lists none, and a squash is never a root commit."""
@@ -465,7 +465,7 @@ def merge_parents(sha, root):
     return FORGE.commit_parents(sha)
 
 
-def row_pr(pr, root=None):
+def row_pr(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if pr["state"] == "closed":
         return row("pr", "na", f"PR {pr['ref']} was closed without merging")
     if pr["state"] != "merged":
@@ -487,7 +487,7 @@ def row_pr(pr, root=None):
     )
 
 
-def row_review(pr):
+def row_review(pr):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     try:
         comments = FORGE.comments(pr["number"])
     except F.ForgeUnreadable as e:
@@ -596,7 +596,7 @@ def row_review(pr):
     return out
 
 
-def review_model(rest):
+def review_model(rest):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The reviewer's model in a `cadence-review:` line's rest (stripped of ` ·-`): the text before
     its first `·`, stripped of spaces — `unknown` where that is empty, or is `code` or `docs` (a
     comment that skipped the model field). For the gate file's `Review:` lines (TD-231)."""
@@ -604,7 +604,7 @@ def review_model(rest):
     return "unknown" if model in ("", "code", "docs") else model
 
 
-def odd_verdict(body):
+def odd_verdict(body):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The verdict word of the last `cadence-review:` line in `body` when REVIEW_RE reads none
     of its lines, else None — a review written with a word of the reviewer's own (TD-116)."""
     lines = body.splitlines()
@@ -619,7 +619,7 @@ REVIEW_FIX = ("post a comment whose first line is `cadence-review: SHIP|FIXED|BL
               "<code|docs> · <n> findings` and whose last line signs it (cadence.md §4.9; procedures/cadence.md step 3)")
 
 
-def odd_sentence(odd):
+def odd_sentence(odd):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """What the row says when the only review lines carry a verdict REVIEW_RE refuses: never
     accepted, and the cure named (TD-116)."""
     words = sorted({w for _, w in odd}, key=[w for _, w in odd].index)
@@ -635,7 +635,7 @@ def odd_sentence(odd):
 CI_REGISTER_GRACE = 120
 
 
-def _ci_coming(pr, sha):
+def _ci_coming(pr, sha):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Why an open PR's empty check-run list is not yet "no CI", or None. Two pieces of
     evidence, each one forge call; a call that fails is no evidence, and the row stays na."""
     try:
@@ -702,16 +702,16 @@ def _precheck() -> tuple[str | None, str | None]:
 TRIGGER_FILTERS = ("branches", "branches-ignore", "paths", "paths-ignore", "tags", "tags-ignore")
 
 
-def _strip(line):
+def _strip(line):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     return re.sub(r"\s+#.*$", "", line).rstrip()
 
 
-def _names(value):
+def _names(value):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """`[a, b]`, `a`, or `{a: …}` as a list of bare names (quotes dropped)."""
     return [x.split(":")[0].strip().strip("'\"") for x in _split(value.strip().strip("{}[]"))]
 
 
-def _split(text):
+def _split(text):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """`text` split at its top-level commas (a flow list or mapping's items)."""
     out, depth, cur = [], 0, ""
     for ch in text:
@@ -725,7 +725,7 @@ def _split(text):
     return [x.strip() for x in [*out, cur] if x.strip()]
 
 
-def _flow_filters(text):
+def _flow_filters(text):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """The filter lists of a flow mapping: `{branches: [main], paths: [a]}`."""
     got = {}
     for f in TRIGGER_FILTERS:
@@ -735,12 +735,12 @@ def _flow_filters(text):
     return got
 
 
-def workflow_triggers(text):
+def workflow_triggers(text: str) -> dict[str, dict[str, list[str]]] | None:  # noqa: C901  [cadence-baseline: C901]
     """{event: {filter: [values]}} for a workflow file's top-level `on:` — enough YAML for
     the trigger shapes GitHub documents (a name, a list, a mapping with filter lists, flow or
     block), read without a parser (stdlib only). None when the file has no `on:` this can read."""
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
+    lines = iter(text.splitlines())   # one pass: the block below goes on from the line after `on:`
+    for line in lines:
         m = re.match(r"""^(?:on|"on"|'on'|true)\s*:(.*)$""", _strip(line))
         if m:
             break
@@ -759,7 +759,7 @@ def workflow_triggers(text):
     if inline:
         return {n: {} for n in _names(inline)}
     block = []
-    for line in lines[i + 1:]:
+    for line in lines:
         t = _strip(line)
         if not t.strip():
             continue
@@ -804,7 +804,7 @@ def workflow_triggers(text):
     return out
 
 
-def _hits(patterns, default):
+def _hits(patterns, default):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Whether GitHub's branch filter `patterns` matches `default`: in order, the last pattern
     that matches decides, and a `!` one excludes (fnmatch's `*` also crosses `/` — near enough
     for a default branch's name)."""
@@ -826,7 +826,7 @@ FORK_HEAD_RE = re.compile(r"github\.event\.pull_request\.head\.repo\.full_name\s
 EVENT_IS_RE = re.compile(r"""github\.event_name\s*==\s*(?:'(\w+)'|"(\w+)")""")
 
 
-def _fork_only_if(cond):
+def _fork_only_if(cond):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Whether a job's `if:` value is false on every same-repo pull_request."""
     c = cond.strip()
     if len(c) > 1 and c[0] == c[-1] and c[0] in "'\"":   # a quoted scalar: `if: "…"`
@@ -845,7 +845,7 @@ def _fork_only_if(cond):
     return True
 
 
-def fork_only(text):
+def fork_only(text):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """Whether every job of a workflow file has an `if:` that skips a same-repo pull_request — the
     fork-only form, which runs a fork's PR in the forge's sandbox and no other PR (TD-207). False
     when it has no `jobs:` this can read, or a job with no such `if:` — one that is a block scalar,
@@ -886,7 +886,7 @@ def fork_only(text):
     return bool(jobs) and all(c is not None and _fork_only_if(c) for c in jobs)
 
 
-def gating_events(triggers, default, fork_only_jobs=False):
+def gating_events(triggers, default, fork_only_jobs=False):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The events of `triggers` that run on every PR or every push to `default`; a pull_request
     event whose every job is fork-only (`fork_only_jobs`, TD-207) runs on no same-repo PR."""
     found = []
@@ -907,7 +907,7 @@ def gating_events(triggers, default, fork_only_jobs=False):
     return found
 
 
-def actions_warnings(root, default, precheck_set):
+def actions_warnings(root, default, precheck_set):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The ⚠ clauses TD-148's detector adds to an open PR's ci row."""
     warns = []
     if not precheck_set:
@@ -936,7 +936,7 @@ def actions_warnings(root, default, precheck_set):
 HEAD_SAFE_EVENTS = ("workflow_dispatch", "schedule", "workflow_call")
 
 
-def _default_only_push(f, default, head_branch):
+def _default_only_push(f, default, head_branch):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Whether a push trigger's filters `f` let it run only on pushes to `default`, which cannot
     post on a PR's head when that head is another branch (TD-156 amendment). Every `branches`
     entry must be the literal default — `_hits()` asks whether the default matches, not whether
@@ -949,7 +949,7 @@ def _default_only_push(f, default, head_branch):
     return bool(head_branch) and head_branch != default
 
 
-def head_workflows(root, sha, default=None, head_branch=None, cross_repo=None):
+def head_workflows(root, sha, default=None, head_branch=None, cross_repo=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The workflows at commit `sha` — the PR's head, so one the PR itself adds counts — that may
     post a check run there (TD-156): any that runs on an event outside HEAD_SAFE_EVENTS other
     than a tag-only push, filters or not — a filter narrows when it runs, not whether (TD-163) —
@@ -990,7 +990,7 @@ def head_workflows(root, sha, default=None, head_branch=None, cross_repo=None):
     return found
 
 
-def row_ci(pr, root=None):
+def row_ci(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if pr.get("state") == "open" and root:
         # TD-186: right after a push the forge still names the previous head, and a stale green
         # there reads as the PR's while `gh pr merge` merges the commit nothing checked
@@ -1008,7 +1008,7 @@ def row_ci(pr, root=None):
     return r
 
 
-def _row_ci(pr, root=None):
+def _row_ci(pr, root=None):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
     sha = pr.get("head_sha")
     if not sha:
         return row("ci", "unknown", "no head sha")
@@ -1062,7 +1062,7 @@ def _row_ci(pr, root=None):
 OK_CONCLUSIONS = ("success", "skipped", "neutral", "not_run")
 
 
-def _judge_runs(pr, sha, runs, required=None, runs_unread=False):
+def _judge_runs(pr, sha, runs, required=None, runs_unread=False):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """The ci verdict on `runs`. With a base branch that requires checks (TD-178), only those
     and the precheck's status are judged: a required one missing is unknown (the forge holds
     the merge for it), and a run nothing requires that failed or still runs is a note, never
@@ -1092,7 +1092,7 @@ def _judge_runs(pr, sha, runs, required=None, runs_unread=False):
     return r
 
 
-def _judge(pr, sha, runs):
+def _judge(pr, sha, runs):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     # TD-117: a repo with `precheck` set is judged by it. An open PR whose head carries no
     # cadence/precheck status has not been checked, whatever else ran — no evidence, not a pass.
     want = None
@@ -1124,7 +1124,7 @@ def _judge(pr, sha, runs):
     return out
 
 
-def _judge_read(pr, sha, runs):
+def _judge_read(pr, sha, runs):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     if not runs:
         coming = _ci_coming(pr, sha) if pr["state"] == "open" else None
         if coming:
@@ -1194,7 +1194,7 @@ def _judge_read(pr, sha, runs):
     return row("ci", "pass", f"{len(runs)} check run(s) green on {sha[:7]}")
 
 
-def row_base(pr, root):
+def row_base(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     base = pr.get("base")
     if not base:
         return row("base", "unknown", f"{FORGE.cli} gave no base branch")
@@ -1233,7 +1233,7 @@ def row_base(pr, root):
     )
 
 
-def ledger_edit_check(pr, root):
+def ledger_edit_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """TD-073: `ledger.py --check --since` on this PR's ledger edit. Returns (errors, note):
     errors is a list of flag texts that fail the row, note a clause for the row's detail
     ("" when there is nothing to say). Reads commits, never the working tree — the check
@@ -1305,7 +1305,7 @@ def ledger_edit_check(pr, root):
     return errors, note
 
 
-def ledger_ids_check(pr, root):
+def ledger_ids_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """TD-124, on an open PR only: (fails, warns) for the ids it adds — those in its head's ledger
     and archive and not in its merge-base's, so an archive move and main merged in are not new.
     A new id main already holds, or another open PR also adds as new, fails (named with that PR;
@@ -1369,7 +1369,7 @@ def ledger_ids_check(pr, root):
     return fails, warns
 
 
-def row_ledger(pr, root=None):
+def row_ledger(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     errors, note = ledger_edit_check(pr, root)
     try:
         fails, warns = ledger_ids_check(pr, root)
@@ -1426,7 +1426,7 @@ def row_ledger(pr, root=None):
     )
 
 
-def worktrees(root):
+def worktrees(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     out = git(["worktree", "list", "--porcelain"], cwd=root) or ""
     found, cur = {}, {}
     for line in out.splitlines() + [""]:
@@ -1443,13 +1443,13 @@ def worktrees(root):
 _FETCHED = set()
 
 
-def fetch_once(root):
+def fetch_once(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if root not in _FETCHED:  # once per run, not once per merged PR in a --since window
         _FETCHED.add(root)
         git(["fetch", "-q", "origin"], cwd=root)
 
 
-def landed(root, wt, branch, fetch=True):
+def landed(root, wt, branch, fetch=True):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """cadence §1 scoped diff: the branch's own files identical to origin/<default>.
     fetch=False reads origin/<default> as it stands (check_base.py at SessionStart,
     which must not touch the network — the attention hook fetched just before it)."""
@@ -1474,7 +1474,7 @@ def landed(root, wt, branch, fetch=True):
     return p.returncode == 0
 
 
-def _patch_id(root, args):
+def _patch_id(root, args):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """`git patch-id --stable` of `git <args>`'s diff, or None. `args` is a porcelain `diff` or
     `show`, given `--no-color` here: under a person's `color.ui`/`color.diff = always` git colours
     it even into this pipe, and `git patch-id` finds no patch in coloured text (TD-310)."""
@@ -1490,15 +1490,15 @@ def _patch_id(root, args):
 _COMMIT_MARK = re.compile(r"(?:\A|(?<=\0))\x01([0-9a-f]{40,64})(?=\0|\n|\Z)")
 
 
-def _commit_files(listing):
+def _commit_files(listing: str) -> list[tuple[str, frozenset[str]]]:
     """[(sha, the file names it changed)] of a `git log --name-only -z --format=%x01%H`. A mark counts
     only where a record starts, so a file name that holds \\x01 splits nothing."""
     parts = _COMMIT_MARK.split(listing)
     return [(sha, frozenset(f.strip("\n") for f in rest.split("\0")) - {""})
-            for sha, rest in zip(parts[1::2], parts[2::2])]
+            for sha, rest in zip(parts[1::2], parts[2::2], strict=True)]
 
 
-def _listable(names):
+def _listable(names):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Whether a listing's names can be compared with these: _commit_files() strips the newline git
     writes after a commit's mark, so a name that begins or ends with one is not told apart."""
     return not any("\x01" in f or f != f.strip("\n") for f in names)
@@ -1510,7 +1510,7 @@ class MainLine:
     oldest merge-base asked about, where one branch at a time had main's history read again for each.
     The tip is fixed when this is made, so a fetch in the middle of a run moves no answer."""
 
-    def __init__(self, root):
+    def __init__(self, root):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
         self.root = root
         ref = default_ref(root)
         self.ref = (git(["rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], cwd=root) or "").strip() or ref
@@ -1519,7 +1519,7 @@ class MainLine:
         self.unreadable = False
         self.patches = {}       # a branch's names -> {sha: its patch-id over them, or None}
 
-    def candidates(self, base, names):
+    def candidates(self, base, names):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
         """The commits in base..tip that changed every one of `names`, or None when this list cannot
         say, and the caller asks git for this branch alone."""
         if self.unreadable or not _listable(names):
@@ -1542,7 +1542,7 @@ class MainLine:
         want = set(names)
         return [sha for sha, files in self.commits[:n] if want <= files]
 
-    def _read(self, n):
+    def _read(self, n):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         """Extend the list to n commits. Read as bytes: one file name on main that is not UTF-8 must
         not cost every branch its answer. `--no-renames`: a rename would list the new name alone."""
         have = len(self.commits)
@@ -1561,7 +1561,7 @@ class MainLine:
         return True
 
 
-def _main_patch_ids(root, base, ref, names, cands=None, known=None):
+def _main_patch_ids(root, base, ref, names, cands=None, known=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """The patch-ids, over `names`, of the first-parent commits in base..ref that could carry
     the branch's patch — or None when they cannot be had this way (a git without
     `--no-diff-merges`), and the caller asks commit by commit. TD-078: one `git show` and one
@@ -1584,7 +1584,7 @@ def _main_patch_ids(root, base, ref, names, cands=None, known=None):
     known = {} if known is None else known
     new = [sha for sha in cands if sha not in known]
 
-    def ask(some):
+    def ask(some):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         # an explicit format: under a user's format.pretty the message is not indented, and a
         # diff pasted into one would be patch-id'd as the commit's own; --no-color, see _patch_id
         log = git(["log", "--no-color", "--no-walk=unsorted", "--no-diff-merges", "--format=commit %H", "-p",
@@ -1607,7 +1607,7 @@ def _main_patch_ids(root, base, ref, names, cands=None, known=None):
     return {known[sha] for sha in cands} - {None}
 
 
-def landed_since_edited(root, branch, squash=None, main=None):
+def landed_since_edited(root, branch, squash=None, main=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-059: the scoped test answers "is the branch's content on main NOW", so a branch
     whose squash later had its files edited again on main reads "not landed" forever. The
     second question — did it land on main, which has edited those files since?
@@ -1660,7 +1660,7 @@ def landed_since_edited(root, branch, squash=None, main=None):
     return "reverted" if undone else "yes"
 
 
-def row_worktree(pr, root):
+def row_worktree(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     if pr["state"] != "merged":
         why = "closed unmerged"
         if pr["state"] != "closed":
@@ -1719,7 +1719,7 @@ def row_worktree(pr, root):
     )
 
 
-def row_pushed(pr, root):
+def row_pushed(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if pr["state"] in ("merged", "closed"):
         return row("pushed", "na", pr["state"])
     if not root:
@@ -1743,7 +1743,7 @@ def row_pushed(pr, root):
     return row("pushed", "pass", f"{branch} is pushed")
 
 
-def _origin_hook(root, ref):
+def _origin_hook(root, ref):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """(known, blob sha or None) of an EXECUTABLE deploy hook at `ref`; known is False
     when `ref` cannot be read at all."""
     out = git(["ls-tree", ref, "--", DEPLOY_HOOK.replace(os.sep, "/")], cwd=root)
@@ -1755,7 +1755,7 @@ def _origin_hook(root, ref):
     return True, None
 
 
-def row_deploy(pr, root):
+def row_deploy(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if not root:
         return row("deploy", "na", "no clone here")
     hook = os.path.join(root, DEPLOY_HOOK)
@@ -1824,7 +1824,7 @@ LEDGER_DIR = "docs/ledger"  # a split ledger (TD-160): rank_path() names its ran
 SWEEP_STAMPS = ("Swept", "Swept-deep")  # the stamp lines a sweep writes (cadence §3); their shape is ledgerboard's
 
 
-def _lb():
+def _lb():  # noqa: ANN202  [cadence-baseline: ANN202]
     """The board format, defined once: the sibling SYNC package ledgerboard/ (ShiftLead/ledgerboard),
     imported when a board is read — as this script imports its other siblings — so the rows that
     read no board run without it."""
@@ -1836,7 +1836,7 @@ def _lb():
     return ledgerboard
 
 
-def rank_file(root, pr):
+def rank_file(root, pr):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The rank file of the ledger the PR's commit holds (TD-170): ``docs/ledger/rank.yml`` where that
     tree has a split ledger, else v1's beside LEDGER — also when there is no root or commit to read."""
     sha = pr.get("merge_sha") if pr.get("state") == "merged" else pr.get("head_sha")
@@ -1850,7 +1850,7 @@ HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 _PR_MERGE_SHAS = set()  # merge commits of the PRs the --since listing returned
 
 
-def default_branch(root):
+def default_branch(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The repo's default branch NAME — cadence.md §9 "Default-branch rule": the first of
     origin/HEAD's target, init.defaultBranch, main, master that exists on origin (an
     unset or dangling origin/HEAD falls through); else main. Parity: the shell default_branch() copies and the other Python scripts
@@ -1863,11 +1863,11 @@ def default_branch(root):
     return "main"
 
 
-def default_ref(root):
+def default_ref(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return f"origin/{default_branch(root)}"
 
 
-def _board_diff(root, sha, path):
+def _board_diff(root, sha, path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """(removed lines, [(new line number, added line)]) of the board (or `path`) in `sha`, or None.
     Only lines inside a hunk count: `---`/`+++` are file headers before the first `@@`, and inside a hunk
     they are a removed `--…` or an added `++…` line (TD-238)."""
@@ -1889,7 +1889,7 @@ def _board_diff(root, sha, path):
     return removed, added
 
 
-def _show(root, sha, path):
+def _show(root, sha, path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """`path`'s text at `sha`, "" where that tree has no such file, None when git cannot read the commit."""
     if git(["rev-parse", "--verify", "-q", f"{sha}^{{commit}}"], cwd=root) is None:
         return None
@@ -1909,22 +1909,22 @@ def _show(root, sha, path):
 # items across two trees by id (TD-098's plan, *Consumers*; TD-095's plan, *Consumers*).
 
 
-def board_path(path):
+def board_path(path):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """Whether a repo path is the board's: a file under BOARD_DIR, the stub, or the v2 archive."""
     return path.startswith(BOARD_DIR + "/") or path in (BOARD_STUB, BOARD_V2_ARCHIVE)
 
 
-def _tree_ls(tree):
+def _tree_ls(tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """A {path: text} tree's ``ls`` as load_board() takes it: the names directly under a path, each subdirectory
     once as ``<name>/``; None when no path of the tree lies under it."""
-    def ls(path):
+    def ls(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         pre = path.rstrip("/") + "/"
         under = [k[len(pre):] for k in tree if k.startswith(pre)]
         return sorted({x.split("/", 1)[0] + "/" if "/" in x else x for x in under if x}) if under else None
     return ls
 
 
-def board_of(tree):
+def board_of(tree):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The board a {path: text} tree holds, through load_board(): at BOARD_DIR when the tree holds a file under
     it, else at the v2 path (a v2 board file, or nothing: an empty Board, form None)."""
     pre = BOARD_DIR + "/"
@@ -1932,7 +1932,7 @@ def board_of(tree):
     return _lb().load_board(path, _tree_ls(tree), tree.get)
 
 
-def _board_tree(root, sha, files=()):
+def _board_tree(root, sha, files=()):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """{path: text} of the board at ``sha``: every file directly in BOARD_DIR (README.md and the open items), the
     archive/ paths ``files`` names that the tree has, and the stub and v2 archive where it has them. None when the
     commit or a file cannot be read."""
@@ -1958,7 +1958,7 @@ def _board_tree(root, sha, files=()):
     return tree
 
 
-def _as_v3(board, tree):
+def _as_v3(board, tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """A v2 board (form "file") as the v3 board its split gives (ledgerboard's split_board()), so a change across
     a split pairs its items by id; any other board as it is. None when the v2 board does not split."""
     if board.form != "file":
@@ -1971,11 +1971,11 @@ def _as_v3(board, tree):
     return board_of({f"{BOARD_DIR}/{k}": v for k, v in files.items()})
 
 
-def _item_fields(it):
+def _item_fields(it):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     return it.due, it.hide_until, it.replies, (it.decided, it.decided_by, it.decided_delegate), it.closed
 
 
-def writers_made(base, head):
+def writers_made(base, head):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """True when replaying the net change of the fields an edit writes (Due:, Hide until:, new replies, Decided:,
     Closed:) through ledgerboard's edit_item(), in the writers' order (due, snooze, each new reply oldest first,
     decide, done; the replies also after decide; a decide that closes its gate item last), on the item file
@@ -1987,7 +1987,7 @@ def writers_made(base, head):
         return False
 
 
-def _writers_made(base, head):
+def _writers_made(base, head):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
     lb = _lb()
     b, h = lb.parse_item(base), lb.parse_item(head)
     if b is None or h is None or b.closed is not None:
@@ -2038,11 +2038,11 @@ def _writers_made(base, head):
     return False
 
 
-def _people_check(base, head):
+def _people_check(base, head):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Rule 6: the People: line's faults fail only when the change touches that line (README.md's)."""
     lb = _lb()
 
-    def ppl(board):
+    def ppl(board):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         return [ln for ln in (board.preamble or "").splitlines() if lb.PEOPLE_RE.match(ln)]
     touched = ppl(base) != ppl(head)
     out = []
@@ -2053,7 +2053,7 @@ def _people_check(base, head):
     return out
 
 
-def _decided_check(it, people, what, board=None):
+def _decided_check(it, people, what, board=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Rule 3: a new or changed Decided: carries its `by <person>`, on People: where the board has one. A
     delegated one (ledgerboard v3.4, TD-292), `by <delegate> for <person> (<scope>)`, also stands only where
     ledgerboard's delegate_problem() finds no fault on ``board``, the board as the change leaves it: the item has
@@ -2073,7 +2073,7 @@ def _decided_check(it, people, what, board=None):
     return None
 
 
-def _scoped(it):
+def _scoped(it):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """The item's `Scope` header value as written (ledgerboard v3.4), or None when its file has no such line: the
     kind of decision a delegate may answer. Read from the raw text, so a line the module reads as no name still
     counts (TD-292)."""
@@ -2090,7 +2090,7 @@ def _scoped(it):
 _DECIDE_LEADS = {"context": "Context", "question": "Question", "recommended": "Recommended"}
 
 
-def _new_item_problem(it, people, gate_why, where, board=None):
+def _new_item_problem(it, people, gate_why, where, board=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Why ``it``, an open item no item of the base has, is not one `board_edit.py add` would write, or None:
     item_file_problem(), the gate's own fault for it (``gate_why``), a decide's detail block, its Decided:
     (rule 3). The message names ``where``."""
@@ -2109,7 +2109,7 @@ def _new_item_problem(it, people, gate_why, where, board=None):
     return _decided_check(it, people, where, board)
 
 
-def _added_and_closed(it, people, gated, where, board=None):
+def _added_and_closed(it, people, gated, where, board=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Why ``it``, a closed item no item of the base has, is not one the change added and closed through the
     writers (TD-275), or None. Its open form — the file with its `Closed:` line taken off, at `<id>.md` — must
     pass the new-item checks (_new_item_problem; the gate's `People:` test on a decide naming a gate, where
@@ -2142,7 +2142,7 @@ def _added_and_closed(it, people, gated, where, board=None):
     return None
 
 
-def board_change_problems(base, head):
+def board_change_problems(base, head):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """[(status, message)] — `fail` or `info` — for a change of the board from the Board ``base`` to the Board
     ``head`` (design §3, ledgerboard v3.0): each item's net change, paired by id. An item the change leaves
     byte-equal is never judged; a changed open item is what the writers make of its base (writers_made), at the
@@ -2223,12 +2223,12 @@ def board_change_problems(base, head):
 ODD_BREAK_RE = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85  ]")
 
 
-def _odd_tree(tree):
+def _odd_tree(tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Whether a board tree is unreadable (None) or holds an ODD_BREAK_RE character in any file."""
     return tree is None or any(ODD_BREAK_RE.search(t) for t in tree.values())
 
 
-def gate_answer(b, h):
+def gate_answer(b, h):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """Whether one item, changed in place or closed into the archive, answers a gate item (ledgerboard v2.4, SPEC
     *The merge gate's verdicts*): open at the base, its Context naming one entry and one gate, it gains or changes a
     `Decided:` at the head (open or closed), whatever its kind (lift_pr_verdict then refuses a non-decide one, so
@@ -2240,26 +2240,26 @@ def gate_answer(b, h):
                                       != (b.decided, b.decided_by, b.decided_delegate))
 
 
-def board_gate_answers(base, head):
+def board_gate_answers(base, head):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The items a change answers as gate items (gate_answer), each base item paired with its head item by id."""
     was = {it.id: it for it in base.items if it.id is not None}
     return [(was[h.id], h) for h in [*head.items, *head.closed]
             if h.id in was and was[h.id].raw != h.raw and gate_answer(was[h.id], h)]
 
 
-def _new_items(base, head):
+def _new_items(base, head):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """The head's open items whose id no base item has."""
     ids = {it.id for it in [*base.items, *base.closed]}
     return [it for it in head.items if it.id not in ids]
 
 
-def _readme_diff_lines(root, sha):
+def _readme_diff_lines(root, sha):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """The README.md lines a commit removed and added (inside hunks), or None when the diff cannot be read."""
     got = _board_diff(root, sha, f"{BOARD_DIR}/{_lb().BOARD_README}")
     return None if got is None else got[0] + [a for _, a in got[1]]
 
 
-def _board_rel_problem(rel):
+def _board_rel_problem(rel):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Why a path under the board's directory is none a board reader reads (``README.md``, ``<id>.md`` directly
     in it, ``archive/<YYYY-MM>/<id>.md``), or None. A file elsewhere under it is read by nothing, so no check would
     judge it (TD-263's review)."""
@@ -2275,7 +2275,7 @@ def _board_rel_problem(rel):
     return f"{BOARD_DIR}/{rel} is no file a board reader reads (README.md, <id>.md, archive/<YYYY-MM>/<id>.md)"
 
 
-def classify_direct(root, sha, subject, files):
+def classify_direct(root, sha, subject, files):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """(class, detail) for one direct commit; class is stamp | board-append | board-edit | board-v2 | fail
     (ledgerboard v3.0: the board is a directory, TD-263)."""
     if not files or not all(board_path(f) for f in files):
@@ -2354,7 +2354,7 @@ DAY_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 CLEANUP_CLOSED_RE = re.compile(r"^\s*Closed:\s*\d{4}-\d{2}-\d{2}(?:\s+—\s+\S.*)?$")
 
 
-def _v2_blocks(text):
+def _v2_blocks(text):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """A v2 board file (the stub or its archive) as its blocks, in order: ``("item", item line, detail lines)`` for
     each closed item (its detail block as ledgerboard's _detail_source() reads it), ``("text", line, ())`` for
     every other line, an open item's among them (TD-277)."""
@@ -2372,7 +2372,7 @@ def _v2_blocks(text):
     return out
 
 
-def _v2_closed(line):
+def _v2_closed(line):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """A closed v2 line's (id, readable Closed: date or None, its words before the Closed: field)."""
     lb = _lb()
     got = lb.parse_closed_items(line)
@@ -2383,7 +2383,7 @@ def _v2_closed(line):
             line[: len(line) - len(text) + (c.start() if c else len(text))].rstrip())
 
 
-def _v2_first_seen(root, sha, wanted):
+def _v2_first_seen(root, sha, wanted):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """For each line in ``wanted``, the days (UTC and the commit's own, author and committer) of the oldest commit
     in ``sha``'s history that added it to the v2 board or its archive (the day it was closed, or last edited, as
     it stands) and of the oldest that added it to the archive (the day it was archived): the days its close is
@@ -2404,12 +2404,12 @@ def _v2_first_seen(root, sha, wanted):
     return {line: d | archived.get(line, set()) for line, d in first.items()}
 
 
-def _v2_only_in(dropped, kept):
+def _v2_only_in(dropped, kept):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """What a dropped closed copy alone holds, which dropping it would lose: a `Decided:`, a reply or a detail
     block, where no kept copy of its id has one. Empty when nothing is lost."""
     lb = _lb()
 
-    def held(line, detail):
+    def held(line, detail):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         it = (lb.parse_closed_items(line) or [None])[0]
         return {"a Decided:": bool(it and it.decided), "a reply": bool(it and it.replies), "a detail block": bool(detail)}
     mine = held(*dropped[1:])
@@ -2417,7 +2417,8 @@ def _v2_only_in(dropped, kept):
     return [w for w, has in mine.items() if has and not any(k[w] for k in theirs)]
 
 
-def v2_cleanup(root, old, base_t, head_t, files):
+def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, str],  # noqa: C901  [cadence-baseline: C901]
+               files: list[str]) -> tuple[str, str] | None:
     """TD-277, cadence §3.4: a pre-split cleanup of a v2 board, which ledgerboard's split_board() refuses at the
     base ("date it first", "keep one") and accepts at the head. None when the PR is no such cleanup (the base
     splits already, or the head does not); else ``(status, message)``. It passes only when, block by block,
@@ -2430,7 +2431,7 @@ def v2_cleanup(root, old, base_t, head_t, files):
         return None
     lb = _lb()
 
-    def splits(t):
+    def splits(t):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         try:
             lb.split_board(t.get(BOARD_STUB) or "", t.get(BOARD_V2_ARCHIVE) or "")
             return True
@@ -2478,7 +2479,7 @@ def v2_cleanup(root, old, base_t, head_t, files):
     if fails:
         return "fail", fails[0] + " — a cleanup only dates closed lines and drops closed copies of a kept id (cadence.md §3.4.2)"
     first = _v2_first_seen(root, old, {line for _, line, _, _ in dated})
-    for path, line, day, iid in dated:
+    for _path, line, day, iid in dated:
         days = first.get(line)
         if not days:
             return "fail", f"{iid}: the commit that wrote its line is not in {old[:7]}'s history, so its date cannot be checked"
@@ -2490,13 +2491,13 @@ def v2_cleanup(root, old, base_t, head_t, files):
         if day not in days | named:
             return "fail", (f"{iid}: dated Closed: {day}, but its close is on record on {'/'.join(sorted(days))} "
                             f"and names {', '.join(own) or 'no day'} — a cleanup dates a close by its evidence (cadence.md §3.4.2)")
-    def differs(gone, kept):
+    def differs(gone, kept):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         """Where a dropped copy and the one kept first part: each one's text around that point."""
         a, k = "\n".join([gone[0], *gone[1]]), "\n".join([kept[0], *kept[1]])
         p = next((x for x in range(min(len(a), len(k))) if a[x] != k[x]), min(len(a), len(k)))
         cut = max(0, p - 25)
 
-        def show(s):
+        def show(s):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
             return ("…" if cut else "") + s[cut:p + 45].replace("\n", " ⏎ ")
         return f"dropped «{show(a)}», kept «{show(k)}»"
     odd = [(i, differs(gone, twins[0])) for i, gone, twins in dropped if gone not in twins]
@@ -2508,7 +2509,7 @@ def v2_cleanup(root, old, base_t, head_t, files):
     return "pass", msg
 
 
-def row_board(pr, root):
+def row_board(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """TD-206, cadence §3.4: the board row. On a PR that changes the board, each item's net change across it —
     an open PR's merge-base against its head, a merged PR's merge commit against its parent — by the writers'
     rules (board_change_problems), items paired by id (ledgerboard v3.0, TD-263). A change across the board's
@@ -2560,7 +2561,7 @@ class _DocsTree(dict):
     git_io, one ``cat-file --batch`` per directory), so a verdict reading the ledger and the board never reads
     the rest of ``docs/``."""
 
-    def __init__(self, root, sha):
+    def __init__(self, root, sha):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
         super().__init__()
         here = os.path.dirname(os.path.abspath(__file__))
         if here not in sys.path:
@@ -2579,7 +2580,7 @@ class _DocsTree(dict):
             if path:
                 dict.__setitem__(self, path, None)
 
-    def __getitem__(self, path):
+    def __getitem__(self, path):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
         if not dict.__contains__(self, path):
             raise KeyError(path)
         text = dict.__getitem__(self, path)
@@ -2590,14 +2591,14 @@ class _DocsTree(dict):
             dict.__setitem__(self, path, text)
         return text
 
-    def get(self, path, default=None):
+    def get(self, path, default=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         try:
             return self[path]
         except KeyError:
             return default
 
 
-def this_repo(root):
+def this_repo(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The ``repo`` ledgerboard's verdicts name this repo by: its origin's path (origin_path(), lowercased),
     else its checkout's basename (SPEC *The gate sweep*)."""
     url = (git(["remote", "get-url", "origin"], cwd=root) or "").strip()
@@ -2609,7 +2610,7 @@ def this_repo(root):
 TRIPWIRE_REVIEW = ("tripwire-by",)
 
 
-def row_gates(pr, root):
+def row_gates(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-218, ledgerboard v2.4 (SPEC *The merge gate's verdicts*): the gates row. On a PR that touches the
     ledger or the board, ledgerboard's tripwire() — each `decision (<p>)` an entry open at the base and at the
     head loses that the diff does not account for (an answer on this repo's board, a reassign or an override)
@@ -2666,7 +2667,7 @@ def row_gates(pr, root):
 UNCOVERED_RE = re.compile(r"^(?P<tid>\S+) gains (?P<gate>decision \([^)]*\))")
 
 
-def gate_fix(kind, text):
+def gate_fix(kind, text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-244: an uncovered_decisions() refusal with the command that cures it, so a seat need not work it out."""
     m = UNCOVERED_RE.match(text) if kind == "decision-uncovered" else None
     if m:
@@ -2687,7 +2688,7 @@ LOG_SOURCES = "docs/ledger/log-sources.toml"  # the repo's host-log sources (TD-
 PERSON_PATHS = (LOG_SOURCES,)
 
 
-def board_grants_changed(root, old, new, files):
+def board_grants_changed(root, old, new, files):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-292 (ledgerboard v3.4, its plan D2/D4): what of the board's grants a change between two commits makes —
     ``["the board's Delegates: grants"]`` where ledgerboard's delegates_changed() reads the first `Delegates:`
     line's grants as differing, ``"the board's People:"`` where the `People:` names differ (case-folded, in any
@@ -2699,7 +2700,7 @@ def board_grants_changed(root, old, new, files):
     lb = _lb()
     base, head = board_of(base_t), board_of(head_t)
 
-    def folded(board):
+    def folded(board):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
         got = lb.board_people(board)
         return None if got is None else sorted(n.lower() for n in got)
     out = []
@@ -2712,7 +2713,7 @@ def board_grants_changed(root, old, new, files):
     return out
 
 
-def row_person(pr, root=None):
+def row_person(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-230: the person row. An open PR that changes one of PERSON_PATHS fails it: the person reads and
     merges that PR, never a session. Merged, it is a ⚠ (a sweep never fails history). TD-292: so does one that
     changes the board's `Delegates:` grants or its `People:` (board_grants_changed()) — who may answer for the
@@ -2756,14 +2757,14 @@ PART_OF_RE = re.compile(r"^\*\*Part of:\*\*\s*TD-0*(\d+)\b", re.M)
 RECORD_LINE_RE = re.compile(r"^\*\*(Reach|Go by):\*\*[ \t]*(.*?)[ \t]*$", re.M)
 
 
-def _show(root, sha, path):
+def _show(root, sha, path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """The text of ``path`` at ``sha``, or None where the tree has no such file."""
     if git(["cat-file", "-e", f"{sha}:{path}"], cwd=root) is None:
         return None
     return git(["show", f"{sha}:{path}"], cwd=root)
 
 
-def _far_globs(root, sha):
+def _far_globs(root, sha):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """(globs, why) from the [far-reaching] table of docs/cadence.toml at ``sha`` (TD-281 rule 5): ([], why)
     with no file, no table or no tomllib; raises ValueError naming a table cadence_config would refuse."""
     here = os.path.dirname(os.path.abspath(__file__))
@@ -2790,7 +2791,7 @@ def _far_globs(root, sha):
     return far["paths"], None
 
 
-def row_reach(pr, root=None):
+def row_reach(pr, root=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """TD-290 (TD-281 rule 7): a far-reaching build waits for the person at merge when its design's Go was not
     theirs. A PR whose title names a build — an entry `**Part of:**` a design with a review record holding a
     `Reach:` line — and which changes a file a base-tree `[far-reaching]` glob matches, fails while open
@@ -2870,7 +2871,7 @@ def row_reach(pr, root=None):
     return row("reach", "fail", f"{what}: the person reads and merges this build, never a session (cadence.md §3.4.7)")
 
 
-def row_sources(pr, root):
+def row_sources(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """TD-230 (ledgerboard TD-045 rule 13): on a PR that touches the ledger or log-sources.toml, ``hostlog.py
     validate --ledger`` over its head — log-sources.toml's checks, and each open entry's host-log check whose
     source no default or profile declares (a gate silent on every host). A problem fails the row (merged, a
@@ -2911,7 +2912,7 @@ def row_sources(pr, root):
     return row("sources", "pass", "log-sources.toml checked, and every host-log gate's source is declared" + tail)
 
 
-def _merged_pr_commits(pr):
+def _merged_pr_commits(pr):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """How many commits a merged PR carried, as its forge says (TD-224), or None when it cannot say."""
     ask = getattr(FORGE, "pr_commits", None)
     if ask is None:
@@ -2922,7 +2923,7 @@ def _merged_pr_commits(pr):
         return None
 
 
-def _tool_pr_commit(pr, root):
+def _tool_pr_commit(pr, root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """(sha, files) of the one commit that is a tool-made PR's whole change, or None. That commit is
     the whole PR only when it is one commit: merged, a single-parent landed commit of a PR its forge
     says carried one commit (TD-224: not its subject, since a rebase merge leaves its last commit,
@@ -2945,7 +2946,7 @@ def _tool_pr_commit(pr, root):
     return sha, [f for f in (names or "").split("\0") if f]
 
 
-def pr_ends(pr, root):
+def pr_ends(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(base, head, None) — the commits a PR's change runs between: an open PR's merge-base with the default
     branch and its head, a merged PR's merge commit's parent and that commit — or (None, None, why)."""
     if pr["state"] == "merged":
@@ -2968,7 +2969,7 @@ def pr_ends(pr, root):
     return old, new, None
 
 
-def row_lift_pr(pr, root):
+def row_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-218, ledgerboard v2.4 (SPEC *The merge gate's verdicts*): a PR whose board change answers a gate item
     (board_gate_answers: an item whose Context names a gate gains a `Decided:`) is judged by lift_pr_verdict(),
     even when it changes no ledger file. A decide lift — one commit under the board's decide subject, the
@@ -3022,7 +3023,7 @@ def row_lift_pr(pr, root):
     return ordinary
 
 
-def row_ledger_lift_pr(pr, root):
+def row_ledger_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-262, ledgerboard v3.3 (SPEC *The merge gate's verdicts*, its TD-115/TD-123): ShiftLead's **Lift the hold**
     press lands a PR of its own under ledgerboard's lift subject, `<tool>: lift decision (<p>) on TD-n (session n/a)`,
     whose diff is the writers' lift of that one gate by its person (lift_gate()) and, at most, each board item that
@@ -3065,7 +3066,7 @@ def row_ledger_lift_pr(pr, root):
     return ordinary
 
 
-def _appends_gate_answer(root, sha, files):
+def _appends_gate_answer(root, sha, files):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Whether a board append at ``sha`` adds an item that carries a `Decided:` and whose Context names a gate
     (ledgerboard's _item_gate, as gate_answer reads it): a gate's answer, which lands as a decide lift (TD-218)
     and is never an append's. True when the board's change cannot be read."""
@@ -3077,7 +3078,7 @@ def _appends_gate_answer(root, sha, files):
                for it in _new_items(board_of(b_tree), board_of(h_tree)))
 
 
-def row_board_edit_pr(pr, root):
+def row_board_edit_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-083, cadence §4.5: a tool lands a board edit by a PR of its own, merged at once.
     Its review is the person's click, so the review row passes it — when the title is
     board_edit.py's fixed message, the PR touches the board alone, and its commit
@@ -3113,7 +3114,7 @@ def row_board_edit_pr(pr, root):
     return out
 
 
-def row_queue_edit_pr(pr, root):
+def row_queue_edit_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-119, cadence §2.4: a tool (ShiftLead's Queue) lands a rank edit — the person moved a card —
     by a PR of its own, under ledgerboard's `queue: rank|join|prune TD-… (<tool>)` subject. The
     review row passes it, as a tool edit (class `queue-edit`), when the title is that subject, the
@@ -3150,19 +3151,25 @@ def row_queue_edit_pr(pr, root):
     return out
 
 
-def board_edit_or_review(pr, root):
-    found = None
+def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
+    """The review row: the first a tool's carve-out gives, else the ordinary row. One that does not pass names
+    each carve-out that crashed before it."""
+    out, unread = None, []
     for carve_out in (row_lift_pr, row_ledger_lift_pr, row_board_edit_pr, row_queue_edit_pr):
         try:
-            found = carve_out(pr, root)
-        except Exception:  # the carve-out unreadable: the ordinary review row still reads the comments
-            found = None
-        if found:
+            out = carve_out(pr, root)
+        except Exception as e:  # noqa: BLE001 — whatever a carve-out trips on, the ordinary row still reads the comments
+            unread.append(f"{carve_out.__name__}: {type(e).__name__}: {e}")
+            continue
+        if out:
             break
-    return found or row_review(pr)
+    out = out or row_review(pr)
+    if unread and out["status"] != "pass":
+        out["detail"] += f" — a tool's carve-out could not be read ({'; '.join(unread)})"
+    return out
 
 
-def direct_commits(root, when):
+def direct_commits(root, when):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """Every first-parent commit on the default branch since `when` that no PR made,
     classified. None when there is no clone to read (the section is then n/a)."""
     if not root:
@@ -3215,7 +3222,7 @@ def direct_commits(root, when):
     return {"ref": ref, "status": status, "detail": detail, "commits": commits}
 
 
-def body_review(root, sha):
+def body_review(root, sha):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(VERDICT, rest) of the last cadence-review: line in a commit's body, or None — the
     review evidence where there is no forge to hold a PR comment (TD-105; the grammar is
     REVIEW_RE's, any line, the last if several, as for a comment: TD-087)."""
@@ -3226,7 +3233,7 @@ def body_review(root, sha):
     return hits[-1].group("verdict").upper(), hits[-1].group("rest").strip(" ·-")
 
 
-def merged_outside(root, results):
+def merged_outside(root, results):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """TD-234 (TD-177's design 4): the window's merged PRs whose squash commit carries no
     `Merged-by:` — merged around the procedure's step 5 line (the web UI, a bare forge merge command, a
     session on an older pin; git cannot say which). A detector, never a verdict. Only merges after
@@ -3274,7 +3281,7 @@ def merged_outside(root, results):
     return out
 
 
-def print_outside(mo):
+def print_outside(mo):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if mo is None:
         print("merged outside step 5: n/a — no clone here to read")
         return
@@ -3302,7 +3309,7 @@ def print_outside(mo):
 STRUCTURAL = ("pr", "review", "base", "ledger", "board", "gates", "sources", "person", "reach")
 
 
-def check_pr(number, root, only=None):
+def check_pr(number, root, only=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     pr = FORGE.pr(number)
     rows = []
     for rule, fn in (
@@ -3324,7 +3331,7 @@ def check_pr(number, root, only=None):
             continue
         try:
             rows.append(fn())
-        except Exception as e:  # a tool malfunction is `unknown`, never a verdict and never a traceback
+        except Exception as e:  # noqa: BLE001 — a tool malfunction is `unknown`, never a verdict and never a traceback
             rows.append(row(rule, "unknown", f"{type(e).__name__}: {e}"))
     return {
         "pr": pr["number"],
@@ -3338,7 +3345,7 @@ def check_pr(number, root, only=None):
     }
 
 
-def verdict(rows):
+def verdict(rows):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     # Any unknown row makes the PR unknown: one passing row (and `pr` nearly always
     # passes) must not carry a CI that is still running to a green verdict (TD-041).
     st = {r["status"] for r in rows}
@@ -3349,7 +3356,7 @@ def verdict(rows):
     return "pass"
 
 
-def since_date(spec):
+def since_date(spec):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     m = re.fullmatch(r"(\d+)([hdw])", spec)
     if m:
         n, u = int(m.group(1)), m.group(2)
@@ -3367,7 +3374,7 @@ def since_date(spec):
 SINCE_LIMIT = 200
 
 
-def select_prs(args):
+def select_prs(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if args.pr:
         return [args.pr]
     if args.branch:
@@ -3382,7 +3389,7 @@ def select_prs(args):
     return [p["number"] for p in prs]
 
 
-def print_text(results):
+def print_text(results):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     for res in results:
         print(
             f"PR #{res['pr']} {res['state'].lower()} — {res['title']}  [{res['verdict'].upper()}]"
@@ -3391,7 +3398,7 @@ def print_text(results):
             print(f"  {r['status'].upper():7} {r['rule']:9} {r['detail']}")
 
 
-def acknowledged(results):
+def acknowledged(results):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The PRs whose every fail is an acknowledged one (TD-076): still a fail — the verdict
     and the exit code do not move — but nothing a session can act on, so a sweep reports
     them apart and a caller that acts on a repeated fail leaves them alone."""
@@ -3403,7 +3410,7 @@ def acknowledged(results):
     return out
 
 
-def print_direct(direct):
+def print_direct(direct):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     if direct is None:
         print("direct commits: n/a — no clone here to read")
         return
@@ -3414,7 +3421,7 @@ def print_direct(direct):
         print("  a FAIL is a commit no carve-out covers, or one whose review says BLOCK: land any fix by a PR (cadence.md §4.6)")
 
 
-def layers_report():
+def layers_report():  # noqa: ANN201  [cadence-baseline: ANN201]
     """The person's cadence layers on this machine (TD-126, cadence §9.18): the rules the
     sessions here start under beside cadence.md. Reported, never a row — it judges no PR."""
     here = os.path.dirname(os.path.abspath(__file__))
@@ -3426,15 +3433,15 @@ def layers_report():
         if e.name == "cadence_layer":   # an install from before layers: there are none to report
             return {"layers": []}, None
         return {"error": f"{type(e).__name__}: {e}"}, None
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — a sibling that fails to load, however it does, costs this line, never the check
         return {"error": f"{type(e).__name__}: {e}"}, None
     try:
         return cadence_layer.report(), cadence_layer.report_line
-    except Exception as e:  # a partial install or an unreadable layer costs this line, never the check
+    except Exception as e:  # noqa: BLE001 — a partial install or an unreadable layer costs this line, never the check
         return {"error": f"{type(e).__name__}: {e}"}, None
 
 
-def write_whole(path, text):
+def write_whole(path, text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """Write `text` to `path` whole: a temporary name beside it, then renamed over it."""
     tmp = f"{path}.tmp{os.getpid()}"
     try:
@@ -3446,7 +3453,7 @@ def write_whole(path, text):
             os.unlink(tmp)
 
 
-def gate_file(res, code):
+def gate_file(res, code):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The gate file's text for one PR's result and the run's exit code (TD-231, see the module
     doc): the verified form on 0, `unverified` on any other, nothing with no head to bind it to."""
     head = res.get("head_sha")
@@ -3466,7 +3473,7 @@ def gate_file(res, code):
     return "\n".join(lines) + "\n"
 
 
-def main(argv=None):
+def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--pr", type=int)
@@ -3518,9 +3525,7 @@ def main(argv=None):
     except (GhError, F.ForgeUnreadable) as e:
         print(f"CANNOT CHECK: {e}", file=sys.stderr)
         return 2
-    except (
-        Exception
-    ) as e:  # malformed gh output, a missing field: cannot check, not a verdict
+    except Exception as e:  # noqa: BLE001 — malformed gh output, a missing field: cannot check (2), never a verdict (1)
         print(f"CANNOT CHECK: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     # A window that filled the list may have lost PRs past the limit: say so, and never

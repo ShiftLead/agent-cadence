@@ -1,22 +1,16 @@
-# TD-25: lint config for the shipped scripts, enforced by tests/test_lint.sh.
-# These rules are opt-in — ruff's default set (E4/E7/E9/F) finds none of the
-# silent-failure classes this repo cares about. DTZ is the family that would
-# have pre-empted TD-15 (naive local dates in the reader); PLW1510 makes
-# intent explicit at subprocess.run call sites (check=False in the code, not
-# in a reviewer's head); I001 keeps import blocks canonical (autofixable).
-#
-# PLW1508 (non-str default to os.environ.get) is here because the miss is
-# invisible until the variable is UNSET: `float(os.environ.get(X, 10))` works,
-# so the wrong-typed default survives review and every test that sets the
-# variable, then hands a caller an int where every other path yields str.
-# Added after a consumer's bare `ruff check` flagged three of these in this
-# repo's own remote-tier code while this repo's gate stayed green — pinning a
-# rule set means the gate only sees what it pins, so anything ruff adds to its
-# defaults lands on consumers first unless it is adopted here.
-[lint]
-select = ["E4", "E7", "E9", "F", "DTZ", "PLW1510", "PLW1508", "I001"]
+# What `files/scripts/lint.py` runs here is the recommended set that docs/cadence.toml's [lint] names (cadence.md §4.12.13,
+# TD-336); `lint.py --args` prints it. This file holds what is this repo's own.
 
-# The vendored ledgerboard package (vendor_ledgerboard.sh) is kept byte-identical to its release, so a
-# finding in it is ledgerboard's to fix, not ours: v2.4's board.py has two function-local imports I001 reflows.
-[lint.per-file-ignores]
-"files/scripts/ledgerboard/*" = ["I001"]
+# The vendored ledgerboard package and its fixtures are kept byte-identical to their release (vendor_ledgerboard.sh), so no plain `ruff check
+# --fix` or `ruff format` may touch them either. lint.py leaves them out by [lint]'s `skip`.
+extend-exclude = ["files/scripts/ledgerboard", "tests/ledgerboard"]
+
+[lint]
+# Run beside the set, by lint.py and a plain `ruff check` alike: the codes this repo checked before it took the set that
+# the tiers it has on do not ask for. I001 keeps import blocks canonical and is autofixable.
+extend-select = ["E7", "I001"]
+# A plain `ruff check` and an editor alone, the quick look; lint.py puts the set in its place. DTZ is the family that would
+# have pre-empted TD-15 (naive local dates in the reader). PLW1510 makes the intent at a subprocess.run explicit (check=False
+# in the code, not in a reviewer's head). PLW1508 is a wrong-typed default to os.environ.get, which nobody sees until the
+# variable is unset. The set holds all of them.
+select = ["E4", "E9", "F", "DTZ", "PLW1508", "PLW1510"]

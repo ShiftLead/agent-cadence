@@ -346,9 +346,10 @@ SH="$TMP/srch"; git init -q -b main "$SH"; mkdir -p "$SH/launcher" "$SH/files/do
 cp "$DC/launcher/words.py" "$DC/launcher/agent_cadence.py" "$SH/launcher/"; echo 1 > "$SH/launcher/INTERFACE"
 git -C "$SH" add -A && git -C "$SH" commit -qm h1; H1=$(git -C "$SH" rev-parse HEAD)
 python3 - "$SH/launcher/words.py" <<'PY'
-import sys
+import re, sys
 p = sys.argv[1]; s = open(p).read()
-s = s.replace("def w_bump(args):\n", "def w_bump(args):\n    print('the bump of h2')\n", 1)
+s, n = re.subn(r"^(def w_bump\(.*\n)", r"\1    print('the bump of h2')\n", s, count=1, flags=re.M)
+assert n == 1, "no w_bump on one line"
 open(p, "w").write(s)
 PY
 git -C "$SH" commit -qam h2; H2=$(git -C "$SH" rev-parse HEAD)

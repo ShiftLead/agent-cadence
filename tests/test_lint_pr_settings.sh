@@ -36,6 +36,10 @@ recorded; printf '[project]\nname = "x"\nversion = "1"\nrequires-python = ">=3.1
 swap pyproject.toml '3.12' '3.8'; weaker "an older requires-python" "goes back from py312 to py38"
 sed -i /requires/d "$R/pyproject.toml"; weaker "no requires-python any more" "goes back from py312 to none"
 swap pyproject.toml '3.12' '3.13'; passes "4h a newer one needs no trailer"
+for b in '>3.12' '> 3.12.1' '~=3.12' '===3.12' '>=3, >3.12' '<4, >3.12'; do back; swap pyproject.toml '>=3.12' "$b"; passes "4i nor does $b, another way to write it (TD-383)"; done
+for b in '>3.11 to py311' '>=3.12, >3.8 to py38' '>2.7 to py37' '<3.13 to none' '!=3.12.1 to none' '>=3 to none'; do
+  back; swap pyproject.toml '>=3.12' "${b% to *}"; weaker "${b% to *}" "goes back from py312 to ${b##* }"
+done
 
 # 5. a comment that excuses more than its line
 recorded; for c in '# ruff: noqa' '# flake8: noqa' '# ruff: noqa: F401' '# ruff: file-ignore[F401]' '# ruff: disable[F401]' '# ruff: ignore[F401]'; do
@@ -57,5 +61,9 @@ put src/n.py <<< 'import os  # noqa: F401 — '; fails "6f a dash is no reason" 
 put src/n.py <<< 'import os  # noqa'; fails "6g one that names no rule fails" "it names no rule" "PGH004"; rm "$R/src/n.py"
 printf 'import sys  # noqa: T201\n' | put src/old.py; save x; g update-ref refs/remotes/origin/main HEAD; run --baseline; save x -m "Lint-change: a test"
 passes "6h a line --baseline wrote on is not asked for the reason it never had"
+
+# an `enable` ends a wide excuse, and so is none itself (TD-391)
+recorded; printf '# ruff: disable[F401]\nimport os\n' | put src/b.py; save b; g update-ref refs/remotes/origin/main HEAD
+echo '# ruff: enable[F401]' >> "$R/src/b.py"; passes "an added enable lets nothing more pass"
 
 finish

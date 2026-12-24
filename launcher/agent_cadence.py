@@ -66,7 +66,7 @@ class Refusal(Exception):
     pass
 
 
-def _git(*args, cwd=None, check=True, env=None, timeout=None):
+def _git(*args, cwd=None, check=True, env=None, timeout=None):  # noqa: ANN001, ANN002, ANN202  [cadence-baseline: ANN001, ANN002, ANN202]
     e = {k: v for k, v in os.environ.items() if k not in GIT_ENV_DROP}
     e.update(GIT_TERMINAL_PROMPT="0", **(env or {}))   # a credential prompt would hold the lock forever
     try:
@@ -81,7 +81,7 @@ def _git(*args, cwd=None, check=True, env=None, timeout=None):
     return p
 
 
-def find_root(word, start):
+def find_root(word, start):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The checkout whose pin is read: the main checkout's for `hook`, else the one at start."""
     p = _git("rev-parse", "--show-toplevel", cwd=start, check=False)
     if p.returncode != 0:
@@ -96,7 +96,7 @@ def find_root(word, start):
     return main
 
 
-def read_pin(root):
+def read_pin(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(source, ref) from [agent-cadence] in docs/cadence.toml, or None when there is no pin."""
     path = os.path.join(root, "docs", "cadence.toml")
     if not os.path.isfile(path):
@@ -123,12 +123,12 @@ def read_pin(root):
     return source.strip(), ref
 
 
-def cache_dir():
+def cache_dir():  # noqa: ANN201  [cadence-baseline: ANN201]
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return os.path.join(base, "agent-cadence")
 
 
-def _writable(path):
+def _writable(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     """Give back write permission under path, so a half-made or stale tree can be removed."""
     if os.path.islink(path):
         return
@@ -139,7 +139,7 @@ def _writable(path):
                 os.chmod(os.path.join(d, name), 0o755)
 
 
-def _remove(path):
+def _remove(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     if os.path.lexists(path):
         _writable(path)
         if os.path.islink(path):
@@ -148,7 +148,7 @@ def _remove(path):
             shutil.rmtree(path, ignore_errors=True)
 
 
-def ensure_tree(source, ref):
+def ensure_tree(source, ref):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """The read-only tree of ref from source, made on first use."""
     cache = cache_dir()
     tree = os.path.join(cache, "trees", ref)
@@ -208,7 +208,7 @@ def ensure_tree(source, ref):
     return tree
 
 
-def resolve(word, start):
+def resolve(word, start):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(root, tree): the root whose pin is read and the agent-cadence tree that runs."""
     root = find_root(word, start)
     pin = read_pin(root)
@@ -220,7 +220,7 @@ def resolve(word, start):
     return root, ensure_tree(*pin)
 
 
-def check_interface(tree):
+def check_interface(tree):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     path = os.path.join(tree, "launcher", "INTERFACE")
     try:
         with open(path, encoding="utf-8") as f:
@@ -232,7 +232,7 @@ def check_interface(tree):
         raise Refusal(f"this pin needs launcher interface {need}; this launcher is {INTERFACE} — {INSTALL}")
 
 
-def main(argv):
+def main(argv):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     start = os.getcwd()
     if argv[:1] == ["-C"]:
         if len(argv) < 2:
