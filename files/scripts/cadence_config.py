@@ -38,7 +38,7 @@ Where a value comes from, the first that has it (cadence.md §9.18):
 A repo key (REPO_KEYS below: precheck, ledger-ids-host, precheck-paths-suite, publish-gate) has the repo row only — no env, no machine file, no
 default: it is a decision about that one repo; so are its tables — the opt-outs, the pin,
 [precheck-paths] (TD-155, read by precheck_paths()), [far-reaching] (TD-281, read by far_reaching()) and
-[lint] (TD-330, read by lint_settings(), and from a file's text by lint_from_text()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes, suite-promote-after) has the
+[lint] (TD-330, read by lint_settings(), and from a file's text by lint_from_text()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes, suite-promote-after, suite-workers) has the
 machine row only — no env, no repo file, no default: it belongs to the person, and follows them
 from repo to repo rather than travelling with any one (TD-126).
 
@@ -67,6 +67,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 
 REPO_FILE = "docs/cadence.toml"
 MACHINE_NAME = "cadence.toml"
@@ -203,6 +204,9 @@ MACHINE_KEYS = {
                   "agent_sessions.py reads them with no grok running (TD-301)",
     "suite-promote-after": "minutes an unattended run waits for a suite slot before it goes in line as a person's "
                            "run would (suite_slot.py, TD-328): a whole number of 1 or more; unset, 20",
+    "suite-workers": "other machines of the person's that precheck.py may run a suite on over ssh: an array of tables, each a "
+                     "`host`, `dir`, `repos`, `memory` and `cpus`, and maybe `slots`, `needs` and `name`; unset, none "
+                     "(suite_worker.py --help, TD-401)",
 }
 
 
@@ -246,6 +250,48 @@ def _homes(v: object) -> list[str]:
     return out
 
 
+def _text(pat: str) -> Callable[[object], bool]:
+    return lambda x: isinstance(x, str) and re.fullmatch(pat, x) is not None
+
+
+def _whole(x: object) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool) and x >= 1
+
+
+def _plain_names(x: object) -> bool:
+    return isinstance(x, list) and all(map(_text(r"[A-Za-z0-9_][A-Za-z0-9_.+-]*"), x))
+
+
+# suite-workers' fields: (is the value one, what it must be)
+WORKER_FIELDS: dict[str, tuple[Callable[[object], bool], str]] = {
+    "host": (_text(r"[A-Za-z0-9_][A-Za-z0-9_.@-]*"), "a name `ssh` takes"),
+    "dir": (_text(r"(?!.*\.\.)[A-Za-z0-9_.][A-Za-z0-9_./-]*"), "a path under the login's home there, with no .. and no space"),
+    "repos": (lambda x: bool(x) and _plain_names(x), "an array of at least one repo's name"),
+    "memory": (_text(r"[1-9][0-9]*[MG]"), 'a size such as "10G" or "800M"'),
+    "cpus": (_whole, "a whole number of 1 or more"),
+    "slots": (_whole, "a whole number of 1 or more"),
+    "needs": (_plain_names, "an array of commands' names"),
+    "name": (lambda x: x is None or _text(r"[A-Za-z0-9_.@/-]+")(x), "one token of letters, digits and _ . @ / -"),
+}
+
+
+def _workers(v: object) -> list[dict]:
+    """suite-workers: [{host = "builder1", dir = "suite-worker", repos = ["my-repo"], memory = "10G", cpus = 12}]."""
+    if not isinstance(v, list) or not all(isinstance(e, dict) for e in v):
+        raise ValueError(f"must be an array of tables ([[suite-workers]]), not {v!r}")
+    out = [{"slots": 1, "needs": [], "name": None, **e} for e in v]
+    for i, w in enumerate(out, 1):
+        extra = sorted(set(w) - set(WORKER_FIELDS))
+        if extra:
+            raise ValueError(f"entry {i}: unknown field {', '.join(extra)} (known: {', '.join(WORKER_FIELDS)})")
+        for k, (good, what) in WORKER_FIELDS.items():
+            if not good(w.get(k)):
+                raise ValueError(f"entry {i}: {k} must be {what}, not {w.get(k)!r}")
+    if len({w["host"] for w in out}) != len(out):
+        raise ValueError("each host may be named once")
+    return out
+
+
 HOST_TOKEN_RE = re.compile(r"[A-Za-z0-9_.@/-]+")
 
 
@@ -277,7 +323,7 @@ REPO_CHOICES = {"ledger-ids-host": ("on", "off"), "publish-gate": ("required", "
 
 # key -> a function returning the value to use, or raising ValueError naming what is wrong.
 # `get`, every importer through resolve(), and --check all go through it.
-VALIDATE = {"worktree-root": _rel_dir, "attention-scope": _scope, "review-outcomes": _onoff, "review-model": _models, "fact-check-model": _model, "layers": _layers, "publish-names": _names, "host-alias": _alias, "grok-homes": _homes, "suite-promote-after": _count, **{k: _count for k in COUNT_KEYS}, "design-hold-rounds": _hold_rounds}
+VALIDATE = {"worktree-root": _rel_dir, "attention-scope": _scope, "review-outcomes": _onoff, "review-model": _models, "fact-check-model": _model, "layers": _layers, "publish-names": _names, "host-alias": _alias, "grok-homes": _homes, "suite-promote-after": _count, "suite-workers": _workers, **{k: _count for k in COUNT_KEYS}, "design-hold-rounds": _hold_rounds}
 
 
 # The opt-outs (TD-072, moved here by TD-096): tables in the repo's file, never the machine's —

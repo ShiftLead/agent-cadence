@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# suite_worker.py (TD-401): a precheck's suite on another machine. Offline: `ssh` is a PATH shim that runs its command
+# here under the worker's own HOME, `systemd-run` one that drops the unit's options, `systemctl` one that logs.
+# suite_worker.py names `ssh` bare, so the shims are what it and `git push` run. No real host is ever named.
+set -u
+DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPTS="$DC/files/scripts"
+TMP=$(mktemp -d)
+trap 'chmod -R u+rwX "$TMP"; rm -rf "$TMP"' EXIT
+export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+export CADENCE_PRECHECK_DIR="$TMP/pre" CADENCE_SUITE_DIR="$TMP/slots" FAKE="$TMP/fake" FAR="$TMP/far"
+unset CADENCE_FORGE CADENCE_SUITE_SLOT CADENCE_SUITE_WORKERS CADENCE_HOST CADENCE_SUITE_MAX
+mkdir -p "$HOME" "$AGENT_CADENCE_REG_DIR" "$CADENCE_PRECHECK_DIR" "$CADENCE_SUITE_DIR" "$FAKE" "$FAR/sw" "$TMP/bin"
+echo 1 > "$CADENCE_SUITE_DIR/limit"
+PASS=0; FAIL=0
+ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
+bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
+
+cat > "$TMP/bin/ssh" <<'S'
+#!/usr/bin/env bash
+while [ "${1:-}" = -o ]; do shift 2; done
+h=$1; shift
+echo "$h" >> "$FAKE/ssh"
+[ -e "$FAKE/down" ] && { echo "ssh: connect to host $h port 22: No route to host" >&2; exit 255; }
+unset CADENCE_SUITE_DIR CADENCE_SUITE_WORKERS
+export HOME="$FAR" USER=far XDG_RUNTIME_DIR="$FAR" DBUS_SESSION_BUS_ADDRESS=x
+cd "$FAR" && exec bash -c "$*"
+S
+cat > "$TMP/bin/systemd-run" <<'S'
+#!/usr/bin/env bash
+printf '%s\n' "$@" | grep '^--' > "$FAKE/unit"
+while [[ "$1" == --* ]]; do shift; done
+[ -e "$FAKE/cut" ] && { "$@" | grep -v cadence-suite-worker; exit 255; }   # the link drops before the verdict
+exec "$@"
+S
+printf '#!/usr/bin/env bash\necho "$*" >> "$FAKE/systemctl"\n' > "$TMP/bin/systemctl"
+cat > "$TMP/bin/gh" <<'S'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "pr view") cat "$FAKE/pr_$3.json" ;;
+  "api -X") printf '%s\n' "$*" >> "$FAKE/posts"; echo '{}' ;;
+  "api repos/"*) exit 0 ;;
+  *) echo "gh-shim: unhandled: $*" >&2; exit 64 ;;
+esac
+S
+chmod +x "$TMP"/bin/*; export PATH="$TMP/bin:$PATH"
+# the unit's PATH leads with home/.local/bin, where a tool of the worker's own is found
+mkdir -p "$FAR/sw/home/.local/bin"; printf '#!/bin/sh\necho far-tool\n' > "$FAR/sw/home/.local/bin/fartool"; chmod +x "$FAR/sw/home/.local/bin/fartool"
+cp "$TMP/bin/systemctl" "$TMP/bin/systemd-run" "$FAR/sw/home/.local/bin/"   # the look at the worker sees that PATH alone
+
+R="$TMP/repo"
+git init -q --bare -b main "$R.git"; git clone -q "$R.git" "$R" 2>/dev/null; git -C "$R" checkout -q -b main 2>/dev/null
+echo base > "$R/base.txt"; git -C "$R" add -A; git -C "$R" commit -qm base; git -C "$R" push -q -u origin main
+git -C "$R" checkout -q -b topic; echo head > "$R/only-in-head.txt"; git -C "$R" add -A; git -C "$R" commit -qm head
+SHA=$(git -C "$R" rev-parse HEAD); git -C "$R" push -q origin "HEAD:refs/pull/7/head"; git -C "$R" checkout -q main
+printf '#!/bin/sh\necho "the main guard ran" >&2; exit 1\n' > "$R/.git/hooks/pre-push"; chmod +x "$R/.git/hooks/pre-push"
+pr() { printf '{"number":7,"url":"u","state":"OPEN","title":"t","body":"","baseRefName":"main","headRefName":"topic","headRefOid":"%s","files":[],"isCrossRepository":%s}' "$SHA" "$1" > "$FAKE/pr_7.json"; }
+pr false
+cfg() { mkdir -p "$R/docs"; printf "precheck = '''%s'''\n" "$1" > "$R/docs/cadence.toml"; }
+workers() { printf '[[suite-workers]]\nhost = "far1"\ndir = "sw"\nrepos = ["repo"]\nmemory = "1M"\ncpus = 3\n%s\n' "${1:-}" > "$AGENT_CADENCE_REG_DIR/cadence.toml"; }
+fresh() { rm -f "$FAKE"/{posts,ssh,systemctl,unit,down,cut}; touch "$FAKE/posts"; }
+run() { ( cd "$R" && timeout 60 python3 "$SCRIPTS/precheck.py" "$@" 2>&1 ); }
+clean() { [ -z "$(ls "$FAR/sw/runs")" ] && [ -z "$(git --git-dir="$FAR/sw/repos/repo.git" for-each-ref refs/precheck)" ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ]; }
+
+# 1. with no worker named nothing is asked of ssh
+fresh; cfg 'pwd'; out=$(run --pr 7); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$FAKE/ssh" ] && ok "1 no suite-workers: the run is here" || bad "1 rc=$rc $out"
+
+# 2. a named worker runs the head there, under the caps, and the pass is recorded from here
+workers 'name = "b1"'; fresh
+cfg 'test -f only-in-head.txt && pwd && fartool && echo "base=$CADENCE_PR_BASE head=$CADENCE_PR_HEAD" && git diff --name-only "$CADENCE_PR_BASE...HEAD" && echo "secret=${LEAK:-none}" && echo "lint-change +3 -1 fn 2" > "$CADENCE_PRECHECK_NOTE"'
+out=$(LEAK=x run --pr 7); rc=$?
+[ $rc -eq 0 ] && grep -q "^$FAR/sw/runs/.*/head$" <<< "$out" && grep -qx far-tool <<< "$out" && grep -qx "secret=none" <<< "$out" \
+  && grep -qx "base=refs/remotes/origin/main head=$SHA" <<< "$out" && [ "$(grep -cx only-in-head.txt <<< "$out")" = 1 ] \
+  && ok "2 the head runs on the worker, with the PR's base and none of this machine's environment" || bad "2 rc=$rc $out"
+grep -q "statuses/$SHA -f state=success .*description=passed in [0-9]*s on b1 \[lint-change +3 -1 fn 2\]" "$FAKE/posts" \
+  && ok "2b the pass names the worker's name and carries the command's note" || bad "2b $(cat "$FAKE/posts")"
+grep -qx -- "--property=MemoryMax=1M" "$FAKE/unit" && grep -qx -- "--property=CPUQuota=300%" "$FAKE/unit" && grep -qx -- "--property=MemorySwapMax=0" "$FAKE/unit" \
+  && ok "2c the unit has the memory and CPU caps and no swap" || bad "2c $(cat "$FAKE/unit")"
+clean && ! grep -q cadence-suite-worker <<< "$out" && ! grep -q stop "$FAKE/systemctl" && ok "2d nothing is left on either machine, and the verdict's line is not printed" || bad "2d $(ls -R "$FAR/sw/runs") $out"
+tail -1 "$CADENCE_SUITE_DIR/use.jsonl" | python3 -c 'import json,sys; r = json.load(sys.stdin); sys.exit(not (r["worker"] == "far1" and r["ended"] == "passed" and r["cores"] == 3))' \
+  && ok "2e the run's line names the worker" || bad "2e $(tail -1 "$CADENCE_SUITE_DIR/use.jsonl")"
+
+# 3. a red there is a red; with no name the status names no host
+workers; fresh; cfg 'echo "FAILED tests/a.py::t - x"; exit 4'; out=$(run --pr 7); rc=$?
+[ $rc -eq 1 ] && grep -q "state=failure .*description=exit 4 in [0-9]*s: tests/a.py::t" "$FAKE/posts" && ! grep -q far1 "$FAKE/posts" && clean \
+  && ok "3 a failure keeps its exit code and names, and no hostname is recorded" || bad "3 rc=$rc $(cat "$FAKE/posts") $out"
+
+# 4. output that looks like a verdict is not one
+fresh; cfg 'echo "cadence-suite-worker 0123 0 1 1"; exit 5'; out=$(run --pr 7); rc=$?
+[ $rc -eq 1 ] && grep -q "failed (exit 5)" <<< "$out" && ok "4 a verdict without the run's own mark is output" || bad "4 rc=$rc $out"
+
+# 5. not reachable, no folder, a missing tool, no memory: passed over, said, and run here
+here() { [ "$1" -eq 0 ] && grep -q "worker far1 is passed over: $3" <<< "$2" && grep -q "^$CADENCE_PRECHECK_DIR/.*/head$" <<< "$2" && grep -q state=success "$FAKE/posts"; }
+cfg pwd; fresh; touch "$FAKE/down"; out=$(run --pr 7); here $? "$out" ".*No route to host" && ok "5 not reachable: here" || bad "5 $out"
+fresh; workers 'needs = ["no-such-tool"]'; out=$(run --pr 7 --no-reuse); here $? "$out" "it has no no-such-tool" && ok "5b a tool missing there: here" || bad "5b $out"
+fresh; workers; sed -i 's/"1M"/"900000G"/' "$AGENT_CADENCE_REG_DIR/cadence.toml"; out=$(run --pr 7 --no-reuse); here $? "$out" "short of memory" && ok "5c no room there: here" || bad "5c $out"
+fresh; workers; sed -i 's/"sw"/"nowhere"/' "$AGENT_CADENCE_REG_DIR/cadence.toml"; out=$(run --pr 7 --no-reuse); here $? "$out" "no folder nowhere there" && ok "5d no folder there: here" || bad "5d $out"
+
+# 6. the link drops before the verdict: neither red nor pass, the unit is told to stop, and it runs again here
+workers; fresh; touch "$FAKE/cut"; cfg 'pwd; true'; out=$(run --pr 7 --no-reuse); rc=$?
+[ $rc -eq 0 ] && grep -q "gave no verdict" <<< "$out" && grep -q "^$CADENCE_PRECHECK_DIR/.*/head$" <<< "$out" && [ "$(wc -l < "$FAKE/posts")" = 1 ] \
+  && grep -q "^--user stop cadence-suite-" "$FAKE/systemctl" && ok "6 no verdict: stopped there, run again here, one status recorded" || bad "6 rc=$rc $(cat "$FAKE/systemctl") $out"
+
+# 7. a fork's head, let run on this machine by --fork-ok, is never sent
+fresh; pr true; out=$(run --pr 7 --fork-ok); rc=$?; pr false
+[ $rc -eq 0 ] && [ ! -e "$FAKE/ssh" ] && ok "7 a fork's PR stays here" || bad "7 rc=$rc $out"
+
+# 8. CADENCE_SUITE_WORKERS=off, and a repo the worker does not list
+fresh; out=$(CADENCE_SUITE_WORKERS=off run --pr 7 --no-reuse); [ ! -e "$FAKE/ssh" ] && ok "8 off uses none" || bad "8 $out"
+sed -i 's/"repo"/"other"/' "$AGENT_CADENCE_REG_DIR/cadence.toml"; out=$(run --pr 7 --no-reuse); [ ! -e "$FAKE/ssh" ] && ok "8b another repo's worker is not asked" || bad "8b $out"
+
+# 9. a worker's one slot held: the next run takes this machine's; and a stop reaches the worker
+workers; fresh; cfg 'echo up >> "$HOME/up"; pwd; sleep 30'; rm -f "$FAR/sw/home/up"
+( cd "$R" && exec python3 "$SCRIPTS/precheck.py" --pr 7 --no-reuse --no-record ) > "$TMP/first" 2>&1 & first=$!
+for _ in $(seq 200); do [ -e "$FAR/sw/home/up" ] && break; sleep 0.1; done
+cfg 'pwd'; out=$(run --pr 7 --no-record); rc=$?
+[ $rc -eq 0 ] && grep -q "^$CADENCE_PRECHECK_DIR/.*/head$" <<< "$out" && ok "9 its slot held: the next suite runs here" || bad "9 rc=$rc $out"
+python3 "$SCRIPTS/suite_worker.py" status > "$TMP/st"; grep -q "^far1, repo: ready" "$TMP/st" && grep -q "worker-far1-0: repo PR 7" "$TMP/st" && ok "9b status shows it ready and held" || bad "9b $(cat "$TMP/st")"
+kill -TERM $first; wait $first; rc=$?
+[ $rc -eq 143 ] && grep -q "^--user stop cadence-suite-" "$FAKE/systemctl" && ok "9c a stopped precheck stops the unit there" || bad "9c rc=$rc $(cat "$FAKE/systemctl" "$TMP/first")"
+
+# 10. the setting: the person's file alone, each field checked
+chk() { python3 "$SCRIPTS/cadence_config.py" --repo "$R" --check 2>&1; }
+cfg true; workers; out=$(chk); ! grep -q suite-workers <<< "$out" && ok "10 a good table passes --check" || bad "10 $out"
+workers 'speed = 2'; grep -q "unknown field speed" <<< "$(chk)" && ok "10b an unknown field is named" || bad "10b $(chk)"
+for bad_line in 's/"far1"/"-oProxyCommand=x"/' 's/"sw"/"..\/x"/' 's/"1M"/"1 M; x"/' 's/cpus = 3/cpus = 0/' 's/\["repo"\]/[]/'; do
+  workers; sed -i "$bad_line" "$AGENT_CADENCE_REG_DIR/cadence.toml"; grep -q "suite-workers.*must be" <<< "$(chk)" && ok "10c refused: $bad_line" || bad "10c $bad_line: $(chk)"; done
+rm "$AGENT_CADENCE_REG_DIR/cadence.toml"; echo '[[suite-workers]]' >> "$R/docs/cadence.toml"; grep -q "suite-workers is the person's" <<< "$(chk)" && ok "10d refused in a repo's file" || bad "10d $(chk)"
+
+echo; echo "$PASS passed, $FAIL failed"
+[ $FAIL -eq 0 ]

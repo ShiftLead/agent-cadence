@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-24 — A precheck may run its suite on another machine the person names
+Do: nothing, unless this machine's `cadence.toml` has `[[suite-workers]]`. Then read the precheck's lines: they say which worker ran it, or why it ran here. When only a worker fails a test, run it again with `CADENCE_SUITE_WORKERS=off`.
+See: cadence.md §4.12.15, §9.18.6; `suite_worker.py --help`; TD-401.
+
 ## 2026-12-23 — Recorded lint faults are repaired a piece at a time, one ledger entry after another
 Do: where `[lint]` names a set and faults are recorded, keep one entry with `Clean-up: lint` open: file the first in the pull request that records the baseline, and the next in the one that closes the last, with the command `lint.py --next` prints. A stranded-work sweep runs `lint.py --next --check` and acts on what it names. A repo with no `[lint]` has nothing to do.
 See: cadence.md §4.12.14; `procedures/stranded-work.md` step 2; TD-370.

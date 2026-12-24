@@ -127,6 +127,7 @@ import cadence_config as C  # noqa: E402
 import check_tmp as T  # noqa: E402  # sibling SYNC script: the temp dir's reaper (TD-223)
 import forge as F  # noqa: E402
 import suite_slot as S  # noqa: E402  # sibling SYNC script: at most N suites at a time (TD-305)
+import suite_worker as W  # noqa: E402  # sibling SYNC script: a suite on another machine (TD-401)
 
 
 def _stopped(signum: int, _frame: object) -> None:
@@ -660,7 +661,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     ended: str | None = "not-run"
     try:
         try:
-            slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use) if counted else None
+            # TD-401: a fork's code was let run on this machine alone
+            pool = W.Pool(use.rec["repo"] or "") if counted and not fork else None
+            slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use, pool=pool) if counted else None
         except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
             print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
             slot = None
@@ -696,16 +699,20 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             print(f"precheck: cannot make the clean worktree in {base}: {e.strerror or e} — it goes in "
                   f"{tempfile.gettempdir()}", file=sys.stderr)
             tmp = tempfile.mkdtemp(prefix=prefix)
-        wt, note = Path(tmp) / "head", Path(tmp) / "note"
+        wt, note, result = Path(tmp) / "head", Path(tmp) / "note", Path(tmp) / "result"
+        far: W.Held | None = None
+        lost, said = False, None   # TD-401: a worker's run that gave no verdict; what one that did said
     except BaseException as e:   # stopped, or no clean worktree to be made: it waited and ran nothing
         use.finish("stopped" if isinstance(e, (SystemExit, KeyboardInterrupt)) else ended)
         raise
     try:
-        w = git("worktree", "add", "-q", "--detach", str(wt), sha, cwd=root)
-        if w.returncode != 0:
+        far = slot if isinstance(slot, W.Held) else None   # TD-401: the clean worktree is made on the worker
+        w = git("worktree", "add", "-q", "--detach", str(wt), sha, cwd=root) if far is None else None
+        if w is not None and w.returncode != 0:
             print(f"precheck: cannot make a worktree at {sha[:7]}: {w.stderr.strip()}", file=sys.stderr)
             return 2
-        print(f"precheck: {what} at {sha[:7]}: {cmd}", flush=True)
+        there = f" on worker {far.w['host']}" if far else ""
+        print(f"precheck: {what} at {sha[:7]}{there}: {cmd}", flush=True)
         t0 = time.monotonic()
         # the launcher's CADENCE_REPO_ROOT names the checkout this ran from, not the clean worktree: a
         # suite that inherits it reads the live checkout in place of its fixtures (agent-cadence's own did)
@@ -721,7 +728,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         # grandchild (the suite, a `sleep`) running in a worktree that is about to be removed
         # TD-227: its output is teed (stderr merged in, every byte still printed) so a red status can
         # name the failing tests; TD-307: it asks the OOM killer to take it first (oom_first)
-        p = subprocess.Popen(["bash", "-c", cmd], cwd=wt, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+        run = ["bash", "-c", cmd] if far is None else far.argv(root, sha, cmd, result, suite_max(), based, a.commit is None)
+        p = subprocess.Popen(run, cwd=wt if far is None else tmp, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
                              preexec_fn=oom_first,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         ended = None   # until it is known: an error of this program's own is no verdict
@@ -758,8 +766,15 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
                     pass
                 p.wait()
                 rc = 124
-            ended = "bound" if timed_out else "passed" if rc == 0 else "failed"
+            if far is not None and not timed_out:
+                said = W.read_result(result)
+                lost = said is None
+                rc = said["rc"] if said else 1
+            ended = "bound" if timed_out else None if lost else "passed" if rc == 0 else "failed"
             use.end(ended)
+            if far is not None:   # what was measured here is the ssh's
+                use.rec.update(cpu_s=round(said["cpu_s"], 1) if said else None, peak_mem=said["peak_mem"] if said else None,
+                               mem_by="cgroup" if said else None, cores=far.w["cpus"], worker=far.w["host"])
             reader.join(DRAIN)
             if reader.is_alive():   # a grandchild still holds the output open: the command is over, so it goes
                 try:
@@ -776,6 +791,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             use.end("stopped" if isinstance(e, (SystemExit, KeyboardInterrupt)) else None)   # before the cleanup below
             raise
         took = time.monotonic() - t0
+        if said and said["note"]:
+            note.write_text(said["note"], encoding="utf-8")
         mark = read_note(note) if rc == 0 else ""
     except (SystemExit, KeyboardInterrupt):
         ended = "stopped"
@@ -783,6 +800,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     finally:
         for sig in saved:   # a second signal must not cut the cleanup short
             signal.signal(sig, signal.SIG_IGN)
+        if far is not None and said is None:   # stopped, out of time or cut off: the suite may be running there still
+            far.stop()
         if wt.exists():
             git("worktree", "remove", "--force", str(wt), cwd=root)
         # stopped inside `git worktree add`, or a remove that gave up on a read-only directory the
@@ -798,13 +817,19 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
 
     if timed_out:
         return 124
+    if lost and far is not None:
+        print(f"precheck: worker {far.w['host']} gave no verdict after {took:.0f}s — nothing is recorded from it, and the run "
+              "starts again on this machine (cadence.md §4.12.15)", file=sys.stderr, flush=True)
+        os.environ[W.ENV_OFF] = "off"   # for this process alone: the second run is this machine's
+        return main(argv)
     ok = rc == 0
     verdict = "passed" if ok else f"failed (exit {rc})"
     print(f"precheck: {verdict} in {took:.0f}s, on {sha}")
     if a.no_record:
         return 0 if ok else 1
     names = [] if ok else list(dict.fromkeys(failures))
-    host = C.host_name(root)   # $CADENCE_HOST, else host-alias, else no host: never the machine's own name (TD-240)
+    # $CADENCE_HOST, else host-alias, else no host: never the machine's own name (TD-240); a worker's is its `name`
+    host = C.host_name(root) if far is None else far.w["name"]
     # TD-245, TD-331: a pass names its command, its merge-base and its lint change past any cut; a failure keeps its room
     tag = "".join(f" {t}" for t in (mark, base_tag(based[1]) if based else "", cmd_tag(cmd)) if t) if ok else ""
     head = f"{'passed' if ok else f'exit {rc}'} in {took:.0f}s{f' on {host}' if host else ''}{tag}: "

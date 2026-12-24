@@ -92,7 +92,9 @@ import select
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, Protocol
 
 SUITE_GB = 3.0          # what one full suite is reckoned to take, in GB
 SPARE_GB = 1.0          # kept free beside the suite itself
@@ -655,14 +657,23 @@ def _try(d: Path, n: int) -> int | None:
     return fd
 
 
-def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time.sleep,  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
-         unattended: bool | None = None, use: Use | None = None) -> Slot | None:
+class Elsewhere(Protocol):
+    """A caller's other machines (suite_worker.Pool): false once none is left to ask."""
+
+    def __bool__(self) -> bool: ...
+    def take(self, d: Path, rec: dict) -> Any: ...   # noqa: ANN401 a suite_worker.Held, whose module imports this one
+
+
+def take(what: str, repo: str = "", sid: str | None = None, say: Callable[[str], object] | None = None,  # noqa: C901  [cadence-baseline: C901]
+         sleep: Callable[[float], object] = time.sleep, unattended: bool | None = None, use: Use | None = None,
+         pool: Elsewhere | None = None) -> Any:   # noqa: ANN401 a Slot, None, or what `pool` hands over
     """Wait for and take a slot; None when this run is nested or the directory cannot be used (said once).
     `say` prints a line (default: stderr). `unattended` says no person waits on this run (default: whether
     CADENCE_SUITE_UNATTENDED=1 is set), which puts it behind every person's run until it has waited the
     machine's suite-promote-after (TD-328). `use` is the line of a caller that runs its suite as a child and
     writes the line itself; without one this process is the suite, and its line is written by `ended()`,
-    `release()` or its exit (TD-360)."""
+    `release()` or its exit (TD-360). `pool` is a caller's other machines (suite_worker.Pool, TD-401): asked at each look,
+    before this machine's own slots, by the first in line that has any; what it hands over is returned in a Slot's place."""
     say = say or (lambda s: print(s, file=sys.stderr, flush=True))
     d = slot_dir()
     if nested(d):
@@ -696,7 +707,8 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
     def mark() -> None:
         """The wait file, whole: written before the first look, so runs arriving together are ordered,
         and at every look, which moves `seen`."""
-        rec = {**me, "since": t0, "seen": time.time(), **({"short": short} if short else {})}
+        rec = {**me, "since": t0, "seen": time.time(), **({"short": short} if short else {}),
+               **({"workers": True} if pool else {})}
         try:
             tmp.write_text(json.dumps(rec), encoding="utf-8")
             os.replace(tmp, wait_file)   # whole, never half a record or the waiter twice
@@ -711,6 +723,12 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
             mine = order_key({**me, "since": t0}, now, after_s)
             ahead = [w for w in waiters(d) if w.get("pid") != me["pid"] and seen_lately(w, now)
                      and order_key(w, now, after_s) < mine]
+            if pool and not any(w.get("workers") is True for w in ahead):
+                far = pool.take(d, me)
+                if far is not None:
+                    far.waited = time.time() - t0
+                    use.rec["waited_s"] = round(far.waited, 1)
+                    return far
             hs = holders(d)
             held = {h["slot"] for h in hs}
             free = [i for i in range(n) if f"slot-{i}" not in held]
