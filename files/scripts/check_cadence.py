@@ -3152,18 +3152,18 @@ def row_queue_edit_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN
 
 
 def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
-    """The review row: a tool's carve-out where one holds, else the ordinary row, which then names each
-    carve-out that crashed, unless the comments pass it anyway."""
-    unread = []
+    """The review row: the first a tool's carve-out gives, else the ordinary row. One that does not pass names
+    each carve-out that crashed before it."""
+    out, unread = None, []
     for carve_out in (row_lift_pr, row_ledger_lift_pr, row_board_edit_pr, row_queue_edit_pr):
         try:
-            found = carve_out(pr, root)
+            out = carve_out(pr, root)
         except Exception as e:  # noqa: BLE001 — whatever a carve-out trips on, the ordinary row still reads the comments
             unread.append(f"{carve_out.__name__}: {type(e).__name__}: {e}")
             continue
-        if found:
-            return found
-    out = row_review(pr)
+        if out:
+            break
+    out = out or row_review(pr)
     if unread and out["status"] != "pass":
         out["detail"] += f" — a tool's carve-out could not be read ({'; '.join(unread)})"
     return out

@@ -640,7 +640,9 @@ def main(argv: list[str] | None = None) -> int:
         return listing(root, args.since, args.json)
     except Exception as e:  # noqa: BLE001 — never a traceback into a session's context: one line says what failed
         if args.hook:
-            print(f"⚠ cadence-changes check did not run: {type(e).__name__}: {e}")
+            enc = sys.stdout.encoding or "utf-8"   # the crash may be a character this output cannot take: escape it
+            said = f"⚠ cadence-changes check did not run: {type(e).__name__}: {e}"
+            print(said.encode(enc, "backslashreplace").decode(enc))
             return 0
         print(f"cadence_changes: {type(e).__name__}: {e}", file=sys.stderr)
         return 2

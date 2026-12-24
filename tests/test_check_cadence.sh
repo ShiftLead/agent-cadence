@@ -1347,10 +1347,12 @@ for st in ("fail", "unknown", "pass"):
     print(C.board_edit_or_review({}, None)["detail"])
 C.row_queue_edit_pr = lambda pr, root: C.row("review", "pass", "queue")
 print(C.board_edit_or_review({}, None)["detail"])
+C.row_ledger_lift_pr = lambda pr, root: C.row("review", "fail", "not a lift")
+print(C.board_edit_or_review({}, None)["detail"])
 P
 )
 said="the comments — a tool's carve-out could not be read (boom: KeyError: 'oid')"
-[ "$got" = "$(printf '%s\n' "$said" "$said" "the comments" "queue")" ] && ok "TD-387 a crashed carve-out is named where the review row does not pass" || bad "TD-387 carve-out crash: $got"
+[ "$got" = "$(printf '%s\n' "$said" "$said" "the comments" "queue" "${said/the comments/not a lift}")" ] && ok "TD-387 a crashed carve-out is named where the review row does not pass" || bad "TD-387 carve-out crash: $got"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

@@ -126,9 +126,9 @@ def names(line):
 P.failed_names = names
 sys.exit(P.main(sys.argv[2:]))
 PY
-: > "$FAKE/posts"; cfg 'echo BADLINE; echo \"FAILED a.py::t - boom\"; exit 1'
+: > "$FAKE/posts"; cfg 'echo \"FAILED a.py::t - boom\"; echo BADLINE; echo \"FAILED b.py::t - boom\"; exit 1'
 out=$(cd "$R" && python3 "$TMP/unread.py" "$DC/files/scripts" --pr 7 2>&1); rc=$?
-[ $rc -eq 1 ] && [[ "$(desc)" == *": (an output line not read: ValueError), a.py::t; echo"* ]] && ok "3d5 an output line that cannot be read is said, and the next still names its test" || bad "3d5 rc=$rc d='$(desc)' $out"
+[ $rc -eq 1 ] && [[ "$(desc)" == *": (an output line not read: ValueError), a.py::t, b.py::t; echo"* ]] && ok "3d5 an output line that cannot be read is said, and the next still names its test" || bad "3d5 rc=$rc d='$(desc)' $out"
 # the boundaries, a hostile name and a list past one comment, on the functions themselves
 out=$(python3 - "$DC/files/scripts" <<'PY' 2>&1
 import re, sys
