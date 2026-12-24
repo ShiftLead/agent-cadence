@@ -586,7 +586,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
                 return got
             pr, sha = got
             if expect is not None:
-                lag = None if sha.startswith(expect) else ("--expect", expect)
+                lag = None if F.head_is(sha, expect) else ("--expect", expect)
             else:
                 lag = F.head_lag(root, pr)
             if lag is None:

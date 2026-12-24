@@ -3327,7 +3327,7 @@ def pr_at(number: int, expect: str | None, wait: float) -> tuple[dict[str, Any],
     while True:
         pr = FORGE.pr(number)
         sha = pr.get("head_sha") or ""
-        if expect is None or sha.lower().startswith(expect):
+        if expect is None or F.head_is(sha, expect):
             return pr, None
         is_open = pr.get("state") == "open"
         if not is_open or time.monotonic() >= end:

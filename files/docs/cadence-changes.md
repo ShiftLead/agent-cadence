@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-24 — The merge gate says which head it judged, and takes `--expect`
-Do: right after a push, run `check_cadence.py --pr <n> --structural --expect "$(git rev-parse HEAD)"`, and read the head its first line names. Exit 3 with a `head` row means the forge has not seen the push and nothing was judged: run it again.
+Do: right after a push, run `check_cadence.py --pr <n> --structural --expect "$(git rev-parse HEAD)"`, and read the head its first line names. Exit 3 with a `head` row names two shas, and nothing was judged: on an open pull request, run it again once the forge has the push.
 See: cadence.md §4.12.1; TD-379.
 
 ## 2026-12-24 — A precheck may run its suite on another machine the person names

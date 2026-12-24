@@ -1362,6 +1362,18 @@ out=$(PRECHECK_HEAD_WAIT=5 run --pr 79 --structural --expect "$B79"); rc=$?
 pr 80 MERGED td080-x "TD-080: fix" docs/technical_debt.md; at79 "$A79" 80.json; comments 80
 out=$(cd "$R" && PRECHECK_HEAD_WAIT=600 timeout 60 python3 "$SCRIPT" --pr 80 --expect "$B79" 2>&1); rc=$?
 [ $rc -eq 3 ] && grep -q "the PR is merged, so its head no longer moves" <<< "$out" && ok "TD-379 a merged PR's other head is not waited on" || bad "TD-379 merged: rc=$rc $out"
+sed 's/"state":"MERGED"/"state":"CLOSED"/; s/"mergedAt":[^,]*,"mergeCommit":{[^}]*}/"mergedAt":null,"mergeCommit":null/' "$FAKE/pr_80.json" > "$FAKE/pr_81.json"; comments 81
+out=$(cd "$R" && PRECHECK_HEAD_WAIT=600 timeout 60 python3 "$SCRIPT" --pr 81 --expect "$B79" 2>&1); rc=$?
+[ $rc -eq 3 ] && grep -q " closed at head ${A79:0:7} — " <<< "$out" && grep -q "the PR is closed, so its head no longer moves" <<< "$out" \
+  && ok "TD-379 a closed PR is not waited on either" || bad "TD-379 closed: rc=$rc $out"
+echo 2 > "$FAKE/lag_79"; out=$(PRECHECK_HEAD_WAIT=5 run --pr 79 --expect "${B79^^}")
+[ "$(cat "$FAKE/lag_79")" = 0 ] && [ -n "$(rowstat "$out" ci)" ] && [ -z "$(rowstat "$out" head)" ] \
+  && ok "TD-379 the full check waits too, and an upper-case sha is read" || bad "TD-379 full catch up: $out"
+printf '[{"number":79,"state":"OPEN","headRefName":"td079-x"}]' > "$FAKE/prlist_head.json"
+out=$(PRECHECK_HEAD_WAIT=0 run --branch td079-x --structural --expect "$A79"); rc=$?
+[ $rc -eq 3 ] && grep -q "but --expect is $A79" <<< "$out" && ok "TD-379 --branch takes --expect" || bad "TD-379 branch: rc=$rc $out"
+out=$(run --pr 79 --structural --expect ""); rc=$?
+[ $rc -eq 2 ] && grep -q "is no commit here and no sha" <<< "$out" && ok "TD-379 an empty --expect is refused, never read as no flag" || bad "TD-379 empty: rc=$rc $out"
 out=$(run --since 7d --expect "$A79"); rc=$?
 [ $rc -eq 2 ] && grep -q "never --since" <<< "$out" && ok "TD-379 --expect with --since is a usage error" || bad "TD-379 since: rc=$rc $out"
 out=$(run --pr 79 --expect zzzz); rc=$?

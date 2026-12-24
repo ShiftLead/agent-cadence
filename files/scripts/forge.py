@@ -1667,6 +1667,11 @@ def expected_head(root: "Path | str", spec: str) -> str:
     return sha
 
 
+def head_is(sha: str, expect: str) -> bool:
+    """Whether a PR's head `sha` is the commit `expected_head()` gave (a full sha, or the start of one)."""
+    return sha.lower().startswith(expect)
+
+
 def head_wait() -> float:
     """Seconds to re-read a PR while its head lags a push: PRECHECK_HEAD_WAIT, 0-600, else HEAD_WAIT.
     ValueError, with the words to print, when it is no such number."""
@@ -2176,7 +2181,7 @@ def squash_message(title: str, ref: str, commits: list[dict], gate: list[str], m
 def read_gate(path: str, n: int) -> tuple[str, list[str], str | None]:
     """(expect, its lines, the unverified line's `<exit> <rows>` or None) of the gate file
     `check_cadence.py --pr <n> --trailers` wrote. Raises SquashRefused when there is no such file,
-    it is empty (the gate could not read the PR), it is another PR's, or it names no head."""
+    it is empty (the gate judged nothing), it is another PR's, or it names no head."""
     try:
         with open(path, encoding="utf-8") as f:
             lines = f.read().split("\n")
@@ -2184,7 +2189,7 @@ def read_gate(path: str, n: int) -> tuple[str, list[str], str | None]:
         raise SquashRefused(f"no gate file to compose from ({e}) — run check_cadence.py --pr {n} --trailers FILE") from None
     lines = [ln for ln in lines if ln.strip()]
     if not lines:
-        raise SquashRefused("the gate file is empty: the cadence check could not read the PR — nothing is composed (cadence.md §4.2)")
+        raise SquashRefused("the gate file is empty: the cadence check could not read the PR, or --expect named another head — nothing is composed (cadence.md §4.2)")
     if f"pr {n}" not in lines[:1]:
         raise SquashRefused(f"the gate file is not PR {n}'s (it starts {lines[0][:40]!r})")
     expect = next((ln[7:].strip() for ln in lines if ln.startswith("expect ")), "")
