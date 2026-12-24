@@ -30,6 +30,7 @@ files/scripts/nudge_user_attention.py --report   # machine-wide attention view (
 files/scripts/reap_worktrees.sh [--reap]  # report/remove worktrees whose work has landed
 files/scripts/check_cadence.py --pr N     # the cadence check (the /cadence skill): one row per §1–§5 rule, a detector not a gate
 files/scripts/cadence_changes.py --list   # convention changes (--hook prints unseen ones once per worktree at SessionStart)
+files/scripts/check_secrets.py [<revision>…]  # search commits for keys and passwords (the pre-push hook does it for each push, cadence.md §7.20)
 files/scripts/cadence_rule.py 4.8.2       # one rule by its number; after changing a lead, --guides --write copies it into files/docs/guides/ (--guides --check compares)
 files/scripts/cadence_hooks.sh --list     # the SessionStart hook set; a new hook is added here, never as a settings.json line
 ```
@@ -57,7 +58,7 @@ A consumer runs the commit its pin names; an upgrade is an `agent-cadence bump` 
 
 Repo-specific behavior stays out of SYNC files. Anything marked *(adapt per repo)* in `cadence.md` gets its concrete form in the consumer's own CLAUDE.md/AGENTS.md or `docs/cadence.toml` — never by editing the payload.
 
-Machine-scope state lives in exactly one machine-local file, `${XDG_CONFIG_HOME:-~/.config}/agent-cadence/repos.txt` (roster of cadence repos on this machine; `remote_repos.txt` optionally filters `/attention remote`). Scripts append idempotently under flock; only humans delete lines.
+Machine-scope state lives in exactly one machine-local file, `${XDG_CONFIG_HOME:-~/.config}/agent-cadence/repos.txt` (roster of cadence repos on this machine; `remote_repos.txt` optionally filters `/attention remote`, and `secrets-asked.json`, beside them, is `check_secrets.py --ask`'s record of what this machine asked the person, §7.20). Scripts append idempotently under flock; only humans delete lines.
 
 ## Conventions this repo enforces on itself
 

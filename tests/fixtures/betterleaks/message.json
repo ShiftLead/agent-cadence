@@ -1,0 +1,72 @@
+{
+ "schema_version": "1",
+ "findings": [
+ {
+  "rule_id": "generic-password",
+  "rule_hash": "ff0bd633dac07abf09ebbbe08faad87bbcbbf056c1723252f111d6266556c3c2",
+  "description": "Detected a potential hardcoded password literal, which may expose account credentials.",
+  "confidence": "low",
+  "match": {
+   "full": "password = \"REDACTED\"",
+   "value": "REDACTED",
+   "entropy": 3.84,
+   "fingerprint": "bfdb52ed9cd9bd38aad7b1180e58b1af7fd99fb715d0cf8cdd67d70473ebbaf9"
+  },
+  "attributes": {
+   "git.author_email": "t@t",
+   "git.author_name": "t",
+   "git.committer_date": "2026-12-24T08:54:15Z",
+   "git.committer_email": "t@t",
+   "git.committer_name": "t",
+   "git.date": "2026-12-24T08:54:15Z",
+   "git.message": "login with password = \"REDACTED\"",
+   "git.sha": "b7e0dfee7a4815846be20a5f3d1ed59da84aa1c5",
+   "resource": "git.commit_message"
+  },
+  "location": {
+   "start_line": 1,
+   "end_line": 1,
+   "start_column": 12,
+   "end_column": 42
+  }
+ }
+]
+,
+ "scan": {
+  "state": "complete",
+  "source": {
+   "type": "git",
+   "targets": [
+    "."
+   ]
+  },
+  "started": "2026-12-24T08:54:16.215672131Z",
+  "finished": "2026-12-24T08:54:16.893214773Z",
+  "betterleaks_version": "2.0.3",
+  "config_hash": "de233512607b62fbdd9efa87243599ecbfaa7839538f38efe2b6a0b8497c2365",
+  "bytes_scanned": 43,
+  "num_findings": 1,
+  "confidence_counts": {
+   "high": 0,
+   "medium": 0,
+   "low": 1,
+   "none": 0,
+   "other": 0
+  },
+  "severity_counts": {
+   "high": 0,
+   "medium": 0,
+   "unknown": 0,
+   "none": 1
+  },
+  "status_counts": {
+   "valid": 0,
+   "invalid": 0,
+   "revoked": 0,
+   "needs_validation": 0,
+   "unknown": 0,
+   "error": 0,
+   "none": 1
+  }
+ }
+}

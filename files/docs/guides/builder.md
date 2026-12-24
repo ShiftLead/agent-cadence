@@ -40,6 +40,7 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 - you finish part of an entry, or archive one: §2.7, §2.8
 - you write a test or a check: §7.11, §7.12
 - you add a dependency: §7.18
+- a push is refused for a secret, or was not scanned: §7.20
 - the precheck fails, waits or needs setting up: §4.12
 - something waits on the person: §3.3, §3.5, §2.14
 - you have your change reviewed, and post the review: `procedures/cadence.md` step 3, §4.9

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/scripts/git-hooks/pre-push
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
-# Block direct pushes to main (docs/cadence.md §4 — all changes go through PRs).
+# Block direct pushes to main (docs/cadence.md §4 — all changes go through PRs), and pushes that add a key or a
+# password (§7.20, the last part below).
 #
 # Server-side branch protection is paywalled for private repos on GitHub's free
 # plan (GitLab Free has protected branches, which do it server-side), so this

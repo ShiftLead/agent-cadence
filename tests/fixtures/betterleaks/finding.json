@@ -1,0 +1,74 @@
+{
+ "schema_version": "1",
+ "findings": [
+ {
+  "rule_id": "generic-password",
+  "rule_hash": "ff0bd633dac07abf09ebbbe08faad87bbcbbf056c1723252f111d6266556c3c2",
+  "description": "Detected a potential hardcoded password literal, which may expose account credentials.",
+  "confidence": "low",
+  "match": {
+   "full": "password = \"REDACTED\"",
+   "value": "REDACTED",
+   "entropy": 3.84,
+   "fingerprint": "f44e8c2dda79f44c2dc414fad2699af66b587a6ae48f98b55e67281c7dd76ec8"
+  },
+  "attributes": {
+   "git.author_email": "t@t",
+   "git.author_name": "t",
+   "git.blob_sha": "d92e8686b3b31c4281bd4c6b03ecf49f0c416daf",
+   "git.committer_date": "2026-12-24T08:54:14Z",
+   "git.committer_email": "t@t",
+   "git.committer_name": "t",
+   "git.date": "2026-12-24T08:54:14Z",
+   "git.message": "add the app",
+   "git.sha": "e701dbdbadf292f879999d081de49fc9673ac041",
+   "resource": "git.patch_content"
+  },
+  "location": {
+   "path": "app.py",
+   "start_line": 3,
+   "end_line": 3,
+   "start_column": 1,
+   "end_column": 31
+  }
+ }
+]
+,
+ "scan": {
+  "state": "complete",
+  "source": {
+   "type": "git",
+   "targets": [
+    "."
+   ]
+  },
+  "started": "2026-12-24T08:54:15.125810102Z",
+  "finished": "2026-12-24T08:54:15.830951457Z",
+  "betterleaks_version": "2.0.3",
+  "config_hash": "de233512607b62fbdd9efa87243599ecbfaa7839538f38efe2b6a0b8497c2365",
+  "bytes_scanned": 46,
+  "num_findings": 1,
+  "confidence_counts": {
+   "high": 0,
+   "medium": 0,
+   "low": 1,
+   "none": 0,
+   "other": 0
+  },
+  "severity_counts": {
+   "high": 0,
+   "medium": 0,
+   "unknown": 0,
+   "none": 1
+  },
+  "status_counts": {
+   "valid": 0,
+   "invalid": 0,
+   "revoked": 0,
+   "needs_validation": 0,
+   "unknown": 0,
+   "error": 0,
+   "none": 1
+  }
+ }
+}

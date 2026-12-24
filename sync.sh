@@ -92,6 +92,8 @@ SYNC_FILES=(
     "scripts/check_cadence.py"
     "scripts/precheck.py"
     "scripts/lint.py"
+    "scripts/check_secrets.py"
+    "scripts/check_secrets.toml"
     "lint/python-2026-12.toml"
     "scripts/suite_slot.py"
     "scripts/check_base.py"
