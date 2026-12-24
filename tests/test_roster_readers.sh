@@ -44,6 +44,16 @@ want_here=$(printf "$TMP/%s\n" $HERE)
 got=$(python3 -c 'import nudge_user_attention as N; print(*N.read_registry(), sep="\n")' 2>&1)
 [ "$got" = "$want_all" ] && ok "read_registry(): each repo once, canonical, in order" || bad "read_registry(): $got"
 
+got=$(python3 - 2>&1 <<'PY'
+import nudge_user_attention as N
+def before_3_13(self, strict=False):
+    raise RuntimeError("Symlink loop")
+N.Path.resolve = before_3_13
+print(*N.read_registry(), sep="\n")
+PY
+)
+[ "$got" = "$want_all" ] && ok "read_registry() needs no Path.resolve(), which raises on a loop before Python 3.13" || bad "resolve(): $got"
+
 # --- 2) list_sessions.py --roster: the same, less what is not here
 got=$(python3 -c 'import list_sessions as L; print(*L.roster_repos(), sep="\n")' 2>&1)
 [ "$got" = "$want_here" ] && ok "list_sessions.py --roster: the same repos, less those not here" || bad "roster_repos(): $got"
@@ -75,9 +85,20 @@ for r in $HERE off unlisted; do
 done
 [ "$added" = " off unlisted" ] && ok "the writer adds the two not listed, and no other" || bad "the writer added:$added (want: off unlisted) $(cat "$TMP/out")"
 
+#        A path the file cannot hold is refused each time, never written.
+for r in 'has#hash' 'blank '; do
+  mkdir -p "$TMP/w/odd"; printf '%s\n' "$TMP/plain" > "$TMP/w/odd/repos.txt"
+  out=$(AGENT_CADENCE_REG_DIR="$TMP/w/odd" python3 -c 'import sys, words; words._register(sys.argv[1])' "$TMP/$r" 2>&1); rc=$?
+  [ $rc -eq 0 ] && [[ "$out" == *"WARN"*"cannot hold '$TMP/$r'"* ]] && [ "$(cat "$TMP/w/odd/repos.txt")" = "$TMP/plain" ] \
+    && ok "the writer refuses '$r', which would read back as another path" || bad "'$r': rc=$rc $out / $(cat "$TMP/w/odd/repos.txt")"
+done
+
 # --- 6) nothing else spells the roster's path: a new reader imports the parser. The two that do are the
 #        parser's own registry_path() and check #6's look before any Python starts, the parity pair.
-got=$(cd "$DC" && git grep --untracked -lE "[/\"']repos\.txt[\"']" -- files/scripts launcher sync.sh | sort | tr '\n' ' ')
+#        A script that opens registry_path() itself is a copy too. (A path put together in some other way is
+#        not seen: this finds the usual spellings, comments left out.)
+got=$(cd "$DC" && git grep --untracked -nE "[/\"']repos\.txt([\"'[:space:];)]|\$)|registry_path\(\)(\.(read|open)|,)|open\([^)]*registry_path" -- files/scripts launcher sync.sh \
+  | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | cut -d: -f1 | sort -u | tr '\n' ' ')
 [ "$got" = "files/scripts/check_claude_memory.sh files/scripts/nudge_user_attention.py " ] \
   && ok "only the parser and check #6 spell the roster's path" || bad "the roster's path is spelled in: $got"
 grep -q "test_roster_readers.sh" "$DC/files/docs/parity-pairs.md" && ok "parity-pairs.md has the row this test pins" || bad "parity-pairs.md names no tests/test_roster_readers.sh"
@@ -94,6 +115,9 @@ sys.argv = ["list_sessions.py", "--roster"]
 print("ls", L.main())
 PY
 )
+printf '%s\n/nul\0byte\n' "$TMP/plain" > "$REG"
+nul=$(python3 -c 'import sys, words; words._register(sys.argv[1]); print("gc", words.w_gc(["--apply"]))' "$TMP/last" 2>&1)
+[[ "$nul" == *"WARN  could not append"* ]] && [[ "$nul" == *"the roster cannot be read"* ]] && [[ "$nul" == *"gc 2"* ]] && [[ "$nul" != *Traceback* ]] && ok "a NUL byte in a path: the writer warns and gc refuses, no traceback" || bad "NUL: $nul"
 [[ "$got" == *"the roster cannot be read"*"none is removed"*"gc 2"* ]] && [[ "$got" == *"The machine roster cannot be read: "*"the-roster"*"ls 1"* ]] \
   && ok "gc and list_sessions.py --roster say a roster cannot be read" || bad "unreadable roster: $got"
 

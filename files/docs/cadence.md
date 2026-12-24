@@ -649,6 +649,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - Do not point `XDG_CONFIG_HOME` at a temp dir for this: that hides `gh`'s credentials too. (`glab`'s move only with `GLAB_CONFIG_DIR`.)
 - **§9.3** **Leave writing the roster to `agent-cadence adopt` and `sync.sh --pin`, or edit it by hand.** Both write it last, after every other change, through one writer, `_register` in `launcher/words.py`, which locks the file and appends a repo only if it is missing.
   - It never puts a repo in a temp dir (`$TMPDIR`, `/tmp`, `/var/tmp`) on a roster that is not itself in one: it prints a `WARN` naming `AGENT_CADENCE_REG_DIR`, skips the line and does the rest.
+  - Nor does it write a path the file cannot hold, one with a `#` in it or a blank at an end: it prints a `WARN` and does the rest.
   - Add a new machine's agent-cadence clone by hand.
 - **§9.4** **Before you change the roster's form, check what reads it: the readers this rule names, and every other caller of `read_registry()`.** The readers:
   - `check_claude_memory.sh` check #6, at session start: it warns when this repo's board has open items and the roster does not cover it.

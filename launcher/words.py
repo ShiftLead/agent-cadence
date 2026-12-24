@@ -289,7 +289,7 @@ def w_gc(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         return fail("gc takes only --apply")
     try:
         roster = [str(p) for p in _nudge().read_registry() or []]
-    except OSError as e:
+    except (OSError, ValueError) as e:
         return fail(f"the roster cannot be read ({e}) — cannot tell which trees are pinned, so none is removed")
     if not roster:
         return fail("no roster, or an empty one (cadence.md §9.2) — cannot tell which trees are pinned, "
@@ -660,7 +660,8 @@ def _under_temp(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN20
 def _register(root: str) -> None:
     """Append root to the roster, adopt's last step (cadence.md §9; the retired copy's too): idempotent, under
     flock, never a temp-dir repo onto a roster outside one; a failure is a warning, never fatal. Whether root
-    is there already is read_registry()'s to say, so a line its readers take for root is never doubled (TD-366)."""
+    is there already is read_registry()'s to say, so a line its readers take for root is never doubled, and a
+    path that would read back as another (a `#`, a blank at an end) is refused (TD-366)."""
     import fcntl
     nudge = _nudge()
     d, reg = str(nudge.machine_dir()), str(nudge.registry_path())
@@ -668,16 +669,20 @@ def _register(root: str) -> None:
         print(f"  WARN  {root} is in a temp dir and {reg} is not — registration skipped (a fixture on the "
               "machine roster is polled by every roster reader). Set AGENT_CADENCE_REG_DIR=$(mktemp -d) for a test run.")
         return
+    if nudge.registry_entry(root) != root:
+        print(f"  WARN  {reg} cannot hold {root!r} (a `#` starts a comment there, and a blank at either end is dropped) "
+              "— registration skipped: no view across this machine will show the repo until its path changes")
+        return
     try:
         os.makedirs(d, exist_ok=True)
         with open(reg, "a", encoding="utf-8") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
-            if os.path.realpath(root) in map(str, nudge.read_registry() or []):
+            if root in map(str, nudge.read_registry() or []):
                 print(f"  reg   already in machine registry ({reg})")
                 return
             f.write(root + "\n")
         print(f"  reg   {root} -> machine registry ({reg})")
-    except OSError as e:
+    except (OSError, ValueError) as e:
         print(f"  WARN  could not append to {reg} ({e}) — registration skipped; re-run adopt to retry")
 
 

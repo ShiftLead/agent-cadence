@@ -349,7 +349,7 @@ def default_repo() -> str:
 
 def roster_repos() -> list[Path]:
     """The machine roster's repos that are here (cadence.md §9.4): a missing roster is an empty list,
-    a gone path is skipped, and a roster that cannot be read raises OSError."""
+    a gone path is skipped, and a roster that cannot be read raises OSError or ValueError."""
     return [p for p in read_registry() or [] if p.is_dir()]
 
 
@@ -516,7 +516,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     if args.roster:
         try:
             repos += [r for r in roster_repos() if r not in repos]
-        except OSError as e:
+        except (OSError, ValueError) as e:
             print(f"The machine roster cannot be read: {e}", file=sys.stderr)
             return 1
         if not repos:
