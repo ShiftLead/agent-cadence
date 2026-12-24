@@ -177,7 +177,7 @@ worker() {
         RUN_TESTS_RUN="$W" bash "${suites[i]}" < /dev/null 2>&1 3>&- | { trap '' HUP INT TERM; exec cat > "$W/$i/out" 3>&-; }
         rc=${PIPESTATUS[0]}
         ( summary "$i" "$rc" $((SECONDS - t0)) 3>&- )
-        echo "$i" >&3 || exit 1
+        echo "$i." >&3 || exit 1   # the dot ends it: see the loop that reads the pipe
     done
 }
 start=$SECONDS
@@ -204,10 +204,12 @@ index=""
 while :; do
     stop_if_told
     # a second at most, then the signals are looked at again; past 128 is that limit, any other failure the
-    # pipe's end. A read its limit ends keeps what it had of a line, so the rest is put after it
+    # pipe's end. A read its limit ends may have had part of a line, or all of it, so an index ends at its
+    # dot, whatever read said
     part=""; read -r -t 1 part <&4; rc=$?
     index+="$part"
-    if [ $rc = 0 ]; then report "$index"; index=""; elif [ $rc -le 128 ]; then break; fi
+    while [[ "$index" == *.* ]]; do report "${index%%.*}"; index="${index#*.}"; done
+    [ $rc = 0 ] || [ $rc -gt 128 ] || break
 done
 stop_if_told
 # a worker the kernel ended (out of memory) sent nothing for its suite: that is a failure, never a gap

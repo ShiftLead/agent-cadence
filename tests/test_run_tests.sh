@@ -114,7 +114,8 @@ mk "$Q" c.sh 'touch "$M/c"; echo "1 passed, 0 failed"'
 eval "$WAIT"
 there() { ps -o stat= -p "$1" | grep -q '^[^Z]'; }   # a dead process nobody has collected yet has ended
 ended() {   # waits for $p, a run told to stop: sets rc; one that has not ended in 30 s is killed, and marked hung
-    ( for _ in {1..300}; do kill -0 $p 2>/dev/null || exit; sleep 0.1; done; touch "$M/hung"; kill -KILL $p ) & g=$!
+    ( for _ in {1..300}; do kill -0 $p 2>/dev/null || exit; sleep 0.1; done; touch "$M/hung"
+      for f in b.pid a.pid a.bg; do [ ! -f "$M/$f" ] || kill -KILL "$(cat "$M/$f")"; done; kill -KILL $p ) 2>/dev/null & g=$!
     wait $p 2>/dev/null; rc=$?
 }
 for how in TERM HUP INT 'TERM group' 'HUP group' 'INT group'; do   # group: as a closed terminal or `timeout` sends it
@@ -165,7 +166,6 @@ stop_with 'read() {
 }' "$Q" reading
 [ $rc -eq 143 ] && [ ! -e "$M/hung" ] && [ -e "$M/reading" ] && ok "a stop that the wait for the next suite misses still ends the run" \
     || bad "missed wake rc=$rc hung=$(ls "$M" | grep -c hung): $(cat "$M/out")"
-[ ! -e "$M/hung" ] || for f in b.pid a.pid a.bg; do kill -KILL "$(cat "$M/$f")" 2>/dev/null; done
 wait $g
 
 # a KILL that takes a second to land, as on a busy machine: the run ends after the process, not before
@@ -177,15 +177,16 @@ wait $g
 
 # started by a suite's clean-up, after the tree was first listed
 rm -rf "$M"; mkdir -p "$M"
-mk "$TMP/late" a.sh 'trap "( trap \"\" TERM; exec sleep 300 ) & echo \$! > \"\$M/late.pid\"; exit 1" TERM; touch "$M/up"; while :; do sleep 0.1; done'
-mk "$TMP/late" b.sh 'trap "sleep 1; touch \"\$M/cleaned\"; exit 1" TERM; while :; do sleep 0.1; done'
+mk "$TMP/late" a.sh "$WAIT; "'trap "( trap \"\" TERM; exec sleep 300 ) & echo \$! > \"\$M/late.pid\"; exit 1" TERM; wait_for b-up; touch "$M/up"; while :; do sleep 0.1; done'
+mk "$TMP/late" b.sh 'trap "sleep 1; touch \"\$M/cleaned\"; exit 1" TERM; touch "$M/b-up"; while :; do sleep 0.1; done'
 stop_with : "$TMP/late" up
 q=$(cat "$M/late.pid"); there "$q" && left=yes || left=""
 [ $rc -eq 143 ] && [ -e "$M/cleaned" ] && ok "a suite has time to clean up before it is killed" || bad "clean-up rc=$rc: $(ls "$M" | tr '\n' ' ')$(cat "$M/out")"
 [ $rc -eq 143 ] && [ -n "$q" ] && [ -z "$left" ] && ok "what a suite starts while it is stopped is ended too" || bad "late child rc=$rc pid=$q left=$left: $(cat "$M/out")"
 [ -z "$q" ] || kill -KILL "$q" 2>/dev/null; wait $g
 
-# a read whose limit ends it partway through a line gives the part it had: here every read has one character
+# a read whose limit ends it gives the part of a line it had, and can have had the whole line: here every read
+# has one character, and those that take a line's end answer the statuses of $LINE_RC in turn
 rm -rf "$M"; mkdir -p "$M"
 for k in 0 1 2 3 4 5 6 7 8 9 a b; do mk "$TMP/many" "s$k.sh" 'echo "1 passed, 0 failed"'; done
 printf 'if [ "$0" = "%s" ]; then\n%s\nfi\n' "$W" 'read() {
@@ -194,10 +195,13 @@ printf 'if [ "$0" = "%s" ]; then\n%s\nfi\n' "$W" 'read() {
     IFS= builtin read -r -N 1 c || { [ -z "${AT_END:-}" ] || kill -TERM $$; return 1; }
     printf -v "${!#}" %s "${c%$'"'\\n'"'}"
     [ "$c" = $'"'\\n'"' ] || return 142
+    set -- $LINE_RC; LINE_RC="$2 $1"; return "$1"
 }' > "$TMP/env"
+for LINE_RC in "0 0" "142 0"; do export LINE_RC
 out=$(BASH_ENV="$TMP/env" timeout 60 bash "$W" "$TMP/many" 2>&1); rc=$?
 [ $rc -eq 0 ] && grep -q "^12 suites, 12 passed, 0 failed" <<< "$out" && [ "$(grep -c '^s.\.sh' <<< "$out")" = 12 ] \
-    && ok "a suite's index read in parts is put together" || bad "index in parts rc=$rc: $out"
+    && ok "a suite's index read in parts is put together, its line ends answering $LINE_RC" || bad "index in parts, $LINE_RC, rc=$rc: $out"
+done
 out=$(AT_END=1 BASH_ENV="$TMP/env" timeout 60 bash "$W" "$TMP/many" 2>&1); rc=$?
 [ $rc -eq 143 ] && ! grep -q "^12 suites" <<< "$out" && ok "a signal as the last suite ends still stops the run" || bad "stop at the end rc=$rc: $out"
 
