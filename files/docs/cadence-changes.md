@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-24 — The ledger check passes on a machine without your other repos
+Do: read an ℹ *is not checked* line from `ledger.py --check` as no fault: that blocker's repo is not on this machine. Never drop the blocker for it. A repo that is here and lacks the entry is still an error.
+See: cadence.md §2.4.2, §2.12.2; TD-421.
+
 ## 2026-12-24 — The merge gate says which head it judged, and takes `--expect`
 Do: right after a push, run `check_cadence.py --pr <n> --structural --expect "$(git rev-parse HEAD)"`, and read the head its first line names. Exit 3 with a `head` row names two shas, and nothing was judged: on an open pull request, run it again once the forge has the push.
 See: cadence.md §4.12.1; TD-379.

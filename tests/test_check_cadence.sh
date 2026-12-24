@@ -1065,6 +1065,14 @@ pr 21 OPEN led-bad "TD-002: a bad entry" docs/technical_debt.md; sethead 21 "$BA
 comments 21 "$(c 'cadence-review: SHIP · sonnet · docs · 0' "$BEFORE" "$BEFORE")"
 out=$(lrun --pr 21); rc=$?; [ "$(rowstat "$out" ledger)" = FAIL ] && [ $rc -eq 1 ] && lrow "$out" | grep -q "1 bad field(s): ⚠ TD-002: unknown Type 'chore2'" && ! lrow "$out" | grep -q "TD-001" \
   && ok "ledger: a bad field in the PR's own entry fails the row with the flag's text" || bad "ledger bad edit: rc=$rc $(lrow "$out")"
+# TD-421: a blocker this machine cannot look up passes the row and is named in it, whether its repo is not here or lacks it
+XREF=$(lbranch led-xref $'**Type:** debt\n**Blocked by:** other#TD-009'); mkdir -p "$TMP/xreg" "$TMP/xreg0" "$TMP/xother/other/docs"
+printf '# ledger\n' > "$TMP/xother/other/docs/technical_debt.md"; echo "$TMP/xother/other" > "$TMP/xreg/repos.txt"
+pr 22 OPEN led-xref "TD-002: waits on another repo" docs/technical_debt.md; sethead 22 "$XREF"
+comments 22 "$(c 'cadence-review: SHIP · sonnet · docs · 0' "$BEFORE" "$BEFORE")"
+for w in "xreg0:other#TD-009 is not checked — no roster" "xreg:cannot resolve other#TD-009 — other has no TD-009"; do
+  out=$(AGENT_CADENCE_REG_DIR="$TMP/${w%%:*}" lrun --pr 22); [ "$(rowstat "$out" ledger)" = PASS ] && lrow "$out" | grep -q "1 cross-repo blocker(s) this machine cannot resolve: .*${w#*:}" \
+    && ok "ledger: ${w#*:}: said, and the row passes" || bad "ledger xref ${w%%:*}: $(lrow "$out")"; done
 # no TD in the title: the title rule is na, the edit is still checked
 pr 21 OPEN led-bad "tidy the ledger" docs/technical_debt.md; sethead 21 "$BADC"
 out=$(lrun --pr 21); [ "$(rowstat "$out" ledger)" = FAIL ] && ok "ledger: a bad edit fails with no TD in the title" || bad "ledger untitled bad: $(lrow "$out")"

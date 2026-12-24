@@ -655,7 +655,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
     try:
         try:
             # TD-401: a fork's code was let run on this machine alone. TD-419: a docs-only command reads what only this
-            # machine has (`ledger.py --check` reads the roster and its clones), so on a worker it fails a good tree
+            # machine has (`ledger.py --check` looks up other repos' entries in their clones), so on a worker it checks less
             pool = W.Pool(use.rec["repo"] or "") if counted and not fork and not narrowed else None
             slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use, pool=pool, since=since) if counted else None
         except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
