@@ -185,7 +185,7 @@ sed -i 's/"repo"/"other"/' "$AGENT_CADENCE_REG_DIR/cadence.toml"; out=$(run --pr
 workers; fresh; cfg 'echo full'; printf 'precheck-paths-suite = "on"\n[precheck-paths]\n"*.txt" = "pwd; echo narrow"\n' >> "$R/docs/cadence.toml"
 out=$(run --pr 7 --no-reuse); rc=$?
 [ $rc -eq 0 ] && [ ! -e "$FAKE/ssh" ] && grep -qx narrow <<< "$out" && grep -q "^$CADENCE_PRECHECK_DIR/.*/head$" <<< "$out" \
-  && tail -1 "$CADENCE_SUITE_DIR/use.jsonl" | grep -q docs-only && ok "8c a docs-only command stays here" || bad "8c rc=$rc $out"
+  && tail -1 "$CADENCE_SUITE_DIR/use.jsonl" | python3 -c 'import json,sys; r = json.load(sys.stdin); sys.exit(not (r["scope"] == "docs-only" and r["waited_s"] is not None))' && ok "8c a docs-only command stays here" || bad "8c rc=$rc $out"
 fresh; sed -i 's/"\*.txt"/"*.md"/' "$R/docs/cadence.toml"; out=$(run --pr 7 --no-reuse); rc=$?
 [ $rc -eq 0 ] && [ -e "$FAKE/ssh" ] && grep -qx full <<< "$out" && ok "8d a PR those globs do not cover goes to the worker" || bad "8d rc=$rc $out"
 
