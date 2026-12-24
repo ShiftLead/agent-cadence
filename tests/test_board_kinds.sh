@@ -14,6 +14,8 @@ trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg"
 unset SHIFTLEAD_SESSION
 mkdir -p "$HOME" "$AGENT_CADENCE_REG_DIR"
+mkdir -p "$TMP/scanner"; printf '#!/bin/sh\n' > "$TMP/scanner/betterleaks"; chmod +x "$TMP/scanner/betterleaks"
+export PATH="$TMP/scanner:$PATH"   # the secret scanner counts as installed, so no line asks for it (TD-378)
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }

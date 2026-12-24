@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""A stand-in for betterleaks (TD-378): records how it was called in $BL_LOG (args, env, commits), then does as the
+file $BL_LOG/mode says, by default `grep`: a finding, in the shape of finding.json, for each word PLANTED-<word> in a
+listed commit's added lines, its fingerprint the word's SHA-256; clean.json when there is none.
+Other modes: `report <name>.json <exit>`, `fail` (exit 1, no report), `hang` (with a child), `partial` (a finding in a
+report that is not whole), `garbage`, `version` (a clean report of version 2), `empty1` (a clean report, exit 1)."""
+import copy
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+log, here = Path(os.environ["BL_LOG"]), Path(os.environ["BL_REPORTS"])
+args = sys.argv[1:]
+listed = next(a.split("=", 1)[1] for a in args if a.startswith("--commit-list-file="))
+out = Path(args[args.index("-o") + 1])
+commits = Path(listed).read_text().split()
+(log / "args").write_text("\n".join(args) + "\n")
+(log / "env").write_text("\n".join(sorted(os.environ)) + "\n")
+(log / "commits").write_text("\n".join(commits) + "\n")
+(log / "runs").open("a").write("run\n")
+mode = (log / "mode").read_text().split() if (log / "mode").exists() else ["grep"]
+clean, finding = (json.loads((here / f"{n}.json").read_text()) for n in ("clean", "finding"))
+code = 0
+if mode[0] == "report":
+    out.write_bytes((here / mode[1]).read_bytes())
+    code = int(mode[2])
+elif mode[0] == "fail":
+    code = 1
+elif mode[0] == "hang":
+    child = subprocess.Popen(["sleep", "300"])
+    (log / "pids").write_text(f"{os.getpid()} {child.pid}\n")
+    time.sleep(300)
+elif mode[0] == "partial":
+    finding["scan"]["state"] = "incomplete"
+    out.write_text(json.dumps(finding))
+    code = 1
+elif mode[0] == "garbage":
+    out.write_text('{"schema_version": "1", "findings": [')
+elif mode[0] == "version":
+    out.write_text(json.dumps({**clean, "schema_version": "2"}))
+elif mode[0] == "empty1":
+    out.write_text(json.dumps(clean))
+    code = 1
+else:
+    one, found = finding["findings"][0], []
+    for c in commits:
+        patch = subprocess.run(["git", "show", "--format=", c], capture_output=True, text=True, check=True).stdout
+        for word in re.findall(r"^\+.*?(PLANTED-\w+)", patch, re.M):
+            f = copy.deepcopy(one)
+            f["match"]["fingerprint"] = hashlib.sha256(word.encode()).hexdigest()
+            f["attributes"]["git.sha"] = c
+            found.append(f)
+    out.write_text(json.dumps({**clean, "findings": found}))
+    code = 1 if found else 0
+sys.exit(code)

@@ -422,6 +422,15 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **§7.19** is there because the person asked for it, and most changes to Python write hints.
 - **Left out:** that a change does one thing, and any figure for the size of a function or a file. The ADR says what would bring each back.
 
+### §7.20 A push is searched for secrets
+
+- **Why on the machine, before the push (TD-368, TD-378, 2026-12-23, ADR `docs/plans/2026-12-23-a-push-is-searched-for-secrets.md`, agent-cadence):** the precheck runs after a push, when a secret is already on the forge. GitHub's own push protection is free on public repos alone; on a private one it is paid ($19 a month for each active committer, on a paid plan), and by default refuses only known providers' keys. Of 35 findings in the histories of four private repos it would have refused one. The hook is the last moment a secret is still only here.
+- **Only a finding refuses.** A scan that is slow, missing or broken lets the push go and says so, since a hook that `--no-verify` skips cannot promise every push was scanned, and one that stops work gets skipped. So *not scanned* is answered by a second look, which a session makes with the command the line gives.
+- **10 seconds**, since the system's own pushes give up at 20 to 60 seconds and count the hook's time. The longest scan of a whole history took 3.5.
+- **No file of accepted values:** a commit is scanned only until the remote has it, so an acceptance is needed for one push. The id is a hash of the value, and a weak password's can be guessed from it, so it is written nowhere.
+- **Why the person is asked on a board, once for a machine:** only they can install the program, and a line in a report is easy to miss. The person asked for it with the Go.
+- **Not a row of `check_cadence.py`:** it would come after the push too, and stop a merge for a value accepted with `ALLOW_SECRET`. It is the next step if *not scanned* turns out to be passed over.
+
 ## 8. Subagent discipline
 
 ### §8.2 A subagent's summary is evidence, not a source
@@ -598,7 +607,7 @@ for having watched this run.
 
 - **Cut (TD-326, 2026-12-23):** what the shorter rules no longer say.
   - **The exceptions (§9.18.1)** are TD-130's and TD-129's. The launcher reads the pin's table itself, since it runs before any tree, and so `cadence_config.py`, exists.
-  - **The keys by entry (§9.18.2 to §9.18.4):** the reviewers' list and the fact-checker TD-203, the Hold rule TD-281, `review-outcomes` TD-204; `agents` TD-100, the five thresholds TD-134, `attention-scope` TD-146 (the env's `own` is TD-077's), `worktree-root` TD-101, `forge` TD-103 to TD-105; `precheck` TD-117, `[precheck-paths]` TD-155, `precheck-paths-suite` TD-328, `ledger-ids-host` TD-124, `publish-gate` TD-189. `post-sync` (TD-113) named a command `sync.sh` ran after it wrote the files, and nothing has run it since 2026-10-28 (TD-169).
+  - **The keys by entry (§9.18.2 to §9.18.4):** the reviewers' list and the fact-checker TD-203, the Hold rule TD-281, `review-outcomes` TD-204; `agents` TD-100, the five thresholds TD-134, `attention-scope` TD-146 (the env's `own` is TD-077's), `worktree-root` TD-101, `forge` TD-103 to TD-105; `precheck` TD-117, `[precheck-paths]` TD-155, `precheck-paths-suite` TD-328, `ledger-ids-host` TD-124, `publish-gate` TD-189, `secret-scan` TD-378. `post-sync` (TD-113) named a command `sync.sh` ran after it wrote the files, and nothing has run it since 2026-10-28 (TD-169).
   - **The person's keys (§9.18.6):** `layers` TD-126, `publish-names` TD-090, `host-alias` TD-240, `grok-homes` TD-301, `suite-promote-after` TD-328. An alias rather than a rename, because other systems use the hostname and it may not change. `suite-promote-after` is read from the machine's file only, so that every waiter on a machine orders the others by the same value.
   - **Grok's homes (§9.18.7):** no tool reads a launcher's own list of profiles, which is the launcher's file and whose shape is not ours to follow.
   - **A layer's own place (§9.18.10):** the roster lists cadence repos and a layer's clone is not one, so the report reads the `layers` setting. `--json` for a tool is TD-132.

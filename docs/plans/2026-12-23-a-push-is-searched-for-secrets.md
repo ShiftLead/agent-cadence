@@ -51,7 +51,7 @@ With no commit to scan it runs no scanner and exits 0; by hand it says *nothing 
 
 `--allow-external-objects` is for a clone that borrows another's objects, which is otherwise not read. `--git-max-blob-mib=2048` is because a file over the tool's own 64 MiB is passed over while the report still says `complete`; one of 76 MB took 1.4 s to read. `--allow-signature` leaves one marker that accepts a line, where the tool also knows `gitleaks:allow`, which no text here names. The scanner's own output is thrown away. The commit list and the report are in a temporary directory that goes with the run.
 
-`check_secrets.toml` is the tool's own rules (`[extend] useDefault = true`) and one more, `doppler-token-other`, for Doppler's other tokens: `\bdp\.(?:st|sa|scim|audit|ct)\.(?:[a-z0-9_-]{2,35}\.)?[A-Za-z0-9]{40,44}\b`. The builder checks the kinds against Doppler's own page.
+`check_secrets.toml` is the tool's own rules (`[extend] useDefault = true`) and one more, `doppler-token-other`, for Doppler's other tokens: `\bdp\.(?:ct|st|sa|said|scim|audit)\.(?:[a-z0-9_-]{2,35}\.)?[A-Za-z0-9]{40,44}\b`. The kinds are those of Doppler's own page (docs.doppler.com/reference/auth-token-formats), less `pt`, which the tool's own rules have; the build added `said`.
 
 **What it answers**, the first row that holds:
 

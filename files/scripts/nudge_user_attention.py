@@ -108,6 +108,11 @@ The report ends with the person's own cadence layers that hold work no other mac
 harvest stamp is old (cadence.md §9.18.10): never under ``--due-only``; ``--json`` carries the lines as
 ``layers``. ``--fetch`` fetches each clone first; without it, *behind* is as of the last fetch.
 
+One line more, once for the machine and never under ``--due-only``: betterleaks, which the pre-push hook searches
+commits for secrets with, is not on ``PATH``, and a repo of the roster does not set ``secret-scan = "off"``
+(cadence.md §7.20; ``--json``: ``secret_scan``). ``--due-only``'s own line is for the repo it runs in, printed when
+``check_secrets.py --ask`` has a question about that program to file or close there, or cannot tell.
+
 ``--unattended`` (with ``--due-only --own-board``; cadence.md §3.9.3) is that line for a session nobody is
 driving: it lists only what a session can act on — a decided item, a due item with a reply, a due
 ``watch``, a date that cannot be read, a board in a newer format — under the same clip and cap. This
@@ -1605,6 +1610,17 @@ def own_layer_lines(fetch: bool) -> list[str]:
     return lines
 
 
+def secret_scan_line(ask: bool) -> str | None:
+    """What check_secrets.py has to say of the scan before a push (cadence.md §7.20, TD-378). ``ask``: the
+    session-start line for the repo this runs in, to ask the person about a scanner that is not installed or close
+    that question; else the full report's one line for the machine. A failure is said, and never fails the report."""
+    try:
+        import check_secrets as S  # sibling SYNC script, loaded here alone: it reads boards through this one
+        return S.ask_line() if ask else S.missing_line(read_registry() or [])
+    except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7)
+        return f"⚠ not known whether pushes here are searched for secrets — {type(e).__name__}: {e}"
+
+
 def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: bool = False,  # noqa: C901  [cadence-baseline: C901]
            as_json: bool = False, own_board: str | None = None, own_repo: str | None = None,
            unattended: bool = False) -> int:
@@ -1797,6 +1813,9 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
             layer_lines = own_layer_lines(fetch)
             if layer_lines:
                 doc["layers"] = layer_lines
+            scan_line = secret_scan_line(ask=False)
+            if scan_line:
+                doc["secret_scan"] = scan_line
         print(json.dumps(doc, indent=2))
         return 0
 
@@ -1901,6 +1920,9 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
             use_limits(here)
             for ln in open_pr_lines(here, deadline):
                 print(ln)
+        scan_line = secret_scan_line(ask=True)
+        if scan_line:
+            print(scan_line)
         return 0
 
     sections: list[str] = []
@@ -2010,6 +2032,10 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
         print("== your cadence layers (the machine's cadence.toml, cadence.md §9.18 — not on the roster)")
         for ln in layer_lines:
             print(f"  {ln}")
+    scan_line = secret_scan_line(ask=False)
+    if scan_line:
+        print()
+        print(scan_line)
     if remote:
         # Dedup compares against the rows actually rendered above, however
         # they were sourced (registry or explicit --board) — plan D-amendment.

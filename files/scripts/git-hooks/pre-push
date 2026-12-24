@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/scripts/git-hooks/pre-push
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
-# Block direct pushes to main (docs/cadence.md §4 — all changes go through PRs).
+# Block direct pushes to main (docs/cadence.md §4 — all changes go through PRs), and pushes that add a key or a
+# password (§7.20, the last part below).
 #
 # Server-side branch protection is paywalled for private repos on GitHub's free
 # plan (GitLab Free has protected branches, which do it server-side), so this
@@ -36,6 +37,7 @@ default_branch() {
 }
 
 DEFAULT="$(default_branch .)"
+input="$(cat)"   # git's ref lines, read once: the guard reads them, then the scan
 
 while read -r _local_ref _local_sha remote_ref _remote_sha; do
     if { [ "$remote_ref" = "refs/heads/main" ] || [ "$remote_ref" = "refs/heads/$DEFAULT" ]; } \
@@ -44,5 +46,42 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
         echo "pre-push: deliberate override: ALLOW_MAIN_PUSH=1 git push ..." >&2
         exit 1
     fi
+done <<< "$input"
+
+# The commits the remote lacks are searched for keys and passwords (cadence.md §7.20, TD-378). Only a finding
+# refuses the push. A scan that could not be made lets it go and says so, never exit 2, which the shim reads as
+# "the launcher could not run the pin". The script says its own 0, 3 and 4; anything else (a crash, no python3, no
+# script beside a copied hook) is said here.
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+    link="$(readlink "$self")"
+    case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/$link" ;; esac
 done
+script="$(cd "$(dirname "$self")/.." 2>/dev/null && pwd -P)/check_secrets.py"
+if [ -f "$script" ]; then
+    python3 "$script" --pre-push "${1:-}" --default "$DEFAULT" <<< "$input"
+    rc=$?
+    why="its script ended with exit $rc"
+else
+    rc=missing
+    why="no check_secrets.py beside this hook"
+fi
+case "$rc" in
+    0|4) exit 0 ;;
+    3) exit 1 ;;
+esac
+commits=""
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+    case "$local_sha" in *[!0]*) commits="$commits $local_sha" ;; esac
+done <<< "$input"
+[ -n "$commits" ] || exit 0   # deletions alone: nothing to scan
+was="$(git rev-parse -q --verify "refs/remotes/${1:-}/$DEFAULT^{commit}" 2>/dev/null)" && commits="$commits ^$was"
+echo "pre-push: not scanned for secrets: $why. The push goes on." >&2
+if [ "$rc" = missing ]; then
+    echo "  cure: say in the pull request that these commits were not scanned (cadence.md §7.20):$commits" >&2
+else
+    run="$script"
+    [ -z "${CADENCE_REPO_ROOT:-}" ] || run="agent-cadence run check_secrets.py"
+    echo "  cure: run \`$run$commits\` before you open or merge the pull request (cadence.md §7.20)." >&2
+fi
 exit 0
