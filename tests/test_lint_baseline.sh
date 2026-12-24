@@ -252,18 +252,27 @@ quotes "in the midst of quoted code" '# From `import os  # noqa: F401 why` to th
 quotes "in double backticks" '# From ``import os  # noqa: F401 why`` to this.'
 quotes "in double quotes" 'X = 1  # not "# noqa: F401 why"'
 quotes "in single quotes" "X = 1  # don't write '# noqa: F401 why'"
+quotes "in single quotes, in the midst" "X = 1  # don't write 'import os  # noqa: F401 why' here"
+quotes "in typographic quotes" 'X = 1  # not “# noqa: F401 why”, nor'
+quotes "in backticks closed on the next line" '# From `import os  # noqa: F401 why
+# and more` to this.'
+quotes "in backticks opened on the line before" '# From `x = 1
+# import os  # noqa: F401 why` to this.' src/a.py:2
 quotes "a marker alone" 'X = 1  # as in `[cadence-baseline: F401]`'
 quotes "one of more than its line" '# As in `# ruff: noqa: F811 why`.'
 quotes "every line is named at once" '# Write `# noqa F401`.
 X = 1
 # Or `# noqa F841`.' 'src/a.py:1, src/a.py:3'
-put src/a.py <<< 'import os  # as in `# noqa: F401` here'; run --baseline
-[ "$rc" = 2 ] && says "src/a.py:1: the comment quotes an excuse" && ok "11b a fault beside one ruff cannot read, which would void what is written, is named" || bad "11b"
-printf 'X = 1  # the forms `noqa F401` and then `noqa: F401:why`\n' | put src/a.py; cp "$R/src/a.py" "$TMP/a.py"; run --baseline
+for c in '`# noqa: F401` here' '`# noqa` here' '`# noqa F401` here'; do   # ruff cannot read the first two, which void what is written after them; the last hides the fault
+  put src/a.py <<< "import os  # as in $c"; run --baseline
+  [ "$rc" = 2 ] && says "src/a.py:1: the comment quotes an excuse" && ok "11b a fault beside $c is named" || bad "11b $c"
+done
+printf 'X = 1  # the forms `noqa F401` and then `noqa: F401:why`\nY = 1  # as in `cadence-baseline: F401`\n' | put src/a.py; cp "$R/src/a.py" "$TMP/a.py"; run --baseline
 cmp -s "$R/src/a.py" "$TMP/a.py" && passes "11c quoted without its #, as the cure says, it is left and passes" || bad "11c"
-printf "X = 1  # don't # noqa: F401 it's\nY = 1  # the \`Y\` # noqa: F401 a \`Z\`\n" | put src/a.py; run --fix-stale
+printf "X = 1  # don't # noqa: F401 it's\nY = 1  # the \`Y\` # noqa: F401 a \`Z\`\nZ = 1  # users' 'own' 5\" # noqa: F401 users' files\n" | put src/a.py; run --fix-stale
 is src/a.py "X = 1  # don't
-Y = 1  # the \`Y\`" "11d an apostrophe or a quoted word ahead of a real excuse is no quote of it"
+Y = 1  # the \`Y\`
+Z = 1  # users' 'own' 5\"" "11d an apostrophe or a quoted word ahead of a real excuse is no quote of it"
 printf 'X = 1  # `# noqa: F401`\nimport os  # noqa: F811\n' | put src/a.py; run --fix-stale
 is src/a.py 'X = 1  # `# noqa: F401`
 import os' "11e a quote nothing is to be done about stops nothing"
@@ -277,10 +286,12 @@ Y = 1  # noqa
 Z = 1  # noqa: F401  [cadence-baseline: F401]
 P
 cp "$R/src/a.py" "$TMP/a.py"; run --fix-stale
-[ "$rc" = 0 ] && says "  taken away: F401 1" && says "  taken away from excuses with no marker: E711 1, F811 1, F841 1, a bare \`noqa\` 1, in src/a.py" && ok "12 --fix-stale counts it apart" || bad "12"
+[ "$rc" = 0 ] && says "  taken away: F401 1" && says "  taken away from excuses with no marker: E711 1, F811 1, F841 1, a bare \`noqa\` 1, at src/a.py:1, src/a.py:2, src/a.py:3, src/a.py:4" && ok "12 --fix-stale counts it apart" || bad "12"
 run --fix-stale; says "taken away: none" && ! says "no marker" && ok "12b and says nothing of it where there is none" || bad "12b"
-cp "$TMP/a.py" "$R/src/a.py"; run --baseline; says "with no marker: E711 1, F811 1, F841 1, a bare \`noqa\` 1, in src/a.py" && ok "12c so does --baseline" || bad "12c"
+cp "$TMP/a.py" "$R/src/a.py"; run --baseline; says "with no marker: E711 1, F811 1, F841 1, a bare \`noqa\` 1, at src/a.py:1, src/a.py:2, src/a.py:3, src/a.py:4" && ok "12c so does --baseline" || bad "12c"
 printf 'import os  # noqa\n# ruff: disable[F811]\nX = 1\n# ruff: enable[F811]\n' | put src/a.py; run --baseline
-says "with no marker: F811 1, in" && ok "12d a bare one that gets its codes is not taken, and a pair counts once" || bad "12d"
+says "with no marker: F811 1, at src/a.py:2" && ok "12d a bare one that gets its codes is not taken, and a pair counts once" || bad "12d"
+printf 'import os  # noqa\nX = 1  # noqa: F841\n' | put src/a.py; run --fix-stale
+says "with no marker: F841 1, at src/a.py:2" && ok "12e nor is a bare one that holds" || bad "12e"
 
 finish
