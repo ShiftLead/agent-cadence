@@ -378,9 +378,15 @@ def next_number(last: str | None, known: set[int], floor: int | None, warnings: 
     return n
 
 
+def cloud_or_container() -> bool:
+    """Whether this runs in a cloud session or a container, whose name says nothing of the person's machine
+    (check_secrets.py asks too: neither is a machine the person installs a program on)."""
+    return bool(os.environ.get("CLAUDE_CODE_REMOTE")) or any(
+        os.path.exists(p) for p in ("/.dockerenv", "/run/.containerenv"))
+
+
 def host_line(root: Path, warnings: list) -> str | None:
-    if os.environ.get("CLAUDE_CODE_REMOTE") or any(
-            os.path.exists(p) for p in ("/.dockerenv", "/run/.containerenv")):
+    if cloud_or_container():
         return None
     try:
         v, _ = C.resolve("ledger-ids-host", C.sources(str(root)))
