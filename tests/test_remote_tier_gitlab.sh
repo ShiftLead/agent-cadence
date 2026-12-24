@@ -6,7 +6,8 @@
 # that should not touch GitHub can say it did not.
 #
 # Offline: HOME, XDG_CONFIG_HOME, AGENT_CADENCE_REG_DIR and git config are temp;
-# GIT_ALLOW_PROTOCOL=file stops a fetch of a fixture's https origin before it leaves.
+# GIT_ALLOW_PROTOCOL=file stops a fetch of a fixture's https origin before it leaves; the default
+# board is a fixture's, never this checkout's (TD-369).
 set -u
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
@@ -17,6 +18,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 unset CADENCE_FORGE
 mkdir -p "$HOME" "$AGENT_CADENCE_REG_DIR"
 FILTER="$AGENT_CADENCE_REG_DIR/remote_repos.txt"
+export CADENCE_REPO_ROOT="$TMP/here"; mkdir -p "$CADENCE_REPO_ROOT/docs"; printf '# board\n' > "$CADENCE_REPO_ROOT/docs/user_attention.md"
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }

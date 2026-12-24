@@ -1059,8 +1059,10 @@ def _fetch_board(root: Path, board: Path, deadline: float | None = None) -> Fetc
 
     def snapshot(ref: str, rels: list[str]) -> dict[str, str]:
         """{path: blob sha} of every file of the board at ``ref``: its file (or stub), a v2 archive, and each file
-        under a v3 board's directory (v3.0, TD-263: a directory board is compared whole, never by its stub)."""
-        r = git(["ls-tree", "-r", "--full-tree", ref, "--", *rels], 10)
+        under a v3 board's directory (v3.0, TD-263: a directory board is compared whole, never by its stub).
+        Without --full-tree, git reads and prints the paths from ``root``, as local_snapshot() does: ``root`` may
+        lie below the repo's top, and --full-tree then names the board at the top, another one (TD-369)."""
+        r = git(["ls-tree", "-r", ref, "--", *rels], 10)
         if r.returncode != 0:
             return {}
         out: dict[str, str] = {}

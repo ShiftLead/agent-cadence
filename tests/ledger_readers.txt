@@ -18,8 +18,6 @@ test_one_name.sh
 test_parity.sh
 
 # Traced, and left out because a PR's edit of the ledger or the board cannot change what they find:
-#   test_open_prs_at_start.sh, test_remote_tier_gitlab.sh: the default board's git blob ids, at origin's
-#     default branch and at the merge-base, never at the PR's head
 #   test_board_row.sh: `git log HEAD` over docs/user_attention.md, looking for lines only its fixtures hold
 
 # Unlisted tests that use the checkout's root, with how many lines do, and what they read there. When the

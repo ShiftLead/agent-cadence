@@ -532,5 +532,25 @@ out=$(cd "$B3" && python3 "$NEW" --report --fetch --board "$B3/docs/user_attenti
 grep -q "local edits not pushed" <<< "$out" && grep -q "local only\." <<< "$out" \
   && ok "v3 --fetch: an item file added locally reads as local edits not pushed" || bad "v3 fetch local: $out"
 
+# --- TD-369: the script's own copy below the repo's top (agent-cadence's files/): the default board is the one
+#     beside the copy, and --fetch compares that one with origin's, never the board at the top
+rm -f "$REG"
+O4="$TMP/nested.git"; git init -q --bare -b main "$O4"
+A4="$TMP/nested-a"; git clone -q "$O4" "$A4" 2>/dev/null; mkdir -p "$A4/docs" "$A4/files/docs" "$A4/files/scripts"
+cp -R "$NEW" "$(dirname "$NEW")/cadence_config.py" "$(dirname "$NEW")/ledgerboard" "$A4/files/scripts/"
+printf '# board\n\n- [ ] 2026-08-10 (n/a) — item at the top. Due: %s.\n' "$TMRW" > "$A4/docs/user_attention.md"
+printf '# board\n' > "$A4/files/docs/user_attention.md"
+git -C "$A4" add -A && git -C "$A4" commit -qm seed && git -C "$A4" push -q origin main 2>/dev/null
+B4="$TMP/nested-b"; git clone -q "$O4" "$B4" 2>/dev/null
+nested() { (cd "$B4" && env -u CADENCE_REPO_ROOT -u USER_ATTENTION_BOARD python3 files/scripts/nudge_user_attention.py --report --fetch 2>&1); }
+out=$(nested)
+grep -q "board matches origin/main" <<< "$out" && ! grep -q "item at the top" <<< "$out" \
+  && ok "TD-369 a copy below the repo's top: its default board matches its own path at origin" || bad "nested matches: $out"
+printf -- '- [ ] 2026-08-10 (n/a) — item beside the copy. Due: %s.\n' "$TMRW" >> "$A4/files/docs/user_attention.md"
+git -C "$A4" commit -qam second && git -C "$A4" push -q origin main 2>/dev/null
+out=$(nested)
+grep -q "local clone is behind" <<< "$out" && grep -q "item beside the copy" <<< "$out" && ! grep -q "item at the top" <<< "$out" \
+  && ok "TD-369 behind origin: the board beside the copy is read there, not the one at the top" || bad "nested behind: $out"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
