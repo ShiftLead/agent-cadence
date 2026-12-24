@@ -3,18 +3,18 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-368",
+ "holder": null,
  "branch": "td-368-secret-scan",
  "pr": 411,
  "entered_at": "2026-12-24T00:26:01Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Go \u2014 a session records your Go on the design, lands its pull request and releases the one piece of work that builds it; you install one free program on each computer",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -84,6 +84,99 @@
    "to": "build",
    "head": null,
    "at": "2026-12-24T00:26:01Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-368",
+   "to": "merge",
+   "head": "eb88c2b99913e8dcdae7cf622891dd39c1ea0966",
+   "run": {
+    "session": "ao-agent-cadence-build-td-368",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:27:51Z",
+    "ended": "2026-12-24T01:48:23Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 4269731,
+      "cache_write": 178590,
+      "input": 66,
+      "output": 32366,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9302
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 2092064,
+      "cache_write": 155038,
+      "input": 42,
+      "output": 24705,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0765
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 6,
+      "output": 11673,
+      "cache_read": 113875,
+      "cache_write": 120369,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.031
+      }
+     },
+     "claude-opus-5-6": {
+      "input": 146,
+      "output": 67031,
+      "cache_read": 12219919,
+      "cache_write": 260975,
+      "turns": 57,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.873
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 206,
+      "output": 163546,
+      "cache_read": 9936949,
+      "cache_write": 735575,
+      "turns": 96,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.5719
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-24T01:48:23Z"
   }
  ],
  "intent": null,
@@ -127,6 +220,10 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "eb88c2b99913e8dcdae7cf622891dd39c1ea0966",
+  "stage": "build",
+  "outcome": "work-pushed"
+ },
  "gate_after_merge": false
 }
