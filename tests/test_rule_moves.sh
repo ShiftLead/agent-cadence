@@ -16,6 +16,7 @@ DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg"; mkdir -p "$HOME"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE  # a hook's: the scratch repo below is the one written
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
@@ -335,6 +336,8 @@ rc = subprocess.run(["bash", "-c", block("3.3.7")], cwd=repo, check=False).retur
 items = sorted(pathlib.Path(repo, "docs/user_attention").glob("2*.md"))
 if rc or len(items) != 1:
     sys.exit(f"exit {rc}, {len(items)} item(s) written")
+if subprocess.run(["git", "status", "--porcelain", "docs"], cwd=repo, capture_output=True, text=True, check=True).stdout:
+    sys.exit("the item was written and not committed")
 diff = list(difflib.unified_diff(block("3.3.6").strip().splitlines(), items[0].read_text(encoding="utf-8").strip().splitlines(), "§3.3.6", "written", lineterm=""))
 sys.exit("\n".join(diff) if diff else 0)
 PY
