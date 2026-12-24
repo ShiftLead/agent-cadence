@@ -949,7 +949,7 @@ class Ruff:
     def refuse_quoted(self, of_line: set[tuple[str, int]]) -> None:
         """Stop where a line to be rewritten, for its own excuse (`of_line`) or for one of more than the line, only quotes
         that excuse: the rewrite would cut the author's words."""
-        opens = {at: OPENS_RE.search(self.said[at][1]) or MARKER_RE.search(self.said[at][1]) for at in of_line if at in self.said}
+        opens = {at: OPENS_RE.search(self.said[at][1]) or MARKER_LIKE_RE.search(self.said[at][1]) for at in of_line if at in self.said}
         starts = [(at, m.start()) for at, m in opens.items() if m]
         starts += [(at, start) for at, wide in self.wide_stale.items() for start, _ in wide]
         places = sorted({at for at, start in starts if quoted(self.said[at][1], start)})
@@ -1494,7 +1494,7 @@ def update(root: str, record: bool) -> int:
     print(f"  added: {by_code(after - before)}\n  taken away: {by_code(before - after)}")
     if tool.taken:
         print(f"  taken away from excuses with no marker: {by_code(Counter(c for _, c in tool.taken))}, at "
-              + some([f"{path}:{row}" for path, row in sorted({at for at, _ in tool.taken})]))
+              + ", ".join(f"{path}:{row}" for path, row in sorted({at for at, _ in tool.taken})))   # each one: a cut comment may be among them
     stops = tool.would_stop(lint["tiers"]) if record else None
     if stops:
         print(stops)
