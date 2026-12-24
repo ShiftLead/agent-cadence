@@ -19,7 +19,7 @@ machine's `~/.config/agent-cadence/cadence.toml` (cadence.md §9.18.6), and none
 
 A tool a test skips without belongs in `needs`: missing on the worker, it would make a pass there prove less.
 
-On the worker `<dir>/home` is the suite's HOME, `<dir>/home/.local/bin` leads its PATH, `<dir>/repos/<repo>.git`
+On the worker `<dir>/home` is the suite's HOME, whose `.local/bin` leads its PATH, `<dir>/repos/<repo>.git`
 holds the commits sent to it, and `<dir>/runs/<id>/head` is one run's clean worktree, removed at its end (one a
 kill left is removed by a later run once it is over a day old). It needs git, bash and systemd's user manager.
 The suite runs as a user unit with the caps above and no swap, and gets none of this machine's environment.
