@@ -280,7 +280,6 @@ def where(r: dict) -> str:
 RULE_RE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*)?§((?:\d{1,4}|A)(?:\.\d{1,4}){0,4})(?:\*\*)?[ \t]+"
                      r"(override|add)(?:[ \t]*\*\*)?[ \t]*:(?:\*\*)?[ \t]*(.*)$", re.IGNORECASE)
 ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
-FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 TEXT_SHOWN = 100
 HOOK_SECTIONS = 30
 HOOK_WARNINGS = 5   # the session's context is no place for a list: --effective has the rest
@@ -299,7 +298,7 @@ def known_sections() -> set[str] | None:
     return set(sections) | {r.number for r in found}
 
 
-def rules(text: str) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
+def rules(text: str) -> list[dict]:
     """A layer's rules in order: {line, sec, verb, text} — sec and verb are None when unkeyed."""
     out, fence, comment, prev_blank = [], "", False, True
     try:   # the reader's own pattern, never re-typed (cadence.md §7.9)
@@ -307,13 +306,8 @@ def rules(text: str) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
     except ImportError:
         harvest_re = None
     for n, ln in enumerate(text.splitlines(), 1):
-        f = FENCE_RE.match(ln)
-        if fence:   # closed only by the same character, at least as long, and nothing after it
-            if f and f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence) and not f.group(2).strip():
-                fence = ""
-            continue
-        if f:
-            fence = f.group(1)
+        fence, fenced = cadence_rule.fence_step(fence, ln)
+        if fenced:
             prev_blank = False
             continue
         if comment or ln.lstrip().startswith("<!--"):
