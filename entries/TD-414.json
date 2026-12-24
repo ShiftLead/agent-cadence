@@ -3,18 +3,18 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-414",
+ "holder": null,
  "branch": "build-td-414",
  "pr": 466,
  "entered_at": "2026-12-24T22:39:00Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Go \u2014 a session records your Go and lands the design, and sessions build it once other repos can take the lint set",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -73,6 +73,77 @@
    "to": "build",
    "head": null,
    "at": "2026-12-24T22:39:00Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Paul's Go is recorded and TD-414 is archived in #466; independent review posted, precheck green at cec5b62. TD-334 keeps decision (Paul), with its own board item, since the recorded Go names TD-414 alone.",
+   "by": "ao-agent-cadence-build-td-414",
+   "to": "merge",
+   "head": "cec5b62b477757243b5fa0ab757c2e3efe1b481e",
+   "run": {
+    "session": "ao-agent-cadence-build-td-414",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T23:23:52Z",
+    "ended": "2026-12-24T23:53:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2409317,
+      "cache_write": 166297,
+      "input": 42,
+      "output": 16363,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1396
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 1400700,
+      "cache_write": 129506,
+      "input": 30,
+      "output": 18014,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8383
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 142,
+      "output": 77434,
+      "cache_read": 13451130,
+      "cache_write": 292349,
+      "turns": 56,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.5783
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 186,
+      "output": 144519,
+      "cache_read": 9972998,
+      "cache_write": 722767,
+      "turns": 85,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3339
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-24T23:53:28Z"
   }
  ],
  "intent": null,
@@ -105,6 +176,10 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "cec5b62b477757243b5fa0ab757c2e3efe1b481e",
+  "stage": "build",
+  "outcome": "work-pushed"
+ },
  "gate_after_merge": false
 }
