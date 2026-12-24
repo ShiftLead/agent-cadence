@@ -470,6 +470,7 @@ reads it instead of keeping a private list:
 ### §9.4 Who reads the roster
 
 - **Cut (TD-326, 2026-12-23):** the readers by entry: `list_sessions.py --roster` TD-28, `ledger.py` TD-071, `review_stats.py` TD-204, whose `review-stats/` is output and never state.
+- **One parser (TD-366, 2026-12-24):** four scripts each parsed the file in their own way until then, and nothing held them together: a change to its form could reach some and miss others, unsaid.
 
 ### §9.5 The remote tier's filter
 

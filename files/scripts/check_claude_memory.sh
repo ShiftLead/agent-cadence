@@ -419,16 +419,18 @@ board_has_open_items() {
 #    listed repo's origin (a deploy mirror or bind-mounted devcontainer checkout
 #    is covered *somewhere*, which is all this check exists to establish).
 #    Degradation is silence, never a false warning. Path-resolution spec:
-#    cadence.md §Machine scope (parity: launcher/words.py _register, --report).
+#    cadence.md §9.7. The file is parsed by read_registry() of nudge_user_attention.py, never here (§9.4,
+#    TD-366); its path is spelled again below only so that a machine with no roster starts no Python
+#    (a parity pair: docs/parity-pairs.md).
 REGISTRY="${AGENT_CADENCE_REG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/agent-cadence}/repos.txt"   # TD-029
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [ -f "$REGISTRY" ] \
    && board_has_open_items \
    && git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  roster_warn=$(python3 - "$REPO_ROOT" "$REGISTRY" "$SCRIPT_DIR" <<'PY' 2>/dev/null
+  roster_warn=$(python3 - "$REPO_ROOT" "$SCRIPT_DIR" <<'PY' 2>/dev/null
 import os, subprocess, sys, time
 
-repo, reg, script_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+repo, script_dir = sys.argv[1], sys.argv[2]
 
 # TD-10: per-call timeouts alone don't bound this check — the origin scan runs
 # one git per roster entry, so a long roster of slow paths pays timeout × N,
@@ -467,44 +469,30 @@ def main_root(path):
     return canon(os.path.dirname(canon(common)))
 
 try:
-    # _normalize_source_url lives in nudge_user_attention.py, installed next to
-    # this guard (SYNC set travels together) — import it, never copy it.
-    norm = None
-    if script_dir:
-        sys.path.insert(0, script_dir)
-        try:
-            from nudge_user_attention import _normalize_source_url as norm
-        except Exception:
-            norm = None
+    # The roster's parser and the URL form live in nudge_user_attention.py, installed next to
+    # this guard (SYNC set travels together) — import them, never copy them. Without that file
+    # coverage cannot be told, so the check is silent.
+    sys.path.insert(0, script_dir)
+    from nudge_user_attention import _normalize_source_url as norm, read_registry, registry_path
 
     mine = main_root(repo)
     if mine is None:
         sys.exit(0)
-    entries, seen = [], set()
-    with open(reg, encoding="utf-8", errors="replace") as f:
-        for raw in f:
-            line = raw.split("#", 1)[0].strip()
-            if not line:
-                continue
-            c = canon(line)  # read-time canonicalize + dedupe (spec: cadence.md §Machine scope)
-            if c not in seen:
-                seen.add(c)
-                entries.append(c)
+    entries = [str(p) for p in read_registry() or []]
     if mine in entries:
         sys.exit(0)
-    if norm is not None:
-        my_origin = run_git(repo, "remote", "get-url", "origin")
-        my_norm = norm(my_origin) if my_origin else None
-        if my_norm:
-            for e in entries:
-                if not os.path.isdir(e):
-                    continue
-                o = run_git(e, "remote", "get-url", "origin")
-                if o and norm(o) == my_norm:
-                    sys.exit(0)  # same-origin second checkout — covered elsewhere
+    my_origin = run_git(repo, "remote", "get-url", "origin")
+    my_norm = norm(my_origin) if my_origin else None
+    if my_norm:
+        for e in entries:
+            if not os.path.isdir(e):
+                continue
+            o = run_git(e, "remote", "get-url", "origin")
+            if o and norm(o) == my_norm:
+                sys.exit(0)  # same-origin second checkout — covered elsewhere
     if _budget_hit:
         sys.exit(0)  # ran out of budget before coverage could be disproven — silence
-    print(f"this machine's roster ({reg}) doesn't list this repo ({mine}) — "
+    print(f"this machine's roster ({registry_path()}) doesn't list this repo ({mine}) — "
           "machine-scope views (/attention, nudge --report) won't see this board. "
           "Fix: add the main-checkout path to the roster, one line "
           "(`agent-cadence adopt` writes it for a repo it adopts).")

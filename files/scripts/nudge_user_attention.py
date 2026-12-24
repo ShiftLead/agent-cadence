@@ -878,13 +878,21 @@ def registry_path() -> Path:
     return machine_dir() / "repos.txt"
 
 
+def registry_entry(line: str) -> str:
+    """The path one line of the roster names, or "" for none: a `#` starts a comment, blanks around it go."""
+    return line.split("#", 1)[0].strip()
+
+
 def read_registry() -> list[Path] | None:
     """Canonicalized, deduped roster entries; None when no registry file exists.
+    The one parser of the file (cadence.md §9.4, TD-366): import it, never type it again.
 
     Read-time canonicalization + dedupe is the defense-in-depth half of the
     registry contract (writers canonicalize too) — spec: cadence.md §Machine
     scope. Entries are returned even if the path is gone; callers degrade
-    per-entry with a note rather than dropping rows silently.
+    per-entry with a note rather than dropping rows silently. A file that is there and
+    cannot be read raises OSError, and one with a NUL byte in a path ValueError: never an
+    empty roster.
     """
     reg = registry_path()
     if not reg.is_file():
@@ -892,10 +900,10 @@ def read_registry() -> list[Path] | None:
     entries: list[Path] = []
     seen: set[str] = set()
     for raw in reg.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw.split("#", 1)[0].strip()
+        line = registry_entry(raw)
         if not line:
             continue
-        p = Path(line).resolve()
+        p = Path(os.path.realpath(line))   # not resolve(): it raises on a symlink loop before Python 3.13
         if str(p) not in seen:
             seen.add(str(p))
             entries.append(p)
