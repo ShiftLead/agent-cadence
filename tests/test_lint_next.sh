@@ -87,7 +87,23 @@ rm "$R/b.py"; printf '[lint.per-file-ignores]\n"a.py" = ["E711"]\n' | put ruff.t
 rm "$R/ruff.toml"; printf '# Ledger\n\nLedgerboard: 99\n' | put docs/ledger/README.md; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "5d a ledger" || bad "5d"
 run --check; [ "$rc" = 2 ] && says "--check goes with --next" && ok "5e --check alone is refused" || bad "5e"
 
+printf '# Ledger\n\nLedgerboard: 2\n' | put docs/ledger/README.md; mkdir -p "$R/docs/ledger/archive"; printf 'Ledgerboard: 99\n\n## TD-009: x\n\n**Priority:** Low\n**Status:** Resolved\n' | put docs/ledger/archive/TD-009.md; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "5f an archive of a newer format" || bad "5f"
+rm -r "$R/docs/ledger/archive"; put docs/ledger/TD-001.md <<< 'no heading'; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "5g an entry's file with no entry in it" || bad "5g"
+rm "$R/docs/ledger/TD-001.md"; sed -i 's/x == None/x is None/' "$R/a.py"; for c in "" --check; do run --next $c; [ "$rc" = 2 ] && says "a.py:2: a marker here holds nothing" && says "--fix-stale" && ok "5h a marker left on a cured fault${c:+, $c}" || bad "5h $c"; done
+run --fix-stale; ! says "--next" && ok "5i --fix-stale names no clean-up" || bad "5i"; run --next; line "5j and then it is finished" 0 "the clean-up is finished"
+put a.py < "$TMP/bug.py"; run --baseline; conf 'tiers = "dead"'; run --next --check; [ "$rc" = 2 ] && says "a marker here holds nothing" && ok "5k a tier turned off over its record is not finished" || bad "5k"
+repo; ledger; put a.py < "$TMP/bug.py"; run --baseline; other --next; [ "$rc" = 0 ] && says "note: this is ruff 0.99.0" && ok "5l another ruff than the record's is said" || bad "5l"
+run --fix-stale; ! says "--next" && ok "5m --fix-stale names no clean-up where faults stay recorded either" || bad "5m"
+
 # 6. a folder whose name a title may not hold
 repo; ledger; put foo_bar/a.py < "$TMP/bug.py"; run --baseline; run --next; says "Cure 1 likely bug in one file of one folder" && ok "6 is left out of it" || bad "6"
+
+repo; ledger; put '<!--c/a.py' < "$TMP/bug.py"; run --baseline; run --next; [ "$rc" = 2 ] && says "cannot be written as a ledger entry" && ok "6b a path no entry can hold is refused in words" || bad "6b"
+
+# 7. more of who owns it
+repo; ledger 'Fields: Kind = build; Clean-up = lint'; put a.py < "$TMP/bug.py"; run --baseline; td 001 "$(day 1)" '**Owner:** ann' '**Kind:** build'
+run --next; says 'First put `Owner = ann` on' && ok "7 an Owner the ledger does not declare is named" || bad "7"
+td 002 "$(day 9)" '**Blocked by:** decision (ann)'; mkdir -p "$R/docs/ledger/archive"; sed 's/Open/Resolved 2026-01-01/' "$R/docs/ledger/TD-002.md" | put docs/ledger/archive/TD-002.md; rm "$R/docs/ledger/TD-002.md"
+run --next; ! says "ann" && ok "7b a person only the archive names is one" || bad "7b"
 
 finish

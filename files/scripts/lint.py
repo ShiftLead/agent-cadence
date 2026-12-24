@@ -92,7 +92,8 @@ time, known by its field `Clean-up: lint`. `--next` takes the first piece of the
 prints it with the `ledger.py new` command that files it: `Medium` for a likely bug, `Low` for the rest, and the Kind
 `build`, with the commonest Type and Owner of the open entries of that Kind. Where the ledger is one file, or there is none, it prints
 the entry's text to add by hand. `--next --check` exits 1 for the sweep to act on: faults are recorded and no clean-up entry
-is open, or two are, or the open one waits on something or was added over 30 days ago, or there is no entry it can read.
+is open, or two are, or the open one waits on something, was added over 30 days ago or has no date it can read, or there is no
+entry it can read. A marker that holds nothing stops both (exit 2) until --fix-stale has taken it away.
 With nothing recorded the clean-up is finished, and with no [lint], or `set = "none"`, there is none: both exit 0.
 
 Notebooks are not read, since an excuse cannot be written into one, and the format check leaves Markdown out.
@@ -806,12 +807,15 @@ class Ruff:
 
     def on_record(self) -> list[Fault]:
         """The faults on record, each where its marker is. Stops at a file whose markers cannot be read, since they would
-        pass for cured."""
+        pass for cured, and at a marker that holds nothing, which would be filed again or pass for none."""
         config, on, extended, files = self.start_whole()
         unread = self.scan(files)
         if unread:
             raise CannotRun("", f"Python {sys.version.split()[0]} cannot read {some(sorted(unread))}, so what is recorded there is not known")
-        self.judge(self.check(config) if self.excuses else [], on, self.all_stale(extended))
+        _, stale = self.judge(self.check(config) if self.excuses else [], on, self.all_stale(extended))
+        idle = sorted(f"{path}:{row}" for (path, row), codes in stale.items() if codes & set(self.excuses[path, row].marked))
+        if idle:
+            raise CannotRun("", f"{some(idle)}: a marker here holds nothing (its fault is cured, or its rule is not on): run `lint.py --fix-stale` first")
         return self.held
 
     def settle(self, record: bool) -> tuple[Counter[str], Counter[str]]:
@@ -1389,7 +1393,7 @@ def update(root: str, record: bool) -> int:
 
 # ---- the measure -----------------------------------------------------------------------------------------
 
-PIECE = 40                               # the most faults one clean-up entry holds
+PIECE = 40                               # the most faults one clean-up entry holds; cadence.md §4.12.14 says it too
 ALWAYS_ON = ("bug", "dead", "types", "complexity")   # what any repo turns on, its old faults recorded
 FAULTS = {                               # a tier's faults, one and several, in an entry's title
     "bug": ("likely bug", "likely bugs"), "dead": ("dead or stale line", "dead or stale lines"),
@@ -1545,7 +1549,7 @@ def measure_repo(root: str, a: argparse.Namespace) -> int:
 # ---- the clean-up ----------------------------------------------------------------------------------------
 
 CLEAN_UP = ("Clean-up", "lint")          # the header field that marks its ledger entry
-STALLED_DAYS = 30                        # how long one may be open before the sweep names it
+STALLED_DAYS = 30                        # how long one may be open before the sweep names it; --help and procedures/stranded-work.md say it too
 
 
 @dataclass
@@ -1618,7 +1622,10 @@ def clean_up_entry(spec: dict, lint: dict, held: list[Fault], tier: str, piece: 
             "which `lint.py --next` prints.")
     sections = [("Why", why), ("Fix", fix), ("Done when", done)]
     fields = [("Priority", head["priority"]), *books.usual_fields(), CLEAN_UP, ("Location", "; ".join(head["paths"]))]
-    trial = ledger.LB.entry_text("TD-001", head["title"], [f for f in fields if f[0] != "Location"], sections)
+    try:
+        trial = ledger.LB.entry_text("TD-001", head["title"], fields, sections)
+    except ledger.LB.Refused as e:   # a path an entry cannot hold
+        raise CannotRun("", f"the next piece ({some(head['paths'])}) cannot be written as a ledger entry: {e}") from None
     if ledger.ungated_waits(trial, books.text + "\n" + books.archive):   # an Owner who is a person needs a gate, and this has none
         fields = [f for f in fields if f[0] != "Owner"]
     return head["title"], [f for f in fields if f[1]], sections
