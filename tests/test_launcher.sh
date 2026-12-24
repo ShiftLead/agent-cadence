@@ -329,6 +329,12 @@ cmp -s "$RP/.claude/skills/edited/SKILL.md" "$TMP/edited.before" && [[ "$out" ==
 b="${out#*--- the bump PR\'s body}"
 [ "$b" != "$out" ] && [[ "$b" == *"(agent-cadence#TD-158:"* ]] && ! grep -qP '(?<![#\w/.-])TD-\d+' <<< "$b" \
   && ok "the bump PR's body names agent-cadence's entry as agent-cadence#TD-NNN, never bare (TD-382)" || bad "bump body bare: $b"
+# ... and it carries the headings of cadence-changes.md as written, so none may hold a bare id
+heads() { grep '^## ' "$1"; }
+bareh() { grep -P '(?<![#\w/.-])TD-\d+'; }
+[ "$(heads "$DC/files/docs/cadence-changes.md" | wc -l)" -gt 50 ] && ! heads "$DC/files/docs/cadence-changes.md" | bareh >/dev/null \
+  && bareh >/dev/null <<< "## 2026-01-01 — A rule (TD-382)" \
+  && ok "no heading of cadence-changes.md names an entry bare: the bump PR's body carries it (TD-382)" || bad "bare heading: $(heads "$DC/files/docs/cadence-changes.md" | bareh)"
 
 # a pointer that is a link is never written through; a write that fails leaves the pin where it was
 RQ="$TMP/pointed2"; git init -q -b main "$RQ"; mkdir -p "$RQ/docs" "$RQ/.claude/skills/attention"
