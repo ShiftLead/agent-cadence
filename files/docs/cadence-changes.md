@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-24 — A precheck may run its suite on another machine the person names
+Do: nothing, unless this machine's `cadence.toml` has `[[suite-workers]]`. Then read the precheck's lines: they say which worker ran it, or why it ran here. When only a worker fails a test, run it again with `CADENCE_SUITE_WORKERS=off`.
+See: cadence.md §4.12.16, §9.18.6; `suite_worker.py --help`; TD-401.
+
 ## 2026-12-24 — Which check may stop a merge is a rule, and each boundary the design states has a test
 Do: put a check in `precheck` only when it judges the change alone. Before you push a package you add or upgrade, run `osv-scanner` on the lock file, and with no such tool say *not checked* in the pull request. Hold a boundary you state with a test, named at the end of its line in the repo's map. Once for each repo: list in the map the boundaries its design states, and file an entry for each that has no test, its ID at the end of the line until the test exists. It is done when each boundary's line ends with a test's name, an entry's ID, or why no test can judge it. Where the forge refuses no push for a secret, the map says so too.
 See: cadence.md §4.12.15, §7.10.1, §7.18; TD-373.

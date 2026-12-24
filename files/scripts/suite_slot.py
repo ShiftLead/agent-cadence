@@ -49,6 +49,7 @@ Each run leaves one JSON line in `use.jsonl` beside the slots when it ends (TD-3
 about which run goes when. The path is resolved when the run begins to wait, so a holder may point HOME or
 CADENCE_SUITE_DIR elsewhere afterwards. A field the holder cannot know is null:
     at          when it ended, seconds since 1970
+    worker      the worker's host, only on a run sent to one (suite_worker.py, TD-401)
     repo, what  as in the slot's record; `cmd` the `[cmd <12 hex>]` mark of the command (precheck.py); `commit`
     scope       `full`, or `docs-only` for a [precheck-paths] command
     ended       `passed`, `failed`, `bound` (at CADENCE_SUITE_MAX), `stopped` (by a signal), or `not-run`: it
@@ -92,7 +93,9 @@ import select
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, Protocol
 
 SUITE_GB = 3.0          # what one full suite is reckoned to take, in GB
 SPARE_GB = 1.0          # kept free beside the suite itself
@@ -655,14 +658,25 @@ def _try(d: Path, n: int) -> int | None:
     return fd
 
 
-def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time.sleep,  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
-         unattended: bool | None = None, use: Use | None = None) -> Slot | None:
+class Elsewhere(Protocol):
+    """A caller's other machines (suite_worker.Pool): false once none is left to ask."""
+
+    def __bool__(self) -> bool: ...
+    def hosts(self) -> list[str]: ...
+    def take(self, d: Path, rec: dict, wanted: set[str], seen: Callable[[], object]) -> Any: ...   # noqa: ANN401 a suite_worker.Held, whose module imports this one
+
+
+def take(what: str, repo: str = "", sid: str | None = None, say: Callable[[str], object] | None = None,  # noqa: C901  [cadence-baseline: C901]
+         sleep: Callable[[float], object] = time.sleep, unattended: bool | None = None, use: Use | None = None,
+         pool: Elsewhere | None = None, since: float | None = None) -> Any:   # noqa: ANN401 a Slot, None, or what `pool` hands over
     """Wait for and take a slot; None when this run is nested or the directory cannot be used (said once).
     `say` prints a line (default: stderr). `unattended` says no person waits on this run (default: whether
     CADENCE_SUITE_UNATTENDED=1 is set), which puts it behind every person's run until it has waited the
     machine's suite-promote-after (TD-328). `use` is the line of a caller that runs its suite as a child and
     writes the line itself; without one this process is the suite, and its line is written by `ended()`,
-    `release()` or its exit (TD-360)."""
+    `release()` or its exit (TD-360). `pool` is a caller's other machines (suite_worker.Pool, TD-401): asked at each look,
+    before this machine's own slots, for a machine no earlier waiter still asks; what it hands over is returned in a Slot's place.
+    `since` keeps the place in line of a run that lost its worker."""
     say = say or (lambda s: print(s, file=sys.stderr, flush=True))
     d = slot_dir()
     if nested(d):
@@ -690,27 +704,39 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
     wait_file = d / f"wait-{os.getpid()}"
     tmp = d / f".wait-{os.getpid()}.tmp"   # not matched by waiters()' wait-* glob
     t0 = time.time()
+    place = t0 if since is None else since
     said = -SAY_EVERY
     short: str | None = None
 
     def mark() -> None:
         """The wait file, whole: written before the first look, so runs arriving together are ordered,
         and at every look, which moves `seen`."""
-        rec = {**me, "since": t0, "seen": time.time(), **({"short": short} if short else {})}
+        rec = {**me, "since": place, "seen": time.time(), **({"short": short} if short else {}),
+               **({"workers": pool.hosts()} if pool else {})}
         try:
             tmp.write_text(json.dumps(rec), encoding="utf-8")
             os.replace(tmp, wait_file)   # whole, never half a record or the waiter twice
         except OSError:
             pass   # unseen by others, never a reason to stop waiting
 
+    def line() -> list[dict]:
+        """The waiters ahead of this run."""
+        now = time.time()
+        mine = order_key({**me, "since": place}, now, after_s)
+        return [w for w in waiters(d) if w.get("pid") != me["pid"] and seen_lately(w, now) and order_key(w, now, after_s) < mine]
+
     try:
         mark()
         while True:
             n, src = limit(d)
-            now = time.time()
-            mine = order_key({**me, "since": t0}, now, after_s)
-            ahead = [w for w in waiters(d) if w.get("pid") != me["pid"] and seen_lately(w, now)
-                     and order_key(w, now, after_s) < mine]
+            ahead = line()
+            if pool:
+                far = pool.take(d, me, {h for w in ahead for h in w.get("workers") or []}, mark)
+                if far is not None:
+                    far.waited, far.since = time.time() - t0, place
+                    use.rec["waited_s"] = round(far.waited, 1)
+                    return far
+                ahead = line()   # a look at a worker takes seconds
             hs = holders(d)
             held = {h["slot"] for h in hs}
             free = [i for i in range(n) if f"slot-{i}" not in held]
