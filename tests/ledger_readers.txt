@@ -37,6 +37,7 @@ test_parity.sh
 # root: test_lint_baseline.sh 1 sources tests/fixtures/lint_repo.sh, which uses files/scripts alone
 # root: test_lint_measure.sh 1 sources tests/fixtures/lint_repo.sh too
 # root: test_lint_measure_list.sh 1 sources tests/fixtures/lint_repo.sh too
+# root: test_lint_next.sh 1 sources it too, and runs files/scripts/ledger.py on a fixture
 # root: test_lint_pr.sh 1 the same
 # root: test_lint_pr_settings.sh 1 the same
 # root: test_lint_set.sh 1 files/lint and files/scripts alone

@@ -50,8 +50,8 @@ repo; faults src/big.py 100; faults src/mid.py 30; faults src/low.py 5; faults l
 run --baseline; sed -i 's/  # noqa.*//' "$R/lib/x.py"
 j; got "6 bugs first, then 40 at a time from the file with the most left, filled from its folder" '[[e["tier"], e["priority"], e["paths"], e["count"]] for e in rec["entries"]]' \
 '[["bug", "Medium", ["lib/y.py"], 1], ["dead", "Low", ["src/big.py"], 40], ["dead", "Low", ["src/big.py"], 40], ["dead", "Low", ["lib/x.py"], 40], ["dead", "Low", ["src/mid.py", "src/big.py"], 40], ["dead", "Low", ["lib/x.py"], 10], ["dead", "Low", ["src/big.py", "src/low.py"], 15]]'
-got "6b each has a title" '[e["title"] for e in rec["entries"]][3:5]' '["Cure 40 dead or stale lines in lib/x.py", "Cure 40 dead or stale lines in 2 files of src"]'
-run --measure; says "  Medium: Cure 1 likely bug in lib/y.py" && ok "6c the text lists them" || bad "6c"
+got "6b each has a title" '[e["title"] for e in rec["entries"]][3:5]' '["Cure 40 dead or stale lines in one file of lib", "Cure 40 dead or stale lines in 2 files of src"]'
+run --measure; says "  Medium: Cure 1 likely bug in one file of lib (lib/y.py)" && ok "6c the text lists them" || bad "6c"
 repo 'tiers = "bug"'; printf 'import sys\nimport os\nprint(sys,os)\n' | put a.py; put b.py <<< 'print( 1 )'; j
 got "6d a tier that is off and has faults is one entry, and is not recommended" '[rec["tiers"], [[e["tier"], e["paths"], e["count"]] for e in rec["entries"]]]' \
   '[["bug", "dead", "types", "complexity"], [["style", ["a.py"], 1], ["format", ["a.py", "b.py"], 2]]]'

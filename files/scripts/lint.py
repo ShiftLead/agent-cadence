@@ -7,6 +7,8 @@
     lint.py --baseline          record the faults there are today, each on its line, so that only a new one fails
     lint.py --fix-stale         take away the excuses that excuse nothing any more, and record no fault
     lint.py --measure [PATH]    count what every tier of the set finds, and what is recorded; change nothing, set taken or not
+    lint.py --next              cut the next piece of the clean-up, and print the command that files its ledger entry; write nothing
+    lint.py --next --check      one line for the stranded-work sweep: whether the clean-up is moving
     lint.py --args              print the commands it would run, for a person or an editor, and run nothing
     lint.py --expand <family>…  the stable codes the installed ruff holds of each family, for writing a new set
     --base BRANCH               compare with this branch, not the one the precheck names or origin's default
@@ -85,9 +87,18 @@ most 40 faults each, then one line for each other tier with faults. Faults never
                  <a language the set has no file for>: {measured: false, why}},
      recommend: {tiers: [<tier>], type_checker: "off", entries: [{title, tier, priority, paths, count}]}}
 
+The clean-up (TD-370, cadence.md §4.12.14). A recorded fault fails nothing, so its repair is a ledger entry, one open at a
+time, known by its field `Clean-up: lint`. `--next` takes the first piece of the first tier that has faults on record and
+prints it with the `ledger.py new` command that files it: `Medium` for a likely bug, `Low` for the rest, and the Kind
+`build`, with the commonest Type and Owner of the open entries of that Kind. Where the ledger is one file, or there is none, it prints
+the entry's text to add by hand. `--next --check` exits 1 for the sweep to act on: faults are recorded and no clean-up entry
+is open, or two are, or the open one waits on something, was added over 30 days ago or has no date it can read, or there is no
+entry it can read. A marker that holds nothing stops both (exit 2) until --fix-stale has taken it away.
+With nothing recorded the clean-up is finished, and with no [lint], or `set = "none"`, there is none: both exit 0.
+
 Notebooks are not read, since an excuse cannot be written into one, and the format check leaves Markdown out.
 
-Exit codes: 0 passed, written or measured, or the repo takes no set, or has no code; 1 faults, a ruff config that would hide some,
+Exit codes: 0 passed, written, measured or printed, or the repo takes no set, or has no code; 1 faults, a clean-up that stands still, a ruff config that would hide some,
 no record, or a pull request that does what it may not; 2 not checked, or not written: no `set`, settings or a base that
 cannot be read, ruff missing, too old, or without a code of the set, or a fault that cannot be recorded.
 Needs Python >= 3.11 (tomllib). Stdlib only.
@@ -111,10 +122,12 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from contextlib import redirect_stdout
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cadence_config
+import person_text
 
 TEACHING = ("lead", "why", "cure", "example", "excuse-when")   # a text's keys, in the order they are printed
 RECORD = "docs/lint-baseline.json"      # the version of each tool the record was made with: a tool's file
@@ -780,10 +793,8 @@ class Ruff:
 
     # -- the record, written
 
-    def settle(self, record: bool) -> tuple[Counter[str], Counter[str]]:
-        """Take the stale excuses away and, with `record`, excuse each fault there is; (the record before, and after).
-        `ruff format` can move an excuse off its line, so it writes, formats what was formatted, and looks again. What
-        it cannot settle it puts back as it was."""
+    def start_whole(self) -> tuple[RuffConfig, set[str], set[str], list[str]]:
+        """start(), and the files ruff reads. Stops where a config or an ignore file hides some of the record."""
         report = Report()
         config, on, extended = self.start(report)
         if report.refused:
@@ -792,6 +803,26 @@ class Ruff:
         self.check_ignored(files, config, report)
         if report.refused:
             raise CannotRun(*report.refused[0])
+        return config, on, extended, files
+
+    def on_record(self) -> list[Fault]:
+        """The faults on record, each where its marker is. Stops at a file whose markers cannot be read, since they would
+        pass for cured, and at a marker that holds nothing, which would be filed again or pass for none."""
+        config, on, extended, files = self.start_whole()
+        unread = self.scan(files)
+        if unread:
+            raise CannotRun("", f"Python {sys.version.split()[0]} cannot read {some(sorted(unread))}, so what is recorded there is not known")
+        _, stale = self.judge(self.check(config) if self.excuses else [], on, self.all_stale(extended))
+        idle = sorted(f"{path}:{row}" for (path, row), codes in stale.items() if codes & set(self.excuses[path, row].marked))
+        if idle:
+            raise CannotRun("", f"{some(idle)}: a marker here holds nothing (its fault is cured, or its rule is not on): run `lint.py --fix-stale` first")
+        return self.held
+
+    def settle(self, record: bool) -> tuple[Counter[str], Counter[str]]:
+        """Take the stale excuses away and, with `record`, excuse each fault there is; (the record before, and after).
+        `ruff format` can move an excuse off its line, so it writes, formats what was formatted, and looks again. What
+        it cannot settle it puts back as it was."""
+        config, on, extended, files = self.start_whole()
         if record:
             self.refuse_unrecordable(files, config)
         loose = {f.path for f in self.unformatted(config)}
@@ -1355,12 +1386,14 @@ def update(root: str, record: bool) -> int:
         print(stops)
     if after - before:
         print(f"Commit it with the trailer `{TRAILER}: <why>`, then run `lint.py`.")
+    if record and after:
+        print("In the same pull request file the first clean-up entry, when none is open: `lint.py --next` prints it.")
     return 0
 
 
 # ---- the measure -----------------------------------------------------------------------------------------
 
-PIECE = 40                               # the most faults one clean-up entry holds
+PIECE = 40                               # the most faults one clean-up entry holds; cadence.md §4.12.14 says it too
 ALWAYS_ON = ("bug", "dead", "types", "complexity")   # what any repo turns on, its old faults recorded
 FAULTS = {                               # a tier's faults, one and several, in an entry's title
     "bug": ("likely bug", "likely bugs"), "dead": ("dead or stale line", "dead or stale lines"),
@@ -1393,8 +1426,13 @@ def entry(tier: str, faults: list[Fault], turn_on: bool = False) -> dict:
     """One clean-up entry of the measure's list; with `turn_on`, the whole of a tier that is off."""
     paths = list(dict.fromkeys(f.path for f in faults))
     what = f"{len(faults)} {FAULTS[tier][len(faults) != 1]}"
-    where = paths[0] if len(paths) == 1 else f"{len(paths)} files of {os.path.dirname(paths[0]) or 'the top folder'}"
-    title = f"Turn the {tier} tier on, and cure its {what} in the same pull request" if turn_on else f"Cure {what} in {where}"
+    # `ledger.py new` refuses a title that names a file, and a folder whose name reads as code
+    many = "one file" if len(paths) == 1 else f"{len(paths)} files"
+    title = f"Cure {what} in {many} of {os.path.dirname(paths[0]) or 'the top folder'}"
+    if any(p.refuse for p in person_text.title_problems(title)):
+        title = f"Cure {what} in {many} of one folder"
+    if turn_on:
+        title = f"Turn the {tier} tier on, and cure its {what} in the same pull request"
     return {"title": title, "tier": tier, "priority": "Medium" if tier == "bug" else "Low", "paths": paths, "count": len(faults)}
 
 
@@ -1488,7 +1526,7 @@ def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:
     if advice["entries"]:
         print("the clean-up, in order:")
     for e in advice["entries"]:
-        print(f"  {e['priority']}: {e['title']}")
+        print(f"  {e['priority']}: {e['title']}{f" ({e['paths'][0]})" if len(e['paths']) == 1 else ''}")
     if remarks:
         print("\n" + "\n".join(remarks))
 
@@ -1505,6 +1543,194 @@ def measure_repo(root: str, a: argparse.Namespace) -> int:
         print(json.dumps(found, indent=2))
     else:
         show_measure(found, remarks, a.files)
+    return 0
+
+
+# ---- the clean-up ----------------------------------------------------------------------------------------
+
+CLEAN_UP = ("Clean-up", "lint")          # the header field that marks its ledger entry
+STALLED_DAYS = 30                        # how long one may be open before the sweep names it; --help and procedures/stranded-work.md say it too
+
+
+@dataclass
+class Books:
+    """What the clean-up reads of the repo's ledger."""
+    path: str = ""                                            # the directory; "" where no entry can be read
+    why: str = ""                                             # and then why not
+    text: str = ""
+    archive: str = ""
+    entries: list[dict] = field(default_factory=list)         # the open ones, as ledger.py reads them
+    declared: dict[str, list[str]] = field(default_factory=dict)   # the values its `Fields:` line gives each field
+
+    @staticmethod
+    def read(root: str) -> Books:
+        import ledger  # the ledger's reader, wanted by the clean-up alone
+        path = os.path.join(root, ledger.LEDGER_DIR_REL)
+        if not os.path.isdir(path):
+            one = os.path.isfile(os.path.join(root, ledger.LEDGER_REL))
+            return Books(why=f"the ledger is one file, {ledger.LEDGER_REL}" if one else "there is no ledger here")
+        io = ledger.fs_io()
+        text, archive = ledger.read_pair(path, None, io)
+        broken = ledger.v2_unread(path, io) or ledger.LB.version_problem(text or "")
+        if broken:
+            raise CannotRun("", f"{ledger.LEDGER_DIR_REL} cannot be read: {broken}")
+        found = ledger.pickable(text or "", archive)
+        return Books(path, "", text or "", archive, found["entries"], found["declared"])
+
+    def clean_ups(self) -> list[dict]:
+        """The open clean-up entries, the oldest id first."""
+        name, value = CLEAN_UP
+        return sorted((e for e in self.entries if value_of(e, name) == value), key=lambda e: int(e["id"].partition("-")[2]))
+
+    def usual_fields(self) -> list[tuple[str, str]]:
+        """The Type and Owner the repo's open build entries carry most, and their Kind, so that whoever takes those takes this."""
+        builds = [e for e in self.entries if value_of(e, "Kind") == "build"]
+        owners = Counter(value_of(e, "Owner") for e in builds)
+        types = Counter(e["type"] for e in builds)   # derived: an entry with none is debt
+        return [("Type", types.most_common(1)[0][0] if types else "debt"),
+                ("Owner", owners.most_common(1)[0][0] if owners else ""),
+                ("Kind", "build")]
+
+
+def value_of(e: dict, name: str) -> str:
+    """An entry's field as the ledger's readers take it: its first word, in lower case; "" where it has none."""
+    import ledger
+    return ledger.LB.first_word(e["fields"].get(ledger.LB.field_key(name)))
+
+
+def clean_up_entry(spec: dict, lint: dict, held: list[Fault], tier: str, piece: list[Fault], books: Books
+                   ) -> tuple[str, list[tuple[str, str]], list[tuple[str, str]]]:
+    """(title, header fields, sections) of the entry that files this piece."""
+    import ledger
+    head = entry(tier, piece)
+    rows: dict[str, dict[str, list[int]]] = {}
+    for f in piece:
+        rows.setdefault(f.path, {}).setdefault(f.code, []).append(f.row)
+    where = [f"- `{path}`: " + "; ".join(f"{code} on line{'s' * (len(at) > 1)} {', '.join(map(str, at))}" for code, at in sorted(codes.items()))
+             for path, codes in rows.items()]
+    cures = []
+    for code in sorted({f.code for f in piece}):
+        text = text_for(code, spec) or {}
+        cures.append(f"- {code}: {' '.join(filter(None, [text.get('lead'), 'cure' in text and f"Cure: {text['cure']}"])) or f'`ruff rule {code}` explains it.'}")
+    why = (f"This repo took the lint set {lint['set']} when its code already held faults. Each was recorded on its line and fails nothing, "
+           f"so it stays until somebody cures it (cadence.md §4.12.14). This is the next piece; the faults on record when it was cut: {len(held)}.")
+    fix = "\n".join([f"Cure these recorded faults. The lines are those of {ledger._today(None)}.", "", *where, "", "What cures each rule:", "", *cures, "",
+                     "Where a rule is wrong at a line, take the `[cadence-baseline: …]` marker off it and write a real reason after the "
+                     "excuse's codes. A function whose code you change needs its type hints too, where they are recorded as missing."])
+    done = ("each fault above is cured, or excused with a real reason where the rule is wrong there; `lint.py --fix-stale` has taken the "
+            "markers of the cured ones away; and, unless nothing is recorded any more, the same pull request files the next clean-up entry, "
+            "which `lint.py --next` prints.")
+    sections = [("Why", why), ("Fix", fix), ("Done when", done)]
+    fields = [("Priority", head["priority"]), *books.usual_fields(), CLEAN_UP, ("Location", "; ".join(head["paths"]))]
+    try:
+        trial = ledger.LB.entry_text("TD-001", head["title"], fields, sections)
+    except ledger.LB.Refused as e:   # a path an entry cannot hold
+        raise CannotRun("", f"the next piece ({some(head['paths'])}) cannot be written as a ledger entry: {e}") from None
+    if ledger.ungated_waits(trial, books.text + "\n" + books.archive):   # an Owner who is a person needs a gate, and this has none
+        fields = [f for f in fields if f[0] != "Owner"]
+    return head["title"], [f for f in fields if f[1]], sections
+
+
+def filing(books: Books, title: str, fields: list[tuple[str, str]], sections: list[tuple[str, str]]) -> list[str]:
+    """The lines that file the entry: a command for a shell, or, with no ledger it can write, the text to add by hand."""
+    import ledger
+    if not books.path:
+        text = ledger.LB.entry_text("TD-001", title, [*fields, ("Added", str(ledger._today(None))), ("Status", "Open")], sections)
+        return [f"{books.why}, so add this by hand, its id from `ledger_next_id.py` (cadence.md §2.10):", "",
+                text.replace("## TD-001:", "## TD-NNN:", 1).rstrip()]
+    out = []
+    missing = [f"`{n} = {v}`" for n, v in fields if n in ("Owner", "Kind", CLEAN_UP[0])
+               and books.declared and v not in books.declared.get(ledger.LB.field_key(n), [])]
+    if missing:
+        out = [f"First put {' and '.join(missing)} on the `Fields:` line of {ledger.LEDGER_DIR_REL}/README.md, or the command is refused "
+               "(cadence.md §2.12.1).", ""]
+    command = ["python3", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ledger.py"), "new", "--ledger", books.path, "--title", title]
+    for name, value in fields:
+        command += ["--field", f"{name}={value}"] if name == CLEAN_UP[0] else [f"--{name.lower()}", value]
+    out += ["File it with:", "", "d=$(mktemp -d)"]
+    given = ""
+    for name, body in sections:
+        part = name.lower().replace(" ", "-")
+        out += [f"cat > \"$d/{part}\" <<'END'", body, "END"]
+        given += f' --{part} "$d/{part}"'
+    return [*out, f'{shlex.join(command)}{given}; r=$?; rm -rf "$d"; (exit $r)']
+
+
+def check_clean_up(held: list[Fault], books: Books, title: str) -> int:
+    """The sweep's one line; 1 where there is something for it to do."""
+    import ledger
+    count = f"recorded faults: {len(held)}"
+    if not books.path:
+        print(f"lint.py: stranded: {count}; {books.why}, so no clean-up entry can be read. The next piece: {title}; `lint.py --next` prints it")
+        return 1
+    found = books.clean_ups()
+    if not found:
+        print(f"lint.py: stranded: {count}, and no clean-up entry is open: file the one `lint.py --next` prints")
+        return 1
+    e = found[0]
+    try:
+        age = (date.fromisoformat(str(ledger._today(None))) - date.fromisoformat(value_of(e, "Added"))).days
+    except ValueError:
+        age = None
+    waits = [*e["blocked_by"], *(f"its part {t}" for t in e["parts_open"])] if not e["pickable"] else []
+    wrong = [f"waits on {', '.join(waits) or 'something ledger.py --pickable names'}"] if not e["pickable"] else []
+    if age is None:
+        wrong.append("has an Added that is no date")
+    elif age > STALLED_DAYS:
+        wrong.append(f"has been open over {STALLED_DAYS} days")
+    said = f"{e['id']} ({e['priority']}{f', {age} days old' if age is not None else ''})"
+    raised = f"; raise it: `ledger.py set {e['id']} --priority Medium`" if wrong and e["priority"].lower() == "low" else ""
+    second = f"; {some([x['id'] for x in found[1:]])} is open beside it: close the newer, and file no next for it" if len(found) > 1 else ""
+    if wrong or second:
+        print(f"lint.py: stranded: {said} {' and '.join(wrong) or 'is open'}; {count}{raised}{second}")
+        return 1
+    print(f"lint.py: all is well: {said} is open; {count}")
+    return 0
+
+
+def next_piece(root: str, check: bool) -> int:
+    """--next, and --next --check."""
+    try:
+        table = cadence_config.load(os.path.join(root, cadence_config.REPO_FILE)) or {}
+    except cadence_config.ConfigError as e:
+        raise CannotRun("settings", str(e)) from None
+    if cadence_config.LINT_TABLE not in table:
+        print(f"lint.py: {cadence_config.REPO_FILE} has no `[lint]`, so this repo has no clean-up")
+        return 0
+    lint = settings(root)
+    if no_set(lint):
+        return 0
+    spec, tool = make_tool(root, lint)
+    held: list[Fault] = []
+    report = Report()
+    if tool.has_code():
+        held = tool.on_record()
+        check_record(root, tool.version, report)
+        if report.refused:
+            raise CannotRun(*report.refused[0])
+    books = Books.read(root)
+    beside = [e["id"] for e in books.clean_ups()]
+    if not held:
+        off = [t for t in cadence_config.LINT_TIERS if t not in lint["tiers"]]
+        print("lint.py: the clean-up is finished: no fault is recorded"
+              + (f"; the tiers still off: {', '.join(off)}" if off else "")
+              + (f"; {some(beside)} is still open: archive it" if beside else ""))
+        return 0
+    steps = {t: [f for f in held if tool.tier_of(f.code) == t] for t in cadence_config.LINT_TIERS}
+    tier = next(t for t, faults in steps.items() if faults)
+    piece = next(pieces(steps[tier]))
+    title, fields, sections = clean_up_entry(spec, lint, held, tier, piece, books)
+    if check:
+        return check_clean_up(held, books, title)
+    print(f"recorded faults: {len(held)} ({', '.join(f'{t} {len(f)}' for t, f in steps.items() if f)})")
+    print(f"the next piece, {tier}: {title}")
+    rows = Counter((f.path, f.code) for f in piece)
+    for path in dict.fromkeys(f.path for f in piece):
+        print(f"  {path}: {by_code(Counter({c: n for (p, c), n in rows.items() if p == path}))}")
+    print("".join(f"{note}\n" for note in report.notes))
+    if beside:
+        print(f"{some(beside)} is open, and one is enough: file this in the pull request that closes it.\n")
+    print("\n".join(filing(books, title, fields, sections)))
     return 0
 
 
@@ -1529,6 +1755,8 @@ def main(argv: list[str]) -> int:
     what.add_argument("--expand", nargs="+", metavar="FAMILY")
     what.add_argument("--base", metavar="BRANCH")
     what.add_argument("--measure", nargs="?", const="", metavar="PATH")
+    what.add_argument("--next", action="store_true")
+    ap.add_argument("--check", action="store_true")
     ap.add_argument("--repo")
     ap.add_argument("--set", dest="generation", metavar="GENERATION")
     ap.add_argument("--files", action="store_true")
@@ -1536,6 +1764,8 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     if a.measure is None and (a.generation or a.files or a.json):
         ap.error("--set, --files and --json go with --measure")
+    if a.check and not a.next:
+        ap.error("--check goes with --next")
     try:
         if a.expand:
             return expand(a.expand)
@@ -1547,6 +1777,8 @@ def main(argv: list[str]) -> int:
             raise CannotRun("", f"{a.repo or a.measure or 'the current directory'} is not in a git repository")
         if a.measure is not None:
             return measure_repo(root, a)
+        if a.next:
+            return next_piece(root, a.check)
         if a.args:
             return print_args(root)
         return update(root, a.baseline) if a.baseline or a.fix_stale else lint_repo(root, a.base)
