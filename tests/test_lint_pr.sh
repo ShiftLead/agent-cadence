@@ -33,6 +33,7 @@ back; put scripts/b.py <<< 'import os'; put ruff.toml <<< 'include = ["src/**/*.
 # an untracked folder's ruff config is no part of the repo, whatever the folder is called (TD-383)
 recorded; put old/b.py <<< 'import os'; put lib/env/c.py <<< 'X = 1'; put ruff.toml <<< 'extend-exclude = ["old"]'; printf 'env/\nout*\n' | put .gitignore; g add -Af; main
 for d in env 'out[b]{x' 'out\z/in'; do printf '[tool.ruff]\nnonsense = 1\n' | put "$d/pyproject.toml"; done
+put out1/ruff.toml <<< 'nonsense = 1'; put out2/.ruff.toml <<< 'nonsense = 1'; : > "$R/$(printf 'out\xff.log')"   # and a name that is not UTF-8
 fails "2j a tracked file in a folder called as the untracked one is still found" "lib/env/c.py: git tracks it, and an ignore file hides it"
 g rm -q --cached lib/env/c.py; rm -r "$R/lib"; passes "2k an ignored folder's broken config stops nothing, with a tracked file the config leaves out"
 g check-ignore -q env/pyproject.toml && (cd "$R" && ! ruff check --no-respect-gitignore . >/dev/null 2>&1) && ok "2l and it would stop ruff" || bad "2l"

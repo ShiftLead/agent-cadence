@@ -224,7 +224,8 @@ class CannotRun(Exception):
 
 
 def git_files(root: str, *args: str) -> list[str]:
-    p = subprocess.run(["git", "-C", root, "ls-files", "-z", *args], capture_output=True, text=True, check=False)
+    p = subprocess.run(["git", "-C", root, "ls-files", "-z", *args], capture_output=True, text=True,
+                       errors="surrogateescape", check=False)   # a name git lists need not be UTF-8
     if p.returncode:
         raise CannotRun("", f"git ls-files failed: {p.stderr.strip()}")
     return sorted({f for f in p.stdout.split("\0") if f})
@@ -1075,7 +1076,7 @@ class Ruff:
 
     def requires_python(self) -> str | None:
         """ruff's name for the oldest Python the root's pyproject.toml names as a lower bound, 3.7 at the least, which is
-        the oldest ruff knows; None where it names none. As ruff reads them: the lowest of several, and none in a bare `>=3`."""
+        the oldest ruff knows; None where it names none. As in ruff, the lowest of several counts, and a bare `>=3` names none."""
         path = os.path.join(self.root, "pyproject.toml")
         try:
             project = (cadence_config.load(path) or {}).get("project", {})
