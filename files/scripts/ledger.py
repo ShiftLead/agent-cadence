@@ -110,7 +110,7 @@ the gate judges it, so in a repo whose counter has no take yet an id nobody took
 that ``--check --since origin/<default>`` counts as an error (``cross-repo`` a note), on a wait written in
 prose (``prose-wait``), and on a ``<repo>#TD-n`` blocker whose roster repo was read and has no such entry
 and no open PR there that adds it (TD-246: one that does is written, with a note naming the PR) —
-all judged once before the take, under a provisional id, so a refusal spends no id, then again with the
+all judged once before the take, under ``--id``'s id or, with none, a provisional one (TD-350), so a refusal spends no id, then again with the
 id flags. Every one of those checks runs before the first refusal ends the run, so one run names every problem it
 can read (TD-313); ledgerboard's own writer still stops at its first. ``--field "Id take=…"`` is refused: ``new`` writes it.
 It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1 ledger (split first), no ledger at all, or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
@@ -212,7 +212,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path, PurePosixPath
@@ -1240,7 +1240,16 @@ class _Writer:
         return bool(refuse)
 
 
+def _one_of(values: Sequence[str]) -> str:
+    return f"{', '.join(values[:-1])} or {values[-1]}"
+
+
+# ledgerboard's own lists, so what --help says cannot drift from what the check takes (TD-350)
+FIELD_VALUES = {"priority": _one_of([p.capitalize() for p in PRIORITIES]), "type": _one_of(TYPES)}
+
+
 def _field_flags(ap: argparse.ArgumentParser, helps: Mapping[str, str]) -> None:
+    helps = {**{dest: f"the {dest.capitalize()} field: {values}" for dest, values in FIELD_VALUES.items()}, **helps}
     for dest, name in NEW_FIELDS:
         ap.add_argument(f"--{dest.replace('_', '-')}", dest=dest, metavar=name.upper().replace(" ", "_"),
                         help=helps.get(dest, f"the {name} field"))
@@ -1318,15 +1327,15 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
     if not a.priority:
-        ap.error("--priority is required (High, Medium or Low)")
+        ap.error(f"--priority is required ({FIELD_VALUES['priority']})")
     if not a.why:
         ap.error("--why is required: the Why is the point of an entry (cadence.md §2.3)")
     if [a.why, a.ask, a.context, a.fix, a.done_when].count("-") > 1:
         ap.error("only one section can come from stdin")
     if a.context is not None and a.ask is None:
         ap.error("--context is an Ask's context: give it with --ask")
-    if a.id and not ID_ITEM_RE.match(a.id):
-        ap.error(f"an entry's id is TD-n, not {a.id!r}")
+    if a.id and (not ID_ITEM_RE.match(a.id) or _num(a.id) < 1):
+        ap.error(f"an entry's id is TD-n, n from 1, not {a.id!r}")
     sections = []
     answer_secs = _answer_sections(ap, a)
     for name, src in (("Why", a.why), ("Ask", a.ask), ("Context", a.context), ("Answers", None), ("Lifts", None),
@@ -1367,7 +1376,7 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     def text_of(plan: "LBL.Plan") -> str:
         return next(t for t in plan.changes.values() if t is not None)
 
-    # Everything but the id is judged first, under a provisional one, so a refusal spends no take; and every
+    # Everything but the take is judged first, under --id's id or a provisional one, so a refusal spends no take; and every
     # check runs before any of them ends the run, so one run names every problem (TD-313).
     codes = []
     if a.id and _num(a.id) in known:
@@ -1381,21 +1390,22 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         codes.append(1)
     if w.xrepo_refused(_field_value(fields, "blocked by")):
         codes.append(1)
-    provisional = LBL.tid_of(f"TD-{max(known, default=0) + 1}")   # at §2.2's width, as plan_new() writes it
+    given = bool(a.id) and _num(a.id) not in known   # an id the ledger holds is another entry's: judge under a free one
+    judge_id = LBL.tid_of(a.id if given else f"TD-{max(known, default=0) + 1}")   # at §2.2's width, as plan_new() writes it
     said, text, judged = "", None, len(codes)
     try:
-        text = text_of(planned(provisional, None))
+        text = text_of(planned(judge_id, None))
     except LBL.Unusable as e:
         codes.append(w.say("new", str(e), 2))
     except LB.Refused as e:
         said = str(e)
         codes.append(w.say("new", f"refused — {said}", 1))
-        text = _judged_text(provisional, a.title, fields, sections)
-    if text is not None and w.refused_changes(provisional, {w.ledger / f"{provisional}.md": text}, with_ids=False,
+        text = _judged_text(judge_id, a.title, fields, sections)
+    if text is not None and w.refused_changes(judge_id, {w.ledger / f"{judge_id}.md": text}, with_ids=False,
                                               notes=False, said=said):  # notes once, below
         codes.append(1)
     if codes:
-        under = f" ({provisional} above is provisional)" if len(codes) > judged else ""
+        under = f" ({judge_id} above is provisional)" if len(codes) > judged and not given else ""
         return w.say("new", f"{'' if a.id else 'no id was taken and '}nothing was written{under}", max(codes))
 
     import ledger_next_id as X  # sibling SYNC script: the counter (it imports this one)
