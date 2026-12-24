@@ -1,33 +1,29 @@
 #!/usr/bin/env bash
-# TD-25: lint gate on the shipped scripts. Rules live in ruff.toml (opt-in
-# DTZ/PLW1510/I001 on top of ruff's defaults — the defaults alone find none
-# of the silent-failure classes this repo distributes guards against).
-# Skips loudly-but-green when ruff is absent so `bash tests/*.sh` stays
-# runnable on machines without it — a skip is visible, never silent.
-set -u
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-# Isolation (TD-046): never read the real ~/.gitconfig or ~/.config — a global
-# init.templateDir or core.hooksPath would otherwise leak into every fixture.
-export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
-mkdir -p "$HOME"
-cd "$ROOT"
-if ! command -v ruff >/dev/null 2>&1; then
-  echo "SKIP: ruff not installed — lint gate did not run (TD-25). Install ruff to enable."
-  echo
-  echo "0 passed, 0 failed (1 skipped)"
-  # Green on a laptop without ruff; red wherever CI is set, where a skipped gate is a
-  # gate that did not run (TD-046).
-  [ -n "${CI:-}" ] && exit 1
-  exit 0
-fi
-if ruff check files/scripts/ launcher/; then
-  echo
-  echo "1 passed, 0 failed"
-else
-  echo
-  echo "0 passed, 1 failed"
-  exit 1
-fi
+# This repo's own code passes the lint set it takes (TD-336, cadence.md §4.12.13): lint.py over this checkout, compared
+# with its merge-base as the precheck does. Then what docs/cadence.toml's [lint] and ruff.toml ask for, tried on a
+# fixture that holds the same two files. With no ruff it is a SKIP, which fails under CI (lint_repo.sh).
+. "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
+
+out=$(python3 "$LINT" --repo "$DC" 2>&1); rc=$?
+[ "$rc" = 0 ] && says "lint.py: passed (set " && ok "1 this checkout passes its lint set" || bad "1 this checkout passes its lint set"
+
+ours() {   # ours [SED] — this repo's settings over other code, its ruff.toml edited first
+  repo
+  mkdir -p "$R/docs"
+  cp "$DC/ruff.toml" "$R/ruff.toml"; cp "$DC/docs/cadence.toml" "$DC/docs/lint-baseline.json" "$R/docs/"
+  [ $# = 0 ] || sed -i "$1" "$R/ruff.toml"
+  printf '"""Clean."""\n' | put files/scripts/a.py
+  main
+}
+UNSORTED=$'"""A module."""\nimport sys\nimport os\n\nprint(os, sys)\n'
+ours; passes "2 a clean file passes under this repo's settings"
+put files/scripts/a.py <<< "$UNSORTED"; fails "2a an unsorted import fails, though the style tier is off" "files/scripts/a.py:2" "I001"
+ours; put launcher/b.py <<< "$UNSORTED"; fails "2b so it does in the launcher" "launcher/b.py:2" "I001"
+ours; put files/scripts/a.py <<< $'"""A module."""\nl = 1\n'; fails "2c and a rule of E7 the set does not hold" "E741"
+ours; put files/scripts/a.py <<< $'"""A module."""\n\n\ndef f(x):\n    return x\n'; fails "2d a new function gives its type hints" "ANN001" "ANN201"
+ours '/^extend-exclude/d'; for d in files/scripts tests; do put "$d/ledgerboard/c.py" <<< "$UNSORTED"; done
+passes "2e the vendored package and its fixtures are not read, by [lint]'s skip alone"
+ours; for d in files/scripts tests; do put "$d/ledgerboard/c.py" <<< "$UNSORTED"; done
+out=$(cd "$R" && ruff check --no-cache . 2>&1); rc=$?
+[ "$rc" = 0 ] && ok "2f nor by a plain ruff check, which could rewrite them, by ruff.toml" || bad "2f"
+finish

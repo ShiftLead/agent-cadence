@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ledgerboard as LB  # noqa: E402  # sibling SYNC package (the vendored tag is tests/ledgerboard.MANIFEST's)
+import ledgerboard as LB  # sibling SYNC package (the vendored tag is tests/ledgerboard.MANIFEST's)
 
 VOCABULARY = Path(__file__).with_name("person_text.json")
 PARA_RE = re.compile(r"\n[ \t]*\n")

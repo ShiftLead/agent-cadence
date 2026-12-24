@@ -44,22 +44,22 @@ LEAD_MAX = 200
 
 
 class Rule:
-    def __init__(self, number, section, line):
+    def __init__(self, number, section, line):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
         self.number, self.section, self.line, self.lines = number, section, line, []
 
     @property
-    def page(self):
+    def page(self):  # noqa: ANN201  [cadence-baseline: ANN201]
         lines = list(self.lines)
         while len(lines) > 1 and not lines[-1].strip():
             lines.pop()
         return "\n".join(lines)
 
     @property
-    def parent(self):
+    def parent(self):  # noqa: ANN201  [cadence-baseline: ANN201]
         return self.number.rsplit(".", 1)[0] if self.number.count(".") > 1 else None
 
     @property
-    def lead(self):
+    def lead(self):  # noqa: ANN201  [cadence-baseline: ANN201]
         text = " ".join(RULE_RE.sub("", self.lines[0], count=1).split()
                         + " ".join(self.lines[1:]).split())
         m = re.match(r"\*\*(.+?)\*\*", text)
@@ -68,7 +68,7 @@ class Rule:
         return text if len(text) <= LEAD_MAX else text[:LEAD_MAX - 1] + "…"
 
 
-def fence_step(fence, line):
+def fence_step(fence, line):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(the open fence after LINE, whether LINE is a fence's own or inside one); FENCE is "" when none is open."""
     f = FENCE_RE.match(line)
     if fence:
@@ -77,7 +77,7 @@ def fence_step(fence, line):
     return (f.group(1), True) if f else ("", False)
 
 
-def parse(text):
+def parse(text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(sections, rules): sections {number: heading} in order; rules [Rule] in the file's order."""
     sections, rules = {}, []
     section, cur, fence = None, None, ""
@@ -107,7 +107,7 @@ def parse(text):
     return sections, rules
 
 
-def problems(sections, rules):
+def problems(sections, rules):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     out, seen = [], {}
     for r in rules:
         if r.number in seen:
@@ -125,12 +125,12 @@ def problems(sections, rules):
     return out
 
 
-def norm(arg):
+def norm(arg):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     a = arg.strip().lstrip("§").rstrip(".")
     return a[:1].upper() + a[1:] if a[:1] in ("a", "A") else a
 
 
-def section_list(sections, rules, sec):
+def section_list(sections, rules, sec):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     out = [f"§{sec} {sections[sec]}"]
     for r in rules:
         if r.section == sec:
@@ -138,11 +138,11 @@ def section_list(sections, rules, sec):
     return "\n".join(out)
 
 
-def all_sections(sections):
+def all_sections(sections):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return "\n".join(f"§{n} {h}" for n, h in sections.items())
 
 
-def guides(path, rules, write):
+def guides(path, rules, write):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """Compare each guide's rule lines with their rules' leads, or write the leads there. A guide's
     lines are a copy so that it can be read whole with no tool (cadence.md §7.9)."""
     by = {r.number: r for r in rules}
@@ -184,11 +184,11 @@ def guides(path, rules, write):
     return rc
 
 
-def descendants(rules, number):
+def descendants(rules, number):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return [r for r in rules if r.number.startswith(number + ".")]
 
 
-def main(argv=None):
+def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     ap = argparse.ArgumentParser(description="Print a rule of cadence.md by its number.")
     ap.add_argument("numbers", nargs="*")
     ap.add_argument("--whole", action="store_true", help="print each sub-rule's page too")

@@ -232,7 +232,7 @@ def _subdirs(path: str, uid: int) -> list[str]:
         return []
 
 
-def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | None = None,
+def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | None = None,  # noqa: C901  [cadence-baseline: C901]
              budget: float = REAP_BUDGET, nested: bool | None = None) -> list[str]:
     """The user's own known leftovers in the temp directory ``path`` (TD-223): entries directly under it
     named by ``patterns`` (``tmp*`` only as tempfile and mktemp name them), and ``pytest-*`` under this
@@ -250,7 +250,7 @@ def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | 
     if not _safe_root(path):
         return found
 
-    def scan(d: str, pats: tuple[str, ...], age: float = REAP_AGE, named=None) -> None:
+    def scan(d: str, pats: tuple[str, ...], age: float = REAP_AGE, named=None) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
         try:
             with os.scandir(d) as it:
                 for e in it:

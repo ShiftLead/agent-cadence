@@ -105,8 +105,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cadence_config  # noqa: E402
-import cadence_rule  # noqa: E402
+import cadence_config
+import cadence_rule
 
 MAX_BYTES = 64 * 1024   # one layer's ceiling in the session's context; the rest is cut, and said so
 GIT_TIMEOUT = 5
@@ -135,7 +135,7 @@ def git(cwd: str, *args: str) -> tuple[int, str]:
     return p.returncode, p.stdout
 
 
-def origin_state(d: str, fetch: bool = True) -> str:
+def origin_state(d: str, fetch: bool = True) -> str:  # noqa: C901  [cadence-baseline: C901]
     """One's own layer against its upstream (TD-126 (3)): fetch that one branch, bounded, with no
     prune, no tags and no gc, then say how far behind or ahead the clone is. "" when level.
     fetch=False compares with the last fetch and says nothing more when level."""
@@ -165,7 +165,7 @@ def origin_state(d: str, fetch: bool = True) -> str:
             try:  # the fetch that signals its whole process group at the bound (TD-044), never a copy
                 from nudge_user_attention import run_graceful
             except ImportError:  # a partial install: a plain bounded run still holds the budget
-                def run_graceful(cmd, timeout, env):
+                def run_graceful(cmd, timeout, env):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
                     return subprocess.run(cmd, capture_output=True, timeout=timeout, env=env,
                                           stdin=subprocess.DEVNULL, check=False)
             r = run_graceful(cmd, timeout, env)
@@ -200,7 +200,7 @@ def setting() -> list[dict]:
     return cadence_config._valid("layers", table["layers"], path)
 
 
-def own_layer():
+def own_layer():  # noqa: ANN201  [cadence-baseline: ANN201]
     """The person's own layer file — the last layer with no `ref` — as a Path, or None. Where the
     memory harvest keeps its record and stamp (TD-125). Raises cadence_config.ConfigError."""
     from pathlib import Path
@@ -208,7 +208,7 @@ def own_layer():
     return Path(os.path.expanduser(own[-1]["path"])) if own else None
 
 
-def read(entry: dict, fetch: bool = True) -> dict:
+def read(entry: dict, fetch: bool = True) -> dict:  # noqa: C901  [cadence-baseline: C901]
     """One layer: {shown, kind, commit, note, text, error, origin}; text is None when it was not
     read. fetch=False leaves one's own layer's upstream alone (origin stays "")."""
     shown, ref = entry["path"], entry.get("ref")
@@ -299,7 +299,7 @@ def known_sections() -> set[str] | None:
     return set(sections) | {r.number for r in found}
 
 
-def rules(text: str) -> list[dict]:
+def rules(text: str) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
     """A layer's rules in order: {line, sec, verb, text} — sec and verb are None when unkeyed."""
     out, fence, comment, prev_blank = [], "", False, True
     try:   # the reader's own pattern, never re-typed (cadence.md §7.9)
@@ -398,7 +398,7 @@ def summary(eff: dict) -> list[str]:
     return said
 
 
-def hook() -> int:
+def hook() -> int:  # noqa: C901  [cadence-baseline: C901]
     try:
         layers = setting()
     except cadence_config.ConfigError as e:
@@ -415,7 +415,7 @@ def hook() -> int:
     for i, entry in enumerate(layers, 1):
         try:
             r = read(entry)
-        except Exception as e:  # a detector never fails the session start (cadence §7)
+        except Exception as e:  # a detector never fails the session start (cadence §7)  # noqa: BLE001  [cadence-baseline: BLE001]
             print(f"--- layer {i} of {n}: {entry['path']} — not read: {type(e).__name__}: {e}; this session runs without it")
             continue
         if r["text"] is None:
@@ -436,7 +436,7 @@ def hook() -> int:
     try:
         eff = effective(seen)
         said = "; ".join(summary(eff)) if eff["rules"] or eff["problems"] else ""
-    except Exception as e:  # the rules above were printed whole; only the by-§ view is lost
+    except Exception as e:  # the rules above were printed whole; only the by-§ view is lost  # noqa: BLE001  [cadence-baseline: BLE001]
         print(f"--- the layers' rules by §: not worked out ({type(e).__name__}: {e})")
         return 0
     if said:
@@ -566,7 +566,7 @@ CODE_SPAN_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 DEAD_LINK_RE = re.compile(r"\]\((?!https?:|mailto:|#|/)([^)\s#]+)")
 
 
-def publish_check(files: list[str], accept: str | None = None) -> int:
+def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     try:
         targets, notes = publish_targets(files)
         repo = cadence_config.repo_root(os.getcwd())
@@ -827,7 +827,7 @@ def _headers(text: str) -> list[int]:
     return [i for i, ln in enumerate(text.splitlines(keepends=True)) if LAYERS_HEADER_RE.match(ln)]
 
 
-def follow(source: str, ref: str, file: str | None, clone_dir: str | None) -> int:
+def follow(source: str, ref: str, file: str | None, clone_dir: str | None) -> int:  # noqa: C901  [cadence-baseline: C901]
     file = file or DEFAULT_FILE
     if os.path.isabs(file) or ".." in file.split("/"):
         raise Refused(f"--file is a path inside the layer's repo, not {file!r}")
@@ -910,7 +910,7 @@ def follow(source: str, ref: str, file: str | None, clone_dir: str | None) -> in
     return 0
 
 
-def update(n_arg: str, ref: str | None) -> int:
+def update(n_arg: str, ref: str | None) -> int:  # noqa: C901  [cadence-baseline: C901]
     try:
         layers = setting()
     except cadence_config.ConfigError as e:
@@ -1037,7 +1037,7 @@ def report_line(rep: dict) -> str:
             f"{each}{tail}{warn} — cadence_layer.py --effective shows each")
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     global _deadline
     _deadline = time.monotonic() + RUN_BUDGET
     if argv and argv[0] in ("-h", "--help"):

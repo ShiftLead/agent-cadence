@@ -67,7 +67,7 @@ RECENT_DAYS = 14
 HEADING_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2}) — (.+?)\s*$")
 
 
-def git(args, cwd=None, timeout=5):
+def git(args, cwd=None, timeout=5):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     try:
         p = subprocess.run(
             ["git", *args],
@@ -82,7 +82,7 @@ def git(args, cwd=None, timeout=5):
     return p.stdout if p.returncode == 0 else None
 
 
-def parse(text):
+def parse(text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """[{heading, date, title, body}] in file order (newest first by convention)."""
     entries, cur = [], None
     for line in (text or "").splitlines():
@@ -102,7 +102,7 @@ def parse(text):
     return entries
 
 
-def default_branch(root):
+def default_branch(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The repo's default branch NAME — cadence.md §9 "Default-branch rule": the first of
     origin/HEAD's target, init.defaultBranch, main, master that exists on origin (an
     unset or dangling origin/HEAD falls through); else main. Parity: the shell default_branch() copies and the other Python scripts
@@ -115,14 +115,14 @@ def default_branch(root):
     return "main"
 
 
-def origin_default(root):
+def origin_default(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """default_branch(), or None when origin has no such ref here (never a guess that misfires)."""
     b = default_branch(root)
     ok = git(["rev-parse", "--verify", "-q", f"refs/remotes/origin/{b}"], cwd=root) is not None
     return b if ok else None
 
 
-def changes_path(root):
+def changes_path(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The changes file's path in the repo: beside this script's ``../docs`` when the
     script lives inside ``root`` (``scripts/`` in a consumer, ``files/scripts/`` in
     agent-cadence itself, TD-038), else the consumer layout."""
@@ -132,7 +132,7 @@ def changes_path(root):
     return CHANGES
 
 
-def origin_entries(root, with_landed=False):
+def origin_entries(root, with_landed=False):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     branch = origin_default(root)
     if branch is None:
         return None, []
@@ -171,13 +171,13 @@ class PinMiss(Exception):
     """--json/--list could not read origin's pin: exit 2 with this as the last stderr line."""
 
 
-def script_in_repo(root):
+def script_in_repo(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     here = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
     top = os.path.realpath(root)
     return os.path.commonpath([here, top]) == top
 
 
-def parse_pin(text):
+def parse_pin(text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(source, ref) from a cadence.toml's [agent-cadence] table, or None — a table that fails
     the launcher's checks, or a Python without tomllib, is no pin."""
     if not text:
@@ -198,11 +198,11 @@ def parse_pin(text):
     return source.strip(), ref
 
 
-def pin_at(root, rev):
+def pin_at(root, rev):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return parse_pin(git(["show", f"{rev}:{PIN_FILE}"], cwd=root))
 
 
-def worktree_pin(root):
+def worktree_pin(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     try:
         with open(os.path.join(root, PIN_FILE), encoding="utf-8") as f:
             return parse_pin(f.read())
@@ -210,23 +210,23 @@ def worktree_pin(root):
         return None
 
 
-def cache_dir():
+def cache_dir():  # noqa: ANN201  [cadence-baseline: ANN201]
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return os.path.join(base, "agent-cadence")
 
 
-def source_bare(source):
+def source_bare(source):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     import hashlib
 
     return os.path.join(cache_dir(), "sources", hashlib.sha256(source.encode()).hexdigest()[:16] + ".git")
 
 
-def has_commit(source, commit):
+def has_commit(source, commit):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     bare = source_bare(source)
     return os.path.isdir(bare) and git(["--git-dir", bare, "cat-file", "-e", f"{commit}^{{commit}}"]) is not None
 
 
-def pin_text(source, commit):
+def pin_text(source, commit):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The changes file at commit: the tree on disk, else the clone's object; None when neither
     has it. Reads only — no lock, no network."""
     path = os.path.join(cache_dir(), "trees", commit, PIN_CHANGES)
@@ -242,7 +242,7 @@ def pin_text(source, commit):
     return git(["--git-dir", bare, "show", f"{commit}:{PIN_CHANGES}"], timeout=15)
 
 
-def ensure_commit(source, commit):
+def ensure_commit(source, commit):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """Make commit readable from the cache's clone: one clone (to a .tmp, then renamed, as the
     launcher does) or one fetch, under the cache's lock taken without blocking. Raises PinMiss,
     an OSError (no git, a cache it cannot write) included."""
@@ -252,7 +252,7 @@ def ensure_commit(source, commit):
         raise PinMiss(f"the agent-cadence cache: {e.strerror or e}{f' ({e.filename})' if e.filename else ''}") from None
 
 
-def _ensure_commit(source, commit):
+def _ensure_commit(source, commit):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
     import fcntl
 
     if has_commit(source, commit):
@@ -293,11 +293,11 @@ def _ensure_commit(source, commit):
         raise PinMiss(f"commit {commit} is not in {source}")
 
 
-def heading_set(text):
+def heading_set(text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return {e["heading"] for e in parse(text)} if text is not None else None
 
 
-def pinned_entries(root, ref, pin, with_landed=False):
+def pinned_entries(root, ref, pin, with_landed=False):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """Origin's entries in a pinned repo: the file at origin's pin. With landed, each heading's
     `landed` is the commit time, on ref, of the commit whose pin last brought it in — one
     first-parent walk of the commits changing docs/cadence.toml; a commit with no readable pin,
@@ -332,7 +332,7 @@ def pinned_entries(root, ref, pin, with_landed=False):
     return entries
 
 
-def bump_base(root, ref):
+def bump_base(root, ref):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The headings of the pin before the oldest bump within RECENT_DAYS on ref, or None. A bump
     is a first-parent commit whose pin names another ref than its parent's readable pin (so a
     migration or an adopt, whose parent has none, is never one, and a settings edit is passed
@@ -347,7 +347,7 @@ def bump_base(root, ref):
     return heading_set(pin_text(*base)) if base else None
 
 
-def hook_pinned(root, ref, pin):
+def hook_pinned(root, ref, pin):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
     """--hook in a pinned repo: no source fetch, no lock; what the cache cannot give says nothing."""
     source, oref = pin
     entries = parse(pin_text(source, oref) or "")
@@ -404,7 +404,7 @@ def hook_pinned(root, ref, pin):
     return 0
 
 
-def origin_pin(root):
+def origin_pin(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """(ref, pin) when this script runs from a pinned tree and origin's cadence.toml pins; else
     (ref or None, None) — the repo then reads as before (a synced copy, this repo, no pin)."""
     if script_in_repo(root):
@@ -416,7 +416,7 @@ def origin_pin(root):
     return ref, pin_at(root, ref)
 
 
-def local_headings(root):
+def local_headings(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     path = os.path.join(root, changes_path(root))
     if not os.path.isfile(path):
         return None
@@ -427,7 +427,7 @@ def local_headings(root):
         return None
 
 
-def marker_path(root):
+def marker_path(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     gd = git(["rev-parse", "--git-dir"], cwd=root)
     if not gd:
         return None
@@ -439,7 +439,7 @@ def marker_path(root):
     )
 
 
-def read_marker(path):
+def read_marker(path):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     try:
         with open(path, encoding="utf-8") as f:
             return {line.rstrip("\n") for line in f if line.strip()}
@@ -447,7 +447,7 @@ def read_marker(path):
         return set()
 
 
-def write_marker(path, headings):
+def write_marker(path, headings):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     try:
         with open(path, "a", encoding="utf-8") as f:
             for h in headings:
@@ -456,7 +456,7 @@ def write_marker(path, headings):
         pass  # a marker that cannot be written costs one repeat, never a failure
 
 
-def recent(entry, today):
+def recent(entry, today):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     try:
         return (today - dt.date.fromisoformat(entry["date"])).days <= RECENT_DAYS
     except ValueError:
@@ -468,7 +468,7 @@ FETCH_TIMEOUT = 5.0
 FETCH_TERM_GRACE = 1.0
 
 
-def fetch_if_stale(root):
+def fetch_if_stale(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-044: one bounded, unpruned fetch of the default branch when nothing fetched this
     repo recently. Never raises; a failure leaves the ref as the last fetch left it."""
     common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root)
@@ -507,7 +507,7 @@ def fetch_if_stale(root):
         pass
 
 
-def hook(root):
+def hook(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     fetch_if_stale(root)
     ref, pin = origin_pin(root)
     if pin is not None:
@@ -545,7 +545,7 @@ def hook(root):
     return 0
 
 
-def listing(root, since, as_json):
+def listing(root, since, as_json):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     ref, pin = origin_pin(root)
     if pin is not None:
         try:
@@ -586,7 +586,7 @@ def listing(root, since, as_json):
     return 0
 
 
-def _not_a_repo_or_error():
+def _not_a_repo_or_error():  # noqa: ANN202  [cadence-baseline: ANN202]
     """None when cwd is simply not a git repo; else the first line of why git failed."""
     try:
         p = subprocess.run(
@@ -605,7 +605,7 @@ def _not_a_repo_or_error():
     return (err.splitlines() or [f"git rev-parse exited {p.returncode}"])[0]
 
 
-def main(argv=None):
+def main(argv=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -637,7 +637,7 @@ def main(argv=None):
         if args.hook:
             return hook(root)
         return listing(root, args.since, args.json)
-    except Exception as e:  # never a traceback into a session's context
+    except Exception as e:  # never a traceback into a session's context  # noqa: BLE001  [cadence-baseline: BLE001]
         if args.hook:
             return 0
         print(f"cadence_changes: {type(e).__name__}: {e}", file=sys.stderr)

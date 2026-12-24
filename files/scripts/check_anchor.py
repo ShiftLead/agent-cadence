@@ -61,11 +61,11 @@ from pathlib import Path
 # NB patch agent_sessions.procfs_available, not this module's copy: liveness runs there.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    import agent_sessions  # noqa: E402,F401
+    import agent_sessions  # noqa: F401
 except ImportError:  # a partial checkout: one line, never a traceback in SessionStart
     print("⚠ anchor check did not run: agent_sessions.py is missing beside check_anchor.py — the tree is partial (`agent-cadence path` names it)")
     sys.exit(0)
-from agent_sessions import (  # noqa: E402
+from agent_sessions import (
     SESSION_COMMS,  # noqa: F401
     _ancestor_pids,
     _entry_pid,
@@ -198,7 +198,7 @@ def occupies(session_cwd: str, root: Path) -> bool:
     return nested_root == root
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     hook = "--hook" in sys.argv
     data = {}
     if hook:

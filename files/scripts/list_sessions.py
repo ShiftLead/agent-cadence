@@ -60,9 +60,9 @@ from pathlib import Path
 # — munge(), its project dirs, the live registry — is agent_sessions.py beside this script.
 # munge and project_dirs are re-exported: check_claude_memory.sh and the tests call them here.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agent_sessions  # noqa: E402
-from agent_sessions import PROJECT_DIR_MAX, munge, project_dirs  # noqa: E402,F401
-from ledgerboard import load_board  # noqa: E402  # sibling SYNC package (TD-263)
+import agent_sessions
+from agent_sessions import PROJECT_DIR_MAX, munge, project_dirs  # noqa: F401
+from ledgerboard import load_board  # sibling SYNC package (TD-263)
 
 
 def short_path(p: Path) -> str:
@@ -78,7 +78,7 @@ RECAP_BOILERPLATE = re.compile(
     r"The conversation is summarized below:?)\s*", re.DOTALL)
 
 
-def _first_text(content) -> str:
+def _first_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """Plain text from a message content field (string or block list)."""
     if isinstance(content, str):
         return content
@@ -101,7 +101,7 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def scan_session(path: Path, chars: int) -> dict | None:
+def scan_session(path: Path, chars: int) -> dict | None:  # noqa: C901  [cadence-baseline: C901]
     """Single pass over the transcript; substring-gate lines before JSON-parsing."""
     info = {
         "id": path.stem,
@@ -181,7 +181,7 @@ def _clipped(s: "dict | None", chars: int) -> "dict | None":
             **{k: _clip(s.get(k) or "", chars) for k in ("first_user", "last_assistant", "summary")}}
 
 
-def _try_json(line: str):
+def _try_json(line: str):  # noqa: ANN202  [cadence-baseline: ANN202]
     try:
         obj = json.loads(line)
     except json.JSONDecodeError:
@@ -469,7 +469,7 @@ def _window_start(path: Path) -> "datetime | None":
         return None
 
 
-def names_commit(path: Path, commits: list[tuple[datetime, bytes]]) -> "bytes | None":
+def names_commit(path: Path, commits: list[tuple[datetime, bytes]]) -> "bytes | None":  # noqa: C901  [cadence-baseline: C901]
     """TD-28's commit signal: the first commit of the repo the transcript names (git
     prints the id when it commits, merges or fetches) that was made while the session
     ran — from its first timestamp to its last write. The window keeps a stray hex
@@ -508,7 +508,7 @@ def names_commit(path: Path, commits: list[tuple[datetime, bytes]]) -> "bytes | 
         return None
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", action="append", dest="repos", metavar="PATH",
                     help="Repo path; repeatable — pass each repo running sessions on this machine "

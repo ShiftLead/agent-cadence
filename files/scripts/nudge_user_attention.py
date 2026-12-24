@@ -136,7 +136,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ledgerboard import (  # noqa: E402,F401  # sibling SYNC file: the board format, defined once (ShiftLead/ledgerboard); re-exported
+from ledgerboard import (  # noqa: F401 # sibling SYNC file: the board format, defined once (ShiftLead/ledgerboard); re-exported
     ANSWER_SPLIT_RE,
     ANSWERS_RE,
     CONTEXT_RE,
@@ -182,7 +182,7 @@ class FormatTooNew(ValueError):
     """A ledger or board that declares a newer major of the formats than the ledgerboard package reads."""
 
 
-def checked(text, where: object):
+def checked(text, where: object):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """`text` (a ledger's text, or a board's ``Board``) once ledgerboard's version_problem() finds nothing in it;
     else FormatTooNew naming
     `where` (TD-133, cadence.md §2.12.7). The spec's rule is that a reader meeting a newer major reads
@@ -449,7 +449,7 @@ def build_message(items: list[BoardItem], today: date, weekly: bool) -> str | No
     lines: list[str] = []
     if due_items:
         lines.append(f"📌 attention board — {len(due_items)} item(s) due:")
-        for item, days in sorted(due_items, key=lambda p: -p[1]):
+        for item, days in sorted(due_items, key=lambda p: -p[1]):  # noqa: B007  [cadence-baseline: B007]
             lines.append(f"• ({due_tag(item, today)}) {_clip(item_words(item))}")
 
     if weekly and items:
@@ -539,7 +539,7 @@ except Exception as _e:  # noqa: BLE001
         return _FORGE_GONE
 
 
-def _forge(root: Path | None = None, **kw):
+def _forge(root: Path | None = None, **kw):  # noqa: ANN003, ANN202  [cadence-baseline: ANN003, ANN202]
     """The backend for root, or None when there is none (no forge.py, an unsupported forge)."""
     if F is None:
         return None
@@ -602,7 +602,7 @@ def _git_out(root: Path, *args: str) -> tuple[int, str]:
     return r.returncode, r.stdout.decode(errors="replace").strip()
 
 
-def staleness_line(board: Path | None) -> str | None:
+def staleness_line(board: Path | None) -> str | None:  # noqa: C901  [cadence-baseline: C901]
     """One extra report line if the board repo runs an older cadence than upstream holds.
 
     `board` is `Path | None` because a roster repo may have no board at all, and two of the
@@ -755,7 +755,7 @@ def sweep_mode(meta: str | None) -> str | None:
     return None
 
 
-def sweep_note(content: str, today: date) -> str | None:
+def sweep_note(content: str, today: date) -> str | None:  # noqa: C901  [cadence-baseline: C901]
     """Staleness warning for the board's Swept: stamp, or None when fresh."""
     m = SWEEP_RE.search(content)
     if m is None:
@@ -975,7 +975,7 @@ class FetchResult:
 FETCH_CASES = ("skipped", "none", "matches", "behind", "local", "both", "unrelated")
 
 
-def default_branch(root: Path, run=None) -> str:
+def default_branch(root: Path, run=None) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """The repo's default branch NAME — cadence.md §9 "Default-branch rule": the first of
     origin/HEAD's target, init.defaultBranch, main, master that exists on origin (an
     unset or dangling origin/HEAD falls through); else main. Parity: the shell default_branch() copies and the other Python scripts
@@ -1000,7 +1000,7 @@ def default_branch(root: Path, run=None) -> str:
     return "main"
 
 
-def _fetch_board(root: Path, board: Path, deadline: float | None = None) -> FetchResult:
+def _fetch_board(root: Path, board: Path, deadline: float | None = None) -> FetchResult:  # noqa: C901  [cadence-baseline: C901]
     """Opt-in origin comparison for one repo; NEVER hangs, never raises.
 
     Mandatory hang-proofing (plan P2.5): GIT_TERMINAL_PROMPT=0 + BatchMode ssh
@@ -1197,7 +1197,7 @@ def _read_remote_filter() -> tuple[dict[str, dict], list[str]]:
     return hosts, elsewhere
 
 
-def open_pr_lines(root: Path, deadline: float | None) -> list[str]:
+def open_pr_lines(root: Path, deadline: float | None) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """TD-052: the SessionStart line's other half — this repo's open PRs older than
     pr-stale-days (its repo's key, TD-134), a reviewed-but-unmerged one marked as such (the highest-value case:
     PR #89 sat seven days reviewed FIXED and nothing said so), and one with nothing left to
@@ -1300,7 +1300,7 @@ def _no_auto_delete() -> set[str]:
     return out
 
 
-def settings_line(root: Path, spent: dict) -> str | None:
+def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadence-baseline: C901]
     """One "⚙ repo settings" line when the repo's merge settings (GitHub's, or GitLab's since
     TD-104) disagree with the cadence; None when they agree, there is no origin, or the forge
     cannot answer (offline, unauthenticated, a non-admin cannot see them) — never a guess,
@@ -1343,7 +1343,7 @@ def settings_line(root: Path, spent: dict) -> str | None:
             f"`{cmd} --check` for the detail (never applied from here)")
 
 
-def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None) -> list[str]:
+def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """Render the remote-only tier (TD-6): discover boards on GitHub — and on a GitLab host
     remote_repos.txt names (TD-110) — that no local row covers. Returns printable lines;
     every failure mode degrades to a ⚠ note — a per-repo failure must never ride the same
@@ -1366,7 +1366,7 @@ def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None)
     label = ", ".join("GitHub" if h == "github.com" else h for h in order) or "GitHub"
     lines[0] = f"-- Remote tier ({label}, pushed state only) --"
 
-    def why(rc: int, err: str, forge, fallback: str) -> str:
+    def why(rc: int, err: str, forge, fallback: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         if rc == -3:
             return f"{forge.cli} not installed"
         return "budget exhausted" if rc == -2 else (err.strip().splitlines() or [fallback])[-1]
@@ -1467,7 +1467,7 @@ def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None)
     return lines
 
 
-def _remote_board(forge, name: str, stub: str, today: date) -> Board:
+def _remote_board(forge, name: str, stub: str, today: date) -> Board:  # noqa: ANN001  [cadence-baseline: ANN001]
     """A remote repo's board (v3.0, TD-263), read through the forge: ``stub`` is ``docs/user_attention.md``'s
     text — a v2 board, or a v3 board's stub, whose directory is read through the forge's ``list_dir`` (GitHub's
     contents API, GitLab's repository tree: TD-266), its archive from this month alone (the remote tier shows
@@ -1492,7 +1492,7 @@ def _item_json(item: BoardItem, today: date) -> dict:
     return {**item_record(item, today), "escalate": escalation(item, today)}
 
 
-def ref_states(refs: list[str], root: Path | None, fetch: bool, cache: dict) -> list[dict]:
+def ref_states(refs: list[str], root: Path | None, fetch: bool, cache: dict) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
     """TD-152: the state of each TD and PR an item's ``Context:`` names — stated, never judged: a board
     item whose refs are all done is still the person's until it is closed (stranded-work step 1).
     A bare ``TD-NNN`` is the board's own repo's and ``<repo>#TD-NNN`` a roster repo's, each read
@@ -1548,7 +1548,7 @@ def ref_states(refs: list[str], root: Path | None, fetch: bool, cache: dict) -> 
                     if st.get("missing"):
                         rec["warning"] = f"not this repo's: write `<repo>#{ref}`"
                 rec.update(state=st["state"], resolved=st.get("resolved"), why=st.get("why") or "")
-        except Exception as e:  # a detector never fails the report (cadence §7)
+        except Exception as e:  # a detector never fails the report (cadence §7)  # noqa: BLE001  [cadence-baseline: BLE001]
             rec["why"] = f"not read — {type(e).__name__}: {e}"
         out.append(rec)
     return out
@@ -1584,11 +1584,11 @@ def own_layer_lines(fetch: bool) -> list[str]:
         if e.name == "cadence_layer":
             return []
         return [f"⚠ not read — {type(e).__name__}: {e}"]
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  [cadence-baseline: BLE001]
         return [f"⚠ not read — {type(e).__name__}: {e}"]
     try:
         lines = cadence_layer.attention(fetch)
-    except Exception as e:  # a detector never fails the report (cadence §7)
+    except Exception as e:  # a detector never fails the report (cadence §7)  # noqa: BLE001  [cadence-baseline: BLE001]
         return [f"⚠ not read — {type(e).__name__}: {e}"]
     try:  # the harvest's stamp (TD-125): a read of the own layer file, never a fetch
         own = cadence_layer.own_layer()
@@ -1602,7 +1602,7 @@ def own_layer_lines(fetch: bool) -> list[str]:
     return lines
 
 
-def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: bool = False,
+def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: bool = False,  # noqa: C901  [cadence-baseline: C901]
            as_json: bool = False, own_board: str | None = None, own_repo: str | None = None,
            unattended: bool = False) -> int:
     """Machine-wide attention report to stdout. Report mode never delivers:
@@ -1626,7 +1626,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
     are listed (for_a_session()); its other surfacing items are one count line, and the escalation and
     size warnings are left out."""
     today = date.today()  # noqa: DTZ011  # local civil dates by design (TD-15: one-day skew tolerated at the sweep comparisons)
-    # (label, board_path or None, repo_root or None, note)
+    # (label, board_path or None, repo_root or None, note)  # noqa: ERA001  [cadence-baseline: ERA001]
     rows: list[tuple[str, Path | None, Path | None, str | None]] = []
     # Board paths that are absent on disk, by row index — still fetchable
     # (TD-030): a clone that predates the board's first commit, or a locally
@@ -2016,7 +2016,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
     return 0
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--board", action="append",
                     help="Path to user_attention.md (default: $USER_ATTENTION_BOARD, then this checkout). "

@@ -218,10 +218,10 @@ from io import StringIO
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ledgerboard as LB  # noqa: E402  # sibling SYNC file: the ledger format, defined once (ShiftLead/ledgerboard)
-import nudge_user_attention as N  # noqa: E402  # sibling SYNC script: the roster, origin and default-branch readers (§9) — the resolver only
-import person_text as PT  # noqa: E402  # sibling SYNC script: text a person reads, checked at its writer (TD-268)
-from ledgerboard import (  # noqa: E402,F401  # re-exported: readers and tests reach them as ledger.<name>
+import ledgerboard as LB  # sibling SYNC file: the ledger format, defined once (ShiftLead/ledgerboard)
+import nudge_user_attention as N  # sibling SYNC script: the roster, origin and default-branch readers (§9) — the resolver only
+import person_text as PT  # sibling SYNC script: text a person reads, checked at its writer (TD-268)
+from ledgerboard import (  # noqa: F401 # re-exported: readers and tests reach them as ledger.<name>
     BLOCKED_RE,
     CADENCE_FIELDS,
     COMMENT_RE,
@@ -246,9 +246,9 @@ from ledgerboard import (  # noqa: E402,F401  # re-exported: readers and tests r
     header_block,
     parse_blocked,
 )
-from ledgerboard import heading_nums as _heading_nums  # noqa: E402
+from ledgerboard import heading_nums as _heading_nums
 from ledgerboard import (
-    ledger as LBL,  # noqa: E402  # the package's ledger writer (v2.4): every write goes through it (TD-216)
+    ledger as LBL,  # the package's ledger writer (v2.4): every write goes through it (TD-216)
 )
 
 LEDGER_REL, ARCHIVE_REL = "docs/technical_debt.md", "docs/technical_debt_archive.md"
@@ -286,7 +286,7 @@ def fs_io() -> tuple[LB.Ls, LB.Read]:
     return ls, read
 
 
-def git_io(root: Path, ref: str, under: str = "") -> tuple[LB.Ls, LB.Read] | None:
+def git_io(root: Path, ref: str, under: str = "") -> tuple[LB.Ls, LB.Read] | None:  # noqa: C901  [cadence-baseline: C901]
     """(ls, read) over the tree at ``ref`` in ``root`` (paths relative to its top), or None when the
     tree cannot be listed: one ``git ls-tree`` of ``under``, and a read fetches every blob of the read
     file's directory in one ``git cat-file --batch``. Newlines read as ``read_text()`` gives them."""
@@ -882,7 +882,7 @@ def _v1_notes(readme: str) -> list[str]:
 
 
 
-def relink(text: str, src: Path, dst: Path, gone: dict[Path, Path], targets: dict[int, Path] | None = None,
+def relink(text: str, src: Path, dst: Path, gone: dict[Path, Path], targets: dict[int, Path] | None = None,  # noqa: C901  [cadence-baseline: C901]
            here: Path | None = None) -> tuple[str, list[str]]:
     """TD-176: ``text``'s relative inline links (``](path)``, ``](path "title")``), written from directory ``src``, rewritten to resolve from ``dst``
     (where the split moves it) — (the text, a warning per link left dead). A link inside a code span is
@@ -946,7 +946,7 @@ def _tracked_md(root: Path) -> list[Path]:
     return [root / f for f in r.stdout.split("\0") if f] if r.returncode == 0 else []
 
 
-def split(ledger: Path, archive: Path, v2: bool) -> int:
+def split(ledger: Path, archive: Path, v2: bool) -> int:  # noqa: C901  [cadence-baseline: C901]
     """--split: write the v2 directory ``docs/ledger/`` beside a v1 ledger (``LB.split()``), move its rank
     file in, and remove the v1 ledger and archive. Nothing is written when anything would be refused.
     TD-185: the archive's ``## Summary``, if any, becomes ``archive/summary-at-split.md``, and the repo's
@@ -1297,7 +1297,7 @@ def _judged_text(tid: str, title: str, fields: list[tuple[str, str]], sections: 
         return None
 
 
-def new(argv: list[str]) -> int:
+def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     """``ledger.py new``: file one entry from flags, its id from the counter (TD-198). Every check that needs no
     id runs before any refusal ends the run, so one run names every problem it can read (TD-313)."""
     ap = argparse.ArgumentParser(prog="ledger.py new",
@@ -1438,7 +1438,7 @@ def new(argv: list[str]) -> int:
     return 0
 
 
-def edit(cmd: str, argv: list[str]) -> int:
+def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     """``ledger.py set|note|edit TD-n …``: one edit of an open entry (TD-199), through ledgerboard's writer
     (``_lb_edit``, TD-216); a ``set`` that drops a ``decision (<person>)`` is the person's lift (``_set_lift``,
     TD-218)."""
@@ -1615,7 +1615,7 @@ def _answer_sections(ap: argparse.ArgumentParser, a: argparse.Namespace) -> dict
     return out
 
 
-def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bool = False) -> int:
+def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bool = False) -> int:  # noqa: C901  [cadence-baseline: C901]
     """``set … --answers A [--lifts L]`` (TD-285): the package's ``set`` (fields, title, Ask, Context) where any is
     given, then the entry's ``**Lifts:**`` and ``**Answers:**`` sections written by its ``edit_entry()``, and the
     whole judged once by its ``gate()`` — one write, since an Answers whose labels hold no Go is refused
@@ -1797,7 +1797,7 @@ def _boards(w: _Writer) -> tuple[list[tuple], dict[str, str], str]:
     return [own, *others], names, repo
 
 
-def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, why: str | None = None,
+def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, why: str | None = None,  # noqa: C901  [cadence-baseline: C901]
               override: str | None = None, judge: bool = False) -> int:
     """``set TD-n --blocked-by … --by <person> [--answer <label>]``: the person's lift of the one
     ``decision (<person>)`` the new Blocked by drops (ledgerboard's target design §1.1, §3.1; TD-218). Refused
@@ -1957,7 +1957,7 @@ def _person_board(boards: list[tuple], person: str) -> int | None:
 REASSIGN_DUE_DAYS = 7  # the new person's decide item is due a week out (the board's local day)
 
 
-def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str | None, why: str | None,
+def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str | None, why: str | None,  # noqa: C901  [cadence-baseline: C901]
                override: str | None, led: "LBL.Ledger", path: str, text: str, judge: bool = False) -> int:
     """A reassign (``decision (<a>)`` swapped for ``to``, with ``why``) or an override (``decision (<a>)``
     dropped, ``override`` its why, ``by`` anyone) through ``set`` — ledgerboard's ``reassign_gate()`` or
@@ -2204,7 +2204,7 @@ def _entry_file(w: "_Writer", cmd: str, tid: str) -> tuple[Path | None, bool, st
         return path, path.parent.name == LB.LEDGER_ARCHIVE and path.parent != w.ledger, f.read()
 
 
-def move(cmd: str, argv: list[str]) -> int:
+def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     """``ledger.py archive|reopen TD-n``: the move through ledgerboard's ``plan_archive()``/``plan_reopen()``
     (TD-216): the entry's edit, its relative links rewritten for the other directory, every link to it in
     the ledger repointed, the gate against origin/<default>, the date the UTC day. This script keeps the
@@ -2283,7 +2283,7 @@ def _grep(root: Path, rx: str, icase: bool = False) -> list[str]:
     return [ln for ln in (out or "").splitlines() if ln.strip()]
 
 
-def renumber(argv: list[str]) -> int:
+def renumber(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     """``ledger.py renumber TD-old [TD-new]``: the entry renamed, its new id from the counter, and every
     Blocked by and Part of naming it rewritten, as is its line in the rank file (TD-200). Commits nothing."""
     ap = argparse.ArgumentParser(prog="ledger.py renumber",
@@ -2381,7 +2381,7 @@ def renumber(argv: list[str]) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] in (["fmt"], ["migrate-body"]):
         return fmt(argv[1:], argv[0])
