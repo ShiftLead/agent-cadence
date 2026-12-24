@@ -498,6 +498,21 @@ out=$(python3 "$TMP/own/scripts/cadence_layer.py" --effective); rc=$?
 [ "$rc" = 1 ] && [ "$(grep '^warning' <<< "$out" | grep -o '§[0-9A.]*' | tr '\n' ' ')" = "§1.2 §1.3 §7 " ] \
   && ok "10p a mid-line or fenced **§N.M**, and a fenced section, are no § to key" || bad "10p rc=$rc
 $out"
+# the fence steps are cadence_rule.py's alone (TD-376): teach it another fence, and the layer reader follows
+printf '%%%%%%%%%%%%\n§1.1 add: in a new kind of fence\n%%%%%%%%%%%%\n§1.1 add: after it\n' > "$K/a/l.md"
+out=$(python3 - "$DC/files/scripts" "$K/a/l.md" 2>&1 <<'EOF'
+import re
+import sys
+sys.path.insert(0, sys.argv[1])
+import cadence_layer
+import cadence_rule
+text = open(sys.argv[2], encoding="utf-8").read()
+print([r["line"] for r in cadence_layer.rules(text)])
+cadence_rule.FENCE_RE = re.compile(r"^(%{3,})(.*)$")
+print([r["line"] for r in cadence_layer.rules(text)])
+EOF
+)
+[ "$out" = $'[1, 2, 4]\n[4]' ] && ok "10q the layer reader takes its fences from cadence_rule.py" || bad "10q $out"
 
 # 11. the attention report (TD-126 (3)): an own layer's clone with work no other machine has is
 # a section of --report, read from the setting — the roster is never written and a pin never named

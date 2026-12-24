@@ -272,6 +272,21 @@ printf 'not a table\n| Repo | Memory | sha | Verdict | Judged | Where |\n|---|--
 mh stamp >/dev/null 2>&1; rc=$?
 [ "$rc" = 0 ] && grep -qxF "Harvested: 2020-01-01 (example)" "$TMP/l2.md" && [ "$(sed -n 3p "$TMP/l2.md")" = "Harvested: $TODAY ($NREAD repos)" ] \
   && ok "26g an example in a code fence is left alone, and a record that does not parse does not block the stamp" || bad "26g rc=$rc $(cat "$TMP/l2.md")"
+# the fence steps are cadence_rule.py's alone (TD-376): teach it another fence, and the stamp's writer follows
+printf '# t\n\n%%%%%%\nHarvested: 2020-01-01 (example)\n%%%%%%\n' > "$TMP/l3.md"
+out=$(python3 - "$DC/files/scripts" "$TMP/l3.md" 2>&1 <<'EOF'
+import re
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import cadence_rule
+import memory_harvest
+cadence_rule.FENCE_RE = re.compile(r"^(%{3,})(.*)$")
+memory_harvest.write_stamp(Path(sys.argv[2]), "Harvested: 2020-02-02 (1 repo)")
+EOF
+)
+[ -z "$out" ] && grep -qxF "Harvested: 2020-01-01 (example)" "$TMP/l3.md" && [ "$(sed -n 3p "$TMP/l3.md")" = "Harvested: 2020-02-02 (1 repo)" ] \
+  && ok "26k the stamp's writer takes its fences from cadence_rule.py" || bad "26k '$out' $(cat "$TMP/l3.md")"
 
 # 27. run from any cadence repo (TD-135): from a roster repo's checkout, `clone` names the own
 # layer's clone and `record` and `stamp` write it by path; `clone` refuses one off its default
