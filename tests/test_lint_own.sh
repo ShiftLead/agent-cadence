@@ -55,8 +55,11 @@ repo; alias '>=3.12'; printf '[lint]\nselect = ["UP", "RUF100"]\n' | put ruff.to
 main; passes "4 an excuse the repo's own ruff needs for its Python version is no false alarm"
 repo; rm "$R/ruff.toml"; alias '>=3.6'; run --measure; says '`lint.ignore = ["RUF100"]` and `target-version = "py37"`' && ok "4a below the oldest Python ruff knows, the config to write names the version" || bad "4a"
 
-repo 'tiers = "all"'; run --measure; [ "$rc" = 0 ] && says "no code here that a set covers" && ok "4b a ruff config with no Python beside it is measured, the format too" || bad "4b"
+repo 'tiers = "all"'; own 'include = ["*.py"]' | put ruff.toml; run --measure; [ "$rc" = 0 ] && says "no code here that a set covers" && ok "4b a ruff config with no Python beside it is measured, the format too" || bad "4b"
 run --baseline; [ "$rc" = 0 ] && ok "4c and --baseline writes its record" || bad "4c"
+
+repo; run --baseline; paths; printf 'lint.exclude = ["src/b.py"]\nlint.select = ["F", "RUF100"]\n' | put ruff.toml; main
+passes "4d a file the repo's own lint.exclude names is not asked about"
 
 # 5. a record already there is not kept either, where nothing new would be written
 recorded; rm "$R/ruff.toml"; run --baseline; [ "$rc" = 2 ] && says "nothing was written" && ok "5 --baseline refuses over a record it would not change" || bad "5"
