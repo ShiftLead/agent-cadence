@@ -826,7 +826,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         return 124
     if lost and far is not None:
         print(f"precheck: worker {far.w['host']} gave no verdict after {took:.0f}s — nothing is recorded from it, and the run "
-              "starts again on this machine (cadence.md §4.12.15)", file=sys.stderr, flush=True)
+              "starts again on this machine (cadence.md §4.12.16)", file=sys.stderr, flush=True)
         os.environ[W.ENV_OFF] = "off"   # for this process alone: the second run is this machine's
         return main(argv, since=far.since)   # in its old place in the line
     ok = rc == 0
