@@ -1493,9 +1493,10 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     answer_secs: dict[str, str] = {}  # the Answers and Lifts a set gives, or the one section an edit gives
     if cmd == "set":
         kw["fields"] = dict(given := _fields_given(ap, a))
+        at = f" --ledger {shlex.quote(a.ledger)}" if a.ledger else ""  # for a command an error names
         if (_field_value(given, "location") or "").strip():  # the writer would rewrite a header Location in place
             ap.error(f"Location is a section, not a header field: write it with `ledger.py edit {a.id} --section "
-                     "Location --from FILE` (an empty --location removes a retired header field)")
+                     f"Location --from FILE{at}` (an empty --location removes a retired header field)")
         if a.title is not None:
             if not a.title.strip():
                 ap.error("--title is empty: an entry keeps a title")
@@ -1505,7 +1506,6 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         answer_secs = _answer_sections(ap, a)
         if not kw["fields"] and a.title is None and a.context is None and not answer_secs:
             if a.ask is not None:  # the flag that was given, and the command that does it (TD-348)
-                at = f" --ledger {shlex.quote(a.ledger)}" if a.ledger else ""
                 ap.error("--ask has no change to ride on: it is written beside another one. To rewrite the Ask of an entry "
                          f"that has its decision gate, run `ledger.py edit {a.id} --section Ask --from {shlex.quote(a.ask)}{at}`. "
                          "To add a gate with its Ask, give --blocked-by \"decision (<person>)\" too, after any "
