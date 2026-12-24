@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-327",
+ "holder": null,
  "branch": "build-td-327",
  "pr": 402,
  "entered_at": "2026-12-24T00:20:48Z",
@@ -14,7 +14,7 @@
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Go \u2014 a session records your Go on the design, and sessions then build the settings first and the two rules second",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -73,9 +73,118 @@
    "to": "build",
    "head": null,
    "at": "2026-12-24T00:20:48Z"
+  },
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "The design in PR #402 is finished with Paul's Go recorded and the GitLab and other-hosts part Paul asked for added, reviewed (13 findings, all fixed) and precheck green at 1f4fa9b. It cannot end work-pushed because it does not archive TD-327: the entry's Done when needs its builds TD-372 and TD-373 landed. Those builds are still held by decision (Paul), since the recorded Go names TD-327 alone. The pull request needs merging with the entry left open.",
+   "by": "ao-agent-cadence-build-td-327",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-agent-cadence-build-td-327",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T00:58:56Z",
+    "ended": "2026-12-24T01:27:10Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 164479,
+      "cache_write": 219071,
+      "input": 12,
+      "output": 18371,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0546
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 3434864,
+      "cache_write": 181341,
+      "input": 56,
+      "output": 35114,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8402
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 2153067,
+      "cache_write": 249855,
+      "input": 54,
+      "output": 38593,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6007
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 154,
+      "output": 56147,
+      "cache_read": 11862540,
+      "cache_write": 239355,
+      "turns": 59,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.4109
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 146,
+      "output": 106809,
+      "cache_read": 7354324,
+      "cache_write": 603935,
+      "turns": 64,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2196
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-24T01:27:10Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "Paul",
+  "ask": "May the approved scanning design, now covering GitLab and other hosts, be merged while its entry stays open until both builds are done?",
+  "context": "The design in PR #402 is finished with Paul's Go recorded and the GitLab and other-hosts part Paul asked for added, reviewed (13 findings, all fixed) and precheck green at 1f4fa9b. It cannot end work-pushed because it does not archive TD-327: the entry's Done when needs its builds TD-372 and TD-373 landed. Those builds are still held by decision (Paul), since the recorded Go names TD-327 alone. The pull request needs merging with the entry left open.",
+  "answers": {
+   "Merge it \u2014 a session merges the pull request and keeps this entry open; you are then asked, once for each, to release the two builds": "build",
+   "Change it first \u2014 a session revises the GitLab and other hosts part as your note says, then asks you again": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The design has a script check that a code host looks for leaked keys and for packages with known faults, and adds two rules on checks. You approved it and asked for GitLab too. On GitLab it now checks for both; on Bitbucket and others it says nothing was checked and what that host offers.",
+   "rounds": [],
+   "open": "The usual automatic merge needs this entry closed, which would be untrue before the builds land. Both builds are still held, because your recorded approval names only the design and a session may not release them. What GitLab answers on its top paid plan could not be tried.",
+   "links": [
+    "[Pull request #402](https://github.com/ShiftLead/agent-cadence/pull/402)"
+   ],
+   "full": "The design in PR #402 is finished with Paul's Go recorded and the GitLab and other-hosts part Paul asked for added, reviewed (13 findings, all fixed) and precheck green at 1f4fa9b. It cannot end work-pushed because it does not archive TD-327: the entry's Done when needs its builds TD-372 and TD-373 landed. Those builds are still held by decision (Paul), since the recorded Go names TD-327 alone. The pull request needs merging with the entry left open.",
+   "recommend": "Merge it",
+   "because": "You already approved the design, the part you asked for has been reviewed and its faults fixed, and all checks pass.",
+   "by": "ao-agent-cadence-build-td-327"
+  },
+  "at": "2026-12-24T01:27:10Z",
+  "nonce": "8d8958cc2d63-7f37867d8e24c5fe",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-327": {
