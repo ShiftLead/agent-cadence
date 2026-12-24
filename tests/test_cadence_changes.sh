@@ -130,5 +130,15 @@ out=$(cd "$R" && python3 scripts/cadence_changes.py --list 2>&1)
 ref=$(cd "$R" && python3 "$SCRIPT" --list 2>&1)
 [ -n "$out" ] && [ "$out" = "$ref" ] && ok "consumer's scripts/ copy reads docs/cadence-changes.md, same as the out-of-tree run" || bad "consumer layout: $out"
 
+# --- TD-387: a check that crashes says so in one line, still exit 0 and no traceback (cadence.md §7.15)
+crash() { (cd "$R" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import cadence_changes as C
+def boom(root): raise KeyError("heading")
+C.hook = boom
+sys.exit(C.main(["--hook"]))' "$DC/files/scripts" 2>&1); }
+out=$(crash); rc=$?
+[ "$out" = "⚠ cadence-changes check did not run: KeyError: 'heading'" ] && [ $rc -eq 0 ] && ok "a crash under --hook is one line, exit 0" || bad "hook crash: rc=$rc $out"
+out=$(PYTHONIOENCODING=latin-1 crash); rc=$?
+[ "$out" = "\\u26a0 cadence-changes check did not run: KeyError: 'heading'" ] && [ $rc -eq 0 ] && ok "  ... on an output that cannot take the sign too" || bad "hook crash latin-1: rc=$rc $out"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

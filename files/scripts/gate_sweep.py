@@ -93,6 +93,7 @@ import subprocess
 import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -481,7 +482,7 @@ def _writable(path: str, name: str) -> None:
 OTHER_BRANCH = "notices/"        # a PR on another repo's board: notices/<this repo>-sweep-<UTC date> (TD-229)
 
 
-def _other_board(top: Path, repo: str, board: str, root: str | None, items: list[dict], keys: list[str], be, *,  # noqa: ANN001  [cadence-baseline: ANN001]
+def _other_board(top: Path, repo: str, board: str, root: str | None, items: list[dict], keys: list[str], *,
                  today_local: date, today_utc: date, by: str) -> str:
     """File ``items`` on, and close ``keys`` on, another roster repo's ``board`` by a PR in that repo (TD-229, as
     ``ledger.py set``'s notices do since TD-226): a temporary worktree of its clone at ``root``, at its
@@ -521,7 +522,7 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
                 # sweep() writes the Context as <repo>#TD-n; a bare TD-n in the words would read as that repo's own
                 m = re.match(r"\S+#(TD-\d+)\b", it["context"])
                 bare = L.bare_id(m.group(1)) if m else None
-                fix = (lambda x: bare.sub(f"{repo.lower()}#{m.group(1)}", x)) if bare else (lambda x: x)  # noqa: B023  [cadence-baseline: B023]
+                fix = partial(bare.sub, f"{repo.lower()}#{m.group(1)}") if m and bare else (lambda x: x)
                 detail = ({k: [fix(x) for x in v] if isinstance(v, list) else fix(v)
                            for k, v in it["detail"].items()} if it["detail"] else None)
                 LBB.apply(LBB.plan_add(path, fix(it["text"]), due=today_local.isoformat(), context=it["context"],
@@ -576,7 +577,7 @@ def _record_go(top: Path, x: dict, opened: list[dict], be, default: str) -> str:
         return f"{who}: not done — {e}"
 
 
-def apply(top: Path, p: dict, be, *, today_local: date, today_utc: date, by: str) -> list[str]:  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
+def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, today_utc: date, by: str) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """Make the plan's writes on this repo's forge (§4.4): each lift and each recorded Go as its own tool PR, and the items and
     closes on this repo's own board as one sweep PR. What was done or skipped, one line each; RuntimeError /
     ForgeUnreadable stop only the PR they hit."""
@@ -665,7 +666,7 @@ def apply(top: Path, p: dict, be, *, today_local: date, today_utc: date, by: str
     for board in sorted({*p["to_file"], *p["to_close"]} - {own}):
         got, ks = list(p["to_file"].get(board, [])), list(p["to_close"].get(board, []))
         if got or ks:
-            said.append(_other_board(top, p["repo"], board, roots.get(board), got, ks, be,
+            said.append(_other_board(top, p["repo"], board, roots.get(board), got, ks,
                                      today_local=today_local, today_utc=today_utc, by=by))
 
     items = list(p["to_file"].get(own, [])) + extra

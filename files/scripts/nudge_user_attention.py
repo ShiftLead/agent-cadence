@@ -449,7 +449,7 @@ def build_message(items: list[BoardItem], today: date, weekly: bool) -> str | No
     lines: list[str] = []
     if due_items:
         lines.append(f"📌 attention board — {len(due_items)} item(s) due:")
-        for item, days in sorted(due_items, key=lambda p: -p[1]):  # noqa: B007  [cadence-baseline: B007]
+        for item, _days in sorted(due_items, key=lambda p: -p[1]):
             lines.append(f"• ({due_tag(item, today)}) {_clip(item_words(item))}")
 
     if weekly and items:
@@ -1548,7 +1548,7 @@ def ref_states(refs: list[str], root: Path | None, fetch: bool, cache: dict) -> 
                     if st.get("missing"):
                         rec["warning"] = f"not this repo's: write `<repo>#{ref}`"
                 rec.update(state=st["state"], resolved=st.get("resolved"), why=st.get("why") or "")
-        except Exception as e:  # a detector never fails the report (cadence §7)  # noqa: BLE001  [cadence-baseline: BLE001]
+        except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7): the ref says why it is unread
             rec["why"] = f"not read — {type(e).__name__}: {e}"
         out.append(rec)
     return out
@@ -1584,11 +1584,11 @@ def own_layer_lines(fetch: bool) -> list[str]:
         if e.name == "cadence_layer":
             return []
         return [f"⚠ not read — {type(e).__name__}: {e}"]
-    except Exception as e:  # noqa: BLE001  [cadence-baseline: BLE001]
+    except Exception as e:  # noqa: BLE001 — a sibling that fails to load, however it does, is one line, never the report
         return [f"⚠ not read — {type(e).__name__}: {e}"]
     try:
         lines = cadence_layer.attention(fetch)
-    except Exception as e:  # a detector never fails the report (cadence §7)  # noqa: BLE001  [cadence-baseline: BLE001]
+    except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7)
         return [f"⚠ not read — {type(e).__name__}: {e}"]
     try:  # the harvest's stamp (TD-125): a read of the own layer file, never a fetch
         own = cadence_layer.own_layer()

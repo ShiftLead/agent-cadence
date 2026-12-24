@@ -778,7 +778,7 @@ def print_usage(rows: list[dict], path: Path) -> None:
     wide = [max(len(row[i]) for row in table) for i in range(len(table[0]))]
     print(f"each figure: median / 90th percentile ({path})")
     for row in table:
-        print("  ".join(c.ljust(w) for c, w in zip(row, wide)).rstrip())  # noqa: B905  [cadence-baseline: B905]
+        print("  ".join(c.ljust(w) for c, w in zip(row, wide, strict=True)).rstrip())
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -118,6 +118,7 @@ import re
 import statistics
 import sys
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -777,7 +778,7 @@ def outcome_lines(D, escapes: list[dict], aged_days: int) -> list[str]:  # noqa:
     return out
 
 
-def per_design_lines(D) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
+def per_design_lines(D: list[dict]) -> list[str]:
     out = ["## Per design\n",
            "| repo | design | class | source | decided | age | reviews | fact-checks | closing reads | judge runs | rounds | build-changing per round (reviews / fact-checks / closing reads) | tokens by model | escapes |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -787,7 +788,7 @@ def per_design_lines(D) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001
             r["repo"], r["plan"][:70].replace("|", "/"), r["class"], r["source"], r["decided"],
             "-" if r["age_days"] is None else "%dd" % r["age_days"], r["reviews"], r["fact_checks"],
             r.get("closing_reads", 0), r.get("judges", 0), r["rounds"],
-            " ".join("%d/%d/%d" % x for x in zip(per["reviews"], per["fact_checks"], per.get("closing_reads", [0] * len(per["reviews"])))) or "-",  # noqa: B905  [cadence-baseline: B905]
+            " ".join("%d/%d/%d" % x for x in zip(per["reviews"], per["fact_checks"], per.get("closing_reads", [0] * len(per["reviews"])), strict=True)) or "-",
             ", ".join("%s %d" % kv for kv in sorted(r["tokens_by_model"].items())) or "-",
             "; ".join(d["where"] for d in r["post_build_defects"]) or "-"))
     out.append("")
@@ -905,7 +906,7 @@ def count_verdict(rec: dict, hold_n: int, cap: int, warn: list[str] | None = Non
                      if f["by"] != "person" and rows[pos[f["by"]]]["role"] == "design" and f["class"] == "build-changing"
                      and REOPENS_RE.search(f["status"]) and rows[pos[f["by"]]]["round"] in window})
     last_n = [counts[n] for n in window[-hold_n:]]
-    not_falling = len(window) >= hold_n and all(b >= a for a, b in zip(last_n, last_n[1:])) and last_n[-1] > 0  # noqa: B905  [cadence-baseline: B905]
+    not_falling = len(window) >= hold_n and all(b >= a for a, b in pairwise(last_n)) and last_n[-1] > 0
     # read: a design review or a closing read runs after the finding's review in the table's order
     readers = [i for i, r in enumerate(rows) if r["role"] in ("design", "closing-read")]
     unread = [f for f in rec["findings"] if f["by"] != "person" and not any(i > pos[f["by"]] for i in readers)]

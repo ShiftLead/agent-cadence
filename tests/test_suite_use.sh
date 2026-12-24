@@ -270,5 +270,17 @@ print(a["runs"], a["waited_s"], a["ran_s"], a["cores_used"], [x >> 30 if isinsta
   && ok "10 usage prints the figures per repo and command" || bad "10 $c / $t / $e"
 
 echo
+# TD-387: each printed column is as wide as its own widest cell
+got=$(python3 - "$DC/files/scripts" <<'P'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import suite_slot as S
+r = {"repo": "a-long-repo-name", "command": "c", "scope": "", "runs": 1, "waited_s": None, "ran_s": None, "cores_used": None, "peak_mem": None, "ended": {"passed": 1}}
+S.print_usage([r], Path("x"))
+P
+)
+grep -qE '^repo {14}command  runs' <<< "$got" && grep -qE '^a-long-repo-name  c {8}1 ' <<< "$got" && ok "TD-387 the usage table's columns line up" || bad "TD-387 usage table: $got"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

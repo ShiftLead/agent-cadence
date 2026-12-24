@@ -781,7 +781,7 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
                 value = first(value)
             print(value if isinstance(value, str) else json.dumps(value))
             return 0
-        rows = {k: dict(zip(("value", "from"), resolve(k, files))) for k in ALL_KEYS}  # noqa: B905  [cadence-baseline: B905]
+        rows = {k: dict(zip(("value", "from"), resolve(k, files), strict=True)) for k in ALL_KEYS}
     except ConfigError as e:
         print(f"cadence_config: {e}", file=sys.stderr)
         return 2

@@ -735,12 +735,12 @@ def _flow_filters(text):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN
     return got
 
 
-def workflow_triggers(text):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def workflow_triggers(text: str) -> dict[str, dict[str, list[str]]] | None:  # noqa: C901  [cadence-baseline: C901]
     """{event: {filter: [values]}} for a workflow file's top-level `on:` — enough YAML for
     the trigger shapes GitHub documents (a name, a list, a mapping with filter lists, flow or
     block), read without a parser (stdlib only). None when the file has no `on:` this can read."""
-    lines = text.splitlines()
-    for i, line in enumerate(lines):  # noqa: B007  [cadence-baseline: B007]
+    lines = iter(text.splitlines())   # one pass: the block below goes on from the line after `on:`
+    for line in lines:
         m = re.match(r"""^(?:on|"on"|'on'|true)\s*:(.*)$""", _strip(line))
         if m:
             break
@@ -759,7 +759,7 @@ def workflow_triggers(text):  # noqa: ANN001, ANN201, C901  [cadence-baseline: A
     if inline:
         return {n: {} for n in _names(inline)}
     block = []
-    for line in lines[i + 1:]:
+    for line in lines:
         t = _strip(line)
         if not t.strip():
             continue
@@ -1490,12 +1490,12 @@ def _patch_id(root, args):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, A
 _COMMIT_MARK = re.compile(r"(?:\A|(?<=\0))\x01([0-9a-f]{40,64})(?=\0|\n|\Z)")
 
 
-def _commit_files(listing):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _commit_files(listing: str) -> list[tuple[str, frozenset[str]]]:
     """[(sha, the file names it changed)] of a `git log --name-only -z --format=%x01%H`. A mark counts
     only where a record starts, so a file name that holds \\x01 splits nothing."""
     parts = _COMMIT_MARK.split(listing)
     return [(sha, frozenset(f.strip("\n") for f in rest.split("\0")) - {""})
-            for sha, rest in zip(parts[1::2], parts[2::2])]  # noqa: B905  [cadence-baseline: B905]
+            for sha, rest in zip(parts[1::2], parts[2::2], strict=True)]
 
 
 def _listable(names):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
@@ -2417,7 +2417,8 @@ def _v2_only_in(dropped, kept):  # noqa: ANN001, ANN202  [cadence-baseline: ANN0
     return [w for w, has in mine.items() if has and not any(k[w] for k in theirs)]
 
 
-def v2_cleanup(root, old, base_t, head_t, files):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, str],  # noqa: C901  [cadence-baseline: C901]
+               files: list[str]) -> tuple[str, str] | None:
     """TD-277, cadence §3.4: a pre-split cleanup of a v2 board, which ledgerboard's split_board() refuses at the
     base ("date it first", "keep one") and accepts at the head. None when the PR is no such cleanup (the base
     splits already, or the head does not); else ``(status, message)``. It passes only when, block by block,
@@ -2478,7 +2479,7 @@ def v2_cleanup(root, old, base_t, head_t, files):  # noqa: ANN001, ANN201, C901 
     if fails:
         return "fail", fails[0] + " — a cleanup only dates closed lines and drops closed copies of a kept id (cadence.md §3.4.2)"
     first = _v2_first_seen(root, old, {line for _, line, _, _ in dated})
-    for path, line, day, iid in dated:  # noqa: B007  [cadence-baseline: B007]
+    for _path, line, day, iid in dated:
         days = first.get(line)
         if not days:
             return "fail", f"{iid}: the commit that wrote its line is not in {old[:7]}'s history, so its date cannot be checked"
@@ -3150,16 +3151,22 @@ def row_queue_edit_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN
     return out
 
 
-def board_edit_or_review(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
-    found = None
+def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
+    """The review row: the first a tool's carve-out gives, else the ordinary row. One that does not pass names
+    each carve-out that crashed before it."""
+    out, unread = None, []
     for carve_out in (row_lift_pr, row_ledger_lift_pr, row_board_edit_pr, row_queue_edit_pr):
         try:
-            found = carve_out(pr, root)
-        except Exception:  # the carve-out unreadable: the ordinary review row still reads the comments  # noqa: BLE001  [cadence-baseline: BLE001]
-            found = None
-        if found:
+            out = carve_out(pr, root)
+        except Exception as e:  # noqa: BLE001 — whatever a carve-out trips on, the ordinary row still reads the comments
+            unread.append(f"{carve_out.__name__}: {type(e).__name__}: {e}")
+            continue
+        if out:
             break
-    return found or row_review(pr)
+    out = out or row_review(pr)
+    if unread and out["status"] != "pass":
+        out["detail"] += f" — a tool's carve-out could not be read ({'; '.join(unread)})"
+    return out
 
 
 def direct_commits(root, when):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
@@ -3324,7 +3331,7 @@ def check_pr(number, root, only=None):  # noqa: ANN001, ANN201  [cadence-baselin
             continue
         try:
             rows.append(fn())
-        except Exception as e:  # a tool malfunction is `unknown`, never a verdict and never a traceback  # noqa: BLE001  [cadence-baseline: BLE001]
+        except Exception as e:  # noqa: BLE001 — a tool malfunction is `unknown`, never a verdict and never a traceback
             rows.append(row(rule, "unknown", f"{type(e).__name__}: {e}"))
     return {
         "pr": pr["number"],
@@ -3426,11 +3433,11 @@ def layers_report():  # noqa: ANN201  [cadence-baseline: ANN201]
         if e.name == "cadence_layer":   # an install from before layers: there are none to report
             return {"layers": []}, None
         return {"error": f"{type(e).__name__}: {e}"}, None
-    except Exception as e:  # noqa: BLE001  [cadence-baseline: BLE001]
+    except Exception as e:  # noqa: BLE001 — a sibling that fails to load, however it does, costs this line, never the check
         return {"error": f"{type(e).__name__}: {e}"}, None
     try:
         return cadence_layer.report(), cadence_layer.report_line
-    except Exception as e:  # a partial install or an unreadable layer costs this line, never the check  # noqa: BLE001  [cadence-baseline: BLE001]
+    except Exception as e:  # noqa: BLE001 — a partial install or an unreadable layer costs this line, never the check
         return {"error": f"{type(e).__name__}: {e}"}, None
 
 
@@ -3518,9 +3525,7 @@ def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, A
     except (GhError, F.ForgeUnreadable) as e:
         print(f"CANNOT CHECK: {e}", file=sys.stderr)
         return 2
-    except (
-        Exception  # noqa: BLE001  [cadence-baseline: BLE001]
-    ) as e:  # malformed gh output, a missing field: cannot check, not a verdict
+    except Exception as e:  # noqa: BLE001 — malformed gh output, a missing field: cannot check (2), never a verdict (1)
         print(f"CANNOT CHECK: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     # A window that filled the list may have lost PRs past the limit: say so, and never

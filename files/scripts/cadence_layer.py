@@ -415,7 +415,7 @@ def hook() -> int:  # noqa: C901  [cadence-baseline: C901]
     for i, entry in enumerate(layers, 1):
         try:
             r = read(entry)
-        except Exception as e:  # a detector never fails the session start (cadence §7)  # noqa: BLE001  [cadence-baseline: BLE001]
+        except Exception as e:  # noqa: BLE001 — a detector never fails the session start (cadence §7)
             print(f"--- layer {i} of {n}: {entry['path']} — not read: {type(e).__name__}: {e}; this session runs without it")
             continue
         if r["text"] is None:
@@ -436,7 +436,7 @@ def hook() -> int:  # noqa: C901  [cadence-baseline: C901]
     try:
         eff = effective(seen)
         said = "; ".join(summary(eff)) if eff["rules"] or eff["problems"] else ""
-    except Exception as e:  # the rules above were printed whole; only the by-§ view is lost  # noqa: BLE001  [cadence-baseline: BLE001]
+    except Exception as e:  # noqa: BLE001 — the rules above were printed whole; only the by-§ view is lost
         print(f"--- the layers' rules by §: not worked out ({type(e).__name__}: {e})")
         return 0
     if said:
