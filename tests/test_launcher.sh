@@ -326,6 +326,15 @@ cmp -s "$RP/.claude/skills/edited/SKILL.md" "$TMP/edited.before" && [[ "$out" ==
 [ "$(cat "$RP/.agents/skills/attention/SKILL.md")" = "$want" ] && [[ "$out" == *"- seed \`.agents/skills/attention/SKILL.md\`: missing"* ]] \
   && [[ "$out" == *"- keep \`.claude/skills/current/SKILL.md\`: already the new pin's text"* ]] \
   && ok "bump seeds a pointer new at the pin, keeps a current one; the body names every pointer" || bad "pointer seed: $out"
+b="${out#*--- the bump PR\'s body}"
+[ "$b" != "$out" ] && [[ "$b" == *"(agent-cadence#TD-158:"* ]] && ! grep -qP '(?<![#\w/.-])TD-\d+' <<< "$b" \
+  && ok "the bump PR's body names agent-cadence's entry as agent-cadence#TD-NNN, never bare (TD-382)" || bad "bump body bare: $b"
+# ... and it carries the headings of cadence-changes.md as written, so none may hold a bare id
+heads() { grep '^## ' "$1"; }
+bareh() { grep -P '(?<![#\w/.-])TD-\d+'; }
+[ "$(heads "$DC/files/docs/cadence-changes.md" | wc -l)" -gt 50 ] && ! heads "$DC/files/docs/cadence-changes.md" | bareh >/dev/null \
+  && bareh >/dev/null <<< "## 2026-01-01 — A rule (TD-382)" \
+  && ok "no heading of cadence-changes.md names an entry bare: the bump PR's body carries it (TD-382)" || bad "bare heading: $(heads "$DC/files/docs/cadence-changes.md" | bareh)"
 
 # a pointer that is a link is never written through; a write that fails leaves the pin where it was
 RQ="$TMP/pointed2"; git init -q -b main "$RQ"; mkdir -p "$RQ/docs" "$RQ/.claude/skills/attention"
@@ -376,6 +385,25 @@ out=$(cd "$RH" && timeout 60 python3 "$L" bump "$H5" 2>&1); rc=$?
   && ok "bump to a target needing a newer launcher: refused at the hand-off, nothing written" || bad "bump hand-off interface: rc=$rc $out"
 
 echo
+# TD-335: a bump names the new pin's newest lint set to a repo with no [lint] or an older set, and writes none
+SL="$TMP/srcl"; git init -q -b main "$SL"; mkdir -p "$SL/launcher" "$SL/files/lint"
+cp "$DC/launcher/words.py" "$DC/launcher/agent_cadence.py" "$SL/launcher/"; echo 1 > "$SL/launcher/INTERFACE"
+git -C "$SL" add -A && git -C "$SL" commit -qm l1; L1=$(git -C "$SL" rev-parse HEAD)
+touch "$SL/files/lint/python-2026-12.toml" "$SL/files/lint/python-2027-02.toml" "$SL/files/lint/README.md"
+git -C "$SL" add -A && git -C "$SL" commit -qm l2; L2=$(git -C "$SL" rev-parse HEAD)
+RL="$TMP/linted"; git init -q -b main "$RL"; mkdir -p "$RL/docs"
+lintbump() {   # lintbump NAME WANTED [LINE…] — a bump of a repo with these settings; WANTED is in what it prints, or "" for no word of lint
+  local name="$1" want="$2" rest; shift 2
+  { printf '[agent-cadence]\nsource = "file://%s"\nref = "%s"\n' "$SL" "$L1"; [ $# = 0 ] || printf '%s\n' "$@"; } > "$RL/docs/cadence.toml"
+  rest=$(sed "s/$L1/$L2/" "$RL/docs/cadence.toml"); out=$(dc "$RL" bump "$L2"); rc=$?
+  [ $rc -eq 0 ] && [ "$(cat "$RL/docs/cadence.toml")" = "$rest" ] && { [ -n "$want" ] && [[ "$out" == *"$want"* ]] || [[ -z "$want" && "$out" != *"lint set"* ]]; } \
+    && ok "bump and the lint set: $name" || bad "bump lint, $name: rc=$rc $out"
+}
+lintbump "no [lint]: the newest is named, with the command that measures it" "holds the lint set 2027-02, and this repo has no [lint] in docs/cadence.toml. \`agent-cadence run lint.py --measure --set 2027-02\`"
+lintbump "an older set: the newer is named" "holds the lint set 2027-02, and this repo takes 2026-12." '[lint]' 'set = "2026-12"'
+lintbump "the newest taken: nothing said" "" '[lint]' 'set = "2027-02"'
+lintbump "none taken, with its reason: nothing said" "" '[lint]' 'set = "none"' 'none-why = "a test"'
+
 # TD-188 step 4: the bump that crosses it (the old pin's ledger_next_id.py has no --without-take, so its gate
 # took Taken by) lists the open PRs whose new entries carry no Id take, by the new tree's --without-take; a
 # later bump does not, and a listing that fails is a warning after the pin is written
@@ -391,6 +419,7 @@ printf '[agent-cadence]\nsource = "file://%s"\nref = "%s"\n' "$SK" "$K1" > "$RK/
 out=$(dc "$RK" bump "$K2"); rc=$?
 [ $rc -eq 0 ] && [[ "$out" == *"open PRs whose new entries carry no **Id take:**"* ]] && [[ "$out" == *"- #7: TD-009 cwd=$RK"* ]] \
   && ok "bump across TD-188 step 4 lists the open PRs with no Id take, read in the consumer" || bad "bump id take: rc=$rc $out"
+[[ "$out" == *"(agent-cadence#TD-188 step 4"* ]] && ok "... naming agent-cadence's entry as agent-cadence#TD-NNN: the consumer's PR carries it (TD-382)" || bad "bump id take bare: $out"
 out=$(dc "$RK" bump "$K3"); rc=$?
 [ $rc -eq 0 ] && [[ "$out" != *"Id take"* ]] && [[ "$out" == *"cadence-changes since the old pin"* ]] && [[ "$out" != *"warning"* ]] \
   && ok "a bump past that step lists nothing (and warns of nothing)" || bad "bump id take later: rc=$rc $out"

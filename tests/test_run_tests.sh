@@ -4,7 +4,7 @@
 # Offline; HOME is a temp dir; CI is unset except where a case sets it.
 set -u
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-W="$DC/run_tests.sh"
+W="${RUN_TESTS_UNDER_TEST:-$DC/run_tests.sh}"   # another copy: how a case is seen to fail without its fix
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"; mkdir -p "$HOME"
@@ -112,6 +112,12 @@ mk "$Q" a.sh 'trap "touch \"\$M/cleaned\"" EXIT; sleep 300 & echo $! > "$M/a.bg"
 mk "$Q" b.sh 'trap "" TERM HUP INT; echo $$ > "$M/b.pid"; touch "$M/b"; while :; do sleep 0.2; done'
 mk "$Q" c.sh 'touch "$M/c"; echo "1 passed, 0 failed"'
 eval "$WAIT"
+there() { ps -o stat= -p "$1" | grep -q '^[^Z]'; }   # a dead process nobody has collected yet has ended
+ended() {   # waits for $p, a run told to stop: sets rc; one that has not ended in 30 s is killed, and marked hung
+    ( for _ in {1..300}; do kill -0 $p 2>/dev/null || exit; sleep 0.1; done; touch "$M/hung"
+      for f in b.pid a.pid a.bg; do [ ! -f "$M/$f" ] || kill -KILL "$(cat "$M/$f")"; done; kill -KILL $p ) 2>/dev/null & g=$!
+    wait $p 2>/dev/null; rc=$?
+}
 for how in TERM HUP INT 'TERM group' 'HUP group' 'INT group'; do   # group: as a closed terminal or `timeout` sends it
     read -r sig group <<< "$how"
     rm -rf "$M"; mkdir -p "$M" "$TMP/runtmp"
@@ -122,8 +128,8 @@ for s in ("INT", "TERM", "HUP"): signal.signal(getattr(signal, "SIG" + s), signa
 os.execvp("bash", ["bash"] + sys.argv[1:])' "$W" -j 2 "$Q" > "$M/out" 2>&1 & p=$!
     wait_for a; wait_for b
     if [ -n "$group" ]; then kill -"$sig" -- -$p; else kill -"$sig" $p; fi
-    wait $p; rc=$?
-    left=""; for f in a.pid a.bg b.pid; do q=$(cat "$M/$f"); kill -0 "$q" 2>/dev/null && left="$left $f"; done
+    ended
+    left=""; for f in a.pid a.bg b.pid; do q=$(cat "$M/$f"); there "$q" && left="$left $f"; done
     [ $rc -eq $((128 + $(kill -l $sig))) ] && [ -z "$left" ] && [ -e "$M/cleaned" ] && [ ! -e "$M/c" ] && [ -z "$(ls -A "$TMP/runtmp")" ] \
         && ok "stopped by $how: exit $rc, no suite or child of one left, no new suite, its temp directory gone" \
         || bad "stop $how rc=$rc left=$left tmp=$(ls -A "$TMP/runtmp"): $(cat "$M/out")"
@@ -136,6 +142,73 @@ for d in 0 .002 .004 .006 .008 .01 .015 .02 .03 .05 .08; do
     grep -qx "rc 143" <<< "$out" || odd="$odd [$d: $out]"
 done
 [ -z "$odd" ] && ok "stopped while it starts: exit 143, nothing left holding its output" || bad "early stop:$odd"
+
+# The steps of a stop that failed about once in some hundreds of stops (TD-377), each made certain by a
+# stand-in for the shell's own command, which the wrapper reads from BASH_ENV; its suites do not.
+stop_with() {   # $1 = the stand-in, $2 = the suites, $3 = the mark to wait for; sets rc
+    printf 'if [ "$0" = "%s" ]; then\n%s\nfi\n' "$W" "$1" > "$TMP/env"
+    BASH_ENV="$TMP/env" bash "$W" -j 2 "$2" > "$M/out" 2>&1 & p=$!
+    wait_for "$3"; kill -TERM $p
+    ended
+}
+# bash's read misses a signal that comes just before it blocks. A shell also acts on none while it waits for
+# a child, so a read that waits in one misses the signal for certain: only the read's own limit ends it.
+rm -rf "$M"; mkdir -p "$M"
+stop_with 'read() {
+    local a t=None prev=""
+    for a in "$@"; do [ "$prev" != -t ] || t=$a; prev=$a; done
+    if [ ! -e "$M/reading" ]; then
+        for a in {1..200}; do [ -e "$M/a" ] && [ -e "$M/b" ] && break; sleep 0.1; done   # its suites are up
+        touch "$M/reading"
+        python3 -c "import select; raise SystemExit(0 if select.select([0], [], [], $t)[0] else 142)" || return
+    fi
+    builtin read "$@"
+}' "$Q" reading
+[ $rc -eq 143 ] && [ ! -e "$M/hung" ] && [ -e "$M/reading" ] && ok "a stop that the wait for the next suite misses still ends the run" \
+    || bad "missed wake rc=$rc hung=$(ls "$M" | grep -c hung): $(cat "$M/out")"
+wait $g
+
+# a KILL that takes a second to land, as on a busy machine: the run ends after the process, not before
+rm -rf "$M"; mkdir -p "$M"
+stop_with 'kill() { if [ "$1" = -KILL ]; then ( sleep 1; builtin kill "$@" ) & else builtin kill "$@"; fi; }' "$Q" b
+q=$(cat "$M/b.pid"); there "$q" && left=yes || left=""
+[ $rc -eq 143 ] && [ -z "$left" ] && ok "a stopped run ends only once what it killed is gone" || bad "late KILL rc=$rc left=$left: $(cat "$M/out")"
+wait $g
+
+# started by a suite's clean-up, after the tree was first listed
+rm -rf "$M"; mkdir -p "$M"
+mk "$TMP/late" a.sh "$WAIT; "'trap "( trap \"\" TERM; exec sleep 300 ) & echo \$! > \"\$M/late.pid\"; exit 1" TERM; echo $$ > "$M/a.pid"; wait_for b-up; touch "$M/up"; while :; do sleep 0.1; done'
+mk "$TMP/late" b.sh 'trap "sleep 1; touch \"\$M/cleaned\"; exit 1" TERM; echo $$ > "$M/b.pid"; touch "$M/b-up"; while :; do sleep 0.1; done'
+stop_with : "$TMP/late" up
+q=$(cat "$M/late.pid"); there "$q" && left=yes || left=""
+[ $rc -eq 143 ] && [ -e "$M/cleaned" ] && ok "a suite has time to clean up before it is killed" || bad "clean-up rc=$rc: $(ls "$M" | tr '\n' ' ')$(cat "$M/out")"
+[ $rc -eq 143 ] && [ -n "$q" ] && [ -z "$left" ] && ok "what a suite starts while it is stopped is ended too" || bad "late child rc=$rc pid=$q left=$left: $(cat "$M/out")"
+[ -z "$q" ] || kill -KILL "$q" 2>/dev/null; wait $g
+
+# a read whose limit ends it gives the part of a line it had, and can have had the whole line: here every read
+# has one character, and those that take a line's end answer the statuses of $LINE_RC in turn
+rm -rf "$M"; mkdir -p "$M"
+for k in 0 1 2 3 4 5 6 7 8 9 a b; do mk "$TMP/many" "s$k.sh" 'echo "1 passed, 0 failed"'; done
+printf 'if [ "$0" = "%s" ]; then\n%s\nfi\n' "$W" 'read() {
+    case " $* " in *" -t "*) ;; *) builtin read "$@"; return ;; esac
+    local c
+    IFS= builtin read -r -N 1 c || { [ -z "${AT_END:-}" ] || kill -TERM $$; return 1; }
+    printf -v "${!#}" %s "${c%$'"'\\n'"'}"
+    [ "$c" = $'"'\\n'"' ] || return 142
+    set -- $LINE_RC; LINE_RC="$2 $1"; return "$1"
+}' > "$TMP/env"
+for LINE_RC in "0 0" "142 0"; do export LINE_RC
+out=$(BASH_ENV="$TMP/env" timeout 60 bash "$W" "$TMP/many" 2>&1); rc=$?
+[ $rc -eq 0 ] && grep -q "^12 suites, 12 passed, 0 failed" <<< "$out" && [ "$(grep -c '^s.\.sh' <<< "$out")" = 12 ] \
+    && ok "a suite's index read in parts is put together, its line ends answering $LINE_RC" || bad "index in parts, $LINE_RC, rc=$rc: $out"
+done
+out=$(AT_END=1 BASH_ENV="$TMP/env" timeout 60 bash "$W" "$TMP/many" 2>&1); rc=$?
+[ $rc -eq 143 ] && ! grep -q "^12 suites" <<< "$out" && ok "a signal as the last suite ends still stops the run" || bad "stop at the end rc=$rc: $out"
+
+# a trap that comes due in a $(…) of the same shell can be dropped by bash, so from the traps on there is none
+after=$(sed -n "/^trap 'sig=1' HUP/,\$p" "$W"); subst=$(sed 's/^ *#.*//; s/ # .*//' <<< "$after" | grep -nE '\$\([^(]|`|[<>]\(')
+grep -q '^ *( summary ' <<< "$after" && ! grep -v '^ *( summary ' <<< "$after" | grep -q 'summary "' || subst="$subst summary() outside a ( … )"
+[ -n "$after" ] && [ -z "$subst" ] && ok "no command substitution where the run relies on its traps" || bad "a \$(…) after the traps: ${subst:-the traps were not found}"
 
 # --only (TD-361): the suites a file names, and no name dropped unseen
 printf '# a comment\n\nb.sh\n' > "$TMP/only"; run --only "$TMP/only" "$F"

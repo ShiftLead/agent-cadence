@@ -25,7 +25,8 @@ removed by a later run once it is over a day old). The checkout is a repository 
 the tags, `origin`'s URL, `origin/HEAD`, and origin's default branch and the PR's base as this clone has them, and no
 other branch. A suite that reads more of the clone than that is not one for a worker. It needs git, bash and systemd's user manager.
 The suite runs as a user unit with the caps above and no swap, and gets none of this machine's environment.
-The caps are no sandbox: the code runs as the login there. A fork's PR never goes to a worker.
+The caps are no sandbox: the code runs as the login there. A fork's PR never goes to a worker, nor does a
+`[precheck-paths]` command (TD-419). A `precheck` that needs this machine's roster is not one for a worker.
 
 A worker's verdict counts only when the run says, at its very end, how the command exited. Anything else is no
 verdict: the worker cannot be reached, lacks a tool or the memory, the link drops, or the memory cap ends the

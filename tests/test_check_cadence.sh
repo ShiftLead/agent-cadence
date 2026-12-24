@@ -22,7 +22,8 @@ cat > "$BIN/gh" <<'SHIM'
 #!/usr/bin/env bash
 F="$FAKE_DIR"
 case "$1 $2" in
-  "pr view")   cat "$F/pr_$3.json" ;;
+  "pr view") n=$(cat "$F/lag_$3" 2>/dev/null || echo 0)   # TD-379: the forge serves the old head for n reads
+     if [ "$n" -gt 0 ]; then echo $((n-1)) > "$F/lag_$3"; cat "$F/pr_$3.old.json"; else cat "$F/pr_$3.json"; fi ;;
   "pr list")
      for a in "$@"; do [ "$a" = "--head" ] && { cat "$F/prlist_head.json"; exit 0; }; done
      cat "$F/prlist_since.json" ;;
@@ -436,6 +437,25 @@ out=$(run --pr 31); rc=$?
   || bad "ci workflow warn: rc=$rc $(cirow "$out")"
 printf 'on:\n  pull_request:\n    paths: ["docs/**"]\n  workflow_dispatch:\n' > "$R/.github/workflows/ci.yml"
 out=$(run --pr 31); ! cirow "$out" | grep -q "⚠" && ok "ci: a path-filtered workflow and a precheck: no warning" || bad "ci path filter: $(cirow "$out")"
+# TD-335: [lint] names a set and nothing in the precheck seems to run it: a ⚠ that says where it looked
+lintrow() { printf '%s\n[lint]\nset = "%s"\nnone-why = "a test"\n' "$1" "${2:-2026-12}" > "$R/docs/cadence.toml"; out=$(run --pr 31); }
+W='⚠ [lint] takes the set 2026-12 and nothing seems to run it: no `lint.py` in'
+mkdir -p "$R/tools"; printf 'make test\n' > "$R/tools/precheck.sh"; printf 'x:\n' > "$R/Makefile"; git -C "$R" add tools/precheck.sh
+lintrow 'precheck = "CI=1 bash ./tools/precheck.sh && tools/gone.sh"'
+[ "$(rowstat "$out" ci)" = PASS ] && cirow "$out" | grep -qF "$W \`precheck\`, tools/precheck.sh, Makefile — put" \
+  && ok "ci (TD-335): a [lint] nothing runs is warned of, naming where it looked" || bad "ci lint unwired: $(cirow "$out")"
+lintrow ''; cirow "$out" | grep -qF "$W \`precheck\` (not set), Makefile" && ok "ci (TD-335): so it is with no precheck" || bad "ci lint, no precheck: $(cirow "$out")"
+lintrow 'precheck = "make check"' none; ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): a repo that takes no set is not warned of" || bad "ci lint none: $(cirow "$out")"
+lintrow 'precheck = "make check"' 1999-01; cirow "$out" | grep -qF "⚠ docs/cadence.toml's [lint] cannot be read" && ok "ci (TD-335): a [lint] that cannot be read is said" || bad "ci lint unread: $(cirow "$out")"
+lintrow 'precheck = "agent-cadence run lint.py && make check"'; ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): lint.py in the command: no warning" || bad "ci lint in command: $(cirow "$out")"
+echo 'agent-cadence run lint.py' >> "$R/tools/precheck.sh"; lintrow 'precheck = "tools/precheck.sh"'
+! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in a tracked file it names" || bad "ci lint in a script: $(cirow "$out")"
+printf 'x:\n\tagent-cadence run lint.py\n' > "$R/Makefile"; lintrow 'precheck = "make x"'
+! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in the root's Makefile" || bad "ci lint in Makefile: $(cirow "$out")"
+printf 'x:\n' > "$R/Makefile"
+for f in pyproject.toml package.json; do echo 'agent-cadence run lint.py' > "$R/$f"; lintrow 'precheck = "make x"'; rm "$R/$f"
+  ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in the root's $f" || bad "ci lint in $f: $(cirow "$out")"; done
+git -C "$R" rm -q --cached tools/precheck.sh; rm -r "$R/tools" "$R/Makefile"; printf 'precheck = "make check"\n' > "$R/docs/cadence.toml"
 # the shapes a block-only reader misses (review of #363): a flow mapping keeps its filters, a
 # `!` branch pattern excludes, `types:` ends a filter list, and `- push` may sit at column 0
 got=$(cd "$DC/files/scripts" && python3 -c '
@@ -1064,6 +1084,14 @@ pr 21 OPEN led-bad "TD-002: a bad entry" docs/technical_debt.md; sethead 21 "$BA
 comments 21 "$(c 'cadence-review: SHIP · sonnet · docs · 0' "$BEFORE" "$BEFORE")"
 out=$(lrun --pr 21); rc=$?; [ "$(rowstat "$out" ledger)" = FAIL ] && [ $rc -eq 1 ] && lrow "$out" | grep -q "1 bad field(s): ⚠ TD-002: unknown Type 'chore2'" && ! lrow "$out" | grep -q "TD-001" \
   && ok "ledger: a bad field in the PR's own entry fails the row with the flag's text" || bad "ledger bad edit: rc=$rc $(lrow "$out")"
+# TD-421: a blocker this machine cannot look up passes the row and is named in it, whether its repo is not here or lacks it
+XREF=$(lbranch led-xref $'**Type:** debt\n**Blocked by:** other#TD-009'); mkdir -p "$TMP/xreg" "$TMP/xreg0" "$TMP/xother/other/docs"
+printf '# ledger\n' > "$TMP/xother/other/docs/technical_debt.md"; echo "$TMP/xother/other" > "$TMP/xreg/repos.txt"
+pr 22 OPEN led-xref "TD-002: waits on another repo" docs/technical_debt.md; sethead 22 "$XREF"
+comments 22 "$(c 'cadence-review: SHIP · sonnet · docs · 0' "$BEFORE" "$BEFORE")"
+for w in "xreg0:other#TD-009 is not checked — no roster" "xreg:cannot resolve other#TD-009 — other has no TD-009"; do
+  out=$(AGENT_CADENCE_REG_DIR="$TMP/${w%%:*}" lrun --pr 22); [ "$(rowstat "$out" ledger)" = PASS ] && lrow "$out" | grep -q "1 cross-repo blocker(s) this machine cannot resolve: .*${w#*:}" \
+    && ok "ledger: ${w#*:}: said, and the row passes" || bad "ledger xref ${w%%:*}: $(lrow "$out")"; done
 # no TD in the title: the title rule is na, the edit is still checked
 pr 21 OPEN led-bad "tidy the ledger" docs/technical_debt.md; sethead 21 "$BADC"
 out=$(lrun --pr 21); [ "$(rowstat "$out" ledger)" = FAIL ] && ok "ledger: a bad edit fails with no TD in the title" || bad "ledger untitled bad: $(lrow "$out")"
@@ -1333,6 +1361,52 @@ out=$(run --pr 1 --structural --trailers "$TMP/gatefile"); rc=$?
 [ $rc -eq 2 ] && [ ! -s "$TMP/gatefile" ] && ok "TD-244 --structural with --trailers is a usage error, the gate file left empty" || bad "TD-244 structural trailers: rc=$rc $out"
 out=$(run --since 7d --structural); rc=$?
 [ $rc -eq 2 ] && echo "$out" | grep -q "never --trailers or --since" && ok "TD-244 --structural with --since is a usage error" || bad "TD-244 structural since: rc=$rc $out"
+
+# --- TD-379: the first line names the head judged; --expect on a head the forge does not show judges nothing
+A79=$(git -C "$R" rev-parse origin/main); B79=$(git -C "$R" commit-tree -p "$A79" -m b79 "$A79^{tree}")
+at79() { sed -i "s/hhh2222/$1/" "$FAKE/pr_$2"; }
+out=$(run --pr 1 | head -1); [ "$out" = "PR #1 merged at head hhh2222 — TD-001: fix  [PASS]" ] && ok "TD-379 a merged PR's first line names its head" || bad "TD-379 merged first line: $out"
+pr 79 OPEN td079-x "TD-079: fix" docs/technical_debt.md; at79 "$A79" 79.json; cp "$FAKE/pr_79.json" "$FAKE/pr_79.old.json"
+comments 79 "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$BEFORE" "$BEFORE")"
+out=$(run --pr 79 --structural --expect "${A79:0:10}"); rc=$?
+[ $rc -eq 0 ] && [ "$(head -1 <<< "$out")" = "PR #79 open at head ${A79:0:7} — TD-079: fix  [PASS]" ] && [ "$(rowstat "$out" review)" = PASS ] \
+  && ok "TD-379 --expect the head itself: judged, and the first line names it" || bad "TD-379 expect the head: rc=$rc $out"
+for how in "--pr 79 --structural" "--pr 79"; do
+  out=$(PRECHECK_HEAD_WAIT=0.2 run $how --expect "$B79"); rc=$?
+  [ $rc -eq 3 ] && grep -q "^PR #79 open at head ${A79:0:7} — .*\[UNKNOWN\]" <<< "$out" && ! grep -q "PASS\|now precheck" <<< "$out" \
+    && [ "$(grep -c '^  [A-Z]' <<< "$out")" = 1 ] && grep -q "^  UNKNOWN head .*the forge's head is $A79, but --expect is $B79" <<< "$out" \
+    && ok "TD-379 $how --expect a head not shown yet: exit 3, both shas, no row judged" || bad "TD-379 stale ($how): rc=$rc $out"
+done
+out=$(PRECHECK_HEAD_WAIT=0 run --pr 79 --structural --json --expect "$B79")
+python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["structural"]==[] and [r["rule"] for r in d["prs"][0]["rows"]]==["head"] and d["verdict"]=="unknown"' <<< "$out" \
+  && ok "TD-379 --json: the one row is head, and no structural row ran" || bad "TD-379 stale json: $out"
+echo old > "$TMP/gate79"; PRECHECK_HEAD_WAIT=0 run --pr 79 --trailers "$TMP/gate79" --expect "$B79" >/dev/null; rc=$?
+[ $rc -eq 3 ] && [ -f "$TMP/gate79" ] && [ ! -s "$TMP/gate79" ] && ok "TD-379 --trailers binds no merge to a head --expect refused" || bad "TD-379 stale trailers: rc=$rc $(cat "$TMP/gate79")"
+pr 79 OPEN td079-x "TD-079: fix" docs/technical_debt.md; at79 "$B79" 79.json; echo 2 > "$FAKE/lag_79"
+out=$(PRECHECK_HEAD_WAIT=5 run --pr 79 --structural --expect "$B79"); rc=$?
+[ "$(cat "$FAKE/lag_79")" = 0 ] && grep -q "^PR #79 open at head ${B79:0:7} — " <<< "$out" && [ -n "$(rowstat "$out" review)" ] && [ -z "$(rowstat "$out" head)" ] \
+  && ok "TD-379 the forge catches up after two reads: the pushed head is judged" || bad "TD-379 catch up: rc=$rc $out"
+pr 80 MERGED td080-x "TD-080: fix" docs/technical_debt.md; at79 "$A79" 80.json; comments 80
+out=$(cd "$R" && PRECHECK_HEAD_WAIT=600 timeout 60 python3 "$SCRIPT" --pr 80 --expect "$B79" 2>&1); rc=$?
+[ $rc -eq 3 ] && grep -q "the PR is merged, so its head no longer moves" <<< "$out" && ok "TD-379 a merged PR's other head is not waited on" || bad "TD-379 merged: rc=$rc $out"
+sed 's/"state":"MERGED"/"state":"CLOSED"/; s/"mergedAt":[^,]*,"mergeCommit":{[^}]*}/"mergedAt":null,"mergeCommit":null/' "$FAKE/pr_80.json" > "$FAKE/pr_81.json"; comments 81
+out=$(cd "$R" && PRECHECK_HEAD_WAIT=600 timeout 60 python3 "$SCRIPT" --pr 81 --expect "$B79" 2>&1); rc=$?
+[ $rc -eq 3 ] && grep -q " closed at head ${A79:0:7} — " <<< "$out" && grep -q "the PR is closed, so its head no longer moves" <<< "$out" \
+  && ok "TD-379 a closed PR is not waited on either" || bad "TD-379 closed: rc=$rc $out"
+echo 2 > "$FAKE/lag_79"; out=$(PRECHECK_HEAD_WAIT=5 run --pr 79 --expect "${B79^^}")
+[ "$(cat "$FAKE/lag_79")" = 0 ] && [ -n "$(rowstat "$out" ci)" ] && [ -z "$(rowstat "$out" head)" ] \
+  && ok "TD-379 the full check waits too, and an upper-case sha is read" || bad "TD-379 full catch up: $out"
+printf '[{"number":79,"state":"OPEN","headRefName":"td079-x"}]' > "$FAKE/prlist_head.json"
+out=$(PRECHECK_HEAD_WAIT=0 run --branch td079-x --structural --expect "$A79"); rc=$?
+[ $rc -eq 3 ] && grep -q "but --expect is $A79" <<< "$out" && ok "TD-379 --branch takes --expect" || bad "TD-379 branch: rc=$rc $out"
+out=$(run --pr 79 --structural --expect ""); rc=$?
+[ $rc -eq 2 ] && grep -q "is no commit here and no sha" <<< "$out" && ok "TD-379 an empty --expect is refused, never read as no flag" || bad "TD-379 empty: rc=$rc $out"
+out=$(run --since 7d --expect "$A79"); rc=$?
+[ $rc -eq 2 ] && grep -q "never --since" <<< "$out" && ok "TD-379 --expect with --since is a usage error" || bad "TD-379 since: rc=$rc $out"
+out=$(run --pr 79 --expect zzzz); rc=$?
+[ $rc -eq 2 ] && grep -q "is no commit here and no sha" <<< "$out" && ok "TD-379 --expect that is no sha: exit 2" || bad "TD-379 no sha: rc=$rc $out"
+out=$(PRECHECK_HEAD_WAIT=nan run --pr 79 --expect "$B79"); rc=$?
+[ $rc -eq 2 ] && grep -q "PRECHECK_HEAD_WAIT='nan' is no number" <<< "$out" && ok "TD-379 a wait that is no number: exit 2" || bad "TD-379 wait: rc=$rc $out"
 
 # --- TD-387: a carve-out that crashes is named on a review row that does not pass, and the next one is still asked
 got=$(python3 - "$DC/files/scripts" <<'P'

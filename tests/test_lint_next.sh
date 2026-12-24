@@ -91,7 +91,7 @@ printf '# Ledger\n\nLedgerboard: 2\n' | put docs/ledger/README.md
 put docs/ledger/TD-001.md <<< 'no heading'; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "5g an entry's file with no entry in it" || bad "5g"
 rm "$R/docs/ledger/TD-001.md"; sed -i 's/x == None/x is None/' "$R/a.py"; for c in "" --check; do run --next $c; [ "$rc" = 2 ] && says "a.py:2: a marker here holds nothing" && says "--fix-stale" && ok "5h a marker left on a cured fault${c:+, $c}" || bad "5h $c"; done
 run --fix-stale; ! says "--next" && ok "5i --fix-stale names no clean-up" || bad "5i"; run --next; line "5j and then it is finished" 0 "the clean-up is finished"
-put a.py < "$TMP/bug.py"; run --baseline; conf 'tiers = "dead"'; run --next --check; [ "$rc" = 2 ] && says "a marker here holds nothing" && ok "5k a tier turned off over its record is not finished" || bad "5k"
+put a.py < "$TMP/bug.py"; own | put ruff.toml; run --baseline; conf 'tiers = "dead"'; run --next --check; [ "$rc" = 2 ] && says "a marker here holds nothing" && ok "5k a tier turned off over its record is not finished" || bad "5k"
 repo; ledger; put a.py < "$TMP/bug.py"; run --baseline; other --next; [ "$rc" = 0 ] && says "note: this is ruff 0.99.0" && ok "5l another ruff than the record's is said" || bad "5l"
 run --fix-stale; ! says "--next" && ok "5m --fix-stale names no clean-up where faults stay recorded either" || bad "5m"
 

@@ -77,12 +77,12 @@ v=$(get review-model); rc=$?; python3 "$SCRIPT" --repo "$R" --check >/dev/null; 
 get no-such-key >/dev/null; rc=$?
 [ "$rc" = 2 ] && grep -q "unknown key 'no-such-key'" "$TMP/err" && ok "9 get of an unknown key is exit 2" || bad "9 rc=$rc"
 
-# 11. Python < 3.11 (no tomllib): the SEED as synced (comments only) reads as no settings;
+# 11. Python < 3.11 (no tomllib): a file of comments alone reads as no settings;
 #     a file with a setting in it is exit 2 naming the version — never a silent default
 old() { (cd "$R" && python3 -c 'import sys, runpy; sys.modules["tomllib"] = None; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")' "$SCRIPT" get review-model 2>"$TMP/err"); }
-cp "$SEED" "$R/docs/cadence.toml"
+grep "^#" "$SEED" > "$R/docs/cadence.toml"
 v=$(old); rc=$?
-[ "$rc" = 0 ] && [ "$v" = sonnet ] && ok "11 no tomllib, the comment-only SEED: the defaults answer" || bad "11 rc=$rc '$v' $(cat "$TMP/err")"
+[ "$rc" = 0 ] && [ "$v" = sonnet ] && ok "11 no tomllib, comments alone: the defaults answer" || bad "11 rc=$rc '$v' $(cat "$TMP/err")"
 printf '# why\nreview-model = "opus"\n' > "$R/docs/cadence.toml"
 v=$(old); rc=$?
 [ "$rc" = 2 ] && [ -z "$v" ] && grep -q 'Python >= 3.11' "$TMP/err" && ok "11b no tomllib, a file with a setting: exit 2 naming the version" || bad "11b rc=$rc '$v' $(cat "$TMP/err")"

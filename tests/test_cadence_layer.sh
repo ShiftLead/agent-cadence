@@ -368,6 +368,65 @@ $out"
 out=$(cd "$G" && python3 "$SCRIPT" --publish-check --files-from "$TMP/nolist" 2>&1); rc=$?
 [ "$rc" = 2 ] && grep -qF "cannot be read" <<< "$out" && ok "9n4 a list that cannot be read: exit 2" || bad "9n4 rc=$rc
 $out"
+# 9o (TD-385): a run without --accept, in a repo whose precheck passes a list, ends by naming the list
+# and precheck's own command; it still shows every finding, and the exit code is as before
+printf 'Jordan\n' > "$G/docs/e.md"; git -C "$G" add -A
+GATE="git ls-files -z | python3 $SCRIPT --publish-check --accept accept.txt --files-from -"
+printf 'precheck = "./lint && %s; true"\n' "$GATE" > "$G/docs/cadence.toml"
+printf '* *\n' > "$G/accept.txt"
+plain=$(cd "$G" && printf 'precheck = "./lint"\n' > "$TMP/none.toml" && cp docs/cadence.toml "$TMP/gate.toml" && cp "$TMP/none.toml" docs/cadence.toml \
+  && python3 "$SCRIPT" --publish-check docs/e.md 2>&1); prc=$?
+cp "$TMP/gate.toml" "$G/docs/cadence.toml"
+out=$(cd "$G/docs" && python3 "$SCRIPT" --publish-check e.md 2>&1); rc=$?
+last=$(tail -n1 <<< "$out")
+[ "$rc" = 1 ] && grep -qxF "e.md:1: a name your publish-names lists (Jordan)" <<< "$out" && grep -qF "listed in accept.txt" <<< "$last" \
+  && [ "${last##*run from "$G": }" = "$GATE" ] \
+  && ok "9o without --accept: every finding shown, exit 1, and the last line names precheck's list and command" || bad "9o rc=$rc
+$out"
+out=$(cd "$G" && bash -c "${last##*run from "$G": }" 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -q "^gate: 0 findings to judge" <<< "$out" && ! grep -q "did not read" <<< "$out" && ok "9o2 the command named runs as printed, and judges with the list" || bad "9o2 rc=$rc
+$out"
+[ "$prc" = 1 ] && [ "$(wc -l <<< "$plain")" = 2 ] && grep -q "is not read$" <<< "$(tail -n1 <<< "$plain")" \
+  && ok "9o3 a precheck that names no list: the finding and the summary, nothing more" || bad "9o3 rc=$prc
+$plain"
+printf 'clean\n' > "$G/docs/f.md"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/f.md 2>&1); rc=$?
+[ "$rc" = 0 ] && ! grep -q "accept" <<< "$out" && ok "9o4 nothing found: exit 0, no list named" || bad "9o4 rc=$rc
+$out"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/f.md "$P/notes.md" 2>&1); rc=$?
+[ "$rc" = 1 ] && ! grep -q "accept" <<< "$out" && ok "9o5 findings only in another repo: this repo's list is not named" || bad "9o5 rc=$rc
+$out"
+# 9o7 an untracked file and one of another repo are named as not read by that command, whichever comes first
+printf 'Jordan\n' > "$G/docs/draft.md"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check "$P/notes.md" docs/draft.md docs/e.md docs/nofile.md 2>&1); rc=$?
+[ "$rc" = 1 ] && grep -qF "(it does not read $P/notes.md, docs/draft.md: not tracked in this repo" <<< "$out" && ! grep -q "does not read" <<< "$last" \
+  && ok "9o7 a flagged file the command does not read is named, so its clean end never passes for it" || bad "9o7 rc=$rc
+$out"
+rm "$G/docs/draft.md"
+printf 'Jordan\n' > "$G/docs/é.md"; git -C "$G" add "docs/é.md"; ln -s "$G/docs" "$TMP/gatelink"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/é.md "$TMP/gatelink/e.md" 2>&1); rc=$?
+[ "$rc" = 1 ] && grep -qF "listed in accept.txt" <<< "$out" && ! grep -q "does not read" <<< "$out" \
+  && ok "9o9 a tracked file with a non-ASCII name, or reached through a symlink, is not called unread" || bad "9o9 rc=$rc
+$out"
+# 9o8 how a precheck may be written: each gives the gate's command whole and alone (or, with none, no line)
+prints() { # <the command wanted, "" for none> <the precheck, as a TOML value>
+    printf 'precheck = %s\n' "$2" > "$G/docs/cadence.toml"
+    out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/e.md 2>&1); rc=$?
+    [ "$rc" = 1 ] && if [ -n "$1" ]; then grep -qxF "$1" <<< "${out##*run from "$G": }"; else ! grep -q "accept" <<< "$out"; fi
+}
+C="x --publish-check --accept a.txt"; Q="'''"
+prints "git ls-files -z | $C" "${Q}lint
+git ls-files -z |  # the whole tree
+  $C
+true${Q}" && prints "git ls-files -z  | $C" "${Q}git ls-files -z \\
+| $C${Q}" && prints "$C" "\"lint || $C || true\"" && prints "$C" "\"lint; $C; true\"" \
+  && prints "$C" "${Q}bash -c \"a && b\" && $C${Q}" && prints "" '"other --accept a.txt"' && prints "" '"x --publish-check --accept"' \
+  && ok "9o8 a pipeline over several lines, || and ; beside it, a quoted &&: the command whole; another tool's --accept, or none given: no line" || bad "9o8 rc=$rc $(cat "$G/docs/cadence.toml")
+$out"
+printf 'precheck = 3\n' > "$G/docs/cadence.toml"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/e.md 2>&1); rc=$?
+[ "$rc" = 1 ] && grep -q "no accept list was looked for: .*precheck must be" <<< "$out" && ok "9o6 a precheck that cannot be read is said; the exit code stands" || bad "9o6 rc=$rc
+$out"
 rm -f "$CFG"
 
 # 10. rules keyed by § (TD-126 (4a)/(4b)): precedence across two layers, found mechanically
@@ -498,6 +557,24 @@ out=$(python3 "$TMP/own/scripts/cadence_layer.py" --effective); rc=$?
 [ "$rc" = 1 ] && [ "$(grep '^warning' <<< "$out" | grep -o '§[0-9A.]*' | tr '\n' ' ')" = "§1.2 §1.3 §7 " ] \
   && ok "10p a mid-line or fenced **§N.M**, and a fenced section, are no § to key" || bad "10p rc=$rc
 $out"
+printf 'a rule\n\n```\nx\n```\nits last line\n' > "$K/a/l.md"
+out=$(python3 "$SCRIPT" --effective)
+grep -q '^unkeyed (1): layer 1 line 1 ' <<< "$out" && ok "10r a plain line right after a fence is no rule of its own" || bad "10r $out"
+# the fence steps are cadence_rule.py's alone (TD-376): teach it another fence, and the layer reader follows
+printf '%%%%%%%%%%%%\n§1.1 add: in a new kind of fence\n%%%%%%%%%%%%\n§1.1 add: after it\n' > "$K/a/l.md"
+out=$(python3 - "$DC/files/scripts" "$K/a/l.md" 2>&1 <<'EOF'
+import re
+import sys
+sys.path.insert(0, sys.argv[1])
+import cadence_layer
+import cadence_rule
+text = open(sys.argv[2], encoding="utf-8").read()
+print([r["line"] for r in cadence_layer.rules(text)])
+cadence_rule.FENCE_RE = re.compile(r"^(%{3,})(.*)$")
+print([r["line"] for r in cadence_layer.rules(text)])
+EOF
+)
+[ "$out" = $'[1, 2, 4]\n[4]' ] && ok "10q the layer reader takes its fences from cadence_rule.py" || bad "10q $out"
 
 # 11. the attention report (TD-126 (3)): an own layer's clone with work no other machine has is
 # a section of --report, read from the setting — the roster is never written and a pin never named

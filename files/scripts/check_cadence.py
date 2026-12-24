@@ -23,6 +23,14 @@ for the two that were skipped.
                                      precheck.py, so a fail found in seconds never costs a precheck;
                                      its pass merges nothing (no --trailers, no --since; JSON adds
                                      "structural", the rows it ran)
+    --pr N --expect SHA              the head you just pushed (TD-379; --branch takes it too, --since does
+                                     not). The forge names a new head seconds after the push, so an open
+                                     PR is re-read for up to 30s (PRECHECK_HEAD_WAIT, 0-600) until its
+                                     head is SHA; a head that still is not judges no row: the one row is
+                                     `head`, unknown, naming both shas, and the run exits 3
+
+The text's first line for a PR names the head its rows judged, short (`PR #12 open at head 90c070b —`);
+--json holds it whole, as "head_sha".
 
 The gate file (--trailers, --pr only; with --branch or --since a usage error, exit 2). Every run
 first empties FILE, then writes it whole (a temporary name, then renamed):
@@ -38,6 +46,7 @@ first empties FILE, then writes it whole (a temporary name, then renamed):
     exit 1 or 3  pr <n>, expect <sha>, unverified <exit> <the failing rows' names, comma-separated, or ->
                  (exit 3: the unknown rows), and no Review: or Precheck:
     exit 2       nothing: the PR could not be read, so FILE stays empty and no merge is composed
+                 (so too an exit 3 whose one row is `head`: --expect named another head)
 
 The lines are attested, not verified, like the review row they come from (cadence §4.9). A
 review row passed by a tool carve-out lists no comments and carries "carve_out" (board-edit, board-append, lift,
@@ -145,7 +154,10 @@ never a fake pass):
               recorded missing hint), so read its reason (TD-331).
               On an OPEN PR a ⚠ names a repo with no `precheck` and each tracked
               workflow under .github/workflows/ that runs on every pull_request or
-              push to the default branch (cadence §4.12.11), never the verdict. The
+              push to the default branch (cadence §4.12.11), never the verdict. So
+              does a repo whose [lint] names a set (cadence §4.12.13) while the text
+              `lint.py` is in none of the `precheck` command, a tracked file it names,
+              and the root's pyproject.toml, package.json and Makefile (TD-335). The
               fork-only form is not one (cadence §4.12.3): every job's `if:` requires
               a head repo other than the base,
               `github.event.pull_request.head.repo.full_name != github.repository`,
@@ -330,6 +342,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -929,6 +942,40 @@ def actions_warnings(root, default, precheck_set):  # noqa: ANN001, ANN201  [cad
     return warns
 
 
+LINT_WIRING = ("pyproject.toml", "package.json", "Makefile")   # where a repo's own runner may name the command
+
+
+def lint_warnings(root: str | None, precheck: str | None) -> list[str]:
+    """TD-335: the ⚠ of a repo whose `[lint]` names a set that nothing in its precheck seems to run: `lint.py` is in
+    neither the command, a tracked file the command names, nor the root's LINT_WIRING."""
+    if not root:
+        return []
+    try:
+        import cadence_config as C
+        lint = C.lint_settings(C.sources(root))
+    except ImportError:
+        return []   # no settings reader, no [lint]: as _precheck()
+    except C.ConfigError as e:
+        return [f"docs/cadence.toml's [lint] cannot be read, so whether `precheck` runs it is not known: {e}"]
+    if lint is None or lint["set"] == "none" or "lint.py" in (precheck or ""):
+        return []
+    listed = git(["ls-files", "-z"], cwd=root)
+    if listed is None:
+        return ["git cannot list this repo's files, so whether `precheck` runs the [lint] set is not known"]
+    words = {os.path.normpath(w) for w in re.split(r"[\s;&|()<>'\"=]+", precheck or "") if w}
+    looked = [*sorted(words & set(listed.split("\0"))), *(n for n in LINT_WIRING if os.path.isfile(os.path.join(root, n)))]
+    for rel in looked:
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
+                if "lint.py" in fh.read():
+                    return []
+        except OSError as e:
+            return [f"{rel} cannot be read ({e.strerror}), so whether `precheck` runs the [lint] set is not known"]
+    where = ", ".join(["`precheck`" if precheck else "`precheck` (not set)", *dict.fromkeys(looked)])
+    return [f"[lint] takes the set {lint['set']} and nothing seems to run it: no `lint.py` in {where} — put "
+            "`agent-cadence run lint.py &&` first in `precheck` (cadence.md §4.12.13)"]
+
+
 # TD-163: the events whose runs cannot post a check run on a PR's head unless someone points
 # them there — every other event counts (pull_request_review, issue_comment, workflow_run, …:
 # a run on any event can post to any sha through the API), so a trigger nobody listed fails closed.
@@ -990,7 +1037,7 @@ def head_workflows(root, sha, default=None, head_branch=None, cross_repo=None): 
     return found
 
 
-def row_ci(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_ci(pr: dict, root: str | None = None) -> dict:
     if pr.get("state") == "open" and root:
         # TD-186: right after a push the forge still names the previous head, and a stale green
         # there reads as the PR's while `gh pr merge` merges the commit nothing checked
@@ -1003,6 +1050,7 @@ def row_ci(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, A
     if pr.get("state") == "open":
         want, unread = _precheck()
         warns = actions_warnings(root, pr.get("base") or "main", bool(want) or bool(unread))
+        warns += [] if unread else lint_warnings(root, want)
         if warns:
             r["detail"] += "".join(f"; ⚠ {w}" for w in warns)
     return r
@@ -1233,7 +1281,7 @@ def row_base(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN2
     )
 
 
-def ledger_edit_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # noqa: C901  [cadence-baseline: C901]
     """TD-073: `ledger.py --check --since` on this PR's ledger edit. Returns (errors, note):
     errors is a list of flag texts that fail the row, note a clause for the row's detail
     ("" when there is nothing to say). Reads commits, never the working tree — the check
@@ -1290,7 +1338,7 @@ def ledger_edit_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baselin
             recs += L.canonical_flags(lp, now_io, then_io)
     errors = [r["text"] for r in recs if r["level"] == "error" and r["kind"] != "cross-repo"]
     errors = [r["text"] for r in lost if r["level"] == "error"] + errors
-    xrepo = [r["text"] for r in recs if r["level"] == "error" and r["kind"] == "cross-repo"]
+    xrepo = [r["text"] for r in recs if r["kind"] == "cross-repo" and not r["standing"]]   # an error or a note (TD-421)
     note = "ledger fields checked"
     for r in lost:
         if r["level"] == "info":
@@ -3309,9 +3357,35 @@ def print_outside(mo):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN20
 STRUCTURAL = ("pr", "review", "base", "ledger", "board", "gates", "sources", "person", "reach")
 
 
-def check_pr(number, root, only=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
-    pr = FORGE.pr(number)
-    rows = []
+def pr_at(number: int, expect: str | None, wait: float) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """TD-379: the PR, and with `expect` the `head` row that stands for every other row when its head
+    is not that commit. An open PR is re-read for up to `wait` seconds first: the forge names a pushed
+    head seconds late (cadence.md §4.12.2)."""
+    end = time.monotonic() + wait
+    while True:
+        pr = FORGE.pr(number)
+        sha = pr.get("head_sha") or ""
+        if expect is None or F.head_is(sha, expect):
+            return pr, None
+        is_open = pr.get("state") == "open"
+        if not is_open or time.monotonic() >= end:
+            break
+        time.sleep(F.head_pause(wait))
+    why = (f"after {wait:.0f}s: a push the forge has not seen, one never made, or a later push. Run it again once "
+           "they agree" if is_open else f"and the PR is {pr.get('state')}, so its head no longer moves")
+    return pr, row("head", "unknown", f"the forge's head is {sha or 'unread'}, but --expect is {expect}, {why}; "
+                   "no row was judged (cadence.md §4.12.1)")
+
+
+def judged(res: dict[str, Any]) -> bool:
+    """False when --expect named another head, so that the result is the one `head` row (TD-379)."""
+    return all(r["rule"] != "head" for r in res["rows"])
+
+
+def check_pr(number: int, root: str | None, only: tuple[str, ...] | None = None, expect: str | None = None,
+             wait: float = 0.0) -> dict[str, Any]:
+    pr, stale = pr_at(number, expect, wait)
+    rows = [stale] if stale else []
     for rule, fn in (
         ("pr", lambda: row_pr(pr, root)),
         ("review", lambda: board_edit_or_review(pr, root)),
@@ -3327,7 +3401,7 @@ def check_pr(number, root, only=None):  # noqa: ANN001, ANN201  [cadence-baselin
         ("pushed", lambda: row_pushed(pr, root)),
         ("deploy", lambda: row_deploy(pr, root)),
     ):
-        if only is not None and rule not in only:
+        if stale or (only is not None and rule not in only):
             continue
         try:
             rows.append(fn())
@@ -3389,10 +3463,10 @@ def select_prs(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201
     return [p["number"] for p in prs]
 
 
-def print_text(results):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def print_text(results: list[dict[str, Any]]) -> None:
     for res in results:
         print(
-            f"PR #{res['pr']} {res['state'].lower()} — {res['title']}  [{res['verdict'].upper()}]"
+            f"PR #{res['pr']} {res['state'].lower()} at head {(res['head_sha'] or 'unread')[:7]} — {res['title']}  [{res['verdict'].upper()}]"
         )
         for r in res["rows"]:
             print(f"  {r['status'].upper():7} {r['rule']:9} {r['detail']}")
@@ -3453,11 +3527,11 @@ def write_whole(path, text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001,
             os.unlink(tmp)
 
 
-def gate_file(res, code):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def gate_file(res: dict[str, Any], code: int) -> str:
     """The gate file's text for one PR's result and the run's exit code (TD-231, see the module
-    doc): the verified form on 0, `unverified` on any other, nothing with no head to bind it to."""
+    doc): the verified form on 0, `unverified` on any other, nothing with no head to bind it to or none judged."""
     head = res.get("head_sha")
-    if not head:
+    if not head or not judged(res):   # TD-379: never bind a merge to a head --expect refused
         return ""
     lines = [f"pr {res['pr']}", f"expect {head}"]
     rows = {r["rule"]: r for r in res["rows"]}
@@ -3473,7 +3547,7 @@ def gate_file(res, code):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, AN
     return "\n".join(lines) + "\n"
 
 
-def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--pr", type=int)
@@ -3485,6 +3559,8 @@ def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, A
     ap.add_argument("--structural", action="store_true",
                     help="with --pr or --branch: only the rows that need no precheck (TD-244) — run before "
                          "precheck.py; never a merge's verdict")
+    ap.add_argument("--expect", metavar="SHA",
+                    help="with --pr or --branch: the head you just pushed; any other is unknown, and no row is judged")
     ap.add_argument("--trailers", metavar="FILE",
                     help="with --pr: write what the gate saw for the merge's trailers (TD-231)")
     args = ap.parse_args(argv)
@@ -3504,6 +3580,10 @@ def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, A
         print("--structural takes --pr or --branch, and never --trailers or --since", file=sys.stderr)
         return 2
 
+    if args.expect is not None and args.since:
+        print("--expect takes --pr or --branch, never --since", file=sys.stderr)
+        return 2
+
     root = repo_root()
     unread = load_forge(root)
     if unread:  # before the CLI check: gh is not the reason a GitLab origin cannot be read
@@ -3519,9 +3599,16 @@ def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, A
         except ValueError as e:
             print(f"bad --since: {e}", file=sys.stderr)
             return 2
+    expect, wait = None, 0.0
+    if args.expect is not None:
+        try:
+            expect, wait = F.expected_head(root or ".", args.expect), F.head_wait()
+        except ValueError as e:
+            print(f"CANNOT CHECK: {e}", file=sys.stderr)
+            return 2
     try:
         numbers = select_prs(args)
-        results = [check_pr(n, root, STRUCTURAL if args.structural else None) for n in numbers]
+        results = [check_pr(n, root, STRUCTURAL if args.structural else None, expect, wait) for n in numbers]
     except (GhError, F.ForgeUnreadable) as e:
         print(f"CANNOT CHECK: {e}", file=sys.stderr)
         return 2
@@ -3549,7 +3636,7 @@ def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, A
     if args.json:
         out = {"prs": results, "verdict": overall}
         if args.structural:
-            out["structural"] = list(STRUCTURAL)
+            out["structural"] = list(STRUCTURAL) if all(judged(r) for r in results) else []
         if args.since:
             out["direct"] = direct
             out["merged_outside"] = outside["listed"] if outside else []
@@ -3563,7 +3650,7 @@ def main(argv=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, A
         print(json.dumps(out, indent=1))
     else:
         print_text(results)
-        if args.structural:
+        if args.structural and all(judged(r) for r in results):
             print(f"structural rows only ({', '.join(STRUCTURAL)}): "
                   + ("fix the fails before spending a precheck" if overall == "fail" else
                      "now precheck.py, then the full check — this verdict merges nothing"))

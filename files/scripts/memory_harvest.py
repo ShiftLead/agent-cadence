@@ -98,6 +98,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cadence_config
 import cadence_layer
+import cadence_rule
 from nudge_user_attention import (
     HARVEST_RE,
     default_branch,
@@ -116,7 +117,7 @@ ROW_RE = re.compile(r"^\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*([0-9a-f]{12})\s*\|\
                     r"\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([^|]*?)\s*\|\s*$")
 PREAMBLE = """# Memory harvest record
 
-Every memory the harvest has judged (agent-cadence `docs/procedures/memory-harvest.md`, TD-125):
+Every memory the harvest has judged (agent-cadence `docs/procedures/memory-harvest.md`, agent-cadence#TD-125):
 the repo, the file, the first 12 hex of its sha256 when judged, the verdict, the date and where
 it went. `memory_harvest.py record` writes this table and nothing else does — never edit it by
 hand. A memory whose text changed since its row is shown again at the next run.
@@ -310,12 +311,8 @@ def write_stamp(layer: Path, line: str) -> None:
     lines = layer.read_text(encoding="utf-8").splitlines()
     at, fence = None, ""
     for i, ln in enumerate(lines):   # an example inside a code fence is not the stamp
-        f = cadence_layer.FENCE_RE.match(ln)
-        if fence:
-            fence = "" if f and f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence) and not f.group(2).strip() else fence
-        elif f:
-            fence = f.group(1)
-        elif HARVEST_RE.match(ln):
+        fence, fenced = cadence_rule.fence_step(fence, ln)
+        if not fenced and HARVEST_RE.match(ln):
             at = i
             break
     if at is not None:

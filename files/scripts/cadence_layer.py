@@ -27,6 +27,9 @@
                                to a file not there is a finding too, and it ends `gate: …`. In a repo
                                whose docs/cadence.toml sets publish-gate = "required" the gate exits
                                2 on a machine with no publish-names, which would otherwise pass everything.
+                               Without --accept every finding is shown; when some are in the repo it runs
+                               in and that repo's precheck passes a list, the last line names the list
+                               and the command that reads it, and any file with a finding that git does not track
                                --files-from LIST reads the files to check, NUL-separated (`-` is
                                stdin, as `git ls-files -z |` writes it), so the whole tree is one run
                                with one summary and one judgement of --accept — never under xargs,
@@ -99,6 +102,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -280,7 +284,6 @@ def where(r: dict) -> str:
 RULE_RE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*)?§((?:\d{1,4}|A)(?:\.\d{1,4}){0,4})(?:\*\*)?[ \t]+"
                      r"(override|add)(?:[ \t]*\*\*)?[ \t]*:(?:\*\*)?[ \t]*(.*)$", re.IGNORECASE)
 ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
-FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 TEXT_SHOWN = 100
 HOOK_SECTIONS = 30
 HOOK_WARNINGS = 5   # the session's context is no place for a list: --effective has the rest
@@ -299,7 +302,7 @@ def known_sections() -> set[str] | None:
     return set(sections) | {r.number for r in found}
 
 
-def rules(text: str) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
+def rules(text: str) -> list[dict]:
     """A layer's rules in order: {line, sec, verb, text} — sec and verb are None when unkeyed."""
     out, fence, comment, prev_blank = [], "", False, True
     try:   # the reader's own pattern, never re-typed (cadence.md §7.9)
@@ -307,13 +310,8 @@ def rules(text: str) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
     except ImportError:
         harvest_re = None
     for n, ln in enumerate(text.splitlines(), 1):
-        f = FENCE_RE.match(ln)
-        if fence:   # closed only by the same character, at least as long, and nothing after it
-            if f and f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence) and not f.group(2).strip():
-                fence = ""
-            continue
-        if f:
-            fence = f.group(1)
+        fence, fenced = cadence_rule.fence_step(fence, ln)
+        if fenced:
             prev_blank = False
             continue
         if comment or ln.lstrip().startswith("<!--"):
@@ -566,11 +564,45 @@ CODE_SPAN_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 DEAD_LINK_RE = re.compile(r"\]\((?!https?:|mailto:|#|/)([^)\s#]+)")
 
 
+def accept_hint(repo: str | None, settings: list[tuple[str, dict]], found_in: list[str]) -> str:
+    """The line a run without --accept ends with when it has findings in `repo` (the one it runs in) and
+    that repo's `precheck` passes an accept list: the list, and precheck's own command, which judges the
+    whole tree (over a few files --accept calls a link to an unnamed file dead). "" when there is none.
+    The list is only named, never applied: a check with no --accept shows every finding (TD-385)."""
+    # a finding in another repo (one's layer, checked from here) is not this list's to judge
+    found_in = list(dict.fromkeys(found_in))
+    if not repo or not any(cadence_config.repo_root(os.path.dirname(os.path.abspath(f))) == repo for f in found_in):
+        return ""
+    try:
+        precheck, _ = cadence_config.resolve("precheck", settings)
+    except cadence_config.ConfigError as e:
+        return f"note: no accept list was looked for: {e}"
+    # the shell's commands, a pipeline kept whole, over several lines too; a `cd` or a variable set by an
+    # earlier command is not carried over
+    joined = re.sub(r"\|[ \t]*(?:#[^\n]*)?\n\s*", "| ", str(precheck or "").replace("\\\n", " "))
+    for part in re.split(r"&&|\|\||[;\n]", joined):
+        try:
+            words = shlex.split(part)
+        except ValueError:   # cut inside a quote (`bash -c "a && b"`): no command to hand over
+            continue
+        if "--publish-check" in words and "--accept" in words[:-1]:
+            # its clean end must never pass for a file it does not read: git lists the tracked ones alone
+            tracked = set(git(repo, "ls-files", "-z")[1].split("\0"))
+            unread = [f for f in found_in
+                      if os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(os.path.abspath(f))), os.path.basename(f)),
+                                         repo) not in tracked]
+            but = f" (it does not read {', '.join(unread)}: not tracked in this repo, so judge the lines above)" if unread else ""
+            return (f"note: this repo's precheck accepts the findings listed in {words[words.index('--accept') + 1]}, which this "
+                    f"run did not read. To see only what is left to judge in its tracked files{but}, run from {repo}: {part.strip()}")
+    return ""
+
+
 def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     try:
         targets, notes = publish_targets(files)
         repo = cadence_config.repo_root(os.getcwd())
-        gate_key, _ = cadence_config.resolve("publish-gate", cadence_config.sources(repo))
+        settings = cadence_config.sources(repo)
+        gate_key, _ = cadence_config.resolve("publish-gate", settings)
     except cadence_config.ConfigError as e:
         print(f"cadence_layer: {e}", file=sys.stderr)
         return 2
@@ -666,6 +698,9 @@ def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: 
           + " — the current tree only: git history goes public too, and is not read")
     partial = read < len(targets) or any("no clean bill" in n for n in notes)
     if rules is None:
+        hint = accept_hint(repo, settings, [f for f, *_ in findings])
+        if hint:
+            print(hint)
         return 1 if found else (2 if partial else 0)
     for n, p, w, t, used in rules:
         if not used:

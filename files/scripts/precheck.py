@@ -71,7 +71,8 @@ of its wait, time, CPU and memory (TD-360): suite_slot.py --help.
 A run may go to another of the person's machines (TD-401): a free slot of a worker named in `suite-workers` is
 taken before one here, the command runs there in place of a clean worktree here, and the status is recorded from
 here. A worker that gives no verdict records nothing, and the run starts again on this machine, in its old place in
-the line (suite_worker.py --help; CADENCE_SUITE_WORKERS=off uses no worker).
+the line (suite_worker.py --help; CADENCE_SUITE_WORKERS=off uses no worker). A `[precheck-paths]` command always runs
+here: a docs check such as `ledger.py --check` reads this machine's roster (TD-419).
 
 A head whose tree already passed (TD-245): --pr first looks for an earlier head of the same PR with
 the identical tree (`git rev-parse <sha>^{tree}`) — among the head's own commits not on its base and
@@ -142,7 +143,6 @@ def _stopped(signum: int, _frame: object) -> None:
     raise SystemExit(128 + signum)
 
 
-HEAD_WAIT = 30.0   # TD-186: seconds to wait for the forge to see a push (PRECHECK_HEAD_WAIT)
 CONTEXT = "cadence/precheck"   # parity (cadence.md §7.9): check_cadence.py's row_ci reads this name
 
 
@@ -572,25 +572,13 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         except F.ForgeUnreadable as e:
             print(f"precheck: cannot read PR {a.pr}: {e}", file=sys.stderr)
             return 2
-        expect = None
-        if a.expect is not None:
-            if a.expect.startswith("-"):
-                print(f"precheck: --expect {a.expect!r} is no sha", file=sys.stderr)
-                return 2
-            r = git("rev-parse", "--verify", "-q", f"{a.expect}^{{commit}}", cwd=root)
-            expect = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else a.expect.lower()
-            if not re.fullmatch(r"[0-9a-f]{7,64}", expect):
-                print(f"precheck: --expect {a.expect!r} is no commit here and no sha", file=sys.stderr)
-                return 2
         # TD-186: the forge's head lags a push by seconds, and a precheck started in the same breath
         # would test and pass the previous head. Re-read until the head is the commit we expect.
         try:
-            wait = float(os.environ.get("PRECHECK_HEAD_WAIT", HEAD_WAIT))
-        except ValueError:
-            wait = float("nan")
-        if not 0 <= wait <= 600:   # nan and inf fail it too
-            print(f"precheck: PRECHECK_HEAD_WAIT={os.environ.get('PRECHECK_HEAD_WAIT')!r} is no "
-                  "number of seconds from 0 to 600", file=sys.stderr)
+            expect = None if a.expect is None else F.expected_head(root, a.expect)
+            wait = F.head_wait()
+        except ValueError as e:
+            print(f"precheck: {e}", file=sys.stderr)
             return 2
         end = time.monotonic() + wait
         while True:
@@ -599,7 +587,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
                 return got
             pr, sha = got
             if expect is not None:
-                lag = None if sha.startswith(expect) else ("--expect", expect)
+                lag = None if F.head_is(sha, expect) else ("--expect", expect)
             else:
                 lag = F.head_lag(root, pr)
             if lag is None:
@@ -610,7 +598,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
                       "seen, one never made, or a later push); nothing ran. Run it again once they agree (cadence.md §4.12.2)",
                       file=sys.stderr)
                 return 2
-            time.sleep(max(0.05, min(3.0, wait / 10)))
+            time.sleep(F.head_pause(wait))
         what = f"PR {a.pr}"
         fork = pr.get("cross_repo") is not False   # only --fork-ok gets here with one
         if fork:
@@ -666,8 +654,9 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
     ended: str | None = "not-run"
     try:
         try:
-            # TD-401: a fork's code was let run on this machine alone
-            pool = W.Pool(use.rec["repo"] or "") if counted and not fork else None
+            # TD-401: a fork's code was let run on this machine alone. TD-419: a docs-only command reads what only this
+            # machine has (`ledger.py --check` looks up other repos' entries in their clones), so on a worker it checks less
+            pool = W.Pool(use.rec["repo"] or "") if counted and not fork and not narrowed else None
             slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use, pool=pool, since=since) if counted else None
         except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
             print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
