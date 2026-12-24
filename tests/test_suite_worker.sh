@@ -23,7 +23,7 @@ opts=
 while [ "${1:-}" = -o ]; do opts="$opts $2"; shift 2; done
 h=$1; shift
 for o in ForwardAgent=no ForwardX11=no ClearAllForwardings=yes; do [[ " $opts " == *" $o "* ]] || echo "$o: $*" >> "$FAKE/forwarded"; done
-echo "$h" >> "$FAKE/ssh"
+echo "$h" >> "$FAKE/ssh"; cat /proc/self/oom_score_adj >> "$FAKE/score" 2>/dev/null
 [ -e "$FAKE/down" ] && { echo "ssh: connect to host $h port 22: No route to host" >&2; exit 255; }
 unset CADENCE_SUITE_DIR CADENCE_SUITE_WORKERS
 export HOME="$FAR" USER=far XDG_RUNTIME_DIR="$FAR" DBUS_SESSION_BUS_ADDRESS=x
@@ -66,7 +66,7 @@ pr() { printf '{"number":7,"url":"u","state":"OPEN","title":"t","body":"","baseR
 pr false
 cfg() { mkdir -p "$R/docs"; printf "precheck = '''%s'''\n" "$1" > "$R/docs/cadence.toml"; }
 workers() { printf '[[suite-workers]]\nhost = "far1"\ndir = "sw"\nrepos = ["repo"]\nmemory = "1M"\ncpus = 3\n%s\n' "${1:-}" > "$AGENT_CADENCE_REG_DIR/cadence.toml"; }
-fresh() { rm -f "$FAKE"/{posts,ssh,systemctl,unit,down,cut,nostart,newcomer,int}; touch "$FAKE/posts"; }
+fresh() { rm -f "$FAKE"/{posts,ssh,score,low,systemctl,unit,down,cut,nostart,newcomer,int}; touch "$FAKE/posts"; }
 run() { ( cd "$R" && timeout 60 python3 "$SCRIPTS/precheck.py" "$@" 2>&1 ); }
 clean() { [ -z "$(ls "$FAR/sw/runs")" ] && [ -z "$(git --git-dir="$FAR/sw/repos/repo.git" for-each-ref refs/precheck)" ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ]; }
 
@@ -98,6 +98,16 @@ for u in ("https://tok@h/r", "HTTP://a:p@ss@h/r", "ssh://git:pw@h/r", "ssh://git
 git init -q "$TMP/login"; git -C "$TMP/login" remote add origin https://tok@example.invalid/r
 out=$(PYTHONPATH="$SCRIPTS" python3 -c 'import sys, suite_worker as W; print(W._refs(sys.argv[1], "")["url"])' "$TMP/login")
 [ "$out" = https://example.invalid/r ] && ok "2i the URL sent to the worker is the one with no login" || bad "2i $out"
+
+# 2j. the ssh that carries a run is not first in line for this machine's OOM killer; a run that stays here is. A precheck
+# around this test is first in line itself, so the score is put as low as this machine lets it be: 0 is refused under systemd's user manager
+fresh; cfg 'cat /proc/self/oom_score_adj'
+out=$(for low in 0 100 200 500 900; do echo $low > /proc/$BASHPID/oom_score_adj && break; done 2>/dev/null; cat /proc/$BASHPID/oom_score_adj > "$FAKE/low" 2>/dev/null
+  run --pr 7 --no-reuse --no-record; echo ==; CADENCE_SUITE_WORKERS=off run --pr 7 --no-reuse --no-record)
+low=$(cat "$FAKE/low")
+if [ -z "$low" ] || [ "$low" = 1000 ]; then echo "SKIP: 2j no /proc score on this machine, or none below the highest"
+elif [ "$(sort -u "$FAKE/score")" = "$low" ] && grep -qx 1000 <<< "${out#*==}"; then ok "2j only a suite that runs here asks the OOM killer to go first"
+else bad "2j low=$low $(sort "$FAKE/score" | uniq -c) $out"; fi
 
 # 3. a red there is a red; with no name the status names no host
 workers; fresh; cfg 'echo "FAILED tests/a.py::t - x"; exit 4'; out=$(run --pr 7); rc=$?
