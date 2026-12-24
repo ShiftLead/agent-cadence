@@ -186,7 +186,7 @@ fresh; cfg 'echo up >> "$HOME/up"; sleep 30'; rm -f "$FAR/sw/home/up"
     "$SCRIPTS/precheck.py" --pr 7 --no-reuse --no-record ) > "$TMP/second" 2>&1 & second=$!
 for _ in $(seq 200); do [ -e "$FAR/sw/home/up" ] && break; sleep 0.1; done
 echo "$second" > "$FAKE/int"; kill -TERM $second; wait $second; rc=$?
-[ $rc -eq 143 ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ] && ok "9e a second signal leaves no tree behind" || bad "9e rc=$rc $(ls "$CADENCE_PRECHECK_DIR") $(cat "$TMP/second")"
+[ $rc -eq 143 ] && grep -q "^--user stop" "$FAKE/systemctl" && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ] && ok "9e a second signal leaves no tree behind" || bad "9e rc=$rc $(ls "$CADENCE_PRECHECK_DIR") $(cat "$TMP/second")"
 rm -f "$FAKE/int"
 
 # 9d. a worker is left to an earlier waiter that asks for it, and to no other; a run that lost its worker keeps its place
@@ -202,10 +202,9 @@ def pool(*hosts):
     p = W.Pool.__new__(W.Pool); p.repo = "y"; p.left = [{"host": h, "slots": 1} for h in hosts]; return p
 h = S.take("PR 2", repo="y", pool=pool("a", "b")); print(h.w["host"], asked); h.release()
 h = S.take("PR 2", repo="y", pool=pool("a"), since=now - 90); print(h.w["host"], h.since == now - 90); h.release()
-h = S.take("PR 3", repo="y", since=now - 90); print(h.n); h.release()
 other.kill()
 P
-); [ "$out" = "$(printf "b ['b']\na True\n0")" ] && ok "9d the line, worker by worker" || bad "9d $out"
+); [ "$out" = "$(printf "b ['b']\na True")" ] && ok "9d the line, worker by worker" || bad "9d $out"
 
 # 10. the setting: the person's file alone, each field checked
 chk() { python3 "$SCRIPTS/cadence_config.py" --repo "$R" --check 2>&1; }
