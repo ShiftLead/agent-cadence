@@ -38,6 +38,7 @@ You write a design and take it through its review rounds to a Go. Read a rule's 
 - the person buys another round: §4.8.22
 - you file the builds: §2.1, §2.3, §2.4, §2.10, §7.7
 - something waits on the person: §3.3, §3.5, §2.14
+- the design states a boundary: §7.10.1
 - the design adds or changes a rule: §7.9, §3.7, §7.4
 - you open or merge its pull request: §4.1, §4.8, §4.11, `procedures/cadence.md` step 5
 

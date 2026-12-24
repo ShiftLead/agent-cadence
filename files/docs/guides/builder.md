@@ -39,7 +39,7 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 - you file an entry: §2.3, §2.4, §2.10, §2.11, §2.13
 - you finish part of an entry, or archive one: §2.7, §2.8
 - you write a test or a check: §7.11, §7.12
-- you add a dependency: §7.18
+- you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18
 - a push is refused for a secret, or was not scanned: §7.20
 - the precheck fails, waits or needs setting up: §4.12
 - something waits on the person: §3.3, §3.5, §2.14

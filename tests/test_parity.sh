@@ -252,7 +252,9 @@ for phrase in ("break the change in your own tree", "run the tests that cover it
                "A fork's pull request is read and never run", "a failure that reads as success", "the change left stale",
                "A bug's fix with no test that fails without it is `build-changing`, unless the pull request says why no test can hold it and how it was checked"):
     check(f"  ... and §4.8.23 says it too: {phrase[:50]}", phrase in ask23, ask23[:200])
-for guide, line in (("reviewer", "- the change is code: §4.8.23, §7.15, §7.16, §7.17"), ("builder", "- you add a dependency: §7.18")):
+for guide, line in (("reviewer", "- the change is code: §4.8.23, §7.15, §7.16, §7.17"), ("builder", "- you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18"),
+                    ("designer", "- the design states a boundary: §7.10.1"), ("auditor", "- you audit code: §4.12.15"),
+                    ("auditor", "- you audit tests or checks: §7.10, §7.10.1, §7.11, §7.12, §7.14")):
     check(f"guides/{guide}.md says when to read the page: {line[2:]}", line in read(f"files/docs/guides/{guide}.md").splitlines())
 for guide, nums in (("builder", ("7.15", "7.16", "7.17", "7.19")), ("reviewer", ("4.8.23",))):
     lines_ = [CR.GUIDE_LINE_RE.match(l) for l in read(f"files/docs/guides/{guide}.md").splitlines()]

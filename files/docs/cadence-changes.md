@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-24 — Which check may stop a merge is a rule, and each boundary the design states has a test
+Do: put a check in `precheck` only when it judges the change alone. Before you push a package you add or upgrade, run `osv-scanner` on the lock file, and with no such tool say *not checked* in the pull request. Hold a boundary you state with a test, named at the end of its line in the repo's map. Once for each repo: list in the map the boundaries its design states, and file an entry for each that has no test, its ID at the end of the line until the test exists; a map that lists them already is done.
+See: cadence.md §4.12.15, §7.10.1, §7.18; TD-373.
+
 ## 2026-12-24 — Each push is searched for keys and passwords before it leaves the machine
 Do: install betterleaks 2.0.3 or a later 2.x on your PATH (https://github.com/betterleaks/betterleaks/releases), or run `agent-cadence run check_secrets.py --ask` when the line at a session's start says to. A push refused for a secret: take it out of the commit that adds it. One *not scanned for secrets*: run the command its line gives before you open or merge the pull request. Once for each repo: look for a ledger entry that says its history was searched; with none, run `agent-cadence run check_secrets.py HEAD` and file one that says so and at which commit, and nothing of what was found, since a ledger may be public. Where a place looks real, put an item on the board in the same commit, which names no place and asks the person to run it, and tell a person who is there of the places directly. Rewrite no history.
 See: cadence.md §7.20, §9.18.4 (`secret-scan = "off"`); `agent-cadence run check_secrets.py --help`; TD-378.

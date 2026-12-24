@@ -43,4 +43,5 @@ test_parity.sh
 # root: test_lint_set.sh 1 files/lint and files/scripts alone
 # root: test_readme_sync_table.sh 1 sync.sh, README.md and files/
 # root: test_rule_moves.sh 2 files/ and docs/plans/rule-moves/
+# root: test_stdlib_only.sh 2 git ls-files on the *.py of files/scripts and launcher, and copies those
 # root: test_sync_provenance.sh 1 git ls-files on files/
