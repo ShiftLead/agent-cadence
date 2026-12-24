@@ -3,24 +3,79 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-386",
+ "holder": null,
  "branch": "build-td-386",
  "pr": 425,
  "entered_at": "2026-12-23T23:27:36Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-386",
+   "to": "merge",
+   "head": "5acbd5807eb95be0b625d0ea1c5fecd26d1d905b",
+   "run": {
+    "session": "ao-agent-cadence-build-td-386",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T23:27:36Z",
+    "ended": "2026-12-24T00:01:36Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1422705,
+      "cache_write": 94461,
+      "input": 36,
+      "output": 12525,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2909
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 318504,
+      "cache_write": 76124,
+      "input": 14,
+      "output": 11308,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4495
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-24T00:01:36Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-386": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null,
+ "merging": {
+  "head": "5acbd5807eb95be0b625d0ea1c5fecd26d1d905b",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
