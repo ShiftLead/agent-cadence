@@ -139,6 +139,10 @@ never a fake pass):
               With `precheck` set (docs/cadence.toml, TD-117), an OPEN PR whose head
               carries no `cadence/precheck` status is unknown, whatever else ran: run
               scripts/precheck.py --pr N (cadence §4.12).
+              A precheck status that carries `[lint-change +<a> -<r> fn <m>]` has it
+              repeated here: a commit's `Lint-change:` trailer let more pass the lint
+              (codes recorded and no longer recorded, changed functions with a
+              recorded missing hint), so read its reason (TD-331).
               On an OPEN PR a ⚠ names a repo with no `precheck` and each tracked
               workflow under .github/workflows/ that runs on every pull_request or
               push to the default branch (cadence §4.12.11), never the verdict. The
@@ -1107,6 +1111,11 @@ def _judge(pr, sha, runs):
             return row("ci", "unknown", f"precheck is set (docs/cadence.toml) and {sha[:7]} carries no "
                        f"{PRECHECK} status — run {RUN_PRECHECK} --pr {pr.get('number')} (cadence.md §4.12)")
     out = _judge_read(pr, sha, runs)
+    # TD-331: a PR that let more pass the lint said so in a commit's `Lint-change:` trailer, and whoever
+    # merges sees it here on a green run
+    import precheck  # sibling SYNC script: the status's one writer, and the mark's pattern
+    out["detail"] += "".join(f"; {m}" for r in runs if r.get("name") == PRECHECK and r.get("conclusion") == "success"
+                             if (m := precheck.lint_mark(r.get("description"))))
     # TD-231: the head the precheck passed, for the gate file's `Precheck:` — the status itself,
     # read as this row read it, never the row's verdict (which can also pass on check runs)
     if want and any(r.get("name") == PRECHECK and r.get("status") == "completed"

@@ -317,6 +317,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
   - §4.8.19: the item names the synopsis and does not repeat it (TD-249).
   - §4.8.20: the item names its gate and the builds it holds (TD-221), in ledgerboard v2.6's form, so that the gate sweep does not file a `Go | Not yet` item for each build. It is the hold §2.4 puts on a design still in conversation, carried on, and not a second rule.
   - §4.8.22: the round is an entry in the design's hold so that no reader takes the design for a live decision while the round runs, and no `Go` lifts it before the round's reviews have read the fixes the person bought it for. A round can outlast the sweep's re-ask window, which is why the sweep defers the design's decision, and a held build's with the same gate, while the round's entry is open (ledgerboard v3.5, TD-295).
+- **What a code review looks for besides the diff's logic (§4.8.23, TD-316, 2026-12-23):** the faults of §7.15, §7.16 and §7.17 are the ones reviews kept finding with nobody asked to look, so the reviewer is asked for each. Reading does not show that a test would pass without the change; breaking the change does. The procedure's prompt says it in words and does not only cite the rule, since a reviewer may never open a page it is only pointed to, as at least half of the build sessions counted did not (§7.15's reasons). The exception for a fork's pull request is §4.12.3's: breaking the change means running a stranger's code. The options are in ADR `docs/plans/2026-12-23-what-the-cadence-says-of-code.md`, agent-cadence.
 
 ### §4.9 The review leaves evidence on the PR
 
@@ -333,12 +334,14 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **Moved here by the cut (TD-323, 2026-12-22), by rule:**
   - §4.12: the precheck uses no CI minutes, and its status outlives the session (TD-117). That the row judges only what the base branch requires is TD-178.
   - §4.12.2: the `ci` row compares the heads so that it never gives the stale head's verdict (TD-186).
-  - §4.12.4 to §4.12.6: slots are TD-305, their order TD-328, the OOM score TD-307 and the worktree on disk TD-306. The OOM score is raised in the child alone, so the precheck's own process keeps its own and its slot is freed when the command is killed; a person's session loses its context and its turn, where a test worker's run can be made again. The worktree and what the command installs in it are hundreds of megabytes for minutes, and on a `tmpfs` they are charged to the one memory limit the machine's sessions share. A waiting unattended run is promoted so that it is never held back for ever. The PR is read again after a wait because a run on a replaced head holds, for minutes, a slot that other suites wait for (TD-357); an unreadable PR does not stop the run, since the wait is already spent.
+  - §4.12.4 to §4.12.6: slots are TD-305, their order TD-328, the OOM score TD-307 and the worktree on disk TD-306. The OOM score is raised in the child alone, so the precheck's own process keeps its own and its slot is freed when the command is killed; a person's session loses its context and its turn, where a test worker's run can be made again. The worktree and what the command installs in it are hundreds of megabytes for minutes, and on a `tmpfs` they are charged to the one memory limit the machine's sessions share. A waiting unattended run is promoted so that it is never held back for ever. The PR is read again after a wait because a run on a replaced head holds, for minutes, a slot that other suites wait for (TD-357); an unreadable PR does not stop the run, since the wait is already spent. Each run leaves a line of what it used (TD-360) because every suite is counted as the same size, and only a record of ordinary load can say whether that is right; the peak is sampled PSS in the usual case, since a precheck shares its caller's cgroup, and `ru_maxrss` is only the largest single process.
   - §4.12.7: TD-151. §4.12.8: TD-155; the repo owns its globs because only it knows which files its tests read.
   - §4.12.9: a force-push can replace a head, so the reflogs are searched too (TD-245).
   - §4.12.10: with no `CADENCE_HOST` and no `host-alias` the status names no host, since a public repo's every head would show the machine's own name (TD-240). The comment that lists every name is TD-303.
   - §4.12.11: Actions minutes are one pool across every repo on the account, and when they stop every pull request reads red for a reason that says nothing about the code (TD-148). The command is read from the checkout running the gate so that a pull request cannot change the check it is judged by. GitLab files the status under a pipeline, which the `ci` row reads by name (TD-118).
   - §4.12.12: any event may post to a PR's head through the API, `issue_comment` and `workflow_run` among them, so an event nobody listed counts (TD-163).
+- **A recommended lint set (§4.12.13, TD-330, 2026-12-23):** §4.12 told a repo to lint and not which rules, so each guessed. The set has one home here, a generation of it never changes, and its script teaches each failure, since no linter's own settings can carry our words. A per-file ignore is refused because it gives no reason and hides every later fault in the file. The design, with what was tried on ruff, is agent-cadence's `docs/plans/2026-12-17-recommended-lint-set-and-baseline.md` (TD-317).
+- **The lint clean-up (§4.12.14, TD-370, 2026-12-23):** a recorded fault fails nothing, so nobody would come back to it. Each closed entry files the next, and only one is open at a time, so that a large repo's ledger is not buried under its old faults; the sweep is there for the entry nobody took.
 
 ### §4.14 Your own forge and repo
 
@@ -405,6 +408,19 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 
 - **One line ending, chosen once.** Without a rule each repo has whatever its editors left: on 2026-10-28 two consumer repos held about 280 and 190 CRLF files, mostly from a Windows clone's `core.autocrlf`. The cost lands on scripted edits: Python's text-mode `open()` reads `\r\n` as `\n`, so a one-line edit to a CRLF file writes the whole file back as LF, and a 3-line change became a 136-line diff that collided with every branch touching the file, caught only in review. A guard that forbids *mixing* stops the spread but makes conversion a collision paid file by file; one `--renormalize` commit pays it once. A pre-commit check was considered and left until the backfills show CRLF still coming back with the attribute in place (TD-187).
 - **Its lead (TD-322, 2026-12-22):** the lead replaced the title *Text is LF* (TD-187).
+
+### §7.15 to §7.19 What a builder is told of the code
+
+- **The evidence (TD-316, 2026-12-23, ADR `docs/plans/2026-12-23-what-the-cadence-says-of-code.md`, agent-cadence):** the cadence said to test, to lint and to have code reviewed, and almost nothing of the code itself. The `cadence-review:` comments marked `code` on 188 merged pull requests were read, 138 of this system's own repo and 50 of ShiftLead's, and each distinct finding was put under the one item of the list it fits best. It is a hand count with judgement calls, good for the order of size and no more:
+  - an error dropped, or a failure read as success, as empty or as nothing: 59 and 8 (§7.15);
+  - a missing test, or one that passes with the change undone: 60 and 13 (§7.16); none was counted as a bug's fix with no test;
+  - replaced code or tests left behind: 3 and 1, and a comment or document still describing the old way: 25 and 20 (§7.17);
+  - a value that may be missing and is not handled: 1 and 1; a type hint, a dependency, a change that does several things, size or complexity: none. **A zero is weak evidence**, since no reviewer was asked to look.
+- **Why lines and not a page of good practice:** of 708 ShiftLead build sessions the median read none of the rulebook's rules, so what a builder must do every time is a line of its guide. Strong models wrote those pull requests, so the first three are what a strong model still gets wrong unasked.
+- **§7.15:** typical were a git read that timed out taken as *the file is absent*, and a failing `docker ps` taken as *no container*.
+- **§7.18** has a page and no guide line of its own, though no review reported a dependency: only a session that adds one reads it, and a diff does not show a reviewer that the name was looked up or its faults checked.
+- **§7.19** is there because the person asked for it, and most changes to Python write hints.
+- **Left out:** that a change does one thing, and any figure for the size of a function or a file. The ADR says what would bring each back.
 
 ## 8. Subagent discipline
 

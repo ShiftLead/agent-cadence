@@ -45,14 +45,51 @@ stand free for up to one look while the first in line has not looked yet. A wait
 looks (15 s, a stopped process) is passed over, as a dead one is, and takes its place again when it looks
 again; a wait file with no `unattended` or `seen` (an older pin's) reads as interactive and always seen.
 
+Each run leaves one JSON line in `use.jsonl` beside the slots when it ends (TD-360), which changes nothing
+about which run goes when. The path is resolved when the run begins to wait, so a holder may point HOME or
+CADENCE_SUITE_DIR elsewhere afterwards. A field the holder cannot know is null:
+    at          when it ended, seconds since 1970
+    repo, what  as in the slot's record; `cmd` the `[cmd <12 hex>]` mark of the command (precheck.py); `commit`
+    scope       `full`, or `docs-only` for a [precheck-paths] command
+    ended       `passed`, `failed`, `bound` (at CADENCE_SUITE_MAX), `stopped` (by a signal), or `not-run`: it
+                ran nothing after its wait (the PR had changed, or no clean worktree could be made)
+    waited_s    seconds waited for the slot; null for a run that takes none
+    ran_s       seconds run; null when it never ran, as are the four after it
+    cpu_s       CPU seconds: the cgroup's `cpu.stat` where the run has a cgroup of its own (one that held no
+                other process when it began), else the rusage of the children, with the holder's own where the
+                holder is the suite. rusage misses a process that outlives the run or is never waited for, such
+                as a tmux server; a precheck ended by a kill takes the last sample of its processes' times if more.
+                A small process of ours takes the samples: a cgroup's figures count it, the others do not
+    peak_mem    bytes: the cgroup's `memory.peak` where it is the run's own, else the most that the run's
+                processes held together (PSS), sampled at least every 5 s, so a shorter peak can be missed
+    mem_by      `cgroup` or `pss`. A cgroup's figure counts file cache, PSS does not
+    others      how many other slots were held when it began to run
+    limit       N
+    unattended  whether no person waited on it
+    cores       how many cores it could use: its CPU affinity and its cgroups' quotas, not what was idle
+precheck.py runs its command as a child and says how it ended. A holder that called `take()` is itself the
+suite: it calls `slot.ended("passed")` (or another word above) once its workers have ended, which writes the
+line and keeps the slot; one that said nothing leaves a line with `ended` null at `release()` or at its exit.
+A run inside a holder leaves none, nor does a pass taken over from an earlier head, a run killed outright or
+stopped while it writes its line, or a holder that called `take()` and is ended by a signal it does not catch: no handler is installed in it. The
+file keeps the newest 5000 lines. A line that cannot be measured or written stops nothing.
+
     suite_slot.py status        the limit, where it came from, the holders and the waiters (--json)
+    suite_slot.py usage         per repo and command: the runs, and the median and 90th percentile of the wait,
+                                the run time, the cores used and the peak memory, each over the lines that have it (--json)
 """
 
 from __future__ import annotations
 
+import atexit
+import contextlib
 import fcntl
 import json
+import math
 import os
+import resource
+import select
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -69,6 +106,11 @@ ENV_UNATTENDED = "CADENCE_SUITE_UNATTENDED"
 CG = Path("/sys/fs/cgroup")
 GB = 1024 ** 3
 ENV_SLOT = "CADENCE_SUITE_SLOT"
+USE_FILE = "use.jsonl"  # one line a run (TD-360); never a name `slot-*` or `wait-*` matches
+USE_LINES = 5000        # the newest kept, about 2 MB
+USE_LOCK_S = 2.0        # the longest a run waits for another's write of its line
+SAMPLE = 5.0            # seconds between looks at a run's processes; the first few come sooner
+ENDS = ("passed", "failed", "bound", "stopped", "not-run")
 
 
 def slot_dir() -> Path:
@@ -269,11 +311,312 @@ def room(others: list[dict]) -> str | None:
     return None
 
 
-class Slot:
-    """A held slot: its open, locked file. Closing it (or the process ending) frees it."""
+# --- what a run used (TD-360): one line in USE_FILE, and never in the run's way ---
 
-    def __init__(self, fd: int, n: int, path: Path, waited: float) -> None:
-        self.fd, self.n, self.path, self.waited = fd, n, path, waited
+def _procs() -> dict[int, tuple[int, int, int, int]]:
+    """Every process: pid -> (parent, session, start, CPU ticks with those of the children it waited for)."""
+    out = {}
+    for e in os.listdir("/proc"):
+        if e.isdigit():
+            try:
+                with open(f"/proc/{e}/stat", encoding="utf-8", errors="replace") as fh:
+                    f = fh.read().rsplit(")", 1)[1].split()
+                out[int(e)] = (int(f[1]), int(f[3]), int(f[19]), sum(map(int, f[11:15])))
+            except (OSError, ValueError, IndexError):
+                pass   # it ended meanwhile
+    return out
+
+
+def _tree(root: int, procs: dict[int, tuple[int, int, int, int]], seen: set[tuple[int, int]]) -> set[int]:
+    """The live pids of a run: `root`, its session's and all below them, and those seen in it before (`seen`,
+    by pid and start), so one whose parent ended still counts."""
+    kids: dict[int, list[int]] = {}
+    for pid, (parent, *_) in procs.items():
+        kids.setdefault(parent, []).append(pid)
+    todo = [p for p, (_, sess, start, _) in procs.items() if p == root or sess == root or (p, start) in seen]
+    out: set[int] = set()
+    while todo:
+        p = todo.pop()
+        if p not in out:
+            out.add(p)
+            todo += kids.get(p, [])
+    return out
+
+
+def _pss(pid: int) -> int | None:
+    try:
+        with open(f"/proc/{pid}/smaps_rollup", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("Pss:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass   # it ended meanwhile, or is not ours to read
+    return None
+
+
+def _cpu_stat(cg: Path) -> float | None:
+    """The cgroup's CPU seconds so far."""
+    try:
+        for line in (cg / "cpu.stat").read_text(encoding="utf-8").splitlines():
+            if line.startswith("usage_usec "):
+                return int(line.split()[1]) / 1e6
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _own_cgroup() -> Path | None:
+    """This process's cgroup when nothing but it and what it started is in it, else None."""
+    cg = _cgroup_of()
+    try:
+        pids = {int(x) for x in (cg / "cgroup.procs").read_text(encoding="utf-8").split()} if cg else set()
+        if not cg or not pids or any(p.is_dir() for p in cg.iterdir()):
+            return None
+    except (OSError, ValueError):
+        return None
+    procs = _procs()
+    mine = _tree(os.getpid(), procs, set())
+    return None if any(p == 0 or (p in procs and p not in mine) for p in pids) else cg   # 0: outside our pid namespace
+
+
+def _cores() -> float:
+    return min([float(len(os.sched_getaffinity(0))), *(_cpus([c]) for c in _chain(_cgroup_of()))])
+
+
+def _rusage(own: bool) -> float:
+    rs = [resource.getrusage(resource.RUSAGE_CHILDREN)] + ([resource.getrusage(resource.RUSAGE_SELF)] if own else [])
+    return sum(r.ru_utime + r.ru_stime for r in rs)
+
+
+def _try_(fn):
+    """fn(), or None when it cannot say: a figure that cannot be had is null."""
+    try:
+        return fn()
+    except Exception:   # noqa: BLE001 — the record never stops a run
+        return None
+
+
+def _append(path: Path, rec: dict) -> None:
+    """Add one line under a lock, so runs ending together each keep theirs, and keep the newest USE_LINES."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path.parent / ".use.lock", os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        end = time.monotonic() + USE_LOCK_S
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    raise
+                time.sleep(0.02)
+        had = path.read_bytes() if path.exists() else b""
+        new = json.dumps(rec).encode() + b"\n"
+        lines = had.splitlines(keepends=True)
+        if lines and not had.endswith(b"\n"):   # a line cut short by a full disk is closed first
+            lines[-1] += b"\n"
+        if len(lines) >= USE_LINES:
+            tmp = path.parent / ".use.tmp"
+            tmp.write_bytes(b"".join(lines[len(lines) - USE_LINES + 1:]) + new)
+            os.replace(tmp, path)
+        else:
+            with open(path, "ab") as f:
+                f.write((b"\n" if had and not had.endswith(b"\n") else b"") + new)
+    finally:
+        os.close(fd)
+
+
+class Use:
+    """One run's line (the module's docstring). `begin()` when it starts to run, `end(how)` when it stops
+    (the first call counts), `finish(how)` writes the line, once. None of them raises an error of its own."""
+
+    def __init__(self, what: str, repo: str = "", unattended: bool | None = None, commit: str | None = None,
+                 cmd: str | None = None, scope: str | None = None) -> None:
+        self.pid = os.getpid()
+        self.path = _try_(lambda: slot_dir() / USE_FILE)   # now: the holder may move HOME later
+        self.on = self.path is not None and not _try_(nested)
+        self.rec: dict = dict.fromkeys(("at", "repo", "what", "cmd", "scope", "commit", "ended", "waited_s", "ran_s", "cpu_s",
+                                        "peak_mem", "mem_by", "others", "limit", "unattended", "cores"))
+        self.rec.update(repo=repo or None, what=what, cmd=cmd, scope=scope, commit=commit,
+                        unattended=unattended_env() if unattended is None else unattended)
+        self.root = self.skip = 0
+        self.t0: float | None = None
+        # all set here: a signal's exception may leave begin() at any line, and end() still has to answer
+        self.cpu0: float | None = None
+        self.cg: Path | None = None
+        self.cg0: tuple[float | None, int | None] = (None, None)
+        self.pipe = -1   # what the sampler has seen, read at the end
+        self.over = self.written = False
+        self.peak = self.ticks = 0
+        self.seen: set[tuple[int, int]] = set()
+
+    def begin(self, child: int | None = None) -> None:
+        """The run starts: `child` is its process, or None when this process is the suite."""
+        if self.on:
+            _try_(lambda: self._begin(child))
+
+    def _begin(self, child: int | None) -> None:
+        self.root = child or self.pid
+        self.t0 = time.monotonic()
+        self.cg = _try_(_own_cgroup)
+        if child is not None and self.cg != _try_(lambda: _cgroup_of(child)):   # a child in a scope of its own: ours is not the run's
+            self.cg = None
+        self.cg0 = (_cpu_stat(self.cg), _num(self.cg / "memory.peak")) if self.cg else (None, None)
+        _try_(self._sampler)   # after the cgroup is judged: the sampler is in it, and is not the run's
+        self.cpu0 = _try_(lambda: _rusage(child is None))
+        self.rec["others"] = _try_(lambda: sum(1 for h in holders(self.path.parent) if h.get("pid") != self.pid))
+        self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
+        self.rec["cores"] = _try_(_cores)
+
+    def look(self) -> None:
+        """One sample of the run's processes: their PSS together, and their CPU."""
+        with contextlib.suppress(Exception):
+            procs = _procs()
+            pids = _tree(self.root, procs, self.seen) - {self.skip}
+            self.seen = {(p, procs[p][2]) for p in pids}
+            self.ticks = max(self.ticks, sum(procs[p][3] for p in pids))
+            self.peak = max(self.peak, sum(_pss(p) or 0 for p in pids))
+
+    def _sampler(self) -> None:
+        """Start the process that looks at the run while it runs (watch()). Not a thread: one makes a fork of the
+        suite warn from Python 3.12 on, and hooks around the fork would swallow a signal's exception. It is no child
+        of ours either, so a suite that waits for any child never meets it. It ends when our end of the pipe closes."""
+        self.pipe, w = os.pipe()
+        try:
+            os.set_blocking(self.pipe, False)
+            subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "_watch", str(self.root), str(w)], pass_fds=(w,),
+                           cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=10, check=False)
+        finally:
+            os.close(w)
+
+    def _seen_by_sampler(self) -> None:
+        """Take in the most the sampler saw, and let it end."""
+        fd, self.pipe = self.pipe, -1
+        if fd < 0:
+            return
+        try:
+            data = b""
+            with contextlib.suppress(BlockingIOError):
+                while b := os.read(fd, 65536):
+                    data += b
+            for line in data.splitlines():
+                peak, ticks = map(int, line.split())
+                self.peak, self.ticks = max(self.peak, peak), max(self.ticks, ticks)
+        finally:
+            os.close(fd)
+
+    def end(self, how: str | None = None) -> None:
+        if self.over or os.getpid() != self.pid:
+            return
+        self.over = True
+        self.rec["at"] = round(time.time(), 1)
+        self.rec["ended"] = how if how in ENDS else None
+        _try_(lambda: self._measure(how))
+
+    def _measure(self, how: str | None) -> None:
+        if self.rec["limit"] is None and self.on:
+            self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
+        if self.t0 is None:
+            return
+        self.rec["ran_s"] = round(time.monotonic() - self.t0, 1)
+        _try_(self._seen_by_sampler)
+        cpu = _try_(lambda: _rusage(self.root == self.pid) - self.cpu0)
+        if self.root != self.pid and how in ("bound", "stopped"):   # what a kill ended was never waited for by its parent
+            cpu = max(cpu or 0.0, self.ticks / os.sysconf("SC_CLK_TCK"))
+        peak, by = self.peak or None, "pss" if self.peak else None
+        if self.cg:
+            c, m = _cpu_stat(self.cg), _num(self.cg / "memory.peak")
+            if c is not None and self.cg0[0] is not None:
+                cpu = c - self.cg0[0]
+            if m is not None and self.cg0[1] is not None and m > self.cg0[1]:   # else the peak was before this run
+                peak, by = m, "cgroup"
+        self.rec.update(cpu_s=None if cpu is None else round(cpu, 1), peak_mem=peak, mem_by=by)
+
+    def finish(self, how: str | None = None) -> None:
+        if not self.on or self.written or os.getpid() != self.pid:   # a fork of the holder writes nothing
+            return
+        self.written = True
+        try:
+            self.end(how)
+            _append(self.path, self.rec)
+        except Exception as e:   # noqa: BLE001 — the record never stops a run
+            with contextlib.suppress(Exception):
+                print(f"suite slot: what this run used is not recorded ({e})", file=sys.stderr, flush=True)
+
+
+def watch(root: int, fd: int) -> None:
+    """The sampler: a process of its own, in its own session, that looks at `root`'s run and writes `<peak> <ticks>`
+    to `fd` as they grow, until the run's root ends or the pipe's reader is gone."""
+    if os.fork():
+        os._exit(0)   # our starter waits for this one alone
+    os.setsid()
+    u = Use("")
+    u.root, u.skip = root, os.getpid()
+    start, gap, told = proc_start(root), SAMPLE / 32, (0, 0)
+    os.set_blocking(fd, False)
+    gone = select.poll()
+    gone.register(fd, 0)   # POLLERR alone: no reader is left
+    while not gone.poll(gap * 1000) and start is not None and proc_start(root) == start:
+        u.look()
+        if u.peak > told[0] * 1.01 or u.ticks > told[1] * 1.01:   # few lines, however long the run: the pipe never fills
+            told = (u.peak, u.ticks)
+            with contextlib.suppress(BlockingIOError):
+                os.write(fd, b"%d %d\n" % told)
+        gap = min(SAMPLE, gap * 2)
+
+
+def read_use(d: Path | None = None) -> list[dict]:
+    """The lines of USE_FILE, oldest first; one that cannot be read is passed over."""
+    try:
+        text = ((d or slot_dir()) / USE_FILE).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    recs = (_try_(lambda ln=ln: json.loads(ln)) for ln in text.splitlines())
+    return [r for r in recs if isinstance(r, dict)]
+
+
+def usage(recs: list[dict]) -> list[dict]:
+    """Per repo and command (the `[cmd …]` mark, else what ran): the runs, how they ended, and `[median, 90th
+    percentile]` (nearest rank) of each figure over the lines that have it, null where none has."""
+    def num(v: object) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    def two(vals: list) -> list | None:
+        v = sorted(x for x in vals if num(x))
+        if not v:
+            return None
+        mid = (v[(len(v) - 1) // 2] + v[len(v) // 2]) / 2
+        return [round(mid, 2), round(v[math.ceil(0.9 * len(v)) - 1], 2)]
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for r in recs:
+        groups.setdefault((str(r.get("repo") or "?"), str(r.get("cmd") or r.get("what") or "?")), []).append(r)
+    out = []
+    for (repo, command), rs in sorted(groups.items()):
+        ended: dict[str, int] = {}
+        for r in rs:
+            k = str(r.get("ended") or "unsaid")
+            ended[k] = ended.get(k, 0) + 1
+        out.append({"repo": repo, "command": command, "scope": rs[-1].get("scope"), "runs": len(rs), "ended": ended,
+                    "waited_s": two([r.get("waited_s") for r in rs]), "ran_s": two([r.get("ran_s") for r in rs]),
+                    "cores_used": two([r["cpu_s"] / r["ran_s"] for r in rs
+                                       if num(r.get("cpu_s")) and num(r.get("ran_s")) and r["ran_s"] > 0]),
+                    "peak_mem": two([r.get("peak_mem") for r in rs])})
+    return out
+
+
+class Slot:
+    """A held slot: its open, locked file. Closing it (or the process ending) frees it. `use` is the run's line
+    when the holder is itself the suite; precheck.py keeps its own."""
+
+    def __init__(self, fd: int, n: int, path: Path, waited: float, use: Use | None = None) -> None:
+        self.fd, self.n, self.path, self.waited, self.use = fd, n, path, waited, use
+
+    def ended(self, how: str) -> None:
+        """The suite this process is has ended, `how` one of ENDS: its line is written now (TD-360) and the slot
+        stays held. Call it once its workers have ended, or their CPU is not counted."""
+        if self.use is not None:
+            self.use.finish(how)
 
     def env(self) -> dict[str, str]:
         return {ENV_SLOT: f"{self.n}:{os.getpid()}:{proc_start(os.getpid())}"}
@@ -286,6 +629,8 @@ class Slot:
                 pass
             os.close(self.fd)
             self.fd = -1
+        if self.use is not None:
+            self.use.finish()   # nothing when ended() was called
 
 
 def nested(d: Path | None = None) -> bool:
@@ -311,11 +656,13 @@ def _try(d: Path, n: int) -> int | None:
 
 
 def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time.sleep,
-         unattended: bool | None = None) -> Slot | None:
+         unattended: bool | None = None, use: Use | None = None) -> Slot | None:
     """Wait for and take a slot; None when this run is nested or the directory cannot be used (said once).
     `say` prints a line (default: stderr). `unattended` says no person waits on this run (default: whether
     CADENCE_SUITE_UNATTENDED=1 is set), which puts it behind every person's run until it has waited the
-    machine's suite-promote-after (TD-328)."""
+    machine's suite-promote-after (TD-328). `use` is the line of a caller that runs its suite as a child and
+    writes the line itself; without one this process is the suite, and its line is written by `ended()`,
+    `release()` or its exit (TD-360)."""
     say = say or (lambda s: print(s, file=sys.stderr, flush=True))
     d = slot_dir()
     if nested(d):
@@ -332,6 +679,8 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
         return None
     sid = sid if sid is not None else (os.environ.get("CADENCE_SUITE_SID") or os.environ.get("SHIFTLEAD_SESSION") or "")
     unattended = unattended_env() if unattended is None else bool(unattended)
+    own = use is None
+    use = use or Use(what, repo, unattended)
     after_m, warn = promote_after()
     if warn:
         say(warn)
@@ -383,7 +732,11 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
                             os.ftruncate(fd, 0)
                             os.close(fd)
                             break
-                    return Slot(fd, i, d / f"slot-{i}", time.time() - t0)
+                    use.rec["waited_s"] = round(time.time() - t0, 1)
+                    if own:
+                        use.begin()
+                        atexit.register(use.finish)
+                    return Slot(fd, i, d / f"slot-{i}", time.time() - t0, use if own else None)
             mark()
             if time.time() - said >= SAY_EVERY:
                 said = time.time()
@@ -397,20 +750,57 @@ def take(what: str, repo: str = "", sid: str | None = None, say=None, sleep=time
                     who = "; ".join(_who(h) for h in hs) or "none readable"
                     say(f"waiting for a suite slot, {len(hs)} of {n} held ({who}){behind}{mine_s}{so_far}")
             sleep(POLL)
+    except (KeyboardInterrupt, SystemExit):   # stopped in line: a wait, and no run
+        use.rec["waited_s"] = round(time.time() - t0, 1)
+        use.finish("stopped")
+        raise
     finally:
         wait_file.unlink(missing_ok=True)
         tmp.unlink(missing_ok=True)
 
 
+def print_usage(rows: list[dict], path: Path) -> None:
+    if not rows:
+        print(f"no runs recorded in {path}")
+        return
+
+    def cell(v: list | None, show) -> str:
+        return " / ".join(show(x) for x in v) if v else "-"
+
+    def secs(x: float) -> str:
+        return f"{x:.0f}s" if x < 100 else f"{x / 60:.1f}m"
+    table = [("repo", "command", "runs", "wait", "run time", "cores used", "peak memory", "ended")]
+    for r in rows:
+        table.append((r["repo"], r["command"] + (f" {r['scope']}" if r["scope"] else ""), str(r["runs"]),
+                      cell(r["waited_s"], secs), cell(r["ran_s"], secs), cell(r["cores_used"], lambda x: f"{x:.1f}"),
+                      cell(r["peak_mem"], lambda x: f"{x / GB:.2f} GB"),
+                      ", ".join(f"{n} {k}" for k, n in sorted(r["ended"].items()))))
+    wide = [max(len(row[i]) for row in table) for i in range(len(table[0]))]
+    print(f"each figure: median / 90th percentile ({path})")
+    for row in table:
+        print("  ".join(c.ljust(w) for c, w in zip(row, wide)).rstrip())
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if len(argv) == 3 and argv[0] == "_watch":   # started by Use, never by hand
+        with contextlib.suppress(BrokenPipeError):
+            watch(int(argv[1]), int(argv[2]))
+        return 0
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
-    if not argv or argv[0] != "status":
-        print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
+    if not argv or argv[0] not in ("status", "usage"):
+        print("usage: suite_slot.py status|usage [--json]   (--help says more)", file=sys.stderr)
         return 2
     d = slot_dir()
+    if argv[0] == "usage":
+        rows = usage(read_use(d))
+        if "--json" in argv:
+            print(json.dumps(rows))
+            return 0
+        print_usage(rows, d / USE_FILE)
+        return 0
     n, src = limit(d)
     hs, ws = (holders(d), waiters(d)) if d.is_dir() else ([], [])
     if "--json" in argv:

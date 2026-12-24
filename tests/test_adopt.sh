@@ -366,6 +366,45 @@ else
 fi
 chmod 644 "$T/docs/cadence-local.conf"
 
+# --- 6q) TD-343 (cadence.md §2.2): what adopt writes into a repo names this repo's entries as
+# agent-cadence#TD-NNN — bare, the id is the consumer's own entry of that number. Read from the adopted repo, so a
+# new seed, pointer, shim or generated line is held without being listed here. Three exceptions: the ledger
+# template's example heading; the shims' marker, which the installer finds its own shims by; and, until TD-381, the
+# SessionStart line's notice, which ShiftLead holds byte for byte.
+bare_ids() { python3 - "$1" "$TMP" <<'PY'
+import pathlib, re, subprocess, sys
+root, tmp = pathlib.Path(sys.argv[1]), sys.argv[2]
+new = subprocess.run(["git", "-C", root, "ls-files", "-z", "--others"], capture_output=True, check=True, text=True).stdout
+files = [f for f in new.split("\0") if f]   # --others with no exclude: the ignored files adopt wrote too
+files += [str(p.relative_to(root)) for p in sorted((root / ".git/hooks").iterdir()) if p.suffix != ".sample"]
+for f in files:
+    text = (root / f).read_text(encoding="utf-8").replace(tmp, "")   # the fixture's own path is no id
+    if f == "docs/ledger/README.md":
+        text = re.sub(r"^## TD-001: ", "## ", text, count=1, flags=re.M)
+    elif f.startswith(".git/hooks/"):
+        text = text.replace("# agent-cadence hook shim (TD-055) ", "# ", 1)
+    elif f == ".claude/settings.json":
+        text = text.replace("session-start hooks did not run (TD-129)'", "'", 1)
+    for n, line in enumerate(text.splitlines(), 1):
+        for m in re.finditer(r"(?<!agent-cadence#)\bTD-\d+", line):
+            print(f"{f}:{n}: {m.group()}")
+print(f"read {len(files)}: {' '.join(files)}")
+PY
+}
+T="$TMP/t6q"; newrepo "$T"; out=$(adopt "$T"); rc=$?
+got=$(bare_ids "$T"); unread=""
+mapfile -t POINTERS < <(cd "$DC/files" && ls .claude/skills/*/SKILL.md .agents/skills/*/SKILL.md)
+for f in "${SEEDS[@]}" "${POINTERS[@]}" .gitignore .claude/settings.local.json .git/hooks/{pre-push,post-merge,prepare-commit-msg}; do
+    [[ "$(tail -1 <<< "$got") " == *" $f "* ]] || unread+=" $f"; done
+[ $rc -eq 0 ] && [ -z "$unread" ] && [ ${#POINTERS[@]} -ge 8 ] && ok "every seed, skill pointer and shim is read for bare ids" || bad "unread:$unread rc=$rc / $got"
+[ "$(wc -l <<< "$got")" = 1 ] && ok "a new repo holds no bare id of this repo's in any file adopt wrote (TD-343)" || bad "bare ids: $got"
+# ... and one put back in each kind of file is found, an exception's own file included
+for f in AGENTS.md docs/cadence.toml docs/ledger/README.md .gitignore .claude/settings.json .agents/skills/cadence/SKILL.md .git/hooks/pre-push; do
+    cp "$T/$f" "$TMP/bare.before"; printf '\n# see (TD-055), TD-001\n' >> "$T/$f"
+    [ "$(bare_ids "$T" | grep -cE "^$f:[0-9]+: TD-(055|001)\$")" = 2 ] && ok "a bare id put back in $f is found" || bad "missed in $f: $(bare_ids "$T")"
+    cp "$TMP/bare.before" "$T/$f"
+done
+
 # --- 7) parity: adopt's reading of sync.sh's arrays is bash's own
 for a in SYNC_FILES SEED_FILES; do
     want=$(bash -c 'eval "$(sed -n "/^$2=(/,/^)/p" "$1")"; eval "printf \"%s\n\" \"\${$2[@]}\""' _ "$DC/sync.sh" "$a")

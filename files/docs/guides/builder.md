@@ -20,10 +20,16 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 - **§3.6** Push your branch before you pause, whatever state it is in.
 - **§7.9** Find the rule, check or parser that exists and use it, before you write one.
 - **§7.10** Pin what you learned the hard way with a test, not just a memory, wherever a test can hold it.
+- **§7.15** Handle, report or raise every failure you catch, and never let one read as success, as empty or as nothing.
+- **§7.16** See each new test fail without the change it covers, and give every bug's fix such a test.
+- **§7.17** Remove what a change replaces in the same change, and correct every comment and document that still describes the old way.
+- **§7.19** Write a type hint that says what the value is, and cure a type error in the hint or the code, never by silencing it without a reason.
 
 ## Before it merges
 
 - **§4.12** Run the tests and the linter before you open the pull request, and the repo's `precheck` on its head before it merges.
+- **§4.12.13** Where `[lint]` names a set, run `lint.py` before you open a pull request.
+- **§4.12.14** While lint faults are recorded, keep one clean-up entry open: the pull request that closes one files the next.
 - **§4.8** Have another agent review every pull request you wrote, before it merges.
 - **§2.6** Move a finished entry to the archive, with `ledger.py archive` where the ledger is a directory; the live ledger holds open work only.
 - **§4.11** Leave the merge to the person, unless the repo or their layer says this kind merges without them.
@@ -33,6 +39,7 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 - you file an entry: §2.3, §2.4, §2.10, §2.11, §2.13
 - you finish part of an entry, or archive one: §2.7, §2.8
 - you write a test or a check: §7.11, §7.12
+- you add a dependency: §7.18
 - the precheck fails, waits or needs setting up: §4.12
 - something waits on the person: §3.3, §3.5, §2.14
 - you have your change reviewed, and post the review: `procedures/cadence.md` step 3, §4.9

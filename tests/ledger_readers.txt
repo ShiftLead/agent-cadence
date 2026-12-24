@@ -34,6 +34,13 @@ test_parity.sh
 # root: test_ledgerboard_fixtures.sh 1 checksums tests/ledgerboard/
 # root: test_lift.sh 1 files/ alone
 # root: test_lint.sh 1 ruff over files/scripts and launcher
+# root: test_lint_baseline.sh 1 sources tests/fixtures/lint_repo.sh, which uses files/scripts alone
+# root: test_lint_measure.sh 1 sources tests/fixtures/lint_repo.sh too
+# root: test_lint_measure_list.sh 1 sources tests/fixtures/lint_repo.sh too
+# root: test_lint_next.sh 1 sources it too, and runs files/scripts/ledger.py on a fixture
+# root: test_lint_pr.sh 1 the same
+# root: test_lint_pr_settings.sh 1 the same
+# root: test_lint_set.sh 1 files/lint and files/scripts alone
 # root: test_readme_sync_table.sh 1 sync.sh, README.md and files/
 # root: test_rule_moves.sh 2 files/ and docs/plans/rule-moves/
 # root: test_sync_provenance.sh 1 git ls-files on files/
