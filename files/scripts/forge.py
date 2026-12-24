@@ -40,8 +40,8 @@ read*).
                                        the repo's own file can cure, that cure (its newlines as \\n).
                                        Exit 0 whatever the states. On a host no backend reads it asks
                                        nothing, prints where to look there, and exits 2
-    forge.py set-scanning SLUG name…   turn those on, each only where it reads as drift; one line each,
-                                       `applied` or `refused` with the forge's words; exit 1 on a refusal
+    forge.py set-scanning SLUG name…   turn those on, each only where it reads as drift; for each not on already,
+                                       a line, `applied` or `refused` with the forge's words; exit 1 on a refusal
     forge.py nothing-left N            exit 0 when PR N has nothing left to merge (every file it
                                        changes is already the same on origin/<base>: its changes
                                        landed by another PR — TD-114), 1 when it has or is not
@@ -1512,7 +1512,8 @@ class GitLab(_CLI):
     def _call_json(self, endpoint: str, paginate: bool = False) -> tuple[int, object, str]:
         rc, out, err = self.call(self._api(endpoint, *(["--paginate"] if paginate else [])))
         if rc != 0:
-            return rc, None, self._said(rc, out, err)
+            # the error's own line alone: glab may print a notice before it, and the remote tier shows what this gives
+            return rc, None, self._said(rc, out, (err.strip().splitlines() or [""])[-1])
         try:
             return 0, _pages(out) if paginate else json.loads(out), ""
         except ValueError as e:

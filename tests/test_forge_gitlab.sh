@@ -331,6 +331,10 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("merge_method
 out=$(bash "$S/adopt_repo_settings.sh" --check gitlab.example.com/grp/sub/thing 2>&1); rc=$?
 [ "$rc" = 2 ] && grep -q "merge_method as null" <<< "$out" && ok "10d a setting the token cannot see: cannot verify" || bad "10d rc=$rc: $out"
 
+printf 'a notice about glab\nglab: 500 Internal (HTTP 500)\n' > "$FAKE/project.json.err"
+out=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import forge as F; g = F.GitLab(slug="gitlab.example.com/grp/sub/thing"); print(g._call_json(g.project)[2])' "$S"); rm "$FAKE/project.json.err"
+[ "$out" = "glab: 500 Internal (HTTP 500)" ] && ok "10e the remote tier's error is glab's own line, not the notice before it (TD-372)" || bad "10e: $out"
+
 # 11. forge = "gitlab" on a host not named gitlab.*: the CLI's slug path agrees with origin
 proj ff always true "\"$want_tpl\""
 git -C "$R" remote set-url origin https://code.corp.example/grp/sub/thing.git

@@ -70,6 +70,7 @@ unreadable "a secret setting missing on a public repo" secret_scanning "$M del r
 unreadable "no security_and_analysis on a public repo" secret_scanning_push_protection "$M repo['security_and_analysis'] = None"
 unreadable "a secret setting of another value" secret_scanning "$M repo['security_and_analysis']['secret_scanning']['status'] = 'paused'" "paused"
 unreadable "a missing visibility" secret_scanning "$M del repo['visibility']" "no visibility"
+unreadable "a visibility of another value" secret_scanning "$M repo['visibility'] = 'odd'" "no visibility"
 unreadable "an alerts answer of 200" dependency_alerts "$M d['alerts'] = 200" "neither 204 nor 404"
 unreadable "an alerts answer of 403" dependency_alerts "$M d['alerts'] = 403" "HTTP 403"
 unreadable "a 404 with no admin rights" dependency_alerts "$M d['alerts'] = 404; repo['permissions']['admin'] = False" "only to an admin"
@@ -95,6 +96,14 @@ state 'd["alerts"] = 404; deny("alerts", "gh: No (HTTP 403)")'; run --apply --ye
 check "github: the alerts refused, nothing applied" 2 <<< 'said "applied: nothing"; said "gh: No (HTTP 403)"'
 state 'repo["security_and_analysis"]["secret_scanning"]["status"] = "disabled"; d["blind_after"] = 1'; run --apply --yes
 check "github: a setting that cannot be read back after its write is exit 2" 2 <<< 'said "could not be read back"; ! said "did not stick"'
+state 'repo["allow_merge_commit"] = True; d["merge_after"] = {"allow_merge_commit": None}'; run --apply --yes
+check "github: a merge setting read back as null is exit 2" 2 <<< 'said "allow_merge_commit"; said "could not be read back"; ! said "did not stick"'
+state 'repo["allow_merge_commit"] = True; d["deny_after"] = {"repo": {"err": "gh: gone (HTTP 502)", "out": ""}}'; run --apply --yes --no-scanning
+check "github: merge settings that cannot be read back at all are exit 2" 2 <<< 'said "the merge settings could not be read back"; ! said "did not stick"'
+state 'd["alerts"] = 404; d["lag"] = 1'; run --apply --yes
+check "github: a read that lags the write of a scanning setting is waited for" 0 <<< 'said "applied (after 2 reads"'
+state 'd["alerts"] = 404; d["garbage"] = ["alerts"]'; run --apply --yes
+check "github: a writer that dies is a refusal, exit 2" 2 <<< 'said "refused dependency_alerts ("; said "applied: nothing"'
 state 'd["alerts"] = 404; d["alerts_after"] = 404'; run --apply --yes
 check "github: a write the read-back never shows did not stick, exit 1" 1 <<< 'said "did not stick"'
 
@@ -131,6 +140,8 @@ check "forge = github on another host: read and written there" 0 <<'T'
 row ok dependency_alerts && [ "$(writes)" = "PUT repos/a/b/vulnerability-alerts {}" ]
 ! grep -v "^gh git.corp.example " "$CALLS"
 T
+out=$(cd "$G" && : > "$CALLS" && CADENCE_FORGE=github bash "$S" --check bitbucket.org/a/b 2>&1); rc=$?
+check "forge = github: another host's repo of the same name, given by name, is not sent to it" 2 <<< 'said "scanning: not checked on bitbucket.org: "; [ ! -s "$CALLS" ]'
 
 echo; echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

@@ -227,7 +227,7 @@ fi
 skipped=""; [ "${#SCAN_SKIP[@]}" -gt 0 ] && skipped="not checked: ${SCAN_SKIP[*]}"
 by_hand="is a line in the repo's own file (the cure is above), which --apply never writes"
 if [ "${#DRIFT[@]}" -eq 0 ] && [ "${#SCAN_WRITE[@]}" -eq 0 ]; then
-    if [ "${#SCAN_LEFT[@]}" -gt 0 ]; then echo "drift: ${SCAN_LEFT[*]} $by_hand${skipped:+; $skipped}"; exit 1; fi
+    if [ "${#SCAN_LEFT[@]}" -gt 0 ]; then echo "drift: ${SCAN_LEFT[*]} $by_hand"; exit 1; fi
     if [ -n "$skipped" ]; then echo "nothing to change; $skipped"; else echo "clean: nothing to change"; fi
     exit 0
 fi

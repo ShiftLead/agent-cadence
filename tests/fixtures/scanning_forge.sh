@@ -44,6 +44,8 @@ if me == "gh":
         kind = "alerts" if alerts else "secrets" if "--input" in a else "merge"
         write(f"{method} {path} {json.dumps(body, sort_keys=True)}")
         refuse(kind)
+        if kind in d.get("garbage", []):   # an answer that is no text: forge.py's writer dies on it
+            sys.stdout.buffer.write(b"\xff\xfe"); sys.exit(0)
         if kind == "alerts":
             d["alerts"] = d.get("alerts_after", 204)
         elif kind == "secrets" and "blind_after" in d:
@@ -52,11 +54,14 @@ if me == "gh":
             for k, v in body["security_and_analysis"].items():
                 repo["security_and_analysis"][k] = v
         else:
-            repo.update(body)
+            repo.update(body); repo.update(d.get("merge_after", {}))
+            d.setdefault("deny", {}).update(d.get("deny_after", {}))
         save(); sys.exit(0)
     refuse("alerts_get" if alerts else "repo")
     if alerts:
         code = d["alerts"]
+        if code == 204 and d.get("lag", 0) > 0:   # reads after the write that still show the old value
+            code = 404; d["lag"] -= 1; save()
         print(f"HTTP/2.0 {code} Words\nDate: today\n")
         if code >= 400:
             print("gh: Words (HTTP %d)" % code, file=sys.stderr)

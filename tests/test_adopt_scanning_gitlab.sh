@@ -17,6 +17,7 @@ grep -q "path=grp/sub/thing" "$CALLS" && ! grep "^glab" "$CALLS" | grep -vq -- "
 T
 state 'd["security"]["secret_push_protection_enabled"] = False; jobs("test", "dependency-scanning")'; run --check
 check "gitlab: Ultimate, push protection off and no secrets job: both drift" 1 <<< 'row DRIFT secret_push_protection && row DRIFT secret_detection; nowrites'
+check "gitlab: …and --check names beside it what --apply never writes" 1 <<< 'said "re-run with --apply"; last "left: secret_detection is a line in the repo'"'"'s own file (the cure is above), which --apply never writes"'
 run --apply --yes
 check "gitlab: --apply turns on push protection alone, after which the missing job is n/a" 0 <<'T'
 [ "$(writes)" = "PUT $P/security_settings {\"secret_push_protection_enabled\": true}" ]
@@ -63,7 +64,9 @@ check "gitlab: …under Auto DevOps it is not checked, which is no drift and nev
 row not-checked secret_detection && said "Auto DevOps chooses the jobs"
 last "nothing to change; not checked: secret_detection" && ! said clean
 T
-state 'nofile(); repo["auto_devops_enabled"] = True; d["security"]["secret_push_protection_enabled"] = False'; run --apply --yes
+state 'nofile(); repo["auto_devops_enabled"] = True; d["security"]["secret_push_protection_enabled"] = False'; run --check
+check "gitlab: …and drift beside one that is not checked names both" 1 <<< 'said "re-run with --apply"; last "not checked: secret_detection dependency_scanning"'
+run --apply --yes
 check "gitlab: …and an apply that leaves one says so" 0 <<< 'last "applied; not checked: dependency_scanning"'
 
 M='repo["merge_method"] = "merge";'
@@ -75,6 +78,8 @@ unreadable "a project GraphQL does not show" secret_push_protection "$M d['graph
 unreadable "a GraphQL answer with no list" secret_push_protection "$M d['graphql']['data']['project']['securityScanners'] = None" "no list of the scanners"
 unreadable "a GraphQL error beside its data" secret_push_protection "$M d['graphql']['errors'] = [{'message': 'too complex'}]" "too complex"
 unreadable "a refused GraphQL" secret_push_protection "$M deny('graphql', 'glab: HTTP 500')" "HTTP 500"
+unreadable "a refusal that gives its words as error alone" secret_push_protection "$M deny('security_get', 'glab: HTTP 403', '{\"error\": \"not on this plan\"}')" "(not on this plan)"
+unreadable "a refusal of several lines, kept to its row" secret_push_protection "$M deny('security_get', 'a notice\\nglab: HTTP 500')" "a notice glab: HTTP 500"
 unreadable "an invalid pipeline" secret_detection "$M free(); d['lint'] = {'valid': False, 'errors': ['jobs config should contain at least one visible job'], 'jobs': []}" "at least one visible job"
 unreadable "a refused ci/lint" secret_detection "$M free(); deny('lint', 'glab: HTTP 403', '{\"error_description\": \"needs [CI Config: Read]\"}')" "needs [CI Config: Read]"
 unreadable "a pipeline with no list of jobs" secret_detection "$M free(); d['lint']['jobs'] = None"
