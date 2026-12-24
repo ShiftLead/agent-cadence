@@ -116,7 +116,8 @@ can read (TD-313); ledgerboard's own writer still stops at its first. ``--field 
 It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1 ledger (split first), no ledger at all, or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
 
 ``set``, ``note`` and ``edit`` (TD-199) change one open entry through ledgerboard's writer (``plan_edit()``),
-in canonical form: ``set`` takes ``new``'s field flags (an empty value removes the field), ``note`` appends
+in canonical form: ``set`` takes ``new``'s field flags (an empty value removes the field, and ``--location``
+takes no other: Location is a section, ``edit``'s), ``note`` appends
 a dated line to the Log, ``edit`` replaces one section (or adds it where SPEC puts it). Each refuses
 as ``new`` does — a flag the edit brings that the gate fails, a prose wait on the entry, a ``<repo>#TD-n``
 blocker ``set`` adds whose roster repo lacks it, every refusal in one run (TD-313) — and an entry
@@ -1461,7 +1462,8 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         "edit": "replace one section of an open entry (or add it where SPEC puts it)"}[cmd])
     ap.add_argument("id", metavar="TD-n")
     if cmd == "set":
-        _field_flags(ap, {})
+        _field_flags(ap, {"location": "only an empty value, which removes a retired header Location: write the "
+                                      "section with edit --section Location"})
         ap.add_argument("--title", help=f"{TITLE_HELP}; logged retitled: was \"<old>\" (ledgerboard v2.8, TD-265)")
         ap.add_argument("--by", help="who lifts the decision this Blocked by drops: that gate's person, from a "
                                      "session they started (never git's user.name)")
@@ -1481,7 +1483,8 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         ap.add_argument("--section", required=True, help="the section's name: Why, Fix, Done when, …")
         ap.add_argument("--from", dest="src", metavar="FILE", help=f"its new text from a file, or - for stdin; {BOLD_HELP}")
         ap.add_argument("--remove", action="store_true", help="remove the section, in place of --from: only one "
-                        "named Title or as a header field (ledgerboard v2.8, TD-265)")
+                        "named Title or as a header field (ledgerboard v2.8, TD-265), or the Ask of an entry with "
+                        "no decision (v3.1)")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
     if not ID_ITEM_RE.match(a.id):
@@ -1490,6 +1493,9 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     answer_secs: dict[str, str] = {}  # the Answers and Lifts a set gives, or the one section an edit gives
     if cmd == "set":
         kw["fields"] = dict(given := _fields_given(ap, a))
+        if (_field_value(given, "location") or "").strip():  # the writer would rewrite a header Location in place
+            ap.error(f"Location is a section, not a header field: write it with `ledger.py edit {a.id} --section "
+                     "Location --from FILE` (an empty --location removes a retired header field)")
         if a.title is not None:
             if not a.title.strip():
                 ap.error("--title is empty: an entry keeps a title")

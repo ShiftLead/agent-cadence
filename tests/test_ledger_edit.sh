@@ -176,6 +176,26 @@ lp edit TD-004 --section Title --remove >/dev/null 2>&1; r3=$?
 lp edit TD-002 --section Why --remove >/dev/null 2>&1; r4=$?
 [ $r1 -ne 0 ] && [ $r2 -ne 0 ] && [ $r3 -ne 0 ] && [ $r4 -ne 0 ] && cmp -s "$L/TD-004.md" "$TMP/td4" \
   && ok "edit refuses --remove with --from, neither, a Title, and an archived entry, writing nothing" || bad "remove refusals: $r1 $r2 $r3 $r4"
+# --- TD-380: the help of set --location and edit --remove says what each takes, and each takes just that
+helpof() { lp "$1" --help | tr -s ' \n' ' '; }   # argparse wraps by the terminal's width: read it as one line
+printf '## TD-007: seven\n\n**Priority:** Low\n**Status:** Open\n**Location:** old.py\n\n**Why:** a fixture.\n' > "$L/TD-007.md"
+printf '## TD-009: nine\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a fixture.\n\n**Ask:** Do it?\n' > "$L/TD-009.md"
+git -C "$W" add -A; git -C "$W" commit -qm seven; git -C "$W" push -q origin main
+helpof set | grep -qF -- '--location LOCATION only an empty value, which removes a retired header Location: write the section with edit --section Location' \
+  && ok "set --help says --location takes only an empty value, and names the command that writes the section" || bad "set --help: $(helpof set)"
+for args in "TD-007 --location new.py" "TD-007 --field location=new.py" "TD-001 --location new.py"; do   # with a header Location, and without
+  lp set $args >/dev/null 2>"$TMP/err"; rc=$?
+  [ $rc -eq 2 ] && grep -q -- '--section Location' "$TMP/err" && [ -z "$(git -C "$W" status --porcelain -- docs/ledger/TD-007.md)" ] && ! grep -q new.py "$L/TD-001.md" \
+    && ok "set $args is refused, naming that command, and writes nothing" || bad "set $args (rc=$rc): $(cat "$TMP/err")"
+done
+lp set TD-007 --location "" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 0 ] && ! grep -q '^\*\*Location' "$L/TD-007.md" \
+  && ok "set --location \"\" removes a retired header Location" || bad "location empty (rc=$rc): $(cat "$TMP/err")"
+helpof edit | grep -qF 'only one named Title or as a header field (ledgerboard v2.8, TD-265), or the Ask of an entry with no decision' \
+  && ok "edit --help names every section --remove takes" || bad "edit --help: $(helpof edit)"
+lp edit TD-009 --section Ask --remove >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 0 ] && ! grep -q '^\*\*Ask' "$L/TD-009.md" && grep -q '^\*\*Why:\*\* a fixture' "$L/TD-009.md" \
+  && ok "edit --remove removes the Ask of an entry with no decision" || bad "remove Ask (rc=$rc): $(cat "$TMP/err")"
 lp set TD-002 --title nope >/dev/null 2>&1 && bad "set --title on an archived entry was accepted" || ok "set --title refuses an archived entry"
 
 # --- TD-264 (rule 6): nothing that waits on the person is invisible. A set that makes an open entry wait on the

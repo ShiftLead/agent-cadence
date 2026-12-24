@@ -173,7 +173,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - `new` files an entry.
   - `set TD-n --FIELD VALUE` changes a header field, `--title` the title, and `--blocked-by` with `--ask` adds a gate with its Ask (§2.3.2).
   - `note TD-n "…"` adds a dated line (the UTC day) to the Log.
-  - `edit TD-n --section NAME --from FILE` replaces a section or adds one; `--remove` drops a misplaced one.
+  - `edit TD-n --section NAME --from FILE` replaces a section or adds one; `--remove` drops a misplaced one, or the Ask of an entry with no decision.
   - `renumber TD-old [TD-new]` gives an entry another ID (§2.10) and rewrites every `Blocked by` and `Part of` that names it, and its rank line. It lists what names it in prose, here and in the roster's other repos, for you to judge.
   - `fmt [TD-n …]` writes entries in the canonical form (§2.12.3); `--check` only lists them. It leaves alone an entry it refuses and names its hand fix.
 
