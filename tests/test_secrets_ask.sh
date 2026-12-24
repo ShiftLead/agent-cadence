@@ -133,15 +133,20 @@ fresh; PATH="$WITH:$BARE" state "6 the program is installed" "$A" none
 echo 'secret-scan = "off"' > "$A/docs/cadence.toml"; state "6b the search is off here" "$A" none
 fresh; echo 'ledger-ids-host = "off"' > "$A/docs/cadence.toml"; line "$A" --unattended; [ -n "$ln" ] && ok "6c an unattended session, in a repo with ledger-ids-host off, is told too" || bad "6c"
 CLAUDE_CODE_REMOTE=true state "6d a cloud session" "$A" none
-python3 - "$S" <<'PY' && ok "6e a container counts as one" || bad "6e"
+CADENCE_REPO_ROOT="$A" python3 - "$S" "$A" <<'PY' && ok "6e a container counts as one, and is asked nothing" || bad "6e"
 import os, sys
 sys.path.insert(0, sys.argv[1])
+from datetime import date
+from pathlib import Path
+import check_secrets as K
 import ledger_next_id as I
-real = os.path.exists
+real, a = os.path.exists, Path(sys.argv[2])
+assert K.plan(a, a, date.today()).file
 assert not I.cloud_or_container()
 for marker in ("/.dockerenv", "/run/.containerenv"):
     os.path.exists = lambda p, m=marker: p == m or real(p)
     assert I.cloud_or_container(), marker
+    assert not K.plan(a, a, date.today()).file, marker
 PY
 N="$TMP/noboard"; git init -q -b main "$N"; git -C "$N" commit -q --allow-empty -m x; ask "$N"; o=$out; line "$N"
 [ "$rc" = 0 ] && grep -q "nothing to ask or close: this repo has no board" <<< "$o" && [ -z "$ln" ] && [ ! -e "$N/docs" ] && ok "6f a repo with no board" || bad "6f $o / $ln"

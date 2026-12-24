@@ -26,6 +26,10 @@ PATH="$BARE" push "$R" -q second both; second "$R"
 [ "$rc" = 0 ] && [ "$lrc" = 3 ] && grep -q "$(sha256 PLANTED-both)" <<< "$look" && grep -q "$(sha256 PLANTED-onmain)" <<< "$look" \
   && ok "9c a second remote that lacks commits origin has: they are scanned" || bad "9c rc=$rc $lrc $out / $look"
 
+branch "$R" newb; add "$R" "PLANTED-newb"; PATH="$BARE" push "$R" -q origin newb; second "$R"
+[ "$rc" = 0 ] && [ "$lrc" = 3 ] && grep -q "$(sha256 PLANTED-newb)" <<< "$look" && ! grep -q "$(sha256 PLANTED-onmain)" <<< "$look" \
+  && ok "9d a new branch: its own commits, not the default branch's" || bad "9d rc=$rc $lrc $out / $look"
+
 # --- 10) by hand: the exits, the default, an empty range, the text
 H="$CS"
 branch "$R" hand; (cd "$R" && "$H") > "$TMP/o"; r0=$?; grep -qxF "check_secrets: nothing scanned: no commit in HEAD ^origin/main" "$TMP/o" && [ $r0 = 0 ] \

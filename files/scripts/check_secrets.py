@@ -339,10 +339,11 @@ class Ref:
 
 
 def pushed_refs(text: str) -> list[Ref]:
-    """Git's pre-push lines, `<local ref> <local sha> <remote ref> <remote sha>`, less the deletions."""
+    """Git's pre-push lines, `<local ref> <local sha> <remote ref> <remote sha>`, less the deletions. The local ref is
+    as the person typed it, spaces and all (`HEAD^{/fix the bug}`), so a line is read from its end."""
     out = []
     for ln in text.splitlines():
-        part = ln.split()
+        part = ln.rsplit(None, 3)
         if len(part) != 4:
             if part:
                 raise NotScanned("git's ref lines could not be read")
@@ -351,6 +352,13 @@ def pushed_refs(text: str) -> list[Ref]:
         if local.strip("0"):
             out.append(Ref(local, remote if remote.strip("0") else None))
     return out
+
+
+def no_commits(refs: list[Ref], deadline: float) -> list[str]:
+    """The pushed objects that lead to no commit: a tag of a file or a tree, which git's list of commits leaves out."""
+    local = list(dict.fromkeys(r.local for r in refs))
+    out = git(deadline, "cat-file", "--batch-check", stdin="".join(f"{x}^{{commit}}\n" for x in local))[1]
+    return [x for x, ln in zip(local, out.splitlines(), strict=True) if ln.split()[1:2] != ["commit"]]
 
 
 def scan_off(root: Path) -> bool:
@@ -397,12 +405,15 @@ def pre_push(remote: str, default: str) -> int:
         lacks = f"--remotes={remote}" if known else "--remotes"
         commits = git(deadline, "rev-list", "--stdin", "--not", lacks,
                       stdin="".join(f"{r.local}\n" for r in refs))[1].split()
-        if not commits:
+        other = no_commits(refs, deadline)
+        if not commits and not other:
             return CLEAN
         allowed, bad = accepted()
         if bad:
             say([f"pre-push: {ln}" for ln in bad])
-        found = scan(commits, deadline, allowed)
+        found = scan(commits, deadline, allowed) if commits else []
+        if other and not found:
+            raise NotScanned(f"{', '.join(x[:12] for x in other)} is no commit, and only commits are searched")
     except NotScanned as e:
         say(not_scanned(str(e), hook=True, command=command))
         return NOT_SCANNED
@@ -753,7 +764,7 @@ def main(argv: list[str]) -> int:
         ap.error("give revisions, --pre-push or --ask, one of them")
     if a.ask:
         return ask()
-    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
         signal.signal(sig, _on_signal)
     return pre_push(a.pre_push, a.default) if a.pre_push is not None else by_hand(a.revisions)
 

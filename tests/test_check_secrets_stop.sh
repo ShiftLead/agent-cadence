@@ -30,7 +30,7 @@ read -r r s < "$TMP/t1"; [ "$r" = 0 ] && [ "$s" -ge 9 ] && [ "$s" -le 20 ] && gr
   && ok "14b a scanner that hangs is ended at 10 seconds, none of it left" || bad "14b $r $s $(cat "$TMP/e1")"
 read -r r s < "$TMP/t2"; [ "$r" = 0 ] && [ "$s" -le 20 ] && grep -qF "the time ran out (10 seconds) in git rev-list" "$TMP/e2" && ok "14c a git that hangs is ended by the same 10 seconds" || bad "14c $r $s $(cat "$TMP/e2")"
 kill -0 "$hand" 2>/dev/null && [ ! -s "$TMP/e3" ] && ok "14d a run by hand goes on past 10 seconds" || bad "14d $(cat "$TMP/e3")"
-kill -HUP "$hand" 2>/dev/null; wait "$hand"; sleep 0.3
+kill -QUIT "$hand" 2>/dev/null; wait "$hand"; sleep 0.3
 gone "$TMP/log3/pids" && ok "14e ... and leaves nothing when it is interrupted" || bad "14e"
 
 echo "---- $PASS passed, $FAIL failed"

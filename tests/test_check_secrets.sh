@@ -60,6 +60,13 @@ push "$R" -q "$TMP/url.git" five
 [ "$rc" = 0 ] && [ "$(cat "$TMP/log/commits")" = "$(git -C "$R" rev-parse HEAD)" ] \
   && ok "4c a push to a URL: the commits no remote has" || bad "4c rc=$rc $out / $(cat "$TMP/log/commits")"
 
+branch "$R" spaced; add "$R" "PLANTED-spaced" "a spaced subject"; push "$R" origin 'HEAD^{/a spaced subject}:refs/heads/spaced'
+[ "$rc" -ne 0 ] && grep -q "BLOCKED — a secret" <<< "$out" && ok "4d a ref typed with spaces in it is scanned" || bad "4d rc=$rc $out"
+git -C "$R" tag blobtag "$(git -C "$R" rev-parse HEAD:f.txt)"; push "$R" -q origin blobtag
+[ "$rc" = 0 ] && grep -qF "not scanned for secrets: $(git -C "$R" rev-parse --short=12 blobtag) is no commit, and only commits are searched" <<< "$out" \
+  && ok "4e a tag of a file, which no commit list holds: not scanned, and it says so" || bad "4e rc=$rc $out"
+push "$R" origin blobtag:refs/tags/again spaced; [ "$rc" -ne 0 ] && grep -q "BLOCKED — a secret" <<< "$out" && ok "4f ... and a finding beside it still refuses" || bad "4f rc=$rc $out"
+
 # --- 5) nothing to scan runs no scanner
 git -C "$R" push -q origin five 2>/dev/null; n=$(runs)
 push "$R" -q origin --delete two; r1=$rc; push "$R" -q origin five:five-again
@@ -88,6 +95,8 @@ echo 'raise RuntimeError("x")' > "$R/scripts/check_secrets.py"; unscanned "a scr
 echo 'import sys; sys.exit(2)' > "$R/scripts/check_secrets.py"; unscanned "a script that exits 2, as Python does" "its script ended with exit 2"
 c=$(git -C "$R" rev-parse HEAD); d=$(git -C "$R" rev-parse origin/main)
 grep -qF "run \`$R/scripts/check_secrets.py $c ^$d\`" <<< "$out" && ok "6c the hook's own line gives the command too" || bad "6c $out"
+out=$(cd "$R" && CADENCE_REPO_ROOT="$R" scripts/git-hooks/pre-push origin url <<< "refs/heads/x $c refs/heads/x $(printf '0%.0s' {1..40})" 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -qF "run \`agent-cadence run check_secrets.py $c ^$d\`" <<< "$out" && ok "6c2 ... with the launcher's word in a pinned repo" || bad "6c2 rc=$rc $out"
 rm "$R/scripts/check_secrets.py"; branch "$R" noscript; add "$R" n; push "$R" -q origin noscript
 [ "$rc" = 0 ] && grep -qF "not scanned for secrets: no check_secrets.py beside this hook. The push goes on." <<< "$out" \
   && grep -qF "these commits were not scanned (cadence.md §7.20): $(git -C "$R" rev-parse HEAD) ^$d" <<< "$out" \
