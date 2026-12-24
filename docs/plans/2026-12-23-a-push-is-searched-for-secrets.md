@@ -1,8 +1,8 @@
 # ADR 2026-12-23: a push is searched for secrets on the machine it leaves; GitHub's paid protection is not bought for it
 
-**Status:** proposed. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so it waits for Paul's Go. The rounds ended after three by the stop rule on a counted **Go**, which the judge confirmed: build-changing findings of the design reviews were 1, 2, 0. Record: `docs/reviews/TD-368.md`; in plain words, `docs/synopses/TD-368.md`.
+**Status:** decided 2026-12-23 by Paul: *Go*. With it he asked that a person be told, by something they can answer, where the scan is on and the scanner is not installed: *The question, once for a machine* (section 3) is that addition, written after the rounds and read by the pull request's review alone. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and the guides, both in this repo's `[far-reaching]`), so the Go was Paul's to give. The rounds ended after three by the stop rule on a counted **Go**, which the judge confirmed: build-changing findings of the design reviews were 1, 2, 0. Record: `docs/reviews/TD-368.md`; in plain words, `docs/synopses/TD-368.md`.
 **Date:** 2026-12-23
-**Related:** TD-368 (this design); TD-316 (the design it was split from; what its reviews found about the scan is in `docs/reviews/TD-316.md`); TD-327 (which check goes where, and the forge's own scanning; PR #402 waits for Paul)
+**Related:** TD-368 (this design); TD-316 (the design it was split from; what its reviews found about the scan is in `docs/reviews/TD-316.md`); TD-327 (which check goes where, and the forge's own scanning; PR #402)
 
 ## Context
 
@@ -33,8 +33,6 @@
 **What was cut from TD-316's scan**, whose rounds did not settle. `secret-scan = "required"` is gone: a hook that `--no-verify` skips cannot promise that every push was scanned, so the setting promised more than it held, and most of the hard cases came from it. `docs/secrets-accept.txt` is gone: a commit is scanned only until the remote has it, so an acceptance is needed for one push, and again only where the commit is rewritten or goes to a second remote. One scan covers all of a push's refs, where there was one for each. In their place is a second look by hand, with no time limit.
 
 ## Decision
-
-Proposed; the question for Paul is whether to build this and leave GitHub's paid protection off.
 
 **GitHub's own protection is not enough for a private repo, and is not worth its price here.** Each machine looks for itself, before the push. Buying it stays open to Paul as a second layer, and no session turns it on.
 
@@ -72,7 +70,7 @@ The scanner's whole process group is ended on every way out: when the time runs 
 So a scan that is slow, missing or broken never stops work, and never reads as clean (§7.15): the line says so. **What follows it is the second look:**
 
 - **The session** runs the command the line gives, before it opens the pull request, or before it merges where one is open. It names the commits of that push and not the branch checked out, since another branch may have been pushed, and since the remote has them all by then: the pushed commits, less the commit each ref had on the remote and the one `refs/remotes/<remote>/<default>` stood at before the push, the remote being the one pushed to and never another (`check_secrets.py <local sha>… ^<remote sha>… ^<default's sha>`). Each of these that does not exist (a ref new to the remote, a new remote or a URL with no refs here) or is not in this clone is left out, which only scans more, and may name a value in a commit the remote has long had: §7.20 says what to do with one. The script works the command out before it scans; where git fails at that, it names the pushed commits alone. Where the hook itself prints the line, it gives the same command with the pushed commits, less the remote's default as that ref stands here where there is one; with no script beside it, it names those commits, for the pull request to say they were not scanned. If that cannot scan either, it says *not scanned for secrets* in the pull request.
-- **The person**, who alone can install the tool, is told by the full attention report (`nudge_user_attention.py`, not the line at a session's start): one line, once for the machine, when `betterleaks` is not on `PATH` and any repo of the roster does not set the scan `off`.
+- **The person**, who alone can install the tool, is told by the full attention report (`nudge_user_attention.py`, not the line at a session's start): one line, once for the machine, when `betterleaks` is not on `PATH` and any repo of the roster does not set the scan `off`. That line is easy to miss, so they are also asked once (section 3).
 
 **Not a row of `check_cadence.py`**, which would make the second look without a session's care. It comes after the push as the look by hand does, it would stop a merge each time for a value accepted with `ALLOW_SECRET`, which is stored nowhere, and on a machine with no scanner it could say nothing. It is the next step if *not scanned* turns out to be passed over (*Revisit triggers*).
 
@@ -80,7 +78,46 @@ So a scan that is slow, missing or broken never stops work, and never reads as c
 
 **`secret-scan = "off"`** in the repo's `docs/cadence.toml` stops the hook's scan and its line, for a repo that does not want it. It is a repo key like `publish-gate` (§9.18.4), whose one value is `off`. The hook reads the main checkout's file, as the shim does for the pin, so a branch cannot turn its own scan off. A file that cannot be read, or any other value, scans. A run by hand scans whatever it says.
 
-### 3. The two texts
+### 3. The question, once for a machine
+
+**Where the scan is on and `betterleaks` is not on `PATH`, the person gets one question for the machine, on the board.** A board item and not a ledger entry: it is the person's to answer and there is nothing to build, and the board is what the attention report, the line at a session's start and ShiftLead already bring before them.
+
+**A session files it, told by the line at its start.** The report behind that line (`nudge_user_attention.py --due-only`) looks at the session's own repo and prints one line more when `check_secrets.py --ask` has something to do there: *pushes here are not searched for secrets: betterleaks is not installed on this machine, and the person has not been asked. Run `<the script, as this repo runs it> --ask` and carry the board item in your pull request (cadence.md §7.20).* That one place covers a repo just set up, a repo this change reaches by a bump, and a new machine with a clone of either. The adoption checklist's step 1 installs the scanner, or runs `--ask` where the person is not there to.
+
+**`check_secrets.py --ask`** works in the checkout it is run in, writes the board's files and commits nothing. It says what it did, or why there was nothing to do:
+
+| `betterleaks` | the question this machine asked last | it |
+|---|---|---|
+| on `PATH` | still open on this repo's board | closes it: the program is found |
+| on `PATH` | any other, or none | does nothing |
+| missing | none | files the question |
+| missing | open, and not answered | does nothing: it is before the person |
+| missing | answered, or closed with no answer, less than 30 days ago | does nothing |
+| missing | the same, 30 days ago or more | files a new one, and closes the old where it is still open |
+| missing | on no board: its pull request has not merged, or never will | does nothing for 30 days from the day it was filed, then files a new one |
+
+While a question is open, only the sessions of its own repo get a line about it. Nothing is filed, and no line printed, where the repo sets the scan `off`, has no board, or the session runs in the cloud or a container (`ledger_next_id.py`'s own test, `host_line()`, moved where both can call it).
+
+**The machine remembers what it asked** in `secrets-asked.json`, beside the roster: the repo's path, the item's id and the day. A board travels to every machine that has the repo, so it cannot say which of them is without the program, and a question still in a pull request is on no board that another repo's session can read. `--ask` holds a lock on the file while it works, so two sessions at once file one question. The item is looked up on that repo's board and its archive, at `origin/<default>` where that is there and else in its working tree, as the gate sweep reads a board. A record or a board that is there and cannot be read is said, and nothing is filed on it (§7.15); a repo that is gone from the disk counts as *on no board*.
+
+**The item** is a `decide`, due in 7 days, its Context `cadence.md §7.20`:
+
+> **Will you install the free program that searches each push for keys and passwords on this computer?**
+> - **I'll install it** (default) — you install one program, and a session closes this once it is found
+> - **Turn the search off for this repo** — a session turns it off here, and other repos on that computer are asked about in 30 days
+> - **Not yet** — nobody does anything, pushes go on unsearched, and you are asked again in 30 days
+
+Its context names the computer by `host-alias`, or says that it has no such name set, never the machine's own name (§9.18.6). It gives the install line, says that until then each push from that computer goes on and says it was not searched, and that the question is asked once for the computer and not for each repo.
+
+**What a session does with the answer**, which the item says too and which needs no ledger entry of its own:
+
+- *Turn the search off for this repo:* write `secret-scan = "off"` with the reason, and close the item, in one pull request.
+- *Not yet:* close the item.
+- *I'll install it:* leave it. The line at a session's start on that machine says when the program is found, and `--ask` closes it. A session on another machine cannot tell, and leaves it alone. Where 30 days pass and it is still missing, the person is asked again.
+
+The report's line and a push's *not scanned* stay as they are.
+
+### 4. The two texts
 
 For each finding, its rule, commit, file and line (or *the commit message*) and its id, never the value, and then:
 
@@ -102,7 +139,7 @@ The install line: *install betterleaks 2.0.3 or a later 2.x on your PATH: https:
 
 **A finding's id** is the scanner's fingerprint: the SHA-256 of the value, the same in every commit and file. The one rule that goes by a file's name alone (`*.p12` and `*.pfx`, which fires on such a file inside an archive or with text in it) reports no value, no line and no fingerprint: its id is the file's blob id (`git.blob_sha`), or the commit's where there is none. `ALLOW_SECRET` accepts what those ids name for that one run. Anything in it that is not 40 or 64 hex digits is named and accepts nothing. The hash of a weak password can be guessed from, so it goes in no file, commit or pull request.
 
-### 4. The rule: §7.20
+### 5. The rule: §7.20
 
 *§7.20* stands for the next free number under §7 when the build lands, and every citation of it follows.
 
@@ -110,13 +147,16 @@ The install line: *install betterleaks 2.0.3 or a later 2.x on your PATH: https:
 > - **One that was ever pushed is known**, on a private repo too: tell the person, who replaces it at its provider, before anything else. Taking it out of the history does not undo it, so commits the remote had before your push are never rewritten for one without the person. Never write the value or the id the scan gives it in the ledger, the board, a commit or the pull request, nor, in a public repo, where it stands: tell the person that directly, and put an item on the board that names no place and gives the command that shows it: `check_secrets.py HEAD`, or `check_secrets.py origin/<branch>` for one on a branch.
 > - **A value that is no secret**, a test's made-up key, is accepted on its line with `betterleaks:allow` and the reason, in the commit that adds it. Where that cannot be, accept it for the one push with `ALLOW_SECRET`, and name its file and the reason in the pull request. Where you cannot tell that it was made up, ask the person before you push. The review reads each acceptance.
 > - ***Not scanned for secrets*** is no clean result, nor is *the pre-push hook did not run*. Run the command its line gives before you open the pull request, or before you merge where one is open; where it gives none, run `check_secrets.py` on the commits you pushed. If that cannot scan either, say *not scanned for secrets* in the pull request.
-> - **It holds only where the hook runs:** not with `--no-verify`, nor in a clone that kept its own hook, a repo that opted out of §4, or a cloud session with no hook installed. There, run it by hand. A repo that must refuse a secret from anywhere needs its forge to do it (§4.12.13).
+> - **When the line at a session's start says the person has not been asked** about a machine with no scanner, run `check_secrets.py --ask` and carry the board item in your pull request. Do what its answer says, as the item tells you.
+> - **It holds only where the hook runs:** not with `--no-verify`, nor in a clone that kept its own hook, a repo that opted out of §4, or a cloud session with no hook installed. There, run it by hand. A repo that must refuse a secret from anywhere needs its forge to do it (§4.12.n).
 
 `builder.md`, *Read the page when*: *a push is refused for a secret, or was not scanned: §7.20*. `reviewer.md`, the same: *the change accepts a value the secret scan found: §7.20*.
 
-### 5. Beside TD-327
+### 6. Beside TD-327
 
-TD-327 has the settings script turn the forge's scanning on for public repos, and leaves a private one's to its owner because it is paid. This design agrees and changes none of it. Its §4.12.13 says where each check belongs, and asks that whichever of the two is built second put the scan there: the secrets row then names §7.20 beside the forge, and *On GitHub nothing looks* becomes *Where the scan of §7.20 runs, it looks before the push; elsewhere, on GitHub nothing looks.* If this build is second, it makes that edit. If it is first, it leaves *(§4.12.13)* out of §7.20's last line and writes in the Log of TD-327's build of the rules (TD-373), or as a comment on PR #402 while that entry is only there, that both are to be added. If Paul turns TD-327 down, neither is needed.
+TD-327 has the settings script look at the forge's own scanning, and leaves what a forge sells to the repo's owner. This design agrees and changes none of it. The scan here asks no forge, so it works alike for GitHub, GitLab, Bitbucket and a host nothing here knows.
+
+TD-327's rule on where each check belongs, *§4.12.n* here for the number it gets, asks that whichever of the two is built second put the scan there: the secrets row then names §7.20 beside the forge, and *On GitHub nothing looks* becomes *Where the scan of §7.20 runs, it looks before the push; elsewhere, on GitHub nothing looks.* If this build is second, it makes that edit. If it is first, it leaves *(§4.12.n)* out of §7.20's last line and writes in the Log of TD-327's build of the rules (TD-373), or as a comment on PR #402 while that entry is only there, that both are to be added. If TD-327 is not built, neither is needed.
 
 ### What it does not do
 
@@ -124,15 +164,16 @@ It does not see a secret typed only while a merge's conflict is resolved (readin
 
 ## The build
 
-One, `Part of` TD-368 and held by Paul's decision.
+One, TD-378. Paul's Go covers it; its own gate is his to lift, and the board item that asks for that shows him the question of section 3.
 
 | Build | Done when |
 |---|---|
-| **The scan before a push.** `check_secrets.py` and `check_secrets.toml`; the hook's call; the attention report's line; `secret-scan` in `cadence_config.py`, the seed and §9.18.4; §7.20, its number in `rule_numbers.txt`, its reason in `cadence-rationale.md`, its lines in `builder.md` and `reviewer.md`; the adoption checklist's step 1 (the scanner is installed beside the launcher); the payload lists (`sync.sh`, README); section 5's edit; an entry in ShiftLead's ledger for its `--no-verify` push (*What it does not do*); one `cadence-changes.md` entry: the install line, what a refused or unscanned push asks, and *once for each repo: look for a ledger entry that says its history was searched; with none, run `check_secrets.py HEAD`, file one that says so and at which commit, and nothing of what was found, since a ledger may be public; where a place looks real, put an item on the board in the same commit, which names no place and asks the person to run it, and tell a person who is there of the places directly; rewrite no history*. Tests are offline, with a stand-in scanner on `PATH` that records its arguments, its commit list and its environment, and answers with reports captured from the real one | in a fixture repo: a push with a finding is refused with exit 1, through the shim too, with section 3's text and no value in it, and a clean one passes in silence; the recorded arguments are those above, with no `BETTERLEAKS_*` variable passed on; the commit list is exactly what the remote lacks, for one ref, for two, for a merge of a `main` the remote has, and for a remote with no tracking refs, where it is what no remote has; a deletion and a push of no new commit run no scanner; a scanner that is missing, fails, writes no report, writes one that is not whole or of another version, or hangs, and a script that crashes, each print *not scanned for secrets* on stderr and let the push go, the hung one ended at 10 seconds (the test allows a busy machine 20) with no process of it left, nor after the script is interrupted; a report that is not whole but lists a finding refuses; `ALLOW_SECRET` accepts the value it names, not a second one, and names a malformed one; `off` in the main checkout scans nothing and prints nothing, while on a branch alone, unreadable or of another value it scans; an unscanned push of a branch that is not checked out, and one of the default branch, each print a command that, run after the push, finds the secret planted in it and does not report one planted in a commit the remote had, a push to a second remote that lacks commits `origin` has among them; a `git` that hangs is ended by the same 10 seconds; an exit of 1 with a whole, empty report says *not scanned*; a finding with no value, line or fingerprint (the real report for a `.p12` file inside a zip) refuses, prints its blob id, and is accepted by it; a hook with no script beside it says *not scanned*; the settings file, read, extends the tool's own rules (`useDefault` is true), and its own rule matches a made-up token of each of Doppler's other kinds; by hand the exits are 0, 3 and 4, the default is the branch's own commits, a range with none says *nothing scanned*, and a run past 10 seconds goes on; the attention report has the line when the scanner is missing, not when it is there nor when every repo is `off`, and `--due-only` never has it; the main-branch guard refuses as before. The pull request shows what the real scanner did with a made-up Doppler token of each kind, a password, a line marked `betterleaks:allow` and a file over 64 MiB |
+| **The scan before a push.** `check_secrets.py` and `check_secrets.toml`; the hook's call; the attention report's line; the question (`--ask`, its line at a session's start, `secrets-asked.json` in §9.2's list of the files beside the roster and in this repo's `CLAUDE.md`); `secret-scan` in `cadence_config.py`, the seed and §9.18.4; §7.20, its number in `rule_numbers.txt`, its reason in `cadence-rationale.md`, its lines in `builder.md` and `reviewer.md`; the adoption checklist's step 1 (the scanner is installed beside the launcher, or `--ask` run); the payload lists (`sync.sh`, README); section 6's edit; an entry in ShiftLead's ledger for its `--no-verify` push (*What it does not do*); one `cadence-changes.md` entry: the install line, what a refused or unscanned push asks, and *once for each repo: look for a ledger entry that says its history was searched; with none, run `check_secrets.py HEAD`, file one that says so and at which commit, and nothing of what was found, since a ledger may be public; where a place looks real, put an item on the board in the same commit, which names no place and asks the person to run it, and tell a person who is there of the places directly; rewrite no history*. Tests are offline, with a stand-in scanner on `PATH` that records its arguments, its commit list and its environment, and answers with reports captured from the real one | in a fixture repo: a push with a finding is refused with exit 1, through the shim too, with section 4's text and no value in it, and a clean one passes in silence; the recorded arguments are those above, with no `BETTERLEAKS_*` variable passed on; the commit list is exactly what the remote lacks, for one ref, for two, for a merge of a `main` the remote has, and for a remote with no tracking refs, where it is what no remote has; a deletion and a push of no new commit run no scanner; a scanner that is missing, fails, writes no report, writes one that is not whole or of another version, or hangs, and a script that crashes, each print *not scanned for secrets* on stderr and let the push go, the hung one ended at 10 seconds (the test allows a busy machine 20) with no process of it left, nor after the script is interrupted; a report that is not whole but lists a finding refuses; `ALLOW_SECRET` accepts the value it names, not a second one, and names a malformed one; `off` in the main checkout scans nothing and prints nothing, while on a branch alone, unreadable or of another value it scans; an unscanned push of a branch that is not checked out, and one of the default branch, each print a command that, run after the push, finds the secret planted in it and does not report one planted in a commit the remote had, a push to a second remote that lacks commits `origin` has among them; a `git` that hangs is ended by the same 10 seconds; an exit of 1 with a whole, empty report says *not scanned*; a finding with no value, line or fingerprint (the real report for a `.p12` file inside a zip) refuses, prints its blob id, and is accepted by it; a hook with no script beside it says *not scanned*; the settings file, read, extends the tool's own rules (`useDefault` is true), and its own rule matches a made-up token of each of Doppler's other kinds; by hand the exits are 0, 3 and 4, the default is the branch's own commits, a range with none says *nothing scanned*, and a run past 10 seconds goes on; the attention report has the line when the scanner is missing, not when it is there nor when every repo is `off`, and `--due-only` never has it; `--ask` does what each row of section 3's table says, with a board item in the repo and the record beside a made roster, and a second repo of that roster files nothing while the first one's question is unmerged, open or answered less than 30 days ago; two runs at once file one; an unreadable record, and an unreadable board, are said and file nothing; the item passes `board_edit.py`'s checks and holds the alias where one is set and never the hostname; `--due-only` has the question's line exactly when `--ask` would file or close, for an unattended session too, and not in a repo that is `off` or has no board, nor in a container; the main-branch guard refuses as before. The pull request shows what the real scanner did with a made-up Doppler token of each kind, a password, a line marked `betterleaks:allow` and a file over 64 MiB |
 
 ## Consequences
 
 - Each push takes about 0.3 seconds longer where the scanner is installed, and prints two lines where it is not.
+- A person is asked at most once in 30 days for a machine without the scanner, on the board of whichever repo's session came first.
 - One more program is installed by hand on each machine, and kept up by hand.
 - By the histories above, about one commit in 230 of the private repos would have been stopped, most for a value that is no secret.
 - A secret pushed from a machine without the scanner, or past the hook, to a private GitHub repo is still found by nobody.
