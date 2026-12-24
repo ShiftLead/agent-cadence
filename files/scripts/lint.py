@@ -377,7 +377,7 @@ class Excuse:
         codes, marked = list(dict.fromkeys(codes)), list(dict.fromkeys(marked))
         ahead, tail = self.parts()
         if codes:
-            tail = re.sub(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+", "", tail)   # `  # noqa: F401:why`: ruff would read them as codes
+            tail = re.sub(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+", "", tail)   # a reason that opens with a code (`F401`, `F401:why`): ruff would read it as one more
             if re.match(r"[A-Z]+[0-9]", tail):   # and `S3Client is slow` as a code it cannot read, which voids the excuse
                 tail = f"- {tail}"
             excuse = f"# noqa: {', '.join(codes)}" + (f" {tail}" if tail else "")

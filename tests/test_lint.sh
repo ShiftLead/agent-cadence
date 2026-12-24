@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # This repo's own code passes the lint set it takes (TD-336, cadence.md §4.12.13): lint.py over this checkout, compared
-# with its merge-base as the precheck does. Then what docs/cadence.toml's [lint] and ruff.toml ask for, tried on a
+# with its merge-base with origin's default branch (the precheck itself takes the base the pull request names). Then what docs/cadence.toml's [lint] and ruff.toml ask for, tried on a
 # fixture that holds the same two files. With no ruff it is a SKIP, which fails under CI (lint_repo.sh).
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
@@ -26,4 +26,16 @@ passes "2e the vendored package and its fixtures are not read, by [lint]'s skip 
 ours; for d in files/scripts tests; do put "$d/ledgerboard/c.py" <<< "$UNSORTED"; done
 out=$(cd "$R" && ruff check --no-cache . 2>&1); rc=$?
 [ "$rc" = 0 ] && ok "2f nor by a plain ruff check, which could rewrite them, by ruff.toml" || bad "2f"
+out=$(python3 - "$DC" 2>&1 <<'P'
+import sys, tomllib
+from pathlib import Path
+root = Path(sys.argv[1])
+conf, ruff = (tomllib.loads((root / f).read_text()) for f in ("docs/cadence.toml", "ruff.toml"))
+if not conf["precheck"].startswith("python3 files/scripts/lint.py && "):
+    print("precheck does not run lint.py first")
+if conf["lint"]["skip"] != [f"{d}/**" for d in ruff["extend-exclude"]]:
+    print("[lint] skip and ruff.toml's extend-exclude name different folders")
+P
+); rc=$?
+[ "$rc" = 0 ] && [ -z "$out" ] && ok "3 the precheck runs lint.py, and the two lists of vendored folders agree" || bad "3"
 finish
