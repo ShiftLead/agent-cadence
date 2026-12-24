@@ -87,13 +87,15 @@ rm "$R/b.py"; printf '[lint.per-file-ignores]\n"a.py" = ["E711"]\n' | put ruff.t
 rm "$R/ruff.toml"; printf '# Ledger\n\nLedgerboard: 99\n' | put docs/ledger/README.md; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "5d a ledger" || bad "5d"
 run --check; [ "$rc" = 2 ] && says "--check goes with --next" && ok "5e --check alone is refused" || bad "5e"
 
-printf '# Ledger\n\nLedgerboard: 2\n' | put docs/ledger/README.md; mkdir -p "$R/docs/ledger/archive"; printf 'Ledgerboard: 99\n\n## TD-009: x\n\n**Priority:** Low\n**Status:** Resolved\n' | put docs/ledger/archive/TD-009.md; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "5f an archive of a newer format" || bad "5f"
-rm -r "$R/docs/ledger/archive"; put docs/ledger/TD-001.md <<< 'no heading'; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "5g an entry's file with no entry in it" || bad "5g"
+printf '# Ledger\n\nLedgerboard: 2\n' | put docs/ledger/README.md
+put docs/ledger/TD-001.md <<< 'no heading'; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "5g an entry's file with no entry in it" || bad "5g"
 rm "$R/docs/ledger/TD-001.md"; sed -i 's/x == None/x is None/' "$R/a.py"; for c in "" --check; do run --next $c; [ "$rc" = 2 ] && says "a.py:2: a marker here holds nothing" && says "--fix-stale" && ok "5h a marker left on a cured fault${c:+, $c}" || bad "5h $c"; done
 run --fix-stale; ! says "--next" && ok "5i --fix-stale names no clean-up" || bad "5i"; run --next; line "5j and then it is finished" 0 "the clean-up is finished"
 put a.py < "$TMP/bug.py"; run --baseline; conf 'tiers = "dead"'; run --next --check; [ "$rc" = 2 ] && says "a marker here holds nothing" && ok "5k a tier turned off over its record is not finished" || bad "5k"
 repo; ledger; put a.py < "$TMP/bug.py"; run --baseline; other --next; [ "$rc" = 0 ] && says "note: this is ruff 0.99.0" && ok "5l another ruff than the record's is said" || bad "5l"
 run --fix-stale; ! says "--next" && ok "5m --fix-stale names no clean-up where faults stay recorded either" || bad "5m"
+
+repo; ledger; put a.py < "$TMP/bug.py"; run --baseline; sed -i 's/noqa: E711/noqa: F841, E711/' "$R/a.py"; run; says "RUF100" && run --next && [ "$rc" = 0 ] && says "E711 on line 2" && ok "5f an author's stale code beside a live marker does not stop it" || bad "5f"
 
 # 6. a folder whose name a title may not hold
 repo; ledger; put foo_bar/a.py < "$TMP/bug.py"; run --baseline; run --next; says "Cure 1 likely bug in one file of one folder" && ok "6 is left out of it" || bad "6"

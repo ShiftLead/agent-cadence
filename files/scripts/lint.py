@@ -1571,7 +1571,7 @@ class Books:
             return Books(why=f"the ledger is one file, {ledger.LEDGER_REL}" if one else "there is no ledger here")
         io = ledger.fs_io()
         text, archive = ledger.read_pair(path, None, io)
-        broken = ledger.v2_unread(path, io) or ledger.LB.version_problem(text or "") or ledger.LB.version_problem(archive)
+        broken = ledger.v2_unread(path, io) or ledger.LB.version_problem(text or "")
         if broken:
             raise CannotRun("", f"{ledger.LEDGER_DIR_REL} cannot be read: {broken}")
         found = ledger.pickable(text or "", archive)
