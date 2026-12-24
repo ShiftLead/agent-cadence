@@ -3,13 +3,13 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": null,
+ "holder": "ao-agent-cadence-build-td-368",
  "branch": "td-368-secret-scan",
  "pr": 411,
  "entered_at": "2026-12-24T00:26:01Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -89,7 +89,41 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-agent-cadence-build-td-368": {}
+  "ao-agent-cadence-build-td-368": {
+   "claude-haiku-5-5": {
+    "input": 6,
+    "output": 11673,
+    "cache_read": 113875,
+    "cache_write": 120369,
+    "turns": 3,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 0.031
+    }
+   },
+   "claude-opus-5-6": {
+    "input": 146,
+    "output": 67031,
+    "cache_read": 12219919,
+    "cache_write": 260975,
+    "turns": 57,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 5.873
+    }
+   },
+   "claude-sonnet-5-6": {
+    "input": 206,
+    "output": 163546,
+    "cache_read": 9936949,
+    "cache_write": 735575,
+    "turns": 96,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 5.5719
+    }
+   }
+  }
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
