@@ -180,6 +180,15 @@ fresh; pr true; out=$(run --pr 7 --fork-ok); rc=$?; pr false
 fresh; out=$(CADENCE_SUITE_WORKERS=off run --pr 7 --no-reuse); [ ! -e "$FAKE/ssh" ] && ok "8 off uses none" || bad "8 $out"
 sed -i 's/"repo"/"other"/' "$AGENT_CADENCE_REG_DIR/cadence.toml"; out=$(run --pr 7 --no-reuse); [ ! -e "$FAKE/ssh" ] && ok "8b another repo's worker is not asked" || bad "8b $out"
 
+# 8c. a [precheck-paths] command reads what this machine alone has (the roster): it stays here, and still takes a slot;
+# the same PR's full precheck goes to the worker
+workers; fresh; cfg 'echo full'; printf 'precheck-paths-suite = "on"\n[precheck-paths]\n"*.txt" = "pwd; echo narrow"\n' >> "$R/docs/cadence.toml"
+out=$(run --pr 7 --no-reuse); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$FAKE/ssh" ] && grep -qx narrow <<< "$out" && grep -q "^$CADENCE_PRECHECK_DIR/.*/head$" <<< "$out" \
+  && tail -1 "$CADENCE_SUITE_DIR/use.jsonl" | grep -q docs-only && ok "8c a docs-only command stays here" || bad "8c rc=$rc $out"
+fresh; sed -i 's/"\*.txt"/"*.md"/' "$R/docs/cadence.toml"; out=$(run --pr 7 --no-reuse); rc=$?
+[ $rc -eq 0 ] && [ -e "$FAKE/ssh" ] && grep -qx full <<< "$out" && ok "8d a PR those globs do not cover goes to the worker" || bad "8d rc=$rc $out"
+
 # 9. a worker's one slot held: the next run takes this machine's; and a stop reaches the worker
 workers; fresh; cfg 'echo up >> "$HOME/up"; pwd; sleep 30'; rm -f "$FAR/sw/home/up"
 ( cd "$R" && exec python3 "$SCRIPTS/precheck.py" --pr 7 --no-reuse --no-record ) > "$TMP/first" 2>&1 & first=$!
