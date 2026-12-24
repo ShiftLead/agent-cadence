@@ -131,9 +131,27 @@ PY
 )
 grep -q "not covered (first: example.org/g/h" <<< "$out" && ! grep -q "user" "$GH_LOG" && ok "4c only other-host lines: reported, and no user/org discovery" || bad "4c: $out / $(cat "$GH_LOG")"
 
-# 5. Done when (TD-103): no script outside forge.py runs gh
-hits=$(cd "$DC" && grep -nE '\["gh"|which\("gh"\)|^[^#]*\bgh (pr|api|auth|repo) |^[^#]*command -v gh' files/scripts/*.py files/scripts/*.sh | grep -v '^files/scripts/forge.py:')
-[ -z "$hits" ] && ok "5 no gh call outside forge.py (files/scripts)" || bad "5 gh outside forge.py: $hits"
+# 5. Done when (TD-103): no script outside forge.py runs gh: every file git tracks under files/scripts, the
+#    hooks and the vendored package too (cadence.md §7.10.1, TD-373). It searches the text: a quoted "gh"
+#    alone, or gh and one of its commands, outside a comment. Not held: gh run through a variable, by its full
+#    path or with a command the list lacks, and what follows a `#` on its line (`${#a[@]}` is read as one too).
+gh_calls() { # $1 a checkout: its lines that run gh; "nothing read" when it tracks no such file
+  local files; mapfile -d '' files < <(git -C "$1" ls-files -z -- files/scripts ':!files/scripts/forge.py')
+  [ "${#files[@]}" -gt 0 ] || { echo "nothing read under files/scripts"; return; }
+  (cd "$1" && grep -HnE "^[^#]*([\"']gh[\"']|\\bgh (-|(pr|api|auth|repo|run|issue|release|workflow|label|search|secret|variable|ruleset|status|browse|gist|cache|config|extension|alias)\\b)|command -v gh\\b)" "${files[@]}")
+}
+hits=$(gh_calls "$DC")
+[ -z "$hits" ] && ok "5 no gh call outside forge.py (files/scripts)" || bad "5 only forge.py runs gh (CLAUDE.md, Conventions this repo enforces on itself): $hits"
+G5="$TMP/g5"; mkdir -p "$G5/files/scripts/git-hooks" "$G5/files/scripts/ledgerboard"; git init -q "$G5"
+[ "$(gh_calls "$G5")" = "nothing read under files/scripts" ] && ok "5 a tree with no scripts is no pass" || bad "5 an empty tree passed"
+printf 'gh pr view 1\n' > "$G5/files/scripts/git-hooks/pre-push"; printf 'run(["gh", "x"])\n' > "$G5/files/scripts/ledgerboard/board.py"
+printf "run(['gh', 'x'])\n" > "$G5/files/scripts/a.py"; printf 'x=$(gh run list)\n' > "$G5/files/scripts/b.sh"
+printf 'command -v gh || exit\n' > "$G5/files/scripts/c.sh"
+printf '# gh pr view\nx = 1  # one gh call\n' > "$G5/files/scripts/clean.py"; printf 'run(["gh"])\n' > "$G5/files/scripts/forge.py"
+git -C "$G5" add -A
+got=$(gh_calls "$G5" | cut -d: -f1 | sort | tr '\n' ' ')
+[ "$got" = "files/scripts/a.py files/scripts/b.sh files/scripts/c.sh files/scripts/git-hooks/pre-push files/scripts/ledgerboard/board.py " ] \
+  && ok "5 the search finds a call in a hook, a package, either quote and a listed command, and passes a comment" || bad "5 found: $got"
 
 # 6. TD-114: `forge.py nothing-left N` — exit 0 when every file the PR changed is already the
 # same on origin/<base> (landed by another PR), 1 when one differs, 2 when git here cannot tell
