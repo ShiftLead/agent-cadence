@@ -110,7 +110,7 @@ the gate judges it, so in a repo whose counter has no take yet an id nobody took
 that ``--check --since origin/<default>`` counts as an error (``cross-repo`` a note), on a wait written in
 prose (``prose-wait``), and on a ``<repo>#TD-n`` blocker whose roster repo was read and has no such entry
 and no open PR there that adds it (TD-246: one that does is written, with a note naming the PR) —
-all judged once before the take, under ``--id``'s id or, with none, a provisional one (TD-350), so a refusal spends no id, then again with the
+all judged once before the take, under ``--id``'s id or, with none or one the ledger holds, a provisional one (TD-350), so a refusal spends no id, then again with the
 id flags. Every one of those checks runs before the first refusal ends the run, so one run names every problem it
 can read (TD-313); ledgerboard's own writer still stops at its first. ``--field "Id take=…"`` is refused: ``new`` writes it.
 It prints the path and commits nothing. Exit 0 written; 1 refused; 2 a usage error, a v1 ledger (split first), no ledger at all, or no id taken (exit 3's unreserved id is printed with the ``--claim`` to run).
@@ -1334,8 +1334,11 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         ap.error("only one section can come from stdin")
     if a.context is not None and a.ask is None:
         ap.error("--context is an Ask's context: give it with --ask")
-    if a.id and (not ID_ITEM_RE.match(a.id) or _num(a.id) < 1):
-        ap.error(f"an entry's id is TD-n, n from 1, not {a.id!r}")
+    if a.id:
+        try:
+            LBL.tid_of(a.id)
+        except LBL.Unusable as e:
+            ap.error(str(e))
     sections = []
     answer_secs = _answer_sections(ap, a)
     for name, src in (("Why", a.why), ("Ask", a.ask), ("Context", a.context), ("Answers", None), ("Lifts", None),
@@ -1376,7 +1379,7 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     def text_of(plan: "LBL.Plan") -> str:
         return next(t for t in plan.changes.values() if t is not None)
 
-    # Everything but the take is judged first, under --id's id or a provisional one, so a refusal spends no take; and every
+    # Everything but the take is judged first, under --id's id where it is free, else a provisional one, so a refusal spends no take; and every
     # check runs before any of them ends the run, so one run names every problem (TD-313).
     codes = []
     if a.id and _num(a.id) in known:
