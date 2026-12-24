@@ -3,24 +3,79 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-376",
+ "holder": null,
  "branch": "build-td-376",
  "pr": 468,
  "entered_at": "2026-12-24T18:41:55Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-376",
+   "to": "merge",
+   "head": "25a71de77b29c61d8dbcad6f03814cedeb28cbaf",
+   "run": {
+    "session": "ao-agent-cadence-build-td-376",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T18:41:55Z",
+    "ended": "2026-12-24T19:09:07Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1334764,
+      "cache_write": 89408,
+      "input": 38,
+      "output": 10798,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1983
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 773876,
+      "cache_write": 66060,
+      "input": 36,
+      "output": 10825,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.45
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-24T19:09:07Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-376": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null,
+ "merging": {
+  "head": "25a71de77b29c61d8dbcad6f03814cedeb28cbaf",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
