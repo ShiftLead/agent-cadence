@@ -1604,7 +1604,7 @@ def lift(argv: list[str]) -> int:
 
 
 def _entry_now(w: "_Writer", tid: str) -> str | None:
-    """The open entry's text on disk, or None (an unknown or archived id is the writer's to refuse)."""
+    """The entry's text on disk, open or archived, or None for an unknown id: either is the writer's to refuse."""
     found = LB.entry_path(str(w.ledger), tid, w.io[0])
     return w.io[1](found) if found else None
 
@@ -1685,8 +1685,9 @@ def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bo
 def _say_answers_pair(w: _Writer, tid: str, given: Mapping[str, str], ledger: str | None) -> None:
     """After a refused write that gave one of an entry's Answers and Lifts and not the other, where the two would not
     agree: the command that writes both (TD-359). They disagree when a label the Lifts names (``Go`` with no Lifts)
-    is none of the answers' labels, in any case and spacing."""
-    new = {k: v for name, v in given.items() if (k := LB._section_key(name)) in LB.ANSWER_FIELDS}
+    is none of the answers' labels, in any case and spacing. A Lifts that adds a mark or a consequence to a label it
+    shares with the answers (``Yes (default)``) is refused too, but is cured alone, so its label is read as theirs."""
+    new = {k: LB.COMMENT_RE.sub("", v) for name, v in given.items() if (k := LB._section_key(name)) in LB.ANSWER_FIELDS}
     text = _entry_now(w, tid)
     if len(new) != 1 or text is None:
         return

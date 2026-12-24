@@ -381,8 +381,11 @@ pair no "nor from edit" edit TD-008 --section Answers --from "$TMP/keep.md"
 pair no "a single answer, the lifting label kept: no such line" set TD-008 --answers "Yes — a session builds it"
 pair no "both given and not agreeing: no such line" set TD-008 --answers "$KEEP" --lifts Yes
 pair no "a refused write of another section: no such line" edit TD-008 --section Ask --from "$TMP/lift.md"
-lp set TD-008 --ledger "$L" --lifts Keep >/dev/null 2>"$TMP/err"
-grep -qF -- "--lifts '…' --ledger $L\`" "$TMP/err" && ok "the command carries the --ledger that was given" || bad "ledger flag: $(cat "$TMP/err")"
+pair no "a comment in the new answers is not part of a label" set TD-008 --answers "Yes <!-- c --> — it is fine | No — nobody picks it"
+pair no "a Lifts that only adds a mark to an answer's label is cured alone" set TD-008 --lifts "Yes (default)"
+ln -s "$W" "$TMP/a clone"
+lp set TD-008 --ledger "$TMP/a clone/docs/ledger" --lifts Keep >/dev/null 2>"$TMP/err"
+grep -qF -- "--lifts '…' --ledger '$TMP/a clone/docs/ledger'\`" "$TMP/err" && ok "the command carries the --ledger that was given" || bad "ledger flag: $(cat "$TMP/err")"
 lp set TD-008 --answers "$KEEP" --lifts Keep >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 0 ] && grep -qxF "**Answers:** $KEEP" "$L/TD-008.md" && grep -qx '\*\*Lifts:\*\* Keep' "$L/TD-008.md" \
   && ok "the command it names writes both" || bad "both at once (rc=$rc): $(cat "$TMP/err")"
@@ -390,7 +393,20 @@ td8 ""
 pair yes "with no Lifts, answers that hold no Go name it" set TD-008 --answers "$YES"
 pair yes "a Lifts with no Answers names it" set TD-008 --lifts Yes
 pair no "with no Lifts, answers that hold Go do not" set TD-008 --answers "GO — it is fine | No — nobody picks it"
+td8 "\n**Answers:** Yes  or   so — a session builds it | No — nobody picks it\n\n**Lifts:** yes or so\n"
+pair no "spacing inside a label makes no difference" set TD-008 --lifts "Yes   or so | yes or so"
+td8 "\n**Answers:** $YES\n\n<!--\n\n**Answers:** $KEEP\n\n-->\n\n**Lifts:** Yes\n"
+pair yes "a commented-out Answers is not read as a second one" set TD-008 --lifts Keep
+td8 "\n**Answers:** $YES\n\n**Answers:** $YES\n\n**Lifts:** Yes\n"
+pair no "an entry with two Answers, which the command would not cure, gets no such line" set TD-008 --answers "$KEEP"
 rm "$L/TD-008.md"
+lp set TD-005 --lifts Keep >/dev/null 2>"$TMP/err"; r1=$?   # a header field twice: no writer changes it
+lp set TD-002 --lifts Keep >/dev/null 2>"$TMP/err2"; r2=$?  # archived
+lp set TD-003 --lifts Keep >/dev/null 2>"$TMP/err3"; r3=$?  # no decision: the pair is not judged
+[ $r1 -eq 1 ] && ! grep -q Traceback "$TMP/err" && [ $r2 -eq 2 ] && [ $r3 -eq 0 ] \
+  && ! cat "$TMP/err" "$TMP/err2" "$TMP/err3" | grep -q 'change together' \
+  && ok "a malformed entry, an archived one and a write that is made get no such line" \
+  || bad "no line (r1=$r1 r2=$r2 r3=$r3): $(cat "$TMP/err" "$TMP/err2" "$TMP/err3")"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
