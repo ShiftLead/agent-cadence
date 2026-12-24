@@ -4,7 +4,8 @@
 #
 # Held here: the `*.py` files git tracks under files/scripts and launcher import nothing but the standard
 # library and this repo's own modules, inside a function too.
-# Not held: the Python inside a shell script, and a module named only at run time (`import_module(name)`).
+# Not held: the Python inside a shell script; an import made by a call (`import_module("x")`, `__import__`,
+# `exec`); and a package from outside that has the name of a module of ours.
 #
 # The standard library is that of the Python that runs the test. Offline: reads this repo's files.
 set -u

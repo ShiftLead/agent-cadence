@@ -252,6 +252,10 @@ for phrase in ("break the change in your own tree", "run the tests that cover it
                "A fork's pull request is read and never run", "a failure that reads as success", "the change left stale",
                "A bug's fix with no test that fails without it is `build-changing`, unless the pull request says why no test can hold it and how it was checked"):
     check(f"  ... and §4.8.23 says it too: {phrase[:50]}", phrase in ask23, ask23[:200])
+check("cadence.md §7.18 sends its check to §4.12.15 and takes *not checked* for an answer (TD-373)",
+      "The check is §4.12.15's; *not checked*, said in the pull request, is an answer." in PAGES["7.18"], PAGES["7.18"][-200:])
+check("  ... and the adoption checklist sends a forge that refuses no push for a secret there",
+      re.search(r"(?m)^4\. \*\*Gate merges.*where the forge refuses no push for a secret: §4\.12\.15\)", read("files/docs/cadence.md")), "step 4")
 for guide, line in (("reviewer", "- the change is code: §4.8.23, §7.15, §7.16, §7.17"), ("builder", "- you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18"),
                     ("designer", "- the design states a boundary: §7.10.1"), ("auditor", "- you audit code: §4.12.15"),
                     ("auditor", "- you audit tests or checks: §7.10, §7.10.1, §7.11, §7.12, §7.14")):

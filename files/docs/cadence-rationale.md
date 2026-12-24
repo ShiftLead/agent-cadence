@@ -346,7 +346,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
   - **osv-scanner** 2.8.1 read ShiftLead's `pdm.lock` in 0.6 s and found one package with a known fault, which nothing had reported. With the network cut it ended with exit 127 and a last line that says *0 vulnerabilities*, so its exit code is what counts. It was chosen over pip-audit, which reads no `pdm.lock` or `package-lock.json`, and over the forge's alerts alone, which miss `pdm.lock` and come after the merge.
   - **vulture**, at full confidence, named 11 items in ShiftLead and all 11 were needed; at 60% it named 340. On this system's own scripts at 60% it named 12, one of them a class that a shell script imports. So its list is an audit's, where a reader judges each.
   - **Not gates:** jscpd found 8 copied blocks, and the copy that matters is one rule written two ways, which only a reader sees; deptry reported 1,036 issues, nearly all from one package that installs two; mutation testing runs the tests once for every change it makes.
-  - Neither tool is installed by the cadence, so *not checked* is an answer, when it is said.
+  - The cadence installs neither osv-scanner nor vulture, so *not checked* is an answer, when it is said.
 
 ### §4.14 Your own forge and repo
 
