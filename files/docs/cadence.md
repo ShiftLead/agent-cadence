@@ -808,7 +808,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - Each line of the accept file is `<path-glob> <finding-glob>[ :: <line-glob>]` (fnmatch; `#` starts a comment). The third field is matched against the flagged line's own text, so that one accepted use of a name does not accept the whole file.
   - A relative markdown link to a file that is not there is a finding too.
   - It names each accept line that matched nothing. It exits 1 while any finding is left to judge.
-  - A run without `--accept` shows every finding, accepted or not. Where the repo's `precheck` passes a list, it ends by naming that list and the command that reads it.
+  - A run without `--accept` shows every finding, accepted or not. When some are in a repo whose `precheck` passes a list, it ends by naming that list and the command that reads it. That command reads tracked files only, so judge a new file's lines yourself.
   - The accept file is public too: name in it only what the tree already shows.
 - **§9.19** **Name the agent-cadence a repo runs in the `[agent-cadence]` table of its `docs/cadence.toml`: its `source`, and as `ref` a full commit.**
   ```toml

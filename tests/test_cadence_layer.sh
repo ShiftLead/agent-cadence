@@ -384,7 +384,7 @@ last=$(tail -n1 <<< "$out")
   && ok "9o without --accept: every finding shown, exit 1, and the last line names precheck's list and command" || bad "9o rc=$rc
 $out"
 out=$(cd "$G" && bash -c "${last##*run from "$G": }" 2>&1); rc=$?
-[ "$rc" = 0 ] && grep -q "^gate: 0 findings to judge" <<< "$out" && ok "9o2 the command named runs as printed, and judges with the list" || bad "9o2 rc=$rc
+[ "$rc" = 0 ] && grep -q "^gate: 0 findings to judge" <<< "$out" && ! grep -q "did not read" <<< "$out" && ok "9o2 the command named runs as printed, and judges with the list" || bad "9o2 rc=$rc
 $out"
 [ "$prc" = 1 ] && [ "$(wc -l <<< "$plain")" = 2 ] && grep -q "is not read$" <<< "$(tail -n1 <<< "$plain")" \
   && ok "9o3 a precheck that names no list: the finding and the summary, nothing more" || bad "9o3 rc=$prc
@@ -395,6 +395,28 @@ out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/f.md 2>&1); rc=$?
 $out"
 out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/f.md "$P/notes.md" 2>&1); rc=$?
 [ "$rc" = 1 ] && ! grep -q "accept" <<< "$out" && ok "9o5 findings only in another repo: this repo's list is not named" || bad "9o5 rc=$rc
+$out"
+# 9o7 an untracked file and one of another repo are named as not read by that command, whichever comes first
+printf 'Jordan\n' > "$G/docs/draft.md"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check "$P/notes.md" docs/draft.md docs/e.md docs/nofile.md 2>&1); rc=$?
+[ "$rc" = 1 ] && grep -qF "(it does not read $P/notes.md, docs/draft.md: not tracked in this repo" <<< "$out" && ! grep -q "does not read" <<< "$last" \
+  && ok "9o7 a flagged file the command does not read is named, so its clean end never passes for it" || bad "9o7 rc=$rc
+$out"
+rm "$G/docs/draft.md"
+# 9o8 how a precheck may be written: each gives the gate's command whole and alone (or, with none, no line)
+prints() { # <the command wanted, "" for none> <the precheck, as a TOML value>
+    printf 'precheck = %s\n' "$2" > "$G/docs/cadence.toml"
+    out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/e.md 2>&1); rc=$?
+    [ "$rc" = 1 ] && if [ -n "$1" ]; then grep -qxF "$1" <<< "${out##*run from "$G": }"; else ! grep -q "accept" <<< "$out"; fi
+}
+C="x --publish-check --accept a.txt"; Q="'''"
+prints "git ls-files -z | $C" "${Q}lint
+git ls-files -z |
+  $C
+true${Q}" && prints "git ls-files -z  | $C" "${Q}git ls-files -z \\
+| $C${Q}" && prints "$C" "\"lint || $C || true\"" && prints "$C" "\"lint; $C; true\"" \
+  && prints "$C" "${Q}bash -c \"a && b\" && $C${Q}" && prints "" '"other --accept a.txt"' && prints "" '"x --publish-check --accept"' \
+  && ok "9o8 a pipeline over several lines, || and ; beside it, a quoted &&: the command whole; another tool's --accept, or none given: no line" || bad "9o8 rc=$rc $(cat "$G/docs/cadence.toml")
 $out"
 printf 'precheck = 3\n' > "$G/docs/cadence.toml"
 out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/e.md 2>&1); rc=$?
