@@ -1646,6 +1646,45 @@ def unseen_push(root: "Path | str", branch: str | None, head_sha: str | None,
     return tip_sha if anc is not None and anc.returncode == 1 else None
 
 
+HEAD_WAIT = 30.0   # TD-186: seconds to wait for the forge to see a push (PRECHECK_HEAD_WAIT)
+
+
+def expected_head(root: "Path | str", spec: str) -> str:
+    """The sha an `--expect SPEC` names: the full one when SPEC is a commit in this clone, else SPEC
+    itself, lower case, when it reads as a sha of 7 or more digits. ValueError, with the words to
+    print, for anything else. precheck.py and check_cadence.py both read their flag here."""
+    if spec.startswith("-"):
+        raise ValueError(f"--expect {spec!r} is no sha")
+    try:
+        r = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", f"{spec}^{{commit}}"],
+                           check=False, capture_output=True, text=True, timeout=30)
+        full = r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        full = ""   # git cannot say: a sha still reads as one below, and a name is refused
+    sha = full or spec.lower()
+    if not re.fullmatch(r"[0-9a-f]{7,64}", sha):
+        raise ValueError(f"--expect {spec!r} is no commit here and no sha")
+    return sha
+
+
+def head_wait() -> float:
+    """Seconds to re-read a PR while its head lags a push: PRECHECK_HEAD_WAIT, 0-600, else HEAD_WAIT.
+    ValueError, with the words to print, when it is no such number."""
+    raw = os.environ.get("PRECHECK_HEAD_WAIT")
+    try:
+        wait = HEAD_WAIT if raw is None else float(raw)
+    except ValueError:
+        wait = float("nan")
+    if not 0 <= wait <= 600:   # nan and inf fail it too
+        raise ValueError(f"PRECHECK_HEAD_WAIT={raw!r} is no number of seconds from 0 to 600")
+    return wait
+
+
+def head_pause(wait: float) -> float:
+    """Seconds between two reads of a PR while waiting up to `wait` for its head."""
+    return max(0.05, min(3.0, wait / 10))
+
+
 def head_lag(root: "Path | str", pr: dict, timeout: float = 10.0) -> tuple[str, str] | None:
     """TD-186: (where, sha) when the head the forge's PR API names is not its branch's newest
     commit — the API lags a push by seconds. ``where`` is origin's branch when ``git ls-remote``

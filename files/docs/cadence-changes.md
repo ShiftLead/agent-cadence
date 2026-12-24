@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-24 — The merge gate says which head it judged, and takes `--expect`
+Do: right after a push, run `check_cadence.py --pr <n> --structural --expect "$(git rev-parse HEAD)"`, and read the head its first line names. Exit 3 with a `head` row means the forge has not seen the push and nothing was judged: run it again.
+See: cadence.md §4.12.1; TD-379.
+
 ## 2026-12-24 — A precheck may run its suite on another machine the person names
 Do: nothing, unless this machine's `cadence.toml` has `[[suite-workers]]`. Then read the precheck's lines: they say which worker ran it, or why it ran here. When only a worker fails a test, run it again with `CADENCE_SUITE_WORKERS=off`.
 See: cadence.md §4.12.16, §9.18.6; `suite_worker.py --help`; TD-401.

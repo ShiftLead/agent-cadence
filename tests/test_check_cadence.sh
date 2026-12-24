@@ -22,7 +22,8 @@ cat > "$BIN/gh" <<'SHIM'
 #!/usr/bin/env bash
 F="$FAKE_DIR"
 case "$1 $2" in
-  "pr view")   cat "$F/pr_$3.json" ;;
+  "pr view") n=$(cat "$F/lag_$3" 2>/dev/null || echo 0)   # TD-379: the forge serves the old head for n reads
+     if [ "$n" -gt 0 ]; then echo $((n-1)) > "$F/lag_$3"; cat "$F/pr_$3.old.json"; else cat "$F/pr_$3.json"; fi ;;
   "pr list")
      for a in "$@"; do [ "$a" = "--head" ] && { cat "$F/prlist_head.json"; exit 0; }; done
      cat "$F/prlist_since.json" ;;
@@ -1333,6 +1334,40 @@ out=$(run --pr 1 --structural --trailers "$TMP/gatefile"); rc=$?
 [ $rc -eq 2 ] && [ ! -s "$TMP/gatefile" ] && ok "TD-244 --structural with --trailers is a usage error, the gate file left empty" || bad "TD-244 structural trailers: rc=$rc $out"
 out=$(run --since 7d --structural); rc=$?
 [ $rc -eq 2 ] && echo "$out" | grep -q "never --trailers or --since" && ok "TD-244 --structural with --since is a usage error" || bad "TD-244 structural since: rc=$rc $out"
+
+# --- TD-379: the first line names the head judged; --expect on a head the forge does not show judges nothing
+A79=$(git -C "$R" rev-parse origin/main); B79=$(git -C "$R" commit-tree -p "$A79" -m b79 "$A79^{tree}")
+at79() { sed -i "s/hhh2222/$1/" "$FAKE/pr_$2"; }
+out=$(run --pr 1 | head -1); [ "$out" = "PR #1 merged at head hhh2222 — TD-001: fix  [PASS]" ] && ok "TD-379 a merged PR's first line names its head" || bad "TD-379 merged first line: $out"
+pr 79 OPEN td079-x "TD-079: fix" docs/technical_debt.md; at79 "$A79" 79.json; cp "$FAKE/pr_79.json" "$FAKE/pr_79.old.json"
+comments 79 "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$BEFORE" "$BEFORE")"
+out=$(run --pr 79 --structural --expect "${A79:0:10}"); rc=$?
+[ $rc -eq 0 ] && [ "$(head -1 <<< "$out")" = "PR #79 open at head ${A79:0:7} — TD-079: fix  [PASS]" ] && [ "$(rowstat "$out" review)" = PASS ] \
+  && ok "TD-379 --expect the head itself: judged, and the first line names it" || bad "TD-379 expect the head: rc=$rc $out"
+for how in "--pr 79 --structural" "--pr 79"; do
+  out=$(PRECHECK_HEAD_WAIT=0.2 run $how --expect "$B79"); rc=$?
+  [ $rc -eq 3 ] && grep -q "^PR #79 open at head ${A79:0:7} — .*\[UNKNOWN\]" <<< "$out" && ! grep -q "PASS\|now precheck" <<< "$out" \
+    && [ "$(grep -c '^  [A-Z]' <<< "$out")" = 1 ] && grep -q "^  UNKNOWN head .*the forge's head is $A79, but --expect is $B79" <<< "$out" \
+    && ok "TD-379 $how --expect a head not shown yet: exit 3, both shas, no row judged" || bad "TD-379 stale ($how): rc=$rc $out"
+done
+out=$(PRECHECK_HEAD_WAIT=0 run --pr 79 --structural --json --expect "$B79")
+python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["structural"]==[] and [r["rule"] for r in d["prs"][0]["rows"]]==["head"] and d["verdict"]=="unknown"' <<< "$out" \
+  && ok "TD-379 --json: the one row is head, and no structural row ran" || bad "TD-379 stale json: $out"
+echo old > "$TMP/gate79"; PRECHECK_HEAD_WAIT=0 run --pr 79 --trailers "$TMP/gate79" --expect "$B79" >/dev/null; rc=$?
+[ $rc -eq 3 ] && [ -f "$TMP/gate79" ] && [ ! -s "$TMP/gate79" ] && ok "TD-379 --trailers binds no merge to a head --expect refused" || bad "TD-379 stale trailers: rc=$rc $(cat "$TMP/gate79")"
+pr 79 OPEN td079-x "TD-079: fix" docs/technical_debt.md; at79 "$B79" 79.json; echo 2 > "$FAKE/lag_79"
+out=$(PRECHECK_HEAD_WAIT=5 run --pr 79 --structural --expect "$B79"); rc=$?
+[ "$(cat "$FAKE/lag_79")" = 0 ] && grep -q "^PR #79 open at head ${B79:0:7} — " <<< "$out" && [ -n "$(rowstat "$out" review)" ] && [ -z "$(rowstat "$out" head)" ] \
+  && ok "TD-379 the forge catches up after two reads: the pushed head is judged" || bad "TD-379 catch up: rc=$rc $out"
+pr 80 MERGED td080-x "TD-080: fix" docs/technical_debt.md; at79 "$A79" 80.json; comments 80
+out=$(cd "$R" && PRECHECK_HEAD_WAIT=600 timeout 60 python3 "$SCRIPT" --pr 80 --expect "$B79" 2>&1); rc=$?
+[ $rc -eq 3 ] && grep -q "the PR is merged, so its head no longer moves" <<< "$out" && ok "TD-379 a merged PR's other head is not waited on" || bad "TD-379 merged: rc=$rc $out"
+out=$(run --since 7d --expect "$A79"); rc=$?
+[ $rc -eq 2 ] && grep -q "never --since" <<< "$out" && ok "TD-379 --expect with --since is a usage error" || bad "TD-379 since: rc=$rc $out"
+out=$(run --pr 79 --expect zzzz); rc=$?
+[ $rc -eq 2 ] && grep -q "is no commit here and no sha" <<< "$out" && ok "TD-379 --expect that is no sha: exit 2" || bad "TD-379 no sha: rc=$rc $out"
+out=$(PRECHECK_HEAD_WAIT=nan run --pr 79 --expect "$B79"); rc=$?
+[ $rc -eq 2 ] && grep -q "PRECHECK_HEAD_WAIT='nan' is no number" <<< "$out" && ok "TD-379 a wait that is no number: exit 2" || bad "TD-379 wait: rc=$rc $out"
 
 # --- TD-387: a carve-out that crashes is named on a review row that does not pass, and the next one is still asked
 got=$(python3 - "$DC/files/scripts" <<'P'
