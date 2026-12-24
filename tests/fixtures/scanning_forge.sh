@@ -125,6 +125,8 @@ writes() { cat "$WRITES"; }
 check() {
     local name="$1" want="$2" t; [ "$rc" = "$want" ] || { bad "$name: rc=$rc, want $want: $out"; return; }
     while IFS= read -r t; do
+        # joined by ; only the last would count
+        if grep -qE '; (row|said|last|nowrites|!|\[|grep)( |$)' <<< "$t"; then bad "$name: join its tests with &&, not ;: $t"; return; fi
         [ -z "$t" ] || eval "$t" || { bad "$name: failed [$t]: $out / writes: $(writes)"; return; }
     done
     ok "$name"
@@ -137,7 +139,7 @@ last() { [ "$(tail -1 <<< "$out")" = "$1" ]; }
 unreadable() {  # NAME ROW STATE [WORDS]
     export ROW="$2" WORDS="${4:-cannot verify}"
     state "$3"; run --check
-    check "$BASE: $1 is unreadable, exit 2" 2 <<< 'row unreadable $ROW; said "$WORDS"; said "cannot verify"; ! said "clean"'
+    check "$BASE: $1 is unreadable, exit 2" 2 <<< 'row unreadable $ROW && said "$WORDS" && said "cannot verify" && ! said "clean"'
     run --apply --yes
     check "$BASE: …and --apply writes nothing ($1)" 2 <<< 'nowrites'
 }

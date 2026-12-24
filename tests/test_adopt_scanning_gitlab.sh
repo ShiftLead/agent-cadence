@@ -16,8 +16,8 @@ last "clean: nothing to change"
 grep -q "path=grp/sub/thing" "$CALLS" && ! grep "^glab" "$CALLS" | grep -vq -- "--hostname gitlab.example.com"
 T
 state 'd["security"]["secret_push_protection_enabled"] = False; jobs("test", "dependency-scanning")'; run --check
-check "gitlab: Ultimate, push protection off and no secrets job: both drift" 1 <<< 'row DRIFT secret_push_protection && row DRIFT secret_detection; nowrites'
-check "gitlab: …and --check names beside it what --apply never writes" 1 <<< 'said "re-run with --apply"; last "left: secret_detection is a line in the repo'"'"'s own file (the cure is above), which --apply never writes"'
+check "gitlab: Ultimate, push protection off and no secrets job: both drift" 1 <<< 'row DRIFT secret_push_protection && row DRIFT secret_detection && nowrites'
+check "gitlab: …and --check names beside it what --apply never writes" 1 <<< 'said "re-run with --apply" && last "left: secret_detection is a line in the repo'"'"'s own file (the cure is above), which --apply never writes"'
 run --apply --yes
 check "gitlab: --apply turns on push protection alone, after which the missing job is n/a" 0 <<'T'
 [ "$(writes)" = "PUT $P/security_settings {\"secret_push_protection_enabled\": true}" ]
@@ -37,11 +37,11 @@ grep -qx "        - template: Jobs/Secret-Detection.gitlab-ci.yml" <<< "$out" &&
 ! said "re-run with --apply"
 T
 run --apply
-check "gitlab: --apply with only a missing job asks nothing and writes nothing" 1 <<< '! said "no terminal"; ! said "apply these"; nowrites; ! grep -q security_settings "$CALLS"'
+check "gitlab: --apply with only a missing job asks nothing and writes nothing" 1 <<< '! said "no terminal" && ! said "apply these" && nowrites && ! grep -q security_settings "$CALLS"'
 (cd "$TMP" && python3 "$ROOT/files/scripts/forge.py" set-scanning "$SLUG" secret_push_protection secret_detection > "$TMP/o" 2>&1); rc=$?; out=$(cat "$TMP/o")
-check "gitlab: forge.py set-scanning itself refuses the flag below Ultimate, and a job" 1 <<< '[ "$(grep -c ^refused <<< "$out")" = 2 ]; nowrites'
+check "gitlab: forge.py set-scanning itself refuses the flag below Ultimate, and a job" 1 <<< '[ "$(grep -c ^refused <<< "$out")" = 2 ] && nowrites'
 state 'free(); jobs("test"); repo["squash_option"] = "default_off"'; run --apply --yes
-check "gitlab: a merge setting is applied and the job still left, exit 1" 1 <<< '[ "$(writes)" = "PUT $P {\"squash_option\": \"always\"}" ]; said "left: secret_detection"'
+check "gitlab: a merge setting is applied and the job still left, exit 1" 1 <<< '[ "$(writes)" = "PUT $P {\"squash_option\": \"always\"}" ] && said "left: secret_detection"'
 
 # GitLab works the pipeline out, so a template's, a component's and the repo's own job read alike: by name
 for names in '"secret_detection", "gemnasium-dependency_scanning"' '"secret_detection", "gemnasium-python-dependency_scanning"' '"build", "secret_detection", "dependency-scanning"'; do
@@ -65,7 +65,7 @@ row not-checked secret_detection && said "Auto DevOps chooses the jobs"
 last "nothing to change; not checked: secret_detection" && ! said clean
 T
 state 'nofile(); repo["auto_devops_enabled"] = True; d["security"]["secret_push_protection_enabled"] = False'; run --check
-check "gitlab: …and drift beside one that is not checked names both" 1 <<< 'said "re-run with --apply"; last "not checked: secret_detection dependency_scanning"'
+check "gitlab: …and drift beside one that is not checked names both" 1 <<< 'said "re-run with --apply" && last "not checked: secret_detection dependency_scanning"'
 run --apply --yes
 check "gitlab: …and an apply that leaves one says so" 0 <<< 'last "applied; not checked: dependency_scanning"'
 
@@ -87,11 +87,11 @@ unreadable "a pipeline with no list of jobs" secret_detection "$M free(); d['lin
 state 'd["security"]["secret_push_protection_enabled"] = False; jobs("test")
 deny("security", "glab: HTTP 403", json.dumps({"message": "403 Forbidden, says GitLab"}))'
 run --apply --yes
-check "gitlab: a refused PUT with a job still missing is exit 2, in GitLab's words" 2 <<< 'said "403 Forbidden, says GitLab"; said "refused secret_push_protection ("'
+check "gitlab: a refused PUT with a job still missing is exit 2, in GitLab's words" 2 <<< 'said "403 Forbidden, says GitLab" && said "refused secret_push_protection ("'
 state 'repo["merge_method"] = "merge"; deny("merge", "glab: HTTP 403", json.dumps({"message": "you may not"}))'; run --apply --yes
 check "gitlab: a refused merge setting is in GitLab's words too" 2 <<< 'said "you may not"'
 state 'free(); jobs("test")'; run --check --no-scanning
-check "gitlab: --no-scanning reads none of it" 0 <<< '[ "$(wc -l < "$CALLS")" = 1 ]; last "clean: nothing to change"'
+check "gitlab: --no-scanning reads none of it" 0 <<< '[ "$(wc -l < "$CALLS")" = 1 ] && last "clean: nothing to change"'
 
 echo; echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

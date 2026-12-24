@@ -29,14 +29,14 @@ last applied
 T
 done
 state 'd["alerts"] = 404'; run --check
-check "github: the alerts off is drift" 1 <<< 'row DRIFT dependency_alerts; nowrites'
+check "github: the alerts off is drift" 1 <<< 'row DRIFT dependency_alerts && nowrites'
 run --apply --yes
 check "github: --apply turns on the alerts alone" 0 <<< '[ "$(writes)" = "PUT $R/vulnerability-alerts {}" ]'
 state 'd["alerts"] = 404
 for s in repo["security_and_analysis"].values(): s["status"] = "disabled"
 repo["allow_merge_commit"] = True'
 run --apply
-check "github: --apply asks first, once for both tables: no terminal is a refusal" 2 <<< 'said "re-run with --yes"; nowrites'
+check "github: --apply asks first, once for both tables: no terminal is a refusal" 2 <<< 'said "re-run with --yes" && nowrites'
 if command -v script > /dev/null 2>&1; then
     out=$(printf 'y\n' | script -qec "bash '$S' --apply tester/thing" /dev/null 2>&1); rc=$?
     check "github: both tables, one question, the writes in order" 0 <<'T'
@@ -56,14 +56,14 @@ row n/a secret_scanning && row n/a secret_scanning_push_protection && row DRIFT 
 said "yours to turn on"
 T
     run --apply --yes
-    check "github: …and is never sent them ($vis)" 0 <<< '[ "$(writes)" = "PUT $R/vulnerability-alerts {}" ]; last applied'
+    check "github: …and is never sent them ($vis)" 0 <<< '[ "$(writes)" = "PUT $R/vulnerability-alerts {}" ] && last applied'
 done
 state 'repo["visibility"] = "private"'; run --check
 check "github: a private repo that bought them reads ok" 0 <<< 'row ok secret_scanning && row ok secret_scanning_push_protection'
 state 'repo["visibility"] = "private"; repo["security_and_analysis"]["secret_scanning"]["status"] = "disabled"'; run --check
-check "github: a private one with a secret setting off alone is no drift" 0 <<< 'row n/a secret_scanning; last "clean: nothing to change"'
+check "github: a private one with a secret setting off alone is no drift" 0 <<< 'row n/a secret_scanning && last "clean: nothing to change"'
 (cd "$TMP" && python3 "$ROOT/files/scripts/forge.py" set-scanning tester/thing secret_scanning > "$TMP/o" 2>&1); rc=$?; out=$(cat "$TMP/o")
-check "github: forge.py set-scanning itself refuses what is paid" 1 <<< 'said "refused"; nowrites'
+check "github: forge.py set-scanning itself refuses what is paid" 1 <<< 'said "refused" && nowrites'
 
 M='repo["allow_merge_commit"] = True;'
 unreadable "a secret setting missing on a public repo" secret_scanning "$M del repo['security_and_analysis']['secret_scanning']"
@@ -93,17 +93,17 @@ check "github: the merge settings refused: the scanning is still written" 2 <<'T
 said "Must have admin rights (HTTP 403)" && said "refused allow_merge_commit (" && said "applied: dependency_alerts"
 T
 state 'd["alerts"] = 404; deny("alerts", "gh: No (HTTP 403)")'; run --apply --yes
-check "github: the alerts refused, nothing applied" 2 <<< 'said "applied: nothing"; said "gh: No (HTTP 403)"'
+check "github: the alerts refused, nothing applied" 2 <<< 'said "applied: nothing" && said "gh: No (HTTP 403)"'
 state 'repo["security_and_analysis"]["secret_scanning"]["status"] = "disabled"; d["blind_after"] = 1'; run --apply --yes
-check "github: a setting that cannot be read back after its write is exit 2" 2 <<< 'said "could not be read back"; ! said "did not stick"'
+check "github: a setting that cannot be read back after its write is exit 2" 2 <<< 'said "could not be read back" && ! said "did not stick"'
 state 'repo["allow_merge_commit"] = True; d["merge_after"] = {"allow_merge_commit": None}'; run --apply --yes
-check "github: a merge setting read back as null is exit 2" 2 <<< 'said "allow_merge_commit"; said "could not be read back"; ! said "did not stick"'
+check "github: a merge setting read back as null is exit 2" 2 <<< 'said "allow_merge_commit" && said "could not be read back" && ! said "did not stick"'
 state 'repo["allow_merge_commit"] = True; d["deny_after"] = {"repo": {"err": "gh: gone (HTTP 502)", "out": ""}}'; run --apply --yes --no-scanning
-check "github: merge settings that cannot be read back at all are exit 2" 2 <<< 'said "the merge settings could not be read back"; ! said "did not stick"'
+check "github: merge settings that cannot be read back at all are exit 2" 2 <<< 'said "the merge settings could not be read back" && ! said "did not stick"'
 state 'd["alerts"] = 404; d["lag"] = 1'; run --apply --yes
 check "github: a read that lags the write of a scanning setting is waited for" 0 <<< 'said "applied (after 2 reads"'
 state 'd["alerts"] = 404; d["garbage"] = ["alerts"]'; run --apply --yes
-check "github: a writer that dies is a refusal, exit 2" 2 <<< 'said "refused dependency_alerts ("; said "applied: nothing"'
+check "github: a writer that dies is a refusal, exit 2" 2 <<< 'said "refused dependency_alerts (" && said "applied: nothing"'
 state 'd["alerts"] = 404; d["alerts_after"] = 404'; run --apply --yes
 check "github: a write the read-back never shows did not stick, exit 1" 1 <<< 'said "did not stick"'
 
@@ -113,24 +113,24 @@ last "clean: nothing to change" && ! said scanning && ! said dependency_alerts
 [ "$(wc -l < "$CALLS")" = 1 ] && ! grep -q vulnerability "$CALLS"
 T
 state 'd["alerts"] = 404; repo["allow_merge_commit"] = True'; run --apply --yes --no-scanning
-check "github: …and writes none, the merge settings still applied" 0 <<< '[ "$(writes)" = "PATCH $R {\"allow_merge_commit\": false}" ]; ! grep -q vulnerability "$CALLS"'
+check "github: …and writes none, the merge settings still applied" 0 <<< '[ "$(writes)" = "PATCH $R {\"allow_merge_commit\": false}" ] && ! grep -q vulnerability "$CALLS"'
 
 # --- any other host ----------------------------------------------------------------------
 G="$TMP/clone"; git init -q "$G"; git -C "$G" remote add origin https://example.org/a/b.git
 other() {  # HOST WORDS, by name and from origin
     export WORDS="$2" H="$1"; : > "$CALLS"
     SLUG="$1/a/b"; run --check
-    check "$1 by name: its line, exit 2, no forge called" 2 <<< 'said "scanning: not checked on $H: " && said "$WORDS" && said "osv-scanner"; [ ! -s "$CALLS" ]'
+    check "$1 by name: its line, exit 2, no forge called" 2 <<< 'said "scanning: not checked on $H: " && said "$WORDS" && said "osv-scanner" && [ ! -s "$CALLS" ]'
     git -C "$G" remote set-url origin "https://user:s3cr3t@$1/a/b/c.git"
     out=$(cd "$G" && bash "$S" --apply --yes 2>&1); rc=$?
-    check "$1 from origin: the same" 2 <<< 'said "scanning: not checked on $H: " && said "$WORDS" && ! said s3cr3t; [ ! -s "$CALLS" ]'
+    check "$1 from origin: the same" 2 <<< 'said "scanning: not checked on $H: " && said "$WORDS" && ! said s3cr3t && [ ! -s "$CALLS" ]'
 }
 other bitbucket.org "Atlassian's pipes"
 for h in dev.azure.com ssh.dev.azure.com corp.visualstudio.com; do other "$h" "both are paid"; done
 other codeberg.org "Forgejo, lists no scanning"
 other git.corp.example 'set `forge` in docs/cadence.toml'
 SLUG=bitbucket.org/a/b; run --check --no-scanning
-check "--no-scanning leaves that line out" 2 <<< '! said "scanning:"; said "cannot verify"'
+check "--no-scanning leaves that line out" 2 <<< '! said "scanning:" && said "cannot verify"'
 out=$(cd "$G" && git remote set-url origin https://github.com/a/b.git && CADENCE_FORGE=typo bash "$S" 2>&1); rc=$?
 check "a bad forge setting on github.com is not blamed on the host" 2 <<< '! said "scanning: not checked"'
 # what that line tells a GitHub under a name of its own to do works: the calls go to that host
@@ -141,7 +141,7 @@ row ok dependency_alerts && [ "$(writes)" = "PUT repos/a/b/vulnerability-alerts 
 ! grep -v "^gh git.corp.example " "$CALLS"
 T
 out=$(cd "$G" && : > "$CALLS" && CADENCE_FORGE=github bash "$S" --check bitbucket.org/a/b 2>&1); rc=$?
-check "forge = github: another host's repo of the same name, given by name, is not sent to it" 2 <<< 'said "scanning: not checked on bitbucket.org: "; [ ! -s "$CALLS" ]'
+check "forge = github: another host's repo of the same name, given by name, is not sent to it" 2 <<< 'said "scanning: not checked on bitbucket.org: " && [ ! -s "$CALLS" ]'
 
 echo; echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
