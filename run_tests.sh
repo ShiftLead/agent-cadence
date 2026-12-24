@@ -75,61 +75,109 @@ for d in "$DIR/../files/scripts" "$DIR/../launcher"; do
     [ -d "$d" ] && python3 -m compileall -q "$d" >/dev/null 2>&1
 done
 
-# until every worker is started and recorded, a signal is only noted: stop() could miss one
-W=""; workers=(); sig=0
-trap '[ -z "$W" ] || rm -rf "$W"' EXIT
-trap 'sig=1' HUP; trap 'sig=2' INT; trap 'sig=15' TERM
-no_dir() { [ "$sig" = 0 ] && exit 2; exit $((128 + sig)); }   # a signal to the group can end mktemp itself
-W=$(mktemp -d) || no_dir
+# A stop by signal (TD-377). bash loses a signal in two places: `read` checks for one, then blocks, and
+# misses one that came between; and a trap whose moment falls in a $(…) of the same shell can fail to
+# parse and be dropped ("trap: line 2: unexpected EOF"). So a trap here only notes the signal, no read
+# waits without a limit, and from the traps to the end neither this shell nor a worker runs a $(…): what
+# needs one is a function above the traps, which runs in a ( … ), or in stop() once signals are ignored.
 
-# Every process below the workers, theirs included: one pid a line. They share this run's process
+# Every live process below $roots, theirs included: one pid a line. They share this run's process
 # group (precheck.py ends that whole group), and the group may hold our caller, so it is never signalled.
 # A child whose suite ended before it hangs below nobody: it is known by the run's mark in its environment.
 tree() {
     local marked
     marked=$(grep -lsF "RUN_TESTS_RUN=$W" /dev/null /proc/[0-9]*/environ | cut -d/ -f3 | tr '\n' ' ')
-    ps -A -o pid= -o ppid= | awk -v roots="${workers[*]} $marked" '
-        { kids[$2] = kids[$2] " " $1; alive[$1] = 1 }
+    ps -A -o pid= -o ppid= -o stat= | awk -v roots="$roots $marked" '
+        $3 !~ /^Z/ { kids[$2] = kids[$2] " " $1; alive[$1] = 1 }
         END { m = split(roots, q, " ")
-              for (i = 1; i <= m; i++) { if (!(q[i] in alive)) continue
+              for (i = 1; i <= m; i++) { if (!(q[i] in alive) || seen[q[i]]++) continue
                   print q[i]; k = split(kids[q[i]], c, " "); for (j = 1; j <= k; j++) q[++m] = c[j] } }'
 }
-stop() {   # $1 = the signal's number
-    trap '' INT TERM HUP
-    echo "run_tests: stopped by signal $1 — ending the suites still running" >&2
-    local pids="" was="-" _
-    # freeze the tree until no new child shows, so that none is missed; then end it, giving each
-    # suite's own EXIT trap two seconds to clean up
-    while [ "$pids" != "$was" ]; do
+freeze() {   # stop the tree until no new child shows, so that none is missed: pids is all of it
+    local was="-" _
+    pids=""
+    for _ in {1..50}; do
+        [ "$pids" != "$was" ] || break
         was="$pids"; pids=$(tree)
         [ -z "$pids" ] || kill -STOP $pids 2>/dev/null
     done
+    roots="$roots $pids"   # a child whose parent ends is still known
+}
+gone() {   # wait at most $1 seconds for the whole tree to end
+    local end=$((SECONDS + $1))
+    while :; do
+        pids=$(tree)
+        [ -n "$pids" ] || return 0
+        [ "$SECONDS" -lt "$end" ] || return 1
+        sleep 0.1
+    done
+}
+stop() {   # $1 = the signal's number. Every step has a limit, so that a stop always ends
+    trap '' INT TERM HUP
+    echo "run_tests: stopped by signal $1 — ending the suites still running" >&2
+    local pids roots="${workers[*]}"
+    freeze
     if [ -n "$pids" ]; then
+        # each suite's own EXIT trap gets some seconds to clean up; what is left then, or was started since, is killed
         kill -TERM $pids 2>/dev/null; kill -CONT $pids 2>/dev/null
-        for _ in {1..20}; do kill -0 $pids 2>/dev/null || break; sleep 0.1; done
-        kill -KILL $pids 2>/dev/null
+        if ! gone 3; then
+            freeze
+            [ -z "$pids" ] || kill -KILL $pids 2>/dev/null
+            # a killed process is there until the machine gets to it: the caller is told once it is not
+            gone 20 || echo "run_tests: still there after a KILL:" $pids >&2
+        fi
     fi
     exit $((128 + $1))
 }
+stop_if_told() { [ "$sig" = 0 ] || stop "$sig"; }
 
-# Each worker takes the next suite nobody has taken (mkdir is the claim), leaves its output, exit
-# code and seconds in $W, and sends its index down the pipe; the pipe closes when the last one ends.
+TALLY_RE='([0-9]+) passed, ([0-9]+) failed'
+summary() {   # $1 = a suite's index, $2 = its exit code, $3 = its seconds: what the run prints and counts of it
+    local i="$1" rc="$2" name="${suites[$1]##*/}" out tally p="?" f="?" verdict=ok
+    out=$(cat "$W/$i/out")
+    tally=$(grep -Eo "$TALLY_RE" <<< "$out" | tail -1)
+    if [[ "$tally" =~ $TALLY_RE ]]; then p=${BASH_REMATCH[1]}; f=${BASH_REMATCH[2]}; fi
+    if [ "$f" = "?" ]; then verdict="FAIL (no tally)"
+    elif [ "$f" != 0 ]; then verdict="FAIL"
+    elif [ "$rc" != 0 ]; then verdict="FAIL (exit $rc)"
+    fi
+    {
+        printf '%-40s %s passed, %s failed  %s  %ss\n' "$name" "$p" "$f" "$verdict" "$3"
+        # the suite's own FAIL lines, or its tail when it printed none
+        [ "$verdict" = ok ] || { grep -E '^FAIL' <<< "$out" || tail -15 <<< "$out"; } | sed 's/^/    /'
+    } > "$W/$i/text"
+    grep -E '^SKIP:' <<< "$out" > "$W/$i/skips"
+    echo "${verdict%% *} $p $f" > "$W/$i/end"   # last: with it, the others are whole
+}
+
+# a signal is only noted, for the whole run; the loop that reads the pipe acts on it, once every worker is recorded
+W=""; workers=(); sig=0
+trap '[ -z "$W" ] || rm -rf "$W"' EXIT
+trap 'sig=1' HUP; trap 'sig=2' INT; trap 'sig=15' TERM
+no_dir() { [ "$sig" = 0 ] && exit 2; exit $((128 + sig)); }   # a signal to the group can end mkdir itself
+d="${TMPDIR:-/tmp}/run_tests.$$.$RANDOM$RANDOM"
+mkdir -m 700 "$d" || no_dir   # not mktemp, which needs a $(…); mkdir fails on a name that is there
+W="$d"
+
+# Each worker takes the next suite nobody has taken (mkdir is the claim), leaves its output and what
+# summary() makes of it in $W, and sends its index down the pipe; the pipe closes when the last one ends.
 # A suite gets neither end of it, so that nothing a suite leaves behind can hold it open. A signal
 # sent to the whole group (a closed terminal, `timeout`) must not end a worker before its suite, which
 # stop() finds through it: the worker only takes no more suites.
 mkfifo "$W/done" || no_dir
 exec 5<> "$W/done" 4< "$W/done" 3> "$W/done" 5>&-   # 5 only keeps the other two from waiting for each other
 worker() {
-    local i t0 out rc over=""
+    local i t0 rc over=""
     trap - EXIT; trap 'over=1' HUP INT TERM
     for i in "${order[@]}"; do
         [ -z "$over" ] || exit 1
         mkdir "$W/$i" 2>/dev/null || continue
         t0=$SECONDS
-        out=$(RUN_TESTS_RUN="$W" exec bash "${suites[i]}" < /dev/null 2>&1 3>&-); rc=$?   # no input, as under precheck.py
-        printf '%s\n' "$out" > "$W/$i/out"
-        echo "$rc $((SECONDS - t0))" > "$W/$i/end"
-        echo "$i" >&3 || exit 1
+        # no input, as under precheck.py; the pipe waits for whatever still holds the suite's output
+        RUN_TESTS_RUN="$W" bash "${suites[i]}" < /dev/null 2>&1 3>&- | { trap '' HUP INT TERM; exec cat > "$W/$i/out" 3>&-; }
+        rc=${PIPESTATUS[0]}
+        ( summary "$i" "$rc" $((SECONDS - t0)) 3>&- )
+        echo "$i." >&3 || exit 1   # the dot ends it: see the loop that reads the pipe
     done
 }
 start=$SECONDS
@@ -138,37 +186,32 @@ for ((k = 0; k < jobs; k++)); do
     workers+=($!)
 done
 exec 3>&-
-trap 'stop 1' HUP; trap 'stop 2' INT; trap 'stop 15' TERM
-[ "$sig" = 0 ] || stop "$sig"
 
-TALLY_RE='([0-9]+) passed, ([0-9]+) failed'
-total_pass=0; total_fail=0
+total_pass=0; total_fail=0; bad=(); seen=()
 report() {   # $1 = a suite's index: its line, and its failures
-    local i="$1" name="${suites[$1]##*/}" out="" rc="" secs="?" tally p f verdict=ok
-    [ -f "$W/$i/end" ] && { read -r rc secs < "$W/$i/end"; out=$(cat "$W/$i/out"); }
-    tally=$(grep -Eo "$TALLY_RE" <<< "$out" | tail -1)
-    if [[ "$tally" =~ $TALLY_RE ]]; then
-        p=${BASH_REMATCH[1]}; f=${BASH_REMATCH[2]}
-        total_pass=$((total_pass + p)); total_fail=$((total_fail + f))
-    else
-        p="?"; f="?"
-    fi
-    if [ -z "$rc" ]; then verdict="FAIL (did not finish)"
-    elif [ "$f" = "?" ]; then verdict="FAIL (no tally)"
-    elif [ "$f" != 0 ]; then verdict="FAIL"
-    elif [ "$rc" != 0 ]; then verdict="FAIL (exit $rc)"
-    fi
-    printf '%-40s %s passed, %s failed  %s  %ss\n' "$name" "$p" "$f" "$verdict" "$secs"
-    if [ "$verdict" != ok ]; then
-        bad[i]=1
-        # the suite's own FAIL lines, or its tail when it printed none
-        { grep -E '^FAIL' <<< "$out" || tail -15 <<< "$out"; } | sed 's/^/    /'
-    fi
-    skips[i]=$(grep -E '^SKIP:' <<< "$out")
+    local i="$1" verdict="" p f
     seen[i]=1
+    [ ! -f "$W/$i/end" ] || read -r verdict p f < "$W/$i/end"
+    [ "$verdict" = ok ] || bad[i]=1
+    if [ -z "$verdict" ]; then
+        printf '%-40s ? passed, ? failed  FAIL (did not finish)  ?s\n' "${suites[i]##*/}"
+    else
+        cat "$W/$i/text"
+        [ "$p" = "?" ] || { total_pass=$((total_pass + p)); total_fail=$((total_fail + f)); }
+    fi
 }
-bad=(); skips=(); seen=()
-while read -r i <&4; do report "$i"; done
+index=""
+while :; do
+    stop_if_told
+    # a second at most, then the signals are looked at again; past 128 is that limit, any other failure the
+    # pipe's end. A read its limit ends may have had part of a line, or all of it, so an index ends at its
+    # dot, whatever read said
+    part=""; read -r -t 1 part <&4; rc=$?
+    index+="$part"
+    while [[ "$index" == *.* ]]; do report "${index%%.*}"; index="${index#*.}"; done
+    [ $rc = 0 ] || [ $rc -gt 128 ] || break
+done
+stop_if_told
 # a worker the kernel ended (out of memory) sent nothing for its suite: that is a failure, never a gap
 for ((i = 0; i < n; i++)); do [ -n "${seen[i]:-}" ] || report "$i"; done
 
@@ -176,7 +219,7 @@ failed=(); skipped=()
 for ((i = 0; i < n; i++)); do
     name="${suites[i]##*/}"
     [ -z "${bad[i]:-}" ] || failed+=("$name")
-    [ -z "${skips[i]}" ] || while IFS= read -r s; do skipped+=("$name: ${s#SKIP: }"); done <<< "${skips[i]}"
+    [ ! -f "$W/$i/end" ] || while IFS= read -r s; do skipped+=("$name: ${s#SKIP: }"); done < "$W/$i/skips"
 done
 
 echo
@@ -187,4 +230,5 @@ if [ ${#failed[@]} -gt 0 ]; then echo "FAILED: ${failed[*]}"; rc=1; fi
 if [ ${#skipped[@]} -gt 0 ] && [ "$strict" = 1 ]; then
     echo "FAILED: ${#skipped[@]} skip(s) under --strict/CI — a skipped check did not run"; rc=1
 fi
+stop_if_told
 exit $rc
