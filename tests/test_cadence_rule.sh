@@ -308,6 +308,23 @@ out=$(R --file "$TMP/broken.md" --check); rc=$?
 [ $rc -eq 1 ] && [[ "$out" == *"§1.1 is used again"* ]] && [[ "$out" == *"§2.1 stands in section 1"* ]] && [[ "$out" == *"§1.5.1 does not follow its parent §1.5"* ]] \
   && ok "--check names a number used twice, one out of its section, and an orphan sub-rule" || bad "broken check: rc=$rc $out"
 
+# fence_step() is what every reader of a cadence.md or a layer asks (TD-376): each line of a text, and whether it is fenced
+fenced() {
+  python3 - "$DC/files/scripts" "$1" <<'EOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import cadence_rule
+fence, said = "", ""
+for ln in sys.argv[2].split("|"):
+    fence, inside = cadence_rule.fence_step(fence, ln)
+    said += "x" if inside else "."
+print(said)
+EOF
+}
+out="$(fenced 'a|~~~|b|```|c|~~~|d') $(fenced '```|a|``` sh|b|```  |c') $(fenced 'a|      ```|b|  ```|c') $(fenced '````|a|```|b|`````|c') $(fenced '``|a|```sh|b')"
+[ "$out" = ".xxxxx. xxxxx. .xxx. xxxxx. ..xx" ] \
+  && ok "fence_step: closed by its own mark, at least as long, nothing after it; indented or never closed, a fence still" || bad "fence_step: $out"
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

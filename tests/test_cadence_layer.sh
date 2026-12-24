@@ -498,6 +498,9 @@ out=$(python3 "$TMP/own/scripts/cadence_layer.py" --effective); rc=$?
 [ "$rc" = 1 ] && [ "$(grep '^warning' <<< "$out" | grep -o '§[0-9A.]*' | tr '\n' ' ')" = "§1.2 §1.3 §7 " ] \
   && ok "10p a mid-line or fenced **§N.M**, and a fenced section, are no § to key" || bad "10p rc=$rc
 $out"
+printf 'a rule\n\n```\nx\n```\nits last line\n' > "$K/a/l.md"
+out=$(python3 "$SCRIPT" --effective)
+grep -q '^unkeyed (1): layer 1 line 1 ' <<< "$out" && ok "10r a plain line right after a fence is no rule of its own" || bad "10r $out"
 # the fence steps are cadence_rule.py's alone (TD-376): teach it another fence, and the layer reader follows
 printf '%%%%%%%%%%%%\n§1.1 add: in a new kind of fence\n%%%%%%%%%%%%\n§1.1 add: after it\n' > "$K/a/l.md"
 out=$(python3 - "$DC/files/scripts" "$K/a/l.md" 2>&1 <<'EOF'
