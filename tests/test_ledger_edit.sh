@@ -352,5 +352,45 @@ lp set TD-007 --blocked-by TD-001 >/dev/null 2>"$TMP/err"; rc=$?
   || bad "dropped decision (rc=$rc): $(cat "$TMP/err")"
 rm "$L/TD-007.md"
 
+# --- TD-359: a refused write of the Answers or the Lifts alone, where the two would not agree, names the command that
+# writes both; one whose two sections agree gets no such line
+PAIR="the Answers and the Lifts change together: \`ledger.py set TD-008 --answers '…' --lifts '…'\` writes both at once"
+YES="Yes — a session builds it | No — nobody picks it"; KEEP="Keep — a session builds it | Drop — nobody picks it"
+td8() {  # $1 the lines after the Ask — TD-008, waiting on a decision
+  printf '## TD-008: gated\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (Alex)\n\n**Why:** a fixture.\n\n**Ask:** Should it go ahead?\n%b' "$1" > "$L/TD-008.md"
+  cp "$L/TD-008.md" "$TMP/td8"
+}
+pair() {  # $1 yes|no: is the line due, $2 what is checked, $3… the command: exit 1, nothing written
+  local due=$1 what=$2 n rc; shift 2
+  lp "$@" >/dev/null 2>"$TMP/err"; rc=$?; n=$(grep -cF -- "$PAIR" "$TMP/err")
+  [ $rc -eq 1 ] && [ "$n" = "$([ "$due" = yes ] && echo 1 || echo 0)" ] && grep -q 'nothing was written' "$TMP/err" \
+    && cmp -s "$L/TD-008.md" "$TMP/td8" && ok "$what" || bad "$what (rc=$rc, line $n times): $(cat "$TMP/err")"
+}
+td8 "\n**Answers:** $YES\n\n**Lifts:** Yes\n"
+echo "$KEEP" > "$TMP/keep.md"; echo Keep > "$TMP/lift.md"
+pair yes "edit --section Answers alone, renaming the lifting answer, names the command that writes both" edit TD-008 --section Answers --from "$TMP/keep.md"
+pair yes "edit --section Lifts alone, naming no answer, names it" edit TD-008 --section Lifts --from "$TMP/lift.md"
+pair yes "a section named with its colon is the same section" edit TD-008 --section "lifts:" --from "$TMP/lift.md"
+pair yes "set --answers alone names it" set TD-008 --answers "$KEEP"
+pair yes "set --lifts alone names it" set TD-008 --lifts Keep
+pair yes "one lifting label of two missing is enough" set TD-008 --lifts "Yes | Keep"
+pair yes "it is named beside a refusal of another kind (rule 2)" set TD-008 --answers "Keep — it is fine | Drop — nobody picks it"
+pair no "an answer that names nobody who acts, the lifting label kept: no such line (set)" set TD-008 --answers "yes — it is fine | No — nobody picks it"
+echo "Yes — it is fine | No — nobody picks it" > "$TMP/keep.md"
+pair no "nor from edit" edit TD-008 --section Answers --from "$TMP/keep.md"
+pair no "a single answer, the lifting label kept: no such line" set TD-008 --answers "Yes — a session builds it"
+pair no "both given and not agreeing: no such line" set TD-008 --answers "$KEEP" --lifts Yes
+pair no "a refused write of another section: no such line" edit TD-008 --section Ask --from "$TMP/lift.md"
+lp set TD-008 --ledger "$L" --lifts Keep >/dev/null 2>"$TMP/err"
+grep -qF -- "--lifts '…' --ledger $L\`" "$TMP/err" && ok "the command carries the --ledger that was given" || bad "ledger flag: $(cat "$TMP/err")"
+lp set TD-008 --answers "$KEEP" --lifts Keep >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 0 ] && grep -qxF "**Answers:** $KEEP" "$L/TD-008.md" && grep -qx '\*\*Lifts:\*\* Keep' "$L/TD-008.md" \
+  && ok "the command it names writes both" || bad "both at once (rc=$rc): $(cat "$TMP/err")"
+td8 ""
+pair yes "with no Lifts, answers that hold no Go name it" set TD-008 --answers "$YES"
+pair yes "a Lifts with no Answers names it" set TD-008 --lifts Yes
+pair no "with no Lifts, answers that hold Go do not" set TD-008 --answers "GO — it is fine | No — nobody picks it"
+rm "$L/TD-008.md"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
