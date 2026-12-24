@@ -84,7 +84,7 @@ So a scan that is slow, missing or broken never stops work, and never reads as c
 
 **A session files it, told by the line at its start.** The report behind that line (`nudge_user_attention.py --due-only`) looks at the session's own repo and prints one line more when `check_secrets.py --ask` has something to do there, or cannot tell:
 
-- to file: *pushes here are not searched for secrets: betterleaks is not installed on this machine. Run `<the script, as this repo runs it> --ask` to ask the person, and carry the board item in your pull request (cadence.md §7.20).*
+- to file, or to close one and file another: *pushes here are not searched for secrets: betterleaks is not installed on this machine. Run `<the script, as this repo runs it> --ask` to ask the person, and carry the board item in your pull request (cadence.md §7.20).*
 - to close: *the question about betterleaks on this repo's board is settled. Run `<the same> --ask` to close it, and carry the edit in your pull request (cadence.md §7.20).*
 - cannot tell: *not known whether the person was asked about betterleaks on this machine: `<file or board>` cannot be read: <reason>.*
 
