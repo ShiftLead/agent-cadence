@@ -3,24 +3,79 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-350",
+ "holder": null,
  "branch": "build-td-350",
  "pr": 433,
  "entered_at": "2026-12-24T02:22:08Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-350",
+   "to": "merge",
+   "head": "6f7e36b05ded91a5bd3a35c69456896bbec1cb45",
+   "run": {
+    "session": "ao-agent-cadence-build-td-350",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:22:08Z",
+    "ended": "2026-12-24T02:46:35Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1157265,
+      "cache_write": 96291,
+      "input": 30,
+      "output": 11232,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2265
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 580088,
+      "cache_write": 72893,
+      "input": 20,
+      "output": 12498,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4746
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-24T02:46:35Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-350": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null,
+ "merging": {
+  "head": "6f7e36b05ded91a5bd3a35c69456896bbec1cb45",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
