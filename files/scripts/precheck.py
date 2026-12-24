@@ -71,7 +71,8 @@ of its wait, time, CPU and memory (TD-360): suite_slot.py --help.
 A run may go to another of the person's machines (TD-401): a free slot of a worker named in `suite-workers` is
 taken before one here, the command runs there in place of a clean worktree here, and the status is recorded from
 here. A worker that gives no verdict records nothing, and the run starts again on this machine, in its old place in
-the line (suite_worker.py --help; CADENCE_SUITE_WORKERS=off uses no worker).
+the line (suite_worker.py --help; CADENCE_SUITE_WORKERS=off uses no worker). A `[precheck-paths]` command always runs
+here: a docs check such as `ledger.py --check` reads this machine's roster (TD-419).
 
 A head whose tree already passed (TD-245): --pr first looks for an earlier head of the same PR with
 the identical tree (`git rev-parse <sha>^{tree}`) — among the head's own commits not on its base and
@@ -653,8 +654,9 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
     ended: str | None = "not-run"
     try:
         try:
-            # TD-401: a fork's code was let run on this machine alone
-            pool = W.Pool(use.rec["repo"] or "") if counted and not fork else None
+            # TD-401: a fork's code was let run on this machine alone. TD-419: a docs-only command reads what only this
+            # machine has (`ledger.py --check` reads the roster and its clones), so on a worker it fails a good tree
+            pool = W.Pool(use.rec["repo"] or "") if counted and not fork and not narrowed else None
             slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use, pool=pool, since=since) if counted else None
         except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
             print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
