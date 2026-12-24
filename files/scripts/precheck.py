@@ -509,7 +509,7 @@ def post_names(fg, n: int | None, sha: str, parts: list[str]) -> str:  # noqa: A
     return url
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
+def main(argv: list[str] | None = None, since: float | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--pr", type=int)
@@ -663,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         try:
             # TD-401: a fork's code was let run on this machine alone
             pool = W.Pool(use.rec["repo"] or "") if counted and not fork else None
-            slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use, pool=pool) if counted else None
+            slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use, pool=pool, since=since) if counted else None
         except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
             print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
             slot = None
@@ -798,7 +798,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         ended = "stopped"
         raise
     finally:
-        for sig in saved:   # a second signal must not cut the cleanup short
+        interrupt = signal.getsignal(signal.SIGINT)
+        for sig in (*saved, signal.SIGINT):   # a second signal must not cut the cleanup short
             signal.signal(sig, signal.SIG_IGN)
         if far is not None and said is None:   # stopped, out of time or cut off: the suite may be running there still
             far.stop()
@@ -811,7 +812,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         git("worktree", "prune", cwd=root)
         if slot is not None:
             slot.release()
-        for sig, was in saved.items():
+        for sig, was in (*saved.items(), (signal.SIGINT, interrupt)):
             signal.signal(sig, was)
         use.finish(ended)   # it may wait for another run's write, so a stop must count again
 
@@ -821,7 +822,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         print(f"precheck: worker {far.w['host']} gave no verdict after {took:.0f}s — nothing is recorded from it, and the run "
               "starts again on this machine (cadence.md §4.12.15)", file=sys.stderr, flush=True)
         os.environ[W.ENV_OFF] = "off"   # for this process alone: the second run is this machine's
-        return main(argv)
+        return main(argv, since=far.since)   # in its old place in the line
     ok = rc == 0
     verdict = "passed" if ok else f"failed (exit {rc})"
     print(f"precheck: {verdict} in {took:.0f}s, on {sha}")

@@ -20,8 +20,10 @@ machine's `~/.config/agent-cadence/cadence.toml` (cadence.md §9.18.6), and none
 A tool a test skips without belongs in `needs`: missing on the worker, it would make a pass there prove less.
 
 On the worker `<dir>/home` is the suite's HOME, whose `.local/bin` leads its PATH, `<dir>/repos/<repo>.git`
-holds the commits sent to it, and `<dir>/runs/<id>/head` is one run's clean worktree, removed at its end (one a
-kill left is removed by a later run once it is over a day old). It needs git, bash and systemd's user manager.
+holds the commits sent to it, and `<dir>/runs/<id>/head` is one run's checkout, removed at its end (one a kill left is
+removed by a later run once it is over a day old). The checkout is a repository of its own, not a linked worktree: it has
+the tags, `origin`'s URL, `origin/HEAD`, and origin's default branch and the PR's base as this clone has them, and no
+other branch. A suite that reads more of the clone than that is not one for a worker. It needs git, bash and systemd's user manager.
 The suite runs as a user unit with the caps above and no swap, and gets none of this machine's environment.
 The caps are no sandbox: the code runs as the login there. A fork's PR never goes to a worker.
 
@@ -44,6 +46,7 @@ import shlex
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -71,26 +74,48 @@ mkdir -p home repos runs && { [ -d "repos/$repo.git" ] || git init -q --bare "re
 echo ready
 """
 
-# Inside the unit. The mark is printed only when the command itself exited: a stop or a cap leaves none.
+# Both scripts start with _vars(). `gone` takes away all a run leaves there; it is asked again by whoever finds no verdict.
+GONE = r"""
+G="$B/repos/$repo.git"
+gone() {
+  cd "$B" || return; chmod -R u+rwX "runs/$1" 2>/dev/null; rm -rf "runs/$1"
+  git --git-dir="$G" for-each-ref --format='delete %(refname)' "refs/precheck/$1/" | git --git-dir="$G" update-ref --stdin
+}
+"""
+
+# The unit's whole script, a file there: systemd rewrites `$$` and `${x}` in a unit's arguments, so the repo's command is
+# never one. The checkout is a repository of the run's own over the shared objects, so no other run moves its refs.
+# The mark is printed only when the command itself exited: a stop or a cap leaves none.
 RUN = r"""
-W="$B/runs/$id"; G="$B/repos/$repo.git"
-gone() { cd "$B"; chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"; git --git-dir="$G" worktree prune; git --git-dir="$G" update-ref -d "refs/precheck/$id"; }
-trap gone EXIT; trap 'exit 143' TERM INT HUP
-find "$B/runs" -mindepth 1 -maxdepth 1 -type d -mmin +1440 -exec chmod -R u+rwX {} + -exec rm -rf {} + 2>/dev/null
-mkdir -p "$W/suites" && git --git-dir="$G" worktree add -q --detach "$W/head" "$sha" || exit 97
-cd "$W/head" || exit 97
+trap 'gone "$id"' EXIT; trap 'exit 143' TERM INT HUP
+W="$B/runs/$id"; H="$W/head"
+mkdir "$W/suites" && git init -q "$H" && echo "$G/objects" > "$H/.git/objects/info/alternates" && cd "$H" || exit 97
+[ -z "$url" ] || git remote add origin "$url" || exit 97
+git --git-dir="$G" for-each-ref --format="create %(refname:lstrip=3) %(objectname)" "refs/precheck/$id/tags/" \
+  | sed 's|^create tags/|create refs/tags/|' | git update-ref --stdin || exit 97
+[ -z "$main" ] || { git update-ref "$main" "$main_sha" && git symbolic-ref refs/remotes/origin/HEAD "$main"; } || exit 97
+[ -z "$base" ] || git update-ref "$base" "$base_sha" || exit 97
+git checkout -q --detach "$sha" || exit 97
 export CADENCE_SUITE_DIR="$W/suites"
 [ -z "$pr" ] || export CADENCE_PR_HEAD="$sha" CADENCE_PRECHECK_NOTE="$W/note"
 [ -z "$base" ] || export CADENCE_PR_BASE="$base"
 cg="/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)"
 killed() { awk '$1 == "oom_kill" {n = $2} END {print n + 0}' "$cg/memory.events" 2>/dev/null || echo 0; }
 before=$(killed)
-env -u B -u id -u repo -u sha -u pr -u base -u cmd -u nonce bash -c "$cmd" </dev/null 2>&1; rc=$?
+env -u B bash -c "$cmd" </dev/null 2>&1; rc=$?
 if [ "$(killed)" != "$before" ]; then
   echo "suite worker: the memory cap ended part of the suite"; exit 98
 fi
 printf '\ncadence-suite-worker %s %s %s %s %s\n' "$nonce" "$rc" "$(awk '$1 == "usage_usec" {print $2}' "$cg/cpu.stat" 2>/dev/null || echo 0)" \
   "$(cat "$cg/memory.peak" 2>/dev/null || echo 0)" "$(head -c 200 "$W/note" 2>/dev/null | base64 -w0)"
+"""
+
+# Over ssh, outside the unit: what earlier runs left past a day goes first (an id starts with its time), then the unit runs.
+START = r"""
+old=$(($(date +%s) - 86400))
+{ ls runs; git --git-dir="$G" for-each-ref --format='%(refname:lstrip=2)' refs/precheck/ | cut -d/ -f1; } | sort -u |
+  while read -r x; do case $x in [0-9]*-*) [ "${x%%-*}" -ge "$old" ] || gone "$x" ;; esac; done
+mkdir "runs/$id" && printf %s "$inner" > "runs/$id/run" || exit 97
 """
 
 
@@ -139,7 +164,7 @@ class Held:
     """A held slot of a worker, with the face precheck.py uses of suite_slot.Slot. Closing its file frees it."""
 
     def __init__(self, fd: int, w: dict, k: int, repo: str) -> None:
-        self.fd, self.w, self.repo, self.waited = fd, w, repo, 0.0
+        self.fd, self.w, self.repo, self.waited, self.since = fd, w, repo, 0.0, 0.0
         self.n = f"{k} of worker {w['host']}"
         self.id = f"{int(time.time())}-{secrets.token_hex(4)}"
         self.unit = f"cadence-suite-{self.id}"
@@ -163,8 +188,9 @@ class Held:
         return [sys.executable, "-I", os.path.abspath(__file__), "_run", json.dumps(job)]
 
     def stop(self) -> None:
-        """End the run there: killing its local process does not reach it. Quiet when it has ended already."""
-        script = f"systemctl --user stop {shlex.quote(self.unit)} 2>/dev/null; true"
+        """End a run that gave no verdict, and take away what it left there: killing its local process reaches neither."""
+        script = (_vars(dir=self.w["dir"], id=self.id, repo=self.repo, unit=self.unit) + 'cd "$HOME/$dir" || exit 96; B=$PWD\n' + GONE
+                  + 'systemctl --user stop "$unit" 2>/dev/null; gone "$id"')
         try:
             r = subprocess.run(_ssh(self.w["host"], script), stdin=subprocess.DEVNULL, capture_output=True, timeout=STOP_S, check=False)
             if r.returncode == 0:
@@ -178,18 +204,25 @@ class Held:
 class Pool:
     """The workers one run may use. `take()` never waits: it is asked at each look of suite_slot.take()."""
 
+    def hosts(self) -> list[str]:
+        """Those it still asks: what its wait file tells the runs behind it."""
+        return [w["host"] for w in self.left]
+
     def __init__(self, repo: str) -> None:
         self.repo, self.left = repo, workers(repo)
 
     def __bool__(self) -> bool:
         return bool(self.left)
 
-    def take(self, d: Path, rec: dict) -> Held | None:
-        for w in list(self.left):
+    def take(self, d: Path, rec: dict, wanted: set[str], seen: Callable[[], object]) -> Held | None:
+        """A free slot of the first worker that can take the run, of those no earlier run waits for (`wanted`).
+        `seen` marks the caller as waiting still: a look at a worker takes seconds."""
+        for w in [w for w in self.left if w["host"] not in wanted]:
             held = self._lock(d, w)
             if held is None:
                 continue
             try:
+                seen()
                 why = probe(w, self.repo)
                 if why is None:
                     os.ftruncate(held.fd, 0)
@@ -226,12 +259,25 @@ def read_result(path: Path) -> dict | None:
     return r if isinstance(r, dict) and isinstance(r.get("rc"), int) else None
 
 
-def _send(j: dict) -> str | None:
-    """Push the commit, and the base the PR is compared with, to the worker's repo; None, or why not."""
-    # never this clone's pre-push hook, which guards the forge's branches
-    refs = [f"{j['sha']}:refs/precheck/{j['id']}", *([f"{j['base']}:{j['base']}"] if j["base"] else [])]
-    try:
-        r = subprocess.run(["git", "push", "-q", "--force", "--no-verify", f"{j['w']['host']}:{j['w']['dir']}/repos/{j['repo']}.git", *refs],
+def _refs(root: str, base: str) -> dict[str, str]:
+    """What the checkout there needs to read as a clean worktree here: origin's URL with no login in it, and its default
+    branch and the PR's base with their commits. A ref this clone does not have is left out."""
+    def git(*a: str) -> str:
+        return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True, timeout=30, check=False).stdout.strip()
+    import nudge_user_attention as N  # sibling SYNC script: the default-branch rule (§9)
+    main = f"refs/remotes/origin/{N.default_branch(Path(root))}"
+    main_sha, base_sha = (git("rev-parse", "--verify", "-q", f"{r}^{{commit}}") if r else "" for r in (main, base))
+    return {"url": re.sub(r"^(https?://)[^/@]*@", r"\1", git("remote", "get-url", "origin")),
+            "main": main if main_sha else "", "main_sha": main_sha, "base": base if base_sha else "", "base_sha": base_sha}
+
+
+def _send(j: dict, refs: dict[str, str]) -> str | None:
+    """Push the commit, the base, the default branch and the tags to refs of this run alone; None, or why not."""
+    to = f"refs/precheck/{j['id']}"
+    specs = [f"{sha}:{to}/{k}" for k, sha in (("head", j["sha"]), ("main", refs["main_sha"]), ("base", refs["base_sha"])) if sha]
+    try:   # --no-verify: never this clone's pre-push hook, which guards the forge's branches
+        r = subprocess.run(["git", "push", "-q", "--atomic", "--no-verify", f"{j['w']['host']}:{j['w']['dir']}/repos/{j['repo']}.git",
+                            *specs, f"refs/tags/*:{to}/tags/*"],
                            cwd=j["root"], env={**os.environ, "GIT_SSH_COMMAND": shlex.join(SSH)}, stdin=subprocess.DEVNULL,
                            capture_output=True, text=True, timeout=SEND_S, check=False)
     except subprocess.TimeoutExpired:
@@ -241,20 +287,21 @@ def _send(j: dict) -> str | None:
 
 def run(j: dict) -> int:
     """One run, as precheck.py's child: stdout is the suite's output, `result` its verdict when it gave one."""
-    why = _send(j)
+    refs = _refs(j["root"], j["base"])
+    why = _send(j, refs)
     if why:
         print(f"suite worker: {why}", flush=True)
         return 1
     w, nonce = j["w"], secrets.token_hex(16)
-    inner = _vars(id=j["id"], repo=j["repo"], sha=j["sha"], base=j["base"], pr="1" if j["pr"] else "", cmd=j["cmd"], nonce=nonce) + RUN
+    inner = _vars(id=j["id"], repo=j["repo"], sha=j["sha"], pr="1" if j["pr"] else "", cmd=j["cmd"], nonce=nonce, **refs) + GONE + RUN
     props = {"MemoryMax": w["memory"], "MemorySwapMax": "0", "CPUQuota": f"{w['cpus'] * 100}%", "RuntimeMaxSec": j["bound"],
              "OOMScoreAdjust": 1000, "TimeoutStopSec": 20}
-    script = _vars(dir=w["dir"]) + 'cd "$HOME/$dir" || exit 96; B=$PWD\nexec ' + " ".join(
-        ["systemd-run", "--user", "--wait", "--pipe", "--quiet", "--collect", f"--unit={j['unit']}",
+    script = _vars(dir=w["dir"], id=j["id"], repo=j["repo"], inner=inner) + 'cd "$HOME/$dir" || exit 96; B=$PWD\n' + GONE + START + " ".join(
+        ["exec systemd-run", "--user", "--wait", "--pipe", "--quiet", "--collect", f"--unit={j['unit']}",
          *(f"--property={k}={v}" for k, v in props.items()),
          'env -i B="$B" HOME="$B/home" USER="$USER" LOGNAME="$USER" SHELL=/bin/bash LANG=C.UTF-8 TERM=dumb',
          'XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"',
-         'PATH="$B/home/.local/bin:/usr/local/bin:/usr/bin:/bin"', "bash -c", shlex.quote(inner)])
+         'PATH="$B/home/.local/bin:/usr/local/bin:/usr/bin:/bin"', 'bash "$B/runs/$id/run"'])
     p = subprocess.Popen(_ssh(w["host"], script), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     result = None
     for raw in iter(p.stdout.readline, b""):

@@ -31,6 +31,9 @@ cat > "$TMP/bin/systemd-run" <<'S'
 #!/usr/bin/env bash
 printf '%s\n' "$@" | grep '^--' > "$FAKE/unit"
 while [[ "$1" == --* ]]; do shift; done
+[ -e "$FAKE/nostart" ] && { echo "Failed to start transient service unit" >&2; exit 1; }
+# as systemd does to a unit's arguments: ${x} from the manager's environment, and $$ to $
+a=(); for x in "$@"; do a+=("$(perl -pe 's/\$\$/\0/g; s/\$\{(\w+)\}/$ENV{$1} \/\/ ""/ge; s/\0/\$/g' <<< "$x")"); done; set -- "${a[@]}"
 [ -e "$FAKE/cut" ] && { "$@" | grep -v cadence-suite-worker; exit 255; }   # the link drops before the verdict
 exec "$@"
 S
@@ -59,9 +62,9 @@ pr() { printf '{"number":7,"url":"u","state":"OPEN","title":"t","body":"","baseR
 pr false
 cfg() { mkdir -p "$R/docs"; printf "precheck = '''%s'''\n" "$1" > "$R/docs/cadence.toml"; }
 workers() { printf '[[suite-workers]]\nhost = "far1"\ndir = "sw"\nrepos = ["repo"]\nmemory = "1M"\ncpus = 3\n%s\n' "${1:-}" > "$AGENT_CADENCE_REG_DIR/cadence.toml"; }
-fresh() { rm -f "$FAKE"/{posts,ssh,systemctl,unit,down,cut}; touch "$FAKE/posts"; }
+fresh() { rm -f "$FAKE"/{posts,ssh,systemctl,unit,down,cut,nostart}; touch "$FAKE/posts"; }
 run() { ( cd "$R" && timeout 60 python3 "$SCRIPTS/precheck.py" "$@" 2>&1 ); }
-clean() { [ -z "$(ls "$FAR/sw/runs")" ] && [ -z "$(git --git-dir="$FAR/sw/repos/repo.git" for-each-ref refs/precheck)" ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ]; }
+clean() { [ -z "$(ls "$FAR/sw/runs")" ] && [ -z "$(git --git-dir="$FAR/sw/repos/repo.git" for-each-ref)" ] && [ -z "$(ls "$CADENCE_PRECHECK_DIR")" ]; }
 
 # 1. with no worker named nothing is asked of ssh
 fresh; cfg 'pwd'; out=$(run --pr 7); rc=$?
@@ -87,6 +90,16 @@ workers; fresh; cfg 'echo "FAILED tests/a.py::t - x"; exit 4'; out=$(run --pr 7)
 [ $rc -eq 1 ] && grep -q "state=failure .*description=exit 4 in [0-9]*s: tests/a.py::t" "$FAKE/posts" && ! grep -q far1 "$FAKE/posts" && clean \
   && ok "3 a failure keeps its exit code and names, and no hostname is recorded" || bad "3 rc=$rc $(cat "$FAKE/posts") $out"
 
+# 3b. the command reaches bash as written: systemd would rewrite ${x} and $$ in a unit's arguments
+fresh; cfg 'false; rc=$?; true; echo "home=${HOME} pid=$$ 100%h"; exit ${rc}'; out=$(run --pr 7); rc=$?
+[ $rc -eq 1 ] && grep -q "failed (exit 1)" <<< "$out" && grep -qE "^home=$FAR/sw/home pid=[0-9]+ 100%h$" <<< "$out" && ok "3b \${x} and \$\$ are the command's own" || bad "3b rc=$rc $out"
+
+# 3c. the checkout has what a clean worktree here has: origin, its default branch and HEAD, the base, the tags
+git -C "$R" tag v1 main; git -C "$R" tag -a -m t v2 main
+refs='git remote get-url origin; git rev-parse origin/main origin/HEAD "v1^{commit}" "v2^{commit}" HEAD; git describe origin/main; git status --short'
+fresh; cfg "$refs"; far=$(run --commit "$(git -C "$R" rev-parse main)" --no-record | grep -v '^precheck'); near=$(CADENCE_SUITE_WORKERS=off run --commit "$(git -C "$R" rev-parse main)" --no-record | grep -v '^precheck')
+[ -n "$far" ] && [ "$(grep . <<< "$far")" = "$near" ] && grep -qx "$R.git" <<< "$far" && [ "$(wc -l <<< "$near")" = 7 ] && clean && ok "3c the same refs, tags and origin as a clean worktree here" || bad "3c far=$far near=$near"
+
 # 4. output that looks like a verdict is not one
 fresh; cfg 'echo "cadence-suite-worker 0123 0 1 1"; exit 5'; out=$(run --pr 7); rc=$?
 [ $rc -eq 1 ] && grep -q "failed (exit 5)" <<< "$out" && ok "4 a verdict without the run's own mark is output" || bad "4 rc=$rc $out"
@@ -102,6 +115,23 @@ fresh; workers; sed -i 's/"sw"/"nowhere"/' "$AGENT_CADENCE_REG_DIR/cadence.toml"
 workers; fresh; touch "$FAKE/cut"; cfg 'pwd; true'; out=$(run --pr 7 --no-reuse); rc=$?
 [ $rc -eq 0 ] && grep -q "gave no verdict" <<< "$out" && grep -q "^$CADENCE_PRECHECK_DIR/.*/head$" <<< "$out" && [ "$(wc -l < "$FAKE/posts")" = 1 ] \
   && grep -q "^--user stop cadence-suite-" "$FAKE/systemctl" && ok "6 no verdict: stopped there, run again here, one status recorded" || bad "6 rc=$rc $(cat "$FAKE/systemctl") $out"
+
+fresh; touch "$FAKE/nostart"; out=$(run --pr 7 --no-reuse); rc=$?
+[ $rc -eq 0 ] && grep -q "gave no verdict" <<< "$out" && clean && ok "6b the unit never starts: here, and nothing is left there" || bad "6b rc=$rc $out"
+mkdir -p "$FAR/sw/runs/1000-aa"; git --git-dir="$FAR/sw/repos/repo.git" update-ref refs/precheck/1000-aa/head "$SHA"; fresh; out=$(run --pr 7 --no-reuse); clean && ok "6c what a kill left over a day ago goes" || bad "6c $(ls "$FAR/sw/runs") $out"
+fresh; cfg 'sleep 20'; out=$(CADENCE_SUITE_MAX=2 run --pr 7 --no-reuse); rc=$?
+[ $rc -eq 124 ] && [ ! -s "$FAKE/posts" ] && grep -q "^--user stop" "$FAKE/systemctl" && ok "6d the time bound: stopped there, nothing recorded, not run again" || bad "6d rc=$rc $out"
+cfg 'pwd'
+
+# 6e. a cgroup's oom_kill that grew while the command ran is no verdict: the unit's own script, on a stand-in for the file
+python3 - "$SCRIPTS" "$TMP" <<'P' > "$TMP/oom.sh"
+import sys; sys.path.insert(0, sys.argv[1])
+import suite_worker as W
+s = W.RUN; a, b = s.index("killed()"), s.index("printf '\\ncadence")
+print(f'cg={sys.argv[2]}/cg; cmd=\'echo "oom_kill 1" > {sys.argv[2]}/cg/memory.events\'\n' + s[a:b] + "echo verdict")
+P
+mkdir "$TMP/cg"; echo "oom_kill 0" > "$TMP/cg/memory.events"; out=$(bash "$TMP/oom.sh"); rc=$?
+[ $rc -eq 98 ] && ! grep -q verdict <<< "$out" && ok "6e the memory cap ends in no verdict" || bad "6e rc=$rc $out"
 
 # 7. a fork's head, let run on this machine by --fork-ok, is never sent
 fresh; pr true; out=$(run --pr 7 --fork-ok); rc=$?; pr false
@@ -120,6 +150,23 @@ cfg 'pwd'; out=$(run --pr 7 --no-record); rc=$?
 python3 "$SCRIPTS/suite_worker.py" status > "$TMP/st"; grep -q "^far1, repo: ready" "$TMP/st" && grep -q "worker-far1-0: repo PR 7" "$TMP/st" && ok "9b status shows it ready and held" || bad "9b $(cat "$TMP/st")"
 kill -TERM $first; wait $first; rc=$?
 [ $rc -eq 143 ] && grep -q "^--user stop cadence-suite-" "$FAKE/systemctl" && ok "9c a stopped precheck stops the unit there" || bad "9c rc=$rc $(cat "$FAKE/systemctl" "$TMP/first")"
+
+# 9d. a worker is left to an earlier waiter that asks for it, and to no other; a run that lost its worker keeps its place
+out=$(PYTHONPATH="$SCRIPTS" CADENCE_SUITE_DIR="$TMP/line" python3 - <<'P'
+import json, os, subprocess, time
+import suite_slot as S, suite_worker as W
+d = S.slot_dir(); d.mkdir(); (d / "limit").write_text("1")
+S._read(d / "none"); other = subprocess.Popen(["sleep", "60"]); now = time.time()
+me = {"pid": other.pid, "start": S.proc_start(other.pid), "repo": "x", "what": "PR 1", "since": now - 50, "seen": now + 60, "workers": ["a"]}
+(d / f"wait-{other.pid}").write_text(json.dumps(me))
+asked = []; W.probe = lambda w, r: asked.append(w["host"])
+def pool(*hosts):
+    p = W.Pool.__new__(W.Pool); p.repo = "y"; p.left = [{"host": h, "slots": 1} for h in hosts]; return p
+h = S.take("PR 2", repo="y", pool=pool("a", "b")); print(h.w["host"], asked); h.release()
+h = S.take("PR 2", repo="y", pool=pool("a"), since=now - 90); print(h.w["host"], h.since == now - 90); h.release()
+other.kill()
+P
+); [ "$out" = "$(printf "b ['b']\na True")" ] && ok "9d the line, worker by worker" || bad "9d $out"
 
 # 10. the setting: the person's file alone, each field checked
 chk() { python3 "$SCRIPTS/cadence_config.py" --repo "$R" --check 2>&1; }
