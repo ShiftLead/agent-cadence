@@ -398,5 +398,15 @@ out=$(dc "$RK" bump "$K4"); rc=$?
 [ $rc -eq 0 ] && grep -qx "ref = \"$K4\"" "$RK/docs/cadence.toml" && [[ "$out" == *"warning: the open PRs were not read for a missing Id take: boom"* ]] \
   && ok "a listing that fails is a warning; the pin is moved" || bad "bump id take fails: rc=$rc $out"
 
+# A cached tree is read-only, and a plain `rm -rf` leaves it behind (TD-365): a suite here that names the launcher's path
+# to run it makes its files writable in its last EXIT trap. One that runs an installed copy by name is not seen.
+n=0; plain=""
+for f in "$DC"/tests/*.sh; do
+  grep -qE '^[^#]*(python3 (-[A-Za-z]+ )*|=)"?\$\{?DC\}?"?/launcher/agent_cadence\.py' "$f" || continue
+  n=$((n+1)); grep -E '^[[:space:]]*([^#]*; *)?trap .*EXIT' "$f" | tail -1 | grep -qF 'chmod -R u+w "$TMP"' || plain="$plain ${f##*/}"
+done
+[ "$n" -ge 3 ] && [ -z "$plain" ] && ok "each suite that runs the launcher by its path makes its files writable before it removes them ($n read)" \
+  || bad "no 'chmod -R u+w \"\$TMP\"' in the last EXIT trap of:${plain:- (only $n suites found, not 3 or more)}"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
