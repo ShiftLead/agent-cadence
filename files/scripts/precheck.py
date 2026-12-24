@@ -736,7 +736,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         # name the failing tests; TD-307: it asks the OOM killer to take it first (oom_first)
         run = ["bash", "-c", cmd] if far is None else far.argv(root, sha, cmd, result, suite_max(), based, a.commit is None)
         p = subprocess.Popen(run, cwd=wt if far is None else tmp, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
-                             preexec_fn=oom_first,
+                             preexec_fn=oom_first if far is None else None,   # a worker's run is an ssh here: ending it frees nothing (TD-417)
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         ended = None   # until it is known: an error of this program's own is no verdict
         failures: list[str] = []
