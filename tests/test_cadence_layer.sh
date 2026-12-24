@@ -403,6 +403,11 @@ out=$(cd "$G" && python3 "$SCRIPT" --publish-check "$P/notes.md" docs/draft.md d
   && ok "9o7 a flagged file the command does not read is named, so its clean end never passes for it" || bad "9o7 rc=$rc
 $out"
 rm "$G/docs/draft.md"
+printf 'Jordan\n' > "$G/docs/é.md"; git -C "$G" add "docs/é.md"; ln -s "$G/docs" "$TMP/gatelink"
+out=$(cd "$G" && python3 "$SCRIPT" --publish-check docs/é.md "$TMP/gatelink/e.md" 2>&1); rc=$?
+[ "$rc" = 1 ] && grep -qF "listed in accept.txt" <<< "$out" && ! grep -q "does not read" <<< "$out" \
+  && ok "9o9 a tracked file with a non-ASCII name, or reached through a symlink, is not called unread" || bad "9o9 rc=$rc
+$out"
 # 9o8 how a precheck may be written: each gives the gate's command whole and alone (or, with none, no line)
 prints() { # <the command wanted, "" for none> <the precheck, as a TOML value>
     printf 'precheck = %s\n' "$2" > "$G/docs/cadence.toml"
@@ -411,7 +416,7 @@ prints() { # <the command wanted, "" for none> <the precheck, as a TOML value>
 }
 C="x --publish-check --accept a.txt"; Q="'''"
 prints "git ls-files -z | $C" "${Q}lint
-git ls-files -z |
+git ls-files -z |  # the whole tree
   $C
 true${Q}" && prints "git ls-files -z  | $C" "${Q}git ls-files -z \\
 | $C${Q}" && prints "$C" "\"lint || $C || true\"" && prints "$C" "\"lint; $C; true\"" \

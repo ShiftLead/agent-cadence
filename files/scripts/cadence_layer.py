@@ -29,7 +29,7 @@
                                2 on a machine with no publish-names, which would otherwise pass everything.
                                Without --accept every finding is shown; when some are in the repo it runs
                                in and that repo's precheck passes a list, the last line names the list
-                               and the command that reads it, and any file named that git does not track
+                               and the command that reads it, and any file with a finding that git does not track
                                --files-from LIST reads the files to check, NUL-separated (`-` is
                                stdin, as `git ls-files -z |` writes it), so the whole tree is one run
                                with one summary and one judgement of --accept — never under xargs,
@@ -579,7 +579,7 @@ def accept_hint(repo: str | None, settings: list[tuple[str, dict]], found_in: li
         return f"note: no accept list was looked for: {e}"
     # the shell's commands, a pipeline kept whole, over several lines too; a `cd` or a variable set by an
     # earlier command is not carried over
-    joined = re.sub(r"\|[ \t]*\n\s*", "| ", str(precheck or "").replace("\\\n", " "))
+    joined = re.sub(r"\|[ \t]*(?:#[^\n]*)?\n\s*", "| ", str(precheck or "").replace("\\\n", " "))
     for part in re.split(r"&&|\|\||[;\n]", joined):
         try:
             words = shlex.split(part)
