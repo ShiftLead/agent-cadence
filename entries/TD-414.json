@@ -6,46 +6,15 @@
  "holder": null,
  "branch": "build-td-414",
  "pr": 466,
- "entered_at": "2026-12-24T17:33:54Z",
+ "entered_at": "2026-12-24T22:39:00Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Go": "build",
-  "One more review round": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "0fdc3f670ad7-8f3bd00afb2a27fa",
-  "ask": "Shall our lint rules read JavaScript and TypeScript through a repo's own linter, and leave type errors to its own compiler?",
-  "context": "Design finished in #466: four review rounds ended by the stop rule on a counted Go that an independent judge confirmed; precheck green at 1a02859; cadence-review FIXED posted. It does not archive TD-414, whose Done when needs Paul's Go; its build TD-334 is held on the same decision, and #466 carries the board item.",
-  "answers": {
-   "Go \u2014 a session records your Go and lands the design, and sessions build it once other repos can take the lint set": "build",
-   "One more review round \u2014 a session has the whole design reviewed once more, then asks you again": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "You asked for a design of its own, tried on real code. On a copy of the one repo that is mostly TypeScript, the rules found 75 functions that are too complex and no type error at all. So the design runs the repo's own linter, keeps one small record of old faults, and does not run the compiler.",
-   "rounds": [],
-   "open": "A JavaScript repo with no linter settings, such as ShiftLead, stays unread until it adds them. The same question is on the board in pull request",
-   "links": [
-    "[Pull request #466](https://github.com/ShiftLead/agent-cadence/pull/466)",
-    "[Synopsis](https://github.com/ShiftLead/agent-cadence/blob/1a0285952d336b7eb1078d9426d5a8e8c760286b/docs/synopses/TD-414.md)"
-   ],
-   "full": "Design finished in #466: four review rounds ended by the stop rule on a counted Go that an independent judge confirmed; precheck green at 1a02859; cadence-review FIXED posted. It does not archive TD-414, whose Done when needs Paul's Go; its build TD-334 is held on the same decision, and #466 carries the board item.",
-   "recommend": "Go",
-   "because": "The last review round found nothing that would change what gets built, and an independent judge agreed.",
-   "by": "ao-agent-cadence-build-td-414"
-  },
-  "at": "2026-12-24T18:40:51Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Go \u2014 a session records your Go and lands the design, and sessions build it once other repos can take the lint set",
  "verdicts": {},
  "history": [
   {
@@ -95,6 +64,15 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-24T18:40:51Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Go \u2014 a session records your Go and lands the design, and sessions build it once other repos can take the lint set",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-24T22:39:00Z"
   }
  ],
  "intent": null,
@@ -103,5 +81,7 @@
   "ao-agent-cadence-build-td-414": {}
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
