@@ -874,12 +874,18 @@ class Unresolvable(Exception):
 
 
 def _rounds_list(value: str | None, name: str = "", warn: list[str] | None = None) -> list[int]:
-    """`Holds:` / `Bought:` — rounds as `4, 9`; `none`, empty or missing is no round. Any other form is
-    read by the numbers in it, with a warning, since a date or prose there reads as rounds."""
+    """`Holds:` / `Bought:` — rounds as `4, 9`; `none`, empty or missing is no round. Rounds start at 1, so a 0 is
+    left out, with a warning to write none. Any other form is read by the numbers in it (a 0 left out there too),
+    with a warning, since a date or prose there reads as rounds."""
     v = (value or "").strip()
-    if v and v.lower() != "none" and not re.fullmatch(r"\d+(\s*,\s*\d+)*", v) and warn is not None:
-        warn.append(f"{name}: {v!r} is neither none nor a list of rounds (4, 9) — read as {sorted({int(n) for n in re.findall(r'[0-9]+', v)})}")
-    return sorted({int(n) for n in re.findall(r"\d+", v)})
+    written = {int(n) for n in re.findall(r"\d+", v)}
+    rounds = sorted(written - {0})
+    if warn is not None and v and v.lower() != "none":
+        if not re.fullmatch(r"\d+(\s*,\s*\d+)*", v):
+            warn.append(f"{name}: {v!r} is neither none nor a list of rounds (4, 9) — read as {rounds}")
+        elif 0 in written:
+            warn.append(f"{name}: {v!r} holds a 0, which is left out: rounds start at 1; for no round write none")
+    return rounds
 
 
 def judge_line(verdict: str | None) -> dict | None:
