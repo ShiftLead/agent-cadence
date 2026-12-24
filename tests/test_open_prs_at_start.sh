@@ -4,7 +4,8 @@
 # fetch budget; no gh, a failing gh, or no --fetch is silence.
 #
 # Offline: a repo with a bare origin; `gh` is a PATH shim answering from a file; dates are
-# derived from now (TD-24). HOME, XDG_CONFIG_HOME, AGENT_CADENCE_REG_DIR and git config temp.
+# derived from now (TD-24). HOME, XDG_CONFIG_HOME, AGENT_CADENCE_REG_DIR and git config temp. The default
+# board is the fixture's, never this checkout's, and git may use no network protocol (TD-369).
 set -u
 export TZ=UTC  # TD-209: `date -d 'N days'` from now is N×24h, an hour short across DST; UTC has none, and the scripts under test inherit it
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,7 +13,7 @@ NUDGE="$DC/files/scripts/nudge_user_attention.py"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_ALLOW_PROTOCOL=file
 mkdir -p "$HOME" "$AGENT_CADENCE_REG_DIR"
 mkdir -p "$TMP/scanner"; printf '#!/bin/sh\n' > "$TMP/scanner/betterleaks"; chmod +x "$TMP/scanner/betterleaks"
 export PATH="$TMP/scanner:$PATH"   # the secret scanner counts as installed, so no line asks for it (TD-378)
@@ -20,7 +21,7 @@ PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
-R="$TMP/repo"; git init -q --bare -b main "$R.git"; git clone -q "$R.git" "$R" 2>/dev/null
+R="$TMP/repo"; export CADENCE_REPO_ROOT="$R"; git init -q --bare -b main "$R.git"; git clone -q "$R.git" "$R" 2>/dev/null
 git -C "$R" checkout -q -b main 2>/dev/null; mkdir -p "$R/docs"
 printf '# board\n\n- [ ] %s (n/a) — not due yet. Due: %s.\n' "$(date +%F)" "$(date -d '9 days' +%F)" > "$R/docs/user_attention.md"
 git -C "$R" add -A; git -C "$R" commit -qm base; git -C "$R" push -q -u origin main
