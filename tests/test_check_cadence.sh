@@ -437,6 +437,25 @@ out=$(run --pr 31); rc=$?
   || bad "ci workflow warn: rc=$rc $(cirow "$out")"
 printf 'on:\n  pull_request:\n    paths: ["docs/**"]\n  workflow_dispatch:\n' > "$R/.github/workflows/ci.yml"
 out=$(run --pr 31); ! cirow "$out" | grep -q "⚠" && ok "ci: a path-filtered workflow and a precheck: no warning" || bad "ci path filter: $(cirow "$out")"
+# TD-335: [lint] names a set and nothing in the precheck seems to run it: a ⚠ that says where it looked
+lintrow() { printf '%s\n[lint]\nset = "%s"\nnone-why = "a test"\n' "$1" "${2:-2026-12}" > "$R/docs/cadence.toml"; out=$(run --pr 31); }
+W='⚠ [lint] takes the set 2026-12 and nothing seems to run it: no `lint.py` in'
+mkdir -p "$R/tools"; printf 'make test\n' > "$R/tools/precheck.sh"; printf 'x:\n' > "$R/Makefile"; git -C "$R" add tools/precheck.sh
+lintrow 'precheck = "CI=1 bash ./tools/precheck.sh && tools/gone.sh"'
+[ "$(rowstat "$out" ci)" = PASS ] && cirow "$out" | grep -qF "$W \`precheck\`, tools/precheck.sh, Makefile — put" \
+  && ok "ci (TD-335): a [lint] nothing runs is warned of, naming where it looked" || bad "ci lint unwired: $(cirow "$out")"
+lintrow ''; cirow "$out" | grep -qF "$W \`precheck\` (not set), Makefile" && ok "ci (TD-335): so it is with no precheck" || bad "ci lint, no precheck: $(cirow "$out")"
+lintrow 'precheck = "make check"' none; ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): a repo that takes no set is not warned of" || bad "ci lint none: $(cirow "$out")"
+lintrow 'precheck = "make check"' 1999-01; cirow "$out" | grep -qF "⚠ docs/cadence.toml's [lint] cannot be read" && ok "ci (TD-335): a [lint] that cannot be read is said" || bad "ci lint unread: $(cirow "$out")"
+lintrow 'precheck = "agent-cadence run lint.py && make check"'; ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): lint.py in the command: no warning" || bad "ci lint in command: $(cirow "$out")"
+echo 'agent-cadence run lint.py' >> "$R/tools/precheck.sh"; lintrow 'precheck = "tools/precheck.sh"'
+! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in a tracked file it names" || bad "ci lint in a script: $(cirow "$out")"
+printf 'x:\n\tagent-cadence run lint.py\n' > "$R/Makefile"; lintrow 'precheck = "make x"'
+! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in the root's Makefile" || bad "ci lint in Makefile: $(cirow "$out")"
+printf 'x:\n' > "$R/Makefile"
+for f in pyproject.toml package.json; do echo 'agent-cadence run lint.py' > "$R/$f"; lintrow 'precheck = "make x"'; rm "$R/$f"
+  ! cirow "$out" | grep -q "⚠" && ok "ci (TD-335): nor in the root's $f" || bad "ci lint in $f: $(cirow "$out")"; done
+git -C "$R" rm -q --cached tools/precheck.sh; rm -r "$R/tools" "$R/Makefile"; printf 'precheck = "make check"\n' > "$R/docs/cadence.toml"
 # the shapes a block-only reader misses (review of #363): a flow mapping keeps its filters, a
 # `!` branch pattern excludes, `types:` ends a filter list, and `- push` may sit at column 0
 got=$(cd "$DC/files/scripts" && python3 -c '

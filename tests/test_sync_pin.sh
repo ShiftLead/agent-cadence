@@ -99,6 +99,12 @@ grep -q "these files name scripts/" <<< "$out" && grep -qx "    Makefile" <<< "$
 grep -qxF "$(realpath "$R")" "$AGENT_CADENCE_REG_DIR/repos.txt" && [ "$(grep -cxF "$(realpath "$R")" "$AGENT_CADENCE_REG_DIR/repos.txt")" = 1 ] \
     && ok "the roster holds the repo once" || bad "roster: $(cat "$AGENT_CADENCE_REG_DIR/repos.txt")"
 
+# --- 2b) TD-335: with no docs/cadence.toml the lint set is measured once the synced scripts are gone, which are not the repo's code
+RL="$TMP/consumer-lint"; consumer "$RL"; git -C "$RL" rm -q docs/cadence.toml && git -C "$RL" commit -qm "no settings"
+out=$(pin "$RL"); rc=$?
+[ $rc -eq 0 ] && grep -qx '\[lint\]' "$RL/docs/cadence.toml" && [ -f "$RL/docs/lint-baseline.json" ] \
+    && ok "a migrated repo with no code of its own starts with the lint set live" || bad "migrated lint: rc=$rc $out"
+
 # --- 3) from a linked worktree on a branch: the files change there, the main checkout is untouched
 R2="$TMP/consumer2"; consumer "$R2"
 git -C "$R2" worktree add -q "$TMP/c2-wt" -b migrate

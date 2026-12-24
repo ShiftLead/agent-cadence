@@ -24,7 +24,7 @@ ledger-ids-host = "off"
 [precheck-paths]
 "docs/ledger/* docs/user_attention.md docs/user_attention/*" = "python3 files/scripts/ledger.py --check && CI=true ./run_tests.sh --only tests/ledger_readers.txt && git ls-files -z | python3 files/scripts/cadence_layer.py --publish-check --accept docs/publish-accept.txt --files-from -"
 
-# The recommended lint set, on trial here (cadence.md §4.12.13, TD-336). The faults there were on the day it was taken are
+# The recommended lint set (cadence.md §4.12.13, TD-336). The faults there were on the day it was taken are
 # recorded on their lines and worked off by the open `Clean-up: lint` entry (§4.12.14). `style` and `format` are each
 # turned on by the pull request that cures theirs. ruff.toml's `extend-select` keeps what the repo already checked of `style`.
 [lint]

@@ -59,7 +59,9 @@ board it would seed with no person to name (TD-299: `--person`, else `git config
 once pinned — *Decision* 5 — and lose their synced-file header), appends the pin under a header
 written exactly `[agent-cadence]` (the form the shims and the SessionStart line detect), installs the
 shims by the tree's install_git_hooks.sh, and registers the repo on the roster, last. It commits
-nothing. `adopt --migrate`, which only `sync.sh --pin <repo>` runs, is the migration (*Decision* 11):
+nothing. It measures the repo with the recommended lint set (`lint.py --measure`, TD-335): the docs/cadence.toml it
+seeds keeps its [lint] table live, with an empty record, where the set finds no code to read, and has it commented out
+where there is code, the recommended tiers in it; to a docs/cadence.toml that exists it adds none and prints the table. `adopt --migrate`, which only `sync.sh --pin <repo>` runs, is the migration (*Decision* 11):
 the same, on a clean synced checkout, after retiring each synced copy that still matches its lock
 hash (an edited one is kept, with a WARN) and the lock; it lists the repo's own files that name
 `scripts/` and edits none of them. On a constellation's home (a `docs/nested-repos.txt`) it first reads each sibling's
@@ -70,7 +72,8 @@ own PRs, then `--siblings-moved` lets it through with a WARN per sibling still f
 `bump` checks the new pin before it writes it: a commit of the pinned source, on its default
 branch, descending from the old pin (a rollback is a bump the person makes by hand), and run
 through the launcher (it has launcher/INTERFACE). It edits the checkout it runs in — the pin
-lines and nothing else, read back to prove it — and commits nothing: the bump is a PR like any
+lines and nothing else, read back to prove it — names a lint set newer than the repo's, or the newest to a repo
+with no [lint] (TD-335), and commits nothing: the bump is a PR like any
 other, reviewed on its compare, never merged unread (*Decision* 7). Once the new pin is checked,
 the bump is handed to the new pin's own words.py (TD-174): its tree is made in the cache and its
 `bump <commit>` exec'd, so what a bump writes is always the target's, a fix to bump itself included.
@@ -86,6 +89,7 @@ PAYLOAD = os.path.join(TREE, "files")
 V1_LEDGER = ("docs/technical_debt.md", "docs/technical_debt_archive.md")   # a one-file ledger, read but no longer seeded (TD-299)
 LEDGER_README = "docs/ledger/README.md"   # the ledger seed: a split ledger's preamble (ledgerboard v2, TD-299)
 BOARD_STUB, BOARD_README = "docs/user_attention.md", "docs/user_attention/README.md"   # one v3 board seed (TD-263)
+LINT_RECORD = "docs/lint-baseline.json"   # parity: lint.py RECORD, the lint record a repo with no code starts with
 INSTALL_LINE = ("clone agent-cadence at its latest tag, then run: "
                 "install -m 755 launcher/agent_cadence.py ~/.local/bin/agent-cadence")
 
@@ -628,6 +632,7 @@ def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     print("cadence-changes since the old pin:" if fresh else "cadence-changes since the old pin: none")
     for h in fresh:
         print(f"- {h}")
+    _bump_lint(bare, new, table.get("lint"))
     _without_take(bare, old, new, root)
     if pointers:
         print("skill pointers (agent-cadence#TD-158: an unedited one follows the pin):")
@@ -691,6 +696,87 @@ POINTER_RE = re.compile(r"\.(claude|agents)/skills/[^/]+/SKILL\.md")
 # such a path (a docs/guides/README.md is a common one) is the repo's own (TD-319)
 NEVER_COPIED = ("docs/guides/", "docs/parity-pairs.md")
 SYNCED_HEADER_RE = re.compile(r"\n<!-- SYNCED FILE.*?-->\n\n", re.S)
+
+
+# The seed's [lint] table (TD-335), its last: the header and the lines under it, with no comment among them.
+LINT_TABLE_RE = re.compile(r"^\[lint\]\n(?:[^\n]+\n?)*\Z", re.M)
+LINT_FALLBACK = "bug, dead, types, complexity"   # the tiers any repo turns on (lint.py ALWAYS_ON), where it could not be measured
+LINT_SET_RE = re.compile(r"files/lint/[a-z]+-(\d{4}-\d{2})\.toml")   # parity: cadence_config.py lint_generations()
+
+
+def _lint(dest: str, *args: str) -> tuple[int, str, str]:
+    """(exit code, stdout, stderr) of this tree's lint.py over dest. It leaves no bytecode in the clone adopt runs from."""
+    import subprocess
+    try:
+        p = subprocess.run([sys.executable, os.path.join(PAYLOAD, "scripts", "lint.py"), "--repo", dest, *args],
+                           capture_output=True, text=True, errors="replace", check=False, timeout=900, stdin=subprocess.DEVNULL,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 2, "", str(e)
+    return p.returncode, p.stdout, p.stderr
+
+
+def _lint_measure(dest: str) -> tuple[bool, str, list[str]]:
+    """(whether the set has code to read here, the tiers it recommends, what the person is told of it), from
+    `lint.py --measure`, which changes nothing. Where it cannot run there may be code, and what stopped it is told."""
+    import json
+    rc, out, err = _lint(dest, "--measure", "--json")
+    said = [ln for ln in err.splitlines() if ln.strip()]
+    try:
+        found = json.loads(out) if rc == 0 else None
+    except ValueError:
+        found, said = None, [*said, "its answer could not be read"]
+    if found is None:
+        return True, LINT_FALLBACK, ["this repo's code could not be measured:", *(f"  {ln}" for ln in said or [f"lint.py exited {rc}"])]
+    lines, code = [], False
+    for language, part in found["languages"].items():
+        if part["measured"]:
+            code = True
+            lines.append(f"{language}: what the set {found['set']} finds, by tier: "
+                         + ", ".join(f"{tier} {n['new'] + n['recorded']}" for tier, n in part["tiers"].items())
+                         + " (`agent-cadence run lint.py --measure` lists them)")
+        else:
+            lines.append(f"{language}: not covered yet: {part['why']}")
+    return code, ", ".join(found["recommend"]["tiers"]), [*lines, *said]
+
+
+def _lint_off(seed: str, tiers: str) -> tuple[str, str]:
+    """(the seed's docs/cadence.toml with its [lint] table commented out and these tiers in it, that table live)."""
+    m = LINT_TABLE_RE.search(seed)
+    if m is None:
+        raise ValueError("the seed's docs/cadence.toml does not end in a [lint] table")
+    table = re.sub(r"(?m)^tiers = .*$", f'tiers = "{tiers}"', m[0])
+    return seed[:m.start()] + "".join(f"# {ln}" for ln in table.splitlines(keepends=True)), table
+
+
+def _lint_steps(own: str | None) -> list[str]:
+    """How a repo that does not start with the set takes it. `own`: the table to add to a docs/cadence.toml that is the repo's; None where
+    the seed's is there, commented out."""
+    first = ["uncomment the [lint] table at the end of docs/cadence.toml"] if own is None else \
+        ["add this table at the end of docs/cadence.toml, which is the repo's own:", *(f"     {ln}" for ln in own.splitlines())]
+    return ["To take the set, in a pull request of its own (nothing makes a repo take it, cadence.md §4.12.13):",
+            f"  1. {first[0]}", *first[1:],
+            "  2. do what the lines above ask of the repo's ruff config, if they ask anything",
+            "  3. agent-cadence run lint.py --baseline, and commit it with a `Lint-change: <why>` trailer",
+            "  4. put `agent-cadence run lint.py &&` first in `precheck`, and run agent-cadence run lint.py by hand before",
+            "     the pull request opens: its precheck is still the default branch's, which does not run it yet"]
+
+
+def _bump_lint(bare: str, new: str, lint: object) -> None:
+    """TD-335: name the new pin's newest lint set to a repo that takes an older one, or has no [lint]. No repo is made
+    to take one, and a repo that says `none` has decided."""
+    rc, listed = _git("--git-dir", bare, "ls-tree", "--name-only", new, "files/lint/")
+    if rc != 0:
+        print(f"warning: the new pin's lint sets could not be listed: {listed}", file=sys.stderr)
+        return
+    sets = sorted({m[1] for ln in listed.splitlines() if (m := LINT_SET_RE.fullmatch(ln))})
+    has = lint.get("set") if isinstance(lint, dict) else None
+    if not sets or has == "none" or (lint is not None and (not isinstance(has, str) or has >= sets[-1])):
+        return
+    print(f"lint: this pin holds the lint set {sets[-1]}, and this repo "
+          + (f"takes {has}" if has else "has no [lint] in docs/cadence.toml")
+          + f". `agent-cadence run lint.py --measure --set {sets[-1]}` counts what it would find and changes nothing; "
+          "taking it is a pull request of its own (cadence.md §4.12.13)")
 
 
 def _sha256(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
@@ -1111,7 +1197,7 @@ def _format_problems(dest, adopt, skip):  # noqa: ANN001, ANN202, C901  [cadence
     return problems
 
 
-def w_adopt(args):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     """Adopt a repo to a pin: the seeds (with the skill pointers, *Decision* 5), the pin, the hook shims
     and the roster line. A NEW repo, from `agent-cadence -C <clone> adopt <repo>`; a synced one only through
     `sync.sh --pin <repo>` (`adopt --migrate`), the migration's last sync (*Decision* 11), which first
@@ -1203,13 +1289,14 @@ def w_adopt(args):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN
         for c in callers:
             print(f"  WARN  {c} — --siblings-moved given: that sibling's session start breaks until its PR lands")
     toml_path = os.path.join(dest, "docs", "cadence.toml")
-    pinned = False
+    pinned = has_lint = False
     if os.path.lexists(toml_path):
         try:
             import tomllib
             with open(toml_path, "rb") as f:
                 raw = f.read()
-            pinned = "agent-cadence" in tomllib.loads(raw.decode("utf-8"))
+            settings = tomllib.loads(raw.decode("utf-8"))
+            pinned, has_lint = "agent-cadence" in settings, "lint" in settings
         except (OSError, ValueError) as e:
             return fail(f"cannot read {toml_path}: {e} — fix it, then {word}")
         # a pin the shims and the SessionStart line cannot see (they grep for this header) would
@@ -1302,6 +1389,24 @@ def w_adopt(args):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN
             return fail(f"{toml_path}: the pin would not read back as written (origin {source!r}) — nothing "
                         "changed; add it by hand")
     kept = _retire(dest, lock) if migrate else []
+    # TD-335: the lint set. Measured once a migration's synced scripts are gone, since they are not the repo's code
+    lint_said, lint_live = [], False
+    if not has_lint:
+        code, tiers, lint_said = _lint_measure(dest)
+        off, table = _lint_off(bodies["docs/cadence.toml"].decode("utf-8"), tiers if code else "all")
+        if os.path.lexists(toml_path):
+            # an earlier adopt's own table, commented out, is not to be added a second time
+            lint_said += _lint_steps(None if re.search(rb"(?m)^# \[lint\]$", raw) else table)
+        elif code:
+            before = off
+            after = before + block   # a comment in place of a table: it reads back as the text checked above did
+            bodies["docs/cadence.toml"] = before.encode("utf-8")
+            lint_said += _lint_steps(None)
+        else:
+            lint_live = True
+            lint_said += ["The [lint] table in docs/cadence.toml is live: this repo starts with the whole set, and no code to record.",
+                          "Write `precheck` there with `agent-cadence run lint.py &&` first: until it is, nothing runs the set, and /cadence's ci row says so.",
+                          "The first Python file asks for one `agent-cadence run lint.py --fix-stale`, which records the version of ruff."]
     seeded = set()
     for f in [*seed_files, *pointers]:
         dst = os.path.join(dest, f)
@@ -1344,6 +1449,10 @@ def w_adopt(args):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN
             f.write(after)
         os.replace(tmp, toml_path)
         print(f"  pin   [agent-cadence] ref = {ref}" + (f" ({tag})" if tag else "") + " (docs/cadence.toml)")
+    if lint_live and not os.path.lexists(os.path.join(dest, LINT_RECORD)):
+        rc, out, err = _lint(dest, "--baseline")
+        print(f"  seed  {LINT_RECORD} (no fault recorded)" if rc == 0 else
+              f"  WARN  {LINT_RECORD} was not written; run `agent-cadence run lint.py --baseline`:\n{(out + err).strip()}")
     if not migrate:
         _gitignore(dest)   # a synced repo's were written by its first sync, and its memory path too
         _memory_dir(root)
@@ -1392,6 +1501,8 @@ def w_adopt(args):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN
                 print(f"    … and {len(named) - 40} more (git -C \"{dest}\" grep -l scripts/)")
         if kept:
             print(f"\n  {len(kept)} edited copy(ies) kept (above): port each and delete it before the PR")
+    if lint_said:
+        print("\nThe recommended lint rules:\n" + "\n".join(f"  {ln}" for ln in lint_said))
     warns = _seed_warnings(dest, bodies, skip_seed, migrate)
     if warns:
         print("\n" + "\n".join(warns))

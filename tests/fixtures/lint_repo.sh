@@ -20,7 +20,8 @@ ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); echo "    rc=$rc"; sed 's/^/    /' <<< "$out"; }
 put()  { mkdir -p "$(dirname "$R/$1")"; cat > "$R/$1"; }
 conf() { { echo '[lint]'; echo 'set = "2026-12"'; printf '%s\n' "$@"; } | put docs/cadence.toml; }
-repo() { n=$((n+1)); R="$TMP/r$n"; git init -q -b main "$R"; conf "$@"; }   # a new fixture repo, nothing committed
+own()  { printf 'lint.ignore = ["RUF100"]\n'; [ $# = 0 ] || printf '%s\n' "$@"; }   # own [LINE…] — a ruff config that leaves RUF100 to lint.py (TD-335)
+repo() { n=$((n+1)); R="$TMP/r$n"; git init -q -b main "$R"; conf "$@"; own | put ruff.toml; }   # a new fixture repo, nothing committed
 g()    { git -C "$R" "$@"; }
 save() { g add -A; g commit -qm "$@"; }                                     # save MSG [-m TRAILER]
 main() { save "main"; g update-ref refs/remotes/origin/main HEAD; g checkout -q -B topic; }   # what is there is origin's main

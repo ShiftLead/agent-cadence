@@ -83,7 +83,10 @@
 # the merge gate, and a PR workflow spends the account's shared Actions minutes (agent-cadence#TD-148) — unset,
 # nothing is required and the ci row warns on an open PR.
 #
-#   precheck = "pdm install && pdm run lint && pdm run typecheck && pdm run test"
+#   precheck = "agent-cadence run lint.py && pdm install && pdm run typecheck && pdm run test"
+#
+# lint.py runs the rules of the [lint] table, the last of this file, and fails while that is commented out: leave it
+# out of the command until then (agent-cadence#TD-335).
 #
 # A narrower command for a PR whose every changed file matches one entry's globs (agent-cadence#TD-155): the
 # globs space-separated, fnmatch on the repo-relative path (`*` crosses `/`); the first entry
@@ -144,3 +147,14 @@
 # [skip-seed]
 # "docs/claude-memory/MEMORY.md" = "docs/decisions/0001-….md"
 #     that SEED file is never created (one that exists is left alone — it is yours).
+
+# --- the recommended lint rules this repo takes (agent-cadence#TD-335, cadence.md §4.12.13): read from this file
+# only. `set` names the rules by the month they were released, and a bump never changes it. `agent-cadence run
+# lint.py` runs them, first in `precheck`; its --help gives each key, and `exempt`, `skip` and [lint.drop] beside
+# these. A repo that wants none writes `set = "none"` and `none-why = "<why>"`. Adopting a repo that already had
+# code left this table commented out: `agent-cadence run lint.py --measure` counts what it would find. It stays
+# below every key, so that one uncommented above does not land inside it.
+[lint]
+set = "2026-12"
+tiers = "all"
+type-checker = "off"

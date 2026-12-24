@@ -145,6 +145,9 @@ do not parse. Otherwise it
   `docs/cadence.toml`, `AGENTS.md`, `.gemini/settings.json`, `.gitattributes`, `.claude/settings.json` with the
   SessionStart line, and the skill pointers under `.claude/skills/` and `.agents/skills/`;
 - appends the `[agent-cadence]` pin to `docs/cadence.toml`;
+- measures the code with the recommended lint rules (cadence.md §4.12.13, ruff on `PATH`): with no Python yet, the
+  `[lint]` table of the `docs/cadence.toml` it creates is live; with some, the table is there commented out, and the
+  counts and the steps to take it are printed. A `docs/cadence.toml` you already had is given none;
 - installs the git hook shims in the target repo's `.git/hooks` (the main checkout's, shared by its worktrees);
 - adds the `.gitignore` lines the cadence needs (the worktree directory, the session index, local settings, `*.code-workspace`);
 - sets this clone's memory path for Claude Code (`autoMemoryDirectory` in `.claude/settings.local.json`);
@@ -177,7 +180,7 @@ Set up agent-cadence in this repo:
    AGENTS.md as is, and adopt's .gemini/settings.json points Gemini CLI at it;
    for Claude Code, make CLAUDE.md the one line `@AGENTS.md`.
 4. Set `precheck` in docs/cadence.toml to this repo's whole check as one
-   command. Propose, without applying, the forge settings from cadence.md §4:
+   command, `agent-cadence run lint.py &&` first where its [lint] table is live. Propose, without applying, the forge settings from cadence.md §4:
    squash-merge only, delete branches on merge, the forge's own scanning on, and a 0-approval PR-required
    ruleset if the plan allows one (`agent-cadence run adopt_repo_settings.sh
    --check` shows the drift).

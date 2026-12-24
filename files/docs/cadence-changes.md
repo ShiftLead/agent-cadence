@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-24 — A repo may take the recommended Python lint rules
+Do: in a repo with no `[lint]`, run `agent-cadence run lint.py --measure`, which changes nothing, and put to the person whether to take the set; look for a ledger entry or a board item that asks it first. Where they say yes, one pull request adds the table, runs `lint.py --baseline`, and puts `agent-cadence run lint.py &&` first in `precheck`. Where `lint.py` says the repo's own ruff runs `RUF100`, add that code to the `ignore` it names.
+See: cadence.md §4.12.13, §9.18.1; `agent-cadence run lint.py --help`; TD-335.
+
 ## 2026-12-24 — The ledger check passes on a machine without your other repos
 Do: read an ℹ *is not checked* line from `ledger.py --check` as no fault: that blocker's repo is not on this machine. Never drop the blocker for it. A repo that is here and lacks the entry is still an error.
 See: cadence.md §2.4.2, §2.12.2; TD-421.
