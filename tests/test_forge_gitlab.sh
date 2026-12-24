@@ -36,10 +36,12 @@ if a[:2] == ["auth", "status"]:
     sys.exit(0 if os.path.exists(f"{F}/authed") else 1)
 if a[:1] != ["api"]:
     print(f"glab-shim: unhandled: {a}", file=sys.stderr); sys.exit(64)
-ep = next(x for x in a[1:] if x.startswith("projects/") or x == "user")
+ep = next(x for x in a[1:] if x.startswith("projects/") or x in ("user", "graphql"))
 method = a[a.index("-X") + 1] if "-X" in a else "GET"
 path = ep.split("?")[0]
 name = {  # endpoint → fixture file
+    r"graphql": "graphql.json",
+    r"projects/[^/]+/ci/lint$": "lint.json",
     r"projects/[^/]+$": "project.json",
     r"projects/[^/]+/merge_requests$": "mr_create.json" if method == "POST" else "mrlist.json",
     r"projects/[^/]+/merge_requests/(\d+)$": r"mr_\1.json",
@@ -305,7 +307,10 @@ out=$(cd "$R" && python3 "$S/forge.py" check 2>&1); rc=$?
     && ok "9d check: glab unauthenticated on the origin's host" || bad "9d rc=$rc: $out"
 touch "$FAKE/authed"
 
-# 10. adopt_repo_settings.sh: check, apply (the template sent intact), and from origin
+# 10. adopt_repo_settings.sh: check, apply (the template sent intact), and from origin. Its scanning table
+#     (TD-372; tests/test_adopt_scanning.sh covers it) finds nothing to change here.
+echo '{"data": {"project": {"securityScanners": {"available": []}}}}' > "$FAKE/graphql.json"
+echo '{"valid": true, "errors": [], "jobs": [{"name": "secret_detection"}]}' > "$FAKE/lint.json"
 proj merge default_off false null
 out=$(cd "$R" && bash "$S/adopt_repo_settings.sh" --check 2>&1); rc=$?
 [ "$rc" = 1 ] && grep -q "repo from this checkout's origin: gitlab.example.com/grp/sub/thing" <<< "$out" \

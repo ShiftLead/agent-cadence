@@ -1302,7 +1302,7 @@ def _no_auto_delete() -> set[str]:
 
 def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadence-baseline: C901]
     """One "⚙ repo settings" line when the repo's merge settings (GitHub's, or GitLab's since
-    TD-104) disagree with the cadence; None when they agree, there is no origin, or the forge
+    TD-104), or a public GitHub repo's secret scanning, disagree with the cadence; None when they agree, there is no origin, or the forge
     cannot answer (offline, unauthenticated, a non-admin cannot see them) — never a guess,
     never a write. An origin no backend reads gets a "not checked" line instead, so the row
     never reads clean (TD-098)."""
@@ -1335,6 +1335,9 @@ def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadenc
         if have != value:
             off.append(f"{name} {'on' if have else 'off'}" if isinstance(value, bool)
                        else f"{name} {'unset' if have is None else F.show(have)}")
+    # A public repo's secret scanning, judged from the JSON already read (TD-372). An unreadable one adds
+    # nothing, and what would cost another call (the dependency alerts, GitLab's scanning) is the script's to name.
+    off += [f"{r.name} off" for r in forge.secret_scans(got) if r.state == "drift"]
     if not off:
         return None
     # a pinned repo has no scripts/ copy: name the launcher's word (TD-164)

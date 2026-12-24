@@ -153,8 +153,8 @@ do not parse. Otherwise it
 
 It commits nothing: review the result and land it through a PR like any change. Then finish cadence.md's
 *Adoption checklist*: the map in `AGENTS.md`, the `precheck`
-command in `docs/cadence.toml`, and the forge's merge settings (`agent-cadence run adopt_repo_settings.sh --check`
-shows the drift, `--apply` sets them).
+command in `docs/cadence.toml`, and the forge's merge settings and its own scanning for secrets and vulnerable
+packages (`agent-cadence run adopt_repo_settings.sh --check` shows the drift, `--apply` sets what it can).
 
 <details>
 <summary>Or have a session do the setup: a prompt to paste</summary>
@@ -178,7 +178,7 @@ Set up agent-cadence in this repo:
    for Claude Code, make CLAUDE.md the one line `@AGENTS.md`.
 4. Set `precheck` in docs/cadence.toml to this repo's whole check as one
    command. Propose, without applying, the forge settings from cadence.md §4:
-   squash-merge only, delete branches on merge, and a 0-approval PR-required
+   squash-merge only, delete branches on merge, the forge's own scanning on, and a 0-approval PR-required
    ruleset if the plan allows one (`agent-cadence run adopt_repo_settings.sh
    --check` shows the drift).
 5. Adapt anything cadence.md marks *(adapt per repo)* to this repo's stack,

@@ -34,6 +34,14 @@ read*).
     forge.py repo-settings SLUG        the same lines with the repo's values (null: unreadable)
     forge.py patch-settings SLUG name=value…
                                        write those settings
+    forge.py scanning [SLUG]           one line per setting of the forge's own scanning (cadence.md §4.7,
+                                       TD-372), tab-separated: its name, its state (ok, drift, n/a,
+                                       not-checked, unreadable), what was read, and for a drift only
+                                       the repo's own file can cure, that cure (its newlines as \\n).
+                                       Exit 0 whatever the states. On a host no backend reads it asks
+                                       nothing, prints where to look there, and exits 2
+    forge.py set-scanning SLUG name…   turn those on, each only where it reads as drift; one line each,
+                                       `applied` or `refused` with the forge's words; exit 1 on a refusal
     forge.py nothing-left N            exit 0 when PR N has nothing left to merge (every file it
                                        changes is already the same on origin/<base>: its changes
                                        landed by another PR — TD-114), 1 when it has or is not
@@ -75,6 +83,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import quote, urlencode
 
 KNOWN = ("auto", "github", "gitlab", "none")
@@ -90,6 +99,15 @@ def fit(text: str, limit: int) -> str:
 
 class ForgeUnreadable(Exception):
     pass
+
+
+class Scan(NamedTuple):
+    """One setting of a forge's own scanning, judged (cadence.md §4.7, TD-372). A drift with a `cure` is
+    one no API call can write: a line in the repo's own file."""
+    name: str
+    state: str   # ok | drift | n/a | not-checked | unreadable
+    read: str    # what was read, or why it could not be
+    cure: str = ""
 
 
 class ChecksForbidden(ForgeUnreadable):
@@ -276,8 +294,8 @@ class _CLI:
     # -- the one place the CLI runs --------------------------------------------------------
 
     def call(self, args: list[str], timeout: float | None = None,
-             env: dict | None = None) -> tuple[int, str, str]:
-        """(rc, stdout, stderr) of one CLI call; rc -1 timeout, -2 budget exhausted (not
+             env: dict | None = None, stdin: str | None = None) -> tuple[int, str, str]:
+        """(rc, stdout, stderr) of one CLI call, ``stdin`` its input; rc -1 timeout, -2 budget exhausted (not
         attempted), -3 the CLI not installed."""
         cap = timeout if timeout is not None else self.per_call
         if self.spent is not None and self.total is not None:
@@ -289,7 +307,7 @@ class _CLI:
         t0 = time.monotonic()
         try:
             r = subprocess.run([self.cli, *args], cwd=self.cwd, check=False, capture_output=True,
-                               text=True, timeout=cap,
+                               text=True, timeout=cap, input=stdin,
                                env=None if env is None else {**os.environ, **env})
             return r.returncode, r.stdout, r.stderr
         except FileNotFoundError:
@@ -328,6 +346,35 @@ class _CLI:
         """The check names the forge requires on `branch` before a merge (TD-178); None when
         this forge has no such read (GitLab), so the ci row judges every run as before."""
         return None
+
+    # -- the forge's own scanning (cadence.md §4.7, TD-372) ------------------------------------
+
+    def _said(self, rc: int, out: str, err: str) -> str:
+        """The forge's own words for a call that failed, on one line."""
+        return " ".join((err or out).split()) or f"{self.cli} failed ({rc})"
+
+    @staticmethod
+    def secret_scans(repo: dict) -> list[Scan]:  # noqa: ARG004 — GitHub's says what of it reads
+        """The secret settings the repo's own JSON holds, judged with no further call: GitHub's alone."""
+        return []
+
+    def scanning(self, slug: str) -> list[Scan]:
+        raise ForgeUnreadable(f"scanning on {self.name or 'this forge'} is not built")
+
+    def _write_scans(self, slug: str, names: list[str]) -> dict[str, str | None]:
+        """Turn ``names`` on; each one's refusal in the forge's words, or None."""
+        raise ForgeUnreadable(f"scanning on {self.name or 'this forge'} is not built")
+
+    def set_scanning(self, slug: str, names: list[str]) -> list[tuple[str, str | None]]:
+        """Turn on each of ``names`` that reads as drift now, so that no caller can send what is paid or
+        what refuses nothing. (name, why it was refused, or None) for each not already on."""
+        rows = {r.name: r for r in self.scanning(slug)}
+        why = {n: f"not a scanning setting of {self.name}" if n not in rows
+               else f"reads {rows[n].state}, so it is not written: {rows[n].read}"
+               for n in names if n not in rows or rows[n].state not in ("ok", "drift") or rows[n].cure}
+        write = [n for n in rows if n in names and n not in why and rows[n].state == "drift"]
+        done: dict[str, str | None] = self._write_scans(slug, write) if write else {}
+        return [*done.items(), *why.items()]
 
     # -- event checks (TD-219; ledgerboard's target design §4.2) -----------------------------
     # A backend that has not built them says so, and the check reads as an error, never as
@@ -391,6 +438,15 @@ class GitHub(_CLI):
     settings_wanted = {"allow_squash_merge": True, "allow_merge_commit": False,
                        "allow_rebase_merge": False, "delete_branch_on_merge": True}
     auto_delete = "delete_branch_on_merge"
+    SECRETS = ("secret_scanning", "secret_scanning_push_protection")
+
+    def __init__(self, slug: str | None = None, host: str | None = None, **kw):  # noqa: ANN003 — _CLI's own
+        super().__init__(slug=slug, **kw)
+        self.host = host   # a GitHub under a name of its own; None: the one `gh` picks
+
+    def call(self, args: list[str], timeout: float | None = None,
+             env: dict | None = None, stdin: str | None = None) -> tuple[int, str, str]:
+        return super().call(args, timeout, {**(env or {}), "GH_HOST": self.host} if self.host else env, stdin)
 
     @staticmethod
     def ref(n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
@@ -659,6 +715,71 @@ class GitHub(_CLI):
             args += ["-F", p]
         self._run(args)
 
+    # -- the forge's own scanning (cadence.md §4.7, TD-372) ------------------------------------
+
+    @staticmethod
+    def secret_scans(repo: dict) -> list[Scan]:
+        """Secret scanning and push protection, from the repo's JSON: wanted on a public repo, where they are
+        free. The attention report's settings line and scanning() both read this one copy."""
+        vis = repo.get("visibility")
+        held = repo.get("security_and_analysis")
+        out = []
+        for name in GitHub.SECRETS:
+            one = held.get(name) if isinstance(held, dict) else None
+            status = one.get("status") if isinstance(one, dict) else None
+            if vis not in ("public", "private", "internal"):
+                out.append(Scan(name, "unreadable", "the forge gave no visibility for this repo"))
+            elif status == "enabled":
+                out.append(Scan(name, "ok", "enabled"))
+            elif vis != "public":
+                out.append(Scan(name, "n/a", f"paid on {'an internal' if vis == 'internal' else 'a private'} repo: yours to turn on"))
+            elif status == "disabled":
+                out.append(Scan(name, "drift", "disabled (cadence: enabled on a public repo)"))
+            else:
+                out.append(Scan(name, "unreadable", "not shown to this token (an admin can see it)" if status is None
+                                else f"the forge says {show(status)}, neither enabled nor disabled"))
+        return out
+
+    def _alerts(self, slug: str, admin: bool) -> Scan:
+        name = "dependency_alerts"
+        # -i, since only the status line tells a 204 (on) from any other answer; 404 is off, and is also
+        # what a reader who is no admin gets
+        rc, out, err = self.call(["api", "-i", f"repos/{slug}/vulnerability-alerts"], env=_QUIET)
+        m = re.match(r"HTTP/\S+ (\d{3})\b", out)
+        code = m.group(1) if m else None
+        if code == "204":
+            return Scan(name, "ok", "on")
+        if code == "404" and admin:
+            return Scan(name, "drift", "off (cadence: on)")
+        if code == "404":
+            return Scan(name, "unreadable", "404, which says off only to an admin of the repo, and this token is not one's")
+        return Scan(name, "unreadable", self._said(rc, "", err) if rc else f"the forge answered {code or 'with no status'}, neither 204 nor 404")
+
+    def scanning(self, slug: str) -> list[Scan]:
+        rc, out, err = self.repo_settings(slug)
+        try:
+            if rc != 0:
+                raise ForgeUnreadable(self._said(rc, out, err))
+            repo = self._object(out)
+        except ForgeUnreadable as e:
+            return [Scan(n, "unreadable", str(e)) for n in (*self.SECRETS, "dependency_alerts")]
+        perms = repo.get("permissions")
+        return [*self.secret_scans(repo),
+                self._alerts(slug, isinstance(perms, dict) and perms.get("admin") is True)]
+
+    def _write_scans(self, slug: str, names: list[str]) -> dict[str, str | None]:
+        done: dict[str, str | None] = {}
+        secrets = [n for n in names if n in self.SECRETS]
+        if secrets:
+            body = {"security_and_analysis": {n: {"status": "enabled"} for n in secrets}}
+            rc, out, err = self.call(["api", "-X", "PATCH", f"repos/{slug}", "--input", "-"],
+                                     env=_QUIET, stdin=json.dumps(body))
+            done.update(dict.fromkeys(secrets, self._said(rc, out, err) if rc else None))
+        if "dependency_alerts" in names:
+            rc, out, err = self.call(["api", "-X", "PUT", f"repos/{slug}/vulnerability-alerts"], env=_QUIET)
+            done["dependency_alerts"] = self._said(rc, out, err) if rc else None
+        return done
+
     # -- the remote tier (budgeted; each returns (rc, out, err) as the tier reads it) --------
 
     def whoami(self) -> tuple[int, str, str]:
@@ -811,6 +932,13 @@ class GitHub(_CLI):
 # "(!N)", the body carries every commit's message, trailers included. `%{co_authored_by}`
 # would name the commits' authors, not their Co-Authored-By: lines, so it is not used.
 GITLAB_SQUASH_TEMPLATE = "%{title} (%{local_reference})\n\n%{all_commits}"
+# The scanners a project's licence allows (cadence.md §4.7, TD-372): Ultimate's list holds DEPENDENCY_SCANNING.
+_SCANNERS = "query($path: ID!) { project(fullPath: $path) { securityScanners { available } } }"
+_NEEDS_ULTIMATE = "needs GitLab Ultimate"
+_ADD_JOB = "add to .gitlab-ci.yml, by a pull request:\ninclude:\n  - template: "
+_SECRET_CURE = (_ADD_JOB + "Jobs/Secret-Detection.gitlab-ci.yml\n(a repo with merge request pipelines alone also sets the "
+                "variable AST_ENABLE_MR_PIPELINES to \"true\", or the job never runs)")
+_DEPENDENCY_CURE = _ADD_JOB + "Jobs/Dependency-Scanning.v2.gitlab-ci.yml"
 # A pipeline's status, as a check run's (status, conclusion).
 _PIPELINE = {"success": ("completed", "success"), "failed": ("completed", "failure"),
              "canceled": ("completed", "cancelled"), "skipped": ("completed", "skipped"),
@@ -1269,7 +1397,113 @@ class GitLab(_CLI):
             k, _, v = p.partition("=")
             v = unshow(v)
             args += ["-F", f"{k}={str(v).lower()}"] if isinstance(v, bool) else ["-f", f"{k}={v}"]
-        g._run(args)
+        rc, out, err = g.call(args)
+        if rc != 0:
+            raise ForgeUnreadable(g._said(rc, out, err))
+
+    # -- the forge's own scanning (cadence.md §4.7, TD-372; read from gitlab.com with glab 1.123.0,
+    # 2026-12-23 and 2026-12-24) ----------------------------------------------------------------
+
+    def _said(self, rc: int, out: str, err: str) -> str:
+        """glab prints only "glab: HTTP 403" for some refusals; GitLab's own words are on stdout."""
+        try:
+            body = json.loads(out)
+        except ValueError:
+            body = None
+        why = None
+        if isinstance(body, dict):
+            why = body.get("error_description") or body.get("message") or body.get("error") or body.get("errors")
+        said = " ".join((err or ("" if why else out)).split())
+        if why and str(why) not in said:
+            said = f"{said} ({why})" if said else str(why)
+        return " ".join(said.split()) or f"{self.cli} failed ({rc})"
+
+    def _asked(self, endpoint: str, *extra: str) -> dict:
+        """One call's JSON object; ForgeUnreadable in GitLab's own words when it is refused."""
+        rc, out, err = self.call(self._api(endpoint, *extra), env=_QUIET_GLAB)
+        if rc != 0:
+            raise ForgeUnreadable(self._said(rc, out, err))
+        return self._object(out)
+
+    def _ultimate(self) -> bool:
+        """Whether the project has Ultimate's features. The push protection flag cannot say: gitlab.com saves
+        it on a Free project too, and refuses no push there."""
+        got = self._asked("graphql", "-f", f"query={_SCANNERS}", "-f", f"path={self.path}")
+        if got.get("errors"):
+            raise ForgeUnreadable(self._said(0, json.dumps(got), ""))
+        data = got.get("data")
+        project = data.get("project") if isinstance(data, dict) else None
+        if not isinstance(project, dict):
+            raise ForgeUnreadable("GitLab shows no such project to this token")
+        held = project.get("securityScanners")
+        names = held.get("available") if isinstance(held, dict) else None
+        if not isinstance(names, list):
+            raise ForgeUnreadable("GitLab gave no list of the scanners the project can use")
+        return "DEPENDENCY_SCANNING" in names
+
+    def _push_protection(self) -> Scan:
+        name = "secret_push_protection"
+        try:
+            if not self._ultimate():
+                return Scan(name, "n/a", _NEEDS_ULTIMATE)
+            on = self._asked(f"{self.project}/security_settings").get("secret_push_protection_enabled")
+        except ForgeUnreadable as e:
+            return Scan(name, "unreadable", str(e))
+        if not isinstance(on, bool):
+            return Scan(name, "unreadable", "GitLab's security settings hold no secret_push_protection_enabled")
+        return Scan(name, "ok", "on") if on else Scan(name, "drift", "off (cadence: on with GitLab Ultimate)")
+
+    def _pipeline_jobs(self) -> list[str] | None:
+        """The names of the jobs in the pipeline GitLab works out, however each was included; None where
+        there is no pipeline file and Auto DevOps chooses them."""
+        got = self._asked(f"{self.project}/ci/lint?include_jobs=true")
+        jobs, errors = got.get("jobs"), got.get("errors")
+        if got.get("valid") is False and errors == ["Please provide content of .gitlab-ci.yml"]:
+            return None if self._asked(self.project).get("auto_devops_enabled") is True else []
+        if got.get("valid") is not True:
+            why = "; ".join(map(str, errors)) if isinstance(errors, list) and errors else "it did not say why"
+            raise ForgeUnreadable(f"GitLab calls the pipeline invalid: {' '.join(why.split())}")
+        if not isinstance(jobs, list):
+            raise ForgeUnreadable("GitLab gave no list of the pipeline's jobs")
+        return [str(j.get("name")) for j in jobs if isinstance(j, dict)]
+
+    def scanning(self, slug: str) -> list[Scan]:
+        g = self._project_for(slug)
+        push = g._push_protection()
+        jobs: list[str] | None = []
+        failed = ""
+        try:
+            jobs = g._pipeline_jobs()
+        except ForgeUnreadable as e:
+            failed = str(e)
+
+        def job(name: str, found: bool, needless: str, cure: str) -> Scan:
+            if failed:
+                return Scan(name, "unreadable", failed)
+            if found:
+                return Scan(name, "ok", "in the pipeline")
+            if needless:
+                return Scan(name, "n/a", needless)
+            if push.state == "unreadable":
+                return Scan(name, "unreadable", "no such job, and whether one is needed waits on the row above")
+            if jobs is None:
+                return Scan(name, "not-checked", "Auto DevOps chooses the jobs")
+            return Scan(name, "drift", "no such job in the pipeline", cure)
+
+        names = jobs or []
+        secrets = job("secret_detection", "secret_detection" in names,
+                      "push protection refuses the push" if push.state == "ok" else "", _SECRET_CURE)
+        if push.state == "n/a":
+            return [push, secrets, Scan("dependency_scanning", "n/a", _NEEDS_ULTIMATE)]
+        return [push, secrets, job(
+            "dependency_scanning",
+            any(n == "dependency-scanning" or n.endswith("-dependency_scanning") for n in names), "", _DEPENDENCY_CURE)]
+
+    def _write_scans(self, slug: str, names: list[str]) -> dict[str, str | None]:
+        g = self._project_for(slug)   # names: push protection alone, the one row that drifts with no cure
+        rc, out, err = g.call(g._api(f"{g.project}/security_settings", "-X", "PUT",
+                                     "-F", "secret_push_protection_enabled=true"), env=_QUIET_GLAB)
+        return dict.fromkeys(names, g._said(rc, out, err) if rc else None)
 
     # -- the remote tier (TD-110; read off gitlab.com with glab 1.123.0, 2026-10-14) ------------
     # Each returns (rc, out, err) as GitHub's do. Repos are `group/sub/repo` on this backend's
@@ -1278,14 +1512,7 @@ class GitLab(_CLI):
     def _call_json(self, endpoint: str, paginate: bool = False) -> tuple[int, object, str]:
         rc, out, err = self.call(self._api(endpoint, *(["--paginate"] if paginate else [])))
         if rc != 0:
-            # glab prints only "glab: HTTP 403" for some refusals; GitLab's own words are on stdout
-            try:
-                body = json.loads(out)
-                why = body.get("error_description") or body.get("message") if isinstance(body, dict) else None
-            except ValueError:
-                why = None
-            err = (err or out).strip()
-            return rc, None, f"{err} ({why})" if why and str(why) not in err else err
+            return rc, None, self._said(rc, out, err)
         try:
             return 0, _pages(out) if paginate else json.loads(out), ""
         except ValueError as e:
@@ -1639,9 +1866,57 @@ def _for_slug(slug: str) -> "GitHub | GitLab":
     kind, here = origin_forge(Path("."))
     if is_gitlab_host(key[0]) or (kind == "gitlab" and here and here.lower() == f"{key[0]}/{key[1]}"):
         return GitLab(slug=f"{key[0]}/{key[1]}")
+    if kind == "github" and here and here.lower() == key[1] and _origin(Path("."))[0] == key[0] != "github.com":
+        return GitHub(slug=key[1], host=key[0])   # forge = "github": a GitHub under a name of its own
     if key[0] != "github.com" or key[1].count("/") != 1:
         raise ForgeUnreadable(forge_unread_line(key[0]))
     return GitHub(slug=key[1])
+
+
+# Where to look on a host no backend reads: what its documentation said on 2026-12-23 (TD-327's design), never
+# that anything is on.
+_AZURE = "Secret Protection refuses a push that holds a secret, and Code Security scans dependencies; both are paid"
+_SCANNING_ELSEWHERE = {
+    "bitbucket.org": ("Atlassian's pipes `git-secrets-scan` and `bitbucket-dependency-scanner` run in the repo's own "
+                      "pipeline, after the push"),
+    "dev.azure.com": _AZURE, "ssh.dev.azure.com": _AZURE, ".visualstudio.com": _AZURE,
+    "codeberg.org": "its software, Forgejo, lists no scanning of its own",
+    "": ("look in the host's own settings; Bitbucket Data Center looks for secrets by default and sends an alert, and "
+         "Gitea lists no scanning. If this host is a GitLab or a GitHub under a name of its own, set `forge` in "
+         "docs/cadence.toml and run this again"),
+}
+
+
+def scanning_elsewhere(host: str | None) -> str | None:
+    """The one line for a host no backend reads; None for no host, or one a backend does read (its `forge`
+    setting is then what is wrong, and that has its own line)."""
+    if not host or host == "github.com" or is_gitlab_host(host):
+        return None
+    key = ".visualstudio.com" if host.endswith(".visualstudio.com") else host
+    what = _SCANNING_ELSEWHERE.get(key, _SCANNING_ELSEWHERE[""])
+    return f"scanning: not checked on {host}: {what}. `osv-scanner` reads a lock file by hand, whatever the host"
+
+
+def _scanning_cli(slug: str | None, names: list[str] | None) -> int:
+    """`scanning` (names None) and `set-scanning`."""
+    try:
+        f = _for_slug(slug or origin_slug("."))
+    except ForgeUnreadable as e:
+        key = repo_key(slug) if slug else None
+        line = scanning_elsewhere(key[0] if key else None if slug else _origin(Path("."))[0])
+        if line:
+            print(line)
+        print(e, file=sys.stderr)
+        return 2
+    path = f"{f.host}/{f.path}" if isinstance(f, GitLab) else str(f.slug)
+    if names is None:
+        for r in f.scanning(path):
+            print("\t".join(x.replace("\t", " ").replace("\n", "\\n") for x in r if x))
+        return 0
+    done = f.set_scanning(path, names)
+    for name, why in done:
+        print(f"applied\t{name}" if why is None else f"refused\t{name}\t{why}")
+    return 1 if any(why is not None for _, why in done) else 0
 
 
 def origin_slug(root: "Path | str") -> str:
@@ -1938,6 +2213,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     p = sub.add_parser("patch-settings")
     p.add_argument("slug")
     p.add_argument("pairs", nargs="+")
+    c = sub.add_parser("scanning")
+    c.add_argument("slug", nargs="?")
+    e = sub.add_parser("set-scanning")
+    e.add_argument("slug")
+    e.add_argument("names", nargs="+")
     n = sub.add_parser("nothing-left")
     n.add_argument("number", type=int)
     i = sub.add_parser("in-flight", description=IN_FLIGHT_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1963,6 +2243,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             return 2
         print("\n".join(out))
         return rc
+    if a.cmd in ("scanning", "set-scanning"):
+        return _scanning_cli(a.slug, a.names if a.cmd == "set-scanning" else None)
     if a.cmd == "origin-slug":
         try:
             print(origin_slug("."))
