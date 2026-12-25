@@ -13,7 +13,7 @@
  "counts": {},
  "moves": 0,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "verdicts": {},
  "history": [
   {
@@ -26,10 +26,11 @@
    "at": "2026-12-25T07:41:01Z"
   }
  ],
- "closed_at": null,
+ "closed_at": "2026-12-25T07:42:27Z",
  "merging": {
   "head": "a944f094023eb52bcdfa18ce1e364acbcf680690",
   "stage": "build",
   "outcome": "work-pushed"
- }
+ },
+ "closed_holder": null
 }
