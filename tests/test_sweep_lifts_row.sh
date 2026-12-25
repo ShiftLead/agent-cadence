@@ -101,6 +101,26 @@ out=$(sweep); rc=$?
   && ok "1b the body: a line for each lift, and nothing else" || bad "1b: $(cat "$FIX/body")"
 GOOD=$(git -C "$R" rev-parse HEAD)
 j=$(judge open); passes "$j" && grep -q "2 event check(s) passed again" <<< "$j" && ok "1c open: the review row passes with no comment, carve_out gate-sweep-lifts" || bad "1c: $j"
+got=$(python3 - "$S" "$R" "$(cat "$FIX/title")" "$(cat "$FIX/body")" 2>&1 <<'EOF2'
+import sys
+s, root, title, body = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+class Stub:
+    cli, name = "gh", "github"
+    def comments(self, n): return []
+    def pr_commits(self, pr): return 1
+C.FORGE, C._FETCHED = Stub(), {root}
+sha = C.git(["rev-parse", "HEAD"], cwd=root).strip()
+pr = {"number": 5, "ref": "#5", "state": "open", "head_sha": sha, "merge_sha": None, "title": title, "body": body,
+      "branch": "lifts/x", "head_ref": "lifts/x", "base_ref": "main", "merged_at": None,
+      "created_at": C.git(["log", "-1", "--format=%cI"], cwd=root).strip(),
+      "files": C.git(["diff", "--name-only", "origin/main", sha], cwd=root).split()}
+rows = [f(pr, root) for f in (C.row_ledger, C.row_board, C.row_gates, C.row_sources, C.row_person, C.row_reach)]
+print("ok" if all(r["status"] in ("pass", "na") for r in rows) else rows)
+EOF2
+)
+[ "$got" = ok ] && ok "1d no other row that reads the diff holds it back" || bad "1d: $got"
 
 # 2. an event that no longer reads passed
 landed open false
@@ -131,6 +151,28 @@ j=$(judge open); review "$j" "a decision is its person's" && ok "3d a lifted dec
 git -C "$R" checkout -q --detach "$GOOD"; cp "$FIX/title" "$TMP/title"; echo "ledger: three gates lifted" > "$FIX/title"
 j=$(judge open); [ "$(cut -f1,2 <<< "$j")" = "$(printf 'fail\tNone')" ] && ! grep -q "gate sweep" <<< "$j" && ok "3e the same commit under another title: ordinary review" || bad "3e: $j"
 cp "$TMP/title" "$FIX/title"
+echo "ledger: gate sweep 2020-01-01 — 999 gates lifted" > "$FIX/title"
+j=$(judge open); review "$j" "the title is not its commit's subject" && ok "3f a sweep's title that is not the commit's own: ordinary review" || bad "3f: $j"
+cp "$TMP/title" "$FIX/title"
+redo sed -i 's/$/\r/' "$R/docs/ledger/TD-003.md"
+j=$(judge open); review "$j" "TD-003.md holds a carriage return" && ok "3g a lifted entry rewritten with carriage returns: ordinary review" || bad "3g: $j"
+redo chmod +x "$R/docs/ledger/TD-003.md"
+j=$(judge open); review "$j" "TD-003.md changes in its file mode" && ok "3h a lifted entry made executable: ordinary review" || bad "3h: $j"
+git -C "$R" checkout -q --detach "$GOOD"; j=$(judge closed); passes "$j" && landed open false && j=$(judge closed) && review "$j" "TD-004 event (landed)" \
+  && ok "3i a PR closed unmerged is judged as an open one, its events checked again" || bad "3i: $j"
+landed closed true
+B=$(git -C "$R" rev-parse origin/main); git -C "$R" checkout -q main
+sed -i 's|^check: pr-merged o/oth#3|check: pr-merged o/oth#4|' "$R/docs/ledger/TD-004.md"; publish "the check moves on"; git -C "$R" checkout -q --detach "$GOOD"
+j=$(judge open); review "$j" "TD-004 event (landed): origin/main has changed it since" && ! grep -q "TD-005 event" <<< "$j" \
+  && ok "3j main changed the gate's check since the base: ordinary review, naming it" || bad "3j: $j"
+git -C "$R" update-ref refs/remotes/origin/main "$B"; git -C "$R" checkout -q main; git -C "$R" reset -q --hard "$B"; git -C "$R" checkout -q --detach "$GOOD"
+python3 - "$S" "$R" <<'EOF2' && ok "3k a tree's items() gives each path its text, read when asked" || bad "3k items()"
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+got = dict(C._DocsTree(sys.argv[2], "HEAD").items())
+sys.exit(not (got and all(isinstance(t, str) for t in got.values()) and "TD-003" in got["docs/ledger/TD-003.md"]))
+EOF2
 
 # 4. a host-log gate: the check, its section, its date and the sources are the base's, and the evidence the Log line's
 git -C "$R" checkout -q main; rm "$R"/docs/ledger/TD-00[345].md
@@ -151,7 +193,32 @@ j=$(judge open "$TMP/deaf.toml"); review "$j" "TD-008 event (red)" && ok "4c a h
 printf '%s boom\n' "${AT/T01/T02}" > "$TMP/logs/app.log"
 j=$(judge open "$HOST"); review "$j" "and the Log line names" && ok "4d other evidence than the Log line's: ordinary review" || bad "4d: $j"
 j=$(judge merged); passes "$j" && ok "4e merged: no check is run again" || bad "4e: $j"
-cd "$R" && python3 "$S/check_cadence.py" --help | grep -q -- "--host-config FILE" && ok "4f check_cadence.py takes --host-config" || bad "4f no --host-config"
+got=$(cd "$R" && python3 - "$S" "$HOST" <<'EOF2'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+seen = []
+C.load_forge = lambda root: seen.append(C.HOST_CONFIG) or "stop here"
+C.main(["--pr", "5", "--host-config", sys.argv[2]])
+C.main(["--pr", "5"])
+print(seen == [sys.argv[2], None])
+EOF2
+) 2>/dev/null
+[ "$got" = True ] && ok "4f --host-config names the file the checks are read by, for that run alone" || bad "4f: $got"
+# the base's sources unreadable: no check is run without them
+got=$(python3 - "$S" "$R" <<'EOF2'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C, ledger as L
+real = L.git_io
+def io(*a):
+    ls, read = real(*a)
+    return ls, lambda p: None if p.endswith("log-sources.toml") else read(p)
+L.git_io = io
+print(C._events_unproved(sys.argv[2], "origin/main", [{"id": "TD-008", "gate": "event (red)", "evidence": "x"}]))
+EOF2
+)
+grep -q "log-sources.toml at origin/main cannot be read" <<< "$got" && ok "4g sources the base holds and nothing can read: not proved" || bad "4g: $got"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

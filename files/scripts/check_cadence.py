@@ -135,12 +135,15 @@ never a fake pass):
               base and head trees (cadence §4.6.4). It passes with no comment, class
               `gate-sweep-lifts`, when it is one commit that changes open entries' files
               alone, each byte-equal to lift_gate()'s lifts of the `until` and `event`
-              gates its new Log lines name, dated within a day of the opening, and the
-              title counts them. While it is open, each event's check is also run again,
+              gates its new Log lines name, dated within a day of the opening, its
+              subject counting them; and, open, when the PR's title is that subject and
+              no file changes in its mode or in bytes a reader does not see (a carriage
+              return). While it is open, each event's check is also run again,
               as event_checks.py runs it, on the gate as the base holds it: one that does
-              not read passed takes review, the row naming the gate. So does a host-log
+              not read passed takes review, the row naming the gate. So does one whose
+              gate or section the default branch has changed since the base, and a host-log
               one whose evidence is not the Log line's, or that this host does not answer
-              (--host-config). A decision, any other change or a second commit takes
+              (host-log.toml, or --host-config's file). A decision, any other change or a second commit takes
               review. Merged, the verdict alone judges it.
               A board holding a line break other than a newline (`\\u2028`, a form feed)
               is never a carve-out's.
@@ -2040,11 +2043,13 @@ def _item_fields(it):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202
 
 
 def _closes(base: Any, head: Any) -> dict[str, str]:  # two ledgerboard Boards
-    """The items a change closes, each open path to its archived one, both written from the board's directory. From
+    """The items a change closes, each open path to its archived one, both written from the board's directory, as
+    ledgerboard's _diff_moves(), the test its verdicts apply, reads them off two trees' paths. From
     ledgerboard v4.0 a close rewrites the closed item's own relative links for its new directory, and points every link
     to it in the board's other files at the archived file (TD-346)."""
-    was = {it.id: it.path for it in base.items if it.id is not None and it.path}
-    return {was[it.id]: it.path for it in head.closed if it.id in was and it.path}
+    pre = BOARD_DIR + "/"
+    was, now = ({pre + it.path: "" for it in [*b.items, *b.closed] if it.path} for b in (base, head))
+    return {old[len(pre):]: new[len(pre):] for old, new in _lb()._diff_moves(was, now).items()}
 
 
 def _relinked(text: str, frm: str, to: str, moves: dict[str, str]) -> str:
@@ -2665,7 +2670,7 @@ class _DocsTree(dict):
     """A commit's ``docs/`` tree as ledgerboard's merge-gate verdicts take it (SPEC *The merge gate's verdicts*):
     each path to its text. The keys are every blob under ``docs/``; a text is read when asked (ledger.py's
     git_io, one ``cat-file --batch`` per directory), so a verdict reading the ledger and the board never reads
-    the rest of ``docs/``."""
+    the rest of ``docs/``; one that walks items(), as v4.0's do over a change that closes a board item, reads all of it."""
 
     def __init__(self, root, sha):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
         super().__init__()
@@ -3175,29 +3180,39 @@ def _events_unproved(root: str, base: str, events: list[dict[str, str]]) -> list
     """Why each ``event`` gate of a sweep's lifts (sweep_lifts_verdict()'s ``events``) is not proved now, naming it;
     [] when all are. Each one's check is run again through event_checks.py. The gate is off the entry at the head, so
     the gate, its section, its `gate added` date and the repo's log-sources.toml are read at ``base``. A `host-log`
-    check must give the very evidence the Log line names: its log is one host's, where no reviewer can look."""
+    check must give the very evidence the Log line names: its log is one host's, where no reviewer can look. A gate
+    the default branch has changed since ``base`` is not proved either: its check now is not the one that was run."""
     from pathlib import Path
 
     import event_checks as E  # sibling SYNC script: the one runner
     import ledger as L  # sibling SYNC script
     top = Path(root)
-    io = L.git_io(top, base, "docs")
-    text = L.read_pair(L.LEDGER_DIR_REL, None, io)[0] if io else None
-    if io is None or text is None:
-        return [f"the ledger at {base[:7]} cannot be read"]
-    if E.LOG_SOURCES.rsplit("/", 1)[1] in (io[0](E.LOG_SOURCES.rsplit("/", 1)[0]) or []):
-        sources = io[1](E.LOG_SOURCES)
+
+    def at(ref: str) -> tuple[dict[tuple[str, str], dict[str, Any]], str] | str:
+        """The event gates and the log-sources.toml text at ``ref``, or why they cannot be read."""
+        io = L.git_io(top, ref, "docs")
+        text = L.read_pair(L.LEDGER_DIR_REL, None, io)[0] if io else None
+        if io is None or text is None:
+            return f"the ledger at {ref[:12]} cannot be read"
+        folder, name = E.LOG_SOURCES.rsplit("/", 1)
+        sources = io[1](E.LOG_SOURCES) if name in (io[0](folder) or []) else ""
         if sources is None:
-            return [f"{E.LOG_SOURCES} at {base[:7]} cannot be read"]
-    else:
-        sources = ""
+            return f"{E.LOG_SOURCES} at {ref[:12]} cannot be read"
+        return {(g["id"], f"event ({g['name']})"): g for g in E.gates(text)}, sources
+    then, tip = at(base), at(default_ref(root))
+    if isinstance(then, str) or isinstance(tip, str):
+        return [x for x in (then, tip) if isinstance(x, str)]
+    (was, sources), (is_now, sources_now) = then, tip
     runner = E.Runner(top, log_sources=sources, host_file=Path(HOST_CONFIG).expanduser() if HOST_CONFIG else None)
-    was = {(g["id"], f"event ({g['name']})"): g for g in E.gates(text)}
     out = []
     for ev in events:
         name, gate = f"{ev['id']} {ev['gate']}", was.get((ev["id"], ev["gate"]))
         if gate is None:
             out.append(f"{name}: no such gate at {base[:7]}")
+            continue
+        if is_now.get((ev["id"], ev["gate"])) != gate or (sources_now != sources and gate["check"]
+                                                          and gate["check"]["type"] == "host-log"):
+            out.append(f"{name}: {default_ref(root)} has changed it since this PR's base")
             continue
         got = runner.run(gate)
         if got["outcome"] != "passed":
@@ -3205,6 +3220,20 @@ def _events_unproved(root: str, base: str, events: list[dict[str, str]]) -> list
         elif gate["check"]["type"] == "host-log" and got["evidence"] != ev["evidence"]:
             out.append(f"{name}: its check passed on {got['evidence']}, and the Log line names {ev['evidence']}")
     return out
+
+
+def _unseen_change(root: str, old: str, new: str, tree: _DocsTree, files: list[str]) -> str | None:
+    """What a PR does to ``files`` that a verdict over the trees' text cannot see, or None: a file's mode, or bytes that
+    git_io's reading normalizes away (a carriage return, a byte that is no UTF-8)."""
+    for f in files:
+        raw = git(["diff", "--raw", "--no-renames", old, new, "--", f], cwd=root)
+        modes = (raw or "").lstrip(":").split()[:2]
+        if len(modes) != 2 or modes[0] != modes[1]:
+            return f"{f} changes in its file mode, or its change cannot be read"
+        r = subprocess.run(["git", "-C", root, "cat-file", "blob", f"{new}:{f}"], capture_output=True, check=False)
+        if r.returncode != 0 or r.stdout != tree[f].encode():
+            return f"{f} holds a carriage return or a byte that is no UTF-8, or cannot be read"
+    return None
 
 
 def row_sweep_lifts_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
@@ -3224,8 +3253,15 @@ def row_sweep_lifts_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] |
     args = _verdict_args(pr, root, old, new)
     verdict_ = (_lb().sweep_lifts_verdict(*args) if args else
                 {"carve_out": False, "review": [("sweep-no-date", NO_DATE)], "events": []})
-    if verdict_["carve_out"]:
-        unproved = _events_unproved(root, old, verdict_["events"]) if pr["state"] != "merged" else []
+    if args and verdict_["carve_out"]:
+        unproved = []
+        if pr["state"] != "merged":
+            unproved = _events_unproved(root, old, verdict_["events"])
+            if pr["title"] != args[3]:   # the squash takes its subject from the title
+                unproved.append("the title is not its commit's subject")
+        unseen = _unseen_change(root, old, new, args[1], args[2])
+        if unseen:
+            unproved.append(unseen)
         if not unproved:
             again = f", {len(verdict_['events'])} event check(s) passed again" if pr["state"] != "merged" else ""
             out = row("review", "pass", "gate sweep's lifts (ledgerboard SPEC *The merge gate's verdicts*): one commit, "

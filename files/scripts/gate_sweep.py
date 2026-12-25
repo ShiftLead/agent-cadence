@@ -56,7 +56,8 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   at>`` reads the tree. A lift that the writer refuses, or after which that check gives an error it did not give before
   (a ``cross-repo`` one aside) or cannot run, is taken back out. An ``act`` item (``Context: TD-n <gate> lift``) asks
   about it with the refusal or the error, once: not when an item with that Context is on the board, open or closed, or
-  in a sweep PR open or merged since (origin not fetched yet). Every later pass tries the lift again. (ledgerboard's
+  in a sweep PR open or merged since (origin not fetched yet). Every later pass tries the lift again. In a
+  ledger that declares ``Ledgerboard: 4`` no item is filed, and a line says so (agent-cadence#TD-396). (ledgerboard's
   Context reader names no ``until`` gate, so its sweep never closes such an item for an ``until``.)
 - **A gate that an open PR already lifts is left alone**: a ``lifts/`` one's by the lines of its body, those since taken
   out of its commit among them, another's by its diff. Only this repo's own login's PRs count; where the forge does not
@@ -751,9 +752,15 @@ def _ask_about(refused: list[tuple[dict, str]], io: tuple[LB.Ls, LB.Read], name:
     out = []
     for x, why in refused:
         ctx = f"{x['id']} {x['gate']} lift"
-        if ctx.lower() in asked or any(
+        try:
+            again = ctx.lower() in asked or any(
                 str(q.get("head") or "").startswith(SWEEP_BRANCH) and q["state"] in ("open", "merged")
-                and f"Context: {ctx}" in str(q.get("body") or "") for q in be.prs_naming(f"Context: {ctx}")):
+                and f"Context: {ctx}" in str(q.get("body") or "") for q in be.prs_naming(f"Context: {ctx}"))
+        except (F.ForgeUnreadable, RuntimeError, OSError, subprocess.SubprocessError) as e:
+            # the lifts PR may be open by now, and other writes wait: this item alone is left for the next pass
+            said.append(f"lift {x['id']} {x['gate']}: not asked about, left for the next sweep — {e}")
+            continue
+        if again:
             said.append(f"lift {x['id']} {x['gate']}: asked about already")
         else:
             out.append(_lift_item(x, why))

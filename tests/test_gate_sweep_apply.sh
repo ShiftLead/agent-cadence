@@ -32,7 +32,7 @@ case "$1 $2" in
     [ -e "$FIX/$(k "$2").404" ] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     [ -e "$FIX/$(k "$2")" ] && { cat "$FIX/$(k "$2")"; exit 0; } ;;
   "pr list")
-    if [ "$5" = --search ]; then cat "$FIX/search.json" 2>/dev/null || echo '[]'; exit 0; fi
+    if [ "$5" = --search ]; then [ -e "$FIX/search_fail" ] && { echo "API rate limit exceeded" >&2; exit 1; }; cat "$FIX/search.json" 2>/dev/null || echo '[]'; exit 0; fi
     if [ "$3" = --head ]; then cat "$FIX/head_$(k "$4")" 2>/dev/null || echo '[]'; else cat "$FIX/${pre}open.json" 2>/dev/null || echo '[]'; fi
     exit 0 ;;
   "pr diff") cat "$FIX/diff_$3"; exit $? ;;
@@ -238,6 +238,12 @@ b=$(bshow "$BARE" "sweep/$TODAY")
 printf '[{"number":120,"state":"MERGED","headRefName":"sweep/%s","body":"- file: [act] x — Context: TD-003 until %s lift\\n- file: [act] y — Context: TD-005 until %s lift"}]' "$TODAY" "$PAST" "$PAST" > "$FIX/search.json"
 wipe; sweep
 has "lift TD-003 until $PAST: asked about already" && ! grep -q "Lift of until" <<< "$(bshow "$BARE" "sweep/$TODAY")" && ok "8c asked in a sweep PR this clone has not fetched the merge of: tried again, not asked again" || bad "8c: $out"
+sed -i 's/MERGED/CLOSED/' "$FIX/search.json"; wipe; sweep
+grep -q "Lift of until $PAST on TD-003" <<< "$(bshow "$BARE" "sweep/$TODAY")" && ok "8h asked in a sweep PR since closed: asked again" || bad "8h: $out"
+wipe; : > "$FIX/search_fail"; sweep; rm "$FIX/search_fail"
+[ "$rc" = 1 ] && has "lifts: opened https://github.com/o/own/pull/" && has "lift TD-005 until $PAST: not done — ledger.py lift: " \
+  && has "lift TD-005 until $PAST: not asked about, left for the next sweep — " && has "board: opened " \
+  && ok "8i a search the forge refuses costs that item alone: the lifts PR is said and the board's items still go" || bad "8i rc=$rc: $out"
 rm "$FIX/search.json"; wipe; sweep   # the sweep PR that asks, landed here
 git -C "$OWN" fetch -q "$BARE" "sweep/$TODAY" && git -C "$OWN" merge -q --ff-only FETCH_HEAD && git -C "$OWN" update-ref refs/remotes/origin/main HEAD
 wipe; sweep
@@ -245,6 +251,21 @@ has "lift TD-005 until $PAST: asked about already" && ! grep -q "Lift of until" 
 cp "$TMP/td3" "$OWN/docs/ledger/TD-003.md"; entry "$OWN" 5 "until $PAST"; publish "$OWN"; wipe; sweep
 [ "$rc" = 0 ] && grep -q 'gate lifted' <<< "$(at 003)" && grep -q 'gate lifted' <<< "$(at 005)" && grep -q 'gate lifted' <<< "$(at 004)" \
   && ok "8e the entries mended: the next pass lifts them" || bad "8e rc=$rc: $out"
+said=$(cd "$S" && python3 - <<'PY'
+import json, subprocess
+from pathlib import Path
+import gate_sweep as G
+def answers(rc, out):
+    G._ledger_py = lambda wt, *a: subprocess.CompletedProcess(a, rc, out, "boom")
+    try:
+        return sorted(G._check_errors(Path("."), "x").values())
+    except RuntimeError:
+        return "raised"
+f = lambda kind, level: {"id": "TD-1", "kind": kind, "level": level, "text": kind}
+print(answers(2, ""), answers(0, "no json"), answers(1, json.dumps({"flags": [f("cross-repo", "error"), f("bad", "error"), f("info", "info")]})))
+PY
+)
+[ "$said" = "raised raised ['bad']" ] && ok "8j a check that cannot run is an error, never no faults; a cross-repo fault is left out" || bad "8j: $said"
 said=$(cd "$S" && python3 - "$PAST" <<'PY'
 import sys
 import gate_sweep as G, ledgerboard as LB
