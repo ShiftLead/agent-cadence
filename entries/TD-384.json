@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-384",
+ "holder": null,
  "branch": "td-384-sweep-lifts-one-pr",
  "pr": 485,
  "entered_at": "2026-12-25T05:18:08Z",
@@ -16,11 +16,90 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "TD-384 and TD-346 are built, reviewed and prechecked in PR #485, but work-pushed cannot be checked: the forge refuses the pull request's diff as too large (2303 files, nearly all ledgerboard's vendored fixtures), on every try",
+   "by": "ao-agent-cadence-build-td-384",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-agent-cadence-build-td-384",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:18:08Z",
+    "ended": "2026-12-25T07:54:11Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 21074122,
+      "cache_write": 601762,
+      "input": 220,
+      "output": 104762,
+      "turns": 93,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.125
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 13221525,
+      "cache_write": 1104989,
+      "input": 158,
+      "output": 55175,
+      "turns": 68,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.2942
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-25T07:54:11Z"
+  }
+ ],
+ "intent": {
+  "person": "Paul",
+  "ask": "Should pull request 485, finished and tested but too large for the automatic check, be merged now on your word?",
+  "context": "TD-384 and TD-346 are built, reviewed and prechecked in PR #485, but work-pushed cannot be checked: the forge refuses the pull request's diff as too large (2303 files, nearly all ledgerboard's vendored fixtures), on every try",
+  "answers": {
+   "Merge it \u2014 a session merges pull request 485 on your answer, through the usual merge check, and changes nothing else in it.": "build",
+   "Not yet \u2014 nobody merges it and you are asked again in 30 days; the five builds that wait on it stay held.": {
+    "wait": true
+   },
+   "Drop it \u2014 the home archives the entry and closes pull request 485, and the work is lost unless somebody reopens it; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The gate sweep lifts waiting entries once a date or event arrives. Each lift was its own pull request with its own review. Now a sweep makes one, which merges without a review when the check gets the same result itself. It also brings ledgerboard 4.1, as you decided.",
+   "rounds": [],
+   "open": "It changes what merges without a review in every repo that takes it. The last two small fixes were made after the final review, so only the tests have checked them. GitHub will not serve a diff of 2303 files, nearly all of them ledgerboard's test files, so any large ledgerboard release will stop here again.",
+   "links": [
+    "[Pull request #485](https://github.com/ShiftLead/agent-cadence/pull/485)"
+   ],
+   "full": "TD-384 and TD-346 are built, reviewed and prechecked in PR #485, but work-pushed cannot be checked: the forge refuses the pull request's diff as too large (2303 files, nearly all ledgerboard's vendored fixtures), on every try",
+   "recommend": "Merge it",
+   "because": "The work is complete, reviewed three times and passes every test, and only the size of its diff stops the automatic merge.",
+   "by": "ao-agent-cadence-build-td-384"
+  },
+  "at": "2026-12-25T07:54:11Z",
+  "nonce": "2036d43d5654-5f26eea6c123f5b1",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-384": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null
 }
