@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Merge it": "build",
@@ -19,35 +19,7 @@
   },
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "2036d43d5654-5f26eea6c123f5b1",
-  "ask": "Should pull request 485, finished and tested but too large for the automatic check, be merged now on your word?",
-  "context": "TD-384 and TD-346 are built, reviewed and prechecked in PR #485, but work-pushed cannot be checked: the forge refuses the pull request's diff as too large (2303 files, nearly all ledgerboard's vendored fixtures), on every try",
-  "answers": {
-   "Merge it \u2014 a session merges pull request 485 on your answer, through the usual merge check, and changes nothing else in it.": "build",
-   "Not yet \u2014 nobody merges it and you are asked again in 30 days; the five builds that wait on it stay held.": {
-    "wait": true
-   },
-   "Drop it \u2014 the home archives the entry and closes pull request 485, and the work is lost unless somebody reopens it; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "The gate sweep lifts waiting entries once a date or event arrives. Each lift was its own pull request with its own review. Now a sweep makes one, which merges without a review when the check gets the same result itself. It also brings ledgerboard 4.1, as you decided.",
-   "rounds": [],
-   "open": "It changes what merges without a review in every repo that takes it. The last two small fixes were made after the final review, so only the tests have checked them. GitHub will not serve a diff of 2303 files, nearly all of them ledgerboard's test files, so any large ledgerboard release will stop here again.",
-   "links": [
-    "[Pull request #485](https://github.com/ShiftLead/agent-cadence/pull/485)"
-   ],
-   "full": "TD-384 and TD-346 are built, reviewed and prechecked in PR #485, but work-pushed cannot be checked: the forge refuses the pull request's diff as too large (2303 files, nearly all ledgerboard's vendored fixtures), on every try",
-   "recommend": "Merge it",
-   "because": "The work is complete, reviewed three times and passes every test, and only the size of its diff stops the automatic merge.",
-   "by": "ao-agent-cadence-build-td-384"
-  },
-  "at": "2026-12-25T07:54:11Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {},
  "history": [
@@ -101,7 +73,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-25T18:15:46Z",
  "spent_before": {
   "ao-agent-cadence-build-td-384": {}
  },
