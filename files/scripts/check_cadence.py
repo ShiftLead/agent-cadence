@@ -2068,8 +2068,7 @@ def writers_made(base: str, head: str, frm: str = "", to: str = "", moves: dict[
         return False
 
 
-def _writers_made(base, head, frm, to, moves):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
-    lb = _lb()
+def _writers_made(base: str, head: str, frm: str, to: str, moves: dict[str, str]) -> bool:
     if moves:   # the head's words as they were given, before the close rewrote their links
         given = _relinked(head, to, frm, {new: old for old, new in moves.items()})
         return any(_replayed(base, h, head, lambda t: _relinked(t, frm, to, moves)) for h in dict.fromkeys((given, head)))
@@ -2233,7 +2232,7 @@ def _added_and_closed(it, people, gated, where, board=None):  # noqa: ANN001, AN
     return None
 
 
-def board_change_problems(base, head):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def board_change_problems(base: Any, head: Any) -> list[tuple[str, str]]:  # noqa: C901  [cadence-baseline: C901]
     """[(status, message)] — `fail` or `info` — for a change of the board from the Board ``base`` to the Board
     ``head`` (design §3, ledgerboard v3.0): each item's net change, paired by id. An item the change leaves
     byte-equal is never judged; a changed open item is what the writers make of its base (writers_made), at the
@@ -2242,8 +2241,8 @@ def board_change_problems(base, head):  # noqa: ANN001, ANN201, C901  [cadence-b
     closed one is such a file closed through `done` (_added_and_closed, TD-275); a Decided:
     names who answered (rule 3); an open item gone from the head was deleted (the board closes, never deletes);
     an archived item never changes, but for its links to an item the change closes. Each item is judged with the
-    links that the change's closes rewrite (_closes(), TD-346). A closed item the head holds is one the change names, so a base archive the
-    change leaves alone is never read as deleted."""
+    links that the change's closes rewrite (_closes(), TD-346). A closed item the head holds is one the change
+    names, so a base archive the change leaves alone is never read as deleted."""
     lb = _lb()
     out = []
     moves = _closes(base, head)
@@ -2330,7 +2329,7 @@ def _answered_anew(b: Any, h: Any, moves: dict[str, str]) -> bool:  # two ledger
     return (h.decided, h.decided_by, h.decided_delegate) != (b.decided, b.decided_by, b.decided_delegate)
 
 
-def gate_answer(b, h, moves):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def gate_answer(b: Any, h: Any, moves: dict[str, str]) -> bool:
     """Whether one item, changed in place or closed into the archive, answers a gate item (ledgerboard v2.4, SPEC
     *The merge gate's verdicts*): open at the base, its Context naming one entry and one gate, it gains or changes a
     `Decided:` at the head (open or closed), whatever its kind (lift_pr_verdict then refuses a non-decide one, so
@@ -2341,7 +2340,7 @@ def gate_answer(b, h, moves):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001
     return h.decided is not None and _answered_anew(b, h, moves)
 
 
-def board_gate_answers(base, head):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def board_gate_answers(base: Any, head: Any) -> list[tuple[Any, Any]]:
     """The items a change answers as gate items (gate_answer), each base item paired with its head item by id."""
     was = {it.id: it for it in base.items if it.id is not None}
     moves = _closes(base, head)
@@ -2377,7 +2376,7 @@ def _board_rel_problem(rel):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001,
     return f"{BOARD_DIR}/{rel} is no file a board reader reads (README.md, <id>.md, archive/<YYYY-MM>/<id>.md)"
 
 
-def classify_direct(root, sha, subject, files):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) -> tuple[str, str]:  # noqa: C901  [cadence-baseline: C901]
     """(class, detail) for one direct commit; class is stamp | board-append | board-edit | board-v2 | fail
     (ledgerboard v3.0: the board is a directory, TD-263)."""
     if not files or not all(board_path(f) for f in files):
@@ -3104,7 +3103,7 @@ def _verdict_args(pr: dict[str, Any], root: str, old: str, new: str) -> tuple[An
 NO_DATE = "the forge gave no createdAt it could read"
 
 
-def row_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_lift_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
     """TD-218, ledgerboard v2.4 (SPEC *The merge gate's verdicts*): a PR whose board change answers a gate item
     (board_gate_answers: an item whose Context names a gate gains a `Decided:`) is judged by lift_pr_verdict(),
     even when it changes no ledger file. A decide lift — one commit under the board's decide subject, the
@@ -3143,7 +3142,7 @@ def row_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, A
     return ordinary
 
 
-def row_ledger_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_ledger_lift_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
     """TD-262, ledgerboard v3.3 (SPEC *The merge gate's verdicts*, its TD-115/TD-123): ShiftLead's **Lift the hold**
     press lands a PR of its own under ledgerboard's lift subject, `<tool>: lift decision (<p>) on TD-n (session n/a)`,
     whose diff is the writers' lift of that one gate by its person (lift_gate()) and, at most, each board item that
@@ -3254,7 +3253,7 @@ def _appends_gate_answer(root, sha, files):  # noqa: ANN001, ANN202  [cadence-ba
                for it in _new_items(board_of(b_tree), board_of(h_tree)))
 
 
-def row_board_edit_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_board_edit_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
     """TD-083, cadence §4.5: a tool lands a board edit by a PR of its own, merged at once.
     Its review is the person's click, so the review row passes it — when the title is
     board_edit.py's fixed message, the PR touches the board alone, and its commit

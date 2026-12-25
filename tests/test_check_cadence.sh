@@ -1001,6 +1001,11 @@ rankset TD-005=; qt=$(qtitle prune TD-005); dgit add "$RANKF" && dgit commit -qm
 OPEN=1 bepr 39 "$qt" "$(dgit rev-parse HEAD)" "$RANKF"
 out=$( cd "$D" && python3 "$SCRIPT" --pr 39 2>&1 )
 [ "$(rowstat "$out" review)" = PASS ] && echo "$out" | grep -q "queue-edit" && ok "an open one-commit prune PR is read by its head and passes" || bad "open prune PR: $out"
+dgit reset -q --hard origin/main; rankset TD-005= TD-002=3b; qt=$(qtitle rank TD-002); dgit add "$RANKF" && dgit commit -qm "$qt"
+OPEN=1 bepr 49 "$qt" "$(dgit rev-parse HEAD)" "$RANKF"
+out=$( cd "$D" && python3 "$SCRIPT" --pr 49 2>&1 )
+[ "$(rowstat "$out" review)" = PASS ] && echo "$out" | grep -q "queue-edit" && ! dgit show "HEAD:$RANKF" | grep -q "^TD-005" \
+  && ok "TD-384: a rank write that also drops a done card's line, its subject naming the moved card alone, passes" || bad "rank PR that tidies: $out"
 out=$( cd "$D" && python3 "$SCRIPT" --since 1d --json 2>&1 )
 printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not [c for c in d["direct"]["commits"] if c["subject"].endswith("(#31)")], d["direct"]' 2>/dev/null \
   && ok "a rank PR squash is a PR's, never listed among the direct commits" || bad "rank squash listed as direct: $out"

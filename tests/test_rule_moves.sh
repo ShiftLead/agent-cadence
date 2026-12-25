@@ -195,7 +195,7 @@ naming the take's by, date and short sha, never its nonce
 P
 holds "gate_sweep.py --help: what it files, and when not (§2.14.4, §2.14.5)" "$TMP/sweep" <<'P'
 An event check's error is an ``act`` item, never read as not yet
-a decision whose person no board lists, and a lift PR closed unmerged, are ``act`` items
+a decision whose person no board lists, and a lift that could not be written, are ``act`` items
 for a part whose ``Part of`` parent carries the same gate, the parent's blocker
 nor the gate kept waiting, within the re-ask window
 never the machine's own name

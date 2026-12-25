@@ -138,6 +138,53 @@ case("a done filed under the wrong month", board((1, CAN)), C.board_of(tree), Fa
 tree = {f"{D}/README.md": README, f"{D}/archive/1999-01/{iid(2)}.md": ed(OLD, ("done", {"why": "x"}))}
 case("added and closed: filed under the wrong month", board((1, CAN)), C.board_of({**tree, path(iid(1), CAN): CAN}), False,
      "the writers put this item at")
+# TD-346: from ledgerboard v4.0 a close also rewrites links, its own for the archive and each other file's to it. The
+# change is the real writer's (plan_edit() and apply() on a board on disk), its trees read back
+import os, tempfile
+import ledgerboard.board as LBB
+def on_disk(root):
+    return {os.path.join(D, os.path.relpath(os.path.join(at, f), root)): open(os.path.join(at, f)).read()
+            for at, _, fs in os.walk(root) for f in fs}
+def closed_by_writer(tree, n, action="done", **kw):
+    """The trees before and after ``action`` on item ``n``, by the real writer."""
+    with tempfile.TemporaryDirectory() as root:
+        for k, v in tree.items():
+            at = os.path.join(root, os.path.relpath(k, D))
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            open(at, "w").write(v)
+        LBB.apply(LBB.plan_edit(root, action, iid(n), today=T, tool="t", **kw))
+        return on_disk(root)
+LREAD = README + f"\nSee [the key]({iid(1)}.md).\n"
+OWN = CAN.replace("rotate the key", "rotate the key, as [the plan](../plans/key.md) says")
+TO1 = OLD.replace("an old item", f"after [the key]({iid(1)}.md)")
+ARC = lb.item_file(f"was beside [the key](../../{iid(1)}.md)", F.isoformat(), P.isoformat(), None, None, None)
+ARC = lb.edit_item(ARC, "done", why="x", today=T)
+GLNK = lb.edit_item(GATE, "decide", answer=f"Go, once [the key]({iid(1)}.md) is in", by="Pat", today=T)
+LTREE = {f"{D}/README.md": LREAD, path(iid(1), OWN): OWN, path(iid(2), TO1): TO1, path(iid(3), ARC): ARC, path(iid(4), GLNK): GLNK}
+LHEAD = closed_by_writer(LTREE, 1, why="handled")
+lbase, lhead = C.board_of(LTREE), C.board_of(LHEAD)
+apath = f"archive/{T:%Y-%m}/{iid(1)}.md"
+results.append((f"]({apath})" in LHEAD[f"{D}/README.md"] and f"]({apath})" in LHEAD[path(iid(2), TO1)]
+                and "](../../../plans/key.md)" in LHEAD[f"{D}/{apath}"] and LHEAD[path(iid(3), ARC)] != ARC
+                and LHEAD[path(iid(4), GLNK)] != GLNK, "TD-346: the real close rewrites every link the cases below judge", [LHEAD]))
+case("TD-346: a close whose item holds a relative link, linked from README.md, an open and an archived item", lbase, lhead, True)
+results.append((C.board_gate_answers(lbase, lhead) == [], "TD-346: a gate item whose Decided: had a link repointed is no new answer", []))
+case("TD-346: the close, with a reply and a snooze of the item that links to it, in one PR", lbase,
+     C.board_of({**LHEAD, path(iid(2), TO1): ed(LHEAD[path(iid(2), TO1)], ("snooze", {"to": F2}), ("reply", {"reply": "ok", "by": "Pat"}))}), True)
+case("TD-346: a link repointed to an item the change did not close", lbase,
+     C.board_of({**LTREE, path(iid(2), TO1): LHEAD[path(iid(2), TO1)]}), False, "not what the writers make")
+case("TD-346: beside a real close, an open item's words changed", lbase,
+     C.board_of({**LHEAD, path(iid(2), TO1): LHEAD[path(iid(2), TO1)].replace("after [", "well after [")}), False, "not what the writers make")
+case("TD-346: beside a real close, an archived item changed in another way", lbase,
+     C.board_of({**LHEAD, path(iid(3), ARC): LHEAD[path(iid(3), ARC)].replace("was beside", "sat beside")}), False, "archived item changed")
+case("TD-346: beside a real close, an archived item's link repointed elsewhere", lbase,
+     C.board_of({**LHEAD, path(iid(3), ARC): ARC.replace(iid(1), iid(9))}), False, "archived item changed")
+other = {f"{D}/README.md": README, path(iid(5), OLD): OLD}
+case("TD-346: an item with a relative link, added and closed in one PR", C.board_of(other),
+     C.board_of(closed_by_writer({**other, path(iid(1), OWN): OWN}, 1, why="x")), True)
+answered = lb.edit_item(GLNK, "decide", answer="Not yet", by="Pat", today=T)
+results.append((len(C.board_gate_answers(lbase, C.board_of({**LHEAD, path(iid(4), GLNK): answered}))) == 1,
+                "TD-346: beside a close, a gate item answered anew is still an answer", []))
 # across the split: a v2 board's items pair by id with the files split_board() gives
 v2 = f"# board\n\nPeople: Pat\n\n- [ ] {P} (n/a) — rotate the key. Context: TD-1. Due: {F}.\n"
 split = lb.split_board(v2)
@@ -318,6 +365,39 @@ redo; clean "$D1" "$A1" none; st=$(crow "dates only, twins kept")
 [ "${st%% *}" = fail ] && echo "$st" | grep -q "split it first" && ok "a head split_board() still refuses is no cleanup: split first, as before" || bad "still refused: $st"
 redo; git -C "$C2" switch -q main
 R="$R0b"
+# TD-346: the same close through classify_direct (a direct commit) and row_board_edit_pr (a tool's own PR)
+K="$TMP/k"; git init -q --bare -b main "$K.git"; git init -q -b main "$K"; git -C "$K" remote add origin "$K.git"
+KB="$K/docs/user_attention"; mkdir -p "$KB"; cp "$R0/docs/user_attention.md" "$K/docs/user_attention.md"
+printf '# board\n\nLedgerboard: 3\n\nPeople: Pat\n\nSee [the key](%s.md).\n' "$I1" > "$KB/README.md"
+kadd() { lbw add --board "$KB" --today "$P" --due "$F" "$@" >/dev/null; }
+kadd --id "$I1" --text "rotate the key, as [the plan](../plans/key.md) says" --context TD-1
+kadd --id "$I2" --text "after [the key]($I1.md)" --context TD-2
+kadd --id "$P-0000000d" --text "beside [the key]($I1.md)" --context TD-3
+lbw done --board "$KB" --id "$P-0000000d" --why old >/dev/null
+echo x > "$K/other.txt"; git -C "$K" add -A; git -C "$K" commit -qm base; git -C "$K" push -q origin main 2>/dev/null
+KS=$(lbw done --board "$KB" --id "$I1" --why handled | subj)
+kchk() {   # the class of HEAD as a direct commit, and the review row's carve-out as a tool's PR under that title
+  python3 - "$K" "$S" "$KS" <<'EOF'
+import sys
+root, s, subj = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+class Stub:
+    cli, name = "gh", "github"
+    def pr_commits(self, pr): return 1
+C.FORGE, C._FETCHED = Stub(), {root}
+sha = C.git(["rev-parse", "HEAD"], cwd=root).strip()
+files = C.git(["diff", "--name-only", "--no-renames", "HEAD^", "HEAD"], cwd=root).split()
+r = C.row_board_edit_pr({"number": 7, "state": "open", "title": subj, "head_sha": sha, "merge_sha": None, "files": files}, root)
+print(C.classify_direct(root, sha, subj, files)[0], (r or {}).get("carve_out"), len(files))
+EOF
+}
+git -C "$K" add -A; git -C "$K" commit -qm "$KS"
+out=$(kchk); [ "$out" = "board-edit board-edit 5" ] && ok "TD-346: a close that repoints README.md, an open and an archived item: a board-edit, direct and as a tool's PR" || bad "close with links: $out"
+echo more >> "$KB/README.md"; git -C "$K" commit -qa --amend --no-edit
+out=$(kchk); [ "$out" = "fail None 5" ] && ok "TD-346: ... and with any other change to README.md, neither" || bad "close and a README edit: $out"
+git -C "$K" checkout -q HEAD^ -- docs/user_attention/README.md; echo y > "$K/other.txt"; git -C "$K" commit -qa --amend --no-edit
+out=$(kchk); [ "${out% *}" = "fail None" ] && ok "TD-346: ... and with a file outside the board, neither" || bad "close and another file: $out"
 # TD-263's review: a direct commit to a v2 board passes (⚠ board-v2) only as a v2 writer's, never a hand edit
 v2chk() { python3 - "$V" "$S" <<'EOF'
 import sys
