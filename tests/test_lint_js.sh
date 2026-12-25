@@ -29,14 +29,15 @@ old; { cx one two; echo 'let = = 2'; } | put web/src/a.ts; cx one | put web/src/
 fails "6 a file that does not parse fails" "web/src/a.ts:27" "syntax Parsing error" "syntax — Make the file one that ESLint can parse"
 ! says "holds faults that are cured" && ok "6a and its counts are not compared" || bad "6a"
 run --baseline; [ "$rc" = 2 ] && says "ESLint cannot parse it, which cannot be recorded" && ok "6b --baseline refuses" || bad "6b"
-run --fix-stale; [ "$rc" = 0 ] && record "$TWO" "6c and --fix-stale leaves its counts"
+cx fresh | put web/src/b.ts; fails "6d a new fault is not called moved while a file with recorded ones does not parse" "web/src/b.ts:1:8: complexity"; ! says "records it again" && ok "6e (not said)" || bad "6e"; rm "$R/web/src/b.ts"
+run --fix-stale; [ "$rc" = 0 ] || bad "6c"; record "$TWO" "6c and --fix-stale leaves its counts"
 
 # 8. a checkout reached through a link, and a link to a file
 old; ln -s "$R" "$TMP/link"; real=$R; R="$TMP/link"; passes "8 through a symbolic link the result is the same"; R=$real; ln -s a.ts "$R/web/src/link.ts"; passes "8a a link to a file is not counted twice"
 
 # 9. a set with no file for JavaScript, and what a set's file may say
 old; sed -i 's/2027-02/2027-01/' "$R/docs/cadence.toml"; export ESLINT_LOG="$TMP/log"
-fails "9 under a set with no JavaScript the record left is stale" "this set has no rules for JavaScript, so none of this record is in force"; run --fix-stale; [ "$rc" = 0 ] && none "9a --fix-stale deletes it"; [ ! -e "$TMP/log" ] && ok "9b and ESLint is not run" || bad "9b"; unset ESLINT_LOG
+fails "9 under a set with no JavaScript the record left is stale" "this set has no rules for JavaScript, so none of this record is in force"; run --fix-stale; [ "$rc" = 0 ] || bad "9a"; none "9a --fix-stale deletes it"; [ ! -e "$TMP/log" ] && ok "9b and ESLint is not run" || bad "9b"; unset ESLINT_LOG
 out=$(cd "$DC/files/scripts" && python3 - "$TMP" 2>&1 <<'Q'
 import os, sys, cadence_config as C
 real = C.lint_generation
@@ -54,4 +55,10 @@ Q
 js; own | put ruff.toml; cx one | put web/src/a.js; put src/a.py <<< 'import os'; run --baseline; [ "$rc" = 0 ] && says "recorded faults: 2 (F401 1, complexity 1)" && passes "10 one run records both languages" || bad "10"
 says "ruff $VER, eslint $EVER" && says "recorded faults: 2" && ok "10a and counts them as one" || bad "10a"
 run --args; [ "$rc" = 0 ] && says "ruff check" && [[ "$(tail -1 <<< "$out")" == "(cd web && node_modules/.bin/eslint "*"--rule '{\"complexity\": [\"error\", 10]}'"*" -- eslint.config.mjs src/a.js)" ]] && ok "10b --args prints ESLint's command after ruff's" || bad "10b"
+
+# 11. a repo with JavaScript alone needs no ruff
+old; mkdir -p "$TMP/only"; for t in python3 git node env; do command -v "$t" >/dev/null && ln -s "$(command -v "$t")" "$TMP/only/$t"; done
+alone() { out=$(PATH="$TMP/only" python3 "$LINT" --repo "$R" "$@" 2>&1); rc=$?; }
+alone; [ "$rc" = 0 ] && says "recorded faults: 2 (as many as the base)" && ok "11 with no ruff installed its pull request passes" || bad "11"
+alone --baseline; [ "$rc" = 0 ] && [ -z "$(g status --porcelain)" ] && ok "11a and --baseline works" || bad "11a"
 finish

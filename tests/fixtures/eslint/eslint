@@ -21,6 +21,8 @@ if args == ["--version"]:
     print("v9.39.4")
     sys.exit(0)
 
+if os.environ.get("ESLINT_USE_FLAT_CONFIG") == "false":
+    sys.exit("Invalid option '--suppressions-location'")   # as 9.39.4 answers
 said = list(args)
 if "--suppressions-location" in said:
     at = said.index("--suppressions-location") + 1

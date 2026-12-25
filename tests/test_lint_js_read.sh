@@ -18,6 +18,9 @@ conf 'tiers = "types"'; run; says "JavaScript and TypeScript file(s) not read: n
 js '[lint.drop]' '"no-undef" = "a test"'; cx one | put web/tests/a.js; cx two | put web/src/a.test.ts; echo 'nowhere();' | put web/src/a.js; conf 'exempt = ["web/tests/**", "**/*.test.ts"]' '[lint.drop]' '"no-undef" = "a test"'
 run --baseline; none "3h a dropped rule's faults and an exempt file's are in no record"; passes "3i and none is asked"
 
+export ESLINT_USE_FLAT_CONFIG=false; js; cx one | put web/src/a.js; run --baseline; unset ESLINT_USE_FLAT_CONFIG; [ "$rc" = 0 ] && says "complexity 1" && ok "3j a variable that turns this kind of config off is not passed on" || bad "3j"
+cx two | put web/lib/node_modules/x/i.js; g add -f web/lib; run; [ "$rc" = 0 ] && ! says "not read" && ok "3k a node_modules that git tracks is not read" || bad "3k"
+
 # 4. the repo's own ESLint says the same before and after
 js; { cx one; echo 'debugger;'; echo 'if (y) {}'; } | put web/src/a.js
 own_run() { (cd "$R/web" && node_modules/.bin/eslint --format json .) | python3 -c 'import json, sys; print([[m["ruleId"], m["line"]] for r in json.load(sys.stdin) for m in r["messages"]])'; }
@@ -46,7 +49,8 @@ conf 'skip = ["app"]'; passes "7d one of them in skip passes"
 conf 'skip = ["app", "*.js", "*.cts", "*.mjs"]'; rm -rf "$R/web/node_modules" "$R/docs/lint-suppressions.json"; passes "7e with every file in skip ESLint is not looked for"
 js; rm "$R/web/eslint.config.mjs"; cx one | put web/src/a.js; cx one | put b.ts; passes "7f with no config it passes"; says "2 JavaScript and TypeScript file(s) not read: git tracks no ESLint config; an \`eslint.config.mjs\` turns it on" && ok "7g and says how many were not read" || bad "7g"
 old; rm "$R/web/eslint.config.mjs" "$R/web/node_modules"; fails "7h a record left with no config fails" "docs/lint-suppressions.json: ESLint is not run (git tracks no ESLint config" "none of this record is in force"
-run --fix-stale; [ "$rc" = 0 ] && none "7i --fix-stale deletes it with no ESLint installed" && ! grep -q eslint "$R/docs/lint-baseline.json" && ok "7j and the version" || bad "7j"
+run --next; [ "$rc" = 2 ] && says "ESLint is not run here, so none of this record is in force" && ok "7m and --next cuts nothing from it" || bad "7m"
+run --fix-stale; [ "$rc" = 0 ] || bad "7i"; none "7i --fix-stale deletes it with no ESLint installed"; ! grep -q eslint "$R/docs/lint-baseline.json" && ok "7j and the version" || bad "7j"
 js 'skip = ["web/src/eslint.config.mjs"]'; cx one | put web/src/a.js; echo 'export default [{ ignores: ["**"] }];' | put web/src/eslint.config.mjs; g add -A; run --baseline
 passes "7k a second config that skip leaves out alone decides nothing for the files beside it"; says "recorded faults: 1" && ok "7l which are read by the other" || bad "7l"
 finish

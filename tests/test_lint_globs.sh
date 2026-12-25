@@ -13,7 +13,7 @@ PATHS = ["a.py", "b.py", "sa.py", "tests/a.py", "tests/sub/b.py", "web/tests/a.p
 GLOBS = ["tests/**", "tests/*.py", "tests/**/*.py", "tests/s*.py", "s*.py", "*.py", "**/a.py", "**/tests/**", "**/tests/*.py", "vendor", "./vendor", "vendor/", "/vendor", "web/vendor",
          "web/vendor/", "web/**/a.py", "web/**", "web/*", "web", "*/a.py", "?.py", "web?tests/a.py", "[ab].py", "[!a].py", "[^a].py", "[a-b].py", "[]a].py", "web/src/[[]id].py", "web/src/[id].py", "web/src/\\[id\\].py",
          "{a,b}.py", "{tests,vendor}/**", "web/{src,tests}/*.py", "tests/{a,b}.py", "web/a,b.py", "**", "*", "**/*.test.py", "a.py/", "./a.py", "web/../a.py", "**.py", "a**", "web/**/tests/**/c.py",
-         "{**/tests,vendor}/a.py", "tests.py", "sub", "src/**", "nothing", "web//src/a.test.py", "a.p[xy]", ".hid", "web/a[ -]b.py", "{a,web/{tests,src}}/**", "**/", "**/**/b.py", "x/**", "[a-", "{a", "a}", "[&&a].py", "[a~-].py"]
+         "{**/tests,vendor}/a.py", "tests.py", "sub", "src/**", "nothing", "web//src/a.test.py", "a.p[xy]", ".hid", "web/a[ -]b.py", "{a,web/{tests,src}}/**", "**/", "**/**/b.py", "x/**", "[a-", "{a", "a}", "[&&a].py", "[a~-].py", ".", "./"]
 for p in PATHS:
     os.makedirs(os.path.dirname(os.path.join(root, p)), exist_ok=True)
     open(os.path.join(root, p), "w").write("import os\n")

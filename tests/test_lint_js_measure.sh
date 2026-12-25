@@ -19,7 +19,7 @@ got "1e the tiers that find nothing" 'rec["tiers"]' '["bug", "dead", "types", "c
 got "1f the pieces" '[[e["tier"], e["count"], e["paths"]] for e in rec["entries"]]' '[["bug", 1, ["web/src/b.js"]], ["complexity", 4, ["web/src/a.ts", "web/src/b.js"]]]'
 run --measure --repo-config; says "typescript " && row complexity 1 2 && row no-undef 1 0 && ! says "typed share" && ok "1g and in text" || bad "1g"
 state | cmp -s - "$TMP/before" && ok "1h no file is changed" || bad "1h"
-cx five | put top.js; j --repo-config; says "1 JavaScript and TypeScript file(s) not read: 1 outside web" && got "1i a file ESLint did not read" 'rec["tiers"]' '["bug", "dead", "types", "complexity"]'
+cx five | put top.js; j --repo-config; says "1 JavaScript and TypeScript file(s) not read: 1 outside web" || bad "1i"; got "1i a file ESLint did not read" 'rec["tiers"]' '["bug", "dead", "types", "complexity"]'
 rm "$R/top.js"; own | put ruff.toml; put src/a.py <<< '"""A module."""'; rm "$R/web/node_modules"; j --repo-config
 got "1j with no ESLint installed the rest is measured" "[d[\"languages\"][\"python\"][\"measured\"], $JS[\"measured\"], \"after the install\" in $JS[\"why\"]]" '[true, false, true]'
 g rm -q --cached web/eslint.config.mjs; rm "$R/web/eslint.config.mjs"; j --repo-config; got "1k with no config" "$JS[\"why\"]" '"git tracks no ESLint config; an `eslint.config.mjs` turns it on"'

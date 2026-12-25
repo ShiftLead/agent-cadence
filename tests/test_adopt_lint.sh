@@ -75,4 +75,7 @@ new; code; printf 'review-model = "haiku"\n' | put docs/cadence.toml; adopt
 [ "$rc" = 0 ] && [ "$(toml)" = null ] && ! grep -q '\[lint\]' "$R/docs/cadence.toml" && ok "5 it gets no [lint], live or not" || bad "5"
 says "add this table at the end of docs/cadence.toml" && says 'tiers = "bug, dead, types, complexity, style"' && says "by tier: bug 1" && ok "5a and is told the counts and the table" || bad "5a"
 new; code; conf; adopt; [ "$rc" = 0 ] && quiet && [ ! -e "$R/docs/lint-baseline.json" ] && ok "5b one with a [lint] is asked nothing" || bad "5b"
+out=$(cd "$DC" && python3 -c 'import sys; sys.path[:0] = ["launcher", "files/scripts"]; import lint, words
+print(all(words.ESLINT_CONFIG_RE.fullmatch(p + n) for n in lint.ESLINT_CONFIGS for p in ("", "web/")), *(n for n in ("eslint.config.json", "my.eslint.config.js", "eslint.config.jsx", "eslintXconfig.js") if words.ESLINT_CONFIG_RE.fullmatch(n)))'); rc=$?
+[ "$out" = True ] && ok "6 the launcher knows the ESLint configs lint.py reads" || bad "6"
 finish

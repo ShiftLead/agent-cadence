@@ -4,8 +4,8 @@
 """Run the recommended lint set a repo has taken, and say how to cure what fails (TD-317, cadence.md §4.12.13).
 
     lint.py                     run the set over this repo; each rule that fails is taught once, after the faults
-    lint.py --baseline          record the faults there are today, each on its line, so that only a new one fails
-    lint.py --fix-stale         take away the excuses that excuse nothing any more, and record no fault
+    lint.py --baseline          record the faults there are today, on their lines or as counts, so that only a new one fails
+    lint.py --fix-stale         take away the excuses, and lower the counts, that cover nothing any more; record no fault
     lint.py --fix-renames       carry the recorded type errors of each file the pull request renames to its new name
     lint.py --measure [PATH]    count what every tier of the set finds, and what is recorded; change nothing, set taken or not
     lint.py --next              cut the next piece of the clean-up, and print the command that files its ledger entry; write nothing
@@ -1947,7 +1947,8 @@ def glob_regex(glob: str) -> re.Pattern[str]:
 
 
 class Globs:
-    """The globs of `skip`, `exempt` or a drop, each covering the files it covers for ruff (design §1; tests/test_lint_globs.sh)."""
+    """The globs of `skip`, `exempt` or a drop, each covering the files it covers for ruff (design §1; tests/test_lint_globs.sh). Two rare
+    forms differ: ruff's `?` takes no letter outside ASCII, and it takes no empty choice, as in `{,s}a.js`."""
 
     def __init__(self, globs: Iterable[str], skip: bool = False) -> None:
         self.skip = skip                 # in `skip` a folder's name covers all it holds; elsewhere a leading `!` turns a glob round
@@ -1967,7 +1968,8 @@ class Globs:
         names = [path]
         while self.skip and "/" in names[-1]:
             names.append(os.path.dirname(names[-1]))
-        return any(any(whole.fullmatch("/" + p) or name and name.fullmatch(os.path.basename(p)) for p in names) != turned
+        names += [""] if self.skip else []   # the root itself, which `.` names
+        return any(any(whole.fullmatch("/" + p) or p and name and name.fullmatch(os.path.basename(p)) for p in names) != turned
                    for whole, name, turned in self.read)
 
 
@@ -2054,7 +2056,9 @@ def line_changes(base: Base, path: str) -> tuple[dict[int, str], list[str]]:
 
 def comment_faults(text: str) -> Iterator[tuple[int, int, str]]:
     """(its first row, its last, what is wrong) for each comment to ESLint that names no rule, gives no reason or runs over several lines."""
-    for m in DIRECTIVE_RE.finditer(text):
+    at = 0
+    while m := DIRECTIVE_RE.search(text, at):
+        at = m.start() + 2               # one can stand inside what reads as another, as after a string that holds one
         kind, said = m["block"] or m["line"], m["in_block"] or m["in_line"] or ""
         why = WHY_RE.search(said)
         rules = said[:why.start()] if why else said
@@ -2062,7 +2066,7 @@ def comment_faults(text: str) -> Iterator[tuple[int, int, str]]:
             continue                     # it sets nothing
         first = text.count("\n", 0, m.start()) + 1
         last = first + m[0].count("\n")
-        wrong = "it runs over several lines" if last > first else "it names no rule" if not rules.strip() else \
+        wrong = "it runs over several lines" if last > first else "it names no rule" if not rules.strip(", \t\r\n") else \
             "it gives no reason after `--`" if not why or not re.search(r"\w", said[why.end():]) else ""
         if wrong:
             yield first, last, wrong
