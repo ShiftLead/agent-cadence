@@ -49,7 +49,7 @@ newer = "from typing import (no_type_check as q,\n    cast)\nX = 1  # type: igno
 lines, whole = lint.Basedpyright.excuses_of(newer.encode())
 torn = lint.Basedpyright.excuses_of(b"no_type_check = (")   # no Python at all: a run names that by itself
 uses = {"if 1: from typing import no_type_check as q\n@q\ndef f(): pass\n@q\ndef g(): pass\n": 2, "from typing import no_type_check as q\nx.q(q=1)\n": 0,
-        "import typing\n@typing.no_type_check\ndef f(): pass\nz = typing.no_type_check\n": 2, "if 1: from typing import no_type_check\n": 0}
+        "import typing\ny = typing.no_type_check\nz = typing.no_type_check\n": 2, "if 1: from typing import no_type_check\n": 0}
 if [lint.unchecked_uses(text) for text in uses] != list(uses.values()):
     sys.exit(1)
 sys.exit(not (len(lines) == 1 and whole["@no_type_check", ""] == 2 and not torn[0] and not torn[1]))

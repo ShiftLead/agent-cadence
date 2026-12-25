@@ -17,6 +17,7 @@ back; for v in false '"none"' '"hint"'; do cfg ", \"reportMissingImports\": $v";
 cfg ', "executionEnvironments": [{"root": "src", "reportMissingImports": "none", "reportIgnoreCommentWithoutRule": false}]'
 fails "1g and in an entry of its own" 'take `reportMissingImports` out in entry 1' 'take `reportIgnoreCommentWithoutRule` out in entry 1'
 cfg ', "extends": "other.json"'; fails "1h so does extends" '`extends` names another file'
+cfg ', "baselineFile": "own.json"'; fails "1i and a record of the config's own" 'take `baselineFile` out'
 
 # 2. the config in pyproject.toml, under either name
 for t in pyright basedpyright; do

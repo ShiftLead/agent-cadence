@@ -87,7 +87,7 @@ error, a warning and a note all count.
     - Its config is the repo's: pyrightconfig.json, or [tool.basedpyright] or [tool.pyright] in pyproject.toml. --baseline writes
       the first where there is none. It must set `typeCheckingMode` to "basic" or stricter, `reportIgnoreCommentWithoutRule` and
       `reportUnnecessaryTypeIgnoreComment` to "error", and `pythonVersion` where pyproject.toml has no `requires-python`; it may
-      not turn `reportMissingImports` off, nor hold `extends`. A key or a value the checker does not know stops the run.
+      not turn `reportMissingImports` off, nor hold `extends` or `baselineFile`. A key or a value the checker does not know stops the run.
     - To leave the tests out of it, and not out of ruff, name them in that config's `exclude`: `"exclude": ["tests"]`. Its
       `include` does not do that, since each file is given to the checker by name. A run says how many files were left out.
     - Run it after the repo's install and in its environment: it reads the packages of the root `.venv`, else of the Python on PATH. An
@@ -1564,9 +1564,9 @@ class Basedpyright:
         """What keeps the repo's config from being one to judge by, a line each."""
         def line(key: str, value: object) -> str:
             return f"`\"{key}\": {json.dumps(value)}`" if shown == CHECKER_CONFIG else f"`{key} = {json.dumps(value)}`"
-        out = []
-        if "extends" in table:
-            out.append(f"{shown}: `extends` names another file, whose settings `lint.py` does not compare: move them here")
+        never = {"extends": "`extends` names another file, whose settings `lint.py` does not compare: move them here",
+                 "baselineFile": f"take `baselineFile` out: the checker then excuses what that file holds, and not what {TYPES_RECORD} does"}
+        out = [f"{shown}: {why}" for key, why in never.items() if key in table]
         for key, value in self.spec["config"].items():
             if key == "typeCheckingMode":   # a level it does not know is named by the checker itself
                 if table.get(key) in (None, "off"):
