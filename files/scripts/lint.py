@@ -1447,7 +1447,7 @@ def unchecked_uses(text: str) -> int:
     # its tokens and not its tree, which this Python cannot build of a newer one's syntax
     read = [t for t in tokens(text) if t.type not in (tokenize.COMMENT, tokenize.NL)]
     names, used, imports = {"no_type_check"}, Counter[str](), False
-    for before, t, after in zip(read, read[1:], read[2:]):
+    for before, t, after in zip(read, read[1:], read[2:], strict=False):
         if t.string in ("from", "import") and before.string != "yield":
             imports = True
         elif t.type == tokenize.NEWLINE or t.string == ";":
