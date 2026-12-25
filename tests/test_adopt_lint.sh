@@ -45,7 +45,8 @@ is docs/lint-baseline.json "$EMPTY" "2a with an empty record"
 
 # 3. code: the table is commented out, its tiers those the measure recommends, and it can be taken as it says
 new; code; put src/s.py <<< $'"""A module."""\n\nX = "%s" % 1'; put src/i.py <<< $'"""A module."""\n\nimport os'
-printf 'line-length = 99\n[lint]\nselect = ["F"]\n[lint.per-file-ignores]\n"src/i.py" = ["F401"]\n' | put ruff.toml; adopt
+printf 'line-length = 99\n[lint]\nselect = ["F"]\n[lint.per-file-ignores]\n"src/i.py" = ["F401"]\n' | put ruff.toml; export BASEDPYRIGHT_LOG="$TMP/log"; adopt; unset BASEDPYRIGHT_LOG
+[ ! -e "$TMP/log" ] && ok "3g the measure runs no type checker, whose packages may not be installed" || bad "3g"
 [ "$rc" = 0 ] && [ "$(toml)" = null ] && [ ! -e "$R/docs/lint-baseline.json" ] && ok "3 with code the table is not live, and no record is written" || bad "3"
 grep -A3 '^# \[lint\]$' "$R/docs/cadence.toml" | cmp -s - <(printf '# [lint]\n# set = "2027-01"\n# tiers = "bug, dead, types, complexity"\n# type-checker = "off"\n') && ok "3a it is commented out, with the measured tiers" || bad "3a $(tail -12 "$R/docs/cadence.toml")"
 says "python: what the set 2027-01 finds, by tier: bug 1, dead 1, types 7, complexity 0, style 1, format " && ok "3b the counts are told" || bad "3b"

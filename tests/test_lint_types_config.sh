@@ -41,4 +41,5 @@ cfg ', "include": ["src"]'; run; says "tests/test_a.py:1:10: reportAssignmentTyp
 put src/c.py <<< 'y = 1'; cfg ', "exclude": ["src/a.py"]'; rm -r "$R/tests"; run; says "docs/lint-types.json holds errors that are cured, or in a file no longer checked" && ok "4b the record of a file it leaves out is stale" || bad "4b"
 run --fix-stale; [ "$rc" = 0 ] && [ "$(rules)" = none ] && ok "4c and goes" || bad "4c"
 back; put src/c.py <<< 'y = 1'; conf 'skip = ["src/a.py"]'; run; says "reportOptionalMemberAccess 1, reportReturnType 1" && says "no longer checked" && ok "4d so is that of a skipped file" || bad "4d"
+typed; cfg ', "exclude": ["src"]'; run --fix-stale; save x -m "Lint-change: a try"; passes "4e with every file left out it still answers"; says "1 file(s) the type checker did not read" && [ "$(rules)" = none ] && ok "4f and says so" || bad "4f"
 finish

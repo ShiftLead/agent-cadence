@@ -31,6 +31,8 @@ typed; printf '\n\ndef h(x: int) -> str:\n    return x\n\n\nh("a")\n[] + 1\n' >>
 fails "2 a new error fails, and the recorded ones do not" 'src/a.py:13:12: reportReturnType' 'reportReturnType — Return what' 'src/a.py:16:3: reportArgumentType' 'was not looked at'
 [ "$(grep -c '^report.* — ' <<< "$out")" = 3 ] && ! says "src/a.py:5:" && says "reportOperatorIssue, reportUnusedExpression — Make the type hint" && ok "2a rules with one text between them are taught once" || bad "2a"
 run --fix-stale; [ "$rc" = 2 ] && says "cure the new type errors first" && [ "$(rules)" = "$BOTH" ] && ok "2b --fix-stale records no new one, and says to cure it first" || bad "2b"
+back; put src/w.py <<< $'X = 1  # noqa: F401  [cadence-baseline: F401]\nY: int = "a"'; was=$(cat "$R/src/w.py"); run --fix-stale
+[ "$rc" = 2 ] && says "cure the new type errors first" && says "nothing was written" && [ "$(cat "$R/src/w.py")" = "$was" ] && ok "2i refused, it leaves ruff's stale marker as it was too" || bad "2i"
 back; swap src/a.py '"x"\n' '1\n'
 for ci in "" true; do
   out=$(env -u CI ${ci:+CI=$ci} python3 "$LINT" --repo "$R" 2>&1); rc=$?
@@ -46,6 +48,11 @@ typed; g mv src/a.py src/b.py; fails "3 a renamed file fails" "src/b.py: it was 
 ! says "src/b.py:5" && ok "3a its old errors are not shown as new" || bad "3a"
 run --fix-renames; [ "$rc" = 0 ] && says "src/a.py -> src/b.py: 2 recorded" && passes "3b then its errors are excused under the new name" || bad "3b"
 run --fix-renames; [ "$rc" = 0 ] && says "0 renamed file(s)" && passes "3c run again it changes nothing"
+save "renamed"; g mv src/b.py src/c.py; fails "3d renamed again in the same pull request, it fails by the name on record" "src/c.py: it was src/b.py, and the 2 type errors recorded there"
+run --fix-renames; [ "$rc" = 0 ] && says "src/b.py -> src/c.py: 2 recorded" && passes "3e and is followed again" || bad "3e"
+repo; python; two; put src/z.py <<< $'import json\n\n\ndef names(path: str) -> list[int]:\n    return json.dumps(path)'; run --baseline; main; g mv src/a.py src/b.py; g mv src/z.py src/y.py
+run --fix-renames; [ "$rc" = 0 ] && says "2 renamed file(s) followed" && passes "3f two renamed files are followed in one run" || bad "3f"
+save "renamed"; g mv src/b.py src/c.py; g mv src/y.py src/x.py; run --fix-renames; says "src/b.py -> src/c.py: 2 recorded" && says "src/y.py -> src/x.py: 1 recorded" && passes "3g and both again, each with its own errors" || bad "3g"
 
 # 4. off again: the whole record is stale, and the checker is not run
 typed; sed -i 's/^type-checker.*/type-checker = "off"/' "$R/docs/cadence.toml"; mkdir -p "$TMP/none"; printf '#!/bin/sh\nexit 9\n' > "$TMP/none/basedpyright"; chmod +x "$TMP/none/basedpyright"

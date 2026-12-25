@@ -24,6 +24,10 @@ typed; for c in '# type: ignore' '#!/usr/bin/env python3
   printf '%s\nX: int = 1\n' "$c" | put src/w.py; fails "3 over a file: $(tail -1 <<< "$c")" "src/w.py: \`# " "over the whole file, one more than the merge-base has" "Excuse a fault on its own line"
 done
 save x -m "Lint-change: made by a tool"; passes "3a which the trailer lets through"
+typed; put src/w.py <<< $'import typing\nfrom typing import no_type_check as quiet\n\n\n@quiet\ndef f() -> int:\n    return "a"\n\n\n@typing.no_type_check\ndef g() -> int:\n    return "a"'
+fails "3g no_type_check over a function, by whatever name, needs the trailer too" "src/w.py: \`@no_type_check\` over the whole function, one more than the merge-base has"
+save x -m "Lint-change: made by a tool"; passes "3h which lets it through"
+g update-ref refs/remotes/origin/main HEAD; echo '# more' >> "$R/src/w.py"; passes "3i one that was there is not asked"
 typed; printf '# pyright: strict, reportReturnType=true, reportCallIssue=error\nX: int = 1\n' | put src/w.py; passes "3b one that only asks for more is none"
 typed; printf 'Y = 1\nX: int = "a"  # type: ignore\nZ: int = "a"  # type: ignore[assignment] why\n' | put src/w.py; save x -m "Lint-change: a try"
 fails "3c # type: ignore on a line fails in every form, whatever the trailer" 'src/w.py:2: `# type: ignore`' 'src/w.py:3: `# type: ignore[assignment] why`' "Excuse a type error by its rule"

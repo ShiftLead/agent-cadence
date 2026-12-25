@@ -97,7 +97,7 @@ error, a warning and a note all count.
       indented code can show an old error again: --baseline records it anew. On a conflict take the base's file whole, run
       this branch's --fix-renames or --baseline again if it had one, then --fix-stale.
     - Excuse an error by its rule and with a reason, `# pyright: ignore[<rule>] <why>`. An added `# type: ignore` fails on a line
-      in every form; over a whole file it needs the trailer, as an added `# pyright: basic` or `# pyright: <rule>=false` does.
+      in every form; over a whole file it needs the trailer, as an added `# pyright: basic`, `# pyright: <rule>=false` or `@no_type_check` does.
     - Any change of its config needs the trailer too, and so does turning it off, which makes its whole record stale.
 Partial classes that share names they do not declare give most of a large repo's errors: declare the names in one common base
 first, then take the old `# type: ignore` comments away, and record what is left.
@@ -1435,11 +1435,20 @@ def excluded(path: str, globs: list[str]) -> bool:
     return False
 
 
+def unchecked_uses(text: str) -> int:
+    """How often a file uses `no_type_check`, under any name it is imported by: over a function, it hides every error in it."""
+    if "no_type_check" not in text:
+        return 0
+    nodes = list(ast.walk(ast.parse(text)))
+    names = {"no_type_check"} | {a.asname for n in nodes if isinstance(n, ast.ImportFrom) for a in n.names if a.name == "no_type_check" and a.asname}
+    return sum(isinstance(n, ast.Name) and n.id in names or isinstance(n, ast.Attribute) and n.attr == "no_type_check" for n in nodes)
+
+
 def type_excuses(text: str) -> tuple[list[tuple[int, str, str, str]], Counter[tuple[str, str]]]:
     """A file's excuses for the type checker: ([(row, the line's text ahead of it, the comment, the rule it excuses with no
-    reason, "" for a `type: ignore`)], how often each comment over the whole file quiets it, by form and rule)."""
+    reason, "" for a `type: ignore`)], how often each form over the whole file, or a whole function, quiets it, by form and rule)."""
     of_line: list[tuple[int, str, str, str]] = []
-    whole: Counter[tuple[str, str]] = Counter()
+    whole: Counter[tuple[str, str]] = Counter({("@no_type_check", ""): unchecked_uses(text)})
     lines = split_lines(text)
     for row, before, comment in comments(text) if re.search(r"(?:type|pyright):", text) else ():
         alone = not before.strip()
@@ -1596,7 +1605,10 @@ class Basedpyright:
                     json.dump({**table, "executionEnvironments": [{"root": self.root, "extraPaths": [self.root, os.path.join(self.root, "src")]}]}, f)
                 args += ["-p", os.path.join(tmp, CHECKER_CONFIG)]
             p = self.call(*args, *self.config_args(table), *paths)
-            found, read = self.answer(p)
+            globs = [*AUTO_EXCLUDED, *(g for g in table.get("exclude", []) if isinstance(g, str))]
+            out = {path for path in paths if excluded(path, globs)}
+            # with every file left out, a run in threads prints nothing at all
+            found, read = ([], 0) if out == here and p.returncode == 0 and not (p.stdout + p.stderr).strip() else self.answer(p)
             left = read_types(tmp, Path(copy).read_bytes())
         lost: dict[str, list[str]] = {}
         for f in found:
@@ -1604,8 +1616,6 @@ class Basedpyright:
                 m = re.search(r'"([^"]+)"', f.message)
                 lost.setdefault(m[1] if m else f.message, []).append(f"{f.path}:{f.row}")
         unread = len(paths) - read
-        globs = [*AUTO_EXCLUDED, *(g for g in table.get("exclude", []) if isinstance(g, str))]
-        out = {path for path in paths if excluded(path, globs)} if unread else set()
         if len(out) != unread:   # this reading of the globs is not the checker's: leave those files' errors as they are
             out = set()
         return Checked([f for f in found if f.code not in NOT_FOUND], lost, {path: e for path, e in left.items() if path not in out}, unread)
@@ -1731,7 +1741,7 @@ class Basedpyright:
 
     def excuses_added(self, base: Base) -> tuple[list[tuple[str, str]], list[str]]:
         """What a pull request adds: (its excuses of a line that none may write, or that give no reason, as refusals; the comments
-        that quiet a whole file)."""
+        and decorators that quiet a whole file or function)."""
         refused: list[tuple[str, str]] = []
         now: Counter[tuple[str, str]] = Counter()
         was: Counter[tuple[str, str]] = Counter()
@@ -1744,7 +1754,7 @@ class Basedpyright:
                 continue
             lines, whole = self.excuses_of(Path(self.root, path).read_bytes())
             now += whole
-            for key in whole:
+            for key in +whole:
                 at.setdefault(key, []).append(path)
             had = Counter((ahead, rule) for _, ahead, _, rule in before)
             for row, ahead, comment, rule in lines:
@@ -1754,7 +1764,8 @@ class Basedpyright:
                     refused.append(("no-reason", f"{path}:{row}: `{comment}` gives no reason ({rule})"))
                 else:
                     refused.append(("type-ignore", f"{path}:{row}: `{comment}`"))
-        return refused, [f"{some(at[key])}: `{' '.join(filter(None, key))}` over the whole file, one more than the merge-base has" for key in sorted(now - was)]
+        return refused, [f"{some(at[key])}: `{' '.join(filter(None, key))}` over the whole {'function' if key[0].startswith('@') else 'file'}, one more than the merge-base has"
+                         for key in sorted(now - was)]
 
     @staticmethod
     def excuses_of(data: bytes | None) -> tuple[list[tuple[int, str, str, str]], Counter[tuple[str, str]]]:
@@ -1776,9 +1787,20 @@ class Basedpyright:
 
 
 def renames(base: Base | None, entries: Entries) -> dict[str, str]:
-    """{old: new} for each file with errors on record that the pull request renames, and whose record has not followed."""
-    moved = {old: new for new, old in base.came_from.items() if old and old != new} if base else {}
-    return {old: new for old, new in moved.items() if old in entries and new not in entries}
+    """{the name on record: the name now} for each file with errors on record that the pull request renames, and whose record has not
+    followed. The name on record is the merge-base's, or one between, where the file was renamed again after --fix-renames."""
+    moved = {old: new for new, old in base.came_from.items() if old and old != new and new not in entries} if base else {}
+    out = {old: new for old, new in moved.items() if old in entries}
+    between = {path for path in entries if base and path not in base.came_from and not os.path.lexists(os.path.join(base.root, path))}
+    if not base or not between or len(out) == len(moved):
+        return out
+    was = read_types(base.root, base.read(TYPES_RECORD) or b'{"files": {}}')
+    for old, new in sorted(moved.items()):   # a record between holds nothing but errors the merge-base's had
+        held = [path for path in sorted(between) if all(e in was.get(old, []) for e in entries[path])]
+        if old not in out and held:
+            out[max(held, key=lambda path: len(entries[path]))] = new
+            between -= set(out)
+    return out
 
 
 def fix_renames(root: str, base_name: str | None) -> int:

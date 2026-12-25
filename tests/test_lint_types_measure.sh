@@ -41,12 +41,15 @@ repo; rm -r "$R/docs"; python; printf 'def f(x: int) -> int:\n    return x\n\n\n
 j; got "5 below 80% it is off, its errors one entry" '[rec["type_checker"], rec["entries"][-3 if len(rec["entries"]) > 3 else 0]["tier"], [e["title"] for e in rec["entries"] if e["tier"] == "checker"]]' '["off", "types", ["Turn the type checker on, and record its 1 type error"]]'
 says "the type checker is offered, and off: fewer than 80%" && ok "5a and says why" || bad "5a"
 for i in 1 2 3; do printf '\n\ndef h%s(x: int) -> int:\n    return x\n' "$i" >> "$R/a.py"; done; j; got "5b at 80% it is on" '[py["typed_share"], rec["type_checker"]]' '[{"typed": 4, "total": 5}, "on"]'
+repo; python; printf 'def g(x):\n    return x\n' | put a.py; run --baseline; j; got "5c and where it is on already it stays" '[py["typed_share"], rec["type_checker"]]' '[{"typed": 0, "total": 1}, "on"]'
 
 # 6. the clean-up
 typed; run --next; [ "$rc" = 0 ] && says "recorded faults: 2 (checker 2)" && says "the next piece, checker: Cure 2 type errors in one file of src" && says "reportOptionalMemberAccess on line 5; reportReturnType on line 9" \
   && says "write \`# pyright: ignore[<rule>] <why>\` there" && says "Handle the case where the value is \`None\`" && ok "6 --next cuts the piece, its lines from a run" || bad "6"
 export BASEDPYRIGHT_LOG="$TMP/log"; run --next --check; [ "$rc" = 1 ] && says "recorded faults: 2" && says "Cure 2 type errors in one file of src" && [ ! -e "$TMP/log" ] && ok "6a --check reads the record alone" || bad "6a"; unset BASEDPYRIGHT_LOG
 swap src/a.py '"x"\n' '1\n'; run --next; [ "$rc" = 2 ] && says "holds errors that are cured" && says "lint.py --fix-stale" && ok "6b a cured one stops it" || bad "6b"
+back; put src/n.py <<< 'import nothere'; run --next; [ "$rc" = 2 ] && says "does not have nothere (src/n.py:1)" && ok "6c so does an import that is not found" || bad "6c"
+back; sed -i 's/^type-checker.*/type-checker = "off"/' "$R/docs/cadence.toml"; run --next; [ "$rc" = 2 ] && says "the type checker is off, so none of this record is in force" && ok "6d and a record with the checker off" || bad "6d"
 
 # 7. --args
 back; run --args; [ "$rc" = 0 ] && says "basedpyright --baselinefile docs/lint-types.json --baselinemode=lock --threads" && says " src/a.py" && ok "7 --args prints its command, which leaves the record alone" || bad "7"
