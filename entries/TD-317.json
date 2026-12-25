@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "parts",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Close the parent entry": {
@@ -18,34 +18,7 @@
   },
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "8372c1cad2b5-d14114e0657941d7",
-  "ask": "The lint design you split is merged and its parts are separate entries; should this parent entry simply wait while they are built?",
-  "context": "PR #329, TD-317's design split as Paul answered, merged on 2026-12-23. Nothing is left to build under TD-317 itself: the approved Python linter is its own entries TD-330 (pickable now), TD-331, TD-332, TD-370 and TD-336 in turn, and TD-374 then revises the held part. TD-317 stays open as their parent, so archiving it now would be false; ledger.py already keeps it from being picked while its parts are open.",
-  "answers": {
-   "Not yet \u2014 nobody works on this entry and you are asked again in 30 days; sessions build the five approved parts meanwhile": {
-    "wait": true
-   },
-   "Close the parent entry \u2014 the home archives it as dropped; its parts stay open, but ShiftLead's own lint set-up, which waits on it, stays held; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Giving every repo a recommended set of lint rules, a record of the faults it already has so that only new ones fail, and failure messages that say the cure. You split it so the Python linter is built and tried in this repo first.",
-   "rounds": [],
-   "open": "None of the five approved parts is built yet; the first is ready to start. Type checking, other repos and JavaScript stay held until the trial here is done, and you will be asked about them separately.",
-   "links": [
-    "[Pull request #329](https://github.com/ShiftLead/agent-cadence/pull/329)"
-   ],
-   "full": "PR #329, TD-317's design split as Paul answered, merged on 2026-12-23. Nothing is left to build under TD-317 itself: the approved Python linter is its own entries TD-330 (pickable now), TD-331, TD-332, TD-370 and TD-336 in turn, and TD-374 then revises the held part. TD-317 stays open as their parent, so archiving it now would be false; ledger.py already keeps it from being picked while its parts are open.",
-   "recommend": "Not yet",
-   "because": "The parent is finished only when its parts are, and nothing is left to do under it until then.",
-   "by": "ao-agent-cadence-build-td-317"
-  },
-  "at": "2026-12-23T19:15:14Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {},
  "history": [
@@ -190,7 +163,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-25T02:54:49Z",
  "spent_before": {
   "ao-agent-cadence-build-td-317": {
    "claude-opus-5-5": {
