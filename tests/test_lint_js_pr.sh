@@ -37,6 +37,8 @@ asks "3g a rule of the repo's own" "it gives no reason after" $'export const x =
 asks "3h one over several lines, reason and all" "it runs over several lines" $'/* eslint-disable\n   no-empty -- a test */\nexport const x = 1;'
 asks "3i a reason of no words" "it gives no reason after" $'// eslint-disable-next-line no-empty -- .\nexport const x = 1;'
 asks "3p a comma in place of a rule" "it names no rule" "// eslint-disable-next-line , -- why"$'\n'"$C"
+out=$(cd "$DC/files/scripts" && python3 -c 'import lint; print(*(w for t in ("\f", "\u00a0", ",\f,") for _, _, w in lint.comment_faults(f"/* eslint-disable {t} -- why */")), sep="|")'); rc=$?
+[ "$out" = "it names no rule|it names no rule|it names no rule" ] && ok "3r any other blank in place of a rule" || bad "3r"
 asks "3q one behind a string that holds another" "it names no rule" $'export const s = "// eslint-disable-line a -- b"; /* eslint-disable */'
 asks "3j eslint-enable, a global and a word that only opens so" pass $'/* eslint-enable */\n/* global zzz */\nzzz();\n// eslint-disabled things\nexport const x = 1;'
 rm "$R/web/src/n.js"; { echo 'export const top = 1;'; echo; sed 's/^/  /' "$R/web/src/old.js"; } | put web/src/new.js; g rm -q --cached web/src/old.js; rm "$R/web/src/old.js"

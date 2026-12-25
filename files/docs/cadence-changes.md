@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-25 — The recommended lint set reads JavaScript and TypeScript, from generation 2027-02
-Do: in a repo where git tracks an `eslint.config.*`, first put the package's install into `precheck` ahead of `lint.py`, in a pull request of its own; then, in the one that sets `set = "2027-02"`, run `lint.py --baseline` after the install and give the `Lint-change: <why>` trailer. From then on write each comment to ESLint as `// eslint-disable-next-line <rule> -- <why>`, and after renaming a file with old faults run `lint.py --baseline`, with no trailer.
+Do: in a repo where git tracks an `eslint.config.*`, first put the package's install into `precheck` ahead of `lint.py`, in a pull request of its own where `precheck` runs `lint.py` already; then, in the one that sets `set = "2027-02"`, run `lint.py --baseline` after the install and give the `Lint-change: <why>` trailer. From then on write each comment to ESLint as `// eslint-disable-next-line <rule> -- <why>`, and after renaming a file with old faults run `lint.py --baseline`, with no trailer.
 See: cadence.md §4.12.17; `agent-cadence run lint.py --help`; TD-334.
 
 ## 2026-12-24 — The recommended lint set can check Python's types, from generation 2027-01

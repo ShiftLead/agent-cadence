@@ -2058,7 +2058,7 @@ def comment_faults(text: str) -> Iterator[tuple[int, int, str]]:
     """(its first row, its last, what is wrong) for each comment to ESLint that names no rule, gives no reason or runs over several lines."""
     at = 0
     while m := DIRECTIVE_RE.search(text, at):
-        at = m.start() + 2               # one can stand inside what reads as another, as after a string that holds one
+        at = m.start() + 2               # one can stand inside what reads as another, as after a string that holds one; one quoted in a reason is asked for its own
         kind, said = m["block"] or m["line"], m["in_block"] or m["in_line"] or ""
         why = WHY_RE.search(said)
         rules = said[:why.start()] if why else said
@@ -2066,7 +2066,7 @@ def comment_faults(text: str) -> Iterator[tuple[int, int, str]]:
             continue                     # it sets nothing
         first = text.count("\n", 0, m.start()) + 1
         last = first + m[0].count("\n")
-        wrong = "it runs over several lines" if last > first else "it names no rule" if not rules.strip(", \t\r\n") else \
+        wrong = "it runs over several lines" if last > first else "it names no rule" if not re.search(r"[^\s,]", rules) else \
             "it gives no reason after `--`" if not why or not re.search(r"\w", said[why.end():]) else ""
         if wrong:
             yield first, last, wrong
