@@ -1,0 +1,7 @@
+# SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/lint/python-2027-02.toml
+# Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
+#
+# The recommended lint set for Python, generation 2027-02 (TD-334, cadence.md §4.12.13): no change from the one it names, whose
+# file holds the rules. A generation has a file for each language, or a repo that took it would lose one.
+
+same-as = "2027-01"

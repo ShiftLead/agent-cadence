@@ -61,7 +61,7 @@ written exactly `[agent-cadence]` (the form the shims and the SessionStart line 
 shims by the tree's install_git_hooks.sh, and registers the repo on the roster, last. It commits
 nothing. It measures the repo with the recommended lint set (`lint.py --measure`, TD-335): the docs/cadence.toml it
 seeds keeps its [lint] table live, with an empty record, where the set finds no code to read, and has it commented out
-where there is code, the recommended tiers and `type-checker` in it; to a docs/cadence.toml that exists it adds none and prints the table. `adopt --migrate`, which only `sync.sh --pin <repo>` runs, is the migration (*Decision* 11):
+where there is code, an ESLint config counted as code (TD-334), the recommended tiers and `type-checker` in it; to a docs/cadence.toml that exists it adds none and prints the table. `adopt --migrate`, which only `sync.sh --pin <repo>` runs, is the migration (*Decision* 11):
 the same, on a clean synced checkout, after retiring each synced copy that still matches its lock
 hash (an edited one is kept, with a WARN) and the lock; it lists the repo's own files that name
 `scripts/` and edits none of them. On a constellation's home (a `docs/nested-repos.txt`) it first reads each sibling's
@@ -632,7 +632,7 @@ def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     print("cadence-changes since the old pin:" if fresh else "cadence-changes since the old pin: none")
     for h in fresh:
         print(f"- {h}")
-    _bump_lint(bare, new, table.get("lint"))
+    _bump_lint(bare, new, table.get("lint"), root)
     _without_take(bare, old, new, root)
     if pointers:
         print("skill pointers (agent-cadence#TD-158: an unedited one follows the pin):")
@@ -702,6 +702,13 @@ SYNCED_HEADER_RE = re.compile(r"\n<!-- SYNCED FILE.*?-->\n\n", re.S)
 LINT_TABLE_RE = re.compile(r"^\[lint\]\n(?:[^\n]+\n?)*\Z", re.M)
 LINT_FALLBACK = "bug, dead, types, complexity"   # the tiers any repo turns on (lint.py ALWAYS_ON), where it could not be measured
 LINT_SET_RE = re.compile(r"files/lint/[a-z]+-(\d{4}-\d{2})\.toml")   # parity: cadence_config.py lint_generations()
+ESLINT_CONFIG_RE = re.compile(r"(?:.*/)?eslint\.config\.[cm]?[jt]s")   # parity: lint.py ESLINT_CONFIGS
+
+
+def _eslint_config(repo: str) -> bool:
+    """Whether git tracks an ESLint config here, through which lint.py reads JavaScript and TypeScript (TD-334)."""
+    rc, listed = _git("-C", repo, "ls-files", "-z")
+    return rc == 0 and any(ESLINT_CONFIG_RE.fullmatch(f) for f in listed.split("\0"))
 
 
 def _lint(dest: str, *args: str) -> tuple[int, str, str]:
@@ -728,7 +735,10 @@ def _lint_measure(dest: str) -> tuple[bool, str, str, list[str]]:
         found, said = None, [*said, "its answer could not be read"]
     if found is None:
         return True, LINT_FALLBACK, "off", ["this repo's code could not be measured:", *(f"  {ln}" for ln in said or [f"lint.py exited {rc}"])]
-    lines, code = [], False
+    lines, code = [], _eslint_config(dest)   # its JavaScript is not measured here: that runs the config, a program of the repo's
+    if code:
+        lines.append("this repo has an ESLint config, through which the set reads its JavaScript and TypeScript: `agent-cadence run lint.py --measure --repo-config`, "
+                     "after the install, counts what it finds there; it runs that config, so only for code you trust")
     for language, part in found["languages"].items():
         if part["measured"]:
             code = True
@@ -736,7 +746,7 @@ def _lint_measure(dest: str) -> tuple[bool, str, str, list[str]]:
                          + ", ".join(f"{tier} {n['new'] + n['recorded']}" for tier, n in part["tiers"].items())
                          + " (`agent-cadence run lint.py --measure` lists them)")
         else:
-            lines.append(f"{language}: not covered yet: {part['why']}")
+            lines.append(f"{language}: not measured: {part['why']}")
     return code, ", ".join(found["recommend"]["tiers"]), found["recommend"]["type_checker"], [*lines, *said]
 
 
@@ -749,21 +759,27 @@ def _lint_off(seed: str, tiers: str, checker: str) -> tuple[str, str]:
     return seed[:m.start()] + "".join(f"# {ln}" for ln in table.splitlines(keepends=True)), table
 
 
-def _lint_steps(own: str | None) -> list[str]:
+def _lint_steps(own: str | None, eslint: bool) -> list[str]:
     """How a repo that does not start with the set takes it. `own`: the table to add to a docs/cadence.toml that is the repo's; None where
-    the seed's is there, commented out."""
+    the seed's is there, commented out. `eslint`: the repo has an ESLint config, so the set runs the ESLint of its install."""
     first = ["uncomment the [lint] table at the end of docs/cadence.toml"] if own is None else \
         ["add this table at the end of docs/cadence.toml, which is the repo's own:", *(f"     {ln}" for ln in own.splitlines())]
+    if eslint:
+        last = ["  3. run the repo's install, which brings its ESLint, then agent-cadence run lint.py --baseline, and commit it with a `Lint-change: <why>` trailer;",
+                "     where `type-checker` is on, install basedpyright in the repo's environment first, and run it there",
+                "  4. put the package's install and then `agent-cadence run lint.py &&` first in `precheck`, and run both by hand before"]
+    else:
+        last = ["  3. agent-cadence run lint.py --baseline, and commit it with a `Lint-change: <why>` trailer; where `type-checker` is on,",
+                "     install basedpyright in the repo's environment first, and run it there, after the repo's install",
+                "  4. put `agent-cadence run lint.py &&` first in `precheck`, after the install where `type-checker` is on, and run agent-cadence run lint.py by hand before"]
     return ["To take the set, in a pull request of its own (nothing makes a repo take it, cadence.md §4.12.13):",
             f"  1. {first[0]}", *first[1:],
             "  2. do what the lines above ask of the repo's ruff config, if they ask anything",
-            "  3. agent-cadence run lint.py --baseline, and commit it with a `Lint-change: <why>` trailer; where `type-checker` is on,",
-            "     install basedpyright in the repo's environment first, and run it there, after the repo's install",
-            "  4. put `agent-cadence run lint.py &&` first in `precheck`, after the install where `type-checker` is on, and run agent-cadence run lint.py by hand before",
+            *last,
             "     the pull request opens: its precheck is still the default branch's, which does not run it yet"]
 
 
-def _bump_lint(bare: str, new: str, lint: object) -> None:
+def _bump_lint(bare: str, new: str, lint: object, root: str) -> None:
     """TD-335: name the new pin's newest lint set to a repo that takes an older one, or has no [lint]. No repo is made
     to take one, and a repo that says `none` has decided."""
     rc, listed = _git("--git-dir", bare, "ls-tree", "--name-only", new, "files/lint/")
@@ -778,6 +794,10 @@ def _bump_lint(bare: str, new: str, lint: object) -> None:
           + (f"takes {has}" if has else "has no [lint] in docs/cadence.toml")
           + f". `agent-cadence run lint.py --measure --set {sets[-1]}` counts what it would find and changes nothing; "
           "taking it is a pull request of its own (cadence.md §4.12.13)")
+    javascript = {ln for ln in listed.splitlines() if ln.startswith("files/lint/javascript-")}
+    if has and f"files/lint/javascript-{sets[-1]}.toml" in javascript and f"files/lint/javascript-{has}.toml" not in javascript and _eslint_config(root):
+        print(f"lint: the set {sets[-1]} also reads JavaScript and TypeScript, through this repo's own ESLint: first put the package's install into "
+              "`precheck`, ahead of lint.py, in a pull request of its own that merges before the one that takes the set")
 
 
 def _sha256(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
@@ -1397,12 +1417,12 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         off, table = _lint_off(bodies["docs/cadence.toml"].decode("utf-8"), tiers if code else "all", checker if code else "on")
         if os.path.lexists(toml_path):
             # an earlier adopt's own table, commented out, is not to be added a second time
-            lint_said += _lint_steps(None if re.search(rb"(?m)^# \[lint\]$", raw) else table)
+            lint_said += _lint_steps(None if re.search(rb"(?m)^# \[lint\]$", raw) else table, _eslint_config(dest))
         elif code:
             before = off
             after = before + block   # a comment in place of a table: it reads back as the text checked above did
             bodies["docs/cadence.toml"] = before.encode("utf-8")
-            lint_said += _lint_steps(None)
+            lint_said += _lint_steps(None, _eslint_config(dest))
         else:
             lint_live = True
             lint_said += ["The [lint] table in docs/cadence.toml is live: this repo starts with the whole set, and no code to record.",

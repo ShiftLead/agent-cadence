@@ -1,0 +1,160 @@
+# SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/lint/javascript-2027-02.toml
+# Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
+#
+# The recommended lint set for JavaScript and TypeScript, generation 2027-02 (TD-334, cadence.md §4.12.13): the first one that
+# covers them. scripts/lint.py runs it through the repo's own ESLint where a repo's `[lint] set` names it. The design is
+# docs/plans/2026-12-24-javascript-and-typescript-lint.md.
+#
+# A released generation never changes, but in its teaching text (`lead`, `why`, `cure`, `example`, `excuse-when`):
+# tests/test_lint_set.sh holds the rest to a digest. A rule added or dropped is a new generation, a file of its own, and a
+# generation has a file for each language: one that did not change gets `same-as = "<generation>"` alone.
+# This file has no date or time value, which the digest cannot take.
+
+generation = "2027-02"
+language = "javascript"
+
+[tool.eslint]
+read-from = "9.39.4"   # the version whose `recommended` the rules below were read from; 10.17.0 was tried too
+least = "9.39.4"       # an older one fails
+install = "npm install --save-dev 'eslint@>=9.39.4'"
+
+# Rules `lint.py` does not count in a TypeScript file: those typescript-eslint 8.58.0's `eslintRecommended` turns off, since the
+# compiler reports the same or the rule takes a type for a variable, and `no-unused-vars`, which reports names in types.
+# `no-unreachable` stays on, since tsc reports it only where asked to.
+[typescript]
+off = [
+    "constructor-super", "getter-return", "no-class-assign", "no-const-assign", "no-dupe-args", "no-dupe-class-members",
+    "no-dupe-keys", "no-func-assign", "no-import-assign", "no-new-native-nonconstructor", "no-obj-calls", "no-redeclare",
+    "no-setter-return", "no-this-before-super", "no-undef", "no-unsafe-negation", "no-with", "no-unused-vars",
+]
+
+# Left out, and why.
+[left-out.no-useless-assignment]
+why = "only ESLint 10's `recommended` holds it; over 144 files it reported 4 places, each a starting value given to a `let`."
+[left-out.no-unassigned-vars]
+why = "only ESLint 10's `recommended` holds it; over 144 files it reported nothing."
+[left-out.preserve-caught-error]
+why = "only ESLint 10's `recommended` holds it; over 144 files it reported nothing."
+
+# A file that ESLint cannot parse. It is no rule, and is never recorded.
+[syntax]
+tier = "bug"
+lead = "Make the file one that ESLint can parse."
+why = "no rule can read it, so nothing in it was checked, and no excuse can cover this."
+cure = "correct the syntax. The parser may also refuse a file its own settings do not cover, as one outside the project of a config that reads types: then add the file to the ESLint config, or its path to `[lint] skip`."
+
+# One text for each rule with none of its own.
+[family.eslint]
+lead = "Correct the likely mistake that the line above names."
+why = "code of this shape is wrong nearly every time, or hides what it does from the next reader."
+cure = "https://eslint.org/docs/latest/rules/<rule> says what the rule looks for, with examples of both kinds."
+excuse-when = "the code means it: `// eslint-disable-next-line <rule> -- <why>` on the line above. An ESLint config that does not run the rule itself needs `linterOptions: { reportUnusedDisableDirectives: \"off\" }`, or the repo's own `eslint --fix` deletes the excuse."
+
+# The rules, each with its tier. One that takes options has them all written out, at ESLint's defaults where no comment says
+# else, so that a repo's config cannot quiet it by an option.
+[rule]
+# bug
+constructor-super = { tier = "bug" }
+for-direction = { tier = "bug" }
+getter-return = { tier = "bug", options = [{ allowImplicit = false }] }
+no-async-promise-executor = { tier = "bug" }
+no-case-declarations = { tier = "bug" }
+no-class-assign = { tier = "bug" }
+no-compare-neg-zero = { tier = "bug" }
+no-cond-assign = { tier = "bug", options = ["except-parens"] }
+no-const-assign = { tier = "bug" }
+no-constant-binary-expression = { tier = "bug" }
+no-constant-condition = { tier = "bug", options = [{ checkLoops = "allExceptWhileTrue" }] }
+no-control-regex = { tier = "bug" }
+no-debugger = { tier = "bug" }
+no-delete-var = { tier = "bug" }
+no-dupe-args = { tier = "bug" }
+no-dupe-class-members = { tier = "bug" }
+no-dupe-else-if = { tier = "bug" }
+no-dupe-keys = { tier = "bug" }
+no-duplicate-case = { tier = "bug" }
+no-empty-character-class = { tier = "bug" }
+no-empty-pattern = { tier = "bug", options = [{ allowObjectPatternsAsParameters = false }] }
+no-empty-static-block = { tier = "bug" }
+no-ex-assign = { tier = "bug" }
+no-extra-boolean-cast = { tier = "bug", options = [{}] }
+no-fallthrough = { tier = "bug", options = [{ allowEmptyCase = false, reportUnusedFallthroughComment = false }] }
+no-func-assign = { tier = "bug" }
+no-global-assign = { tier = "bug", options = [{ exceptions = [] }] }
+no-import-assign = { tier = "bug" }
+no-invalid-regexp = { tier = "bug", options = [{}] }
+no-irregular-whitespace = { tier = "bug", options = [{ skipComments = false, skipJSXText = false, skipRegExps = false, skipStrings = true, skipTemplates = false }] }
+no-loss-of-precision = { tier = "bug" }
+no-misleading-character-class = { tier = "bug", options = [{ allowEscape = false }] }
+no-new-native-nonconstructor = { tier = "bug" }
+no-nonoctal-decimal-escape = { tier = "bug" }
+no-obj-calls = { tier = "bug" }
+no-octal = { tier = "bug" }
+no-prototype-builtins = { tier = "bug" }
+no-redeclare = { tier = "bug", options = [{ builtinGlobals = true }] }
+no-regex-spaces = { tier = "bug" }
+no-self-assign = { tier = "bug", options = [{ props = true }] }
+no-setter-return = { tier = "bug" }
+no-shadow-restricted-names = { tier = "bug", options = [{ reportGlobalThis = false }] }
+no-sparse-arrays = { tier = "bug" }
+no-this-before-super = { tier = "bug" }
+no-unexpected-multiline = { tier = "bug" }
+no-unsafe-finally = { tier = "bug" }
+no-unsafe-negation = { tier = "bug", options = [{ enforceForOrderingRelations = false }] }
+no-unsafe-optional-chaining = { tier = "bug", options = [{ disallowArithmeticOperators = false }] }
+no-unused-labels = { tier = "bug" }
+no-unused-private-class-members = { tier = "bug" }
+no-useless-backreference = { tier = "bug" }
+no-useless-catch = { tier = "bug" }
+no-useless-escape = { tier = "bug", options = [{ allowRegexCharacters = [] }] }
+no-with = { tier = "bug" }
+require-yield = { tier = "bug" }
+use-isnan = { tier = "bug", options = [{ enforceForIndexOf = false, enforceForSwitchCase = true }] }
+valid-typeof = { tier = "bug", options = [{ requireStringLiterals = false }] }
+# dead
+no-unreachable = { tier = "dead" }
+# style
+prefer-const = { tier = "style", options = [{ destructuring = "any", ignoreReadBeforeAssign = false }] }
+no-var = { tier = "style" }
+
+[rule.no-undef]
+tier = "bug"
+options = [{ typeof = false }]
+lead = "Name the variable where the file can see it."
+why = "the line fails when it is reached, unless something outside the file gives the name."
+cure = "import or declare it. If the environment gives it (`process`, `window`), name that environment's globals in the ESLint config: `languageOptions: { globals: globals.node }`, from the package `globals`."
+excuse-when = "a script gives the name at run time: `// eslint-disable-next-line no-undef -- <why>` on the line above. An ESLint config that does not run the rule itself needs `linterOptions: { reportUnusedDisableDirectives: \"off\" }`, or the repo's own `eslint --fix` deletes the excuse."
+
+[rule.no-unused-vars]
+tier = "dead"
+options = [{ vars = "all", args = "after-used", ignoreRestSiblings = false, caughtErrors = "all", ignoreClassWithStaticInitBlock = false, ignoreUsingDeclarations = false, reportUsedIgnorePattern = false }]
+lead = "Take away the name that nothing uses."
+why = "an unused name is often one that should have been used, and else it misleads the next reader."
+cure = "delete it, or use it. An argument that must stay for the ones after it cannot be deleted, so excuse it."
+excuse-when = "a caller sets the argument, or the name must exist for its effect: `// eslint-disable-next-line no-unused-vars -- <why>` on the line above. An ESLint config that does not run the rule itself needs `linterOptions: { reportUnusedDisableDirectives: \"off\" }`, or the repo's own `eslint --fix` deletes the excuse."
+
+[rule.no-empty]
+tier = "dead"
+options = [{ allowEmptyCatch = false }]
+lead = "Do something in the empty block, or say why nothing is right."
+why = "an empty `catch` hides a failure from everybody."
+cure = "handle or report the error; or, where nothing is to be done, write a comment in the block that says why, and the rule passes."
+excuse-when = "a comment in the block cannot say it: `// eslint-disable-next-line no-empty -- <why>` on the line above. An ESLint config that does not run the rule itself needs `linterOptions: { reportUnusedDisableDirectives: \"off\" }`, or the repo's own `eslint --fix` deletes the excuse."
+
+# ESLint's own default is 20
+[rule.complexity]
+tier = "complexity"
+options = [10]
+lead = "Split the function: it has more than 10 ways through it."
+why = "each way through needs a test and a reader who holds the others in mind."
+cure = "move one step that has a name into a function of its own; return early in place of nesting; put a chain of cases in a table."
+excuse-when = "it is one flat list of cases that reads well as it stands: `// eslint-disable-next-line complexity -- <why>` on the line above. An ESLint config that does not run the rule itself needs `linterOptions: { reportUnusedDisableDirectives: \"off\" }`, or the repo's own `eslint --fix` deletes the excuse."
+
+# ESLint's own default asks for `=== null` too
+[rule.eqeqeq]
+tier = "style"
+options = ["always", { null = "ignore" }]
+lead = "Compare with `===` or `!==`."
+why = "`==` converts its two sides first, so `0 == \"\"` is true."
+cure = "write `===`. To ask for neither null nor undefined, `x != null` is right and passes."
+excuse-when = "the conversion is what you want: `// eslint-disable-next-line eqeqeq -- <why>` on the line above. An ESLint config that does not run the rule itself needs `linterOptions: { reportUnusedDisableDirectives: \"off\" }`, or the repo's own `eslint --fix` deletes the excuse."

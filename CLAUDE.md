@@ -16,8 +16,9 @@ agent-cadence is the **canonical source** of a working-cadence system (docs + st
 for t in tests/*.sh; do bash "$t"; done   # the same by hand (each file prints its own "N passed, M failed";
                                 #  `bash tests/*.sh` runs ONLY the first file — the rest become its $@)
 bash tests/test_p2_report.sh    # one suite
-./run_tests.sh tests/tools      # by hand, needs basedpyright: the type checker's cases on the real tool; the suite replays its captured answers
-                                #  (`tests/tools/test_lint_types_real.sh --capture` writes them anew when a case or lint.py's call changes, TD-333)
+./run_tests.sh tests/tools      # by hand, needs basedpyright, and npm with the network: the cases of the type checker and of ESLint on the real tools; the
+                                #  suite replays their captured answers (`tests/tools/test_lint_types_real.sh --capture`, `test_lint_eslint_real.sh --capture`
+                                #  write them anew when a case or lint.py's call changes, TD-333, TD-334)
 files/scripts/lint.py           # lint: the set docs/cadence.toml's [lint] names, plus ruff.toml's extend-select (cadence.md §4.12.13);
                                 # `# noqa: … [cadence-baseline: …]` marks an old fault, never written by hand; ruff is the
                                 # version docs/lint-baseline.json names. tests/test_lint.sh runs it too, and SKIPs without ruff

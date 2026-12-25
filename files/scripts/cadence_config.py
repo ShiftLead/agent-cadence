@@ -420,7 +420,7 @@ def _far_problems(label: str, v) -> list[str]:  # noqa: ANN001  [cadence-baselin
 
 # The recommended lint set a repo takes (TD-330, cadence.md §4.12.13): a table in the repo's file, run by
 # lint.py, whose --help says what each key does. `set` names a generation: the files <language>-<YYYY-MM>.toml
-# in the payload's lint/, one a language. A key left out takes its default here; `set` has none.
+# in the payload's lint/, one a language, or a `same-as` that names the one it does not change. A key left out takes its default here; `set` has none.
 LINT_TABLE = "lint"
 LINT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lint")
 LINT_TIERS = ("bug", "dead", "types", "complexity", "style", "format")   # the clean-up's order
@@ -449,8 +449,22 @@ def lint_generation(name: str) -> dict[str, dict]:
     out = {}
     for n in sorted(os.listdir(LINT_DIR)):
         if n.endswith(f"-{name}.toml"):
-            out[n.removesuffix(f"-{name}.toml")] = load(os.path.join(LINT_DIR, n)) or {}
+            table = load(os.path.join(LINT_DIR, n)) or {}
+            language = n.removesuffix(f"-{name}.toml")
+            out[language] = _same_as(n, language, table) if "same-as" in table else table
     return out
+
+
+def _same_as(n: str, language: str, table: dict) -> dict:
+    """The table of the generation that a file of one key, `same-as`, names: one step, never a chain (TD-334)."""
+    at = table["same-as"]
+    if len(table) > 1 or not isinstance(at, str) or not _GENERATION_RE.fullmatch(at):
+        raise ConfigError(f"{n}: `same-as` names a generation (YYYY-MM), and is the one key of its file")
+    held = load(os.path.join(LINT_DIR, f"{language}-{at}.toml"))
+    if held is None or "same-as" in held:
+        raise ConfigError(f"{n}: `same-as` names {at}, " + ("which has no file for that language" if held is None else
+                                                            f"whose file has no rules and names {held['same-as']}: name that one"))
+    return held
 
 
 def lint_checker(name: str) -> bool:

@@ -1,0 +1,3 @@
+{
+"ec5dd1041763890e": {"answer": [{"filePath": "<root>/eslint.config.mjs", "messages": []}, {"filePath": "<root>/src/a.ts", "messages": [{"column": 8, "line": 1, "message": "Function 'one' has a complexity of 11. Maximum allowed is 10.", "ruleId": "complexity", "severity": 2}, {"column": 8, "line": 14, "message": "Function 'two' has a complexity of 11. Maximum allowed is 10.", "ruleId": "complexity", "severity": 2}]}], "exit": 1, "stderr": ""}
+}

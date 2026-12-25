@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""ESLint for the tests of lint.py (TD-334), offline: it answers a run with what the real 9.39.4 answered for the same files, config and
+arguments, from eslint_runs.json beside it. With ESLINT_REAL=<the real one> it runs that and writes the answer there
+(tests/tools/test_lint_eslint_real.sh --capture). A run it has no answer for fails, saying so."""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+RUNS = Path(__file__).resolve().parent / "eslint_runs.json"
+KEPT = ("ruleId", "severity", "message", "line", "column", "fatal")
+args, root, real = sys.argv[1:], os.getcwd(), os.environ.get("ESLINT_REAL")
+if os.environ.get("ESLINT_LOG"):
+    with open(os.environ["ESLINT_LOG"], "a", encoding="utf-8") as f:
+        f.write(" ".join(args) + "\n")
+if args == ["--version"]:
+    print("v9.39.4")
+    sys.exit(0)
+
+said = list(args)
+if "--suppressions-location" in said:
+    at = said.index("--suppressions-location") + 1
+    assert Path(said[at]).read_text(encoding="utf-8") == "{}"
+    said[at] = "<none>"
+seen = {"args": said}
+for folder, folders, names in os.walk(root):
+    folders[:] = [d for d in folders if d not in ("node_modules", ".git")]
+    for name in names:
+        if re.search(r"\.[cm]?[jt]sx?$", name):
+            path = os.path.join(folder, name)
+            seen[os.path.relpath(path, root)] = Path(path).read_bytes().decode("latin-1")
+key = hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()[:16]
+if real:
+    p = subprocess.run([real, *args], capture_output=True, text=True, check=False)
+    try:
+        answer = [{"filePath": r["filePath"].replace(root, "<root>"), "messages": [{k: m[k] for k in KEPT if k in m} for m in r["messages"]]}
+                  for r in json.loads(p.stdout)]
+    except ValueError:
+        answer = None
+    run = {"answer": answer, "stderr": p.stderr.replace(root, "<root>")[:300], "exit": p.returncode}
+    with open(RUNS, "a+", encoding="utf-8") as f:   # several suites can write it at once
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        runs = {**json.loads(f.read() or "{}"), key: run}
+        f.truncate(0)
+        f.write("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v, sort_keys=True)}" for k, v in sorted(runs.items())) + "\n}\n")
+else:
+    runs = json.loads(RUNS.read_text(encoding="utf-8"))
+if key not in runs:
+    sys.exit(f"tests/fixtures/eslint/eslint_runs.json has no answer for this run ({' '.join(said)[-300:]}): run tests/tools/test_lint_eslint_real.sh --capture")
+run = runs[key]
+if run["answer"] is not None:
+    print(json.dumps(run["answer"]).replace("<root>", root))
+sys.stderr.write(run["stderr"].replace("<root>", root))
+sys.exit(run["exit"])

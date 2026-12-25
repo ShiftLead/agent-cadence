@@ -54,7 +54,7 @@ rm "$R/ruff.toml"; conf; run --measure; says "no ruff config: with no \`select\`
 
 # 3. a repo that has taken no set, or none, or names one
 repo; rm "$R/docs/cadence.toml"; printf 'import os\n' | put src/a.py
-j --no-checker; [ "$rc" = 0 ] && got "3 with no [lint] the newest set and its defaults" '[d["set"], py["tiers"]["dead"]["new"]]' '["2027-01", 1]' || bad "3"
+j --no-checker; [ "$rc" = 0 ] && got "3 with no [lint] the newest set and its defaults" '[d["set"], py["tiers"]["dead"]["new"]]' '["2027-02", 1]' || bad "3"
 printf '[lint]\nset = "none"\nnone-why = "a test"\nskip = ["src/**"]\n' | put docs/cadence.toml; put lib/a.py <<< 'import re'; j --no-checker
 got "3b with set none too, its skip kept" '[r["path"] for r in py["files"]]' '["lib/a.py"]'
 j --set 2026-12; [ "$rc" = 0 ] && ok "3c --set names the set" || bad "3c"

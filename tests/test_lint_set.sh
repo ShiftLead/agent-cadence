@@ -19,7 +19,9 @@ import lint
 RELEASED = {
     "python-2026-12.toml": "d28d9b7c3dbf6df75468f7c31eb6bd52808482a51841bd23b9c5dd64e5598679",
     "python-2027-01.toml": "9cdb210e1df4c6697abedf066f041a406c3600c0953526c8263e5b29dacbedcf",
+    "javascript-2027-02.toml": "2c71d494e75c30fd7aadbcbe5899b4253b1dbb75d42f5c1e5b3349f3b2953305",
 }
+SAME = {"python-2027-02.toml": "python-2027-01.toml"}   # those of one key, which must lead to a released one
 def bare(v):
     if isinstance(v, dict):
         return {k: bare(x) for k, x in v.items() if k not in lint.TEACHING}
@@ -34,8 +36,15 @@ def lead(name, text):
         print(f"{name}: its lead is not one sentence of at most 200 characters ending in a full stop")
     if any("\n" in text[k] for k in lint.TEACHING if k in text):
         print(f"{name}: a text runs over a line")
+def language_of(name):
+    return name.partition("-")[0]
 def check(name, raw):
     d = tomllib.loads(raw)
+    if name in SAME:
+        language, _, generation = name.removesuffix(".toml").partition("-")
+        if lint.cadence_config.lint_generation(generation)[language] != tomllib.load(open("files/lint/" + SAME[name], "rb")):
+            print(f"{name}: it does not lead to {SAME[name]}")
+        return None
     if dated(d):
         return print(f"{name}: holds a TOML date or time, which the digest cannot take")
     got = hashlib.sha256(json.dumps(bare(d), sort_keys=True).encode()).hexdigest()
@@ -48,8 +57,11 @@ def check(name, raw):
             print(f"{name}: {code} has no text, of its own or of its family")
     for kind in ("rule", "family"):
         for k, t in d[kind].items():
-            if kind == "family" or len(t) > 1:
+            if kind == "family" or set(t) - {"tier", "options"}:
                 lead(f"{name} {k}", t)
+    if language_of(name) == "javascript":
+        lead(f"{name} syntax", d["syntax"])
+        return None
     lead(f"{name} format", d["format"])
     checker = d["tool"].get("basedpyright")
     if checker:
@@ -60,7 +72,7 @@ got() { python3 -c "$CHECK$1" 2>&1; }
 out=$(got '
 import os
 on_disk = sorted(n for n in os.listdir("files/lint"))
-if on_disk != sorted(RELEASED): print(f"files/lint holds {on_disk}, the released are {sorted(RELEASED)}")
+if on_disk != sorted([*RELEASED, *SAME]): print(f"files/lint holds {on_disk}, the released are {sorted([*RELEASED, *SAME])}")
 for n in on_disk: check(n, open("files/lint/" + n, encoding="utf-8").read())
 for k, t in lint.OWN.items(): lead("lint.py " + k, t)')
 [ -z "$out" ] && ok "1 each released set is as released, and every code has a text of the right shape" || bad "1 $out"
@@ -95,6 +107,15 @@ same = [k for k in ("rule", "family", "setting", "format", "left-out", "tool") i
 opens = [r for r in ("reportOptionalMemberAccess", "reportArgumentType", "reportAttributeAccessIssue", "reportReturnType") if not any(r.startswith(t) for t in checker["text"])]
 print(*same, *opens)')
 [ -z "$out" ] && ok "3b 2027-01 holds the rules and texts of 2026-12, and a text for each of the commonest type errors" || bad "3b $out"
+
+# 3c. JavaScript: the rules design §2 of TD-334 names, those that take options with them written out, and texts of their own
+out=$(got '
+d = tomllib.load(open("files/lint/javascript-2027-02.toml", "rb")); r = d["rule"]
+tiers = {t: sorted(c for c in r if r[c]["tier"] == t) for t in ("bug", "dead", "complexity", "style")}
+print(len(tiers["bug"]), tiers["dead"], tiers["complexity"], tiers["style"], r["complexity"]["options"], r["eqeqeq"]["options"], len(d["typescript"]["off"]), set(d["typescript"]["off"]) <= set(r))
+print(*(c for c in ("complexity", "no-undef", "no-unused-vars", "no-empty", "eqeqeq") if "lead" not in r[c]))
+print(*(c for c, t in [*r.items(), *d["family"].items()] if "lead" in t and not ("-- <why>" in t["excuse-when"] and "reportUnusedDisableDirectives" in t["excuse-when"])))' | xargs)
+[ "$out" = "58 [no-empty, no-unreachable, no-unused-vars] [complexity] [eqeqeq, no-var, prefer-const] [10] [always, {null: ignore}] 18 True" ] && ok "3c the JavaScript set holds its 65 rules" || bad "3c $out"
 
 if ! command -v ruff >/dev/null 2>&1; then
   echo "SKIP: ruff not installed — the set's codes were not read against it (TD-330)."
