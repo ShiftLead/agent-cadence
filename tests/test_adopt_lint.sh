@@ -16,7 +16,7 @@ adopt() { out=$(cd "$CL" && python3 "$DC/launcher/agent_cadence.py" -C "$CL" ado
 new()   { n=$((n+1)); R="$TMP/r$n"; git init -q -b main "$R"; git -C "$R" config user.name t; }
 toml()  { python3 -c 'import json, sys, tomllib; print(json.dumps(tomllib.load(open(sys.argv[1], "rb")).get("lint")))' "$R/docs/cadence.toml"; }
 quiet() { ! says "The recommended lint rules"; }
-LIVE='{"set": "2027-01", "tiers": "all", "type-checker": "on"}'
+LIVE='{"set": "2027-02", "tiers": "all", "type-checker": "on"}'
 EMPTY=$'{\n  "tools": {}\n}'
 
 # 1. no code: the table is live, the record is empty, and the cure of the repo's own RUF100 is said
@@ -40,16 +40,20 @@ before=$(cat "$R/docs/cadence.toml"); adopt; [ "$rc" = 0 ] && [ "$(cat "$R/docs/
 
 # 2. JavaScript alone: live too, and told that it is not covered
 new; put web/a.js <<< 'let x = 1'; adopt
-[ "$rc" = 0 ] && [ "$(toml)" = "$LIVE" ] && says "javascript: not covered yet: the set 2027-01 has no file for it" && ok "2 with JavaScript alone it is live, and said not to be covered" || bad "2"
+[ "$rc" = 0 ] && [ "$(toml)" = "$LIVE" ] && says "javascript: not measured: git tracks no ESLint config; an \`eslint.config.mjs\` turns it on" && ok "2 with JavaScript alone it is live, and told that ESLint will not run" || bad "2"
 is docs/lint-baseline.json "$EMPTY" "2a with an empty record"
+
+new; put web/a.js <<< 'let x = 1'; put web/eslint.config.mjs <<< 'export default [];'; put web/tsconfig.json <<< '{}'; g add -A; adopt
+[ "$rc" = 0 ] && [ "$(toml)" = null ] && [ ! -e "$R/docs/lint-baseline.json" ] && says "lint.py --measure --repo-config" && ok "2b with an ESLint config it is commented out, and the command is told" || bad "2b"
+says "run the repo's install, which brings its ESLint" && says "4. put the package's install and then" && says "(cd web && npx --no -- tsc --noEmit)" && ok "2c the steps put the install first, and the compiler's line is told" || bad "2c"
 
 # 3. code: the table is commented out, its tiers those the measure recommends, and it can be taken as it says
 new; code; put src/s.py <<< $'"""A module."""\n\nX = "%s" % 1'; put src/i.py <<< $'"""A module."""\n\nimport os'
 printf 'line-length = 99\n[lint]\nselect = ["F"]\n[lint.per-file-ignores]\n"src/i.py" = ["F401"]\n' | put ruff.toml; export BASEDPYRIGHT_LOG="$TMP/log"; adopt; unset BASEDPYRIGHT_LOG
 [ ! -e "$TMP/log" ] && ok "3g the measure runs no type checker, whose packages may not be installed" || bad "3g"
 [ "$rc" = 0 ] && [ "$(toml)" = null ] && [ ! -e "$R/docs/lint-baseline.json" ] && ok "3 with code the table is not live, and no record is written" || bad "3"
-grep -A3 '^# \[lint\]$' "$R/docs/cadence.toml" | cmp -s - <(printf '# [lint]\n# set = "2027-01"\n# tiers = "bug, dead, types, complexity"\n# type-checker = "off"\n') && ok "3a it is commented out, with the measured tiers" || bad "3a $(tail -12 "$R/docs/cadence.toml")"
-says "python: what the set 2027-01 finds, by tier: bug 1, dead 1, types 7, complexity 0, style 1, format " && ok "3b the counts are told" || bad "3b"
+grep -A3 '^# \[lint\]$' "$R/docs/cadence.toml" | cmp -s - <(printf '# [lint]\n# set = "2027-02"\n# tiers = "bug, dead, types, complexity"\n# type-checker = "off"\n') && ok "3a it is commented out, with the measured tiers" || bad "3a $(tail -12 "$R/docs/cadence.toml")"
+says "python: what the set 2027-02 finds, by tier: bug 1, dead 1, types 7, complexity 0, style 1, format " && ok "3b the counts are told" || bad "3b"
 says "turns off F401 in src/i.py" && says "turn each per-file ignore above into a drop" && says "3. agent-cadence run lint.py --baseline" && ok "3c and the per-file ignores to turn into drops, and the next step" || bad "3c"
 before=$(cat "$R/docs/cadence.toml"); adopt; [ "$(cat "$R/docs/cadence.toml")" = "$before" ] && says "1. uncomment the [lint] table" && ! says "add this table" && ok "3f adopted again, it is still told to uncomment the table it has" || bad "3f"
 main; sed -i '/^# \[lint\]$/,/^# type-checker/s/^# //' "$R/docs/cadence.toml"; printf '\n[lint.drop]\n"F401 @ src/i.py" = "a test"\n' >> "$R/docs/cadence.toml"; put ruff.toml <<< 'line-length = 99'; own | cat - "$R/ruff.toml" > "$TMP/c"; cp "$TMP/c" "$R/ruff.toml"
@@ -71,4 +75,7 @@ new; code; printf 'review-model = "haiku"\n' | put docs/cadence.toml; adopt
 [ "$rc" = 0 ] && [ "$(toml)" = null ] && ! grep -q '\[lint\]' "$R/docs/cadence.toml" && ok "5 it gets no [lint], live or not" || bad "5"
 says "add this table at the end of docs/cadence.toml" && says 'tiers = "bug, dead, types, complexity, style"' && says "by tier: bug 1" && ok "5a and is told the counts and the table" || bad "5a"
 new; code; conf; adopt; [ "$rc" = 0 ] && quiet && [ ! -e "$R/docs/lint-baseline.json" ] && ok "5b one with a [lint] is asked nothing" || bad "5b"
+out=$(cd "$DC" && python3 -c 'import sys; sys.path[:0] = ["launcher", "files/scripts"]; import lint, words
+print(all(words.ESLINT_CONFIG_RE.fullmatch(p + n) for n in lint.ESLINT_CONFIGS for p in ("", "web/")), *(n for n in ("eslint.config.json", "my.eslint.config.js", "eslint.config.jsx", "eslintXconfig.js") if words.ESLINT_CONFIG_RE.fullmatch(n)))'); rc=$?
+[ "$out" = True ] && ok "6 the launcher knows the ESLint configs lint.py reads" || bad "6"
 finish

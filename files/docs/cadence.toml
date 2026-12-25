@@ -87,7 +87,8 @@
 #
 # lint.py runs the rules of the [lint] table, the last of this file, and fails while that is commented out: leave it
 # out of the command until then (agent-cadence#TD-335). It comes after the install, in the repo's own environment,
-# since the type checker reads the installed packages (agent-cadence#TD-333); with `type-checker = "off"` it may go first.
+# since the type checker reads the installed packages (agent-cadence#TD-333); with `type-checker = "off"` it may go first,
+# unless the repo has an ESLint config: it runs the ESLint of the install (agent-cadence#TD-334).
 #
 # A narrower command for a PR whose every changed file matches one entry's globs (agent-cadence#TD-155): the
 # globs space-separated, fnmatch on the repo-relative path (`*` crosses `/`); the first entry
@@ -154,9 +155,10 @@
 # lint.py` runs them, in `precheck` before the tests; its --help gives each key, and `exempt`, `skip` and [lint.drop] beside
 # these. A repo that wants none writes `set = "none"` and `none-why = "<why>"`. Adopting a repo that already had
 # code left this table commented out: `agent-cadence run lint.py --measure` counts what it would find. `type-checker`
-# runs basedpyright, which the repo installs among its own tools. The table stays below every key, so that one
+# runs basedpyright, which the repo installs among its own tools; JavaScript and TypeScript are read through the repo's own
+# ESLint, where git tracks an `eslint.config.*` (agent-cadence#TD-334). The table stays below every key, so that one
 # uncommented above does not land inside it.
 [lint]
-set = "2027-01"
+set = "2027-02"
 tiers = "all"
 type-checker = "on"

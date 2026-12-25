@@ -401,6 +401,12 @@ lintbump() {   # lintbump NAME WANTED [LINE…] — a bump of a repo with these 
 }
 lintbump "no [lint]: the newest is named, with the command that measures it" "holds the lint set 2027-02, and this repo has no [lint] in docs/cadence.toml. \`agent-cadence run lint.py --measure --set 2027-02\`"
 lintbump "an older set: the newer is named" "holds the lint set 2027-02, and this repo takes 2026-12." '[lint]' 'set = "2026-12"'
+touch "$SL/files/lint/javascript-2027-02.toml"; git -C "$SL" add -A; git -C "$SL" commit -qm "a set for JavaScript"; L2=$(git -C "$SL" rev-parse HEAD)
+FIRST="put the package's install into \`precheck\`, ahead of lint.py, in a pull request of its own"
+lintbump "an older set and no ESLint config: no word of an install" "takes 2026-12." '[lint]' 'set = "2026-12"'; [[ "$out" != *"$FIRST"* ]] && ok "... (not said)" || bad "bump lint install: $out"
+touch "$RL/eslint.config.mjs"; git -C "$RL" add eslint.config.mjs
+lintbump "an older set and an ESLint config: the install comes first" "$FIRST" '[lint]' 'set = "2026-12"'
+lintbump "no [lint] and an ESLint config: the newest is named" "has no [lint] in docs/cadence.toml"; [[ "$out" != *"$FIRST"* ]] && ok "... and no install is asked" || bad "bump lint install, no table: $out"
 lintbump "the newest taken: nothing said" "" '[lint]' 'set = "2027-02"'
 lintbump "none taken, with its reason: nothing said" "" '[lint]' 'set = "none"' 'none-why = "a test"'
 
