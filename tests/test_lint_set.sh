@@ -18,6 +18,7 @@ import lint
 # setting that changes is a new generation, with a file and a line of its own.
 RELEASED = {
     "python-2026-12.toml": "d28d9b7c3dbf6df75468f7c31eb6bd52808482a51841bd23b9c5dd64e5598679",
+    "python-2027-01.toml": "9cdb210e1df4c6697abedf066f041a406c3600c0953526c8263e5b29dacbedcf",
 }
 def bare(v):
     if isinstance(v, dict):
@@ -50,6 +51,10 @@ def check(name, raw):
             if kind == "family" or len(t) > 1:
                 lead(f"{name} {k}", t)
     lead(f"{name} format", d["format"])
+    checker = d["tool"].get("basedpyright")
+    if checker:
+        for k, t in {"": checker, **checker["text"]}.items():
+            lead(f"{name} basedpyright {k}", t)
 '
 got() { python3 -c "$CHECK$1" 2>&1; }
 out=$(got '
@@ -76,11 +81,20 @@ broken "2f a date is caught" "raw.replace('language = ', 'released = 2026-12-23\
 
 # 3. the codes design §4 asks a text of their own for
 out=$(got '
-d = tomllib.load(open("files/lint/python-2026-12.toml", "rb"))
+d = tomllib.load(open("files/lint/python-2027-01.toml", "rb"))
 own = "E731 E741 E742 E743 BLE001 S110 S112 RUF006 RUF100 PGH004 F401 F841 ERA001 C901 B007 B023 B905 ANN001 ANN002 ANN003 ANN201 ANN202 ANN204 ANN205 ANN206 " \
       "PLW1510 DTZ001 DTZ005 DTZ007 DTZ011 UP012 UP031 UP033 UP037 SIM105 SIM115"
 print(*(c for c in own.split() if "lead" not in d["rule"].get(c, {})))')
 [ -z "$out" ] && ok "3 each code whose cure is its own, or that a trial reported, has its own text" || bad "3 no text of its own: $out"
+
+# 3b. the rules of 2026-12, and the type checker beside them (TD-333)
+out=$(got '
+old, new = (tomllib.load(open(f"files/lint/python-{g}.toml", "rb")) for g in ("2026-12", "2027-01"))
+checker = new["tool"].pop("basedpyright")
+same = [k for k in ("rule", "family", "setting", "format", "left-out", "tool") if old[k] != new[k]]
+opens = [r for r in ("reportOptionalMemberAccess", "reportArgumentType", "reportAttributeAccessIssue", "reportReturnType") if not any(r.startswith(t) for t in checker["text"])]
+print(*same, *opens)')
+[ -z "$out" ] && ok "3b 2027-01 holds the rules and texts of 2026-12, and a text for each of the commonest type errors" || bad "3b $out"
 
 if ! command -v ruff >/dev/null 2>&1; then
   echo "SKIP: ruff not installed — the set's codes were not read against it (TD-330)."
@@ -91,7 +105,7 @@ fi
 # 4. ruff knows every code as stable, and --expand prints a family's codes and no preview one
 out=$(got '
 import os
-d = tomllib.load(open("files/lint/python-2026-12.toml", "rb"))
+d = tomllib.load(open("files/lint/python-2027-01.toml", "rb"))
 r = lint.Ruff(os.getcwd(), d, {"drops": [], "tiers": lint.cadence_config.LINT_TIERS})
 have, said = r.enabled("--select", ",".join(d["rule"]))
 print(*sorted(set(d["rule"]) - set(have)), said)' | xargs)

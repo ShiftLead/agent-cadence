@@ -1,0 +1,593 @@
+# SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/lint/python-2027-01.toml
+# Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
+#
+# The recommended lint set for Python, generation 2027-01 (TD-333, cadence.md §4.12.13): the rules of 2026-12, and the
+# type checker, which that one was released without. scripts/lint.py runs it where a repo's `[lint] set` names it.
+#
+# A released generation never changes, but in its teaching text (`lead`, `why`, `cure`, `example`, `excuse-when`):
+# tests/test_lint_set.sh holds the rest to a digest. A rule added or dropped is a new generation, a file of its own.
+# Each code is written out, never a family, so that a newer ruff adds nothing to the set. `lint.py --expand <family>…`
+# prints a family's stable codes as the installed ruff holds them. This file has no date or time value, which the
+# digest cannot take.
+#
+# No rule of 2026-12 was found mostly wrong by the clean-ups up to 2026-12-24, so each is here.
+
+generation = "2027-01"
+language = "python"
+
+[tool.ruff]
+read-from = "0.16.3"   # the version the codes below were read from
+least = "0.16.3"       # an older one fails
+install = "pip install 'ruff>=0.16.3'"
+
+# The type checker, run where `[lint] type-checker = "on"`. Its rules are those of its level, `basic`, so none is listed.
+[tool.basedpyright]
+read-from = "1.40.2"   # the version its behaviour was tried on
+least = "1.40.2"
+install = "pip install 'basedpyright>=1.40.2'"
+# one text for every type error with none of its own below
+lead = "Make the type hint and the code agree: correct the one that is wrong."
+why = "the checker follows each value from where it is made, so a mismatch is a wrong hint or a line that fails when it is reached."
+cure = "read which value comes from where; then correct the hint, or handle the case it names. Never add an excuse only to get past it."
+excuse-when = "the checker cannot know what is true here: `# pyright: ignore[<rule>] <why>`."
+
+# What a repo's config must hold: `--baseline` writes these where there is no config, and a run fails without them.
+[tool.basedpyright.config]
+typeCheckingMode = "basic"   # or a stricter one; the tool's own default is far stricter
+reportIgnoreCommentWithoutRule = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+# A text of its own for each rule whose name opens so, the longest name first. The commonest over this repo and ShiftLead.
+[tool.basedpyright.text.reportOptional]
+lead = "Handle the case where the value is `None`, before you use it."
+why = "the line fails on the day it is. A value read twice counts too: that the first read was not `None` says nothing of the second."
+cure = "test it first, or, where you read it twice, read it once in a small helper that returns the value or an empty one."
+example = "`x.get(\"k\") if isinstance(x.get(\"k\"), dict) else {}` reads twice; `v = x.get(\"k\")`, then `v if isinstance(v, dict) else {}`, once."
+excuse-when = "a check the checker cannot see rules `None` out: `# pyright: ignore[<rule>] <why>`."
+[tool.basedpyright.text.reportArgumentType]
+lead = "Pass what the function's hint asks for, or widen the hint if the function takes more."
+why = "the function was written for the type it names, and any other can fail far from this call."
+cure = "convert or test the value before the call; where the function does handle it, say so in its hint (`str | None`)."
+excuse-when = "a stand-in passed by a test: `# pyright: ignore[reportArgumentType] <why>`."
+[tool.basedpyright.text.reportAttributeAccessIssue]
+lead = "Use an attribute the type has, or declare the one it is missing."
+why = "either the name is wrong, or the value can be of a type that lacks it."
+cure = "test the type first (`isinstance`); declare it in the class body (`name: str`). Partial classes that share names declare them in one common base."
+excuse-when = "the attribute is made at run time: `# pyright: ignore[reportAttributeAccessIssue] <why>`."
+[tool.basedpyright.text.reportReturnType]
+lead = "Return what the function's hint promises, on every path."
+why = "each caller relies on the hint in place of the body."
+cure = "correct the path that returns something else, or widen the hint (`-> int | None`) and handle that in the callers."
+[tool.basedpyright.text.reportUnnecessaryTypeIgnoreComment]
+lead = "Take away the excuse that excuses nothing."
+why = "it would hide the next error on its line."
+cure = "delete the comment, or the rule it names in vain."
+[tool.basedpyright.text.reportIgnoreCommentWithoutRule]
+lead = "Name the rule an excuse is for."
+why = "one that names none hides every type error on its line, those that come later too."
+cure = "`# pyright: ignore[<rule>] <why>`, with the rule the error shows once the comment is away."
+
+# Passed to ruff over the repo's own. The first is the set's choice. The rest are at ruff's defaults: each can only make
+# a rule of the set report less, so a repo turns a rule down by a drop with its reason and never by one of these.
+[setting]
+"lint.flake8-annotations.mypy-init-return" = true
+"lint.flake8-annotations.ignore-fully-untyped" = false
+"lint.flake8-annotations.suppress-dummy-args" = false
+"lint.flake8-annotations.suppress-none-returning" = false
+"lint.flake8-bugbear.extend-immutable-calls" = []
+"lint.mccabe.max-complexity" = 10
+"lint.pyflakes.allowed-unused-imports" = []
+"lint.pyupgrade.keep-runtime-typing" = false
+
+# Considered and left out.
+[left-out.ANN401]
+why = "a plain `Any`: ShiftLead's `src` would report it in 1,455 places, and what a good hint says is guidance, not a check (cadence.md §7.19)"
+[left-out.ASYNC]
+why = "until shiftlead#TD-3447 has read its 47 ASYNC240 reports and says whether they are faults"
+[left-out.E501]
+why = "a line's length is the format's"
+[left-out.PLR]
+why = "the counts of arguments, branches and statements report hundreds of places and few faults (shiftlead#TD-3447)"
+
+# The `format` tier is one check and no code: `ruff format --check`.
+[format]
+lead = "Format the file with `ruff format`, and change nothing by hand to please it."
+why = "one format, made by a tool, keeps layout out of every review."
+cure = "`ruff format <file>`"
+
+# One text for the codes of a family that have none of their own.
+[family.E4]
+lead = "Put one import on a line, at the top of the file."
+why = "an import further down, or hidden behind another, is missed by whoever reads what the file needs."
+cure = "move it up, one a line; `ruff rule <code>` says more."
+excuse-when = "the import must follow a line that sets up its path: `# noqa: E402 <why>`."
+[family.E7]
+lead = "Write the test the way Python means it."
+why = "`== None` or `not x is y` can give another answer than it seems to, and a bare `except:` also stops Ctrl-C."
+cure = "`is None`, `is not`, `not in`, `isinstance()`, a named exception; `ruff rule <code>` says which."
+[family.E9]
+lead = "Make the file one that ruff can read."
+why = "a file it cannot read is a file nothing checked."
+cure = "look at its permissions and its encoding, which is UTF-8."
+[family.F]
+lead = "Cure what cannot work as written: a name nothing defines, a format that does not match, a test always true."
+why = "the line fails, or does nothing, when it is reached."
+cure = "read the line against the message; `ruff rule <code>` has an example."
+[family.PLE]
+lead = "Cure the error: Python refuses this line or does something else than it says."
+why = "it fails when it is reached, and no test may reach it."
+cure = "`ruff rule <code>` says what is wrong and shows the right form."
+[family.B]
+lead = "Rewrite the line so that it does what it looks as if it does."
+why = "each of these is legal Python that often surprises: a default shared by every call, a comparison thrown away."
+cure = "`ruff rule <code>` shows the trap and the safe form."
+excuse-when = "the surprising behaviour is the one you want: `# noqa: <code> <why>`."
+[family.DTZ]
+lead = "Give every date and time its zone."
+why = "one with no zone is read as local time, so it moves with the machine and cannot be compared with one that has it."
+cure = "pass `timezone.utc` or the zone meant; `ruff rule <code>` has the call."
+example = "`datetime.now(timezone.utc)`"
+excuse-when = "the local day is what a person will read: `# noqa: <code> <why>`."
+[family.I]
+lead = "Let ruff sort the imports."
+why = "one order means two branches that add an import seldom conflict."
+cure = "`ruff check --select I --fix <file>`"
+[family.UP]
+lead = "Write it in the form of the Python this repo supports."
+why = "the old form is longer, and some of it is gone in a later Python."
+cure = "`ruff check --select <code> --fix <file>` does most; if your Python is older than ruff thinks, set `requires-python`."
+[family.SIM]
+lead = "Use the simpler form that says the same."
+why = "fewer branches and lines are fewer places for a fault."
+cure = "`ruff rule <code>` shows the form."
+excuse-when = "the longer form is clearer here: `# noqa: <code> <why>`."
+[family.E70]
+lead = "Put one statement on a line."
+why = "a second one is missed by the reader, and by a breakpoint."
+cure = "split the line; `ruff format` does it."
+
+[rule]
+# bug
+E401 = { tier = "bug" }  # multiple-imports-on-one-line
+E402 = { tier = "bug" }  # module-import-not-at-top-of-file
+E711 = { tier = "bug" }  # none-comparison
+E712 = { tier = "bug" }  # true-false-comparison
+E713 = { tier = "bug" }  # not-in-test
+E714 = { tier = "bug" }  # not-is-test
+E721 = { tier = "bug" }  # type-comparison
+E722 = { tier = "bug" }  # bare-except
+E902 = { tier = "bug" }  # io-error
+F402 = { tier = "bug" }  # import-shadowed-by-loop-var
+F403 = { tier = "bug" }  # undefined-local-with-import-star
+F404 = { tier = "bug" }  # late-future-import
+F405 = { tier = "bug" }  # undefined-local-with-import-star-usage
+F406 = { tier = "bug" }  # undefined-local-with-nested-import-star-usage
+F407 = { tier = "bug" }  # future-feature-not-defined
+F501 = { tier = "bug" }  # percent-format-invalid-format
+F502 = { tier = "bug" }  # percent-format-expected-mapping
+F503 = { tier = "bug" }  # percent-format-expected-sequence
+F504 = { tier = "bug" }  # percent-format-extra-named-arguments
+F505 = { tier = "bug" }  # percent-format-missing-argument
+F506 = { tier = "bug" }  # percent-format-mixed-positional-and-named
+F507 = { tier = "bug" }  # percent-format-positional-count-mismatch
+F508 = { tier = "bug" }  # percent-format-star-requires-sequence
+F509 = { tier = "bug" }  # percent-format-unsupported-format-character
+F521 = { tier = "bug" }  # string-dot-format-invalid-format
+F522 = { tier = "bug" }  # string-dot-format-extra-named-arguments
+F523 = { tier = "bug" }  # string-dot-format-extra-positional-arguments
+F524 = { tier = "bug" }  # string-dot-format-missing-arguments
+F525 = { tier = "bug" }  # string-dot-format-mixing-automatic
+F541 = { tier = "bug" }  # f-string-missing-placeholders
+F601 = { tier = "bug" }  # multi-value-repeated-key-literal
+F602 = { tier = "bug" }  # multi-value-repeated-key-variable
+F621 = { tier = "bug" }  # expressions-in-star-assignment
+F622 = { tier = "bug" }  # multiple-starred-expressions
+F631 = { tier = "bug" }  # assert-tuple
+F632 = { tier = "bug" }  # is-literal
+F633 = { tier = "bug" }  # invalid-print-syntax
+F634 = { tier = "bug" }  # if-tuple
+F701 = { tier = "bug" }  # break-outside-loop
+F702 = { tier = "bug" }  # continue-outside-loop
+F704 = { tier = "bug" }  # yield-outside-function
+F706 = { tier = "bug" }  # return-outside-function
+F707 = { tier = "bug" }  # default-except-not-last
+F722 = { tier = "bug" }  # forward-annotation-syntax-error
+F811 = { tier = "bug" }  # redefined-while-unused
+F821 = { tier = "bug" }  # undefined-name
+F822 = { tier = "bug" }  # undefined-export
+F823 = { tier = "bug" }  # undefined-local
+F842 = { tier = "bug" }  # unused-annotation
+F901 = { tier = "bug" }  # raise-not-implemented
+PLE0100 = { tier = "bug" }  # yield-in-init
+PLE0101 = { tier = "bug" }  # return-in-init
+PLE0115 = { tier = "bug" }  # nonlocal-and-global
+PLE0116 = { tier = "bug" }  # continue-in-finally
+PLE0117 = { tier = "bug" }  # nonlocal-without-binding
+PLE0118 = { tier = "bug" }  # load-before-global-declaration
+PLE0237 = { tier = "bug" }  # non-slot-assignment
+PLE0241 = { tier = "bug" }  # duplicate-bases
+PLE0302 = { tier = "bug" }  # unexpected-special-method-signature
+PLE0303 = { tier = "bug" }  # invalid-length-return-type
+PLE0304 = { tier = "bug" }  # invalid-bool-return-type
+PLE0305 = { tier = "bug" }  # invalid-index-return-type
+PLE0307 = { tier = "bug" }  # invalid-str-return-type
+PLE0308 = { tier = "bug" }  # invalid-bytes-return-type
+PLE0309 = { tier = "bug" }  # invalid-hash-return-type
+PLE0604 = { tier = "bug" }  # invalid-all-object
+PLE0605 = { tier = "bug" }  # invalid-all-format
+PLE0643 = { tier = "bug" }  # potential-index-error
+PLE0704 = { tier = "bug" }  # misplaced-bare-raise
+PLE1132 = { tier = "bug" }  # repeated-keyword-argument
+PLE1142 = { tier = "bug" }  # await-outside-async
+PLE1205 = { tier = "bug" }  # logging-too-many-args
+PLE1206 = { tier = "bug" }  # logging-too-few-args
+PLE1300 = { tier = "bug" }  # bad-string-format-character
+PLE1307 = { tier = "bug" }  # bad-string-format-type
+PLE1310 = { tier = "bug" }  # bad-str-strip-call
+PLE1507 = { tier = "bug" }  # invalid-envvar-value
+PLE1519 = { tier = "bug" }  # singledispatch-method
+PLE1520 = { tier = "bug" }  # singledispatchmethod-function
+PLE1700 = { tier = "bug" }  # yield-from-in-async-function
+PLE2502 = { tier = "bug" }  # bidirectional-unicode
+PLE2510 = { tier = "bug" }  # invalid-character-backspace
+PLE2512 = { tier = "bug" }  # invalid-character-sub
+PLE2513 = { tier = "bug" }  # invalid-character-esc
+PLE2514 = { tier = "bug" }  # invalid-character-nul
+PLE2515 = { tier = "bug" }  # invalid-character-zero-width-space
+B002 = { tier = "bug" }  # unary-prefix-increment-decrement
+B003 = { tier = "bug" }  # assignment-to-os-environ
+B004 = { tier = "bug" }  # unreliable-callable-check
+B005 = { tier = "bug" }  # strip-with-multi-characters
+B006 = { tier = "bug" }  # mutable-argument-default
+B008 = { tier = "bug" }  # function-call-in-default-argument
+B009 = { tier = "bug" }  # get-attr-with-constant
+B010 = { tier = "bug" }  # set-attr-with-constant
+B011 = { tier = "bug" }  # assert-false
+B012 = { tier = "bug" }  # jump-statement-in-finally
+B013 = { tier = "bug" }  # redundant-tuple-in-exception-handler
+B014 = { tier = "bug" }  # duplicate-handler-exception
+B015 = { tier = "bug" }  # useless-comparison
+B016 = { tier = "bug" }  # raise-literal
+B017 = { tier = "bug" }  # assert-raises-exception
+B018 = { tier = "bug" }  # useless-expression
+B019 = { tier = "bug" }  # cached-instance-method
+B020 = { tier = "bug" }  # loop-variable-overrides-iterator
+B021 = { tier = "bug" }  # f-string-docstring
+B022 = { tier = "bug" }  # useless-contextlib-suppress
+B024 = { tier = "bug" }  # abstract-base-class-without-abstract-method
+B025 = { tier = "bug" }  # duplicate-try-block-exception
+B026 = { tier = "bug" }  # star-arg-unpacking-after-keyword-arg
+B027 = { tier = "bug" }  # empty-method-without-abstract-decorator
+B028 = { tier = "bug" }  # no-explicit-stacklevel
+B029 = { tier = "bug" }  # except-with-empty-tuple
+B030 = { tier = "bug" }  # except-with-non-exception-classes
+B031 = { tier = "bug" }  # reuse-of-groupby-generator
+B032 = { tier = "bug" }  # unintentional-type-annotation
+B033 = { tier = "bug" }  # duplicate-value
+B034 = { tier = "bug" }  # re-sub-positional-args
+B035 = { tier = "bug" }  # static-key-dict-comprehension
+B039 = { tier = "bug" }  # mutable-contextvar-default
+B904 = { tier = "bug" }  # raise-without-from-inside-except
+B911 = { tier = "bug" }  # batched-without-explicit-strict
+B912 = { tier = "bug" }  # map-without-explicit-strict
+DTZ002 = { tier = "bug" }  # call-datetime-today
+DTZ003 = { tier = "bug" }  # call-datetime-utcnow
+DTZ004 = { tier = "bug" }  # call-datetime-utcfromtimestamp
+DTZ006 = { tier = "bug" }  # call-datetime-fromtimestamp
+DTZ012 = { tier = "bug" }  # call-date-fromtimestamp
+DTZ901 = { tier = "bug" }  # datetime-min-max
+# dead
+# types
+# complexity
+# style
+E701 = { tier = "style" }  # multiple-statements-on-one-line-colon
+E702 = { tier = "style" }  # multiple-statements-on-one-line-semicolon
+E703 = { tier = "style" }  # useless-semicolon
+I001 = { tier = "style" }  # unsorted-imports
+I002 = { tier = "style" }  # missing-required-import
+UP001 = { tier = "style" }  # useless-metaclass-type
+UP003 = { tier = "style" }  # type-of-primitive
+UP004 = { tier = "style" }  # useless-object-inheritance
+UP005 = { tier = "style" }  # deprecated-unittest-alias
+UP006 = { tier = "style" }  # non-pep585-annotation
+UP007 = { tier = "style" }  # non-pep604-annotation-union
+UP008 = { tier = "style" }  # super-call-with-parameters
+UP009 = { tier = "style" }  # utf8-encoding-declaration
+UP010 = { tier = "style" }  # unnecessary-future-import
+UP011 = { tier = "style" }  # lru-cache-without-parameters
+UP013 = { tier = "style" }  # convert-typed-dict-functional-to-class
+UP014 = { tier = "style" }  # convert-named-tuple-functional-to-class
+UP015 = { tier = "style" }  # redundant-open-modes
+UP017 = { tier = "style" }  # datetime-timezone-utc
+UP018 = { tier = "style" }  # native-literals
+UP019 = { tier = "style" }  # typing-text-str-alias
+UP020 = { tier = "style" }  # open-alias
+UP021 = { tier = "style" }  # replace-universal-newlines
+UP022 = { tier = "style" }  # replace-stdout-stderr
+UP023 = { tier = "style" }  # deprecated-c-element-tree
+UP024 = { tier = "style" }  # os-error-alias
+UP025 = { tier = "style" }  # unicode-kind-prefix
+UP026 = { tier = "style" }  # deprecated-mock-import
+UP028 = { tier = "style" }  # yield-in-for-loop
+UP029 = { tier = "style" }  # unnecessary-builtin-import
+UP030 = { tier = "style" }  # format-literals
+UP032 = { tier = "style" }  # f-string
+UP034 = { tier = "style" }  # extraneous-parentheses
+UP035 = { tier = "style" }  # deprecated-import
+UP036 = { tier = "style" }  # outdated-version-block
+UP039 = { tier = "style" }  # unnecessary-class-parentheses
+UP040 = { tier = "style" }  # non-pep695-type-alias
+UP041 = { tier = "style" }  # timeout-error-alias
+UP042 = { tier = "style" }  # replace-str-enum
+UP043 = { tier = "style" }  # unnecessary-default-type-args
+UP044 = { tier = "style" }  # non-pep646-unpack
+UP045 = { tier = "style" }  # non-pep604-annotation-optional
+UP046 = { tier = "style" }  # non-pep695-generic-class
+UP047 = { tier = "style" }  # non-pep695-generic-function
+UP049 = { tier = "style" }  # private-type-parameter
+UP050 = { tier = "style" }  # useless-class-metaclass-type
+SIM101 = { tier = "style" }  # duplicate-isinstance-call
+SIM102 = { tier = "style" }  # collapsible-if
+SIM103 = { tier = "style" }  # needless-bool
+SIM107 = { tier = "style" }  # return-in-try-except-finally
+SIM108 = { tier = "style" }  # if-else-block-instead-of-if-exp
+SIM109 = { tier = "style" }  # compare-with-tuple
+SIM110 = { tier = "style" }  # reimplemented-builtin
+SIM112 = { tier = "style" }  # uncapitalized-environment-variables
+SIM113 = { tier = "style" }  # enumerate-for-loop
+SIM114 = { tier = "style" }  # if-with-same-arms
+SIM116 = { tier = "style" }  # if-else-block-instead-of-dict-lookup
+SIM117 = { tier = "style" }  # multiple-with-statements
+SIM118 = { tier = "style" }  # in-dict-keys
+SIM201 = { tier = "style" }  # negate-equal-op
+SIM202 = { tier = "style" }  # negate-not-equal-op
+SIM208 = { tier = "style" }  # double-negation
+SIM210 = { tier = "style" }  # if-expr-with-true-false
+SIM211 = { tier = "style" }  # if-expr-with-false-true
+SIM212 = { tier = "style" }  # if-expr-with-twisted-arms
+SIM220 = { tier = "style" }  # expr-and-not-expr
+SIM221 = { tier = "style" }  # expr-or-not-expr
+SIM222 = { tier = "style" }  # expr-or-true
+SIM223 = { tier = "style" }  # expr-and-false
+SIM300 = { tier = "style" }  # yoda-conditions
+SIM401 = { tier = "style" }  # if-else-block-instead-of-dict-get
+SIM905 = { tier = "style" }  # split-static-string
+SIM910 = { tier = "style" }  # dict-get-with-none-default
+SIM911 = { tier = "style" }  # zip-dict-keys-and-values
+
+[rule.BLE001]  # blind-except
+tier = "bug"
+lead = "Catch the exceptions you expect, and let the rest rise."
+why = "a catch-all also hides the fault you did not expect, and the run goes on wrong."
+cure = "name them, `except (OSError, ValueError):`."
+excuse-when = "a loop that must outlive any one item's failure, which logs it: `# noqa: BLE001 <why>`."
+
+[rule.S110]  # try-except-pass
+tier = "bug"
+lead = "Say what happened when you catch an error, or do not catch it."
+why = "an error dropped with `pass` reads as success, and nobody learns that it came."
+cure = "log it, return what tells the caller, or let it rise."
+excuse-when = "the failure changes nothing for anyone: `# noqa: S110 <why>`."
+
+[rule.S112]  # try-except-continue
+tier = "bug"
+lead = "Say which item failed before you go on to the next."
+why = "an item skipped in silence is missing from the result, and the result looks whole."
+cure = "log the item and the error before `continue`, or collect them and report at the end."
+excuse-when = "a skipped item is expected and changes nothing: `# noqa: S112 <why>`."
+
+[rule.RUF006]  # asyncio-dangling-task
+tier = "bug"
+lead = "Keep a reference to every task you start."
+why = "Python may drop a task that nothing holds before it ends, and its error with it."
+cure = "hold it until it is done."
+example = "`t = asyncio.create_task(run())`, then `tasks.add(t)` and `t.add_done_callback(tasks.discard)`"
+
+[rule.PLW1508]  # invalid-envvar-default
+tier = "bug"
+lead = "Give `os.environ.get` a default that is a string, or none."
+why = "a variable that is set is always a string, so another type appears only when it is unset, where no test looks."
+cure = "write the default as text and convert the result."
+example = "`int(os.environ.get(\"LIMIT\", \"10\"))`"
+
+[rule.PLW1510]  # subprocess-run-without-check
+tier = "bug"
+lead = "Say at every `subprocess.run` whether a failed command raises."
+why = "without `check` a failed command goes by in silence, and the reader cannot tell if that was meant."
+cure = "`check=True`, or `check=False` where the code reads `returncode` itself."
+
+[rule.DTZ001]  # call-datetime-without-tzinfo
+tier = "bug"
+lead = "Give `datetime(...)` its zone."
+why = "one with no zone is read as local time, and comparing it with one that has a zone raises."
+cure = "`datetime(2026, 1, 2, tzinfo=timezone.utc)`"
+
+[rule.DTZ005]  # call-datetime-now-without-tzinfo
+tier = "bug"
+lead = "Give `datetime.now()` a zone."
+why = "without one it is the machine's local time, so two machines, or one across a clock change, disagree."
+cure = "`datetime.now(timezone.utc)`; to show a person local time, add `.astimezone()`."
+excuse-when = "the local clock is what is meant: `# noqa: DTZ005 <why>`."
+
+[rule.DTZ007]  # call-datetime-strptime-without-zone
+tier = "bug"
+lead = "Give a time read from text its zone."
+why = "`strptime` with no `%z` gives a time with no zone, which is then read as local."
+cure = "`datetime.strptime(s, fmt).replace(tzinfo=timezone.utc)`, or `%z` in the format."
+excuse-when = "only the date is used: `# noqa: DTZ007 <why>`."
+
+[rule.DTZ011]  # call-date-today
+tier = "bug"
+lead = "Say whose day it is, in place of `date.today()`."
+why = "it is the machine's local day, which for hours of each day is not the day in UTC."
+cure = "`datetime.now(timezone.utc).date()`"
+excuse-when = "the person's own day is what is meant: `# noqa: DTZ011 <why>`."
+
+[rule.B007]  # unused-loop-control-variable
+tier = "bug"
+lead = "Name a loop variable you do not use with a leading underscore."
+why = "an unused one is often the wrong name used in the body."
+cure = "use it, or write `_name`; for a dict's keys or values alone, loop over `d` or `d.values()`."
+
+[rule.B023]  # function-uses-loop-variable
+tier = "bug"
+lead = "Give a function made in a loop its own copy of the loop's variable."
+why = "it reads the variable when it is called, so every one made in the loop sees the last value."
+cure = "bind it as a default, `lambda x=x: use(x)`, or with `functools.partial`."
+excuse-when = "it is called before the loop goes on: `# noqa: B023 <why>`."
+
+[rule.B905]  # zip-without-explicit-strict
+tier = "bug"
+lead = "Say with `strict=` what `zip` does when the lengths differ."
+why = "without it `zip` stops at the shortest and drops the rest in silence."
+cure = "`strict=True` where they must match, `strict=False` where the rest is meant to be dropped."
+
+[rule.E731]  # lambda-assignment
+tier = "style"
+lead = "Use `def` for a function that has a name."
+why = "a lambda given a name still calls itself `<lambda>` in a traceback, and has no room for its types."
+cure = "`def double(x: int) -> int:`, with the body as its `return`."
+
+[rule.E741]  # ambiguous-variable-name
+tier = "style"
+lead = "Give a variable called `l`, `O` or `I` a longer name."
+why = "in many fonts it cannot be told from `1` or `0`."
+cure = "say what it holds: `line`, `total`."
+
+[rule.E742]  # ambiguous-class-name
+tier = "bug"
+lead = "Give a class called `l`, `O` or `I` a longer name."
+why = "in many fonts it cannot be told from `1` or `0`."
+cure = "say what it is."
+
+[rule.E743]  # ambiguous-function-name
+tier = "bug"
+lead = "Give a function called `l`, `O` or `I` a longer name."
+why = "in many fonts it cannot be told from `1` or `0`."
+cure = "say what it does."
+
+[rule.F401]  # unused-import
+tier = "dead"
+lead = "Remove the import nothing uses."
+why = "it says the file needs something it does not, and costs time at each start."
+cure = "`ruff check --select F401 --fix <file>`"
+excuse-when = "the import is there for its effect, or for others to take from here: `# noqa: F401 <why>`; for a whole package, a `\"F401 @ **/__init__.py\"` drop."
+
+[rule.F841]  # unused-variable
+tier = "dead"
+lead = "Remove the variable nothing reads, or use it."
+why = "a result assigned and not read is often a check somebody forgot to write."
+cure = "drop the name and keep the call if its effect is wanted; name a part you must unpack `_x`."
+
+[rule.ERA001]  # commented-out-code
+tier = "dead"
+lead = "Delete commented-out code; git keeps it."
+why = "it is never run, so it goes stale, and a reader cannot tell whether it was meant to come back."
+cure = "delete it, or say in words why the code is not there."
+excuse-when = "it is an example or prose that only looks like code: `# noqa: ERA001 <why>`."
+
+[rule.PGH004]  # blanket-noqa
+tier = "dead"
+lead = "Name the rule an excuse is for."
+why = "a bare `# noqa` also hides every fault the line gains later."
+cure = "`# noqa: <code> <why>`, with the code that is reported."
+
+[rule.RUF100]  # unused-noqa
+tier = "dead"
+lead = "Take away an excuse that excuses nothing."
+why = "it tells the reader of a fault that is not there, and would hide the next one."
+cure = "remove the code the message names, and the comment when none is left; `lint.py --fix-stale` does it for you."
+
+[rule.ANN001]  # missing-type-function-argument
+tier = "types"
+lead = "Give every argument its type."
+why = "the hint is what a reader, an editor and a type checker know of the value."
+cure = "`def f(path: str, limit: int = 10) -> bool:`; say what it is, not `Any` to be done with it."
+
+[rule.ANN002]  # missing-type-args
+tier = "types"
+lead = "Give `*args` the type of one argument."
+why = "without it nothing the function is called with is checked."
+cure = "`*args: str`, where each is a `str`."
+
+[rule.ANN003]  # missing-type-kwargs
+tier = "types"
+lead = "Give `**kwargs` the type of one value."
+why = "without it nothing the function is called with is checked."
+cure = "`**kwargs: int`, where each value is an `int`; better, name the arguments."
+
+[rule.ANN201]  # missing-return-type-undocumented-public-function
+tier = "types"
+lead = "Say what a function returns."
+why = "without it every caller must read the body, and a branch that returns nothing goes unseen."
+cure = "`-> str`, `-> str | None` where it may find nothing, `-> None` where it returns nothing."
+
+[rule.ANN202]  # missing-return-type-private-function
+tier = "types"
+lead = "Say what a private function returns."
+why = "its callers are in this file, and they too read the hint in place of the body."
+cure = "`-> str`, `-> str | None` where it may find nothing, `-> None` where it returns nothing."
+
+[rule.ANN204]  # missing-return-type-special-method
+tier = "types"
+lead = "Say what a special method returns."
+why = "Python relies on the type: `__len__` must give an `int`, `__init__` nothing."
+cure = "`-> None` for `__init__` (needed only while no argument has a type), `-> str` for `__repr__`."
+
+[rule.ANN205]  # missing-return-type-static-method
+tier = "types"
+lead = "Say what a static method returns."
+why = "it is a function like any other, and its callers read the hint in place of the body."
+cure = "`-> str`, or `-> None` where it returns nothing."
+
+[rule.ANN206]  # missing-return-type-class-method
+tier = "types"
+lead = "Say what a class method returns."
+why = "most of them make the object, and the hint says which."
+cure = "`-> Self` (from `typing`, or `typing_extensions` before Python 3.11) where it returns an instance, else the type."
+
+[rule.C901]  # complex-structure
+tier = "complexity"
+lead = "Split a function that takes more than ten paths, at a line where one job ends."
+why = "nobody can hold that many paths in mind, and tests seldom reach them all."
+cure = "move a whole step into a function whose name says it; return early; put a chain of `if` in a table."
+excuse-when = "it is clearer whole, as a flat list of cases or a parser: `# noqa: C901 <why>`."
+
+[rule.UP012]  # unnecessary-encode-utf8
+tier = "style"
+lead = "Drop the encoding from `.encode(\"utf-8\")`, or write the bytes."
+why = "UTF-8 is the default, so the argument says nothing."
+cure = "`ruff check --select UP012 --fix <file>`"
+
+[rule.UP031]  # printf-string-formatting
+tier = "style"
+lead = "Use an f-string in place of `%` formatting."
+why = "with `%` a value that is a tuple is taken for several, and the names stand far from their places."
+cure = "`f\"{name}: {count}\"`"
+excuse-when = "the text is a template kept apart from its values: `# noqa: UP031 <why>`."
+
+[rule.UP033]  # lru-cache-with-maxsize-none
+tier = "style"
+lead = "Use `functools.cache` in place of `lru_cache(maxsize=None)`."
+why = "it is the same cache under the name that says so."
+cure = "`ruff check --select UP033 --fix <file>`"
+
+[rule.UP037]  # quoted-annotation
+tier = "style"
+lead = "Take the quotes off a type hint that does not need them."
+why = "with `from __future__ import annotations` no hint is evaluated, so the quotes only hide it."
+cure = "`ruff check --select UP037 --fix <file>`"
+
+[rule.SIM105]  # suppressible-exception
+tier = "style"
+lead = "Use `contextlib.suppress` where an error is meant to be ignored."
+why = "it says in one line that the error is expected."
+cure = "`with contextlib.suppress(FileNotFoundError):`, and the call indented under it."
+excuse-when = "the handler's comment says more than the short form can: `# noqa: SIM105 <why>`."
+
+[rule.SIM115]  # open-file-with-context-handler
+tier = "style"
+lead = "Open a file in a `with`."
+why = "otherwise it stays open until Python happens to drop it, and what was written may not reach the disk."
+cure = "`with open(p) as f:`"
+excuse-when = "the file must outlive the function, which hands it on: `# noqa: SIM115 <why>`."

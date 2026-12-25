@@ -427,6 +427,7 @@ LINT_TIERS = ("bug", "dead", "types", "complexity", "style", "format")   # the c
 LINT_FIELDS = ("set", "none-why", "tiers", "type-checker", "exempt", "skip", "drop")
 LINT_DEFAULTS = {"tiers": "bug, dead, types, complexity, style", "type-checker": "off",
                  "exempt": ["tests/**", "**/test_*.py", "**/conftest.py"], "skip": [], "drop": {}}
+CHECKER = "basedpyright"   # the type checker `type-checker = "on"` runs
 LINT_ALWAYS = "RUF100"   # always on: without it a stale excuse would hide the next fault
 _GENERATION_RE = re.compile(r"\d{4}-\d{2}")
 
@@ -450,6 +451,11 @@ def lint_generation(name: str) -> dict[str, dict]:
         if n.endswith(f"-{name}.toml"):
             out[n.removesuffix(f"-{name}.toml")] = load(os.path.join(LINT_DIR, n)) or {}
     return out
+
+
+def lint_checker(name: str) -> bool:
+    """Whether a generation holds a type checker."""
+    return any(CHECKER in lang.get("tool", {}) for lang in lint_generation(name).values())
 
 
 def split_drop(key: str) -> tuple[str, str | None]:
@@ -498,7 +504,7 @@ def _lint_tiers(v: str) -> list[str]:
     return [t for t in LINT_TIERS if t in names]
 
 
-def _lint_problems(label: str, v) -> list[str]:  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
+def _lint_problems(label: str, v: object) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     if label != REPO_FILE:
         return [f"{label}: [{LINT_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
     if not isinstance(v, dict):
@@ -527,7 +533,10 @@ def _lint_problems(label: str, v) -> list[str]:  # noqa: ANN001, C901  [cadence-
     if v.get("type-checker", "off") not in ("on", "off"):
         out.append(f"{at} type-checker must be on or off, not {v['type-checker']!r}")
     elif v.get("type-checker") == "on":
-        out.append(f"{at} type-checker = \"on\": no type checker is run yet (TD-333); write \"off\"")
+        # `codes` is set where `set` names a generation this payload holds
+        if codes is not None and not lint_checker(str(name)):
+            first = next((g for g in lint_generations() if lint_checker(g)), "none here")
+            out.append(f"{at} type-checker = \"on\": the set {name} holds no type checker; the first that does is {first}")
     for k in ("exempt", "skip"):
         if not isinstance(v.get(k, []), list) or not all(isinstance(g, str) and g.strip() for g in v.get(k, [])):
             out.append(f"{at} {k} must be a list of glob strings, not {v[k]!r}")

@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""basedpyright for the tests of lint.py (TD-333), offline: it answers a run with what the real one answered for the same files, config,
+record and arguments, from basedpyright_runs.json beside it. With BASEDPYRIGHT_REAL=<the real one> it runs that and writes the answer
+there (tests/tools/test_lint_types_real.sh --capture). A run it has no answer for fails, saying so."""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+RUNS = Path(__file__).resolve().parent / "basedpyright_runs.json"
+args, root, real = sys.argv[1:], os.getcwd(), os.environ.get("BASEDPYRIGHT_REAL")
+if os.environ.get("BASEDPYRIGHT_LOG"):
+    with open(os.environ["BASEDPYRIGHT_LOG"], "a", encoding="utf-8") as f:
+        f.write(" ".join(args) + "\n")
+if args == ["--version"]:
+    print("basedpyright 1.40.2\nbased on pyright 1.1.414")
+    sys.exit(0)
+
+copy = args[args.index("--baselinefile") + 1]
+tmp = os.path.dirname(copy)
+
+
+def plain(text: str) -> str:
+    """The text with what differs from one machine and one run to the next taken out."""
+    here = "%d.%d" % sys.version_info[:2]
+    return text.replace(tmp, "<tmp>").replace(root, "<root>").replace(f'"pythonVersion": "{here}"', '"pythonVersion": "<here>"')
+
+
+said = plain("\n".join(args)).split("\n")
+at = said.index("--threads")
+del said[at:at + 2]
+if "--pythonpath" in said and not said[said.index("--pythonpath") + 1].startswith("<root>"):
+    said[said.index("--pythonpath") + 1] = "<on PATH>"
+seen = {"args": said}
+for folder, _, names in os.walk(root):
+    if "/.git" in folder or "/bin" in folder:
+        continue
+    for name in names:
+        path = os.path.join(folder, name)
+        if name.endswith((".py", ".pyi")) or name in ("pyrightconfig.json", "pyproject.toml"):
+            seen[re.sub(r"python3\.\d+", "python3", os.path.relpath(path, root))] = plain(Path(path).read_text(encoding="utf-8"))
+for name in os.listdir(tmp):
+    seen[f"<tmp>/{name}"] = plain(Path(tmp, name).read_text(encoding="utf-8"))
+key = hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()[:16]
+if real:
+    p = subprocess.run([real, *args], capture_output=True, text=True, check=False)
+    out = re.sub(r'(?m)^ *"(time|timeInSec)": .*\n', "", plain(p.stdout))
+    out = re.sub(r",(\s*\})", r"\1", out)   # the comma that stood before `timeInSec`
+    answer = {"stdout": out, "stderr": plain(p.stderr), "exit": p.returncode, "record": json.loads(Path(copy).read_text(encoding="utf-8"))}
+    with open(RUNS, "a+", encoding="utf-8") as f:   # several suites can write it at once
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        runs = {**json.loads(f.read() or "{}"), key: answer}
+        f.truncate(0)
+        f.write(json.dumps(runs, indent=1, sort_keys=True) + "\n")
+else:
+    runs = json.loads(RUNS.read_text(encoding="utf-8"))
+if key not in runs:
+    sys.exit(f"tests/fixtures/checker/basedpyright_runs.json has no answer for this run ({' '.join(said)}): run tests/tools/test_lint_types_real.sh --capture")
+run = runs[key]
+Path(copy).write_text(json.dumps(run["record"]), encoding="utf-8")
+sys.stdout.write(run["stdout"].replace("<root>", root))
+sys.stderr.write(run["stderr"].replace("<root>", root).replace("<tmp>", tmp))
+sys.exit(run["exit"])

@@ -61,7 +61,7 @@ written exactly `[agent-cadence]` (the form the shims and the SessionStart line 
 shims by the tree's install_git_hooks.sh, and registers the repo on the roster, last. It commits
 nothing. It measures the repo with the recommended lint set (`lint.py --measure`, TD-335): the docs/cadence.toml it
 seeds keeps its [lint] table live, with an empty record, where the set finds no code to read, and has it commented out
-where there is code, the recommended tiers in it; to a docs/cadence.toml that exists it adds none and prints the table. `adopt --migrate`, which only `sync.sh --pin <repo>` runs, is the migration (*Decision* 11):
+where there is code, the recommended tiers and `type-checker` in it; to a docs/cadence.toml that exists it adds none and prints the table. `adopt --migrate`, which only `sync.sh --pin <repo>` runs, is the migration (*Decision* 11):
 the same, on a clean synced checkout, after retiring each synced copy that still matches its lock
 hash (an edited one is kept, with a WARN) and the lock; it lists the repo's own files that name
 `scripts/` and edits none of them. On a constellation's home (a `docs/nested-repos.txt`) it first reads each sibling's
@@ -716,18 +716,18 @@ def _lint(dest: str, *args: str) -> tuple[int, str, str]:
     return p.returncode, p.stdout, p.stderr
 
 
-def _lint_measure(dest: str) -> tuple[bool, str, list[str]]:
-    """(whether the set has code to read here, the tiers it recommends, what the person is told of it), from
-    `lint.py --measure`, which changes nothing. Where it cannot run there may be code, and what stopped it is told."""
+def _lint_measure(dest: str) -> tuple[bool, str, str, list[str]]:
+    """(whether the set has code to read here, the tiers it recommends, `on` or `off` for the type checker, what the
+    person is told of it), from `lint.py --measure`, which changes nothing. The type checker is not run, since it needs the repo's install. Where it cannot run there may be code, and what stopped it is told."""
     import json
-    rc, out, err = _lint(dest, "--measure", "--json")
+    rc, out, err = _lint(dest, "--measure", "--json", "--no-checker")
     said = [ln for ln in err.splitlines() if ln.strip()]
     try:
         found = json.loads(out) if rc == 0 else None
     except ValueError:
         found, said = None, [*said, "its answer could not be read"]
     if found is None:
-        return True, LINT_FALLBACK, ["this repo's code could not be measured:", *(f"  {ln}" for ln in said or [f"lint.py exited {rc}"])]
+        return True, LINT_FALLBACK, "off", ["this repo's code could not be measured:", *(f"  {ln}" for ln in said or [f"lint.py exited {rc}"])]
     lines, code = [], False
     for language, part in found["languages"].items():
         if part["measured"]:
@@ -737,15 +737,15 @@ def _lint_measure(dest: str) -> tuple[bool, str, list[str]]:
                          + " (`agent-cadence run lint.py --measure` lists them)")
         else:
             lines.append(f"{language}: not covered yet: {part['why']}")
-    return code, ", ".join(found["recommend"]["tiers"]), [*lines, *said]
+    return code, ", ".join(found["recommend"]["tiers"]), found["recommend"]["type_checker"], [*lines, *said]
 
 
-def _lint_off(seed: str, tiers: str) -> tuple[str, str]:
-    """(the seed's docs/cadence.toml with its [lint] table commented out and these tiers in it, that table live)."""
+def _lint_off(seed: str, tiers: str, checker: str) -> tuple[str, str]:
+    """(the seed's docs/cadence.toml with its [lint] table commented out, these tiers and this `type-checker` in it, that table live)."""
     m = LINT_TABLE_RE.search(seed)
     if m is None:
         raise ValueError("the seed's docs/cadence.toml does not end in a [lint] table")
-    table = re.sub(r"(?m)^tiers = .*$", f'tiers = "{tiers}"', m[0])
+    table = re.sub(r"(?m)^tiers = .*$", f'tiers = "{tiers}"', re.sub(r"(?m)^type-checker = .*$", f'type-checker = "{checker}"', m[0]))
     return seed[:m.start()] + "".join(f"# {ln}" for ln in table.splitlines(keepends=True)), table
 
 
@@ -757,8 +757,9 @@ def _lint_steps(own: str | None) -> list[str]:
     return ["To take the set, in a pull request of its own (nothing makes a repo take it, cadence.md §4.12.13):",
             f"  1. {first[0]}", *first[1:],
             "  2. do what the lines above ask of the repo's ruff config, if they ask anything",
-            "  3. agent-cadence run lint.py --baseline, and commit it with a `Lint-change: <why>` trailer",
-            "  4. put `agent-cadence run lint.py &&` first in `precheck`, and run agent-cadence run lint.py by hand before",
+            "  3. agent-cadence run lint.py --baseline, and commit it with a `Lint-change: <why>` trailer; where `type-checker` is on,",
+            "     install basedpyright in the repo's environment first, and run it there, after the repo's install",
+            "  4. put `agent-cadence run lint.py &&` first in `precheck`, after the install where `type-checker` is on, and run agent-cadence run lint.py by hand before",
             "     the pull request opens: its precheck is still the default branch's, which does not run it yet"]
 
 
@@ -1392,8 +1393,8 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     # TD-335: the lint set. Measured once a migration's synced scripts are gone, since they are not the repo's code
     lint_said, lint_live = [], False
     if not has_lint:
-        code, tiers, lint_said = _lint_measure(dest)
-        off, table = _lint_off(bodies["docs/cadence.toml"].decode("utf-8"), tiers if code else "all")
+        code, tiers, checker, lint_said = _lint_measure(dest)
+        off, table = _lint_off(bodies["docs/cadence.toml"].decode("utf-8"), tiers if code else "all", checker if code else "on")
         if os.path.lexists(toml_path):
             # an earlier adopt's own table, commented out, is not to be added a second time
             lint_said += _lint_steps(None if re.search(rb"(?m)^# \[lint\]$", raw) else table)
@@ -1405,8 +1406,8 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         else:
             lint_live = True
             lint_said += ["The [lint] table in docs/cadence.toml is live: this repo starts with the whole set, and no code to record.",
-                          "Write `precheck` there with `agent-cadence run lint.py &&` first: until it is, nothing runs the set, and /cadence's ci row says so.",
-                          "The first Python file asks for one `agent-cadence run lint.py --fix-stale`, which records the version of ruff."]
+                          "Write `precheck` there with the repo's install and then `agent-cadence run lint.py &&` first: until it is, nothing runs the set, and /cadence's ci row says so.",
+                          "The first Python file needs basedpyright beside ruff, and asks for one `agent-cadence run lint.py --fix-stale`, which records their versions."]
     seeded = set()
     for f in [*seed_files, *pointers]:
         dst = os.path.join(dest, f)
@@ -1451,7 +1452,8 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         print(f"  pin   [agent-cadence] ref = {ref}" + (f" ({tag})" if tag else "") + " (docs/cadence.toml)")
     if lint_live and not os.path.lexists(os.path.join(dest, LINT_RECORD)):
         rc, out, err = _lint(dest, "--baseline")
-        print(f"  seed  {LINT_RECORD} (no fault recorded)" if rc == 0 else
+        said = "".join(f"\n        {ln}" for ln in out.splitlines()[1:])   # the type checker's config, where it wrote one
+        print(f"  seed  {LINT_RECORD} (no fault recorded){said}" if rc == 0 else
               f"  WARN  {LINT_RECORD} was not written; run `agent-cadence run lint.py --baseline`:\n{(out + err).strip()}")
     if not migrate:
         _gitignore(dest)   # a synced repo's were written by its first sync, and its memory path too

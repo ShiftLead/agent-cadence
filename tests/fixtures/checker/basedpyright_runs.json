@@ -1,0 +1,1192 @@
+{
+ "07835a8da5b879c6": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./a.py": [
+     {
+      "range": {
+       "endColumn": 16,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "08e24411fc295cc5": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "09f265ef1582d597": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 38,
+       "lineCount": 1,
+       "startColumn": 33
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 1 error (went up by 1)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 3,\n                    \"character\": 33\n                },\n                \"end\": {\n                    \"line\": 3,\n                    \"character\": 38\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "0ba41a6f36ff2c08": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['x']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"f\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 3,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 3,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        },\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['y']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"g\\\"\\n\u00a0\u00a0\\\"Literal['y']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        },\n        {\n            \"file\": \"<root>/tests/test_b.py\",\n            \"severity\": \"error\",\n            \"message\": \"Import \\\"onlyvenv\\\" could not be resolved\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 7\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 15\n                }\n            },\n            \"rule\": \"reportMissingImports\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 4,\n        \"errorCount\": 3,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "154ad5b8c8653a01": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "15e6d5ca4f7fd4dd": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "1dd15b11a37f4ce8": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "216798b4e32e8089": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "2559e8bc451faa9f": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"int\\\" is not assignable to return type \\\"str\\\"\\n\u00a0\u00a0\\\"int\\\" is not assignable to \\\"str\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 12,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 12,\n                    \"character\": 12\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['a']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"h\\\"\\n\u00a0\u00a0\\\"Literal['a']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 15,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 15,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Operator \\\"+\\\" not supported for types \\\"list[Unknown]\\\" and \\\"Literal[1]\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 16,\n                    \"character\": 0\n                },\n                \"end\": {\n                    \"line\": 16,\n                    \"character\": 6\n                }\n            },\n            \"rule\": \"reportOperatorIssue\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"warning\",\n            \"message\": \"Expression value is unused\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 16,\n                    \"character\": 0\n                },\n                \"end\": {\n                    \"line\": 16,\n                    \"character\": 6\n                }\n            },\n            \"rule\": \"reportUnusedExpression\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 3,\n        \"warningCount\": 1,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "269d85355034ebce": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./a.py": [
+     {
+      "range": {
+       "endColumn": 16,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 1 error (went up by 1)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"await\\\" allowed only within async function\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 5,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 5,\n                    \"character\": 16\n                }\n            }\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "28d5368bed1fcce6": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 12,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 3 errors (went up by 3)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['x']\\\" is not assignable to return type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 8,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 8,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"int\\\" is not assignable to return type \\\"str\\\"\\n\u00a0\u00a0\\\"int\\\" is not assignable to \\\"str\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 12,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 12,\n                    \"character\": 12\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 3,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "2d73b23e05c0ee67": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "30d7ad15b2ef4b10": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./a.py": [
+     {
+      "code": "reportMissingImports",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 7
+      }
+     },
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 41,
+       "lineCount": 1,
+       "startColumn": 36
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 2 errors (went up by 2)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Import \\\"nothere\\\" could not be resolved\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 7\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportMissingImports\"\n        },\n        {\n            \"file\": \"<root>/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 3,\n                    \"character\": 36\n                },\n                \"end\": {\n                    \"line\": 3,\n                    \"character\": 41\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "34bad0aa67315f6e": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "3db0022f07f8d736": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "4521444b0d57d88e": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/b.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['a']\\\" is not assignable to declared type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['a']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 9\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 12\n                }\n            },\n            \"rule\": \"reportAssignmentType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "4609a5c49e1e8d68": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 2 errors (went up by 2)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['x']\\\" is not assignable to return type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 8,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 8,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "4a7d8fb0e9468578": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/w.py\",\n            \"severity\": \"error\",\n            \"message\": \"Unnecessary \\\"# pyright: ignore\\\" rule: \\\"reportAssignmentType\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 30\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 50\n                }\n            },\n            \"rule\": \"reportUnnecessaryTypeIgnoreComment\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "4e2736f4ff8471b4": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['a']\\\" is not assignable to declared type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['a']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 9\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 12\n                }\n            },\n            \"rule\": \"reportAssignmentType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "534e077901169916": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "53aafd769c60a816": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "58b7cd800463a107": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "Config contains unrecognized setting \"foo\".\nConfig contains unrecognized setting \"foo\".\n",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "5e6beeeacda1ebd7": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"int\\\" is not assignable to return type \\\"str\\\"\\n\u00a0\u00a0\\\"int\\\" is not assignable to \\\"str\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 12,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 12,\n                    \"character\": 12\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "60f14158a7403b4a": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "69fa431b8412d804": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 2 errors (went up by 2)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['x']\\\" is not assignable to return type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 8,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 8,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "6eb213695d10ac41": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "6f17b90e6002c20c": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['x']\\\" is not assignable to return type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 8,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 8,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "74cf349d7e734b99": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "7824ddee9e6eba0b": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/w.py\",\n            \"severity\": \"error\",\n            \"message\": \"`type: ignore` comment must specify a rule (eg. `# type: ignore[ruleName]`)\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 1,\n                    \"character\": 16\n                },\n                \"end\": {\n                    \"line\": 1,\n                    \"character\": 28\n                }\n            },\n            \"rule\": \"reportIgnoreCommentWithoutRule\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "7948f6461c2162af": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/b.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "7a16f7bbeff35496": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "Config \"reportCallIssue\" entry must be true, false, \"none\", \"hint\", \"information\", \"warning\", or \"error\". (received: \"nope\")\nConfig \"reportCallIssue\" entry must be true, false, \"none\", \"hint\", \"information\", \"warning\", or \"error\". (received: \"nope\")\n",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "7ea8af4e7a1e80e4": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"int\\\" is not assignable to return type \\\"str\\\"\\n\u00a0\u00a0\\\"int\\\" is not assignable to \\\"str\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 12,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 12,\n                    \"character\": 12\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "8656b85155ea1eeb": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./tests/test_a.py": [
+     {
+      "code": "reportArgumentType",
+      "range": {
+       "endColumn": 5,
+       "lineCount": 1,
+       "startColumn": 2
+      }
+     },
+     {
+      "code": "reportArgumentType",
+      "range": {
+       "endColumn": 5,
+       "lineCount": 1,
+       "startColumn": 2
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 2 errors (went up by 2)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['x']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"f\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 3,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 3,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        },\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['y']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"g\\\"\\n\u00a0\u00a0\\\"Literal['y']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 3,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "8c3fff3edd1b82a7": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['x']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"f\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 3,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 3,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        },\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['y']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"g\\\"\\n\u00a0\u00a0\\\"Literal['y']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        },\n        {\n            \"file\": \"<root>/tests/test_b.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"int\\\" is not assignable to declared type \\\"str\\\"\\n\u00a0\u00a0\\\"int\\\" is not assignable to \\\"str\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 2,\n                    \"character\": 9\n                },\n                \"end\": {\n                    \"line\": 2,\n                    \"character\": 19\n                }\n            },\n            \"rule\": \"reportAssignmentType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 4,\n        \"errorCount\": 3,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "8ecd2c81f2b68e51": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 12,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "8fdca3896d70f70e": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/w.py\",\n            \"severity\": \"error\",\n            \"message\": \"Unnecessary \\\"# type: ignore\\\" comment\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportUnnecessaryTypeIgnoreComment\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "903a1119d54f2815": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 2 errors (went up by 2)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['x']\\\" is not assignable to return type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 8,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 8,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "9121f69730243b38": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 0 errors (went down by 1)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "97400b574197aeca": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "9f45ba30a82121d8": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/b.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['a']\\\" is not assignable to declared type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['a']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 9\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 12\n                }\n            },\n            \"rule\": \"reportAssignmentType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "a5ab932369068ba6": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "a66603a3905e4bee": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./tests/test_a.py": [
+     {
+      "code": "reportArgumentType",
+      "range": {
+       "endColumn": 5,
+       "lineCount": 1,
+       "startColumn": 2
+      }
+     },
+     {
+      "code": "reportArgumentType",
+      "range": {
+       "endColumn": 5,
+       "lineCount": 1,
+       "startColumn": 2
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/tests/test_b.py\",\n            \"severity\": \"error\",\n            \"message\": \"Import \\\"onlyvenv\\\" could not be resolved\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 7\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 15\n                }\n            },\n            \"rule\": \"reportMissingImports\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 4,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "a9b4675479354a01": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 0 errors (error count didn't change)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "b4dd99a184e7b75d": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "b8206869181cadd2": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "bd47937dc93cde6e": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "bd782428c071804d": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/w.py\",\n            \"severity\": \"error\",\n            \"message\": \"Unnecessary \\\"# type: ignore\\\" comment\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 2,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 2,\n                    \"character\": 17\n                }\n            },\n            \"rule\": \"reportUnnecessaryTypeIgnoreComment\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "bddc8b5dd7a51ccf": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/b.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        },\n        {\n            \"file\": \"<root>/src/b.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['x']\\\" is not assignable to return type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 8,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 8,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "be25e2c8fdf0cff6": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 1 error (went down by 1)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "c977150952356191": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "updated undefined with 2 errors (went up by 2)\n\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        },\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['x']\\\" is not assignable to return type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 8,\n                    \"character\": 11\n                },\n                \"end\": {\n                    \"line\": 8,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportReturnType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "c978c4df65d00ebc": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "cf6481507f61b722": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 38,
+       "lineCount": 1,
+       "startColumn": 33
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Import \\\"nothere\\\" could not be resolved\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 7\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportMissingImports\"\n        },\n        {\n            \"file\": \"<root>/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 3,\n                    \"character\": 36\n                },\n                \"end\": {\n                    \"line\": 3,\n                    \"character\": 41\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "d457d0054083585c": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./tests/test_a.py": [
+     {
+      "code": "reportArgumentType",
+      "range": {
+       "endColumn": 5,
+       "lineCount": 1,
+       "startColumn": 2
+      }
+     },
+     {
+      "code": "reportArgumentType",
+      "range": {
+       "endColumn": 5,
+       "lineCount": 1,
+       "startColumn": 2
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/tests/test_b.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"int\\\" is not assignable to declared type \\\"str\\\"\\n\u00a0\u00a0\\\"int\\\" is not assignable to \\\"str\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 2,\n                    \"character\": 9\n                },\n                \"end\": {\n                    \"line\": 2,\n                    \"character\": 19\n                }\n            },\n            \"rule\": \"reportAssignmentType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 4,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "de92eda8328a227e": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "Config contains unrecognized setting \"foo\".\nConfig contains unrecognized setting \"foo\".\n",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "ed2b910c377fac72": {
+  "exit": 1,
+  "record": {
+   "files": {
+    "./a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 46,
+       "lineCount": 1,
+       "startColumn": 41
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Import \\\"nothere\\\" could not be resolved\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 7\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 14\n                }\n            },\n            \"rule\": \"reportMissingImports\"\n        },\n        {\n            \"file\": \"<root>/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 3,\n                    \"character\": 36\n                },\n                \"end\": {\n                    \"line\": 3,\n                    \"character\": 41\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "f94d0878258d002a": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "f9b37badd9b9f4c1": {
+  "exit": 0,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "fc6d37da8f07e8c9": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/a.py\",\n            \"severity\": \"error\",\n            \"message\": \"\\\"start\\\" is not a known attribute of \\\"None\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 28\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 33\n                }\n            },\n            \"rule\": \"reportOptionalMemberAccess\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "fd9bd9e77a654ef1": {
+  "exit": 1,
+  "record": {
+   "files": {}
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.2\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['x']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"f\\\"\\n\u00a0\u00a0\\\"Literal['x']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 3,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 3,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        },\n        {\n            \"file\": \"<root>/tests/test_a.py\",\n            \"severity\": \"error\",\n            \"message\": \"Argument of type \\\"Literal['y']\\\" cannot be assigned to parameter \\\"x\\\" of type \\\"int\\\" in function \\\"g\\\"\\n\u00a0\u00a0\\\"Literal['y']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 4,\n                    \"character\": 2\n                },\n                \"end\": {\n                    \"line\": 4,\n                    \"character\": 5\n                }\n            },\n            \"rule\": \"reportArgumentType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 3,\n        \"errorCount\": 2,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ }
+}

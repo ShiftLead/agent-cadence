@@ -95,6 +95,7 @@ SYNC_FILES=(
     "scripts/check_secrets.py"
     "scripts/check_secrets.toml"
     "lint/python-2026-12.toml"
+    "lint/python-2027-01.toml"
     "scripts/suite_slot.py"
     "scripts/suite_worker.py"
     "scripts/check_base.py"

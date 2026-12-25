@@ -6,6 +6,7 @@
     lint.py                     run the set over this repo; each rule that fails is taught once, after the faults
     lint.py --baseline          record the faults there are today, each on its line, so that only a new one fails
     lint.py --fix-stale         take away the excuses that excuse nothing any more, and record no fault
+    lint.py --fix-renames       carry the recorded type errors of each file the pull request renames to its new name
     lint.py --measure [PATH]    count what every tier of the set finds, and what is recorded; change nothing, set taken or not
     lint.py --next              cut the next piece of the clean-up, and print the command that files its ledger entry; write nothing
     lint.py --next --check      one line for the stranded-work sweep: whether the clean-up is moving
@@ -16,13 +17,15 @@
     --set GENERATION            with --measure: this set, not the repo's own or the newest
     --files                     with --measure: every file with a fault, not the twenty with the most
     --json                      with --measure: the same as one object, for a program
+    --no-checker                with --measure: leave the type checker out
+    --repo-config               with --measure: read the packages of the repo's own .venv, which runs its Python; for code you trust
 
-Only --baseline and --fix-stale write. A repo takes a set in docs/cadence.toml (`cadence_config.py --check` checks the table):
+Only --baseline, --fix-stale and --fix-renames write. A repo takes a set in docs/cadence.toml (`cadence_config.py --check` checks the table):
 
     [lint]
-    set = "2026-12"       # the generation, files/lint/<language>-<set>.toml here; or "none", with `none-why`
+    set = "2027-01"       # the generation, files/lint/<language>-<set>.toml here; or "none", with `none-why`
     tiers = "all"         # or by name: bug, dead, types, complexity, style, format; left out, all but format
-    type-checker = "off"  # no type checker is run yet
+    type-checker = "on"   # run basedpyright too, from the set 2027-01 on; "off" where it is left out
     exempt = ["tests/**", "**/test_*.py", "**/conftest.py"]   # no `types` and no `complexity` here (the default)
     skip = []             # never read: vendored code
     [lint.drop]           # a code of the set turned off, and why; or in the files a glob names alone
@@ -54,7 +57,7 @@ The record (TD-331). `--baseline` excuses each fault of a rule that is on, on it
 
 It never records RUF100 (it takes the stale excuse away), a fault only the repo's own `extend-select` asks for, or the
 format. It names the codes of a bare `# noqa`, formats again each file that was formatted before, and writes the version
-of ruff it ran to docs/lint-baseline.json, a tool's file. Another version may judge the same code differently, so a run
+of each tool it ran to docs/lint-baseline.json, a tool's file. Another version may judge the same code differently, so a run
 that fails under one says so first. A marker whose code is dropped, off or exempt there is stale, as one that excuses
 nothing is: --fix-stale takes both away. In an excuse of more than its line (`# ruff: noqa: F811`, `# flake8: noqa: F811`,
 `# ruff: file-ignore[…]`, `disable[…]` with its `enable[…]`, `ignore[…]`) a stale code goes in the same way.
@@ -66,7 +69,7 @@ What a pull request may not do, against the merge-base of its base branch and it
     - record more faults of a rule than the merge-base does, counted over the whole repo;
     - change a function and leave a missing hint recorded on its signature. A move within its file, a comment and
       layout are no change;
-    - let more pass: a longer `skip` or `exempt`, a new drop, a tier off, another set, another version of ruff, another
+    - let more pass: a longer `skip` or `exempt`, a new drop, a tier off, another set, another version of a tool, another
       root ruff config (but its `select`, its `ignore`, and a code added to `extend-select`), an older `requires-python`, or one more
       `# ruff: noqa`, `# flake8: noqa`, `# ruff: file-ignore[…]`, `disable[…]` or `ignore[…]` of a rule that is on;
     - add an excuse with no reason after its codes, or change the line of one.
@@ -79,6 +82,26 @@ precheck.py names the two ends in CADENCE_PR_BASE and CADENCE_PR_HEAD; by hand t
 last fetched. On that branch there is nothing to compare with, and the run says so.
 A run that passes ends with `recorded faults: <n>`, and how many fewer or more that is than the base's.
 
+The type checker (TD-333), where `type-checker` is on: basedpyright, over the Python files ruff reads, exempt ones too. An
+error, a warning and a note all count.
+    - Its config is the repo's: pyrightconfig.json, or [tool.basedpyright] or [tool.pyright] in pyproject.toml. --baseline writes
+      the first where there is none. It must set `typeCheckingMode` to "basic" or stricter, `reportIgnoreCommentWithoutRule` and
+      `reportUnnecessaryTypeIgnoreComment` to "error", and `pythonVersion` where pyproject.toml has no `requires-python`; it may
+      not turn `reportMissingImports` off, nor hold `extends`. A key or a value the checker does not know stops the run.
+    - To leave the tests out of it, and not out of ruff, name them in that config's `exclude`: `"exclude": ["tests"]`. Its
+      `include` does not do that, since each file is given to the checker by name. A run says how many files were left out.
+    - Run it after the repo's install and in its environment: it reads the packages of the root `.venv`, else of the Python on PATH. An
+      import it does not find hides errors, so it is never recorded: --baseline refuses, and a run fails.
+    - The errors there were are in docs/lint-types.json, a tool's file, by file and rule and with no line. It may only shrink, as the
+      markers may. A cured error fails until --fix-stale takes it out, and that waits until no new one stands. Moved or
+      indented code can show an old error again: --baseline records it anew. On a conflict take the base's file whole, run
+      this branch's --fix-renames or --baseline again if it had one, then --fix-stale.
+    - Excuse an error by its rule and with a reason, `# pyright: ignore[<rule>] <why>`. An added `# type: ignore` fails on a line
+      in every form; over a whole file it needs the trailer, as an added `# pyright: basic` or `# pyright: <rule>=false` does.
+    - Any change of its config needs the trailer too, and so does turning it off, which makes its whole record stale.
+Partial classes that share names they do not declare give most of a large repo's errors: declare the names in one common base
+first, then take the old `# type: ignore` comments away, and record what is left.
+
 The measure (TD-332). `--measure` runs every tier, whatever `tiers` says, with the repo's `exempt`, `skip` and drops where
 it has a [lint]. PATH is a repo, or a file or folder in one, which is then counted alone. *New* is what ruff reports,
 *recorded* what a marker excuses; an excuse with a reason is in neither. A file no rule can read counts as a likely bug,
@@ -86,16 +109,19 @@ it has a [lint]. PATH is a repo, or a file or folder in one, which is then count
 can only be named, and what its `exclude` leaves out is not counted, as in any run. The typed share is the functions outside the exempt paths that have every hint the `types` tier asks
 for, dropped codes among them. It recommends the tiers to turn on (bug, dead, types and complexity; one that finds
 nothing; one the repo has on), the codes the repo's own ruff runs today that would stop, and the clean-up's pieces in order, at
-most 40 faults each, then one line for each other tier with faults. Faults never fail it. --json prints (remarks go to stderr):
+most 40 faults each, then one line for each other tier with faults. The type checker's errors are the step `checker`, after `types`;
+it is recommended where 80% of the functions have every hint, or it is on, and where it cannot run a remark says why. It runs none of the repo's
+code, so with no --repo-config it reads the packages of the Python on PATH. Faults never fail it. --json prints (remarks go to stderr):
 
-    {schema: 1, set, tools: {ruff: <version>},
+    {schema: 1, set, tools: {<tool>: <version>},
      languages: {python: {measured: true, tiers: {<tier>: {new, recorded, rules: {<code>: {new, recorded}}}},
+                          checker: {new, recorded, rules: {<rule>: {new, recorded}}},   # left out when it did not run
                           files: [{path, tier, new, recorded}], typed_share: {typed, total}},
                  <a language the set has no file for>: {measured: false, why}},
-     recommend: {tiers: [<tier>], type_checker: "off", entries: [{title, tier, priority, paths, count}]}}
+     recommend: {tiers: [<tier>], type_checker: "on" | "off", entries: [{title, tier, priority, paths, count}]}}
 
 The clean-up (TD-370, cadence.md §4.12.14). A recorded fault fails nothing, so its repair is a ledger entry, one open at a
-time, known by its field `Clean-up: lint`. `--next` takes the first piece of the first tier that has faults on record and
+time, known by its field `Clean-up: lint`. `--next` takes the first piece of the first step that has faults on record and
 prints it with the `ledger.py new` command that files it: `Medium` for a likely bug, `Low` for the rest, and the Kind
 `build`, with the commonest Type and Owner of the open entries of that Kind. Where the ledger is one file, or there is none, it prints
 the entry's text to add by hand. `--next --check` exits 1 for the sweep to act on: faults are recorded and no clean-up entry
@@ -107,7 +133,7 @@ Notebooks are not read, since an excuse cannot be written into one, and the form
 
 Exit codes: 0 passed, written, measured or printed, or the repo takes no set, or has no code; 1 faults, a clean-up that stands still, a ruff config that would hide some,
 no record, or a pull request that does what it may not; 2 not checked, or not written: no `set`, settings or a base that
-cannot be read, ruff missing, too old, or without a code of the set, or a fault that cannot be recorded.
+cannot be read, a tool missing, too old, or without a code of the set, or a fault that cannot be recorded.
 Needs Python >= 3.11 (tomllib). Stdlib only.
 """
 
@@ -126,11 +152,13 @@ import sys
 import tempfile
 import tokenize
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import redirect_stdout
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+
+import tomllib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cadence_config
@@ -138,6 +166,7 @@ import person_text
 
 TEACHING = ("lead", "why", "cure", "example", "excuse-when")   # a text's keys, in the order they are printed
 RECORD = "docs/lint-baseline.json"      # the version of each tool the record was made with: a tool's file
+TYPES_RECORD = "docs/lint-types.json"    # the type checker's record of the errors there were: a tool's file
 TRAILER = "Lint-change"
 ADD_TRAILER = f"`git commit --amend --no-edit --trailer \"{TRAILER}: <why>\"`"
 
@@ -152,7 +181,7 @@ OWN = {
         "why": "a setting that cannot be read is never guessed at, since the guess could hide a fault.",
         "cure": "`lint.py --help` shows each key; `cadence_config.py --check` reads the table again."},
     "tool-missing": {
-        "lead": "Install the linter this repo's set needs.",
+        "lead": "Install the tool this repo's set needs.",
         "why": "a check that did not run must never look like one that passed."},
     "config-unreadable": {
         "lead": "Put the ruff config in a form that `lint.py` can read.",
@@ -184,7 +213,7 @@ OWN = {
     "record-grew": {
         "lead": "Cure a new fault; do not record it.",
         "why": "the record holds what was there before the set was taken, and it may only shrink.",
-        "cure": "cure the fault and take its marker away, or excuse it with a reason: `# noqa: <code> <why>`.",
+        "cure": "cure the fault and take its marker away, or excuse it with a reason: `# noqa: <code> <why>`, or `# pyright: ignore[<rule>] <why>`.",
         "excuse-when": f"the pull request records on purpose (a first baseline, a new set, a tool moved): {ADD_TRAILER}."},
     "changed-function": {
         "lead": "Give a function you change the types of its arguments and its return.",
@@ -194,7 +223,26 @@ OWN = {
     "no-reason": {
         "lead": "Name the rule an excuse is for, and say why after its codes.",
         "why": "the next reader cannot tell an excuse that is right from one that was quick.",
-        "cure": "`# noqa: <code> <why>`; or cure the fault and take the excuse away."},
+        "cure": "`# noqa: <code> <why>`, or `# pyright: ignore[<rule>] <why>` for a type error; or cure the fault and take the excuse away."},
+    "type-ignore": {
+        "lead": "Excuse a type error by its rule, with `# pyright: ignore[<rule>] <why>`.",
+        "why": "a `# type: ignore` hides every type error on its line, whatever rule it names.",
+        "cure": "cure the error; or take the comment away, run `lint.py`, and excuse the rule it then names."},
+    "checker-config": {
+        "lead": "Give the type checker one config, at the root of the repo, that `lint.py` can read and compare.",
+        "why": "a setting that is missing or not understood makes it check something else, and still pass.",
+        "cure": "do what the line above says; `lint.py --baseline` writes a whole config where a repo has none."},
+    "import-not-found": {
+        "lead": "Run `lint.py` after the install, in the repo's own environment.",
+        "why": "a value from an import that is not found can be anything, so the errors it would show vanish.",
+        "cure": "in `precheck`, `<install> && <the repo's runner> agent-cadence run lint.py`; list the package among the repo's dependencies if it is not.",
+        "excuse-when": "it is found only at run time: a path in `extraPaths` of the type checker's config, or `# pyright: ignore[reportMissingImports] <why>`."},
+    "renamed": {
+        "lead": f"Run `lint.py --fix-renames` and commit {TYPES_RECORD}.",
+        "why": "the type checker's record knows an error by its file's name, so a renamed file's old errors read as new."},
+    "types-stale": {
+        "lead": f"Run `lint.py --fix-stale` and commit {TYPES_RECORD}.",
+        "why": "an error that is recorded and gone is a free place for a new one."},
     "lets-more-pass": {
         "lead": f"Say why this pull request lets more pass, in a commit's `{TRAILER}: <why>` trailer.",
         "why": "a change to the check is judged by whoever reviews it, so they must see that there is one.",
@@ -202,7 +250,7 @@ OWN = {
     "file-excuse": {
         "lead": "Excuse a fault on its own line, not over a whole file or block.",
         "why": "such a comment also hides every fault that comes later.",
-        "cure": "`# noqa: <code> <why>` on the line; or a drop for the file in `[lint.drop]`, with its reason.",
+        "cure": "`# noqa: <code> <why>` on the line, or `# pyright: ignore[<rule>] <why>`; or a drop for the file in `[lint.drop]`, with its reason.",
         "excuse-when": f"the file is made by a tool: {ADD_TRAILER}."},
 }
 
@@ -246,6 +294,16 @@ def git(root: str, *args: str) -> str | None:
     """What git prints, None where it fails."""
     p = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, errors="surrogateescape", check=False)
     return p.stdout if p.returncode == 0 else None
+
+
+def tool_version(name: str, p: subprocess.CompletedProcess[str], tool: dict) -> str:
+    """The version a tool's `--version` printed, no older than its table in the set asks for."""
+    m = re.search(r"\d+\.\d+\.\d+", p.stdout)
+    if p.returncode or not m:
+        raise CannotRun("", f"`{name} --version` gave no version (exit {p.returncode}): {(p.stderr or p.stdout).strip()}")
+    if [int(n) for n in m[0].split(".")] < [int(n) for n in tool["least"].split(".")]:
+        raise CannotRun("tool-missing", f"{name} {m[0]} is older than {tool['least']}, the least this set needs: {tool['install']}")
+    return m[0]
 
 
 # ---- the merge-base --------------------------------------------------------------------------------------
@@ -637,14 +695,7 @@ class Ruff:
         return [f for f in faults if f.path not in self.twins]
 
     def check_version(self) -> str:
-        p = self.call("--version")
-        m = re.search(r"\d+\.\d+\.\d+", p.stdout)
-        if p.returncode or not m:
-            raise CannotRun("", f"`ruff --version` gave no version (exit {p.returncode}): {(p.stderr or p.stdout).strip()}")
-        tool = self.spec["tool"]["ruff"]
-        if [int(n) for n in m[0].split(".")] < [int(n) for n in tool["least"].split(".")]:
-            raise CannotRun("tool-missing", f"ruff {m[0]} is older than {tool['least']}, the least this set needs: {tool['install']}")
-        return m[0]
+        return tool_version("ruff", self.call("--version"), self.spec["tool"]["ruff"])
 
     def enabled(self, *args: str) -> tuple[dict[str, str], str]:
         """({code: name} for the rules ruff would run under these arguments alone, what it said on stderr). Empty
@@ -958,10 +1009,10 @@ class Ruff:
             raise CannotRun("", f"{some(idle)}: a marker here holds nothing (its fault is cured, or its rule is not on): run `lint.py --fix-stale` first")
         return self.held
 
-    def settle(self, record: bool) -> tuple[Counter[str], Counter[str]]:
+    def settle(self, record: bool, then: Callable[[], None]) -> tuple[Counter[str], Counter[str]]:
         """Take the stale excuses away and, with `record`, excuse each fault there is; (the record before, and after).
         `ruff format` can move an excuse off its line, so it writes, formats what was formatted, and looks again. What
-        it cannot settle it puts back as it was."""
+        it cannot settle it puts back as it was, and so where `then`, which runs once all is written, raises."""
         config, on, extended, files = self.start_whole()
         if record:
             self.refuse_unrecordable(files, config)
@@ -980,6 +1031,7 @@ class Ruff:
                 if cure and (self.record or any(MARKER_RE.search(line or "") for line in edits.values())):
                     raise CannotRun("own-unused", cure)
                 if not edits:
+                    then()
                     return before, self.record
                 touched = self.write(edits, kept)
                 tidy = sorted(touched - loose)
@@ -1289,6 +1341,465 @@ def is_codes(v: object) -> bool:
     return isinstance(v, list) and all(isinstance(c, str) for c in v)
 
 
+# ---- basedpyright ------------------------------------------------------------------------------------------
+# The type checker (TD-333), run where `[lint] type-checker` is on. As with ruff, all that is its own is in this part.
+
+CHECKER_CONFIG = "pyrightconfig.json"    # what --baseline writes where the repo has no config for it
+NOT_FOUND = ("reportMissingImports", "reportMissingModuleSource")   # an import it does not find, which is never recorded
+NO_RULE = "no-rule"                      # its name here for an error that has none
+QUIET = (False, "none", "hint")          # the levels at which a rule reports nothing
+ENOUGH_TYPED = 80                        # the percentage of functions with every hint from which it is recommended
+AUTO_EXCLUDED = ["**/node_modules", "**/__pycache__", "**/.*", "**/__editable__.*"]   # by the checker, whatever the config says
+OWN_INTERPRETER = ("pythonPath", "venv", "venvPath")   # the config's keys that name one
+TYPE_IGNORE_RE = re.compile(r"#\s*type:\s*ignore(?=[\s\[]|$)")
+PYRIGHT_IGNORE_RE = re.compile(r"#\s*pyright:\s*ignore\s*\[(?P<rules>[^\]]*)\]")
+PYRIGHT_SETS_RE = re.compile(r"^#\s*pyright:\s*(?!\s|ignore\b)(?P<what>.*)")
+
+Entries = dict[str, list[dict]]          # the record: {path: its errors, each a rule and a range with no line}
+
+
+def read_types(root: str, data: bytes | None = None) -> Entries:
+    """The type checker's record, from the repo's file or from its text; empty where there is none."""
+    try:
+        if data is None:
+            with open(os.path.join(root, TYPES_RECORD), "rb") as f:
+                data = f.read()
+        files = json.loads(data)["files"]
+        return {os.path.normpath(path): [dict(e) for e in errors] for path, errors in files.items() if errors}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        raise CannotRun("", f"{TYPES_RECORD} cannot be read ({e!r}): it is a tool's file; take the base branch's, run the `lint.py "
+                            "--fix-renames` or `--baseline` this branch had, if any, then `lint.py --fix-stale`") from None
+
+
+def types_text(entries: Entries) -> str:
+    return json.dumps({"files": {f"./{path}": errors for path, errors in sorted(entries.items()) if errors}}, indent=4) + "\n"
+
+
+def write_types(root: str, entries: Entries) -> None:
+    """Put the record in place; with nothing to record there is no file."""
+    path = os.path.join(root, TYPES_RECORD)
+    if any(entries.values()):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(types_text(entries))
+    elif os.path.lexists(path):
+        os.unlink(path)
+
+
+def rules_of(entries: Entries) -> Counter[str]:
+    return Counter(e.get("code") or NO_RULE for errors in entries.values() for e in errors)
+
+
+def types_on_record(root: str) -> list[Fault]:
+    """The type errors on record, read from it alone, so with no lines."""
+    return [Fault(path, 1, e.get("range", {}).get("startColumn", 0) + 1, e.get("code") or NO_RULE, "recorded")
+            for path, errors in sorted(read_types(root).items()) for e in errors]
+
+
+def checker_config(read: Callable[[str], bytes | None]) -> tuple[str, dict] | None:
+    """(the repo's config for the checker as shown, its table), as the checker finds it; None where there is none. `read`
+    gives a file of the root, or None."""
+    raw = read(CHECKER_CONFIG)
+    if raw is not None:
+        try:
+            table = json.loads(raw)
+        except ValueError as e:
+            raise CannotRun("checker-config", f"{CHECKER_CONFIG}: it is not plain JSON, which has no comments and no trailing comma: {e}") from None
+        if not isinstance(table, dict):
+            raise CannotRun("checker-config", f"{CHECKER_CONFIG}: it is not a table of settings")
+        return CHECKER_CONFIG, table
+    raw = read("pyproject.toml")
+    try:
+        tool = tomllib.loads((raw or b"").decode()).get("tool", {})
+    except ValueError as e:
+        raise CannotRun("checker-config", f"pyproject.toml: {e}") from None
+    held = [name for name in ("basedpyright", "pyright") if isinstance(tool, dict) and name in tool]
+    if not held:
+        return None
+    if len(held) > 1:
+        raise CannotRun("checker-config", "pyproject.toml: it has both [tool.basedpyright] and [tool.pyright], and the checker then reads neither: keep one")
+    if not isinstance(tool[held[0]], dict):
+        raise CannotRun("checker-config", f"pyproject.toml: [tool.{held[0]}] is not a table")
+    return f"pyproject.toml [tool.{held[0]}]", tool[held[0]]
+
+
+def excluded(path: str, globs: list[str]) -> bool:
+    """Whether the checker's `exclude` covers this file, as it reads a glob: from the root, `*` within one folder, `**` over any."""
+    for glob in globs:
+        parts = [p for p in glob.split("/") if p not in ("", ".")]
+        pattern = "".join("(?:/[^/]+)*?" if p == "**" else "/" + re.escape(p).replace(r"\*", "[^/]*").replace(r"\?", "[^/]") for p in parts)
+        if re.match(f"{pattern}(?:/|$)", f"/{path}"):
+            return True
+    return False
+
+
+def type_excuses(text: str) -> tuple[list[tuple[int, str, str, str]], Counter[tuple[str, str]]]:
+    """A file's excuses for the type checker: ([(row, the line's text ahead of it, the comment, the rule it excuses with no
+    reason, "" for a `type: ignore`)], how often each comment over the whole file quiets it, by form and rule)."""
+    of_line: list[tuple[int, str, str, str]] = []
+    whole: Counter[tuple[str, str]] = Counter()
+    lines = split_lines(text)
+    for row, before, comment in comments(text) if re.search(r"(?:type|pyright):", text) else ():
+        alone = not before.strip()
+        if TYPE_IGNORE_RE.search(comment):
+            # ahead of the file's first statement it covers all of the file
+            if alone and all(not line.strip() or line.lstrip().startswith("#") for line in lines[:row - 1]):
+                whole["# type: ignore", ""] += 1
+            else:
+                of_line.append((row, before.strip(), comment, ""))
+        for m in PYRIGHT_IGNORE_RE.finditer(comment):
+            after = MARKER_LIKE_RE.sub("", NOQA_RE.sub("", comment[m.end():]))
+            if not re.search(r"\w", after):
+                of_line += [(row, before.strip(), comment, rule.strip()) for rule in m["rules"].split(",") if rule.strip()]
+        sets = PYRIGHT_SETS_RE.search(comment) if alone else None
+        for part in sets["what"].split(",") if sets else ():
+            rule, given, level = (p.strip() for p in part.partition("="))
+            if rule and (level not in ("true", "error") if given else rule != "strict"):
+                whole["# pyright:", rule] += 1
+    return of_line, whole
+
+
+@dataclass
+class Checked:
+    """One run of the type checker."""
+    faults: list[Fault]                  # what it reports beyond the record it was given, but for `lost`
+    lost: dict[str, list[str]]           # each module it did not find, and where it is imported
+    left: Entries                        # the record as the run left it, less the files it did not read
+    unread: int                          # how many of the files its config leaves out
+
+
+class Basedpyright:
+    def __init__(self, ruff: Ruff, trusted: bool = True) -> None:
+        self.ruff, self.root = ruff, os.path.realpath(ruff.root)
+        self.spec = ruff.spec["tool"][cadence_config.CHECKER]
+        self.trusted = trusted           # whether the repo's own `.venv` may be run
+        self.version = ""
+
+    def paths(self) -> list[str]:
+        """The files it is given by name, once ruff has run: those of Python that ruff read."""
+        return [f for f in self.ruff.files if f.endswith((".py", ".pyi"))]
+
+    def check_version(self) -> str:
+        self.version = tool_version(cadence_config.CHECKER, self.call("--version"), self.spec)
+        return self.version
+
+    def call(self, *args: str) -> subprocess.CompletedProcess[str]:
+        exe = shutil.which(cadence_config.CHECKER)
+        if exe is None:
+            raise CannotRun("tool-missing", f"{cadence_config.CHECKER} is not installed, or not on PATH: {self.spec['install']}")
+        try:
+            return subprocess.run([exe, *args], cwd=self.root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  stdin=subprocess.DEVNULL, check=False)
+        except OSError as e:
+            raise CannotRun("tool-missing", f"{exe} cannot be run: {e.strerror or e}") from None
+
+    # -- its config
+
+    def read_config(self) -> tuple[str, dict] | None:
+        def read(name: str) -> bytes | None:
+            try:
+                with open(os.path.join(self.root, name), "rb") as f:
+                    return f.read()
+            except FileNotFoundError:
+                return None
+            except OSError as e:
+                raise CannotRun("checker-config", f"{name}: {e.strerror or e}") from None
+        return checker_config(read)
+
+    def interpreter(self) -> str:
+        """The Python whose packages it reads, as it finds one: the root `.venv`'s, else the one on PATH."""
+        own = os.path.join(self.root, ".venv", "bin", "python")
+        if self.trusted and os.path.exists(own):
+            return own
+        return shutil.which("python3") or shutil.which("python") or sys.executable
+
+    def python_version(self) -> str:
+        """The `X.Y` of that Python."""
+        exe = self.interpreter()
+        try:
+            p = subprocess.run([exe, "-I", "-c", "import sys; print('%d.%d' % sys.version_info[:2])"], capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, check=False)
+        except OSError as e:
+            raise CannotRun("", f"{exe} cannot be run: {e.strerror or e}") from None
+        if p.returncode or not re.fullmatch(r"\d+\.\d+", p.stdout.strip()):
+            raise CannotRun("", f"{exe} did not say its version (exit {p.returncode}): {(p.stderr or p.stdout).strip()}")
+        return p.stdout.strip()
+
+    def oldest(self) -> str | None:
+        """The oldest Python of `requires-python`, as the checker writes one."""
+        name = self.ruff.requires_python()
+        return f"3.{name[3:]}" if name else None
+
+    def fresh_config(self) -> dict:
+        """What --baseline writes where the repo has no config."""
+        return {**self.spec["config"], **({} if self.oldest() else {"pythonVersion": self.python_version()})}
+
+    def lacks(self, shown: str, table: dict) -> list[str]:
+        """What keeps the repo's config from being one to judge by, a line each."""
+        def line(key: str, value: object) -> str:
+            return f"`\"{key}\": {json.dumps(value)}`" if shown == CHECKER_CONFIG else f"`{key} = {json.dumps(value)}`"
+        out = []
+        if "extends" in table:
+            out.append(f"{shown}: `extends` names another file, whose settings `lint.py` does not compare: move them here")
+        for key, value in self.spec["config"].items():
+            if key == "typeCheckingMode":   # a level it does not know is named by the checker itself
+                if table.get(key) in (None, "off"):
+                    out.append(f"{shown}: add {line(key, value)}, or a stricter level")
+            elif table.get(key) not in ("error", True):
+                out.append(f"{shown}: add {line(key, value)}")
+        if "pythonVersion" not in table and not self.oldest():
+            out.append(f"{shown}: add {line('pythonVersion', self.python_version())}, or the oldest Python this repo runs on: with neither that nor "
+                       "`requires-python` in pyproject.toml, two machines would judge the code differently")
+        places = table.get("executionEnvironments", [])
+        for n, part in enumerate([table, *(p for p in (places if isinstance(places, list) else []) if isinstance(p, dict))]):
+            at = f" in entry {n} of `executionEnvironments`" if n else ""
+            if part.get("reportMissingImports", True) in QUIET:
+                out.append(f"{shown}: take `reportMissingImports` out{at}: with it off, a run with nothing installed finds no error and passes")
+            out += [f"{shown}: take `{key}` out{at}, which turns it down there" for key in self.spec["config"]
+                    if n and key != "typeCheckingMode" and part.get(key, "error") not in ("error", True)]
+        return out
+
+    # -- running it
+
+    def config_args(self, table: dict) -> list[str]:
+        out = ["--threads", str(min(4, os.cpu_count() or 1))]
+        oldest = self.oldest()
+        if "pythonVersion" not in table and oldest:
+            out += ["--pythonversion", oldest]
+        if "pythonPlatform" not in table:
+            out += ["--pythonplatform", "Linux"]
+        if not self.trusted or not any(k in table for k in OWN_INTERPRETER):
+            out += ["--pythonpath", self.interpreter()]
+        return out
+
+    def command(self) -> list[str]:
+        """What a run passes to it, less what shapes its output; the record is left as it is."""
+        config = self.read_config()
+        return [cadence_config.CHECKER, "--baselinefile", TYPES_RECORD, "--baselinemode=lock", *self.config_args(config[1] if config else {}), *self.paths()]
+
+    def run(self, paths: list[str], entries: Entries, table: dict | None, write: bool = False) -> Checked:
+        """Check these files against a copy of this record; `write`: and put every error in it. With no `table`, under what
+        --baseline would write, held outside the repo."""
+        here = set(paths)
+        with tempfile.TemporaryDirectory(prefix="lint-types-") as tmp:
+            copy = os.path.join(tmp, "types.json")
+            with open(copy, "w", encoding="utf-8") as f:
+                # an import that is not found was never recorded by --baseline
+                f.write(types_text({p: [e for e in errors if e.get("code") not in NOT_FOUND] for p, errors in entries.items() if p in here}))
+            args = ["--outputjson", "--baselinefile", copy, "--writebaseline" if write else "--baselinemode=auto"]
+            if table is None:
+                table = self.fresh_config()
+                with open(os.path.join(tmp, CHECKER_CONFIG), "w", encoding="utf-8") as f:
+                    # imports are looked for beside the config, unless it says where
+                    json.dump({**table, "executionEnvironments": [{"root": self.root, "extraPaths": [self.root, os.path.join(self.root, "src")]}]}, f)
+                args += ["-p", os.path.join(tmp, CHECKER_CONFIG)]
+            p = self.call(*args, *self.config_args(table), *paths)
+            found, read = self.answer(p)
+            left = read_types(tmp, Path(copy).read_bytes())
+        lost: dict[str, list[str]] = {}
+        for f in found:
+            if f.code in NOT_FOUND:
+                m = re.search(r'"([^"]+)"', f.message)
+                lost.setdefault(m[1] if m else f.message, []).append(f"{f.path}:{f.row}")
+        unread = len(paths) - read
+        globs = [*AUTO_EXCLUDED, *(g for g in table.get("exclude", []) if isinstance(g, str))]
+        out = {path for path in paths if excluded(path, globs)} if unread else set()
+        if len(out) != unread:   # this reading of the globs is not the checker's: leave those files' errors as they are
+            out = set()
+        return Checked([f for f in found if f.code not in NOT_FOUND], lost, {path: e for path, e in left.items() if path not in out}, unread)
+
+    def answer(self, p: subprocess.CompletedProcess[str]) -> tuple[list[Fault], int]:
+        """(its errors, warnings and notes, how many files it read). Its exit code says nothing here: it is 0 for a config it cannot
+        read, which it names on stderr alone and then goes on without."""
+        said = "\n".join(dict.fromkeys(line for line in p.stderr.splitlines() if line.strip()))
+        if said:
+            raise CannotRun("checker-config", f"{cadence_config.CHECKER} did not check this as it was asked to: {said[:1500]}")
+        start = re.search(r"^\{$", p.stdout, re.M)   # a line about the record can come before it
+        try:
+            answer = json.loads(p.stdout[start.start():] if start else "")
+            faults = []
+            for d in answer["generalDiagnostics"]:
+                at = d.get("range", {}).get("start", {"line": 0, "character": 0})
+                faults.append(Fault(os.path.relpath(d["file"], self.root), at["line"] + 1, at["character"] + 1, d.get("rule") or NO_RULE,
+                                    re.sub(r"\s*\n\s*", "; ", d["message"].strip())))
+            return faults, answer["summary"]["filesAnalyzed"]
+        except (ValueError, KeyError, TypeError) as e:
+            raise CannotRun("", f"{cadence_config.CHECKER} failed (exit {p.returncode}), and its answer cannot be read ({e!r}): {p.stdout.strip()[:500]}") from None
+
+    def not_found(self, lost: dict[str, list[str]], table: dict) -> str:
+        named = [k for k in OWN_INTERPRETER if k in table]
+        reads = f"the interpreter that {named[0]} of its config names" if named else f"the interpreter the checker reads ({self.interpreter()})"
+        return f"{reads} does not have {some([f'{module} ({at[0]})' for module, at in sorted(lost.items())])}"
+
+    def settled(self, config: tuple[str, dict]) -> dict:
+        """This config's table, one to judge by."""
+        wrong = self.lacks(*config)
+        if wrong:
+            raise CannotRun("checker-config", "\n".join(wrong))
+        return config[1]
+
+    def check(self, base: Base | None, report: Report) -> None:
+        """The run of the gate."""
+        entries = read_types(self.root)
+        config = self.read_config()
+        wrong = self.lacks(*config) if config else [f"there is no config for the type checker: `lint.py --baseline` writes {CHECKER_CONFIG}"]
+        if not config or wrong:
+            report.refused += [("checker-config", line) for line in wrong]
+            return
+        table = config[1]
+        ran = self.run(self.paths(), entries, table)
+        if ran.unread:
+            report.notes.append(f"{ran.unread} file(s) the type checker did not read: its config's `exclude`, or a hidden folder, leaves them out")
+        moved = {new: old for old, new in renames(base, entries).items()}
+        report.refused += [("renamed", f"{new}: it was {old}, and the {len(entries[old])} type errors recorded there are not under its new name") for new, old in sorted(moved.items())]
+        faults = [f for f in ran.faults if f.path not in moved]
+        report.faults += faults
+        if ran.lost:
+            report.refused.append(("import-not-found", self.not_found(ran.lost, table)))
+        elif ran.faults:
+            if entries and faults:
+                report.notes.append(f"whether {TYPES_RECORD} holds an error that is cured was not looked at: the checker cannot tell while a new one stands")
+        elif ran.left != entries:
+            gone = rules_of(entries) - rules_of(ran.left)
+            report.refused.append(("types-stale", f"{TYPES_RECORD} holds errors that are cured, or in a file no longer checked: {by_code(gone)}"))
+
+    # -- the record, written
+
+    def settle(self, record: bool) -> str | None:
+        """Record every error there is, or, without `record`, take away the cured ones; what to say of the config, where it had to
+        be written. Nothing is written where it raises."""
+        entries = read_types(self.root)
+        path = os.path.join(self.root, CHECKER_CONFIG)
+        said = None
+        config = self.read_config()
+        if config is None:
+            if not record:
+                raise CannotRun("checker-config", f"there is no config for the type checker: `lint.py --baseline` writes {CHECKER_CONFIG}")
+            said, config = self.write_config()
+        try:
+            if not self.paths():   # with none named it would read the whole folder
+                write_types(self.root, {})
+            elif record or entries:
+                table = self.settled(config)
+                ran = self.run(self.paths(), {} if record else entries, table, write=record)
+                if ran.lost:
+                    raise CannotRun("import-not-found", self.not_found(ran.lost, table))
+                if ran.faults and not record:
+                    raise CannotRun("", f"cure the new type errors first, or run `lint.py --fix-renames` for a file that was renamed; {TYPES_RECORD} cannot be "
+                                        f"made smaller while one stands: {some([f'{f.path}:{f.row} ({f.code})' for f in sorted(ran.faults)])}")
+                write_types(self.root, ran.left)
+        except BaseException:
+            if said:
+                os.unlink(path)
+            raise
+        return said
+
+    def write_config(self) -> tuple[str, tuple[str, dict]]:
+        """(what to say of it, the config it wrote)."""
+        table = self.fresh_config()
+        with open(os.path.join(self.root, CHECKER_CONFIG), "w", encoding="utf-8") as f:
+            f.write(json.dumps(table, indent=2) + "\n")
+        python = table.get("pythonVersion")
+        said = f"wrote {CHECKER_CONFIG}, the type checker's config" + (
+            f"; its `pythonVersion` is {python}, that of {self.interpreter()}: name the oldest Python this repo runs on, if that is another" if python else "")
+        return said, (CHECKER_CONFIG, table)
+
+    def located(self, paths: list[str]) -> tuple[list[Fault], list[Fault], dict[str, list[str]]]:
+        """(the new errors of these files, the recorded ones, each with its line, the modules not found). The record has no lines, so those are
+        read off a run with an empty one."""
+        config = self.read_config()
+        table = self.settled(config) if config else None
+        whole = self.run(paths, {}, table)
+        entries = {p: e for p, e in read_types(self.root).items() if p in set(paths)} if config else {}
+        new = Counter(self.run(paths, entries, table).faults if entries else whole.faults)
+        return sorted(new.elements()), sorted((Counter(whole.faults) - new).elements()), whole.lost
+
+    def find_recorded(self) -> list[Fault]:
+        """The errors on record, each with its line, which a run gives."""
+        self.ruff.files = self.ruff.files_read(self.ruff.read_config())
+        self.check_version()
+        _, recorded, lost = self.located(self.paths())
+        if lost:
+            raise CannotRun("import-not-found", self.not_found(lost, (self.read_config() or ("", {}))[1]))
+        if len(recorded) != len(types_on_record(self.root)):
+            raise CannotRun("types-stale", f"{TYPES_RECORD} holds errors that are cured, or in a file no longer checked")
+        return recorded
+
+    # -- against the merge-base
+
+    def excuses_added(self, base: Base) -> tuple[list[tuple[str, str]], list[str]]:
+        """What a pull request adds: (its excuses of a line that none may write, or that give no reason, as refusals; the comments
+        that quiet a whole file)."""
+        refused: list[tuple[str, str]] = []
+        now: Counter[tuple[str, str]] = Counter()
+        was: Counter[tuple[str, str]] = Counter()
+        at: dict[tuple[str, str], list[str]] = {}
+        checked = set(self.paths())
+        for path, old in sorted(base.came_from.items()):
+            before, whole = self.excuses_of(base.read(old) if old else None)
+            was += whole
+            if path not in checked:
+                continue
+            lines, whole = self.excuses_of(Path(self.root, path).read_bytes())
+            now += whole
+            for key in whole:
+                at.setdefault(key, []).append(path)
+            had = Counter((ahead, rule) for _, ahead, _, rule in before)
+            for row, ahead, comment, rule in lines:
+                if had[ahead, rule]:
+                    had[ahead, rule] -= 1
+                elif rule:
+                    refused.append(("no-reason", f"{path}:{row}: `{comment}` gives no reason ({rule})"))
+                else:
+                    refused.append(("type-ignore", f"{path}:{row}: `{comment}`"))
+        return refused, [f"{some(at[key])}: `{' '.join(filter(None, key))}` over the whole file, one more than the merge-base has" for key in sorted(now - was)]
+
+    @staticmethod
+    def excuses_of(data: bytes | None) -> tuple[list[tuple[int, str, str, str]], Counter[tuple[str, str]]]:
+        try:
+            return type_excuses(read_source(data or b"")[0])
+        except (ValueError, SyntaxError):
+            return [], Counter()   # no Python, or none that can be read: a run names that by itself
+
+    def config_moved(self, base: Base) -> str | None:
+        """Whether the config is another than at the merge-base, in a line."""
+        now = self.read_config()
+        try:
+            was = checker_config(base.read)
+        except CannotRun as e:
+            return f"the merge-base's config for the type checker cannot be read: {e.line}"
+        if (now[1] if now else None) == (was[1] if was else None):
+            return None
+        return f"{now[0] if now else was[0] if was else CHECKER_CONFIG}: the type checker's config is not the merge-base's"
+
+
+def renames(base: Base | None, entries: Entries) -> dict[str, str]:
+    """{old: new} for each file with errors on record that the pull request renames, and whose record has not followed."""
+    moved = {old: new for new, old in base.came_from.items() if old and old != new} if base else {}
+    return {old: new for old, new in moved.items() if old in entries and new not in entries}
+
+
+def fix_renames(root: str, base_name: str | None) -> int:
+    lint = settings(root)
+    if no_set(lint):
+        return 0
+    base, alone = find_base(root, base_name)
+    if base is None:
+        raise CannotRun("", f"{alone}, so there is no rename to follow")
+    entries = read_types(root)
+    done = []
+    while moved := renames(base, entries):   # one at a time: a name that is taken is free once its own errors have moved on
+        old, new = min(moved.items())
+        entries[new] = entries.pop(old)
+        done.append(f"  {old} -> {new}: {len(entries[new])} recorded type errors")
+    if done:
+        write_types(root, entries)
+    print("\n".join([f"lint.py: {TYPES_RECORD}: {len(done)} renamed file(s) followed", *done]))
+    return 0
+
+
 # ---- the rest: any tool's faults --------------------------------------------------------------------------
 
 def some(codes: list[str]) -> str:
@@ -1300,6 +1811,10 @@ def text_for(code: str, spec: dict) -> dict | None:
     are the code's own (`S` is not `SIM`'s). None for a code the set does not hold."""
     if code == "unformatted":
         return spec["format"]
+    checker = spec["tool"].get(cadence_config.CHECKER, {})
+    if checker and (code == NO_RULE or code.startswith("report")):
+        opens = [name for name in checker["text"] if code.startswith(name)]
+        return checker["text"][max(opens, key=len)] if opens else checker
     rule = spec["rule"].get(code)
     if rule is None:
         return OWN.get(code)
@@ -1321,10 +1836,17 @@ def show(report: Report, spec: dict) -> None:
         print(line)
     for f in faults:
         print(f"{f.path}:{f.row}:{f.col}: {f.code} {f.message}")
+    shared: dict[int, tuple[list[str], dict]] = {}   # the type checker's rules share texts; each is printed once
     for code in sorted({f.code for f in faults}):
         text = text_for(code, spec)
-        print("\n".join(["", *(teach(code, text) if text else
-                               [f"{code} — not a rule of the set: this repo's own `extend-select` asks for it; `ruff rule {code}` explains it."])]))
+        if text is None:
+            print(f"\n{code} — not a rule of the set: this repo's own `extend-select` asks for it; `ruff rule {code}` explains it.")
+        elif code in spec["rule"] or code in OWN or code == "unformatted":
+            print("\n".join(["", *teach(code, text)]))
+        else:
+            shared.setdefault(id(text), ([], text))[0].append(code)
+    for codes, text in shared.values():
+        print("\n".join(["", *teach(", ".join(codes), text)]))
     if faults and report.refused:
         print()
     refuse(report.refused)
@@ -1374,20 +1896,24 @@ def write_record(root: str, tools: dict[str, str]) -> None:
         f.write(json.dumps({"tools": tools}, indent=2, sort_keys=True) + "\n")
 
 
-def check_record(root: str, version: str, report: Report) -> None:
-    """Whether the record names the tool that ran, and what to say when it names another version."""
+def check_record(root: str, ran: dict[str, str], report: Report) -> None:
+    """Whether the record names each tool that ran, {name: version}, and what to say when it names another version. A
+    version of "" is one that was not asked for."""
     tools = read_record(root)
     if tools is None:
         report.refused.append(("no-record", f"{RECORD}: there is none; `lint.py --baseline` writes it, whether there are faults or not"))
-    elif "ruff" not in tools:
-        report.refused.append(("no-record", f"{RECORD} names no version of ruff: `lint.py --fix-stale` adds it where the Python here is new; "
-                                            "where it is old, `lint.py --baseline` records its faults"))
-    elif tools["ruff"] != version:
-        said = f"this is ruff {version}, and this repo's record was made with ruff {tools['ruff']}"
-        report.first.append(f"{said}: a fault below may be the newer one's alone. Install the recorded one, `pip install 'ruff=={tools['ruff']}'`, "
-                            f"or move to this one in a pull request that runs `lint.py --baseline`, with its `{TRAILER}: <why>` trailer.\n")
-        if not report.faults and not report.refused:
-            report.notes.append(f"note: {said}")
+        return
+    said = []
+    for name, version in ran.items():
+        if name not in tools:
+            report.refused.append(("no-record", f"{RECORD} names no version of {name}: `lint.py --fix-stale` adds it where the Python here is new; "
+                                                "where it is old, `lint.py --baseline` records its faults"))
+        elif version and tools[name] != version:
+            said.append(f"this is {name} {version}, and this repo's record was made with {name} {tools[name]}")
+            report.first.append(f"{said[-1]}: a fault below may be the newer one's alone. Install the recorded one, `pip install '{name}=={tools[name]}'`, "
+                                f"or move to this one in a pull request that runs `lint.py --baseline`, with its `{TRAILER}: <why>` trailer.\n")
+    if not report.faults and not report.refused:
+        report.notes += [f"note: {line}" for line in said]
 
 
 def lets_more_pass(old: dict | None, new: dict) -> list[str]:
@@ -1411,7 +1937,25 @@ def lets_more_pass(old: dict | None, new: dict) -> list[str]:
     return out
 
 
-def compare(root: str, base: Base, lint: dict, tool: Ruff | None, report: Report) -> int | None:  # noqa: C901  [cadence-baseline: C901]
+def compare_types_record(base: Base, before: Counter[str]) -> tuple[Counter[str], list[str]]:
+    """(these counts with the merge-base's recorded type errors, why those cannot be read)."""
+    data = base.read(TYPES_RECORD)
+    try:
+        return before + rules_of(read_types(base.root, data) if data is not None else {}), []
+    except CannotRun:
+        return before, [f"the merge-base's {TYPES_RECORD} cannot be read, so it counts as empty"]
+
+
+def recorded_at(root: str, tool: Ruff | None, base: Base, code: str) -> list[str]:
+    """Where the files a pull request touches hold a recorded fault of this code."""
+    at = [f"{path}:{row}" for (path, row), e in tool.excuses.items() if code in e.marked and path in base.came_from] if tool else []
+    if at:
+        return at
+    held = [path for path, errors in sorted(read_types(root).items()) if code in rules_of({path: errors})]
+    return [path for path in held if path in base.came_from] or held   # a type error can come from a file that is not touched
+
+
+def compare(root: str, base: Base, lint: dict, tool: Ruff | None, checker: Basedpyright | None, report: Report) -> int | None:  # noqa: C901  [cadence-baseline: C901]
     """Hold a pull request to its merge-base; `tool` has run, or is None where there was nothing to run it on. Returns
     how many faults the merge-base records, None where that cannot be read."""
     weaker: list[str] = []
@@ -1456,7 +2000,18 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, report: Report
             more = tool.wide - held
             wide = [f"{some(tool.wide_at[form, code])}: `{form}` {'of ' + code if code else 'of every rule'}, one more than the merge-base has"
                     for form, code in sorted(more) if not code or code in on]
-    now_held = tool.record if tool else Counter()
+    now_held = tool.record.copy() if tool else Counter()
+    if old and old["set"] != "none" and old["type-checker"] == "on":
+        before, unread = compare_types_record(base, before)
+        weaker += unread
+        known = known and not unread
+        moved = checker.config_moved(base) if checker else None
+        weaker += [moved] if moved else []
+    if checker:
+        now_held += rules_of(read_types(root))
+        refused, whole = checker.excuses_added(base)
+        report.refused += refused
+        wide += whole
     grew, changed = now_held - before, tool.changed_functions(base) if tool else []
     report.refused += [("no-reason", line) for line in (tool.unexplained(base) if tool else [])]
     if base.why:
@@ -1468,7 +2023,7 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, report: Report
                 f.write(line + "\n")
         return before.total() if known else None
     report.refused += [("record-grew", f"{code}: {now_held[code]} recorded here, and {before[code]} at the merge-base"
-                        + f"; among {some([f'{path}:{row}' for (path, row), e in tool.excuses.items() if code in e.marked and path in base.came_from])}")
+                        + f"; among {some(recorded_at(root, tool, base, code))}")
                        for code in sorted(grew)]
     report.refused += [("changed-function", line) for line in changed]
     report.refused += [("lets-more-pass", line) for line in weaker]
@@ -1487,20 +2042,40 @@ def make_tool(root: str, lint: dict) -> tuple[dict, Ruff]:
     return spec, Ruff(root, spec, lint)
 
 
+def make_checker(tool: Ruff, trusted: bool = True) -> Basedpyright | None:
+    """The type checker, where `[lint]` turns it on."""
+    return Basedpyright(tool, trusted) if tool.lint["type-checker"] == "on" else None
+
+
+def run_tools(root: str, tool: Ruff, checker: Basedpyright | None, base: Base | None) -> tuple[Report, str]:
+    """(what each tool that is on reports, the tools that ran, as shown)."""
+    report = tool.run()
+    ran = {"ruff": tool.version}
+    if checker and checker.paths():
+        ran[cadence_config.CHECKER] = checker.check_version()
+        checker.check(base, report)
+    elif read_types(root):
+        why = "the type checker is off" if not checker else "there is no Python file for the type checker"
+        report.refused.append(("types-stale", f"{TYPES_RECORD}: {why}, so none of this record is in force"))
+    check_record(root, ran, report)
+    return report, ", ".join(f"{name} {version}" for name, version in ran.items())
+
+
 def lint_repo(root: str, base_name: str | None) -> int:
     lint = settings(root)
     base, alone = find_base(root, base_name)
-    report, spec, tool, ran, before = Report(), {"rule": {}, "family": {}}, None, "no lint set", None
+    report, spec, tool, ran, before = Report(), {"rule": {}, "family": {}, "tool": {}}, None, "no lint set", None
+    checker = None
     if lint["set"] != "none":
         spec, tool = make_tool(root, lint)
         if tool.has_code():
-            report = tool.run()
-            check_record(root, tool.version, report)
-            ran = f"set {lint['set']}: {', '.join(lint['tiers'])}; ruff {tool.version}"
+            checker = make_checker(tool)
+            report, tools = run_tools(root, tool, checker, base)
+            ran = f"set {lint['set']}: {', '.join(lint['tiers'])}; {tools}"
         else:
             tool, ran = None, "no Python files here, so ruff was not run"
     if base:
-        before = compare(root, base, lint, tool, report)
+        before = compare(root, base, lint, tool, checker, report)
     elif tool:
         report.notes.append(f"not compared with a merge-base ({alone}): a new marker, a changed function and a weaker setting were not looked for")
     show(report, spec)
@@ -1511,7 +2086,7 @@ def lint_repo(root: str, base_name: str | None) -> int:
         return 0
     print(f"lint.py: {f'failed: {failed} to cure' if failed else 'passed'} ({ran})")
     if not failed:
-        now = tool.record.total() if tool else 0
+        now = (tool.record.total() if tool else 0) + (rules_of(read_types(root)).total() if checker else 0)
         moved = "" if before is None else " (as many as the base)" if now == before else \
             f" ({abs(now - before)} {'fewer' if now < before else 'more'} than the base)"
         print(f"recorded faults: {now}{moved}")
@@ -1521,13 +2096,37 @@ def lint_repo(root: str, base_name: str | None) -> int:
 def print_args(root: str) -> int:
     lint = settings(root)
     if not no_set(lint):
-        for command in make_tool(root, lint)[1].commands():
+        _, tool = make_tool(root, lint)
+        for command in tool.commands():
             print(shlex.join(command))
+        checker = make_checker(tool)
+        if checker and tool.has_code():
+            tool.files = tool.files_read(tool.read_config())
+            print(shlex.join(checker.command()))
     return 0
 
 
 def by_code(counts: Counter[str]) -> str:
     return ", ".join(f"{code} {n}" for code, n in sorted(counts.items())) or "none"
+
+
+def check_versions(tools: dict[str, str], now: dict[str, str]) -> None:
+    """Stop --fix-stale under another version of a tool than the record's."""
+    for name, version in now.items():
+        held = tools.get(name)
+        if held not in (None, version):
+            raise CannotRun("", f"this is {name} {version}, and this repo's record was made with {name} {held}, which may still need an excuse this one "
+                                f"calls stale: install that one, `pip install '{name}=={held}'`, or run `lint.py --baseline` to move")
+
+
+def update_empty(root: str, tool: Ruff, record: bool, tools: dict[str, str]) -> int:
+    """--baseline and --fix-stale of a repo with no Python."""
+    checker = make_checker(tool)
+    said = checker.settle(record) if checker and (record or checker.read_config()) else None
+    write_types(root, {})
+    write_record(root, {} if record else tools)
+    print(f"lint.py: no Python files here: {RECORD} names no tool" + (f"\n{said}" if said else ""))
+    return 0
 
 
 def update(root: str, record: bool) -> int:
@@ -1540,42 +2139,66 @@ def update(root: str, record: bool) -> int:
     if not record and tools is None:
         raise CannotRun("no-record", f"{RECORD}: there is none; `lint.py --baseline` writes it")
     if not tool.has_code():
-        write_record(root, {} if record else tools or {})
-        print(f"lint.py: no Python files here: {RECORD} names no tool")
-        return 0
-    held = (tools or {}).get("ruff")
-    version = tool.check_version()
-    if not record and held not in (None, version):
-        raise CannotRun("", f"this is ruff {version}, and this repo's record was made with ruff {held}, which may still need an excuse this one "
-                            f"calls stale: install that one, `pip install 'ruff=={held}'`, or run `lint.py --baseline` to move")
-    before, after = tool.settle(record)
-    config = tool.read_config()
-    unread = tool.scan(tool.files_read(config)) | {f.path for f in tool.check(config) if f.code in ("invalid-syntax", "E902")}
+        return update_empty(root, tool, record, tools or {})
+    now = {"ruff": tool.check_version()}
+    checker = make_checker(tool)
+    tool.files = tool.files_read(tool.read_config())
+    if checker and checker.paths():
+        now[cadence_config.CHECKER] = checker.check_version()
+    if not record:
+        check_versions(tools or {}, now)
+    types = rules_of(read_types(root))
+    said: list[str] = []
+
+    def settle_types() -> None:
+        """Runs once ruff's excuses are in place, since writing them can move the code; what it refuses undoes them."""
+        if checker:
+            said.extend(filter(None, [checker.settle(record)]))
+        else:
+            write_types(root, {})
+
+    before, after = tool.settle(record, settle_types)
+    before, after = before + types, after + rules_of(read_types(root))
+    kept = {} if record else {t: v for t, v in (tools or {}).items() if checker or t != cadence_config.CHECKER}
+    write_record(root, {**kept, **now})
+    show_moved(tool, before, after)
+    print("".join(f"{line}\n" for line in said), end="")
+    if record:
+        next_steps(tool, lint, before, after)
+    return 0
+
+
+def show_moved(tool: Ruff, before: Counter[str], after: Counter[str]) -> None:
+    """What --baseline or --fix-stale did to the record."""
+    unread = tool.scan(tool.files) | {f.path for f in tool.check(tool.read_config()) if f.code in ("invalid-syntax", "E902")}
     if unread:
         print(f"warning: {some(sorted(unread))}: cannot be read, so its excuses were left as they are")
-    write_record(root, {**({} if record else tools or {}), "ruff": version})
     print(f"lint.py: recorded faults: {after.total()} ({by_code(after)})")
     print(f"  added: {by_code(after - before)}\n  taken away: {by_code(before - after)}")
     if tool.taken:
         print(f"  taken away from excuses with no marker: {by_code(Counter(c for _, c in tool.taken))}, at "
               + ", ".join(f"{path}:{row}" for path, row in sorted({at for at, _ in tool.taken})))   # each one: a cut comment may be among them
-    stops = tool.would_stop(lint["tiers"]) if record else None
+
+
+def next_steps(tool: Ruff, lint: dict, before: Counter[str], after: Counter[str]) -> None:
+    """What --baseline asks for after it."""
+    stops = tool.would_stop(lint["tiers"])
     if stops:
         print(stops)
     if after - before:
         print(f"Commit it with the trailer `{TRAILER}: <why>`, then run `lint.py`.")
-    if record and after:
+    if after:
         print("In the same pull request file the first clean-up entry, when none is open: `lint.py --next` prints it.")
-    return 0
 
 
 # ---- the measure -----------------------------------------------------------------------------------------
 
 PIECE = 40                               # the most faults one clean-up entry holds; cadence.md §4.12.14 says it too
+STEPS = ("bug", "dead", "types", "checker", "complexity", "style", "format")   # the clean-up's order: LINT_TIERS, and the type checker's errors
 ALWAYS_ON = ("bug", "dead", "types", "complexity")   # what any repo turns on, its old faults recorded
 FAULTS = {                               # a tier's faults, one and several, in an entry's title
     "bug": ("likely bug", "likely bugs"), "dead": ("dead or stale line", "dead or stale lines"),
-    "types": ("missing type hint", "missing type hints"), "complexity": ("function that does too much", "functions that do too much"),
+    "types": ("missing type hint", "missing type hints"), "checker": ("type error", "type errors"), "complexity": ("function that does too much", "functions that do too much"),
     "style": ("fault of style", "faults of style"), "format": ("unformatted file", "unformatted files")}
 NOT_YET = {"javascript": ("*.js", "*.mjs", "*.cjs", "*.jsx"), "typescript": ("*.ts", "*.mts", "*.cts", "*.tsx")}
 
@@ -1609,7 +2232,9 @@ def entry(tier: str, faults: list[Fault], turn_on: bool = False) -> dict:
     title = f"Cure {what} in {many} of {os.path.dirname(paths[0]) or 'the top folder'}"
     if any(p.refuse for p in person_text.title_problems(title)):
         title = f"Cure {what} in {many} of one folder"
-    if turn_on:
+    if turn_on and tier == "checker":
+        title = f"Turn the type checker on, and record its {what}"
+    elif turn_on:
         title = f"Turn the {tier} tier on, and cure its {what} in the same pull request"
     return {"title": title, "tier": tier, "priority": "Medium" if tier == "bug" else "Low", "paths": paths, "count": len(faults)}
 
@@ -1618,8 +2243,43 @@ def tally(new: Iterable[Fault], recorded: Iterable[Fault]) -> dict[str, int]:
     return {"new": len(list(new)), "recorded": len(list(recorded))}
 
 
-def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[str]]:  # noqa: C901  [cadence-baseline: C901]
-    """(what --json prints, the remarks beside it), over the files under `part`, "." for all."""
+def by_rule(new: list[Fault], recorded: list[Fault]) -> dict:
+    """One step's counts, as --json gives them."""
+    return {**tally(new, recorded), "rules": {c: tally((f for f in new if f.code == c), (f for f in recorded if f.code == c))
+                                              for c in sorted({f.code for f in [*new, *recorded]})}}
+
+
+def measure_types(tool: Ruff, trusted: bool, paths: list[str], out: dict, remarks: list[str]) -> tuple[list[Fault], list[Fault]] | None:
+    """The type checker's (new, recorded) errors in these files; None where it cannot run, with a remark that says why."""
+    checker = Basedpyright(tool, trusted)
+    try:
+        version = checker.check_version()
+        new, recorded, lost = checker.located([f for f in checker.paths() if f in set(paths)])
+    except CannotRun as e:
+        remarks.append(f"the type checker was left out: {e.line}")
+        return None
+    out["tools"][cadence_config.CHECKER] = version
+    if lost:
+        config = checker.read_config()
+        remarks.append(f"{len(lost)} import(s) were not found, so the type errors of what they give are not counted: "
+                       + checker.not_found(lost, config[1] if config else {})
+                       + ("" if trusted else "; `--repo-config` reads the repo's own `.venv`, and runs its Python to do so"))
+    return new, recorded
+
+
+def advise_checker(spec: dict, own: dict | None, share: dict | None, remarks: list[str]) -> str:
+    """`on` where the set holds the type checker and most of what it reads has its hints, or it is on already."""
+    if cadence_config.CHECKER not in spec["tool"]:
+        return "off"
+    if own and own["type-checker"] == "on" or not share or share["typed"] * 100 >= share["total"] * ENOUGH_TYPED:
+        return "on"
+    remarks.append(f"the type checker is offered, and off: fewer than {ENOUGH_TYPED}% of the functions have every hint. `type-checker = \"on\"` turns it on all the same")
+    return "off"
+
+
+def measure(root: str, generation: str | None, part: str, checked: bool, trusted: bool) -> tuple[dict, list[str]]:  # noqa: C901  [cadence-baseline: C901]
+    """(what --json prints, the remarks beside it), over the files under `part`, "." for all. `checked`: the type checker's
+    errors too; `trusted`: the Python of the repo's own `.venv` may be run for them."""
     try:
         own = cadence_config.lint_settings([(cadence_config.REPO_FILE, cadence_config.load(os.path.join(root, cadence_config.REPO_FILE)) or {})])
     except cadence_config.ConfigError as e:
@@ -1640,6 +2300,7 @@ def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[st
     remarks: list[str] = []
     new: list[Fault] = []
     recorded: list[Fault] = []
+    types = None
     if tool.has_code():
         report = tool.run()
         out["tools"]["ruff"] = tool.version
@@ -1654,23 +2315,30 @@ def measure(root: str, generation: str | None, part: str) -> tuple[dict, list[st
             unread += [f.path for f in new if f.code in ("invalid-syntax", "E902")]
             remarks += [f"{path}: it cannot be parsed, so its functions are not in the typed share" for path in sorted(set(unread))]
             out["languages"][Ruff.language] = {"measured": True, "tiers": {}, "files": [], "typed_share": {"typed": typed, "total": total}}
-    tiers: dict[str, tuple[list[Fault], list[Fault]]] = {
-        t: ([f for f in new if tool.tier_of(f.code) == t], [f for f in recorded if tool.tier_of(f.code) == t]) for t in cadence_config.LINT_TIERS}
+            if checked and cadence_config.CHECKER in spec["tool"] and any(f.endswith((".py", ".pyi")) for f in files):
+                types = measure_types(tool, trusted, files, out, remarks)
+    steps: dict[str, tuple[list[Fault], list[Fault]]] = {
+        t: ([f for f in new if tool.tier_of(f.code) == t], [f for f in recorded if tool.tier_of(f.code) == t]) if t != "checker" else types or ([], [])
+        for t in STEPS}
+    tiers = {t: steps[t] for t in cadence_config.LINT_TIERS}
     if Ruff.language in out["languages"]:
         python = out["languages"][Ruff.language]
         for t, (a, b) in tiers.items():
-            python["tiers"][t] = {**tally(a, b), "rules": {c: tally((f for f in a if f.code == c), (f for f in b if f.code == c))
-                                                           for c in sorted({f.code for f in [*a, *b]})}}
-        counts = {t: (Counter(f.path for f in a), Counter(f.path for f in b)) for t, (a, b) in tiers.items()}
-        python["files"] = [{"path": path, "tier": t, "new": a[path], "recorded": b[path]} for path in sorted({f.path for f in [*new, *recorded]})
+            python["tiers"][t] = by_rule(a, b)
+        if types:
+            python["checker"] = by_rule(*types)
+        counts = {t: (Counter(f.path for f in a), Counter(f.path for f in b)) for t, (a, b) in steps.items()}
+        python["files"] = [{"path": path, "tier": t, "new": a[path], "recorded": b[path]} for path in sorted({f.path for a, b in steps.values() for f in [*a, *b]})
                            for t, (a, b) in counts.items() if a[path] or b[path]]
     for language, names in NOT_YET.items():
         if any(inside(f) for f in tool.outside_skip(git_files(root, "-co", "--exclude-standard", "--", *names))):
             out["languages"][language] = {"measured": False, "why": f"the set {name} has no file for it"}
     on = [t for t, (a, b) in tiers.items() if t in ALWAYS_ON or t in taken or not a and not b]
-    entries = [entry(t, piece) for t in on for piece in pieces([*tiers[t][0], *tiers[t][1]])]
-    entries += [entry(t, sorted([*a, *b]), turn_on=True) for t, (a, b) in tiers.items() if t not in on]
-    out["recommend"] = {"tiers": on, "type_checker": "off", "entries": entries}
+    checker = advise_checker(spec, own, out["languages"].get(Ruff.language, {}).get("typed_share"), remarks)
+    worked = [t for t in STEPS if t in on or t == "checker" and checker == "on"]
+    entries = [entry(t, piece) for t in worked for piece in pieces([*steps[t][0], *steps[t][1]])]
+    entries += [entry(t, sorted([*a, *b]), turn_on=True) for t, (a, b) in steps.items() if t not in worked and (a or b)]
+    out["recommend"] = {"tiers": on, "type_checker": checker, "entries": entries}
     stops = tool.would_stop(on) if out["tools"] else None
     if part != ".":
         remarks.append(f"only {part} was counted, so what is recommended is for it alone")
@@ -1700,10 +2368,11 @@ def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:  # 
             print(f"\n{language}: not measured: {said['why']}")
             continue
         print(f"\n{language:<16}{'new':>8}{'recorded':>10}")
-        for tier, t in said["tiers"].items():
+        shown_steps = {**said["tiers"], **({"checker": said["checker"]} if "checker" in said else {})}
+        for tier, t in sorted(shown_steps.items(), key=lambda s: STEPS.index(s[0])):
             print(f"{tier:<16}{t['new']:>8}{t['recorded']:>10}")
             for code, n in t["rules"].items():
-                print(f"  {code:<14}{n['new']:>8}{n['recorded']:>10}")
+                print(f"  {code:<14}{n['new']:>{max(1, 22 - max(14, len(code)))}}{n['recorded']:>10}")
         files: dict[str, list[dict]] = {}
         for row in said["files"]:
             files.setdefault(row["path"], []).append(row)
@@ -1731,7 +2400,7 @@ def measure_repo(root: str, a: argparse.Namespace) -> int:
     part = os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(at)), os.path.basename(at)), top)
     if part.startswith(".."):
         part = os.path.relpath(os.path.realpath(at), top)
-    found, remarks = measure(root, a.generation, part if a.measure else ".")
+    found, remarks = measure(root, a.generation, part if a.measure else ".", not a.no_checker, a.repo_config)
     if a.json:
         print("\n".join(remarks), end="\n" if remarks else "", file=sys.stderr)
         print(json.dumps(found, indent=2))
@@ -1806,13 +2475,15 @@ def clean_up_entry(spec: dict, lint: dict, held: list[Fault], tier: str, piece: 
     for code in sorted({f.code for f in piece}):
         text = text_for(code, spec) or {}
         cures.append(f"- {code}: {' '.join(filter(None, [text.get('lead'), 'cure' in text and f"Cure: {text['cure']}"])) or f'`ruff rule {code}` explains it.'}")
-    why = (f"This repo took the lint set {lint['set']} when its code already held faults. Each was recorded on its line and fails nothing, "
+    typed = tier == "checker"
+    why = (f"This repo took the lint set {lint['set']} when its code already held faults. Each was recorded {f'in {TYPES_RECORD}' if typed else 'on its line'} and fails nothing, "
            f"so it stays until somebody cures it (cadence.md §4.12.14). This is the next piece; the faults on record when it was cut: {len(held)}.")
     fix = "\n".join([f"Cure these recorded faults. The lines are those of {ledger._today(None)}.", "", *where, "", "What cures each rule:", "", *cures, "",
-                     "Where a rule is wrong at a line, take the `[cadence-baseline: …]` marker off it and write a real reason after the "
-                     "excuse's codes. A function whose code you change needs its type hints too, where they are recorded as missing."])
+                     ("Where a rule is wrong at a line, write `# pyright: ignore[<rule>] <why>` there, with a real reason. " if typed else
+                      "Where a rule is wrong at a line, take the `[cadence-baseline: …]` marker off it and write a real reason after the "
+                      "excuse's codes. ") + "A function whose code you change needs its type hints too, where they are recorded as missing."])
     done = ("each fault above is cured, or excused with a real reason where the rule is wrong there; `lint.py --fix-stale` has taken the "
-            "markers of the cured ones away; and, unless nothing is recorded any more, the same pull request files the next clean-up entry, "
+            f"{'cured ones out of the record' if typed else 'markers of the cured ones away'}; and, unless nothing is recorded any more, the same pull request files the next clean-up entry, "
             "which `lint.py --next` prints.")
     sections = [("Why", why), ("Fix", fix), ("Done when", done)]
     fields = [("Priority", head["priority"]), *books.usual_fields(), CLEAN_UP, ("Location", "; ".join(head["paths"]))]
@@ -1882,6 +2553,18 @@ def check_clean_up(held: list[Fault], books: Books, title: str) -> int:
     return 0
 
 
+def all_recorded(root: str, tool: Ruff, report: Report) -> list[Fault]:
+    """Every fault on record, ruff's and the type checker's, each tool's record in force."""
+    held = tool.on_record()
+    types = types_on_record(root)
+    if types and tool.lint["type-checker"] != "on":
+        raise CannotRun("types-stale", f"{TYPES_RECORD}: the type checker is off, so none of this record is in force")
+    check_record(root, {"ruff": tool.version, **({cadence_config.CHECKER: ""} if types else {})}, report)
+    if report.refused:
+        raise CannotRun(*report.refused[0])
+    return held + types
+
+
 def next_piece(root: str, check: bool) -> int:
     """--next, and --next --check."""
     try:
@@ -1895,13 +2578,8 @@ def next_piece(root: str, check: bool) -> int:
     if no_set(lint):
         return 0
     spec, tool = make_tool(root, lint)
-    held: list[Fault] = []
     report = Report()
-    if tool.has_code():
-        held = tool.on_record()
-        check_record(root, tool.version, report)
-        if report.refused:
-            raise CannotRun(*report.refused[0])
+    held = all_recorded(root, tool, report) if tool.has_code() else []
     books = Books.read(root)
     beside = [e["id"] for e in books.clean_ups()]
     if not held:
@@ -1910,8 +2588,10 @@ def next_piece(root: str, check: bool) -> int:
               + (f"; the tiers still off: {', '.join(off)}" if off else "")
               + (f"; {some(beside)} is still open: archive it" if beside else ""))
         return 0
-    steps = {t: [f for f in held if tool.tier_of(f.code) == t] for t in cadence_config.LINT_TIERS}
+    steps = {t: [f for f in held if (tool.tier_of(f.code) or "checker") == t] for t in STEPS}
     tier = next(t for t, faults in steps.items() if faults)
+    if tier == "checker" and not check:
+        steps[tier] = Basedpyright(tool).find_recorded()
     piece = next(pieces(steps[tier]))
     title, fields, sections = clean_up_entry(spec, lint, held, tier, piece, books)
     if check:
@@ -1940,6 +2620,26 @@ def expand(families: list[str]) -> int:
     return 0
 
 
+def read_args(ap: argparse.ArgumentParser, argv: list[str]) -> argparse.Namespace:
+    """The options, those that go together checked."""
+    a = ap.parse_args(argv)
+    if a.measure is None and (a.generation or a.files or a.json or a.no_checker or a.repo_config):
+        ap.error("--set, --files, --json, --no-checker and --repo-config go with --measure")
+    if a.base and (a.baseline or a.fix_stale or a.args or a.expand or a.measure is not None or a.next):
+        ap.error("--base goes with a run, or with --fix-renames")
+    if a.check and not a.next:
+        ap.error("--check goes with --next")
+    return a
+
+
+def run_on(root: str, a: argparse.Namespace) -> int:
+    if a.args:
+        return print_args(root)
+    if a.fix_renames:
+        return fix_renames(root, a.base)
+    return update(root, a.baseline) if a.baseline or a.fix_stale else lint_repo(root, a.base)
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     what = ap.add_mutually_exclusive_group()
@@ -1947,19 +2647,18 @@ def main(argv: list[str]) -> int:
     what.add_argument("--fix-stale", action="store_true")
     what.add_argument("--args", action="store_true")
     what.add_argument("--expand", nargs="+", metavar="FAMILY")
-    what.add_argument("--base", metavar="BRANCH")
+    what.add_argument("--fix-renames", action="store_true")
     what.add_argument("--measure", nargs="?", const="", metavar="PATH")
     what.add_argument("--next", action="store_true")
+    ap.add_argument("--base", metavar="BRANCH")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--repo")
     ap.add_argument("--set", dest="generation", metavar="GENERATION")
     ap.add_argument("--files", action="store_true")
     ap.add_argument("--json", action="store_true")
-    a = ap.parse_args(argv)
-    if a.measure is None and (a.generation or a.files or a.json):
-        ap.error("--set, --files and --json go with --measure")
-    if a.check and not a.next:
-        ap.error("--check goes with --next")
+    ap.add_argument("--no-checker", action="store_true")
+    ap.add_argument("--repo-config", action="store_true")
+    a = read_args(ap, argv)
     try:
         if a.expand:
             return expand(a.expand)
@@ -1973,13 +2672,11 @@ def main(argv: list[str]) -> int:
             return measure_repo(root, a)
         if a.next:
             return next_piece(root, a.check)
-        if a.args:
-            return print_args(root)
-        return update(root, a.baseline) if a.baseline or a.fix_stale else lint_repo(root, a.base)
+        return run_on(root, a)
     except CannotRun as e:
         with redirect_stdout(sys.stderr if a.json else sys.stdout):   # a program reads no half answer
-            refuse([(e.key, line) for line in e.line.splitlines()] if e.key == "settings" else [(e.key, e.line)])
-            print(f"\nlint.py: {'nothing was written' if a.baseline or a.fix_stale else 'not measured' if a.measure is not None else 'not checked'}")
+            refuse([(e.key, line) for line in e.line.splitlines()] if e.key in ("settings", "checker-config") else [(e.key, e.line)])
+            print(f"\nlint.py: {'nothing was written' if a.baseline or a.fix_stale or a.fix_renames else 'not measured' if a.measure is not None else 'not checked'}")
         return 2
 
 
