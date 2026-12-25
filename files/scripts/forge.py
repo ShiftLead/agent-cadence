@@ -910,11 +910,13 @@ class GitHub(_CLI):
         return status in ("ahead", "identical")
 
     def open_prs_files(self, limit: int = 100) -> list[dict]:
-        """Open PRs of the repo here, each ``{number, head, files}`` (the gate sweep's idempotency, TD-219)."""
+        """Open PRs of the repo here, each ``{number, head, files, body, author, cross_repo}`` (the gate sweep's
+        idempotency, TD-219): ``author`` a login, ``cross_repo`` whether the head is a fork's."""
         return [{"number": p.get("number"), "head": p.get("headRefName"),
-                 "files": [f.get("path") for f in p.get("files") or []]}
+                 "files": [f.get("path") for f in p.get("files") or []], "body": p.get("body"),
+                 "author": (p.get("author") or {}).get("login"), "cross_repo": p.get("isCrossRepository")}
                 for p in self._json(["pr", "list", "--state", "open", "--limit", str(limit),
-                                     "--json", "number,headRefName,files"])]
+                                     "--json", "number,headRefName,files,body,author,isCrossRepository"])]
 
     def pr_diff(self, n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return self._run(["pr", "diff", str(int(n))], env=_QUIET)
@@ -1140,14 +1142,16 @@ class GitLab(_CLI):
         return base.startswith(commit.lower())
 
     def open_prs_files(self, limit: int = 100) -> list[dict]:
-        """Open MRs of this project, each ``{number, head, files}`` (the gate sweep's idempotency): a
-        call for the list and one per MR for its files."""
+        """Open MRs of this project, each ``{number, head, files, body, author, cross_repo}`` (the gate sweep's
+        idempotency), as GitHub's: a call for the list and one per MR for its files."""
         q = urlencode({"state": "opened", "per_page": min(int(limit), 100)})
         out = []
         for m in (self._get(f"{self.project}/merge_requests?{q}") or [])[:limit]:
             diffs = self._get(f"{self.project}/merge_requests/{int(m['iid'])}/diffs?per_page=100", paginate=True)
             out.append({"number": m.get("iid"), "head": m.get("source_branch"),
-                        "files": [d.get("new_path") for d in diffs or []]})
+                        "files": [d.get("new_path") for d in diffs or []], "body": m.get("description"),
+                        "author": (m.get("author") or {}).get("username"),
+                        "cross_repo": m.get("source_project_id") != m.get("target_project_id")})
         return out
 
     def pr_diff(self, n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]

@@ -50,7 +50,7 @@ first empties FILE, then writes it whole (a temporary name, then renamed):
 
 The lines are attested, not verified, like the review row they come from (cadence §4.9). A
 review row passed by a tool carve-out lists no comments and carries "carve_out" (board-edit, board-append, lift,
-decide-lift or queue-edit) in --json. The check stays a reader: it merges nothing.
+decide-lift, gate-sweep-lifts or queue-edit) in --json. The check stays a reader: it merges nothing.
 
 The person's cadence layers on this machine (cadence_layer.py, cadence.md §9.18) are reported
 after the rows — one line, which layers and what each changes by § — and never move a verdict:
@@ -130,6 +130,18 @@ never a fake pass):
               unchanged; no delegate wrote the lift or the answer;
               ledgerboard's tripwire flags nothing; and no other path changes. Any other
               PR under that title takes review, the row naming why.
+              A PR titled `ledger: gate sweep <date> — <n> gates lifted` is judged by
+              sweep_lifts_verdict (v4.0, TD-384), which recomputes each lift over the
+              base and head trees (cadence §4.6.4). It passes with no comment, class
+              `gate-sweep-lifts`, when it is one commit that changes open entries' files
+              alone, each byte-equal to lift_gate()'s lifts of the `until` and `event`
+              gates its new Log lines name, dated within a day of the opening, and the
+              title counts them. While it is open, each event's check is also run again,
+              as event_checks.py runs it, on the gate as the base holds it: one that does
+              not read passed takes review, the row naming the gate. So does a host-log
+              one whose evidence is not the Log line's, or that this host does not answer
+              (--host-config). A decision, any other change or a second commit takes
+              review. Merged, the verdict alone judges it.
               A board holding a line break other than a newline (`\\u2028`, a form feed)
               is never a carve-out's.
     ci        every check run — and, on GitHub, every commit status (TD-117) — on the
@@ -219,7 +231,9 @@ never a fake pass):
               open item must be its base file replayed through snooze, due, reply, decide or done
               (fmt first, where the base file was not in the writers' form); a new one the file
               `add` writes; one the PR both adds and closes its closed file less the Closed: line,
-              judged as a new item (TD-275), so open and merged read alike. An item the PR leaves
+              judged as a new item (TD-275), so open and merged read alike. A close also rewrites
+              links: the closed file's own, and each link to it in another item's file, open or
+              archived, is accepted as ledgerboard's relink() writes it (TD-346). An item the PR leaves
               alone is never judged, and a People: fault only where the PR touches that line. A
               board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
               pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
@@ -343,6 +357,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -408,6 +423,7 @@ def run(cmd, cwd=None, env=None):  # noqa: ANN001, ANN201  [cadence-baseline: AN
 # installed beside this script. Imported in main(), so a missing copy is "cannot check".
 F: Any = None
 FORGE: Any = None   # the backend for this run
+HOST_CONFIG: str | None = None   # --host-config: the host file a sweep's lifts are read again by; None: this machine's
 
 
 def parse_ts(s):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
@@ -2023,21 +2039,48 @@ def _item_fields(it):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202
     return it.due, it.hide_until, it.replies, (it.decided, it.decided_by, it.decided_delegate), it.closed
 
 
-def writers_made(base, head):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def _closes(base: Any, head: Any) -> dict[str, str]:  # two ledgerboard Boards
+    """The items a change closes, each open path to its archived one, both written from the board's directory. From
+    ledgerboard v4.0 a close rewrites the closed item's own relative links for its new directory, and points every link
+    to it in the board's other files at the archived file (TD-346)."""
+    was = {it.id: it.path for it in base.items if it.id is not None and it.path}
+    return {was[it.id]: it.path for it in head.closed if it.id in was and it.path}
+
+
+def _relinked(text: str, frm: str, to: str, moves: dict[str, str]) -> str:
+    """``text`` of the board file ``frm``, now at ``to``, its links rewritten as the closes in ``moves`` rewrite
+    them: ledgerboard's relink(), never a second one."""
+    return _lb().relink(text, os.path.dirname(frm), os.path.dirname(to), moves)
+
+
+def writers_made(base: str, head: str, frm: str = "", to: str = "", moves: dict[str, str] | None = None) -> bool:
     """True when replaying the net change of the fields an edit writes (Due:, Hide until:, new replies, Decided:,
     Closed:) through ledgerboard's edit_item(), in the writers' order (due, snooze, each new reply oldest first,
     decide, done; the replies also after decide; a decide that closes its gate item last), on the item file
     ``base`` or on canonical_item_file(base) (fmt first), gives ``head`` byte for byte (design §3 rule 1). A
-    field no writer writes (an impossible date) is simply not writer-made."""
+    field no writer writes (an impossible date) is simply not writer-made.
+
+    With ``moves`` (_closes()), the file went from ``frm`` to ``to`` in a change that made them: the whole replayed
+    text is relinked, last, as the writer does (a code span can run across header lines)."""
     try:
-        return _writers_made(base, head)
+        return _writers_made(base, head, frm, to, moves or {})
     except ValueError:
         return False
 
 
-def _writers_made(base, head):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
+def _writers_made(base, head, frm, to, moves):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
     lb = _lb()
-    b, h = lb.parse_item(base), lb.parse_item(head)
+    if moves:   # the head's words as they were given, before the close rewrote their links
+        given = _relinked(head, to, frm, {new: old for old, new in moves.items()})
+        return any(_replayed(base, h, head, lambda t: _relinked(t, frm, to, moves)) for h in dict.fromkeys((given, head)))
+    return _replayed(base, head, head, lambda t: t)
+
+
+def _replayed(base: str, fields: str, head: str, last: Callable[[str], str]) -> bool:  # noqa: C901 — writers_made()'s one replay
+    """Whether replaying the net change from ``base`` to ``fields``, two item files' text, and then ``last`` over the
+    whole gives ``head``."""
+    lb = _lb()
+    b, h = lb.parse_item(base), lb.parse_item(fields)
     if b is None or h is None or b.closed is not None:
         return False  # the writers edit open items only
     if h.closed is not None and h.closed[0] is None:
@@ -2081,7 +2124,7 @@ def _writers_made(base, head):  # noqa: ANN001, ANN202, C901  [cadence-baseline:
                     cur = lb.edit_item(cur, act, **kw)
             except (lb.Refused, ValueError):
                 continue
-            if cur == head:
+            if last(cur) == head:
                 return True
     return False
 
@@ -2198,10 +2241,12 @@ def board_change_problems(base, head):  # noqa: ANN001, ANN201, C901  [cadence-b
     writer would write (item_file_problem(), the gate's board_problems(), a decide's detail block), and a new
     closed one is such a file closed through `done` (_added_and_closed, TD-275); a Decided:
     names who answered (rule 3); an open item gone from the head was deleted (the board closes, never deletes);
-    an archived item never changes. A closed item the head holds is one the change names, so a base archive the
+    an archived item never changes, but for its links to an item the change closes. Each item is judged with the
+    links that the change's closes rewrite (_closes(), TD-346). A closed item the head holds is one the change names, so a base archive the
     change leaves alone is never read as deleted."""
     lb = _lb()
     out = []
+    moves = _closes(base, head)
     people = lb.board_people(head) if head.form else None
     base_by = {it.id: it for it in [*base.items, *base.closed] if it.id is not None}
     gate = {}
@@ -2225,9 +2270,10 @@ def board_change_problems(base, head):  # noqa: ANN001, ANN201, C901  [cadence-b
             if b.raw == it.raw and b.path == it.path:
                 continue
             if b.closed is not None:
-                out.append(("fail", f"{where}: an archived item changed — no writer edits a closed item"))
+                if not (moves and b.path == it.path and it.raw == _relinked(b.raw, b.path, b.path, moves)):
+                    out.append(("fail", f"{where}: an archived item changed — no writer edits a closed item"))
                 continue
-            if not writers_made(b.raw, it.raw):
+            if not writers_made(b.raw, it.raw, b.path, it.path, moves):
                 cmd = "done" if it.closed else "fmt"
                 out.append(("fail", f"{where}: not what the writers make of its base file — board_edit.py {cmd} "
                                     "(or the command for the field it changes)"))
@@ -2236,7 +2282,7 @@ def board_change_problems(base, head):  # noqa: ANN001, ANN201, C901  [cadence-b
             if it.path != want:
                 out.append(("fail", f"{where}: the writers put this item at {want}"))
                 continue
-            if (it.decided, it.decided_by, it.decided_delegate) != (b.decided, b.decided_by, b.decided_delegate):
+            if _answered_anew(b, it, moves):
                 why = _decided_check(it, people, where, head)
                 if why:
                     out.append(("fail", why))
@@ -2276,23 +2322,31 @@ def _odd_tree(tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     return tree is None or any(ODD_BREAK_RE.search(t) for t in tree.values())
 
 
-def gate_answer(b, h):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def _answered_anew(b: Any, h: Any, moves: dict[str, str]) -> bool:  # two ledgerboard BoardItems
+    """Whether the item's `Decided:` was written or changed between ``b`` and ``h``. One whose links alone a close in
+    ``moves`` rewrote is the same answer, so the base's is read as relinked by them (TD-346)."""
+    if moves:
+        b = _lb().parse_item(_relinked(b.raw, b.path, h.path, moves), b.path) or b
+    return (h.decided, h.decided_by, h.decided_delegate) != (b.decided, b.decided_by, b.decided_delegate)
+
+
+def gate_answer(b, h, moves):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """Whether one item, changed in place or closed into the archive, answers a gate item (ledgerboard v2.4, SPEC
     *The merge gate's verdicts*): open at the base, its Context naming one entry and one gate, it gains or changes a
     `Decided:` at the head (open or closed), whatever its kind (lift_pr_verdict then refuses a non-decide one, so
     it takes review). Such an answer is lift_pr_verdict()'s to judge, never the plain board-edit carve-out's. The
-    gate is read by ledgerboard's _item_gate, the test lift_pr_verdict applies."""
+    gate is read by ledgerboard's _item_gate, the test lift_pr_verdict applies. ``moves`` is the change's _closes()."""
     if b.closed is not None or _lb()._item_gate(b)[1] is None:
         return False
-    return h.decided is not None and ((h.decided, h.decided_by, h.decided_delegate)
-                                      != (b.decided, b.decided_by, b.decided_delegate))
+    return h.decided is not None and _answered_anew(b, h, moves)
 
 
 def board_gate_answers(base, head):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """The items a change answers as gate items (gate_answer), each base item paired with its head item by id."""
     was = {it.id: it for it in base.items if it.id is not None}
+    moves = _closes(base, head)
     return [(was[h.id], h) for h in [*head.items, *head.closed]
-            if h.id in was and was[h.id].raw != h.raw and gate_answer(was[h.id], h)]
+            if h.id in was and was[h.id].raw != h.raw and gate_answer(was[h.id], h, moves)]
 
 
 def _new_items(base, head):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
@@ -2377,6 +2431,10 @@ def classify_direct(root, sha, subject, files):  # noqa: ANN001, ANN201, C901  [
             return "board-append", f"{len(rels)} new item file(s), each with a Due: and no detail block"
         return "fail", ("an appended item that is not an open item file with a Due: and no detail block "
                         "(one with a detail block lands by a reviewed PR)")
+    moves = _closes(base, head)
+    if len(moves) == 1:   # the one item's close, and the board files whose links it pointed at the archived item (TD-346)
+        rels = [r for r in rels if not ((pre + r) in base_t and (pre + r) in head_t
+                                        and head_t[pre + r] == _relinked(base_t[pre + r], r, r, moves))]
     ids = {r.rsplit("/", 1)[-1][:-3] for r in rels if r.endswith(".md")}
     if len(ids) == 1 and len(rels) <= 2 and all(r.endswith(".md") for r in rels):
         (iid,) = ids
@@ -2386,13 +2444,14 @@ def classify_direct(root, sha, subject, files):  # noqa: ANN001, ANN201, C901  [
             if _scoped(h) is not None and _scoped(h) != _scoped(b):
                 return "fail", ("the item gains a Scope: (one a delegate may answer, ledgerboard v3.4), which lands by "
                                 "a reviewed PR, never a carve-out (TD-292)")
-            if gate_answer(b, h):
+            if gate_answer(b, h, moves):
                 return "fail", ("a gate item's answer lands by PR only (ledgerboard SPEC *The merge gate's verdicts*, "
                                 "(d)): the item's Context names a gate, and it gains a Decided:")
             if lb.subject_kind(subject) == "edit" and lb.subject_id(subject) == iid:
                 if bad:
                     return "fail", bad
-                return "board-edit", "one item's Due:/Hide until:/Closed:/Decided:/reply, under board_edit.py's message"
+                return "board-edit", ("one item's Due:/Hide until:/Closed:/Decided:/reply, under board_edit.py's message"
+                                      + (", with the links its close rewrote" if len(rels) < len(files) else ""))
             return "fail", "a one-item board edit without board_edit.py's fixed message (naming its id)"
     return "fail", f"board change outside the carve-outs ({len(files)} file(s))"
 
@@ -2644,6 +2703,9 @@ class _DocsTree(dict):
             return self[path]
         except KeyError:
             return default
+
+    def items(self) -> Any:   # ledgerboard v4.0's verdicts walk the tree: each path with its text, never the unread None
+        return [(path, self.get(path)) for path in self]
 
 
 def this_repo(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
@@ -3017,6 +3079,31 @@ def pr_ends(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN20
     return old, new, None
 
 
+def _verdict_args(pr: dict[str, Any], root: str, old: str, new: str) -> tuple[Any, ...] | None:
+    """What ledgerboard's merge-gate verdicts take of a PR whose change runs from ``old`` to ``new`` (pr_ends()):
+    ``(base tree, head tree, files, subject, commits, created, merged, repo)``; None when the forge gave no
+    createdAt it could read."""
+    try:  # the forge's ISO timestamps, as aware datetimes (a verdict takes each as its UTC date)
+        created = parse_ts(pr.get("created_at"))
+        merged = parse_ts(pr.get("merged_at")) if pr["state"] == "merged" else None
+    except ValueError:
+        return None
+    if not created:
+        return None
+    found = _tool_pr_commit(pr, root)
+    # the one commit's own files (diff-tree), not the forge's list, which a long PR truncates
+    files = sorted(found[1]) if found else sorted(pr.get("files") or [])
+    subject = (git(["log", "-1", "--format=%s", new], cwd=root) or "").strip()
+    if pr["state"] == "merged":
+        subject = subject.removesuffix(f" ({pr.get('ref') or ''})")
+    return (_DocsTree(root, old), _DocsTree(root, new), files, subject,
+            1 if found else 2,  # 2: not one commit, all a verdict asks
+            created, merged, this_repo(root))
+
+
+NO_DATE = "the forge gave no createdAt it could read"
+
+
 def row_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     """TD-218, ledgerboard v2.4 (SPEC *The merge gate's verdicts*): a PR whose board change answers a gate item
     (board_gate_answers: an item whose Context names a gate gains a `Decided:`) is judged by lift_pr_verdict(),
@@ -3041,24 +3128,9 @@ def row_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, A
     b_board = _as_v3(board_of(b_tree), b_tree)
     if b_board is None or not board_gate_answers(b_board, board_of(h_tree)):
         return None
-    try:  # the forge's ISO timestamps, as aware datetimes (lift_pr_verdict takes each as its UTC date)
-        created = parse_ts(pr.get("created_at"))
-        merged = parse_ts(pr.get("merged_at")) if pr["state"] == "merged" else None
-    except ValueError:
-        created = merged = None
-    found = _tool_pr_commit(pr, root)
-    # the one commit's own files (diff-tree), not the forge's list, which a long PR truncates
-    files = sorted(found[1]) if found else sorted(pr.get("files") or [])
-    subject = (git(["log", "-1", "--format=%s", new], cwd=root) or "").strip()
-    if pr["state"] == "merged":
-        subject = subject.removesuffix(f" ({pr.get('ref') or ''})")
-    lb = _lb()
-    if not created:
-        verdict_ = {"carve_out": False, "review": [("lift-no-date", "the forge gave no createdAt it could read")]}
-    else:
-        verdict_ = lb.lift_pr_verdict(_DocsTree(root, old), _DocsTree(root, new), files,
-                                      subject, 1 if found else 2,  # 2: not one commit, all the verdict asks
-                                      created, merged, this_repo(root))
+    args = _verdict_args(pr, root, old, new)
+    verdict_ = (_lb().lift_pr_verdict(*args) if args else
+                {"carve_out": False, "review": [("lift-no-date", NO_DATE)]})
     if verdict_["carve_out"]:
         out = row("review", "pass", "decide lift (ledgerboard SPEC *The merge gate's verdicts*): one commit, the "
                   "board's answer and the ledger decide_lift() writes — the person's answer is the review; "
@@ -3085,23 +3157,9 @@ def row_ledger_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: AN
     old, new, why = pr_ends(pr, root)
     if why:
         return None
-    try:  # the forge's ISO timestamps, as aware datetimes (the verdict takes each as its UTC date)
-        created = parse_ts(pr.get("created_at"))
-        merged = parse_ts(pr.get("merged_at")) if pr["state"] == "merged" else None
-    except ValueError:
-        created = merged = None
-    found = _tool_pr_commit(pr, root)
-    # the one commit's own files (diff-tree), not the forge's list, which a long PR truncates
-    files = sorted(found[1]) if found else sorted(pr.get("files") or [])
-    subject = (git(["log", "-1", "--format=%s", new], cwd=root) or "").strip()
-    if pr["state"] == "merged":
-        subject = subject.removesuffix(f" ({pr.get('ref') or ''})")
-    if not created:
-        verdict_ = {"carve_out": False, "review": [("ledger-lift-no-date", "the forge gave no createdAt it could read")]}
-    else:
-        verdict_ = _lb().ledger_lift_verdict(_DocsTree(root, old), _DocsTree(root, new), files, subject,
-                                             1 if found else 2,  # 2: not one commit, all the verdict asks
-                                             created, merged, this_repo(root))
+    args = _verdict_args(pr, root, old, new)
+    verdict_ = (_lb().ledger_lift_verdict(*args) if args else
+                {"carve_out": False, "review": [("ledger-lift-no-date", NO_DATE)]})
     if verdict_["carve_out"]:
         out = row("review", "pass", "ledger lift (ledgerboard SPEC *The merge gate's verdicts*): one commit, the "
                   "entry's gate lifted by its person as lift_gate() writes it, its covering item at most closed "
@@ -3111,6 +3169,76 @@ def row_ledger_lift_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: AN
     ordinary = row_review(pr)
     reason = verdict_["review"][0][1] if verdict_["review"] else "not a ledger lift"
     ordinary["detail"] += f" — its title is a lift's and it is not a ledger lift ({reason}), so it takes review (cadence.md §4.6.3)"
+    return ordinary
+
+
+def _events_unproved(root: str, base: str, events: list[dict[str, str]]) -> list[str]:
+    """Why each ``event`` gate of a sweep's lifts (sweep_lifts_verdict()'s ``events``) is not proved now, naming it;
+    [] when all are. Each one's check is run again through event_checks.py. The gate is off the entry at the head, so
+    the gate, its section, its `gate added` date and the repo's log-sources.toml are read at ``base``. A `host-log`
+    check must give the very evidence the Log line names: its log is one host's, where no reviewer can look."""
+    from pathlib import Path
+
+    import event_checks as E  # sibling SYNC script: the one runner
+    import ledger as L  # sibling SYNC script
+    top = Path(root)
+    io = L.git_io(top, base, "docs")
+    text = L.read_pair(L.LEDGER_DIR_REL, None, io)[0] if io else None
+    if io is None or text is None:
+        return [f"the ledger at {base[:7]} cannot be read"]
+    if E.LOG_SOURCES.rsplit("/", 1)[1] in (io[0](E.LOG_SOURCES.rsplit("/", 1)[0]) or []):
+        sources = io[1](E.LOG_SOURCES)
+        if sources is None:
+            return [f"{E.LOG_SOURCES} at {base[:7]} cannot be read"]
+    else:
+        sources = ""
+    runner = E.Runner(top, log_sources=sources, host_file=Path(HOST_CONFIG).expanduser() if HOST_CONFIG else None)
+    was = {(g["id"], f"event ({g['name']})"): g for g in E.gates(text)}
+    out = []
+    for ev in events:
+        name, gate = f"{ev['id']} {ev['gate']}", was.get((ev["id"], ev["gate"]))
+        if gate is None:
+            out.append(f"{name}: no such gate at {base[:7]}")
+            continue
+        got = runner.run(gate)
+        if got["outcome"] != "passed":
+            out.append(f"{name}: its check reads {got['outcome'] or 'no outcome'} now ({got['why']})")
+        elif gate["check"]["type"] == "host-log" and got["evidence"] != ev["evidence"]:
+            out.append(f"{name}: its check passed on {got['evidence']}, and the Log line names {ev['evidence']}")
+    return out
+
+
+def row_sweep_lifts_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
+    """TD-384, ledgerboard v4.0 (SPEC *The merge gate's verdicts*, its TD-401): a gate sweep's lifts, all of a pass
+    in one PR titled `ledger: gate sweep <date> — <n> gates lifted`. sweep_lifts_verdict() recomputes each lift over
+    the base and head trees, never trusting the title: every file is an open entry's and is lift_gate()'s of the
+    base's, for `until` and `event` gates alone. While the PR is open each event's check is run again too
+    (_events_unproved()), since a lifted gate never comes back. A merged one is judged by the verdict alone. One that
+    passes is the review row's `gate-sweep-lifts` carve-out: the check is the review. Any other PR under that title
+    takes ordinary review, its row naming why. None when the title is no sweep's, or the trees cannot be read.
+    ShiftLead's home looks for that word in this file, to know that a pin has the verdict (parity-pairs.md)."""
+    if not root or _lb().sweep_subject_parts(pr.get("title") or "") is None:
+        return None
+    old, new, why = pr_ends(pr, root)
+    if why:
+        return None
+    args = _verdict_args(pr, root, old, new)
+    verdict_ = (_lb().sweep_lifts_verdict(*args) if args else
+                {"carve_out": False, "review": [("sweep-no-date", NO_DATE)], "events": []})
+    if verdict_["carve_out"]:
+        unproved = _events_unproved(root, old, verdict_["events"]) if pr["state"] != "merged" else []
+        if not unproved:
+            again = f", {len(verdict_['events'])} event check(s) passed again" if pr["state"] != "merged" else ""
+            out = row("review", "pass", "gate sweep's lifts (ledgerboard SPEC *The merge gate's verdicts*): one commit, "
+                      f"each entry as lift_gate() writes it{again} — the check is the review; no comment needed")
+            out["carve_out"] = "gate-sweep-lifts"   # a tool merge, not a bypass, to --since's merged-outside list
+            return out
+        reason = "; ".join(unproved)
+    else:
+        reason = verdict_["review"][0][1]
+    ordinary = row_review(pr)
+    ordinary["detail"] += (f" — its title is a gate sweep's and it does not pass as its lifts ({reason}), so it takes "
+                           "review (cadence.md §4.6.4)")
     return ordinary
 
 
@@ -3157,7 +3285,8 @@ def row_board_edit_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN
     if cls != "board-edit":
         return None
     out = row("review", "pass", "tool-made board edit (cadence §4.5 carve-out): board_edit.py's message, "
-              "one item's file — the person's action is the review; no comment needed")
+              "one item's file, and the links to it that its close rewrote — the person's action is the review; no "
+              "comment needed")
     out["carve_out"] = "board-edit"
     return out
 
@@ -3203,7 +3332,7 @@ def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]
     """The review row: the first a tool's carve-out gives, else the ordinary row. One that does not pass names
     each carve-out that crashed before it."""
     out, unread = None, []
-    for carve_out in (row_lift_pr, row_ledger_lift_pr, row_board_edit_pr, row_queue_edit_pr):
+    for carve_out in (row_lift_pr, row_ledger_lift_pr, row_sweep_lifts_pr, row_board_edit_pr, row_queue_edit_pr):
         try:
             out = carve_out(pr, root)
         except Exception as e:  # noqa: BLE001 — whatever a carve-out trips on, the ordinary row still reads the comments
@@ -3563,7 +3692,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
                     help="with --pr or --branch: the head you just pushed; any other is unknown, and no row is judged")
     ap.add_argument("--trailers", metavar="FILE",
                     help="with --pr: write what the gate saw for the merge's trailers (TD-231)")
+    ap.add_argument("--host-config", metavar="FILE",
+                    help="the host file for the host-log checks a gate sweep's lifts are read again by (default: "
+                         "host-log.toml in the machine-scope directory, as event_checks.py reads it)")
     args = ap.parse_args(argv)
+    global HOST_CONFIG  # noqa: PLW0603 — one run's setting, as FORGE is
+    HOST_CONFIG = args.host_config
     if args.trailers is not None:
         # every run empties FILE first, so a stale gate file never outlives the run that replaced it
         try:

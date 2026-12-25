@@ -1415,7 +1415,7 @@ sys.path.insert(0, sys.argv[1])
 import check_cadence as C
 def boom(pr, root): raise KeyError("oid")
 none = lambda pr, root: None
-C.row_lift_pr, C.row_ledger_lift_pr, C.row_board_edit_pr, C.row_queue_edit_pr = boom, none, none, none
+C.row_lift_pr, C.row_ledger_lift_pr, C.row_sweep_lifts_pr, C.row_board_edit_pr, C.row_queue_edit_pr = boom, none, none, none, none
 for st in ("fail", "unknown", "pass"):
     C.row_review = lambda pr, st=st: C.row("review", st, "the comments")
     print(C.board_edit_or_review({}, None)["detail"])

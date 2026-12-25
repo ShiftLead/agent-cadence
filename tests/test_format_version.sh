@@ -38,9 +38,9 @@ out=$(cd "$R" && python3 "$S/ledger.py" --pickable 2>&1); rc=$?
 out=$(cd "$R" && python3 "$S/ledger.py" --check 2>&1); rc=$?
 [ "$rc" = 2 ] && grep -q "not read" <<< "$out" && ok "1b ledger.py --check: the same" || bad "1b rc=$rc '$out'"
 ledger "Ledgerboard: 1" TD-001 > "$R/docs/technical_debt.md"
-printf '# Archive\n\nLedgerboard: 4\n' > "$R/docs/technical_debt_archive.md"
+printf '# Archive\n\nLedgerboard: 5\n' > "$R/docs/technical_debt_archive.md"
 out=$(cd "$R" && python3 "$S/ledger.py" --pickable 2>&1); rc=$?
-[ "$rc" = 2 ] && grep -qF "technical_debt_archive.md: this file declares Ledgerboard: 4" <<< "$out" && ok "2 a newer archive is refused too" || bad "2 rc=$rc '$out'"
+[ "$rc" = 2 ] && grep -qF "technical_debt_archive.md: this file declares Ledgerboard: 5" <<< "$out" && ok "2 a newer archive is refused too" || bad "2 rc=$rc '$out'"
 rm "$R/docs/technical_debt_archive.md"
 out=$(cd "$R" && python3 "$S/ledger.py" --pickable 2>&1); rc=$?
 [ "$rc" = 0 ] && grep -q "TD-001" <<< "$out" && ok "3 Ledgerboard: 1 declared reads as before" || bad "3 rc=$rc '$out'"

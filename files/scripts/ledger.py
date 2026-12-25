@@ -1311,7 +1311,8 @@ def _read_body(ap: argparse.ArgumentParser, flag: str, src: str) -> str:
 # the two rules a filing session meets first, said in --help (TD-313; cadence.md §2.3.1, ledgerboard's SPEC)
 TITLE_HELP = ("the heading's title, in plain words: what is wrong or wanted, with no file path, code name, id or label, "
               "such as \"A stopped team's lanes gain work and nothing says so\"")
-BOLD_HELP = "no paragraph after its first may open in bold, since that starts a section of its own"
+BOLD_HELP = ("no paragraph after its first may open in bold: `**Name:**` starts a section of its own, and any other bold "
+             "opening is refused as a section's lead misspelled")
 
 
 def _judged_text(tid: str, title: str, fields: list[tuple[str, str]], sections: list[tuple[str, str]]) -> str | None:
@@ -1506,8 +1507,8 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         ap.add_argument("--section", required=True, help="the section's name: Why, Fix, Done when, …")
         ap.add_argument("--from", dest="src", metavar="FILE", help=f"its new text from a file, or - for stdin; {BOLD_HELP}")
         ap.add_argument("--remove", action="store_true", help="remove the section, in place of --from: only one "
-                        "named Title or as a header field (ledgerboard v2.8, TD-265), or the Ask of an entry with "
-                        "no decision (v3.1)")
+                        "named Title or as a header field (ledgerboard v2.8, TD-265), or the Ask, "
+                        "Answers, Lifts or Context of an entry with no decision (v3.1, v3.6)")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
     if not ID_ITEM_RE.match(a.id):
@@ -1598,7 +1599,7 @@ def lift(argv: list[str]) -> int:
     """``ledger.py lift TD-n --gate "<gate>" --by <host> [--evidence <repo>#<n>|<repo>@<sha>]``: a host's lift
     (TD-219; ledgerboard's target design §4.2, §3.2): an ``event (<name>)`` whose check passed, with its evidence,
     or an ``until D`` that is reached, written by ledgerboard's ``plan_lift()`` (``lift_gate()``: the gate
-    removed and a ``gate lifted`` Log line in its fixed shape). The gate sweep's lift PRs are made with it. A
+    removed and a ``gate lifted`` Log line in its fixed shape). The gate sweep writes its lifts with it. A
     person's lift is ``set --by`` (TD-218) or the board's decide, never this: it takes no answer."""
     ap = argparse.ArgumentParser(prog="ledger.py lift", description="a host's lift of an event or until gate")
     ap.add_argument("id", metavar="TD-n")
