@@ -17,5 +17,14 @@ for out in "$TMP"/*; do
   echo "== ${out##*/}"; grep -v '^PASS' "$out"
   read -r p _ f _ <<< "$(tail -1 "$out")"; pass=$((pass + ${p:-0})); fail=$((fail + ${f:-1}))
 done
+if [ -n "${BASEDPYRIGHT_REAL:-}" ]; then   # and the answers just written must serve the same cases with no real one
+  unset BASEDPYRIGHT_REAL LINT_TYPES_REAL; mkdir "$TMP/again"
+  for t in "$DC"/tests/test_lint_types*.sh "$DC/tests/test_adopt_lint.sh"; do bash "$t" > "$TMP/again/${t##*/}" 2>&1 & done
+  wait
+  for out in "$TMP"/again/*; do
+    echo "== replayed: ${out##*/}"; grep -v '^PASS' "$out"
+    read -r p _ f _ <<< "$(tail -1 "$out")"; pass=$((pass + ${p:-0})); fail=$((fail + ${f:-1}))
+  done
+fi
 echo; echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

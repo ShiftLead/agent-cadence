@@ -22,7 +22,7 @@ test_parity.sh
 
 # Unlisted tests that use the checkout's root, with how many lines do, and what they read there. When the
 # count changes the test above fails: look at the new line, then correct the count or list the test.
-# root: test_adopt_lint.sh 1 sources tests/fixtures/lint_repo.sh, and copies files/, launcher/ and sync.sh
+# root: test_adopt_lint.sh 1 sources tests/fixtures/lint_repo.sh and lint_types.sh, and copies files/, launcher/ and sync.sh
 # root: test_board_kinds.sh 1 files/ alone
 # root: test_cadence_hooks.sh 1 asks git for a fixture's root
 # root: test_cadence_rule.sh 1 greps files, launcher, README.md and CLAUDE.md
@@ -41,6 +41,10 @@ test_parity.sh
 # root: test_lint_pr.sh 1 the same
 # root: test_lint_pr_settings.sh 1 the same
 # root: test_lint_set.sh 1 files/lint and files/scripts alone
+# root: test_lint_types.sh 1 sources tests/fixtures/lint_types.sh, whose basedpyright is tests/fixtures/checker/
+# root: test_lint_types_config.sh 1 sources tests/fixtures/lint_types.sh, whose basedpyright is tests/fixtures/checker/
+# root: test_lint_types_measure.sh 1 sources tests/fixtures/lint_types.sh, whose basedpyright is tests/fixtures/checker/
+# root: test_lint_types_pr.sh 1 sources tests/fixtures/lint_types.sh, whose basedpyright is tests/fixtures/checker/
 # root: test_readme_sync_table.sh 1 sync.sh, README.md and files/
 # root: test_roster_readers.sh 1 git grep over files/scripts, launcher and sync.sh
 # root: test_rule_moves.sh 2 files/ and docs/plans/rule-moves/

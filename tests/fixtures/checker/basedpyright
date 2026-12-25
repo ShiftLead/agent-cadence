@@ -44,7 +44,7 @@ for folder, _, names in os.walk(root):
         if name.endswith((".py", ".pyi")) or name in ("pyrightconfig.json", "pyproject.toml"):
             seen[re.sub(r"python3\.\d+", "python3", os.path.relpath(path, root))] = plain(Path(path).read_text(encoding="utf-8"))
 for name in os.listdir(tmp):
-    seen[f"<tmp>/{name}"] = plain(Path(tmp, name).read_text(encoding="utf-8"))
+    seen[f"<tmp>/{name}"] = json.loads(plain(Path(tmp, name).read_text(encoding="utf-8")))   # whatever the order of its keys
 key = hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()[:16]
 if real:
     p = subprocess.run([real, *args], capture_output=True, text=True, check=False)
