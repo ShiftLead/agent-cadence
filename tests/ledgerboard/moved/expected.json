@@ -1,0 +1,493 @@
+{
+ "answers": {
+  "TD-001 decision (pat)": null,
+  "TD-015 decision (PAT)": {
+   "by": "pat",
+   "date": "2026-01-13",
+   "delegate": null,
+   "scope": null,
+   "words": "Hold: wait for the figures"
+  },
+  "TD-015 decision (pat)": {
+   "by": "pat",
+   "date": "2026-01-13",
+   "delegate": null,
+   "scope": null,
+   "words": "Hold: wait for the figures"
+  },
+  "TD-015 step (pat)": null,
+  "TD-016 decision (pat)": null,
+  "TD-017 decision (pat)": {
+   "by": "pat",
+   "date": "2026-01-08",
+   "delegate": null,
+   "scope": null,
+   "words": "Hold: wait for the figures"
+  },
+  "TD-018 decision (pat)": {
+   "by": "pat",
+   "date": "2026-01-05",
+   "delegate": null,
+   "scope": null,
+   "words": "Hold: build the small one"
+  },
+  "TD-023 decision (pat)": null
+ },
+ "declared_nothing": [
+  null,
+  null,
+  null,
+  {
+   "by": "pat",
+   "date": "2026-01-04",
+   "delegate": "lead",
+   "scope": "wording",
+   "words": "Shorter"
+  }
+ ],
+ "gates": {
+  "TD-001": {
+   "answers": {
+    "answers": [
+     "Weekly — the session builds it",
+     "Daily — the session builds that instead",
+     "Not yet — it waits"
+    ],
+    "default": 0,
+    "lifts": [
+     "Weekly",
+     "Daily"
+    ]
+   },
+   "asks_again": null,
+   "caveats": "Daily costs a scheduler.",
+   "context": "The report is sent by hand today.\nIt takes an hour.",
+   "covers": [],
+   "doer": null,
+   "due": "2026-01-20",
+   "kind": "decision",
+   "last": false,
+   "look": false,
+   "person": "pat",
+   "recommended": "Weekly, since nobody reads it daily.",
+   "scope": "wording",
+   "sentence": "Should the report be weekly?"
+  },
+  "TD-002": {
+   "answers": null,
+   "asks_again": "2026-02-10",
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": [
+    "team",
+    "reports"
+   ],
+   "due": "2026-01-18",
+   "kind": "step",
+   "last": false,
+   "look": false,
+   "person": "robin",
+   "recommended": null,
+   "scope": null,
+   "sentence": "Create the mailbox the report is sent from."
+  },
+  "TD-003": {
+   "answers": null,
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": [
+    "repo",
+    "acme/reports"
+   ],
+   "due": null,
+   "kind": "step",
+   "last": true,
+   "look": false,
+   "person": "pat",
+   "recommended": null,
+   "scope": null,
+   "sentence": "Deploy the report with the command below."
+  },
+  "TD-004": {
+   "answers": {
+    "answers": [
+     "Works",
+     "Not right: <what>"
+    ],
+    "default": null,
+    "lifts": [
+     "Works"
+    ]
+   },
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": null,
+   "due": null,
+   "kind": "step",
+   "last": true,
+   "look": true,
+   "person": "pat",
+   "recommended": null,
+   "scope": null,
+   "sentence": "Look at the report page and say whether it works."
+  },
+  "TD-005": {
+   "answers": null,
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [
+    "TD-006",
+    "TD-007"
+   ],
+   "doer": null,
+   "due": null,
+   "kind": "decision",
+   "last": false,
+   "look": false,
+   "person": "pat",
+   "recommended": null,
+   "scope": null,
+   "sentence": "Should the design be built as written?"
+  },
+  "TD-006": {
+   "answers": null,
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": null,
+   "due": null,
+   "kind": "decision",
+   "last": false,
+   "look": false,
+   "person": "pat",
+   "recommended": null,
+   "scope": null,
+   "sentence": null
+  },
+  "TD-009": {
+   "answers": null,
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": null,
+   "due": null,
+   "kind": "step",
+   "last": false,
+   "look": false,
+   "person": "pat",
+   "recommended": null,
+   "scope": null,
+   "sentence": null
+  },
+  "TD-010": {
+   "answers": null,
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": null,
+   "due": null,
+   "kind": "step",
+   "last": false,
+   "look": false,
+   "person": "pat",
+   "recommended": null,
+   "scope": null,
+   "sentence": null
+  },
+  "TD-011": {
+   "answers": null,
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": null,
+   "due": null,
+   "kind": "decision",
+   "last": false,
+   "look": false,
+   "person": "pat",
+   "recommended": null,
+   "scope": null,
+   "sentence": "Should the report be weekly?"
+  },
+  "TD-012": {
+   "answers": null,
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": null,
+   "due": null,
+   "kind": "decision",
+   "last": false,
+   "look": false,
+   "person": "acme",
+   "recommended": null,
+   "scope": null,
+   "sentence": "Should the report be weekly?"
+  },
+  "TD-013": null,
+  "TD-018": null,
+  "TD-022": {
+   "answers": {
+    "answers": [
+     "Sent",
+     "Not sent"
+    ],
+    "default": null,
+    "lifts": [
+     "Sent"
+    ]
+   },
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": null,
+   "due": null,
+   "kind": "step",
+   "last": false,
+   "look": false,
+   "person": "pat",
+   "recommended": null,
+   "scope": null,
+   "sentence": "Send the mail."
+  },
+  "TD-023": {
+   "answers": null,
+   "asks_again": null,
+   "caveats": null,
+   "context": null,
+   "covers": [],
+   "doer": null,
+   "due": null,
+   "kind": "decision",
+   "last": false,
+   "look": false,
+   "person": "pat",
+   "recommended": null,
+   "scope": "wording",
+   "sentence": "Should the report be weekly?"
+  }
+ },
+ "log_lines": {
+  "- 2026-01-05: answered: step (pat) — by pat; answer \"have a session do it\"": {
+   "below": "answered",
+   "moved": {
+    "by": "pat",
+    "date": "2026-01-05",
+    "delegate": null,
+    "gate": "step (pat)",
+    "kind": "answered",
+    "label": "have a session do it",
+    "scope": null,
+    "text": "answered: step (pat) — by pat; answer \"have a session do it\""
+   }
+  },
+  "- 2026-01-05: answered: yes, by phone": {
+   "below": "note",
+   "moved": {
+    "date": "2026-01-05",
+    "kind": "malformed",
+    "text": "answered: yes, by phone"
+   }
+  },
+  "- 2026-01-05: asked again: step (pat)": {
+   "below": "asked-again",
+   "moved": {
+    "date": "2026-01-05",
+    "gate": "step (pat)",
+    "kind": "asked-again",
+    "text": "asked again: step (pat)"
+   }
+  },
+  "- 2026-01-05: gate added: step (pat)": {
+   "below": "gate-added",
+   "moved": {
+    "date": "2026-01-05",
+    "gate": "step (pat)",
+    "kind": "gate-added",
+    "text": "gate added: step (pat)"
+   }
+  },
+  "- 2026-01-05: gate applied: decision (pat) — by build-1; covered by TD-005; the design is built": {
+   "below": "gate-applied",
+   "moved": {
+    "by": "build-1",
+    "covered": "TD-005",
+    "date": "2026-01-05",
+    "gate": "decision (pat)",
+    "kind": "gate-applied",
+    "text": "gate applied: decision (pat) — by build-1; covered by TD-005; the design is built",
+    "why": "the design is built"
+   }
+  },
+  "- 2026-01-05: gate applied: step (pat) — by build-1; the step is another entry's work": {
+   "below": "gate-applied",
+   "moved": {
+    "by": "build-1",
+    "date": "2026-01-05",
+    "gate": "step (pat)",
+    "kind": "gate-applied",
+    "text": "gate applied: step (pat) — by build-1; the step is another entry's work",
+    "why": "the step is another entry's work"
+   }
+  },
+  "- 2026-01-05: gate found done: decision (pat) — by build-1; settled": {
+   "below": "note",
+   "moved": {
+    "date": "2026-01-05",
+    "kind": "malformed",
+    "text": "gate found done: decision (pat) — by build-1; settled"
+   }
+  },
+  "- 2026-01-05: gate found done: step (pat) — by build-1; read the mailbox": {
+   "below": "gate-found-done",
+   "moved": {
+    "by": "build-1",
+    "date": "2026-01-05",
+    "gate": "step (pat)",
+    "kind": "gate-found-done",
+    "text": "gate found done: step (pat) — by build-1; read the mailbox",
+    "why": "read the mailbox"
+   }
+  },
+  "- 2026-01-05: gate lifted: step (pat) — by pat; answer \"Done\"": {
+   "below": "gate-lifted",
+   "moved": {
+    "by": "pat",
+    "date": "2026-01-05",
+    "delegate": null,
+    "gate": "step (pat)",
+    "kind": "gate-lifted",
+    "label": "Done",
+    "scope": null,
+    "text": "gate lifted: step (pat) — by pat; answer \"Done\"",
+    "via": "answer"
+   }
+  },
+  "- 2026-01-05: kept waiting: decision (pat) — by pat; answer \"Keep waiting\"": {
+   "below": "kept-waiting",
+   "moved": {
+    "by": "pat",
+    "date": "2026-01-05",
+    "delegate": null,
+    "gate": "decision (pat)",
+    "kind": "kept-waiting",
+    "label": "Keep waiting",
+    "scope": null,
+    "text": "kept waiting: decision (pat) — by pat; answer \"Keep waiting\""
+   }
+  },
+  "- 2026-01-05: kept waiting: decision (pat) — by pat; answer \"Not yet\"; asks again 2026-02-04": {
+   "below": "kept-waiting",
+   "moved": {
+    "asks_again": "2026-02-04",
+    "by": "pat",
+    "date": "2026-01-05",
+    "delegate": null,
+    "gate": "decision (pat)",
+    "kind": "kept-waiting",
+    "label": "Not yet",
+    "scope": null,
+    "text": "kept waiting: decision (pat) — by pat; answer \"Not yet\"; asks again 2026-02-04"
+   }
+  },
+  "- 2026-01-05: sent back to design — by pat; it solves the wrong thing": {
+   "below": "sent-back",
+   "moved": {
+    "by": "pat",
+    "date": "2026-01-05",
+    "kind": "sent-back",
+    "text": "sent back to design — by pat; it solves the wrong thing",
+    "why": "it solves the wrong thing"
+   }
+  },
+  "- 2026-01-05: sent back to design — by the person's session desk": {
+   "below": "sent-back",
+   "moved": {
+    "by": "the person's session desk",
+    "date": "2026-01-05",
+    "kind": "sent-back",
+    "text": "sent back to design — by the person's session desk"
+   }
+  }
+ },
+ "preambles": [
+  {
+   "answered_by": null,
+   "delegates": null,
+   "faults": [],
+   "live_ref": null,
+   "not_answers": null,
+   "people": null
+  },
+  {
+   "answered_by": null,
+   "delegates": null,
+   "faults": [
+    "⚠ people: `People:` lists no name"
+   ],
+   "live_ref": null,
+   "not_answers": null,
+   "people": []
+  },
+  {
+   "answered_by": "everyone",
+   "delegates": [
+    [
+     "pat",
+     "pat",
+     [
+      "wording"
+     ]
+    ]
+   ],
+   "faults": [
+    "⚠ people: not a person's name: 'not a name'",
+    "⚠ people: named twice: pat",
+    "⚠ answered by: `Answered by:` is owner or any, not 'everyone'",
+    "⚠ not answers: `Not answers:` declares no text",
+    "⚠ delegates: pat is granted for itself"
+   ],
+   "live_ref": null,
+   "not_answers": [],
+   "people": [
+    "pat",
+    "not a name",
+    "pat"
+   ]
+  },
+  {
+   "answered_by": "any",
+   "delegates": [
+    [
+     "lead",
+     "pat",
+     [
+      "wording",
+      "naming"
+     ]
+    ]
+   ],
+   "faults": [],
+   "live_ref": "acme/reports@promote/live",
+   "not_answers": [
+    "Too long",
+    "Say it again"
+   ],
+   "people": [
+    "pat"
+   ]
+  }
+ ]
+}

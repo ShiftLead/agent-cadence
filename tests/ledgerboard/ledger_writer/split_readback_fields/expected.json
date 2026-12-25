@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "split",
+  "refused": "the split README would not declare the same Fields: — nothing was split"
+ }
+}

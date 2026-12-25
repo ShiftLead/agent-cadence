@@ -1,0 +1,305 @@
+{
+ "blocked": [
+  "TD-001",
+  "TD-003",
+  "TD-004",
+  "TD-007"
+ ],
+ "check": [
+  {
+   "field": "due",
+   "id": "TD-001",
+   "kind": "undeclared-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-001: field 'due' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-001",
+   "kind": "blocked-item",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-001: cannot read Blocked by item 'step (pat)' — write TD-n, <repo>#TD-n, decision (<person>), until YYYY-MM-DD or event (<name>)"
+  },
+  {
+   "field": "doer",
+   "id": "TD-002",
+   "kind": "undeclared-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-002: field 'doer' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  },
+  {
+   "field": "scope",
+   "id": "TD-002",
+   "kind": "undeclared-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-002: field 'scope' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  },
+  {
+   "field": "asks again",
+   "id": "TD-002",
+   "kind": "undeclared-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-002: field 'asks again' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-003",
+   "kind": "ask-missing",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-003: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-006",
+   "kind": "decision-missing",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-006: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-006 --section Ask --remove"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "due",
+   "id": "TD-001",
+   "kind": "undeclared-field",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-001: field 'due' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-001",
+   "kind": "blocked-item",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-001: cannot read Blocked by item 'step (pat)' — write TD-n, <repo>#TD-n, decision (<person>), until YYYY-MM-DD or event (<name>)"
+  },
+  {
+   "field": "doer",
+   "id": "TD-002",
+   "kind": "undeclared-field",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-002: field 'doer' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  },
+  {
+   "field": "scope",
+   "id": "TD-002",
+   "kind": "undeclared-field",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-002: field 'scope' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  },
+  {
+   "field": "asks again",
+   "id": "TD-002",
+   "kind": "undeclared-field",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-002: field 'asks again' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-003",
+   "kind": "ask-missing",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-003: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-006",
+   "kind": "decision-missing",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-006: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-006 --section Ask --remove"
+  }
+ ],
+ "declared": {
+  "owner": [
+   "person",
+   "builder"
+  ]
+ },
+ "entries": [
+  {
+   "blocked_by": [
+    "'step (pat)'"
+   ],
+   "card_key": "2|0|000001",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "step (pat)",
+    "due": "2026-01-20",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-001",
+   "key": "2|0|000001",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A step gate is no gate below 4",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000002",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "asks again": "2026-02-01",
+    "doer": "team reports",
+    "priority": "Medium",
+    "scope": "wording",
+    "status": "Open"
+   },
+   "id": "TD-002",
+   "key": "2|0|000002",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "The new fields are a ledger's own below 4",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000003",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-003",
+   "key": "2|0|000003",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A question with no words",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)",
+    "decision (acme)"
+   ],
+   "card_key": "2|0|000004",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat), decision (acme)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-004",
+   "key": "2|0|000004",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Two people's gates",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000005",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "owner": "person",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-005",
+   "key": "2|0|000005",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "An owner with no gate",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000006",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-006",
+   "key": "2|0|000006",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "A question with no gate",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000007",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-007",
+   "key": "2|0|000007",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A kept waiting",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-001",
+   "kind": "blocked-item",
+   "level": "error",
+   "text": "⚠ TD-001: cannot read Blocked by item 'step (pat)' — write TD-n, <repo>#TD-n, decision (<person>), until YYYY-MM-DD or event (<name>)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-003",
+   "kind": "ask-missing",
+   "level": "info",
+   "text": "ℹ TD-003: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  }
+ ],
+ "pickable": [
+  "TD-002",
+  "TD-005",
+  "TD-006"
+ ],
+ "rows": []
+}

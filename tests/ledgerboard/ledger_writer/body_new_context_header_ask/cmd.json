@@ -1,0 +1,28 @@
+{
+ "argv": [
+  "new",
+  "--id",
+  "TD-2",
+  "--title",
+  "A new entry",
+  "--priority",
+  "Low",
+  "--why",
+  "why.txt",
+  "--field",
+  "Ask=pat says whether to ship",
+  "--blocked-by",
+  "decision (pat)",
+  "--location",
+  "the writer",
+  "--fix",
+  "fix.txt",
+  "--context",
+  "context.txt",
+  "--today",
+  "2026-01-10",
+  "--ledger",
+  "ledger",
+  "--json"
+ ]
+}

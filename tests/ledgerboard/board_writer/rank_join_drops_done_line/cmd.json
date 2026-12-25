@@ -1,0 +1,14 @@
+{
+ "argv": [
+  "rank",
+  "--rank",
+  "rank.yml",
+  "--action",
+  "join",
+  "--set",
+  "TD-8=7",
+  "--drop",
+  "TD-3",
+  "--json"
+ ]
+}

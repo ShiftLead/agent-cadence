@@ -1,0 +1,17 @@
+{
+ "argv": [
+  "decide",
+  "--board",
+  "board",
+  "--id",
+  "2026-01-12-a0000013",
+  "--answer",
+  "Go",
+  "--by",
+  "robin",
+  "--board-only",
+  "--today",
+  "2026-01-15",
+  "--json"
+ ]
+}

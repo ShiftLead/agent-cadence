@@ -1,0 +1,16 @@
+{
+ "exit": 0,
+ "out": {
+  "errors": 0,
+  "flags": [
+   {
+    "field": null,
+    "id": null,
+    "kind": "archive-reopened",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-005 left the archive for the ledger: reopened, not lost"
+   }
+  ]
+ }
+}

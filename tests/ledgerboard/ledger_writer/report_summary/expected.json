@@ -1,0 +1,75 @@
+{
+ "exit": 0,
+ "out": {
+  "entries": [
+   {
+    "blocked_by": [],
+    "card_key": "1|1|000003",
+    "cross_repo": [],
+    "fields": {
+     "added": "2026-01-04",
+     "area": "charts",
+     "owner": "designer",
+     "priority": "High",
+     "status": "Open",
+     "type": "feature"
+    },
+    "id": "TD-003",
+    "key": "1|1|000003",
+    "part_of": null,
+    "parts_gates": {},
+    "parts_open": [],
+    "pickable": true,
+    "priority": "High",
+    "title": "The weekly totals | a chart of them",
+    "type": "feature"
+   },
+   {
+    "blocked_by": [],
+    "card_key": "2|0|000001",
+    "cross_repo": [],
+    "fields": {
+     "added": "2026-01-02",
+     "location": "`src/parse.py`",
+     "priority": "Medium",
+     "status": "Open",
+     "type": "debt"
+    },
+    "id": "TD-001",
+    "key": "2|0|000001",
+    "part_of": null,
+    "parts_gates": {},
+    "parts_open": [],
+    "pickable": true,
+    "priority": "Medium",
+    "title": "The parser drops a trailing comment",
+    "type": "debt"
+   },
+   {
+    "blocked_by": [
+     "TD-001"
+    ],
+    "card_key": "2|0|000001",
+    "cross_repo": [],
+    "fields": {
+     "added": "2026-01-03",
+     "blocked by": "TD-001",
+     "owner": "builder",
+     "priority": "Low",
+     "status": "Open",
+     "type": "feature"
+    },
+    "id": "TD-002",
+    "key": "3|1|000002",
+    "part_of": null,
+    "parts_gates": {},
+    "parts_open": [],
+    "pickable": false,
+    "priority": "Low",
+    "title": "A report for the weekly totals",
+    "type": "feature"
+   }
+  ],
+  "flags": []
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "exit": 2,
+ "out": {
+  "action": "number",
+  "unusable": "TD-001 is in the ledger or its archive already, or given twice"
+ }
+}

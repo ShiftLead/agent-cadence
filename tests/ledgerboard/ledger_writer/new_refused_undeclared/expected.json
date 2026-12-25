@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "new",
+  "refused": "⚠ TD-003: field 'area' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+ }
+}

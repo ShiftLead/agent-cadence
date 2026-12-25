@@ -1,0 +1,17 @@
+{
+ "argv": [
+  "set",
+  "TD-1",
+  "--blocked-by",
+  "decision (pat)",
+  "--field",
+  "Ask=pat says which way.",
+  "--context",
+  "context.txt",
+  "--today",
+  "2026-01-10",
+  "--ledger",
+  "ledger",
+  "--json"
+ ]
+}

@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "split",
+  "refused": "the split archive would not read back the same entries — nothing was split"
+ }
+}

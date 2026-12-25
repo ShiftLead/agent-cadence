@@ -1,0 +1,993 @@
+{
+ "a Done… whose archive the head lacks": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: 'done' is no answer that lifts decision (pat)"
+   ]
+  ]
+ },
+ "a Done…, its Resolved line changed": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: the head lacks the resolved section as that write leaves it"
+   ]
+  ]
+ },
+ "a Done…, its gate line changed": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: the head lacks the Log line 'archived: Resolved — closed by pat — not needed.'"
+   ]
+  ]
+ },
+ "a Done…, with another file": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a covered part applied on Not clear": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-covered",
+    "TD-002 drops decision (pat), which TD-001's question covers, and no answer of the person's stood on TD-001's at the base"
+   ]
+  ]
+ },
+ "a covered part applied where no answer stood": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-covered",
+    "TD-002 drops decision (pat), which TD-001's question covers, and no answer of the person's stood on TD-001's at the base"
+   ]
+  ]
+ },
+ "a covered part applied while the question stands unchanged": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-covered",
+    "TD-002 drops decision (pat), which TD-001's question covers, while TD-001's question still stands and was not asked again without it"
+   ]
+  ]
+ },
+ "a covered part applied, the Covers added in the same pull request": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-applied",
+    "TD-002 takes decision (pat) off as gate applied, and no answer of the person's stood on it at the base"
+   ],
+   [
+    "tripwire-applied",
+    "TD-003 takes decision (pat) off as gate applied, and no answer of the person's stood on it at the base"
+   ]
+  ]
+ },
+ "a covered part released by asking again": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a covered part's gate added with no sentence": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a covering question moved off a person People does not list, its parts kept": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a covering question moved off an unlisted person, a part left with no gate": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-covered",
+    "TD-002 drops decision (pat), which TD-001's question covers, and no answer of the person's stood on TD-001's at the base"
+   ]
+  ]
+ },
+ "a decision found done": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "TD-001 drops decision (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
+   ]
+  ]
+ },
+ "a delegate's answer under the base's grant, its Log line changed": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: the head lacks the Log line 'gate lifted: decision (pat) — by lead for pat (wording); answer \"Go\"'"
+   ]
+  ]
+ },
+ "a delegate's answer under the base's grant, with another file": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a delegate's answer with no grant at the base": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: the writer refuses it: rule 2: no faultless Delegates: grant covers lead for pat (wording)"
+   ]
+  ]
+ },
+ "a gate removed by hand": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "TD-001 drops decision (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
+   ]
+  ]
+ },
+ "a last step's Done that leaves the entry open": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts step (pat), and not by the person's own write: the write archives the entry, and the head leaves it open"
+   ]
+  ]
+ },
+ "a last step's Done, archiving, with another file": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a ledger below 4, two gates, one removed by hand": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "TD-001 drops decision (robin) with no answer logged — a gate is lifted by its person's answer, reassigned (gate reassigned) or overridden (override:)"
+   ]
+  ]
+ },
+ "a ledger below 4, two gates, the entry edited": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a ledger new at 4, a question with no sentence": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-001 gains decision (pat) with no sentence — write its **Ask:**"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a ledger new at 4, no move": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a lift logged by someone else": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: the writer refuses it: only pat answers decision (pat) where the ledger's `Answered by:` is owner, not robin"
+   ]
+  ]
+ },
+ "a lift logged with an answer that does not lift": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: 'Archive the entry' is no answer that lifts decision (pat)"
+   ]
+  ]
+ },
+ "a look found done": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-found",
+    "TD-001 takes step (pat) off as found done: only a plain step is found done, and this is a look"
+   ]
+  ]
+ },
+ "a move from a one-file ledger with no Moved from line": {
+  "flags": [],
+  "refused": [
+   [
+    "move-from",
+    "the pull request moves the repo and the ledger's README.md has no `Moved from:` line — nothing says what the move was made from: run migrate-body --moved-from <commit>"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that archives an entry that had a gate": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (pat) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that closes an item and whose entry does not log it": {
+  "flags": [],
+  "refused": [
+   [
+    "move-log",
+    "2026-01-07-1a2b3c4d is closed as moved to TD-001, and TD-001's Log has no line of this move's that names it — run take-board --put-back, or, where a session closed the item by hand and the entry has what it had, write the line"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that closes an item by hand onto an entry that is not there": {
+  "flags": [],
+  "refused": [
+   [
+    "move-log",
+    "2026-01-07-1a2b3c4d is closed as moved to TD-009, and TD-009's Log has no line of this move's that names it — run take-board --put-back, or, where a session closed the item by hand and the entry has what it had, write the line"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that closes an item onto an archived entry that logs it": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that drops a person's gate": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (pat) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that drops a person's gate, under a migrate subject": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (pat) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that drops an unlisted person's gate": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (lee) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that files an entry for an item and logs it": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that gives an entry with a question another number": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that leaves a board file that does not read": {
+  "flags": [],
+  "refused": [
+   [
+    "move-board",
+    "the pull request moves the repo and the board holds notes.md, which does not read as an item (name: not an item file, `<id>.md`; not read) — it may still ask: mend it, then take-board"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that leaves a question on the board": {
+  "flags": [],
+  "refused": [
+   [
+    "move-board",
+    "the pull request moves the repo and the board still holds 2026-01-06-0a0b0c0d (Kind: decide) — a moved repo's board holds notes alone: move it with take-board"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that leaves a question on the board, under a migrate subject": {
+  "flags": [],
+  "refused": [
+   [
+    "move-board",
+    "the pull request moves the repo and the board still holds 2026-01-06-0a0b0c0d (Kind: decide) — a moved repo's board holds notes alone: move it with take-board"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that leaves one stamp on the board": {
+  "flags": [],
+  "refused": [
+   [
+    "move-board-line",
+    "the pull request moves the repo and the board still has its `Swept:` line — take-board moves it to the ledger's README.md"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that leaves the six lines on the board": {
+  "flags": [],
+  "refused": [
+   [
+    "move-board-line",
+    "the pull request moves the repo and the board still has its `People:` line — take-board moves it to the ledger's README.md"
+   ],
+   [
+    "move-board-line",
+    "the pull request moves the repo and the board still has its `Answered by:` line — take-board moves it to the ledger's README.md"
+   ],
+   [
+    "move-board-line",
+    "the pull request moves the repo and the board still has its `Delegates:` line — take-board moves it to the ledger's README.md"
+   ],
+   [
+    "move-board-line",
+    "the pull request moves the repo and the board still has its `Not answers:` line — take-board moves it to the ledger's README.md"
+   ],
+   [
+    "move-board-line",
+    "the pull request moves the repo and the board still has its `Swept:` line — take-board moves it to the ledger's README.md"
+   ],
+   [
+    "move-board-line",
+    "the pull request moves the repo and the board still has its `Swept-deep:` line — take-board moves it to the ledger's README.md"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that lifts a gate by the old rules": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (pat) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that parts a gate and leaves it where it was": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-002 gains decision (robin) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-002 gains decision (robin) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that parts a gate that had no sentence": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that parts an entry and gives it another number, the part naming its new number": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that parts an entry and gives it another number, the part naming its new number, the note by its old": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that parts an entry and gives it another number, the part naming its old number": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that parts no second gate and drops it": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (robin) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that parts the listed gate that stood and replaces nothing": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (lee) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that puts a new listed person's gate in place of a listed one's": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (pat) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that renumbers an entry and copies a gate to a part naming its new number": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-002 gains decision (robin) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-002 gains decision (robin) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that renumbers an entry and copies a gate to a part naming its old number": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-002 gains decision (robin) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-002 gains decision (robin) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that replaces a listed person's gate": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (robin) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that replaces an unlisted person's gate on an entry parted from it": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that replaces an unlisted person's gate with a listed person's": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that replaces an unlisted person's gate with no gate applied line": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (lee) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that takes an unlisted person's gate off beside a listed one that stood": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (lee) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move the default branch changed a gate and a line since": {
+  "behind": [
+   [
+    "move-behind",
+    "the default branch has changed since this move was made: TD-001's gate changed — rebase, and put back what changed (take-board --put-back)"
+   ],
+   [
+    "move-behind",
+    "the default branch has changed since this move was made: the board's `Answered by:` line changed — rebase, and put back what changed (take-board --put-back)"
+   ]
+  ],
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move the default branch gained a question since": {
+  "behind": [
+   [
+    "move-behind",
+    "the default branch has changed since this move was made: board item 2026-01-08-5e6f7a8b added — rebase, and put back what changed (take-board --put-back)"
+   ]
+  ],
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move the default branch gained a reply since": {
+  "behind": [
+   [
+    "move-behind",
+    "the default branch has changed since this move was made: board item 2026-01-07-1a2b3c4d changed — rebase, and put back what changed (take-board --put-back)"
+   ]
+  ],
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move the default branch gained only a note and a stamp since": {
+  "behind": [],
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move whose archived entry logged the item before it": {
+  "flags": [],
+  "refused": [
+   [
+    "move-log",
+    "2026-01-07-1a2b3c4d is closed as moved to TD-001, and TD-001's Log has no line of this move's that names it — run take-board --put-back, or, where a session closed the item by hand and the entry has what it had, write the line"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move whose entry logged the item before it": {
+  "flags": [],
+  "refused": [
+   [
+    "move-log",
+    "2026-01-07-1a2b3c4d is closed as moved to TD-001, and TD-001's Log has no line of this move's that names it — run take-board --put-back, or, where a session closed the item by hand and the entry has what it had, write the line"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move whose entry named the item before it and logs it again": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move whose only change to an entry is the Log line naming its item": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move with an empty Moved from line": {
+  "flags": [],
+  "refused": [
+   [
+    "move-from",
+    "the pull request moves the repo and the ledger's README.md has no `Moved from:` line — nothing says what the move was made from: run migrate-body --moved-from <commit>"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move with an item closed as moved before it": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move with no Moved from line": {
+  "flags": [],
+  "refused": [
+   [
+    "move-from",
+    "the pull request moves the repo and the ledger's README.md has no `Moved from:` line — nothing says what the move was made from: run migrate-body --moved-from <commit>"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a moved ledger declared below 4": {
+  "flags": [],
+  "refused": [
+   [
+    "move-back",
+    "the ledger declares `Ledgerboard: 4` at the base and less at the head — the old rules would find no board item behind any question: going back is the person's to merge"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a moved ledger with its version line taken out": {
+  "flags": [],
+  "refused": [
+   [
+    "move-back",
+    "the ledger declares `Ledgerboard: 4` at the base and less at the head — the old rules would find no board item behind any question: going back is the person's to merge"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a moved ledger, its README edited and still at 4": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a number given to an entry with a question": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a part's gate lifted with no answer on the covering entry": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-covered",
+    "TD-002 drops decision (pat), which TD-001's question covers, and TD-001 takes no answer that lifts it"
+   ]
+  ]
+ },
+ "a part's gate with no sentence that no Covers names": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-002 gains decision (pat) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-002 gains decision (pat) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a press that lifts, a header field it takes off left": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: the head lacks the due field as that write leaves it"
+   ]
+  ]
+ },
+ "a press that lifts, its Log line changed": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: 'Gu' is no answer that lifts decision (pat)"
+   ]
+  ]
+ },
+ "a press that lifts, with another file": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a question added with no board item": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a question for a person People does not list": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-person-unknown",
+    "TD-001 gains decision (sam), and the ledger's `People:` does not list sam"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a question moved off a listed person with no answer": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-applied",
+    "TD-001 takes decision (pat) off as gate applied, and no answer of the person's stood on it at the base"
+   ]
+  ]
+ },
+ "a question moved off a person People does not list": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a question taken off an unlisted person beside a listed one that stood": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-applied",
+    "TD-001 takes decision (sam) off as gate applied, and no answer of the person's stood on it at the base"
+   ]
+  ]
+ },
+ "a question with no answer that lifts": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-lift",
+    "TD-001 gains decision (pat) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a question with no answers": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-lift",
+    "TD-001 gains decision (pat) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a question with no number yet, dropped": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "unnumbered/2026-01-02-0a1b2c3d.md drops decision (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
+   ]
+  ]
+ },
+ "a question with no sentence": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-001 gains decision (pat) with no sentence — write its **Ask:**"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a second gate of another person's": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-second",
+    "TD-001 would carry decision (pat) and decision (robin) — one person's gate at a time: give what comes second an entry of its own"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a second gate of the same person's": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-second",
+    "TD-001 would carry decision (pat) and step (pat) — one person's gate at a time: give what comes second an entry of its own"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a step added": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a step found done": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a step found done with no why": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "TD-001 drops step (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
+   ]
+  ]
+ },
+ "a step with both sentences": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-001 gains step (pat) with no sentence — write its **Step:** or **Last step:**, one of them"
+   ]
+  ],
+  "tripwire": []
+ },
+ "an answer by ledger.py answer, Lift the hold, its Log line changed": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: the head lacks the Log line 'gate lifted: decision (pat) — by pat; answer \"lift the hold\"'"
+   ]
+  ]
+ },
+ "an answer by ledger.py answer, Lift the hold, with another file": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "an answer that lifts, a part left with no line": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: covered part TD-002 lacks the Log line 'gate lifted: decision (pat) — by pat; answer \"Go\"'"
+   ],
+   [
+    "tripwire-covered",
+    "TD-002 drops decision (pat), which TD-001's question covers, and TD-001's answer does not stand: covered part TD-002 lacks the Log line 'gate lifted: decision (pat) — by pat; answer \"Go\"'"
+   ]
+  ]
+ },
+ "an answer that lifts, then a new question on the covering entry": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "an answer that lifts, then the entry edited further": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "an answer that lifts, then the work and the archive": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "an answer that lifts, then the work and the archive, its Log line changed": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-road",
+    "TD-001 lifts decision (pat), and not by the person's own write: 'go!' is no answer that lifts decision (pat)"
+   ]
+  ]
+ },
+ "an answer that lifts, with the gates of the parts it covers": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "an archive of an entry the person has answered": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "an archive of an entry with a question and nothing that ends it": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "TD-001 is archived with decision (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
+   ]
+  ]
+ },
+ "an entry with a question, its file deleted": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "TD-001 drops decision (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
+   ]
+  ]
+ },
+ "an entry with a question, renumbered": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "covered parts applied, a new question that still names them": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-covered",
+    "TD-002 drops decision (pat), which TD-001's question covers, while TD-001's question still stands and was not asked again without it"
+   ],
+   [
+    "tripwire-covered",
+    "TD-003 drops decision (pat), which TD-001's question covers, while TD-001's question still stands and was not asked again without it"
+   ]
+  ]
+ },
+ "covered parts applied, then a new question on the covering entry": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "covered parts taken off as gate applied": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "gate applied on Not clear": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-applied",
+    "TD-001 takes decision (pat) off as gate applied, and no answer of the person's stood on it at the base but 'Not clear', which answers nothing"
+   ]
+  ]
+ },
+ "gate applied on an answer that stood": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "gate applied where no answer stood": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-applied",
+    "TD-001 takes decision (pat) off as gate applied, and no answer of the person's stood on it at the base"
+   ]
+  ]
+ },
+ "gate applied, the answer added in the same pull request": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-applied",
+    "TD-001 takes decision (pat) off as gate applied, and no answer of the person's stood on it at the base"
+   ]
+  ]
+ },
+ "the move, two people's gates parted": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "the move, two people's gates parted, under a migrate subject": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "two gates that already stood, the entry edited": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ }
+}

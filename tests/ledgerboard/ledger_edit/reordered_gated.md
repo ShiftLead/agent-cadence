@@ -29,7 +29,7 @@ The second paragraph of the Why.
 **Done when:** inside a fence, not a lead
 ```
 
-**Done when** the steps are done.
+**Done when:** the steps are done.
 
 **Related:** TD-012.
 

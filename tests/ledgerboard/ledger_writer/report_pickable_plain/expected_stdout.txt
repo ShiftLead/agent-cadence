@@ -1,0 +1,5 @@
+Pickable (2), in pick order:
+  TD-003  High    feature  The weekly totals | a chart of them
+  TD-001  Medium  debt     The parser drops a trailing comment
+Blocked (1):
+  TD-002  Low     feature  A report for the weekly totals — by TD-001

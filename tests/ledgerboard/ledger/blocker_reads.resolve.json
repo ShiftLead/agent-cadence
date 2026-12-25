@@ -1,0 +1,7 @@
+{
+  "far#TD-533": ["open", ""],
+  "far#TD-020": {"state": "archived", "why": "", "status": "Superseded 2026-01-05 by third#TD-021", "successor": "third#TD-021"},
+  "third#TD-021": {"state": "archived", "why": "", "status": "Resolved 2026-01-06"},
+  "far#TD-022": {"state": "archived", "why": "", "status": "Superseded 2026-01-05 by junk", "successor": "junk"},
+  "far#junk": {"state": "archived", "why": "", "status": "Resolved 2026-01-06"}
+}

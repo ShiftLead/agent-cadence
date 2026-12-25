@@ -1,4 +1,28 @@
 {
+ "an entry and a faulty Delegates line": {
+  "ok": "rule 2: no faultless Delegates: grant covers Sam for Pat (copy)"
+ },
+ "an entry and a ledger with no grant": {
+  "ok": "rule 2: no faultless Delegates: grant covers Sam for Pat (copy)"
+ },
+ "an entry another may answer under Answered by any": {
+  "ok": null
+ },
+ "an entry the grant covers": {
+  "ok": null
+ },
+ "an entry under another scope": {
+  "ok": "rule 2: no faultless Delegates: grant covers Sam for Pat (money)"
+ },
+ "an entry whose gate is another person's": {
+  "ok": "rule 3: Pat may not answer this item"
+ },
+ "an entry with no Scope": {
+  "ok": "no Scope"
+ },
+ "an entry with no decision": {
+  "ok": "not a decision"
+ },
  "changed: a grant added": {
   "ok": true
  },
@@ -9,6 +33,9 @@
   "ok": false
  },
  "changed: reordered grants and scopes, and whitespace": {
+  "ok": false
+ },
+ "covers: a delegate not granted, where another is": {
   "ok": false
  },
  "covers: a grant": {
@@ -63,6 +90,26 @@
    [
     "README.md",
     "delegates: director is granted for itself"
+   ]
+  ]
+ },
+ "faults: a delegate for itself, its scope and its grant repeated": {
+  "ok": [
+   [
+    "README.md",
+    "delegates: pat is granted for itself"
+   ],
+   [
+    "README.md",
+    "delegates: pat for pat names the scope merge-line twice"
+   ],
+   [
+    "README.md",
+    "delegates: pat is granted for itself"
+   ],
+   [
+    "README.md",
+    "delegates: pat for pat is granted twice"
    ]
   ]
  },
@@ -270,6 +317,9 @@
  "rule 4 before rule 5: a # ref beside a second ref": {
   "ok": "rule 4: the Context names a gate on another repo's entry"
  },
+ "rule 4 before rule 6: an act on another repo's gate": {
+  "ok": "rule 4: the Context names a gate on another repo's entry"
+ },
  "rule 4: another repo's entry": {
   "ok": "rule 4: the Context names a gate on another repo's entry"
  },
@@ -278,6 +328,15 @@
  },
  "rule 5: two gates": {
   "ok": "rule 5: the gated Context is not one entry and one gate"
+ },
+ "rule 6: a look with a Scope": {
+  "ok": "rule 6: the item is not a decide"
+ },
+ "rule 6: an act with a Scope": {
+  "ok": "rule 6: the item is not a decide"
+ },
+ "rule 6: an unmarked item with a Scope": {
+  "ok": "rule 6: the item is not a decide"
  },
  "rule: covered": {
   "ok": null

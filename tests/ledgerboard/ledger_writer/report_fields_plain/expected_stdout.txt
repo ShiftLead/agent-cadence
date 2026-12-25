@@ -1,0 +1,9 @@
+  priority     cadence      3 entries  high 1, low 1, medium 1
+  type         cadence      3 entries  feature 2, debt 1
+  added        cadence      3 entries  2026-01-02 1, 2026-01-03 1, 2026-01-04 1
+  status       cadence      3 entries  open 3
+  blocked by   cadence      1 entries  td-001 1
+  location     cadence      1 entries  src/parse.py 1
+  area         undeclared   1 entries  charts 1
+  owner        preamble     2 entries  builder 1, designer 1 — declared: builder | designer
+  kind         preamble     0 entries   — declared: build | look

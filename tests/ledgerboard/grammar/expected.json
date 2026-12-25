@@ -39,8 +39,88 @@
    }
   ]
  },
+ "ask-subject": {
+  "ask-subject": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   }
+  ],
+  "digit": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   }
+  ],
+  "log-token": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   }
+  ],
+  "person": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   }
+  ],
+  "person-part": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": null
+   }
+  ]
+ },
  "blocked-by": {
   "blocked-by": [
+   {
+    "accepted": true,
+    "why": null
+   },
    {
     "accepted": true,
     "why": null
@@ -90,6 +170,20 @@
     "why": [
      "TD-x"
     ]
+   },
+   {
+    "accepted": false,
+    "why": [
+     "until 2026-01-٢٠"
+    ]
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
    }
   ],
   "entry-id": [
@@ -173,6 +267,226 @@
     "accepted": false,
     "why": [
      "decision (.sam)"
+    ]
+   }
+  ],
+  "person-part": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "decision (a+b)"
+    ]
+   },
+   {
+    "accepted": false,
+    "why": [
+     "decision ()"
+    ]
+   }
+  ],
+  "repo": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "a//b#TD-3"
+    ]
+   },
+   {
+    "accepted": false,
+    "why": [
+     "https://h/o/r#TD-3"
+    ]
+   }
+  ],
+  "repo-part": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "-x#TD-3"
+    ]
+   }
+  ]
+ },
+ "blocked-by-moved": {
+  "blocked-by-moved": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "TD-1; step (pat)"
+    ]
+   }
+  ],
+  "blocked-item-moved": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "soon"
+    ]
+   }
+  ],
+  "date": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "until 2026-1-20"
+    ]
+   }
+  ],
+  "digit": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "TD-x"
+    ]
+   },
+   {
+    "accepted": false,
+    "why": [
+     "until 2026-01-٢٠"
+    ]
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   }
+  ],
+  "entry-id": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "td-12"
+    ]
+   }
+  ],
+  "event-name": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "event (Big)"
+    ]
+   },
+   {
+    "accepted": false,
+    "why": [
+     "event (a_b)"
+    ]
+   }
+  ],
+  "gate-moved": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "hold"
+    ]
+   }
+  ],
+  "person": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "decision (sam..lee)"
+    ]
+   },
+   {
+    "accepted": false,
+    "why": [
+     "decision (sam lee)"
+    ]
+   },
+   {
+    "accepted": false,
+    "why": [
+     "decision (.sam)"
+    ]
+   }
+  ],
+  "person-gate": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": [
+     "step (the owner)"
+    ]
+   },
+   {
+    "accepted": false,
+    "why": [
+     "step (pat) today"
     ]
    }
   ],
@@ -364,6 +678,22 @@
     "why": null
    },
    {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
     "accepted": false,
     "why": "it has no check: line — the last line is check: <type> <args>"
    }
@@ -372,6 +702,10 @@
    {
     "accepted": true,
     "why": null
+   },
+   {
+    "accepted": false,
+    "why": "its first line says the event in plain words, after the lead"
    },
    {
     "accepted": false,
@@ -410,6 +744,16 @@
    {
     "accepted": false,
     "why": "its check: host-log takes <source> [kind <kind>] [times <N>] \"<text>\": kind, then times, each once, in that order"
+   }
+  ],
+  "nonspace": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "its first line says the event in plain words, after the lead"
    }
   ],
   "path": [
@@ -470,6 +814,10 @@
    {
     "accepted": false,
     "why": "its check: nothing may follow the quoted text"
+   },
+   {
+    "accepted": false,
+    "why": "its check: the quoted text holds a control character"
    },
    {
     "accepted": false,
@@ -634,6 +982,14 @@
     "why": null
    },
    {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
     "accepted": false,
     "why": "answers: an empty answer between bars; answers: each answer has its own label"
    }
@@ -646,6 +1002,26 @@
    {
     "accepted": false,
     "why": "header: written `**Answers:** <value>`, one space after the name and none at the line's end, not '**Answers:**Go | No'"
+   },
+   {
+    "accepted": false,
+    "why": "answers: an empty answer between bars; answers: each answer has its own label"
+   },
+   {
+    "accepted": false,
+    "why": "answers: an empty answer between bars; answers: each answer has its own label"
+   },
+   {
+    "accepted": false,
+    "why": "header: written `**Answers:** <value>`, one space after the name and none at the line's end, not '**Answers:** Go | Split '"
+   },
+   {
+    "accepted": false,
+    "why": "header: written `**Answers:** <value>`, one space after the name and none at the line's end, not '**Answers:** Go | Split\\t'"
+   },
+   {
+    "accepted": false,
+    "why": "answers: an empty answer between bars; answers: each answer has its own label"
    }
   ],
   "body-line": [
@@ -784,6 +1160,10 @@
    {
     "accepted": false,
     "why": "session: 'w-9 on host;a' is not `<name>` or `<name> on <host>`"
+   },
+   {
+    "accepted": false,
+    "why": "header: '9' is no field"
    }
   ],
   "hide-field": [
@@ -804,6 +1184,10 @@
    {
     "accepted": false,
     "why": "header: written `**Answers:** <value>`, one space after the name and none at the line's end, not '**Answers:**  Go | No'"
+   },
+   {
+    "accepted": false,
+    "why": "header: written `**Answers:** <value>`, one space after the name and none at the line's end, not '**Answers:** Go | Split — it waits '"
    }
   ],
   "item-body": [
@@ -1004,6 +1388,14 @@
    {
     "accepted": false,
     "why": "session: 'w 9' is not `<name>` or `<name> on <host>`"
+   },
+   {
+    "accepted": false,
+    "why": "context: no `Context`; due: no `Due` (every kind but fyi carries one); body: '**Context:** TD-1' is no detail bullet (`- ` at column 0, or nested under one)"
+   },
+   {
+    "accepted": false,
+    "why": "file: each line ends in `\\n` alone"
    }
   ]
  },
@@ -1138,7 +1530,11 @@
     "why": "malformed"
    }
   ],
-  "gate": [
+  "gate-moved": [
+   {
+    "accepted": true,
+    "why": null
+   },
    {
     "accepted": true,
     "why": null
@@ -1172,10 +1568,82 @@
     "why": "malformed"
    }
   ],
+  "log-answered": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
+  "log-applied": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
   "log-archived": [
    {
     "accepted": true,
     "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
+  "log-asked-again": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
+  "log-check-filed": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
    },
    {
     "accepted": false,
@@ -1200,6 +1668,16 @@
     "why": "malformed"
    }
   ],
+  "log-found-done": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
   "log-gate-added": [
    {
     "accepted": true,
@@ -1211,6 +1689,10 @@
    }
   ],
   "log-kept-waiting": [
+   {
+    "accepted": true,
+    "why": null
+   },
    {
     "accepted": true,
     "why": null
@@ -1338,6 +1820,20 @@
     "why": "malformed"
    }
   ],
+  "log-sent-back": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
   "log-token": [
    {
     "accepted": true,
@@ -1388,6 +1884,16 @@
     "why": "malformed"
    }
   ],
+  "person-gate": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
   "person-part": [
    {
     "accepted": true,
@@ -1409,6 +1915,26 @@
    }
   ],
   "repo-part": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
+  "who": [
+   {
+    "accepted": true,
+    "why": null
+   },
+   {
+    "accepted": false,
+    "why": "malformed"
+   }
+  ],
+  "who-end": [
    {
     "accepted": true,
     "why": null
@@ -1496,6 +2022,10 @@
     "why": [
      "⚠ rank line 2: cannot read 'TD-4 0i' — write TD-NNN: <key>"
     ]
+   },
+   {
+    "accepted": true,
+    "why": []
    }
   ],
   "rank-file": [

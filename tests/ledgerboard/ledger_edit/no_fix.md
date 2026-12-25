@@ -8,6 +8,6 @@
 
 **Ask:** which way?
 
-**Done when** it is decided.
+**Done when:** it is decided.
 
 **Related:** TD-012.

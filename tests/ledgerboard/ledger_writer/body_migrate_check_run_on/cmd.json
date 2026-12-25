@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "migrate-body",
+  "--ledger",
+  "ledger",
+  "--check",
+  "--json"
+ ]
+}

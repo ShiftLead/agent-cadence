@@ -1,0 +1,39 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "number",
+  "gone": [],
+  "notes": [
+   "unnumbered/2026-01-05-0d0d0d0d.md: the Id take it had is replaced by TD-011's"
+  ],
+  "numbered": [
+   {
+    "file": "unnumbered/2026-01-02-0a0a0a0a.md",
+    "id": "TD-008"
+   },
+   {
+    "file": "unnumbered/2026-01-03-0b0b0b0b.md",
+    "id": "TD-009"
+   },
+   {
+    "file": "unnumbered/2026-01-04-0c0c0c0c.md",
+    "id": "TD-010"
+   },
+   {
+    "file": "unnumbered/2026-01-05-0d0d0d0d.md",
+    "id": "TD-011"
+   }
+  ],
+  "paths": [
+   "ledger/unnumbered/2026-01-02-0a0a0a0a.md",
+   "ledger/TD-008.md",
+   "ledger/unnumbered/2026-01-03-0b0b0b0b.md",
+   "ledger/TD-009.md",
+   "ledger/unnumbered/2026-01-04-0c0c0c0c.md",
+   "ledger/TD-010.md",
+   "ledger/unnumbered/2026-01-05-0d0d0d0d.md",
+   "ledger/TD-011.md"
+  ],
+  "subject": null
+ }
+}

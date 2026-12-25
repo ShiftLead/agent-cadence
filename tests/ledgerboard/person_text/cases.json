@@ -119,6 +119,34 @@
   ]
  },
  {
+  "name": "code_tokens: strip-brackets",
+  "fn": "code_tokens",
+  "args": [
+   "the (a_one) and [b_two] and {c_three} here"
+  ]
+ },
+ {
+  "name": "code_tokens: strip-quotes",
+  "fn": "code_tokens",
+  "args": [
+   "the \"a_one\" and 'b_two' here"
+  ]
+ },
+ {
+  "name": "code_tokens: strip-emphasis",
+  "fn": "code_tokens",
+  "args": [
+   "the *a_one* and _b_two_ here"
+  ]
+ },
+ {
+  "name": "code_tokens: strip-stops",
+  "fn": "code_tokens",
+  "args": [
+   "a_one. b_two, c_three; d_four: e_five! f_six? here"
+  ]
+ },
+ {
   "name": "code_tokens: dotted",
   "fn": "code_tokens",
   "args": [
@@ -161,6 +189,20 @@
   ]
  },
  {
+  "name": "code_tokens: commit-forty",
+  "fn": "code_tokens",
+  "args": [
+   "commit 0f1e2d3c4b5a69788796a5b4c3d2e1f001234567 here"
+  ]
+ },
+ {
+  "name": "code_tokens: commit-forty-one",
+  "fn": "code_tokens",
+  "args": [
+   "commit 0f1e2d3c4b5a69788796a5b4c3d2e1f0012345678 here"
+  ]
+ },
+ {
   "name": "code_tokens: commit-letters-only",
   "fn": "code_tokens",
   "args": [
@@ -172,6 +214,13 @@
   "fn": "code_tokens",
   "args": [
    "pass --write here"
+  ]
+ },
+ {
+  "name": "code_tokens: option-in-brackets",
+  "fn": "code_tokens",
+  "args": [
+   "pass [--force] here"
   ]
  },
  {
@@ -238,6 +287,39 @@
   ]
  },
  {
+  "name": "code_tokens: url-joined-span",
+  "fn": "code_tokens",
+  "args": [
+   "see https://x.io/`a_b` now, and https://x.io/(`c`)."
+  ]
+ },
+ {
+  "name": "code_tokens: lone-backticks-around-fence",
+  "fn": "code_tokens",
+  "args": [
+   "use ` here\n```\nx = 1\n```\nand ` there"
+  ]
+ },
+ {
+  "name": "code_tokens: span-after-fence",
+  "fn": "code_tokens",
+  "args": [
+   "use ` here\n```\nx = 1\n```\nand `foo_bar` there"
+  ]
+ },
+ {
+  "name": "person_text_problems: lone-backticks-around-fence",
+  "fn": "person_text_problems",
+  "args": [
+   null,
+   [],
+   "use ` here\n```\nx = 1\n```\nand ` there"
+  ],
+  "kwargs": {
+   "question": false
+  }
+ },
+ {
   "name": "code_tokens: double-backtick-span",
   "fn": "code_tokens",
   "args": [
@@ -277,6 +359,20 @@
   "fn": "code_tokens",
   "args": [
    "x\n```\ncode\n`````\ny foo_bar"
+  ]
+ },
+ {
+  "name": "code_tokens: fence-holds-shorter",
+  "fn": "code_tokens",
+  "args": [
+   "before\n````\n```\nfoo_bar\n````\nafter"
+  ]
+ },
+ {
+  "name": "code_tokens: fence-holds-other-character",
+  "fn": "code_tokens",
+  "args": [
+   "before\n```\n~~~\nfoo_bar\n```\nafter"
   ]
  },
  {
@@ -751,6 +847,17 @@
   ],
   "kwargs": {
    "question": true,
+   "max_words": 25
+  }
+ },
+ {
+  "name": "sentence_problems: abbrev-detached-stop",
+  "fn": "sentence_problems",
+  "args": [
+   "I said no . Then left"
+  ],
+  "kwargs": {
+   "question": false,
    "max_words": 25
   }
  },

@@ -12,6 +12,18 @@
    "text": "x",
    "type": "file-contains"
   },
+  "file-contains -x/y@main a.md \"x\"": {
+   "problem": "the repo '-x/y' is not a name or /-separated components of ASCII [A-Za-z0-9_.-] (none . or .., none starting with -)",
+   "ref": "main",
+   "repo": "-x/y",
+   "type": "file-contains"
+  },
+  "file-contains ../x a.md \"x\"": {
+   "problem": "the repo '../x' is not a name or /-separated components of ASCII [A-Za-z0-9_.-] (none . or .., none starting with -)",
+   "ref": null,
+   "repo": "../x",
+   "type": "file-contains"
+  },
   "file-contains a ./p \"x\"": {
    "path": "./p",
    "problem": "the path './p' has an empty, . or .git segment",
@@ -34,6 +46,26 @@
   },
   "file-contains a p.md \"x\ry\"": {
    "problem": "the quoted text holds a control character",
+   "type": "file-contains"
+  },
+  "file-contains a p.md \"xy\"": {
+   "problem": "the quoted text holds a control character",
+   "type": "file-contains"
+  },
+  "file-contains a p.md \"xy\"": {
+   "problem": "the quoted text holds a control character",
+   "type": "file-contains"
+  },
+  "file-contains a p.md \"xy\"": {
+   "problem": "the quoted text holds a control character",
+   "type": "file-contains"
+  },
+  "file-contains a p.md \"x y\"": {
+   "path": "p.md",
+   "problem": null,
+   "ref": null,
+   "repo": "a",
+   "text": "x y",
    "type": "file-contains"
   },
   "file-contains a p/ \"x\"": {
@@ -236,6 +268,12 @@
    "text": "say \"hi\" now",
    "type": "file-contains"
   },
+  "file-contains https://h/o/r a.md \"x\"": {
+   "problem": "the repo 'https://h/o/r' is not a name or /-separated components of ASCII [A-Za-z0-9_.-] (none . or .., none starting with -)",
+   "ref": null,
+   "repo": "https://h/o/r",
+   "type": "file-contains"
+  },
   "file-contains owner/.github profile/README.md \"x\"": {
    "path": "profile/README.md",
    "problem": null,
@@ -354,6 +392,10 @@
   },
   "host-log s \"x\" times 2": {
    "problem": "nothing may follow the quoted text",
+   "type": "host-log"
+  },
+  "host-log s \"xy\"": {
+   "problem": "the quoted text holds a control character",
    "type": "host-log"
   },
   "host-log s 2 \"x\"": {
@@ -588,6 +630,18 @@
    "problem": "unknown check type 'pr-merged\\xa0a#1' — one of pr-merged, file-contains, ref-includes, host-log",
    "type": "pr-merged a#1"
   },
+  "ref-includes -x/y@main 0123abc": {
+   "problem": "the repo '-x/y' is not a name or /-separated components of ASCII [A-Za-z0-9_.-] (none . or .., none starting with -)",
+   "ref": "main",
+   "repo": "-x/y",
+   "type": "ref-includes"
+  },
+  "ref-includes ../x@main 0123abc": {
+   "problem": "the repo '../x' is not a name or /-separated components of ASCII [A-Za-z0-9_.-] (none . or .., none starting with -)",
+   "ref": "main",
+   "repo": "../x",
+   "type": "ref-includes"
+  },
   "ref-includes a@a+b abcdef1": {
    "problem": "the ref 'a+b' holds a character it may not: one git refuses or revision, URL or query syntax uses (~^:?*[\\#%&=+), whitespace, a control, or anything outside ASCII",
    "ref": "a+b",
@@ -722,6 +776,12 @@
    "problem": null,
    "ref": "v2.4",
    "repo": "acme/tools",
+   "type": "ref-includes"
+  },
+  "ref-includes https://h/o/r@main 0123abc": {
+   "problem": "the repo 'https://h/o/r' is not a name or /-separated components of ASCII [A-Za-z0-9_.-] (none . or .., none starting with -)",
+   "ref": "main",
+   "repo": "https://h/o/r",
    "type": "ref-includes"
   },
   "url-up https://example.invalid/": {

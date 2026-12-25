@@ -66,6 +66,9 @@
       ],
       "refuse": [
         "TD-3: 0h\nTD-4 0i"
+      ],
+      "differ": [
+        "TD-١٢: 0h\n"
       ]
     }
   },
@@ -73,7 +76,8 @@
     "blocked-by": {
       "accept": [
         "TD-1, decision (pat), until 2026-02-01, event (ships)",
-        "TD-1,TD-2"
+        "TD-1,TD-2",
+        ""
       ],
       "refuse": [
         "TD-1; TD-2"
@@ -137,7 +141,12 @@
         "TD-7"
       ],
       "refuse": [
-        "TD-x"
+        "TD-x",
+        "until 2026-01-٢٠"
+      ],
+      "differ": [
+        "TD-١٢",
+        "other#TD-١٢"
       ]
     },
     "date": {
@@ -170,10 +179,129 @@
       ]
     }
   },
+  "blocked-by-moved": {
+    "blocked-by-moved": {
+      "accept": [
+        "TD-1, decision (pat), step (robin), until 2026-02-01, event (ships)",
+        ""
+      ],
+      "refuse": [
+        "TD-1; step (pat)"
+      ]
+    },
+    "blocked-item-moved": {
+      "accept": [
+        "other#TD-3"
+      ],
+      "refuse": [
+        "soon"
+      ]
+    },
+    "gate-moved": {
+      "accept": [
+        "step (pat)",
+        "until 2026-02-01"
+      ],
+      "refuse": [
+        "hold"
+      ]
+    },
+    "person-gate": {
+      "accept": [
+        "step (pat)",
+        "decision (pat)"
+      ],
+      "refuse": [
+        "step (the owner)",
+        "step (pat) today"
+      ]
+    },
+    "entry-id": {
+      "accept": [
+        "TD-12"
+      ],
+      "refuse": [
+        "td-12"
+      ]
+    },
+    "repo": {
+      "accept": [
+        "acme/tools#TD-3",
+        "owner/.github#TD-3"
+      ],
+      "refuse": [
+        "a//b#TD-3",
+        "https://h/o/r#TD-3"
+      ]
+    },
+    "repo-part": {
+      "accept": [
+        "my.repo_2#TD-3"
+      ],
+      "refuse": [
+        "-x#TD-3"
+      ]
+    },
+    "digit": {
+      "accept": [
+        "TD-7"
+      ],
+      "refuse": [
+        "TD-x",
+        "until 2026-01-٢٠"
+      ],
+      "differ": [
+        "TD-١٢",
+        "other#TD-١٢"
+      ]
+    },
+    "date": {
+      "accept": [
+        "until 2026-01-20"
+      ],
+      "refuse": [
+        "until 2026-1-20"
+      ]
+    },
+    "event-name": {
+      "accept": [
+        "event (vendor-ships-2)"
+      ],
+      "refuse": [
+        "event (Big)",
+        "event (a_b)"
+      ]
+    },
+    "person": {
+      "accept": [
+        "decision (pat)",
+        "decision (sam.lee)",
+        "decision (Sam_Lee-2)"
+      ],
+      "refuse": [
+        "decision (sam..lee)",
+        "decision (sam lee)",
+        "decision (.sam)"
+      ]
+    },
+    "person-part": {
+      "accept": [
+        "decision (a-b_c)"
+      ],
+      "refuse": [
+        "decision (a+b)",
+        "decision ()"
+      ]
+    }
+  },
   "event-section": {
     "event-section": {
       "accept": [
-        "**Event (ships):** the vendor ships.\ncheck: pr-merged acme/tools#3"
+        "**Event (ships):** the vendor ships.\ncheck: pr-merged acme/tools#3",
+        "**Event (ships):**the vendor ships.\ncheck: pr-merged a#1",
+        "**Event (ships):**  the vendor ships.\ncheck: pr-merged a#1",
+        "**Event (ships):**\tthe vendor ships.\ncheck: pr-merged a#1",
+        "**Event (ships):** the vendor ships.\ncheck: pr-merged a#1"
       ],
       "refuse": [
         "**Event (ships):** the vendor ships."
@@ -192,7 +320,8 @@
         "**Event (ships):** w\ncheck: pr-merged a#1"
       ],
       "refuse": [
-        "**Event (ships):**\ncheck: pr-merged a#1"
+        "**Event (ships):**\ncheck: pr-merged a#1",
+        "**Event (ships):**  \ncheck: pr-merged a#1"
       ]
     },
     "char": {
@@ -315,7 +444,8 @@
       "refuse": [
         "**Event (ships):** the vendor ships.\ncheck: file-contains a b.md \"\"",
         "**Event (ships):** the vendor ships.\ncheck: file-contains a b.md \"x\" \"y\" z",
-        "**Event (ships):** the vendor ships.\ncheck: file-contains a b.md \"x\u0001y\""
+        "**Event (ships):** the vendor ships.\ncheck: file-contains a b.md \"x\u0001y\"",
+        "**Event (ships):** the vendor ships.\ncheck: file-contains a b.md \"x\u0085y\""
       ]
     },
     "commit": {
@@ -374,6 +504,14 @@
       "refuse": [
         "**Event (applied):** the next Apply.\ncheck: host-log s times 0 \"x\"",
         "**Event (applied):** the next Apply.\ncheck: host-log s times 1000 \"x\""
+      ]
+    },
+    "nonspace": {
+      "accept": [
+        "**Event (ships):** — \ncheck: pr-merged a#1"
+      ],
+      "refuse": [
+        "**Event (ships):** \t \ncheck: pr-merged a#1"
       ]
     }
   },
@@ -590,14 +728,6 @@
         "- 2026-01-05: gate added: hold"
       ]
     },
-    "gate": {
-      "accept": [
-        "- 2026-01-05: gate added: event (vendor-ships)"
-      ],
-      "refuse": [
-        "- 2026-01-05: gate added: until soon"
-      ]
-    },
     "log-lift-answer": {
       "accept": [
         "- 2026-01-05: gate lifted: decision (pat) — by pat; answer \"Go\"; shared board item left open",
@@ -661,7 +791,8 @@
     "log-kept-waiting": {
       "accept": [
         "- 2026-01-05: kept waiting: decision (pat) — by pat; answer \"Not yet\"",
-        "- 2026-01-05: kept waiting: decision (pat) — by director for pat (merge-line); answer \"Not yet\""
+        "- 2026-01-05: kept waiting: decision (pat) — by director for pat (merge-line); answer \"Not yet\"",
+        "- 2026-01-05: kept waiting: step (pat) — by pat; answer \"Not yet\"; asks again 2026-02-04"
       ],
       "refuse": [
         "- 2026-01-05: kept waiting: decision (pat) — by pat",
@@ -796,6 +927,96 @@
       "refuse": [
         "- 2026-01-05: gate added: decision (a+b)"
       ]
+    },
+    "gate-moved": {
+      "accept": [
+        "- 2026-01-05: gate added: event (vendor-ships)",
+        "- 2026-01-05: gate added: step (pat)"
+      ],
+      "refuse": [
+        "- 2026-01-05: gate added: until soon"
+      ]
+    },
+    "person-gate": {
+      "accept": [
+        "- 2026-01-05: asked again: step (pat)"
+      ],
+      "refuse": [
+        "- 2026-01-05: asked again: event (ships)"
+      ]
+    },
+    "log-answered": {
+      "accept": [
+        "- 2026-01-05: answered: step (pat) — by pat; answer \"Done\"",
+        "- 2026-01-05: answered: decision (pat) — by lead for pat (wording); answer \"Go\""
+      ],
+      "refuse": [
+        "- 2026-01-05: answered: yes, by phone",
+        "- 2026-01-05: answered: until 2026-02-01 — by pat; answer \"Go\""
+      ]
+    },
+    "log-asked-again": {
+      "accept": [
+        "- 2026-01-05: asked again: step (pat)"
+      ],
+      "refuse": [
+        "- 2026-01-05: asked again: nobody"
+      ]
+    },
+    "log-applied": {
+      "accept": [
+        "- 2026-01-05: gate applied: step (pat) — by build-1; done",
+        "- 2026-01-05: gate applied: decision (pat) — by build-1; covered by TD-5; built"
+      ],
+      "refuse": [
+        "- 2026-01-05: gate applied: decision (pat) — by build-1"
+      ]
+    },
+    "log-found-done": {
+      "accept": [
+        "- 2026-01-05: gate found done: step (pat) — by build-1; read the mailbox"
+      ],
+      "refuse": [
+        "- 2026-01-05: gate found done: decision (pat) — by build-1; settled"
+      ]
+    },
+    "log-check-filed": {
+      "accept": [
+        "- 2026-01-05: check filed: event (feed) — by host; TD-12",
+        "- 2026-01-05: check filed: until 2026-01-04 — by gate-sweep; TD-9"
+      ],
+      "refuse": [
+        "- 2026-01-05: check filed: decision (pat) — by host; TD-12",
+        "- 2026-01-05: check filed: event (feed) — by host",
+        "- 2026-01-05: check filed: event (feed) — by host; acme/other#TD-12",
+        "- 2026-01-05: check filed: event (feed) — by host; TD-12, closed",
+        "- 2026-01-05: check filed: event (feed) — by host; TD-12, lift closed"
+      ]
+    },
+    "log-sent-back": {
+      "accept": [
+        "- 2026-01-05: sent back to design — by pat",
+        "- 2026-01-05: sent back to design — by the person's session desk; rethink it"
+      ],
+      "refuse": [
+        "- 2026-01-05: sent back to design, pat said"
+      ]
+    },
+    "who": {
+      "accept": [
+        "- 2026-01-05: sent back to design — by p"
+      ],
+      "refuse": [
+        "- 2026-01-05: sent back to design — by ; why"
+      ]
+    },
+    "who-end": {
+      "accept": [
+        "- 2026-01-05: sent back to design — by a b"
+      ],
+      "refuse": [
+        "- 2026-01-05: sent back to design — by "
+      ]
     }
   },
   "item-file": {
@@ -844,7 +1065,11 @@
         "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w-9\n**Context:** TD-1\n**Due:** 2026-11-20\n"
       ],
       "refuse": [
-        "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w 9\n**Context:** TD-1\n**Due:** 2026-11-20\n"
+        "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w 9\n**Context:** TD-1\n**Due:** 2026-11-20\n",
+        "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w-9\n\n**Context:** TD-1\n**Due:** 2026-11-20\n"
+      ],
+      "differ": [
+        "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w-9\r\n**Context:** TD-1\n**Due:** 2026-11-20\n"
       ]
     },
     "context-field": {
@@ -908,7 +1133,14 @@
         "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go (default) — the split stands | Split | Hold: <note>\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
       ],
       "refuse": [
-        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:**Go | No\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:**Go | No\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n",
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go — x | | Not yet\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n",
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go — x |\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n",
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go | Split \n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n",
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go | Split\t\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
+      ],
+      "differ": [
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go | | Split\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
       ]
     },
     "lifts-field": {
@@ -942,7 +1174,8 @@
         "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go (default) — the scope stands | Change — reply with what changes\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
       ],
       "refuse": [
-        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:**  Go | No\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:**  Go | No\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n",
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go | Split — it waits \n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
       ]
     },
     "item-label": {
@@ -1030,7 +1263,8 @@
         "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-1\n**Due:** 2026-11-20\n"
       ],
       "refuse": [
-        "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w-9 on host;a\n**Context:** TD-1\n**Due:** 2026-11-20\n"
+        "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w-9 on host;a\n**Context:** TD-1\n**Due:** 2026-11-20\n",
+        "## Ping sam.\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w\n9\n**Context:** TD-1\n**Due:** 2026-11-20\n"
       ]
     },
     "entry-id": {
@@ -1075,7 +1309,9 @@
     },
     "answer-sep": {
       "accept": [
-        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go|Split\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go|Split\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n",
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go|\tSplit\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n",
+        "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go\t| \tSplit\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
       ],
       "refuse": [
         "## Say Go to the split.\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-5 decision (pat)\n**Due:** 2026-11-18\n**Answers:** Go || Split\n\n- **Context:** TD-5 asks.\n- **Question:** Go?\n- **Recommended:** Go — it is ready.\n"
@@ -1109,22 +1345,22 @@
   "lift-subject": {
     "lift-subject": {
       "accept": [
-        "shiftlead: lift decision (paul) on TD-12 (session n/a)"
+        "shiftlead: lift decision (pat) on TD-12 (session n/a)"
       ],
       "refuse": [
-        "shiftlead: lift decision (paul) on TD-12 (session n/a) ",
-        "shiftlead: lift decision (paul) for TD-12 (session n/a)",
-        "shiftlead: lift until (paul) on TD-12 (session n/a)"
+        "shiftlead: lift decision (pat) on TD-12 (session n/a) ",
+        "shiftlead: lift decision (pat) for TD-12 (session n/a)",
+        "shiftlead: lift until (pat) on TD-12 (session n/a)"
       ]
     },
     "log-token": {
       "accept": [
-        "a.b@c/d_e-1: lift decision (paul) on TD-12 (session w-1)"
+        "a.b@c/d_e-1: lift decision (pat) on TD-12 (session w-1)"
       ],
       "refuse": [
-        "shift lead: lift decision (paul) on TD-12 (session n/a)",
-        "shiftlead: lift decision (paul) on TD-12 (session a b)",
-        "shiftlead: lift decision (paul) on TD-12 (session `lb-designer`)"
+        "shift lead: lift decision (pat) on TD-12 (session n/a)",
+        "shiftlead: lift decision (pat) on TD-12 (session a b)",
+        "shiftlead: lift decision (pat) on TD-12 (session `lb-designer`)"
       ]
     },
     "person": {
@@ -1147,11 +1383,59 @@
     },
     "digit": {
       "accept": [
-        "shiftlead: lift decision (paul) on TD-0012 (session n/a)"
+        "shiftlead: lift decision (pat) on TD-0012 (session n/a)"
       ],
       "refuse": [
-        "shiftlead: lift decision (paul) on TD-١٢ (session n/a)",
-        "shiftlead: lift decision (paul) on TD-x (session n/a)"
+        "shiftlead: lift decision (pat) on TD-١٢ (session n/a)",
+        "shiftlead: lift decision (pat) on TD-x (session n/a)"
+      ]
+    }
+  },
+  "ask-subject": {
+    "ask-subject": {
+      "accept": [
+        "shiftlead: ask pat on TD-12 (session n/a)"
+      ],
+      "refuse": [
+        "shiftlead: ask pat on TD-12 (session n/a) ",
+        "shiftlead: ask pat for TD-12 (session n/a)",
+        "shiftlead: asks pat on TD-12 (session n/a)"
+      ]
+    },
+    "log-token": {
+      "accept": [
+        "a.b@c/d_e-1: ask pat on TD-12 (session w-1)"
+      ],
+      "refuse": [
+        "shift lead: ask pat on TD-12 (session n/a)",
+        "shiftlead: ask pat on TD-12 (session a b)"
+      ]
+    },
+    "person": {
+      "accept": [
+        "shiftlead: ask sam.lee on TD-12 (session n/a)"
+      ],
+      "refuse": [
+        "shiftlead: ask a b on TD-12 (session n/a)",
+        "shiftlead: ask sam..lee on TD-12 (session n/a)"
+      ]
+    },
+    "person-part": {
+      "accept": [
+        "shiftlead: ask a-b_C on TD-12 (session n/a)"
+      ],
+      "refuse": [
+        "shiftlead: ask a+b on TD-12 (session n/a)",
+        "shiftlead: ask  on TD-12 (session n/a)"
+      ]
+    },
+    "digit": {
+      "accept": [
+        "shiftlead: ask pat on TD-0012 (session n/a)"
+      ],
+      "refuse": [
+        "shiftlead: ask pat on TD-١٢ (session n/a)",
+        "shiftlead: ask pat on TD-x (session n/a)"
       ]
     }
   },

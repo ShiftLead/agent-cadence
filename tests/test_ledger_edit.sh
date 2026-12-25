@@ -28,7 +28,7 @@ mkrepo() {  # $1 origin dir, $2 clone dir — a v2 ledger: TD-001, TD-003 (Why, 
   printf '## TD-001: one\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a fixture.\n' > "$L/TD-001.md"
   printf '## TD-002: archived\n\n**Priority:** Low\n**Status:** Resolved %s\n\n**Why:** a fixture.\n\n**Resolved:** %s\n' \
     "$TODAY" "$TODAY" > "$L/archive/TD-002.md"
-  printf '## TD-003: three\n\n**Priority:** Low\n**Added:** %s\n**Status:** Open\n\n**Why:** because.\n\n**Location:** x.py\n\n**Fix:** old fix.\n\n**Done when** it is.\n' \
+  printf '## TD-003: three\n\n**Priority:** Low\n**Added:** %s\n**Status:** Open\n\n**Why:** because.\n\n**Location:** x.py\n\n**Fix:** old fix.\n\n**Done when:** it is.\n' \
     "$TODAY" > "$L/TD-003.md"
   printf '## TD-004: four\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** only a why.\n\n**Related:** TD-001.\n' > "$L/TD-004.md"
   printf '## TD-005: five\n\n**Priority:** Low\n**Priority:** High\n**Status:** Open\n\n**Why:** twice.\n' > "$L/TD-005.md"
@@ -179,7 +179,7 @@ lp edit TD-002 --section Why --remove >/dev/null 2>&1; r4=$?
 # --- TD-380: the help of set --location and edit --remove says what each takes, and each takes just that
 helpof() { lp "$1" --help | tr -s ' \n' ' '; }   # argparse wraps by the terminal's width: read it as one line
 printf '## TD-007: seven\n\n**Priority:** Low\n**Status:** Open\n**Location:** old.py\n\n**Why:** a fixture.\n' > "$L/TD-007.md"
-printf '## TD-009: nine\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a fixture.\n\n**Ask:** Do it?\n' > "$L/TD-009.md"
+printf '## TD-009: nine\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a fixture.\n\n**Answers:** Go | Not yet\n\n**Lifts:** Go\n\n**Ask:** Do it?\n\n**Context:** It waits.\n' > "$L/TD-009.md"
 sed 's/TD-007: seven/TD-010: ten/' "$L/TD-007.md" > "$L/TD-010.md"
 git -C "$W" add -A; git -C "$W" commit -qm seven; git -C "$W" push -q origin main
 helpof set | grep -qF -- '--location LOCATION only an empty value, which removes a retired header Location: write the section with edit --section Location' \
@@ -197,11 +197,13 @@ grep -qF -- "--from FILE --ledger $L\`" "$TMP/err" && ok "the command it names c
 lp set TD-007 --location " " >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 0 ] && ! grep -q '^\*\*Location' "$L/TD-007.md" \
   && ok "set --location with only spaces removes a retired header Location, as an empty one does" || bad "location empty (rc=$rc): $(cat "$TMP/err")"
-helpof edit | grep -qF 'only one named Title or as a header field (ledgerboard v2.8, TD-265), or the Ask of an entry with no decision' \
+helpof edit | grep -qF 'only one named Title or as a header field (ledgerboard v2.8, TD-265), or the Ask, Answers, Lifts or Context of an entry with no decision' \
   && ok "edit --help names every section --remove takes" || bad "edit --help: $(helpof edit)"
-lp edit TD-009 --section Ask --remove >/dev/null 2>"$TMP/err"; rc=$?
-[ $rc -eq 0 ] && ! grep -q '^\*\*Ask' "$L/TD-009.md" && grep -q '^\*\*Why:\*\* a fixture' "$L/TD-009.md" \
-  && ok "edit --remove removes the Ask of an entry with no decision" || bad "remove Ask (rc=$rc): $(cat "$TMP/err")"
+for sec in Answers Lifts Context Ask; do
+  lp edit TD-009 --section $sec --remove >/dev/null 2>"$TMP/err"; rc=$?
+  [ $rc -eq 0 ] && ! grep -q "^\*\*$sec" "$L/TD-009.md" && grep -q '^\*\*Why:\*\* a fixture' "$L/TD-009.md" \
+    && ok "edit --remove removes the $sec of an entry with no decision" || bad "remove $sec (rc=$rc): $(cat "$TMP/err")"
+done
 lp set TD-002 --title nope >/dev/null 2>&1 && bad "set --title on an archived entry was accepted" || ok "set --title refuses an archived entry"
 
 # --- TD-264 (rule 6): nothing that waits on the person is invisible. A set that makes an open entry wait on the

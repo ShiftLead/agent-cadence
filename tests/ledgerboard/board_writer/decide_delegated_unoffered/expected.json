@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "decide",
+  "refused": "'Ship it' is none of the item's answers (Go | Not yet | One more round): give one of them, or pass --own-words when these are the answerer's own words"
+ }
+}

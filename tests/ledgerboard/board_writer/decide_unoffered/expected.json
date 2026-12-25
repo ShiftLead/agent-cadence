@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "decide",
+  "refused": "'Go' is none of the item's answers (CSV | JSON | Not yet): give one of them, or pass --own-words when these are the answerer's own words"
+ }
+}

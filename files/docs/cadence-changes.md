@@ -12,6 +12,14 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-25 — A gate sweep's lifts are one pull request, merged on the cadence check with no review
+Do: merge the PR on `lifts/<time>` through step 5 once its precheck is green, with no review where `/cadence`'s review row passes (`gate-sweep-lifts`; a `host-log` gate passes only where this machine's `host-log.toml`, or `check_cadence.py --host-config <file>`, answers for its log). Mend an entry the sweep's `act` item names; closing the PR no longer keeps a gate. Make no PR to tidy the rank file.
+See: cadence.md §2.14.5, §4.6.4, §2.4.4; TD-384.
+
+## 2026-12-25 — Closing a board item also repoints the links to it, and ledgerboard is v4.1
+Do: before your pin moves to this, run `agent-cadence run ledger.py migrate-body` as its own PR (`--check` says if anything is left). After a close, commit every board file `done` changed, `README.md` and other items included: the check passes them as part of that one edit.
+See: cadence.md §4.5, §3.4.1, §2.12.5; TD-346.
+
 ## 2026-12-25 — The recommended lint set reads JavaScript and TypeScript, from generation 2027-02
 Do: in a repo where git tracks an `eslint.config.*`, first put the package's install into `precheck` ahead of `lint.py`, in a pull request of its own where `precheck` runs `lint.py` already; then, in the one that sets `set = "2027-02"`, run `lint.py --baseline` after the install and give the `Lint-change: <why>` trailer. From then on write each comment to ESLint as `// eslint-disable-next-line <rule> -- <why>`, and after renaming a file with old faults run `lint.py --baseline`, with no trailer.
 See: cadence.md §4.12.17; `agent-cadence run lint.py --help`; TD-334.

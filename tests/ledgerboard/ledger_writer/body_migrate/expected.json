@@ -2,19 +2,20 @@
  "exit": 1,
  "out": {
   "action": "migrate-body",
-  "entries": 28,
+  "entries": 31,
   "migrated": [
    "ledger/TD-001.md",
    "ledger/TD-002.md",
    "ledger/TD-006.md",
    "ledger/TD-010.md",
-   "ledger/TD-011.md",
    "ledger/TD-013.md",
    "ledger/TD-020.md",
    "ledger/TD-021.md",
    "ledger/TD-022.md",
    "ledger/TD-023.md",
    "ledger/TD-025.md",
+   "ledger/TD-027.md",
+   "ledger/TD-029.md",
    "ledger/archive/TD-030.md",
    "ledger/archive/TD-031.md"
   ],
@@ -23,13 +24,14 @@
    "ledger/TD-002.md",
    "ledger/TD-006.md",
    "ledger/TD-010.md",
-   "ledger/TD-011.md",
    "ledger/TD-013.md",
    "ledger/TD-020.md",
    "ledger/TD-021.md",
    "ledger/TD-022.md",
    "ledger/TD-023.md",
    "ledger/TD-025.md",
+   "ledger/TD-027.md",
+   "ledger/TD-029.md",
    "ledger/archive/TD-030.md",
    "ledger/archive/TD-031.md"
   ],
@@ -59,6 +61,10 @@
     "why": "TD-009: an indented or quoted **Ask:** is not a rewrite this writer guesses — remove the indent or the quote by hand"
    },
    {
+    "path": "ledger/TD-011.md",
+    "why": "TD-011: the bold opening '**Why?**' runs on into its paragraph, so it may be no label — write **Why?:** if it is a section, else open the paragraph with words or drop the bold, by hand"
+   },
+   {
     "path": "ledger/TD-012.md",
     "why": "TD-012: respelling '**Done when.**' as **Done when:** would make it a section this format reads — reword it by hand"
    },
@@ -81,6 +87,10 @@
    {
     "path": "ledger/TD-026.md",
     "why": "TD-026: respelling '**Notes.**' as **Notes:** would make it another section of the entry — reword it by hand"
+   },
+   {
+    "path": "ledger/TD-028.md",
+    "why": "TD-028: the body has 2 Ask sections — keep one, by hand"
    }
   ],
   "subject": null

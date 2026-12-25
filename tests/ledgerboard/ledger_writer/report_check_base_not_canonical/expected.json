@@ -1,0 +1,40 @@
+{
+ "exit": 1,
+ "out": {
+  "errors": 4,
+  "flags": [
+   {
+    "field": null,
+    "id": "TD-001",
+    "kind": "not-canonical",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-001: ledger/TD-001.md is not in canonical form — `fmt TD-001` writes it"
+   },
+   {
+    "field": null,
+    "id": "TD-002",
+    "kind": "not-canonical",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-002: its header block holds a line that is not a field: 'a line that is no field' — join it to its field's line, or move it below the header block, by hand; fix it by hand, then `fmt TD-002`"
+   },
+   {
+    "field": null,
+    "id": "TD-004",
+    "kind": "not-canonical",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-004: ledger/TD-004.md is not in canonical form — `fmt TD-004` writes it"
+   },
+   {
+    "field": null,
+    "id": "TD-005",
+    "kind": "not-canonical",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-005: ledger/archive/TD-005.md is not in canonical form — `fmt TD-005` writes it"
+   }
+  ]
+ }
+}

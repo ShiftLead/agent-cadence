@@ -2,4 +2,4 @@
 
 Ledgerboard: 2
 
-Fields: Owner = builder | designer; Tracker = a | b
+Fields: Owner = builder | designer; Area = a | b

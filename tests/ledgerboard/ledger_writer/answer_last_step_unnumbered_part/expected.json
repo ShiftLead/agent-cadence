@@ -1,0 +1,15 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "answer",
+  "archived": false,
+  "gate": "step (pat)",
+  "id": "TD-001",
+  "notes": [],
+  "outcome": "lifted",
+  "paths": [
+   "ledger/TD-001.md"
+  ],
+  "subject": null
+ }
+}

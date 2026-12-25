@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# TD-219 (slice 3): gate_sweep.py --apply and ledger.py lift. Each host lift is its own tool PR on
-# lift/TD-n/<gate> (an until keyed by its date, TD-258) (ledgerboard's target design §4.4): nothing when that PR is open or another open PR's diff
-# already lifts the gate, an act item when its PR was closed unmerged. This repo's own board items and closes
+# TD-219 (slice 3), TD-384: gate_sweep.py --apply and ledger.py lift. A pass's lifts are one PR, in one commit on
+# lifts/<the pass's UTC time>: a gate an open PR already lifts is left out, and so is a lift the writer or the check
+# after it refuses, with an act item that asks. test_sweep_lifts_row.sh has the merge check's reading of that PR. This repo's own board items and closes
 # are one sweep PR on sweep/<date>; another roster repo's board gets one PR in that repo, on
 # notices/<repo>-sweep-<date> (TD-229), never on a board more visible than this repo. A person's Go a review record lacks is one PR on
 # record/TD-n/go-<date> (TD-344). The checkout is left as it was.
@@ -32,10 +32,10 @@ case "$1 $2" in
     [ -e "$FIX/$(k "$2").404" ] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     [ -e "$FIX/$(k "$2")" ] && { cat "$FIX/$(k "$2")"; exit 0; } ;;
   "pr list")
-    if [ "$5" = --search ]; then cat "$FIX/search.json" 2>/dev/null || echo '[]'; exit 0; fi
+    if [ "$5" = --search ]; then [ -e "$FIX/search_fail" ] && { echo "API rate limit exceeded" >&2; exit 1; }; cat "$FIX/search.json" 2>/dev/null || echo '[]'; exit 0; fi
     if [ "$3" = --head ]; then cat "$FIX/head_$(k "$4")" 2>/dev/null || echo '[]'; else cat "$FIX/${pre}open.json" 2>/dev/null || echo '[]'; fi
     exit 0 ;;
-  "pr diff") cat "$FIX/diff_$3"; exit 0 ;;
+  "pr diff") cat "$FIX/diff_$3"; exit $? ;;
   "pr create")
     [ -e "$FIX/create_fail" ] && { echo "pull request create failed: GraphQL: boom" >&2; exit 1; }
     n=$(( $(grep -c 'pr create' "$GH_LOG") + 100 )); r=own; [ -n "$pre" ] && r=oth; echo "https://github.com/o/$r/pull/$n"; exit 0 ;;
@@ -46,6 +46,7 @@ chmod +x "$BIN/gh"
 OTH="$TMP/oth"
 export PATH="$BIN:$PATH" GH_LOG="$TMP/gh.log" FIX OTH
 fx() { printf '%s' "$2" > "$FIX/$(printf %s "$1" | tr '/?=' '___')"; }
+fx user me
 fx repos/o/own '{"visibility":"private","default_branch":"main"}'
 fx repos/o/oth '{"visibility":"private","default_branch":"main"}'
 fx repos/o/oth/pulls/3 '{"state":"closed","merged":true}'
@@ -125,16 +126,23 @@ out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1); rc=$?
 has() { grep -qF -- "$1" <<< "$out"; }
 [ "$rc" = 0 ] && has "— applied" && ok "1a --apply: exit 0" || bad "1a rc=$rc: $out"
 shown() { git -C "$BARE" show "$1" 2>/dev/null; }
-t3=$(shown "lift/TD-003/until-$PAST:docs/ledger/TD-003.md")
+lifts() { git -C "$BARE" branch --format='%(refname:short)' --list 'lifts/*'; }
+nolift() { [ -z "$(git -C "$BARE" branch --list 'lift/*')" ]; }   # the head of a lift to itself, gone since TD-384
+wipe() { local b; for b in $(git -C "$BARE" branch --format='%(refname:short)' --list 'lift*/*' 'sweep/*' 'record/*'); do git -C "$BARE" branch -q -D "$b"; done; }
+at() { shown "$(lifts):docs/ledger/TD-$1.md"; }   # an entry as the one lifts PR leaves it
+LB=$(lifts)
+grep -qE "^lifts/($TODAY|$(date -u +%F))T[0-9]{4}Z$" <<< "$LB" && [ "$(grep -c '^pr create --head lift' "$GH_LOG")" = 1 ] && nolift \
+  && ok "2a a pass's lifts are one PR, on lifts/<the pass's UTC time>" || bad "2a: $LB / $out"
+t3=$(at 003)
 ! grep -q 'Blocked by' <<< "$t3" && grep -q "gate lifted: until $PAST — by testhost; date reached" <<< "$t3" \
-  && ok "2a an until reached: its own PR on lift/TD-003/until-$PAST, the gate gone and logged" || bad "2a: $t3 / $out"
-t4=$(shown "lift/TD-004/landed:docs/ledger/TD-004.md")
-grep -q "gate lifted: event (landed) — by testhost; pr-merged passed; o/oth#3" <<< "$t4" \
-  && ok "2b a passed event: its own PR on lift/TD-004/landed, the evidence logged" || bad "2b: $t4"
-[ "$(git -C "$BARE" diff --name-only main lift/TD-004/landed)" = docs/ledger/TD-004.md ] \
-  && ok "2c a lift PR changes its entry alone" || bad "2c: $(git -C "$BARE" diff --name-only main lift/TD-004/landed)"
-grep -q '^pr create --head lift/TD-004/landed --base main --title TD-004: lift event (landed) — its check passed: o/oth#3 (gate sweep)' "$GH_LOG" \
-  && ok "2d the lift PR's title names the entry, the gate and the evidence" || bad "2d: $(grep 'pr create' "$GH_LOG")"
+  && ok "2b an until reached: the gate gone and logged" || bad "2b: $t3 / $out"
+grep -q "gate lifted: event (landed) — by testhost; pr-merged passed; o/oth#3" <<< "$(at 004)" \
+  && ok "2c a passed event beside it, the evidence logged" || bad "2c: $(at 004)"
+[ "$(git -C "$BARE" diff --name-only main "$LB" | tr '\n' ' ')" = "docs/ledger/TD-003.md docs/ledger/TD-004.md " ] \
+  && [ "$(git -C "$BARE" rev-list --count "main..$LB")" = 1 ] && ok "2d the lifts PR is one commit and changes its entries alone" || bad "2d: $(git -C "$BARE" diff --name-only main "$LB")"
+grep -q "^pr create --head $LB --base main --title ledger: gate sweep $TODAY — 2 gates lifted --body - lift: TD-003 until $PAST — date reached$" "$GH_LOG" \
+  && grep -qx -- '- lift: TD-004 event (landed) — o/oth#3' "$GH_LOG" && has "lifts: opened https://github.com/o/own/pull/" && has "no review where its review row passes" \
+  && ok "2e its title counts the gates, its body has a line for each, and the run says how to merge it" || bad "2e: $(grep 'pr create' "$GH_LOG") / $out"
 b=$(bshow "$BARE" "sweep/$TODAY")
 grep -q 'Ship the thing?.*Context:\*\* TD-001 decision (alex)' <<< "$b" && ok "3a the sweep PR files this board's decide item" || bad "3a: $b / $out"
 grep -q '^archive/.*Lift of event (gone) on TD-007 was closed.*Closed:\*\* .* the gate sweep' <<< "$b" \
@@ -153,7 +161,7 @@ t=$(grep "^pr create --head sweep/$TODAY " "$GH_LOG" | sed 's/.* --title //; s/ 
 [ "$t" = "board: gate sweep $TODAY — 1 filed, 1 closed" ] && ! grep -qE 'TD-[0-9]' <<< "$t" \
   && ok "3f the own-board sweep PR's title names no TD, so the cadence check's ledger row reads it NA (TD-276)" || bad "3f: $t"
 [ "$(git -C "$OWN" rev-parse HEAD)" = "$before" ] && [ -z "$(git -C "$OWN" status --porcelain)" ] \
-  && [ "$(git -C "$OWN" worktree list | wc -l)" = 1 ] && [ -z "$(git -C "$OWN" branch --list 'lift/*' 'sweep/*')" ] \
+  && [ "$(git -C "$OWN" worktree list | wc -l)" = 1 ] && [ -z "$(git -C "$OWN" branch --list 'lift*/*' 'sweep/*')" ] \
   && [ -z "$(ls "$TMP" | grep gate-sweep-)" ] \
   && ok "4a the checkout as it was: no commit, no edit, no worktree, branch or temp dir left" || bad "4a: $(git -C "$OWN" worktree list; git -C "$OWN" branch)"
 
@@ -165,67 +173,126 @@ bare() { local i; for i in $(ids "$1"); do [ -n "$(find "$OWN/docs/ledger" -name
 bare_oth() { ids "$1"; }
 prs() { awk -v p="$1" '/^(oth: )?(pr|api) /{on = index($0, p) == 1} on' "$GH_LOG"; }   # the logged PRs, body and all, opened by a command that starts so
 mine=$(prs "pr create"); theirs=$(prs "oth: pr create")
-grep -qF 'The gate sweep (agent-cadence#TD-219) lifts `until' <<< "$mine" && grep -qF 'The gate sweep (agent-cadence#TD-219; ledgerboard' <<< "$mine" \
+grep -qF 'The gate sweep (agent-cadence#TD-219; ledgerboard' <<< "$mine" \
   && [ -z "$(bare "$mine$b")" ] && ok "4b the lift and sweep PRs and the board hold no bare id of this repo's (TD-382)" || bad "4b: $(bare "$mine$b") in $mine / $b"
 grep -qF 'names the person (agent-cadence#TD-229)' <<< "$theirs" && grep -qF 'file: [decide] Rename it, as o/own#TD-002 says' <<< "$theirs" \
   && [ -z "$(bare_oth "$theirs$ob")" ] && ok "4c another repo's PR and board hold no bare id, the swept repo's included (TD-382)" || bad "4c: $(bare_oth "$theirs$ob") in $theirs / $ob"
 
 # 5. idempotent: the PRs open, a second run opens nothing
-printf '[{"number":100,"headRefName":"lift/TD-003/until-%s","files":[]},{"number":101,"headRefName":"lift/TD-004/landed","files":[]},{"number":102,"headRefName":"sweep/%s","files":[]}]' "$PAST" "$TODAY" > "$FIX/open.json"
+# pr <number> <head> [author] [fork: true|false] [body] [entry whose file it changes]: one open PR as gh lists it
+pr() { python3 -c 'import json,sys; n,h,a,f,b,e=(sys.argv[1:]+["me","false","",""][len(sys.argv)-3:])[:6]; print(json.dumps({"number":int(n),"headRefName":h,"author":{"login":a},"isCrossRepository":f=="true","body":b,"files":[{"path":f"docs/ledger/{e}.md"}] if e else []}))' "$@"; }
+opened() { local IFS=,; printf '[%s]' "$*" > "$FIX/open.json"; }
+sweep() { out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1); rc=$?; }
+LINES="- lift: TD-003 until $PAST — date reached
+- lift: TD-004 event (landed) — o/oth#3"
+opened "$(pr 100 "$LB" me false "$LINES")" "$(pr 102 "sweep/$TODAY")"
 printf '[{"number":55,"headRefName":"notices/o-own-sweep-%s","files":[]}]' "$TODAY" > "$FIX/oth_open.json"
 n0=$(grep -c '^pr create' "$GH_LOG"); m0=$(grep -c '^oth: pr create' "$GH_LOG")
 out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
 [ "$(grep -c '^oth: pr create' "$GH_LOG")" = "$m0" ] && has "board github.com/o/oth: an earlier sweep PR #55 from this repo is open there" \
   && ok "5b an earlier sweep PR from this repo open on the other repo: nothing opened there, said" || bad "5b: $out"
-[ "$(grep -c '^pr create' "$GH_LOG")" = "$n0" ] && has "lift TD-003 until $PAST: PR #100 is open — nothing to do" \
+[ "$(grep -c '^pr create' "$GH_LOG")" = "$n0" ] && has "lift TD-003 until $PAST: PR #100 already lifts it — nothing to do" \
   && has "board: an earlier sweep PR #102 is open" && ok "5a a second run: nothing opened, each open PR named" || bad "5a: $out"
 
-# 6. an open PR whose diff already lifts the gate; a lift PR closed unmerged
-for b in lift/TD-003/until-$PAST lift/TD-004/landed "sweep/$TODAY"; do git -C "$BARE" branch -q -D "$b"; done
-printf '[{"number":7,"headRefName":"someone","files":[{"path":"docs/ledger/TD-004.md"}]}]' > "$FIX/open.json"
-printf -- '--- a/docs/ledger/TD-004.md\n+++ b/docs/ledger/TD-004.md\n+- %s: gate lifted: event (landed) — by elsewhere; pr-merged passed; o/oth#3\n' "$TODAY" > "$FIX/diff_7"
-printf '[{"number":9,"state":"CLOSED"}]' > "$FIX/head_lift_TD-003_until-$PAST"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-has "lift TD-004 event (landed): PR #7 already lifts it — nothing to do" && ! git -C "$BARE" rev-parse -q --verify lift/TD-004/landed >/dev/null \
-  && ok "6a another open PR's diff lifts the gate: no second lift PR" || bad "6a: $out"
-has "lift TD-003 until $PAST: its PR #9 was closed unmerged — not reopened" && ! git -C "$BARE" rev-parse -q --verify lift/TD-003/until-$PAST >/dev/null \
-  && grep -q "Lift of until $PAST on TD-003 was closed.*Context:\*\* TD-003 until $PAST lift" <<< "$(bshow "$BARE" "sweep/$TODAY")" \
-  && ok "6b a lift PR closed unmerged: not reopened, an act item filed in the sweep PR" || bad "6b: $out"
-git -C "$OWN" fetch -q "$BARE" "sweep/$TODAY" && git -C "$OWN" update-ref refs/remotes/origin/main FETCH_HEAD
-git -C "$BARE" branch -q -D "sweep/$TODAY"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-has "lift TD-003 until $PAST: its PR #9 was closed unmerged — not reopened; asked on the board already" \
-  && ! git -C "$BARE" rev-parse -q --verify "sweep/$TODAY" >/dev/null && ok "6c that item on the board: not filed again" || bad "6c: $out"
+# 6. what holds a gate back: an open PR of this repo's own login that lifts it, and nothing else
+wipe
+logs() { printf -- '--- a/docs/ledger/TD-%s.md\n+++ b/docs/ledger/TD-%s.md\n+- %s: gate lifted: %s — by elsewhere; pr-merged passed; o/oth#3\n' "$1" "$1" "$TODAY" "$2" > "$FIX/diff_$3"; }
+logs 004 "event (landed)" 7; opened "$(pr 7 lift/TD-004/landed me false "" TD-004)"; sweep
+has "lift TD-004 event (landed): PR #7 already lifts it — nothing to do" && [ -z "$(at 004 | grep 'gate lifted')" ] && grep -q 'gate lifted' <<< "$(at 003)" \
+  && ok "6a an old lift/ PR's diff lifts one gate: that one is left out, the other lifted" || bad "6a: $out"
+wipe; opened "$(pr 8 lifts/2026-01-01T0000Z me false "- lift: TD-003 until $PAST — date reached")"; sweep
+has "lift TD-003 until $PAST: PR #8 already lifts it" && [ -z "$(at 003 | grep 'gate lifted')" ] && grep -q 'gate lifted' <<< "$(at 004)" && ! grep -q '^pr diff 8' "$GH_LOG" \
+  && ok "6b an open lifts/ PR holds each gate of its lines, whatever its commit now holds" || bad "6b: $out"
+wipe; logs 004 "event (landed)" 9
+opened "$(pr 9 theirs them false "" TD-004)" "$(pr 10 lifts/a them false "$LINES")" "$(pr 11 lifts/b me true "$LINES")"; sweep
+grep -q 'gate lifted' <<< "$(at 003)" && grep -q 'gate lifted' <<< "$(at 004)" && ok "6c another login's PR and a fork's hold nothing back, by their diff or their body" || bad "6c: $out"
+wipe; rm "$FIX/user"; opened "$(pr 12 lifts/a them false "- lift: TD-003 until $PAST — date reached")" "$(pr 11 lifts/b me true "$LINES")"; sweep
+[ -z "$(at 003 | grep 'gate lifted')" ] && grep -q 'gate lifted' <<< "$(at 004)" && ok "6d a login the forge does not name: a branch of this repo holds its gate, a fork's does not" || bad "6d: $out"
+fx user me; wipe
+printf -- '--- a/docs/ledger/TD-003.md\n+++ b/docs/ledger/TD-003.md\n+- %s: a note\n--- a/docs/ledger/TD-009.md\n+++ b/docs/ledger/TD-009.md\n+- %s: gate lifted: until %s — by x; date reached\n' "$TODAY" "$TODAY" "$PAST" > "$FIX/diff_13"
+opened "$(pr 13 someone me false "" TD-003)"; sweep
+grep -q 'gate lifted' <<< "$(at 003)" && ok "6e a PR that changes the entry and lifts a gate of that name from another: this one is lifted" || bad "6e: $out"
+wipe; rm "$FIX/diff_13"; sweep
+[ "$rc" = 1 ] && has "lift TD-003 until $PAST: not done — " && [ -z "$(at 003 | grep 'gate lifted')" ] && grep -q 'gate lifted' <<< "$(at 004)" \
+  && ok "6f a PR whose diff cannot be read holds back its entry's lift alone, said, exit 1" || bad "6f rc=$rc: $out"
+wipe; opened
+printf '[{"number":14,"state":"CLOSED","headRefName":"lifts/2026-01-01T0000Z","body":"- lift: TD-003 until %s — date reached"}]' "$PAST" | tee "$FIX/search.json" > "$FIX/head_lift_TD-003_until-$PAST"; sweep
+grep -q 'gate lifted' <<< "$(at 003)" && ! grep -q 'Lift of until' <<< "$(bshow "$BARE" "sweep/$TODAY")" && ! grep -qE '^pr (close|edit|merge)' "$GH_LOG" && nolift \
+  && ok "6g a closed one holds nothing: lifted again, nobody asked; and the sweep closes none" || bad "6g: $out"
+rm "$FIX/search.json" "$FIX/head_lift_TD-003_until-$PAST"
 
-# 8. a stale origin: a sweep PR that filed the item has merged, a lift PR merged after one was closed
-git -C "$BARE" branch -q -D "sweep/$TODAY" 2>/dev/null; echo "[]" > "$FIX/open.json"
-git -C "$OWN" update-ref refs/remotes/origin/main "$before"   # the fetch from before that merge
-printf '[{"number":120,"state":"MERGED","headRefName":"sweep/%s","body":"- file: [act] Lift of until %s on TD-003 was closed — Context: TD-003 until %s lift"}]' "$TODAY" "$PAST" "$PAST" > "$FIX/search.json"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-has "lift TD-003 until $PAST: its PR #9 was closed unmerged — not reopened; asked on the board already" \
-  && ! grep -q "Lift of until" <<< "$(bshow "$BARE" "sweep/$TODAY")" \
-  && ok "8a origin not fetched since the sweep PR merged: the item is not filed again" || bad "8a: $out"
-git -C "$BARE" branch -q -D "sweep/$TODAY" 2>/dev/null
-printf '[{"number":9,"state":"CLOSED"},{"number":11,"state":"MERGED"}]' > "$FIX/head_lift_TD-003_until-$PAST"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-has "lift TD-003 until $PAST: its PR merged and origin/main still carries the gate — fetch, then sweep" \
-  && ok "8b a closed PR and then a merged one: merged wins, nothing filed" || bad "8b: $out"
-git -C "$BARE" branch -q -D "sweep/$TODAY" 2>/dev/null; rm -f "$FIX/head_lift_TD-003_until-$PAST" "$FIX/search.json"
+# 8. a lift that cannot be written is taken back out, the rest go on, and the board asks once
+wipe; cp "$OWN/docs/ledger/TD-003.md" "$TMP/td3"; cp "$OWN/docs/ledger/TD-004.md" "$TMP/td4"
+entry "$OWN" 3 "until $PAST" '**Ask:** Should it wait?'                    # an old fault only --check --since reports
+entry "$OWN" 5 "until $PAST"; sed -i 's/^\*\*Why:\*\* y/**Why:** y\n\n**Log:**\n- 2026-01-02: one\n\n**Log:**\n- 2026-01-03: two/' "$OWN/docs/ledger/TD-005.md"   # two Logs: the writer refuses
+publish "$OWN"; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main
+grep -q '⚠ TD-003' <<< "$(cd "$OWN" && python3 "$S/ledger.py" --check 2>&1)" && bad "8 the plain check calls TD-003's fault an error too"
+sweep
+[ "$rc" = 1 ] && has "lift TD-005 until $PAST: not done — ledger.py lift: " && has "lift TD-003 until $PAST: not done — ledger.py --check: " \
+  && [ "$(git -C "$BARE" diff --name-only main "$(lifts)")" = docs/ledger/TD-004.md ] && grep -q "title ledger: gate sweep $TODAY — 1 gate lifted " <<< "$(grep '^pr create --head lifts' "$GH_LOG" | tail -1)" \
+  && ok "8a one the writer refuses and one the check after it refuses: left out and said, the third lands" || bad "8a rc=$rc: $out"
+b=$(bshow "$BARE" "sweep/$TODAY")
+[ "$(grep -c "\[act\]\|Kind:\*\* act" <<< "$b")" -ge 2 ] && grep -q "Lift of until $PAST on TD-003 could not be written: ledger.py --check: .*Context:\*\* TD-003 until $PAST lift" <<< "$b" \
+  && grep -q "Lift of until $PAST on TD-005 could not be written: ledger.py lift: .*Context:\*\* TD-005 until $PAST lift" <<< "$b" \
+  && ok "8b an act item asks about each, in the words of the refusal or the error" || bad "8b: $b"
+printf '[{"number":120,"state":"MERGED","headRefName":"sweep/%s","body":"- file: [act] x — Context: TD-003 until %s lift\\n- file: [act] y — Context: TD-005 until %s lift"}]' "$TODAY" "$PAST" "$PAST" > "$FIX/search.json"
+wipe; sweep
+has "lift TD-003 until $PAST: asked about already" && ! grep -q "Lift of until" <<< "$(bshow "$BARE" "sweep/$TODAY")" && ok "8c asked in a sweep PR this clone has not fetched the merge of: tried again, not asked again" || bad "8c: $out"
+sed -i 's/MERGED/CLOSED/' "$FIX/search.json"; wipe; sweep
+grep -q "Lift of until $PAST on TD-003" <<< "$(bshow "$BARE" "sweep/$TODAY")" && ok "8h asked in a sweep PR since closed: asked again" || bad "8h: $out"
+wipe; : > "$FIX/search_fail"; sweep; rm "$FIX/search_fail"
+[ "$rc" = 1 ] && has "lifts: opened https://github.com/o/own/pull/" && has "lift TD-005 until $PAST: not done — ledger.py lift: " \
+  && has "lift TD-005 until $PAST: not asked about, left for the next sweep — " && has "board: opened " \
+  && ok "8i a search the forge refuses costs that item alone: the lifts PR is said and the board's items still go" || bad "8i rc=$rc: $out"
+rm "$FIX/search.json"; wipe; sweep   # the sweep PR that asks, landed here
+git -C "$OWN" fetch -q "$BARE" "sweep/$TODAY" && git -C "$OWN" merge -q --ff-only FETCH_HEAD && git -C "$OWN" update-ref refs/remotes/origin/main HEAD
+wipe; sweep
+has "lift TD-005 until $PAST: asked about already" && ! grep -q "Lift of until" <<< "$(bshow "$BARE" "sweep/$TODAY")" && ok "8d the items on the board: not filed again" || bad "8d: $out"
+cp "$TMP/td3" "$OWN/docs/ledger/TD-003.md"; entry "$OWN" 5 "until $PAST"; publish "$OWN"; wipe; sweep
+[ "$rc" = 0 ] && grep -q 'gate lifted' <<< "$(at 003)" && grep -q 'gate lifted' <<< "$(at 005)" && grep -q 'gate lifted' <<< "$(at 004)" \
+  && ok "8e the entries mended: the next pass lifts them" || bad "8e rc=$rc: $out"
+said=$(cd "$S" && python3 - <<'PY'
+import json, subprocess
+from pathlib import Path
+import gate_sweep as G
+def answers(rc, out):
+    G._ledger_py = lambda wt, *a: subprocess.CompletedProcess(a, rc, out, "boom")
+    try:
+        return sorted(G._check_errors(Path("."), "x").values())
+    except RuntimeError:
+        return "raised"
+f = lambda kind, level: {"id": "TD-1", "kind": kind, "level": level, "text": kind}
+print(answers(2, ""), answers(0, "no json"), answers(1, json.dumps({"flags": [f("cross-repo", "error"), f("bad", "error"), f("info", "info")]})))
+PY
+)
+[ "$said" = "raised raised ['bad']" ] && ok "8j a check that cannot run is an error, never no faults; a cross-repo fault is left out" || bad "8j: $said"
+said=$(cd "$S" && python3 - "$PAST" <<'PY'
+import sys
+import gate_sweep as G, ledgerboard as LB
+x = {"id": "TD-003", "gate": f"until {sys.argv[1]}"}
+for why in ("a plain reason.", "`half a code span", "x " * 900, "two\nlines", "", "Context: y. Due: z. Decided: q"):
+    it = G._lift_item(x, why)
+    LB.item_file(it["text"], sys.argv[1], sys.argv[1], None, None, it["context"], kind="act")
+print("all")
+PY
+)
+[ "$said" = all ] && ok "8f whatever the refusal says, the item can be written, so no other item waits on it" || bad "8f: $said"
+printf '# Ledger\n\nLedgerboard: 4\nPeople: alex, sam\n' > "$OWN/docs/ledger/README.md"; entry "$OWN" 3 "until $PAST" '**Ask:** Should it wait?'; publish "$OWN"; wipe; sweep
+has "no item for 1 lift(s) not written — this ledger declares Ledgerboard: 4" && ! grep -q "Lift of until" <<< "$(bshow "$BARE" "sweep/$TODAY")" && grep -q 'gate lifted' <<< "$(at 004)" \
+  && ok "8g a ledger at 4, whose board holds notes: no item, said, the rest lifted" || bad "8g: $out"
+git -C "$OWN" reset -q --hard "$before"; git -C "$OWN" update-ref refs/remotes/origin/main HEAD; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main
 
 # 9. a PR the forge will not open, and a branch left on origin with no PR
-for b in $(git -C "$BARE" branch --format='%(refname:short)' --list 'lift/*' 'sweep/*'); do git -C "$BARE" branch -q -D "$b"; done
-: > "$FIX/create_fail"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1); rc=$?
-[ "$rc" = 1 ] && has "lift TD-003 until $PAST: not done — pull request create failed: GraphQL: boom — the PR was not opened; lift/TD-003/until-$PAST was deleted from origin again" \
-  && [ -z "$(git -C "$BARE" branch --list "lift/*")" ] && ok "9a create fails after the push: the branch is taken back, exit 1" || bad "9a rc=$rc: $out / $(git -C "$BARE" branch)"
-rm "$FIX/create_fail"; git -C "$BARE" branch -q -D "sweep/$TODAY" 2>/dev/null
-git -C "$BARE" branch -q -D lift/TD-004/landed 2>/dev/null
-x=$(git -C "$OWN" commit-tree "$before^{tree}" -p "$before" -m "someone's"); git -C "$OWN" push -q "$BARE" "$x:refs/heads/lift/TD-003/until-$PAST"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-has "lift TD-003 until $PAST: not done — git push lift/TD-003/until-$PAST:" && has "delete it there (git push origin --delete lift/TD-003/until-$PAST)" \
-  && [ "$(git -C "$BARE" rev-parse lift/TD-003/until-$PAST)" = "$x" ] \
+wipe; : > "$FIX/create_fail"; sweep
+[ "$rc" = 1 ] && has "lifts: not done — pull request create failed: GraphQL: boom — the PR was not opened; lifts/" && has "was deleted from origin again" \
+  && [ -z "$(lifts)" ] && ok "9a create fails after the push: the branch is taken back, exit 1" || bad "9a rc=$rc: $out / $(git -C "$BARE" branch)"
+rm "$FIX/create_fail"; wipe
+x=$(git -C "$OWN" commit-tree "$before^{tree}" -p "$before" -m "someone's")
+for m in 0 1 2 3; do git -C "$OWN" push -q "$BARE" "$x:refs/heads/lifts/$(date -u -d "+$m min" +%FT%H%MZ)"; done; sweep   # the minute may turn before it reads the clock
+has "lifts: not done — git push lifts/" && has "delete it there (git push origin --delete lifts/" && [ "$(for b in $(lifts); do git -C "$BARE" rev-parse "$b"; done | sort -u)" = "$x" ] \
   && ok "9b a branch on origin with no PR: never forced over, named to delete" || bad "9b: $out"
-[ "$(git -C "$OWN" worktree list | wc -l)" = 1 ] && [ -z "$(git -C "$OWN" branch --list 'lift/*' 'sweep/*')" ] && [ -z "$(ls "$TMP" | grep gate-sweep-)" ] \
+wipe
+[ "$(git -C "$OWN" worktree list | wc -l)" = 1 ] && [ -z "$(git -C "$OWN" branch --list 'lift*/*' 'sweep/*')" ] && [ -z "$(ls "$TMP" | grep gate-sweep-)" ] \
   && ok "9c after the failures: no worktree, branch or temp dir left" || bad "9c: $(git -C "$OWN" worktree list; git -C "$OWN" branch)"
 
 # 10. a board more visible than this repo is never written: its items carry this repo's entries' words
@@ -243,35 +310,8 @@ has "board github.com/o/oth: not written — o/oth is public, more visible than 
   && ok "10a a public repo's board, a private repo's sweep: not written, said" || bad "10a: $out"
 fx repos/o/oth '{"visibility":"private","default_branch":"main"}'
 
-# 11. a re-gated entry (TD-258): an until's lift branch is keyed by its date, so an earlier until's closed or
-# merged lift — on its own dated branch, or on the dateless lift/TD-n/until a sweep wrote before — is not this one's
-for b in $(git -C "$BARE" branch --format='%(refname:short)' --list 'lift/*' 'sweep/*'); do git -C "$BARE" branch -q -D "$b"; done
-echo "[]" > "$FIX/open.json"; rm -f "$FIX/search.json"
-PAST2=$(python3 -c 'import datetime as d, sys; print(d.date.fromisoformat(sys.argv[1]) + d.timedelta(days=1))' "$PAST")
-entry "$OWN" 3 "until $PAST2"; publish "$OWN"
-printf '[{"number":9,"state":"CLOSED"},{"number":11,"state":"MERGED"}]' > "$FIX/head_lift_TD-003_until-$PAST"
-printf '[{"number":5,"state":"CLOSED","title":"TD-003: lift until %s — date reached (gate sweep)"}]' "$PAST" > "$FIX/head_lift_TD-003_until"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-t3=$(shown "lift/TD-003/until-$PAST2:docs/ledger/TD-003.md")
-has "lift TD-003 until $PAST2: opened" && grep -q "gate lifted: until $PAST2 — by testhost; date reached" <<< "$t3" \
-  && ! grep -q "Lift of until" <<< "$(bshow "$BARE" "sweep/$TODAY")" \
-  && ok "11a an earlier until's lifts closed and merged (dated and dateless branch): the new date gets its own lift PR" || bad "11a: $out"
-for b in $(git -C "$BARE" branch --format='%(refname:short)' --list 'lift/*' 'sweep/*'); do git -C "$BARE" branch -q -D "$b"; done
-printf '[{"number":5,"state":"CLOSED","title":"TD-003: lift until %s — date reached (gate sweep)"}]' "$PAST2" > "$FIX/head_lift_TD-003_until"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-has "lift TD-003 until $PAST2: its PR #5 was closed unmerged — not reopened" && ! git -C "$BARE" rev-parse -q --verify "lift/TD-003/until-$PAST2" >/dev/null \
-  && ok "11b a closed lift of this date on the dateless branch (by its title): still not reopened" || bad "11b: $out"
-for b in $(git -C "$BARE" branch --format='%(refname:short)' --list 'lift/*' 'sweep/*'); do git -C "$BARE" branch -q -D "$b"; done
-rm -f "$FIX/head_lift_TD-003_until"
-printf '[{"number":8,"headRefName":"lift/TD-003/until","files":[{"path":"docs/ledger/TD-003.md"}]}]' > "$FIX/open.json"
-printf -- '--- a/docs/ledger/TD-003.md\n+++ b/docs/ledger/TD-003.md\n+- %s: gate lifted: until %s — by elsewhere; date reached\n' "$TODAY" "$PAST2" > "$FIX/diff_8"
-out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
-has "lift TD-003 until $PAST2: PR #8 already lifts it — nothing to do" && ! git -C "$BARE" rev-parse -q --verify "lift/TD-003/until-$PAST2" >/dev/null \
-  && ok "11c an open lift of this date on the dateless branch: the diff check holds it, no second PR" || bad "11c: $out"
-echo "[]" > "$FIX/open.json"; rm -f "$FIX/head_lift_TD-003_until-$PAST"
-
 # 12. another roster repo's board still v2 (TD-263): read, but never written — the skip names its split
-for b in $(git -C "$BARE" branch --format='%(refname:short)' --list 'lift/*' 'sweep/*'); do git -C "$BARE" branch -q -D "$b"; done
+wipe
 git -C "$OBARE" branch -q -D "notices/o-own-sweep-$TODAY" 2>/dev/null
 rm -rf "$OTH/docs/user_attention"; printf '# Attention\n\nPeople: sam\n\n## Needs the user\n\n- (none)\n' > "$OTH/docs/user_attention.md"
 publish "$OTH"; git -C "$OTH" push -q -f "$OBARE" HEAD:refs/heads/main
@@ -291,8 +331,7 @@ out=$(cd "$W" && python3 "$S/ledger.py" lift TD-004 --gate "event (landed)" --by
 
 # 13. a person's Go pressed in a tool reaches the design's review record (TD-344): one PR of its own on
 # record/TD-n/go-<date>. Each design below has a review record and an answered board item; what differs is said.
-clean() { local b; for b in $(git -C "$BARE" branch --format='%(refname:short)' --list 'lift/*' 'sweep/*' 'record/*'); do git -C "$BARE" branch -q -D "$b"; done; }
-clean; rm -f "$OWN"/docs/ledger/TD-00*.md; mkdir -p "$OWN/docs/reviews"; board "$OWN" "Alex, sam"
+wipe; rm -f "$OWN"/docs/ledger/TD-00*.md; mkdir -p "$OWN/docs/reviews"; board "$OWN" "Alex, sam"
 read -r LOCAL BEFORE AFTER <<< "$(python3 -c 'import datetime as d; t = d.date.today(); print(t, t - d.timedelta(days=2), t + d.timedelta(days=2))')"
 cat > "$TMP/rounds.py" <<'PY'
 # rounds.py <board dir> <context> <answer> <by> <decided> [start]: a closed decide item — an end-of-rounds one, or
@@ -397,7 +436,7 @@ grep -q "'fail'" <<< "$a" && grep -q "Go is by pending" <<< "$a" && grep -q "'pa
   && ok "13g the reach row fails the build before that PR and passes it after" || bad "13g: $a / $b"
 
 # idempotent: the PR open, another open PR on the record, one closed or merged
-n0=$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG"); clean
+n0=$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG"); wipe
 printf '[{"number":70,"headRefName":"%s","files":[]},{"number":71,"headRefName":"revise","files":[{"path":"docs/reviews/TD-031.md"}]}]' "$B30" > "$FIX/open.json"
 out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
 has "record TD-030 Go by Alex: PR #70 is open" && has "record TD-031 Go by Alex: PR #71 is open" && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] \

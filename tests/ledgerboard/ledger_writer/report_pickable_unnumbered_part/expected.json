@@ -1,0 +1,50 @@
+{
+ "exit": 0,
+ "out": {
+  "blocked": [
+   {
+    "blocked_by": [],
+    "card_key": "2|0|000003",
+    "cross_repo": [],
+    "fields": {
+     "added": "2026-01-02",
+     "priority": "Medium",
+     "status": "Open"
+    },
+    "id": "TD-003",
+    "key": "2|0|000003",
+    "part_of": null,
+    "parts_gates": {},
+    "parts_open": [
+     "unnumbered/2026-01-02-0a0a0a0a.md"
+    ],
+    "pickable": false,
+    "priority": "Medium",
+    "title": "The parent",
+    "type": "debt"
+   }
+  ],
+  "flags": [],
+  "pickable": [
+   {
+    "blocked_by": [],
+    "card_key": "2|0|000001",
+    "cross_repo": [],
+    "fields": {
+     "added": "2026-01-02",
+     "priority": "Medium",
+     "status": "Open"
+    },
+    "id": "TD-001",
+    "key": "2|0|000001",
+    "part_of": null,
+    "parts_gates": {},
+    "parts_open": [],
+    "pickable": true,
+    "priority": "Medium",
+    "title": "Another",
+    "type": "debt"
+   }
+  ]
+ }
+}

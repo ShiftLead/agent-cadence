@@ -1,0 +1,48 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "migrate-body",
+  "entries": 11,
+  "migrated": [
+   "ledger/TD-005.md",
+   "ledger/TD-006.md",
+   "ledger/TD-007.md",
+   "ledger/TD-008.md",
+   "ledger/TD-009.md"
+  ],
+  "paths": [
+   "ledger/TD-005.md",
+   "ledger/TD-006.md",
+   "ledger/TD-007.md",
+   "ledger/TD-008.md",
+   "ledger/TD-009.md"
+  ],
+  "refused": [
+   {
+    "path": "ledger/TD-001.md",
+    "why": "TD-001: the bold opening '**12 open orders**' runs on into its paragraph, so it may be no label — write **12 open orders:** if it is a section, else open the paragraph with words or drop the bold, by hand"
+   },
+   {
+    "path": "ledger/TD-002.md",
+    "why": "TD-002: the `**` that ends '**Step 2 (90%, **' opens another bold run — write `**Name:**` with no bold inside it if it is a section, else open the paragraph with words or drop the bold, by hand"
+   },
+   {
+    "path": "ledger/TD-003.md",
+    "why": "TD-003: the `**` that ends '**Measured: **' opens another bold run — write `**Name:**` with no bold inside it if it is a section, else open the paragraph with words or drop the bold, by hand"
+   },
+   {
+    "path": "ledger/TD-004.md",
+    "why": "TD-004: the bold opening '**Related work**' runs on into its paragraph, so it may be no label — write **Related work:** if it is a section, else open the paragraph with words or drop the bold, by hand"
+   },
+   {
+    "path": "ledger/archive/TD-010.md",
+    "why": "TD-010: the bold opening '**12 open orders**' runs on into its paragraph, so it may be no label — write **12 open orders:** if it is a section, else open the paragraph with words or drop the bold, by hand"
+   },
+   {
+    "path": "ledger/archive/TD-011.md",
+    "why": "TD-011: the `**` that ends '**Step 2 (90%, **' opens another bold run — write `**Name:**` with no bold inside it if it is a section, else open the paragraph with words or drop the bold, by hand"
+   }
+  ],
+  "subject": null
+ }
+}

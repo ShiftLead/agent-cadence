@@ -1,0 +1,575 @@
+{
+ "blocked": [
+  "TD-801",
+  "TD-803",
+  "TD-802",
+  "TD-811",
+  "TD-812",
+  "TD-813",
+  "TD-821",
+  "TD-822",
+  "TD-823",
+  "TD-824",
+  "TD-825",
+  "TD-832",
+  "TD-833",
+  "TD-834"
+ ],
+ "check": [
+  {
+   "field": "blocked by",
+   "id": "TD-801",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-801: on a waits-on cycle with TD-802 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-802",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-802: on a waits-on cycle with TD-801 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-811",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-811: on a waits-on cycle with TD-812 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-812",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-812: on a waits-on cycle with TD-811 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-821",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-821: on a waits-on cycle with TD-822 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-822",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-822: on a waits-on cycle with TD-821 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-823",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-823: on a waits-on cycle with TD-824 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-824",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-824: on a waits-on cycle with TD-823 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-832",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-832: on a waits-on cycle with TD-833 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-833",
+   "kind": "cycle",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-833: on a waits-on cycle with TD-832 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "TD-801",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-801: on a waits-on cycle with TD-802 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-802",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-802: on a waits-on cycle with TD-801 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-811",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-811: on a waits-on cycle with TD-812 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-812",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-812: on a waits-on cycle with TD-811 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-821",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-821: on a waits-on cycle with TD-822 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-822",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-822: on a waits-on cycle with TD-821 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-823",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-823: on a waits-on cycle with TD-824 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-824",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-824: on a waits-on cycle with TD-823 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-832",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-832: on a waits-on cycle with TD-833 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-833",
+   "kind": "cycle",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-833: on a waits-on cycle with TD-832 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [
+    "TD-802"
+   ],
+   "card_key": "1|0|000803",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-802",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-801",
+   "key": "3|0|000801",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "One half of a cycle",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-801"
+   ],
+   "card_key": "1|0|000803",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-801",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-803",
+   "key": "1|0|000803",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "High, waits on the cycle",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-801"
+   ],
+   "card_key": "1|0|000803",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-801",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-802",
+   "key": "3|0|000802",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "The other half",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000813",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-811",
+   "key": "3|0|000811",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [
+    "TD-812"
+   ],
+   "pickable": false,
+   "priority": "Low",
+   "title": "A parent that waits on its part",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-811"
+   ],
+   "card_key": "1|0|000813",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-811",
+    "part of": "TD-811",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-812",
+   "key": "3|0|000812",
+   "part_of": "TD-811",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "The part, blocked by its parent",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-812"
+   ],
+   "card_key": "1|0|000813",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-812",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-813",
+   "key": "1|0|000813",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "High, waits on the part",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-822"
+   ],
+   "card_key": "1|0|000825",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-822",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-821",
+   "key": "3|0|000821",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "One half of the first cycle",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-821"
+   ],
+   "card_key": "1|0|000825",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-821",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-822",
+   "key": "3|0|000822",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "The other half of the first cycle",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-824",
+    "TD-822"
+   ],
+   "card_key": "1|0|000825",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-824, TD-822",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-823",
+   "key": "2|0|000823",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "One half of a second cycle, which waits on the first",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-823"
+   ],
+   "card_key": "1|0|000825",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-823",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-824",
+   "key": "2|0|000824",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "The other half of the second cycle",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-824"
+   ],
+   "card_key": "1|0|000825",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-824",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-825",
+   "key": "1|0|000825",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "High, waits on the second cycle",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000834",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-831",
+   "key": "3|0|000831",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "What a cycle waits on",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-833",
+    "TD-831"
+   ],
+   "card_key": "1|0|000834",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-833, TD-831",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-832",
+   "key": "2|0|000832",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "One half of a cycle that waits outside itself",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-832"
+   ],
+   "card_key": "1|0|000834",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-832",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-833",
+   "key": "2|0|000833",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "The other half of that cycle",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-833"
+   ],
+   "card_key": "1|0|000834",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-833",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-834",
+   "key": "1|0|000834",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "High, waits on that cycle",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-801",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-801: on a waits-on cycle with TD-802 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-802",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-802: on a waits-on cycle with TD-801 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-811",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-811: on a waits-on cycle with TD-812 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-812",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-812: on a waits-on cycle with TD-811 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-821",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-821: on a waits-on cycle with TD-822 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-822",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-822: on a waits-on cycle with TD-821 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-823",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-823: on a waits-on cycle with TD-824 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-824",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-824: on a waits-on cycle with TD-823 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-832",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-832: on a waits-on cycle with TD-833 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-833",
+   "kind": "cycle",
+   "level": "info",
+   "text": "ℹ TD-833: on a waits-on cycle with TD-832 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+  }
+ ],
+ "pickable": [
+  "TD-831"
+ ],
+ "rows": []
+}

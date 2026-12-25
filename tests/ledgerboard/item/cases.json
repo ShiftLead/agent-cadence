@@ -540,6 +540,91 @@
    "words": "Hold: after the freeze"
   },
   {
+   "fn": "decided_file",
+   "title": "Ship the release",
+   "ref": "TD-12",
+   "answers": [
+    "Go",
+    "Hold: <note>"
+   ],
+   "default": 0,
+   "name": "decided_form_unfilled",
+   "words": "Hold: <note>"
+  },
+  {
+   "fn": "decided_file",
+   "title": "Ship the release",
+   "ref": "TD-12",
+   "answers": [
+    "Go",
+    "Hold: <note>"
+   ],
+   "default": 0,
+   "name": "decided_form_head_only",
+   "words": "Hold:"
+  },
+  {
+   "fn": "decided_file",
+   "title": "Ship the release",
+   "ref": "TD-12",
+   "answers": [
+    "Go",
+    "Hold: <note>"
+   ],
+   "default": 0,
+   "name": "decided_form_fill_spelling",
+   "words": "hold : after the freeze"
+  },
+ {
+  "fn": "decided_file",
+  "title": "Ship the release",
+  "ref": "TD-12",
+  "answers": [
+   "Go",
+   "Hold|later: <note>"
+  ],
+  "default": 0,
+  "name": "decided_form_bar_head_unfilled",
+  "words": "Hold|later: <note>"
+ },
+ {
+  "fn": "decided_file",
+  "title": "Ship the release",
+  "ref": "TD-12",
+  "answers": [
+   "Go",
+   "Hold|later: <note>"
+  ],
+  "default": 0,
+  "name": "decided_form_bar_head_only",
+  "words": "Hold|later:"
+ },
+ {
+  "fn": "decided_file",
+  "title": "Ship the release",
+  "ref": "TD-12",
+  "answers": [
+   "Go",
+   "Hold|later: <note>"
+  ],
+  "default": 0,
+  "name": "decided_form_bar_head_fill",
+  "words": "hold|later : friday"
+ },
+ {
+  "fn": "decided_file",
+  "title": "Ship the release",
+  "ref": "TD-12",
+  "answers": [
+   "Go",
+   "Hold: a|b",
+   "Hold: <note>"
+  ],
+  "default": 0,
+  "name": "decided_form_bar_complete_kept",
+  "words": "hold: A|B"
+ },
+  {
    "name": "decided_by",
    "fn": "decided_file",
    "title": "Ship the release",
@@ -922,6 +1007,66 @@
   {
    "name": "scope_no_name_on_act",
    "text": "## Say Go to the merge\n\n**Kind:** act\n**Added:** 2026-11-11\n**Context:** TD-70\n**Scope:** merge line\n**Due:** 2026-11-18\n"
+  },
+  {
+   "name": "kind_upper_case",
+   "text": "## Rotate the key\n\n**Kind:** Act\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n"
+  },
+  {
+   "name": "no_added",
+   "text": "## Rotate the key\n\n**Kind:** act\n**Context:** TD-1\n**Due:** 2026-11-20\n"
+  },
+  {
+   "name": "no_context",
+   "text": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Due:** 2026-11-20\n"
+  },
+  {
+   "name": "due_on_fyi",
+   "text": "## Rotate the key\n\n**Kind:** fyi\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n"
+  },
+  {
+   "name": "no_due",
+   "text": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Context:** TD-1\n"
+  },
+  {
+   "name": "two_defaults_decided",
+   "text": "## Rotate the key\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Answers:** Go (default) | Wait (default)\n**Decided:** 2026-11-12 — Go\n"
+  },
+  {
+   "name": "one_answer_decide",
+   "text": "## Rotate the key\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Answers:** Go (default)\n"
+  },
+  {
+   "name": "two_defaults_open",
+   "text": "## Rotate the key\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Answers:** Go (default) | Wait (default)\n"
+  },
+  {
+   "name": "look_answers_off",
+   "text": "## Rotate the key\n\n**Kind:** look\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Answers:** Works | Broken\n"
+  },
+  {
+   "name": "answers_on_act",
+   "text": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Answers:** Go (default) | Wait\n"
+  },
+  {
+   "name": "lifts_on_act",
+   "text": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Lifts:** Go\n"
+  },
+  {
+   "name": "lifts_go",
+   "text": "## Rotate the key\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Answers:** Go (default) | Wait\n**Lifts:** Go\n"
+  },
+  {
+   "name": "lifts_not_an_answer",
+   "text": "## Rotate the key\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Answers:** Go (default) | Ship | Wait\n**Lifts:** Shipp\n"
+  },
+  {
+   "name": "lifts_twice",
+   "text": "## Rotate the key\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Answers:** Go (default) | Ship | Wait\n**Lifts:** Ship | ship\n"
+  },
+  {
+   "name": "gate_context_two_entries",
+   "text": "## Rotate the key\n\n**Kind:** decide\n**Added:** 2026-11-11\n**Context:** TD-1 and TD-2\n**Due:** 2026-11-20\n**Answers:** Go (default) | Ship | Wait\n**Lifts:** Ship\n"
   }
  ],
  "canonical": [
@@ -948,6 +1093,18 @@
   {
    "name": "refused_repeated",
    "text": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-1\n**Due:** 2026-11-20\n**Due:** 2026-11-21\n"
+  },
+  {
+   "name": "refused_context_ends_in_two_crs",
+   "text": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Context:** TD-1\r\r\n**Due:** 2026-11-20\n"
+  },
+  {
+   "name": "refused_closed_ends_in_two_crs",
+   "text": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n**Closed:** 2026-11-19\r\r\n"
+  },
+  {
+   "name": "refused_body_line_ends_in_two_crs",
+   "text": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Context:** TD-1\n**Due:** 2026-11-20\n\n- **Context:** The key is old.\r\r\n"
   }
  ],
  "ids": {
@@ -1087,7 +1244,7 @@
    "board: snooze 2026-11-11-3f9a2c1d Rotate the key now to 2026-11-20 (session w-9)",
    "board: append 2026-11-11-3f9a2c1d Ping sam (session n/a)",
    "board: decide 2026-11-11-3f9a2c1d Say Go: Go (session lb-x)",
-   "shiftlead: lift decision (paul) on TD-12 (session n/a)"
+   "shiftlead: lift decision (pat) on TD-12 (session n/a)"
   ],
   "edit_actions": [
    "board_edit: due Rotate. to 2026-01-30 (session s-1)",
@@ -1100,7 +1257,7 @@
    "board: snooze 2026-11-11-3f9a2c1d Rotate the key now to 2026-11-20 (session w-9)",
    "board: append 2026-11-11-3f9a2c1d Ping sam (session n/a)",
    "board: decide 2026-11-11-3f9a2c1d Say Go: Go (session lb-x)",
-   "shiftlead: lift decision (paul) on TD-12 (session n/a)"
+   "shiftlead: lift decision (pat) on TD-12 (session n/a)"
   ],
   "subject_ids": [
    "board: snooze 2026-11-11-3f9a2c1d Rotate the key now to 2026-11-20 (session w-9)",
@@ -1110,13 +1267,13 @@
    "shiftlead: board A new item (from TD-12)",
    "shiftlead: append Ship it (session n/a)",
    "board: append 2026-02-30-abcd1234 Ping sam (session n/a)",
-   "shiftlead: lift decision (paul) on TD-12 (session n/a)"
+   "shiftlead: lift decision (pat) on TD-12 (session n/a)"
   ],
   "lift_subjects": {
    "writer": [
     {
      "tid": "TD-12",
-     "gate": "decision (paul)",
+     "gate": "decision (pat)",
      "tool": "shiftlead"
     },
     {
@@ -1132,7 +1289,7 @@
     },
     {
      "tid": "acme/other#TD-12",
-     "gate": "decision (paul)",
+     "gate": "decision (pat)",
      "tool": "shiftlead"
     },
     {
@@ -1142,31 +1299,31 @@
     },
     {
      "tid": "TD-12",
-     "gate": "decision (paul)",
+     "gate": "decision (pat)",
      "tool": "shiftlead",
      "session": "w 1"
     },
     {
      "tid": "TD-1234567890123456789",
-     "gate": "decision (paul)",
+     "gate": "decision (pat)",
      "tool": "shiftlead"
     },
     {
      "tid": "TD-123456789012345678",
-     "gate": "decision (paul)",
+     "gate": "decision (pat)",
      "tool": "shiftlead"
     }
    ],
    "reader": [
-    "shiftlead: lift decision (paul) on TD-12 (session n/a)",
+    "shiftlead: lift decision (pat) on TD-12 (session n/a)",
     "shiftlead: lift decision (Ann) on TD-012 (session lb-designer)",
-    "shiftlead: lift decision (paul) on TD-123456789012345678 (session n/a)",
-    "shiftlead: lift decision (paul) on TD-1234567890123456789 (session n/a)",
-    "shiftlead: lift decision (paul) on acme/other#TD-12 (session n/a)",
-    "shiftlead: lift decision (paul) on TD-12 (session `lb-designer`)",
-    "shiftlead: lift decision (paul) on TD-12 (session n/a)\n",
+    "shiftlead: lift decision (pat) on TD-123456789012345678 (session n/a)",
+    "shiftlead: lift decision (pat) on TD-1234567890123456789 (session n/a)",
+    "shiftlead: lift decision (pat) on acme/other#TD-12 (session n/a)",
+    "shiftlead: lift decision (pat) on TD-12 (session `lb-designer`)",
+    "shiftlead: lift decision (pat) on TD-12 (session n/a)\n",
     "shiftlead: lift until 2026-02-01 on TD-12 (session n/a)",
-    "shiftlead: lift decision (paul) on TD-١٢ (session n/a)"
+    "shiftlead: lift decision (pat) on TD-١٢ (session n/a)"
    ]
   }
  },
@@ -1299,6 +1456,26 @@
     "path": "user_attention.md",
     "files": {
      "user_attention.md": "# Needs the user\n\nPeople: pat\n\n- [ ] act 2026-01-05 (session w-9) — Rotate the key. Context: TD-1. Due: 2026-01-20.\n- [x] act 2026-01-04 (session w-9) — Ping lee. Context: TD-3. Due: 2026-01-20. Closed: 2026-01-08 — done.\n"
+    }
+   },
+   "old": null
+  },
+  {
+   "name": "a Not answers line with no text, and a second",
+   "board": {
+    "path": "user_attention",
+    "files": {
+     "user_attention/README.md": "# Needs the user\n\nLedgerboard: 3\nPeople: pat\nNot answers: \nNot answers: Not clear: rewrite it\n"
+    }
+   },
+   "old": null
+  },
+  {
+   "name": "a Not answers line declaring two texts",
+   "board": {
+    "path": "user_attention",
+    "files": {
+     "user_attention/README.md": "# Needs the user\n\nLedgerboard: 3\nPeople: pat\nNot answers: Not clear: rewrite it. | Can't \\| won't say\n"
     }
    },
    "old": null

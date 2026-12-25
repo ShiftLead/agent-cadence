@@ -1,0 +1,23 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "archive",
+  "gated": [
+   "unnumbered/2026-01-10-0a1b2c3d.md"
+  ],
+  "id": "TD-001",
+  "moved": {
+   "from": "ledger/TD-001.md",
+   "to": "ledger/archive/TD-001.md"
+  },
+  "notes": [],
+  "paths": [
+   "ledger/TD-001.md",
+   "ledger/archive/TD-001.md",
+   "ledger/unnumbered/2026-01-10-0a1b2c3d.md"
+  ],
+  "rewired": [],
+  "subject": null,
+  "successor": null
+ }
+}

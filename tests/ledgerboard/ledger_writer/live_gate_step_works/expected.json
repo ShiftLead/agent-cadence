@@ -1,0 +1,24 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "answer",
+  "archived": true,
+  "gate": "step (pat)",
+  "gated": [
+   "TD-002"
+  ],
+  "id": "TD-001",
+  "moved": {
+   "from": "ledger/TD-001.md",
+   "to": "ledger/archive/TD-001.md"
+  },
+  "notes": [],
+  "outcome": "lifted",
+  "paths": [
+   "ledger/TD-001.md",
+   "ledger/archive/TD-001.md",
+   "ledger/TD-002.md"
+  ],
+  "subject": null
+ }
+}

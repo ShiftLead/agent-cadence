@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "note",
+  "refused": "⚠ TD-001: names unnumbered/2026-01-02-0a0a0a0a.md, which has no number yet — nothing may name it until it has one"
+ }
+}

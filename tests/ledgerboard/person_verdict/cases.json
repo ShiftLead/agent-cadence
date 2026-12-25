@@ -1,0 +1,830 @@
+{
+ "created_at": "2026-01-15",
+ "cases": [
+  {
+   "name": "an answer that lifts",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "an answer that lifts nothing",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: answered: decision (pat) — by pat; answer \"Only on weekdays\"\n"
+   }
+  },
+  {
+   "name": "a Not yet with no day",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Asks again:** 2026-02-14\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"; asks again 2026-02-14\n"
+   }
+  },
+  {
+   "name": "a Not yet with the person's day",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Asks again:** 2026-03-01\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"; asks again 2026-03-01\n"
+   }
+  },
+  {
+   "name": "Lift the hold",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Lift the hold\"\n"
+   }
+  },
+  {
+   "name": "a delegate's answer under the base ledger's grant",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Scope:** wording\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by lead for pat (wording); answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "an answer that lifts, with its covered parts",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Covers:** TD-002, TD-003\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n",
+    "docs/ledger/TD-003.md": "## TD-003: Build the writer\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Covers:** TD-002, TD-003\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n",
+    "docs/ledger/TD-003.md": "## TD-003: Build the writer\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "a step's Done",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: gate lifted: step (pat) — by pat; answer \"Done\"\n"
+   }
+  },
+  {
+   "name": "a step's other words",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: answered: step (pat) — by pat; answer \"have a session do it\"\n"
+   }
+  },
+  {
+   "name": "a last step's Done, archived",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: gate lifted: step (pat) — by pat; answer \"Done\"\n- 2026-01-15: archived: Resolved — last step done — by pat\n"
+   }
+  },
+  {
+   "name": "Works on a last step, with the live check that waited",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Look at the page\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Last step:** Open the page and read the total.\n\n**Lifts:** Works\n\n**Answers:** Works | Not right: <what>\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** event (live-td001)\n\n**Why:** It is wanted.\n\n**Event (live-td001):** the build is live\ncheck: file-contains acme/widgets@promote/live docs/ledger/TD-004.md \"**Event (live-td001):**\"\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: event (live-td001)\n",
+    "docs/ledger/archive/TD-001.md": "## TD-001: Look at the page\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Last step:** Open the page and read the total.\n\n**Lifts:** Works\n\n**Answers:** Works | Not right: <what>\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: gate lifted: step (pat) — by pat; answer \"Works\"\n- 2026-01-15: archived: Resolved — last step done — by pat\n"
+   }
+  },
+  {
+   "name": "a last step's Done, with two live checks",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/TD-005.md": "## TD-005: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001, until 2026-06-01\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/TD-006.md": "## TD-006: Tidy up\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** event (live-td001)\n\n**Why:** It is wanted.\n\n**Event (live-td001):** the build is live\ncheck: file-contains acme/widgets@promote/live docs/ledger/TD-004.md \"**Event (live-td001):**\"\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: event (live-td001)\n",
+    "docs/ledger/TD-005.md": "## TD-005: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** until 2026-06-01, event (live-td001)\n\n**Why:** It is wanted.\n\n**Event (live-td001):** the build is live\ncheck: file-contains acme/widgets@promote/live docs/ledger/TD-005.md \"**Event (live-td001):**\"\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: event (live-td001)\n",
+    "docs/ledger/archive/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: gate lifted: step (pat) — by pat; answer \"Done\"\n- 2026-01-15: archived: Resolved — last step done — by pat\n"
+   }
+  },
+  {
+   "name": "a last step's Done, a check that holds the gate's name already",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Event (live-td001):** an older wait\ncheck: file-contains acme/widgets@main a \"b\"\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** event (live-2)\n\n**Why:** It is wanted.\n\n**Event (live-2):** the build is live\ncheck: file-contains acme/widgets@promote/live docs/ledger/TD-004.md \"**Event (live-2):**\"\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Event (live-td001):** an older wait\ncheck: file-contains acme/widgets@main a \"b\"\n\n**Log:**\n- 2026-01-15: gate added: event (live-2)\n",
+    "docs/ledger/archive/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: gate lifted: step (pat) — by pat; answer \"Done\"\n- 2026-01-15: archived: Resolved — last step done — by pat\n"
+   }
+  },
+  {
+   "name": "a last step's Done, with no Live ref: line",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: gate lifted: step (pat) — by pat; answer \"Done\"\n- 2026-01-15: archived: Resolved — last step done — by pat\n"
+   }
+  },
+  {
+   "name": "a Step's Done beside a live check, nothing archived",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: gate lifted: step (pat) — by pat; answer \"Done\"\n"
+   }
+  },
+  {
+   "name": "a last step with an open part, nothing archived",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/TD-007.md": "## TD-007: A part\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Last step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-15: gate lifted: step (pat) — by pat; answer \"Done\"\n"
+   }
+  },
+  {
+   "name": "a question",
+   "subject": "shiftlead: person ask TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Due:** 2026-02-01\n\n**Why:** It is wanted.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Not yet — nobody does anything\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n"
+   }
+  },
+  {
+   "name": "a question asked again",
+   "subject": "shiftlead: person ask TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Weekdays\"\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Weekdays\"\n- 2026-01-15: asked again: decision (pat)\n"
+   }
+  },
+  {
+   "name": "a question in place of an answered one, of another person",
+   "subject": "shiftlead: person ask TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Weekdays\"\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (robin)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Weekdays\"\n- 2026-01-15: gate applied: decision (pat) — by w-1; replaced by decision (robin)\n- 2026-01-15: gate added: decision (robin)\n"
+   }
+  },
+  {
+   "name": "a question that covers a part",
+   "subject": "shiftlead: person ask TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Covers:** TD-002\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Not yet — nobody does anything\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n"
+   }
+  },
+  {
+   "name": "a question that brings a Scope",
+   "subject": "shiftlead: person ask TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Scope:** wording\n\n**Why:** It is wanted.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Not yet — nobody does anything\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n"
+   }
+  },
+  {
+   "name": "a question that releases a part",
+   "subject": "shiftlead: person ask TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Covers:** TD-002\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Drop the reader\"\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Drop the reader\"\n- 2026-01-15: asked again: decision (pat)\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate applied: decision (pat) — by w-1; covered by TD-001; the question was asked again without it\n"
+   }
+  },
+  {
+   "name": "a step in an answered question's place, which lets a part go",
+   "subject": "shiftlead: person step TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Covers:** TD-002\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Drop the reader\"\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Drop the reader\"\n- 2026-01-15: gate applied: decision (pat) — by w-1; replaced by step (pat)\n- 2026-01-15: gate added: step (pat)\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate applied: decision (pat) — by w-1; covered by TD-001; replaced by step (pat)\n"
+   }
+  },
+  {
+   "name": "a step",
+   "subject": "shiftlead: person step TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n**Doer:** acme/tools\n\n**Why:** It is wanted.\n\n**Step:** Turn the key in the lock.\n\n**Context:** The key is by the door.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: step (pat)\n"
+   }
+  },
+  {
+   "name": "a last step that is a look",
+   "subject": "shiftlead: person step TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n**Due:** 2026-02-01\n\n**Why:** It is wanted.\n\n**Last step:** Open the page and read the total.\n\n**Lifts:** Works\n\n**Answers:** Works | Not right: <what>\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: step (pat)\n"
+   }
+  },
+  {
+   "name": "Done… on a pickable entry",
+   "subject": "shiftlead: person done TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15 — closed by pat\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: archived: Resolved — closed by pat\n"
+   }
+  },
+  {
+   "name": "Done… with words, by the person's own session",
+   "subject": "shiftlead: person done TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15 — closed by the person's session desk — not wanted any more\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: archived: Resolved — closed by the person's session desk — not wanted any more\n"
+   }
+  },
+  {
+   "name": "Done… on an entry with a decision",
+   "subject": "shiftlead: person done TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15 — closed by pat — settled by phone\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"done — settled by phone\"\n- 2026-01-15: archived: Resolved — closed by pat — settled by phone\n"
+   }
+  },
+  {
+   "name": "Done… with the live check that waited",
+   "subject": "shiftlead: person done TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** event (live-td001)\n\n**Why:** It is wanted.\n\n**Event (live-td001):** the build is live\ncheck: file-contains acme/widgets@promote/live docs/ledger/TD-004.md \"**Event (live-td001):**\"\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: event (live-td001)\n",
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15 — closed by pat\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: archived: Resolved — closed by pat\n"
+   }
+  },
+  {
+   "name": "Done… that repoints a link outside the ledger",
+   "subject": "shiftlead: person done TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/notes.md": "See [the entry](ledger/TD-001.md).\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Resolved:** 2026-01-15 — closed by pat\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: archived: Resolved — closed by pat\n",
+    "docs/notes.md": "See [the entry](ledger/archive/TD-001.md).\n"
+   }
+  },
+  {
+   "name": "Back to design…",
+   "subject": "shiftlead: person design TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: TD-002 sent back to design — by pat; the reader is wrong\n",
+    "docs/ledger/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** designer\n**Kind:** design-first\n**Status:** Open\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: sent back to design — by pat; the reader is wrong; open pull request #12\n"
+   }
+  },
+  {
+   "name": "Back to design… on an entry that is Part of none",
+   "subject": "shiftlead: person design TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** designer\n**Kind:** design-first\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: sent back to design — by the person's session desk\n"
+   }
+  },
+  {
+   "name": "the archive for an answer that stands, with the live check",
+   "subject": "shiftlead: person archive TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Archive the entry\"\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** event (live-td001)\n\n**Why:** It is wanted.\n\n**Event (live-td001):** the build is live\ncheck: file-contains acme/widgets@promote/live docs/ledger/TD-004.md \"**Event (live-td001):**\"\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: event (live-td001)\n",
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Archive the entry\"\n- 2026-01-15: archived: Resolved — the person's answer: Archive the entry\n"
+   }
+  },
+  {
+   "name": "the archive for an answer that stands, Dropped",
+   "subject": "shiftlead: person archive TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Archive the entry\"\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Dropped 2026-01-15\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: answered: decision (pat) — by pat; answer \"Archive the entry\"\n- 2026-01-15: archived: Dropped — the person's answer: Archive the entry\n"
+   }
+  },
+  {
+   "name": "the archive for an answer that lifted",
+   "subject": "shiftlead: person archive TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: gate lifted: decision (pat) — by pat; answer \"Go\"\n- 2026-01-15: archived: Resolved — the person's answer: Archive the entry\n"
+   }
+  },
+  {
+   "name": "the archive of a design whose last part is done",
+   "subject": "shiftlead: person archive TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** design-first\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/archive/TD-002.md": "## TD-002: Build the reader\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-02\n**Part of:** TD-001\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/TD-004.md": "## TD-004: Look at the live copy\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** live-check\n**Status:** Open\n**Blocked by:** event (live-td001)\n\n**Why:** It is wanted.\n\n**Event (live-td001):** the build is live\ncheck: file-contains acme/widgets@promote/live docs/ledger/TD-004.md \"**Event (live-td001):**\"\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: event (live-td001)\n",
+    "docs/ledger/archive/TD-001.md": "## TD-001: Design the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** design-first\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: archived: Resolved — its last part is built\n"
+   }
+  },
+  {
+   "name": "an archive with no answer and no parts",
+   "subject": "shiftlead: person archive TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: archived: Resolved — the person's answer: Archive the entry\n"
+   }
+  },
+  {
+   "name": "an archive for a step's words, which are no question's answer",
+   "subject": "shiftlead: person archive TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-02: answered: step (pat) — by pat; answer \"have a session do it\"\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/archive/TD-001.md": "## TD-001: Turn the key\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Step:** Turn the key in the lock.\n\n**Log:**\n- 2026-01-02: gate added: step (pat)\n- 2026-01-02: answered: step (pat) — by pat; answer \"have a session do it\"\n- 2026-01-15: archived: Resolved — the person's answer: Archive the entry\n"
+   }
+  },
+  {
+   "name": "a number given",
+   "subject": "shiftlead: person number TD-002=2026-01-14-0123abcd (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: See the other\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Related:** [it](unnumbered/2026-01-14-0123abcd.md)\n",
+    "docs/ledger/unnumbered/2026-01-14-0123abcd.md": "## Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: See the other\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Related:** [it](TD-002.md)\n",
+    "docs/ledger/TD-002.md": "## TD-002: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** 0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/ledger/unnumbered/2026-01-14-0123abcd.md": null
+   }
+  },
+  {
+   "name": "a sweep's lift",
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Wait for the day\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** until 2026-01-10\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: until 2026-01-10\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Wait for the day\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: gate added: until 2026-01-10\n- 2026-01-15: gate lifted: until 2026-01-10 — by host; date reached\n"
+   }
+  },
+  {
+   "name": "a sweep's entry for a broken check",
+   "subject": "shiftlead: person check-build TD-001 TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Wait for the build\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** event (built)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Event (built):** the build\ncheck: file-contains acme/widgets@main a \"b\"\n\n**Log:**\n- 2026-01-02: gate added: event (built)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Wait for the build\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** event (built)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Event (built):** the build\ncheck: file-contains acme/widgets@main a \"b\"\n\n**Log:**\n- 2026-01-02: gate added: event (built)\n- 2026-01-15: check filed: event (built) — by host; TD-002\n",
+    "docs/ledger/TD-002.md": "## TD-002: A check that another entry waits on is broken\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** abababababababababababababababab\n\n**Why:** TD-001 (\"Wait for the build\") waits on `event (built)`, and its check is broken. What the sweep read: no such file\n\n**Fix:** Repair the check, drop the gate, or ask the person on TD-001.\n\n**Done when:** TD-001 waits on a check that can pass, on the person, or on neither.\n"
+   }
+  },
+  {
+   "name": "a sweep's closing of an old note",
+   "subject": "shiftlead: person notes 2025-12-01-0123abcd (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\n",
+    "docs/user_attention/2025-12-01-0123abcd.md": "## The disk was full for an hour\n\n**Kind:** fyi\n**Added:** 2025-12-01\n**Context:** none\n"
+   },
+   "head": {
+    "docs/user_attention/2025-12-01-0123abcd.md": null,
+    "docs/user_attention/archive/2026-01/2025-12-01-0123abcd.md": "## The disk was full for an hour\n\n**Kind:** fyi\n**Added:** 2025-12-01\n**Context:** none\n**Closed:** 2026-01-15 — 30 days old\n"
+   }
+  },
+  {
+   "name": "a delegate's answer with no grant",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Scope:** wording\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by lead for pat (wording); answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "a ledger that has not moved",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 2\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "a subject that is no person's write",
+   "subject": "shiftlead: tidy TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "another action's subject",
+   "subject": "shiftlead: person ask TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "an answer dated days before the pull request opened",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   },
+   "created_at": "2026-01-20"
+  },
+  {
+   "name": "an answer merged before its date",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   },
+   "created_at": "2026-01-12",
+   "merged_at": "2026-01-13"
+  },
+  {
+   "name": "a pull request that changes nothing",
+   "subject": "shiftlead: person answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {}
+  },
+  {
+   "name": "a number given to a file whose Log is days old",
+   "subject": "shiftlead: person number TD-001=2026-01-12-0000aaaa (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/unnumbered/2026-01-12-0000aaaa.md": "## Plug the drive in\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-12\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Last step:** Plug in the drive.\n\n**Log:**\n- 2026-01-12: gate added: step (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Plug the drive in\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-12\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** 0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Last step:** Plug in the drive.\n\n**Log:**\n- 2026-01-12: gate added: step (pat)\n",
+    "docs/ledger/unnumbered/2026-01-12-0000aaaa.md": null
+   }
+  },
+  {
+   "name": "numbers given to two files of different days",
+   "subject": "shiftlead: person number TD-001=2026-01-14-1111aaaa TD-002=2026-01-15-2222aaaa (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/unnumbered/2026-01-14-1111aaaa.md": "## Plug the drive in\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-14\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Last step:** Plug in the drive.\n\n**Log:**\n- 2026-01-14: gate added: step (pat)\n",
+    "docs/ledger/unnumbered/2026-01-15-2222aaaa.md": "## Plug the other drive in\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Last step:** Plug in the drive.\n\n**Log:**\n- 2026-01-15: gate added: step (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Plug the drive in\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-14\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** 0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Last step:** Plug in the drive.\n\n**Log:**\n- 2026-01-14: gate added: step (pat)\n",
+    "docs/ledger/TD-002.md": "## TD-002: Plug the other drive in\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** 1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f\n**Blocked by:** step (pat)\n\n**Why:** It is wanted.\n\n**Last step:** Plug in the drive.\n\n**Log:**\n- 2026-01-15: gate added: step (pat)\n",
+    "docs/ledger/unnumbered/2026-01-14-1111aaaa.md": null,
+    "docs/ledger/unnumbered/2026-01-15-2222aaaa.md": null
+   }
+  },
+  {
+   "name": "an archive that rewrites links in Log lines the entries had",
+   "subject": "shiftlead: person archive TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: see [the other](TD-002.md)\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: gate lifted: decision (pat) — by pat; answer \"Go\"\n",
+    "docs/ledger/TD-002.md": "## TD-002: The other\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: see [the first](TD-001.md)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": null,
+    "docs/ledger/TD-002.md": "## TD-002: The other\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: see [the first](archive/TD-001.md)\n",
+    "docs/ledger/archive/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved 2026-01-15\n\n**Why:** It is wanted.\n\n**Resolved:** 2026-01-15\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-02: see [the other](../TD-002.md)\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-02: gate lifted: decision (pat) — by pat; answer \"Go\"\n- 2026-01-15: archived: Resolved — the person's answer: Archive the entry\n"
+   }
+  },
+  {
+   "name": "a sweep's closing of a note 30 days old",
+   "subject": "shiftlead: person notes 2025-12-01-0123abcd (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\n",
+    "docs/user_attention/2025-12-01-0123abcd.md": "## The disk was full for an hour\n\n**Kind:** fyi\n**Added:** 2025-12-16\n**Context:** none\n"
+   },
+   "head": {
+    "docs/user_attention/2025-12-01-0123abcd.md": null,
+    "docs/user_attention/archive/2026-01/2025-12-01-0123abcd.md": "## The disk was full for an hour\n\n**Kind:** fyi\n**Added:** 2025-12-16\n**Context:** none\n**Closed:** 2026-01-15 — 30 days old\n"
+   }
+  },
+  {
+   "name": "a note closed a day short of 30",
+   "subject": "shiftlead: person notes 2025-12-01-0123abcd (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\n",
+    "docs/user_attention/2025-12-01-0123abcd.md": "## The disk was full for an hour\n\n**Kind:** fyi\n**Added:** 2025-12-17\n**Context:** none\n"
+   },
+   "head": {
+    "docs/user_attention/2025-12-01-0123abcd.md": null,
+    "docs/user_attention/archive/2026-01/2025-12-01-0123abcd.md": "## The disk was full for an hour\n\n**Kind:** fyi\n**Added:** 2025-12-17\n**Context:** none\n**Closed:** 2026-01-15 — 30 days old\n"
+   }
+  },
+  {
+   "name": "a note closed the day after the merge",
+   "subject": "shiftlead: person notes 2025-12-01-0123abcd (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n",
+    "docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\n",
+    "docs/user_attention/2025-12-01-0123abcd.md": "## The disk was full for an hour\n\n**Kind:** fyi\n**Added:** 2025-12-01\n**Context:** none\n"
+   },
+   "head": {
+    "docs/user_attention/2025-12-01-0123abcd.md": null,
+    "docs/user_attention/archive/2026-01/2025-12-01-0123abcd.md": "## The disk was full for an hour\n\n**Kind:** fyi\n**Added:** 2025-12-01\n**Context:** none\n**Closed:** 2026-01-16 — 30 days old\n"
+   },
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "an entry filed with a last step",
+   "subject": "shiftlead: person new TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Renew the certificate\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** step (pat)\n**Due:** 2026-02-01\n\n**Why:** The person put it on.\n\n**Last step:** Renew the certificate on the edge host.\n\n**Log:**\n- 2026-01-15: filed by pat, session n/a: \"Renew the certificate\"\n- 2026-01-15: gate added: step (pat)\n"
+   }
+  },
+  {
+   "name": "an entry filed with a look",
+   "subject": "shiftlead: person new TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Renew the certificate\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** step (pat)\n\n**Why:** The person put it on.\n\n**Last step:** Look at the new page.\n\n**Context:** It is on the status page.\n\n**Lifts:** Works\n\n**Answers:** Works | Not right: <what>\n\n**Log:**\n- 2026-01-15: gate added: step (pat)\n"
+   }
+  },
+  {
+   "name": "an entry with work filed with a step",
+   "subject": "shiftlead: person new TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Renew the certificate\n\n**Priority:** High\n**Type:** feature\n**Added:** 2026-01-15\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** TD-001, step (pat)\n**Doer:** acme/widgets\n\n**Why:** It is wanted.\n\n**Step:** Order the part.\n\n**Location:** the edge host\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: step (pat)\n"
+   }
+  },
+  {
+   "name": "an entry filed with a question",
+   "subject": "shiftlead: person new TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Renew the certificate\n\n**Priority:** Low\n**Type:** debt\n**Added:** 2026-01-15\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** decision (pat)\n**Due:** 2026-02-01\n\n**Why:** It is wanted.\n\n**Ask:** Should the old logs be kept a year?\n\n**Context:** The disk fills.\n\n**Recommended:** Keep — it is cheap\n\n**Lifts:** Keep\n\n**Answers:** Keep — I'll build it | Drop — I'll close it\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n"
+   }
+  },
+  {
+   "name": "an entry filed with a question under a Scope",
+   "subject": "shiftlead: person new TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Renew the certificate\n\n**Priority:** Low\n**Type:** debt\n**Added:** 2026-01-15\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** decision (pat)\n**Scope:** wording\n\n**Why:** It is wanted.\n\n**Ask:** Should the old logs be kept a year?\n\n**Context:** The disk fills.\n\n**Recommended:** Keep — it is cheap\n\n**Lifts:** Keep\n\n**Answers:** Keep — I'll build it | Drop — I'll close it\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n"
+   }
+  },
+  {
+   "name": "an entry filed with no step and no question",
+   "subject": "shiftlead: person new TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Renew the certificate\n\n**Priority:** Low\n**Added:** 2026-01-15\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   }
+  },
+  {
+   "name": "an entry filed over one the base holds",
+   "subject": "shiftlead: person new TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n",
+    "docs/ledger/TD-002.md": "## TD-002: Renew the certificate\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** step (pat)\n\n**Why:** The person put it on.\n\n**Last step:** Old.\n\n**Log:**\n- 2026-01-15: gate added: step (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Renew the certificate\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** step (pat)\n\n**Why:** The person put it on.\n\n**Last step:** Renew the certificate on the edge host.\n\n**Log:**\n- 2026-01-15: gate added: step (pat)\n"
+   }
+  },
+  {
+   "name": "an answer whose asker is gone, on the entry that asks it",
+   "subject": "shiftlead: person left-answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-15: answered: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "an answer whose asker is gone, on an entry that asks nothing",
+   "subject": "shiftlead: person left-answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Ask:** Should the cache warm every night?\n\n**Lifts:** Go | Stop\n\n**Answers:** Go — I'll build it | Stop — I'll close it\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n- 2026-01-15: answered: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "an answer whose asker is gone, a Not yet",
+   "subject": "shiftlead: person left-answer TD-001 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n**Asks again:** 2026-02-14\n\n**Why:** It is wanted.\n\n**Ask:** Should the cache warm every night?\n\n**Lifts:** Go | Stop\n\n**Answers:** Go — I'll build it | Stop — I'll close it\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"; asks again 2026-02-14\n"
+   }
+  },
+  {
+   "name": "an answer whose asker is gone, its entry asking something else",
+   "subject": "shiftlead: person left-answer TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n\n**Ask:** Should the cache warm every night?\n\n**Context:** Mornings are slow.\n\n**Lifts:** Go\n\n**Answers:** Go — I'll build it | Archive the entry — I'll close it | Not yet — nobody does anything\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Should the cache warm?\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** decision (pat)\n\n**Why:** The person answered a question after whoever asked it had gone. It was about TD-001.\n\n**Ask:** Should the cache warm at noon?\n\n**Lifts:** Go | Stop\n\n**Answers:** Go — I'll build it | Stop — I'll close it\n\n**Fix:** Do what the person answered: the answer is in the Log, and what it means is in the Answers.\n\n**Done when:** What the answer asks for is done, or it asks for nothing.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n- 2026-01-15: answered: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "an answer whose asker is gone, about no entry",
+   "subject": "shiftlead: person left-answer TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Should the cache warm?\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** decision (pat)\n\n**Why:** The person answered a question after whoever asked it had gone.\n\n**Ask:** Should the cache warm every night?\n\n**Lifts:** Go | Stop\n\n**Answers:** Go — I'll build it | Stop — I'll close it\n\n**Fix:** Do what the person answered: the answer is in the Log, and what it means is in the Answers.\n\n**Done when:** What the answer asks for is done, or it asks for nothing.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n- 2026-01-15: answered: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  {
+   "name": "an answer whose asker is gone, about another repo's entry",
+   "subject": "shiftlead: person left-answer TD-002 (session n/a)",
+   "base": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 4\n\nPeople: pat, robin\nDelegates: lead for pat (wording)\nLive ref: acme/widgets@promote/live\n",
+    "docs/ledger/TD-001.md": "## TD-001: Warm the cache\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Do the work.\n\n**Done when:** It is done.\n"
+   },
+   "head": {
+    "docs/ledger/TD-002.md": "## TD-002: Should the cache warm?\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** decision (pat)\n\n**Why:** The person answered a question after whoever asked it had gone. It was about gadgets#TD-7.\n\n**Ask:** Should the cache warm every night?\n\n**Lifts:** Go | Stop\n\n**Answers:** Go — I'll build it | Stop — I'll close it\n\n**Fix:** Do what the person answered: the answer is in the Log, and what it means is in the Answers.\n\n**Done when:** What the answer asks for is done, or it asks for nothing.\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n- 2026-01-15: answered: decision (pat) — by pat; answer \"Only on weekdays\"\n"
+   }
+  }
+ ]
+}

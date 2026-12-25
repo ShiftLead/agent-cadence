@@ -1,0 +1,140 @@
+{
+ "blocked": [
+  "TD-802",
+  "TD-803"
+ ],
+ "check": [
+  {
+   "field": "blocked by",
+   "id": "TD-803",
+   "kind": "blocked-unknown",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-803: Blocked by TD-899, which names no entry in the ledger or the archive"
+  },
+  {
+   "field": "event",
+   "id": "TD-803",
+   "kind": "event-section",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-803: Blocked by names event (vendor-ships) and the entry has no **Event (vendor-ships):** section — its words, then check: <type> <args>"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "TD-803",
+   "kind": "blocked-unknown",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-803: Blocked by TD-899, which names no entry in the ledger or the archive"
+  },
+  {
+   "field": "event",
+   "id": "TD-803",
+   "kind": "event-section",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-803: Blocked by names event (vendor-ships) and the entry has no **Event (vendor-ships):** section — its words, then check: <type> <args>"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000801",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-801",
+   "key": "2|0|000801",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "The blocker, named after a gate below",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-801",
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000801",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (pat), TD-801",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-802",
+   "key": "3|0|000802",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "An id written after a decision gate",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-899",
+    "until 2026-02-01",
+    "event (vendor-ships)"
+   ],
+   "card_key": "3|0|000803",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "until 2026-02-01, event (vendor-ships), TD-899",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-803",
+   "key": "3|0|000803",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "An id after an until and an event, one archived",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000804",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-804",
+   "key": "3|0|000804",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "Alone",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-803",
+   "kind": "blocked-unknown",
+   "level": "error",
+   "text": "⚠ TD-803: Blocked by TD-899, which names no entry in the ledger or the archive"
+  }
+ ],
+ "pickable": [
+  "TD-801",
+  "TD-804"
+ ],
+ "rows": []
+}

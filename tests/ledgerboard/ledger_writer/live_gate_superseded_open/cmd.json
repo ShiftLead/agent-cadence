@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "archive",
+  "TD-001",
+  "--why",
+  "moved",
+  "--superseded-by",
+  "TD-005",
+  "--ledger",
+  "ledger",
+  "--today",
+  "2026-01-15",
+  "--json"
+ ]
+}

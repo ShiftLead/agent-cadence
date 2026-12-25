@@ -1,0 +1,735 @@
+{
+ "blocked": [
+  "TD-751",
+  "TD-753",
+  "TD-754",
+  "TD-760",
+  "TD-752",
+  "TD-758",
+  "TD-759",
+  "TD-761",
+  "TD-762"
+ ],
+ "check": [
+  {
+   "field": "blocked by",
+   "id": "TD-751",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-751: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-752",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-752: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-753",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-753: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-754",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-754: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-755",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-755: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "priority",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-756: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "type",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-756: its header block names Type more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "part of",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-756: its header block names Part of more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "priority",
+   "id": "TD-757",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-757: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-758",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-758: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-758",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-758: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-761",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-761: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-761",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-761: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-762",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-762: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-762",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-762: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-763",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-763: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-763",
+   "kind": "blockers-archived",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-763: every blocker is archived (TD-750, TD-749) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-759",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-759: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-760",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-760: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "TD-751",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-751: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-752",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-752: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-753",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-753: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-754",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-754: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-755",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-755: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "priority",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-756: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "type",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-756: its header block names Type more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "part of",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-756: its header block names Part of more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "priority",
+   "id": "TD-757",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-757: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-758",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-758: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-758",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-758: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-761",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-761: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-761",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-761: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-762",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-762: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-762",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-762: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-763",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-763: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-763",
+   "kind": "blockers-archived",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-763: every blocker is archived (TD-750, TD-749) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-759",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-759: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-760",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-760: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000751",
+   "cross_repo": [],
+   "fields": {
+    "part of": "TD-751",
+    "priority": "Low",
+    "status": "Open",
+    "type": "feature"
+   },
+   "id": "TD-756",
+   "key": "3|1|000756",
+   "part_of": "TD-751",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "A blank Priority, Type and Part of, each said on a later line",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000751",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-751",
+   "key": "1|0|000751",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [
+    "TD-756"
+   ],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blank blocker, a decision on the next line",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-751",
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000751",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-751, decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-753",
+   "key": "1|0|000753",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "Two blockers that both say something hold it together",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-751"
+   ],
+   "card_key": "1|0|000751",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-751",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-754",
+   "key": "1|0|000754",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blocker, then a blank one",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-751",
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000751",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-751, decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-760",
+   "key": "1|0|000760",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000752",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-752",
+   "key": "1|0|000752",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blocker that holds only a comment, a decision in another spelling",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000755",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-755",
+   "key": "1|0|000755",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "High",
+   "title": "Two blank blockers hold nothing",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000758",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-758",
+   "key": "1|0|000758",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "Two blank blockers in the header, a decision below it",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000759",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-759",
+   "key": "1|0|000759",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000761",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-750, decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-761",
+   "key": "1|0|000761",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blank blocker and an archived one in the header, a decision below it",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000762",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-750, decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-762",
+   "key": "1|0|000762",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "An archived blocker, then a blank one, two blockers below the header",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000763",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-750, TD-749",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-763",
+   "key": "1|0|000763",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "High",
+   "title": "Two archived blockers in the header and none blank, a misplaced line below it",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000757",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-757",
+   "key": "2|0|000757",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "Two Priorities that both say something, the first read",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-751",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-751: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-752",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-752: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-753",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-753: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-754",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-754: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-755",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-755: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "priority",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-756: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "type",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-756: its header block names Type more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "part of",
+   "id": "TD-756",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-756: its header block names Part of more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "priority",
+   "id": "TD-757",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-757: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-758",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-758: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-758",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-758: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-761",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-761: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-761",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-761: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-762",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-762: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-762",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-762: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-763",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-763: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-763",
+   "kind": "blockers-archived",
+   "level": "info",
+   "text": "ℹ TD-763: every blocker is archived (TD-750, TD-749) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-759",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-759: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-760",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-760: its header block names Blocked by more than once — every line's items hold the entry; join them on one line, by hand"
+  }
+ ],
+ "pickable": [
+  "TD-756",
+  "TD-755",
+  "TD-763",
+  "TD-757"
+ ],
+ "rows": []
+}

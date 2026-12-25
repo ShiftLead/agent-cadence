@@ -354,8 +354,9 @@ printf 'version "v2.4"\n' > "$FAKE/file_docs%2Fv.txt"
 echo "{\"id\":\"$Bs\"}" > "$FAKE/merge_base_bbbbbbb_$A.json"            # bbbbbbb is an ancestor of A
 echo "{\"id\":\"$Bs\"}" > "$FAKE/merge_base_ccccccc_$A.json"            # ccccccc is not: the base is another commit
 echo 'glab: Could not find ref: ddddddd (HTTP 400)' > "$FAKE/merge_base_ddddddd_$A.json.err"
-echo '[{"iid":11,"source_branch":"lift/TD-3/until"}]' > "$FAKE/mrlist.json"
+echo '[{"iid":11,"source_branch":"lifts/x","description":"- lift: TD-3","author":{"username":"me"},"source_project_id":7,"target_project_id":7},{"iid":14,"source_branch":"theirs","description":null,"author":{"username":"them"},"source_project_id":8,"target_project_id":7}]' > "$FAKE/mrlist.json"
 echo '[{"old_path":"a.txt","new_path":"a.txt","diff":"@@ -1 +1 @@\n-a\n+b"},{"old_path":"docs/ledger/TD-003.md","new_path":"docs/ledger/TD-003.md","diff":"@@ -1 +1 @@\n-x\n+- 2026-01-01: gate lifted: until 2026-01-01 — by h; date reached\n"}]' > "$FAKE/diffs_11.json"
+echo '[]' > "$FAKE/diffs_14.json"
 echo '[{"old_path":"big.md","new_path":"big.md","diff":"","too_large":true,"collapsed":true}]' > "$FAKE/diffs_13.json"
 echo '{"iid":12,"web_url":"https://gitlab.example/grp/thing/-/merge_requests/12"}' > "$FAKE/mr_create.json"
 : > "$GLAB_LOG"
@@ -391,8 +392,8 @@ has "ref $A None $Bs" && has "file 'version \"v2.4\"\\n' None" && has "dir error
   && grep -q "repository/commits/release%2F1.0$" "$GLAB_LOG" && grep -q "files/docs%2Fv.txt/raw?ref=$A$" "$GLAB_LOG" \
   && ok "12c ref_sha (a slash ref encoded) and file_at (at the sha asked): not there yet is None; a directory is an error" || bad "12c: $out"
 has "inc True False None error gitlab.example/grp/thing: 'main' is not a commit sha" && ok "12d includes: merge_base equal to the commit is an ancestor; a ref it cannot resolve (400) is None" || bad "12d: $out"
-has "open [{'number': 11, 'head': 'lift/TD-3/until', 'files': ['a.txt', 'docs/ledger/TD-003.md']}]" && has "diff True" && has "cut error !13: GitLab left out the diff of big.md" \
-  && ok "12e open_prs_files and pr_diff: the sweep finds an open lift MR and its logged lift; a left-out diff is an error" || bad "12e: $out"
+has "open [{'number': 11, 'head': 'lifts/x', 'files': ['a.txt', 'docs/ledger/TD-003.md'], 'body': '- lift: TD-3', 'author': 'me', 'cross_repo': False}, {'number': 14, 'head': 'theirs', 'files': [], 'body': None, 'author': 'them', 'cross_repo': True}]" && has "diff True" && has "cut error !13: GitLab left out the diff of big.md" \
+  && ok "12e open_prs_files and pr_diff: the sweep finds each open MR's body, author and whether it is a fork's, and its logged lift; a left-out diff is an error" || bad "12e: $out"
 has "create https://gitlab.example/grp/thing/-/merge_requests/12" \
   && grep -q -- '-X POST -f source_branch=sweep/x -f target_branch=trunk -f title=a title -f description=a body' "$GLAB_LOG" \
   && ok "12f create_pr: POST merge_requests with source, target, title, description; its web_url" || bad "12f: $out | $(grep POST "$GLAB_LOG")"

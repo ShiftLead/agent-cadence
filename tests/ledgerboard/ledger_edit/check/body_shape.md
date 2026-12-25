@@ -338,3 +338,93 @@ a **b:** c mid-line.
 **Why:** a case.
 
 **:** nothing named.
+
+## TD-830: An Ask inside a commented-out template
+
+**Priority:** Low
+**Added:** 2026-01-02
+**Status:** Open
+
+**Why:** a case.
+
+<!-- template
+
+**Ask:**
+
+**Ask:** a question
+that runs past its line
+-->
+
+**Fix:** after it.
+
+## TD-831: An Ask glued under the Why is no Ask
+
+**Priority:** Low
+**Added:** 2026-01-02
+**Status:** Open
+**Blocked by:** decision (pat)
+
+**Why:** a case.
+**Ask:** Should it go ahead?
+
+## TD-832: An Ask only in a fence is no Ask
+
+**Priority:** Low
+**Added:** 2026-01-02
+**Status:** Open
+**Blocked by:** decision (pat)
+
+**Why:** a case.
+
+```
+**Ask:** Should it go ahead?
+```
+
+## TD-833: An Ask in lower case is the Ask
+
+**Priority:** Low
+**Added:** 2026-01-02
+**Status:** Open
+**Blocked by:** decision (pat)
+
+**Why:** a case.
+
+**ask :** Should it go ahead?
+
+## TD-834: An Ask with the colon after the bold is prose
+
+**Priority:** Low
+**Added:** 2026-01-02
+**Status:** Open
+**Blocked by:** decision (pat)
+
+**Why:** a case.
+
+**Ask**: Should it go ahead?
+
+## TD-835: An Ask under a colon-less paragraph runs to the next strict lead
+
+**Priority:** Low
+**Added:** 2026-01-02
+**Status:** Open
+**Blocked by:** decision (pat)
+
+**Ask:** Should it go ahead?
+
+**Done when** it is done.
+
+## TD-836: An Ask with words after a commented-out old lead
+
+**Priority:** Low
+**Added:** 2026-01-02
+**Status:** Open
+**Blocked by:** decision (pat)
+
+**Ask:** Should it go ahead?
+
+<!-- kept
+
+**Done when** hidden
+-->
+
+More words.

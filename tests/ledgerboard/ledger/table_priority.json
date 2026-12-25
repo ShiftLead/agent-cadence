@@ -1,0 +1,60 @@
+{
+ "blocked": [],
+ "check": [],
+ "check_since_empty": [],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000522",
+   "cross_repo": [],
+   "fields": {
+    "status": "Open"
+   },
+   "id": "TD-522",
+   "key": "1|0|000522",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "High",
+   "title": "No Priority of its own, and one in the table",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000521",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-521",
+   "key": "2|0|000521",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "Its own Priority, and another in the table",
+   "type": "debt"
+  }
+ ],
+ "flags": [],
+ "pickable": [
+  "TD-522",
+  "TD-521"
+ ],
+ "rows": [
+  {
+   "id": "TD-521",
+   "priority": "Low",
+   "title": "Its own Priority, and another in the table"
+  },
+  {
+   "id": "TD-522",
+   "priority": "High",
+   "title": "No Priority of its own, and one in the table"
+  }
+ ]
+}

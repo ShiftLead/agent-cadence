@@ -85,6 +85,13 @@
    }
   },
   {
+   "name": "faults: a delegate for itself, its scope and its grant repeated",
+   "fn": "delegates_problems",
+   "board": {
+    "readme": "# Attention board\n\nLedgerboard: 3\nPeople: pat, sam\nDelegates: pat for pat (merge-line, merge-line); pat for pat (design-go)\n"
+   }
+  },
+  {
    "name": "faults: a repeated grant",
    "fn": "delegates_problems",
    "board": {
@@ -188,6 +195,16 @@
    "delegate": "director",
    "person": "sam",
    "scope": "design-go"
+  },
+  {
+   "name": "covers: a delegate not granted, where another is",
+   "fn": "delegation_covers",
+   "board": {
+    "readme": "# Attention board\n\nLedgerboard: 3\nPeople: pat, sam\nDelegates: director for pat (merge-line, design-go); director for sam (merge-line)\n"
+   },
+   "delegate": "stranger",
+   "person": "pat",
+   "scope": "merge-line"
   },
   {
    "name": "covers: one bad grant voids the line",
@@ -433,6 +450,58 @@
    "person": "sam"
   },
   {
+   "name": "rule 6: an act with a Scope",
+   "fn": "delegate_problem",
+   "board": {
+    "readme": "# Attention board\n\nLedgerboard: 3\nPeople: pat, sam\nDelegates: director for pat (merge-line, design-go); director for sam (merge-line)\n",
+    "items": {
+     "2026-01-12-a0000001.md": "## Publish the review\n\n**Kind:** act\n**Added:** 2026-01-12\n**Context:** the export review\n**Scope:** merge-line\n\n- **Context:** It is written.\n"
+    }
+   },
+   "item": "2026-01-12-a0000001.md",
+   "delegate": "director",
+   "person": "pat"
+  },
+  {
+   "name": "rule 6: an unmarked item with a Scope",
+   "fn": "delegate_problem",
+   "board": {
+    "readme": "# Attention board\n\nLedgerboard: 3\nPeople: pat, sam\nDelegates: director for pat (merge-line, design-go); director for sam (merge-line)\n",
+    "items": {
+     "2026-01-12-a0000001.md": "## Publish the review\n\n**Added:** 2026-01-12\n**Context:** the export review\n**Scope:** merge-line\n\n- **Context:** It is written.\n"
+    }
+   },
+   "item": "2026-01-12-a0000001.md",
+   "delegate": "director",
+   "person": "pat"
+  },
+  {
+   "name": "rule 6: a look with a Scope",
+   "fn": "delegate_problem",
+   "board": {
+    "readme": "# Attention board\n\nLedgerboard: 3\nPeople: pat, sam\nDelegates: director for pat (merge-line, design-go); director for sam (merge-line)\n",
+    "items": {
+     "2026-01-12-a0000001.md": "## Look at the review\n\n**Kind:** look\n**Added:** 2026-01-12\n**Context:** the export review\n**Scope:** merge-line\n\n- **Context:** It is written.\n"
+    }
+   },
+   "item": "2026-01-12-a0000001.md",
+   "delegate": "director",
+   "person": "pat"
+  },
+  {
+   "name": "rule 4 before rule 6: an act on another repo's gate",
+   "fn": "delegate_problem",
+   "board": {
+    "readme": "# Attention board\n\nLedgerboard: 3\nPeople: pat, sam\nDelegates: director for pat (merge-line, design-go); director for sam (merge-line)\n",
+    "items": {
+     "2026-01-12-a0000001.md": "## Publish the review\n\n**Kind:** act\n**Added:** 2026-01-12\n**Context:** acme#TD-5 decision (pat)\n**Scope:** merge-line\n\n- **Context:** It is written.\n"
+    }
+   },
+   "item": "2026-01-12-a0000001.md",
+   "delegate": "director",
+   "person": "pat"
+  },
+  {
    "name": "gate: a delegated answer covered (standing)",
    "fn": "board_problems",
    "board": {
@@ -471,6 +540,70 @@
    "old": {
     "readme": "# Attention board\n\nLedgerboard: 3\nPeople: pat, sam\nDelegates: director for pat (merge-line)\n"
    }
+  },
+  {
+   "name": "an entry the grant covers",
+   "fn": "delegate_problem",
+   "ledger": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\nDelegates: Sam for Pat (copy)\n",
+   "entry": "## TD-001: Ship it\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** decision (Pat)\n**Scope:** copy\n\n**Why:** x\n\n**Ask:** Should it ship?\n",
+   "delegate": "sam",
+   "person": "Pat"
+  },
+  {
+   "name": "an entry with no decision",
+   "fn": "delegate_problem",
+   "ledger": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\nDelegates: Sam for Pat (copy)\n",
+   "entry": "## TD-001: Ship it\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** step (Pat)\n**Scope:** copy\n\n**Why:** x\n\n**Ask:** Should it ship?\n",
+   "delegate": "Sam",
+   "person": "Pat"
+  },
+  {
+   "name": "an entry with no Scope",
+   "fn": "delegate_problem",
+   "ledger": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\nDelegates: Sam for Pat (copy)\n",
+   "entry": "## TD-001: Ship it\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** decision (Pat)\n\n**Why:** x\n\n**Ask:** Should it ship?\n",
+   "delegate": "Sam",
+   "person": "Pat"
+  },
+  {
+   "name": "an entry under another scope",
+   "fn": "delegate_problem",
+   "ledger": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\nDelegates: Sam for Pat (copy)\n",
+   "entry": "## TD-001: Ship it\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** decision (Pat)\n**Scope:** money\n\n**Why:** x\n\n**Ask:** Should it ship?\n",
+   "delegate": "Sam",
+   "person": "Pat"
+  },
+  {
+   "name": "an entry and a ledger with no grant",
+   "fn": "delegate_problem",
+   "ledger": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\n",
+   "entry": "## TD-001: Ship it\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** decision (Pat)\n**Scope:** copy\n\n**Why:** x\n\n**Ask:** Should it ship?\n",
+   "delegate": "Sam",
+   "person": "Pat"
+  },
+  {
+   "name": "an entry and a faulty Delegates line",
+   "fn": "delegate_problem",
+   "ledger": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\nDelegates: Sam for Pat (copy), Pat for Pat (copy)\n",
+   "entry": "## TD-001: Ship it\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** decision (Pat)\n**Scope:** copy\n\n**Why:** x\n\n**Ask:** Should it ship?\n",
+   "delegate": "Sam",
+   "person": "Pat"
+  },
+  {
+   "name": "an entry whose gate is another person's",
+   "fn": "delegate_problem",
+   "ledger": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\nDelegates: Sam for Pat (copy)\n",
+   "entry": "## TD-001: Ship it\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** decision (Robin)\n**Scope:** copy\n\n**Why:** x\n\n**Ask:** Should it ship?\n",
+   "delegate": "Sam",
+   "person": "Pat"
+  },
+  {
+   "name": "an entry another may answer under Answered by any",
+   "fn": "delegate_problem",
+   "ledger": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\nAnswered by: any\nDelegates: Sam for Pat (copy)\n",
+   "entry": "## TD-001: Ship it\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** decision (Robin)\n**Scope:** copy\n\n**Why:** x\n\n**Ask:** Should it ship?\n",
+   "delegate": "Sam",
+   "person": "Pat"
   }
  ]
 }

@@ -1,0 +1,123 @@
+{
+ "blocked": [
+  "TD-501",
+  "TD-502"
+ ],
+ "check": [
+  {
+   "field": "blocked by",
+   "id": "TD-501",
+   "kind": "cross-repo",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-501: cannot resolve far#TD-009 — no clone of far on this machine; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-502",
+   "kind": "cross-repo",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-502: cannot resolve far#TD-009 — no clone of far on this machine; the block stays"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "TD-501",
+   "kind": "cross-repo",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-501: cannot resolve far#TD-009 — no clone of far on this machine; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-502",
+   "kind": "cross-repo",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-502: cannot resolve far#TD-009 — no clone of far on this machine; the block stays"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [
+    "far#TD-009"
+   ],
+   "card_key": "2|0|000501",
+   "cross_repo": [
+    {
+     "item": "far#TD-009",
+     "state": "unresolved",
+     "why": "no clone of far on this machine"
+    }
+   ],
+   "fields": {
+    "blocked by": "far#TD-009",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-501",
+   "key": "2|0|000501",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Blocked by another repo's entry the caller cannot read",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "far#TD-009"
+   ],
+   "card_key": "2|0|000502",
+   "cross_repo": [
+    {
+     "item": "far#TD-009",
+     "state": "unresolved",
+     "why": "no clone of far on this machine"
+    },
+    {
+     "item": "far#TD-010",
+     "state": "archived",
+     "status": "Resolved 2026-01-05",
+     "why": ""
+    }
+   ],
+   "fields": {
+    "blocked by": "far#TD-009, far#TD-010",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-502",
+   "key": "2|0|000502",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Blocked by one it cannot read and one it reads as archived",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-501",
+   "kind": "cross-repo",
+   "level": "error",
+   "text": "⚠ TD-501: cannot resolve far#TD-009 — no clone of far on this machine; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-502",
+   "kind": "cross-repo",
+   "level": "error",
+   "text": "⚠ TD-502: cannot resolve far#TD-009 — no clone of far on this machine; the block stays"
+  }
+ ],
+ "pickable": [],
+ "rows": []
+}

@@ -30,6 +30,7 @@ One rule a line, with why no role needs it.
 - §4.6: the audit `check_cadence.py --since` makes; the tool applies it.
 - §4.6.1: which of a tool's board pull requests pass with no review; the tool applies it.
 - §4.6.3: when a tool's lift of a gate passes with no review; the tool applies it.
+- §4.6.4: when the gate sweep's lifts pass with no review; the tool applies it.
 - §9.7: how a script spells a roster entry; the scripts apply it.
 - §9.11: how a script reads a missing or stale roster entry; the scripts apply it.
 - §9.17: about how the cadence itself may grow; nothing a session does.

@@ -3,6 +3,15 @@
   "crlf": {
    "ok": "## Rotate the key\n\n**Kind:** act\n**Added:** 2026-11-11\n**Session:** w-9 on host-a\n**Context:** TD-1\n**Due:** 2026-11-20\n\n- **Context:** kept.\n"
   },
+  "refused_body_line_ends_in_two_crs": {
+   "refused": "the rewrite would change what the reader reads: fix the file by hand"
+  },
+  "refused_closed_ends_in_two_crs": {
+   "refused": "the rewrite would change what the reader reads: fix the file by hand"
+  },
+  "refused_context_ends_in_two_crs": {
+   "refused": "the rewrite would change what the reader reads: fix the file by hand"
+  },
   "refused_not_a_field": {
    "refused": "header: 'not a field' is no field: make it one, or move it out of the header block"
   },
@@ -37,6 +46,27 @@
   },
   "decided_default_form": {
    "ok": "## Ship the release\n\n**Kind:** decide\n**Added:** 2026-11-12\n**Context:** TD-12\n**Due:** 2026-11-12\n**Answers:** Go | Hold: <note>\n**Decided:** 2026-11-12 — Hold: after the freeze\n"
+  },
+  "decided_form_bar_complete_kept": {
+   "ok": "## Ship the release\n\n**Kind:** decide\n**Added:** 2026-11-12\n**Context:** TD-12\n**Due:** 2026-11-12\n**Answers:** Go (default) | Hold: a\\|b | Hold: <note>\n**Decided:** 2026-11-12 — hold: A|B\n"
+  },
+  "decided_form_bar_head_fill": {
+   "ok": "## Ship the release\n\n**Kind:** decide\n**Added:** 2026-11-12\n**Context:** TD-12\n**Due:** 2026-11-12\n**Answers:** Go (default) | Hold\\|later: <note>\n**Decided:** 2026-11-12 — Hold|later: friday\n"
+  },
+  "decided_form_bar_head_only": {
+   "refused": "Hold|later needs its words"
+  },
+  "decided_form_bar_head_unfilled": {
+   "refused": "Hold|later needs its words"
+  },
+  "decided_form_fill_spelling": {
+   "ok": "## Ship the release\n\n**Kind:** decide\n**Added:** 2026-11-12\n**Context:** TD-12\n**Due:** 2026-11-12\n**Answers:** Go (default) | Hold: <note>\n**Decided:** 2026-11-12 — Hold: after the freeze\n"
+  },
+  "decided_form_head_only": {
+   "refused": "Hold needs its words"
+  },
+  "decided_form_unfilled": {
+   "refused": "Hold needs its words"
   },
   "decided_no_by": {
    "ok": "## Ship the release\n\n**Kind:** decide\n**Added:** 2026-11-12\n**Context:** TD-12\n**Due:** 2026-11-12\n**Decided:** 2026-11-12 — Go\n"
@@ -189,6 +219,21 @@
   }
  },
  "gate": {
+  "a Not answers line declaring two texts": {
+   "ok": []
+  },
+  "a Not answers line with no text, and a second": {
+   "ok": [
+    [
+     "README.md",
+     "not answers: `Not answers:` declares no text"
+    ],
+    [
+     "README.md",
+     "not answers: a second `Not answers:` line — the first is read"
+    ]
+   ]
+  },
   "a README holding a - [ ] line above People": {
    "ok": []
   },
@@ -2568,6 +2613,7 @@
   }
  },
  "problems": {
+  "answers_on_act": "answers: an act carries no answers: a question with answers is a decide",
   "body_not_bullet": "body: 'Some prose, not a bullet.' is no detail bullet (`- ` at column 0, or nested under one)",
   "crlf": "file: each line ends in `\\n` alone",
   "delegated_no_for_scope": "decided: `Decided` is `<date>[ by <person>[ for <person> (<scope>)]] — <label>`",
@@ -2578,18 +2624,32 @@
   "delegated_self": "decided: a delegated answer's delegate pat is its person",
   "delegated_two_gates": "decided: a delegated answer: rule 5: the gated Context is not one entry and one gate",
   "doer_on_decide": "doer: a decide carries no `Doer`: only an act names who does its step",
+  "due_on_fyi": "due: an fyi carries no `Due`",
   "due_respelled": "header: written `**Due:** <value>`, one space after the name and none at the line's end, not '**due:** 2026-11-20'",
+  "gate_context_two_entries": "context: a decide that lifts a gate names exactly one entry in its Context",
+  "kind_upper_case": "kind: 'Act' is written in lower case",
+  "lifts_go": "lifts: `Lifts: Go` is what no `Lifts` means: leave it out",
+  "lifts_not_an_answer": "lifts: not one of the item's answers: Shipp",
+  "lifts_on_act": "lifts: an act carries no `Lifts`: only a decide's answer lifts; lifts: `Lifts: Go` is what no `Lifts` means: leave it out",
+  "lifts_twice": "lifts: an answer stands twice",
   "log_not_last": "log: the Log is the file's last part",
+  "look_answers_off": "answers: a look carries exactly `Works | Not right: <what>`, `Works` marked ` (default)` or not",
   "marked_form_closed": null,
   "marked_form_decided": null,
   "marked_form_open": "answers: a form cannot be the default: pressing it sends no words",
+  "no_added": "added: no `Added`",
   "no_blank_line": "heading: one blank line, then the header block",
+  "no_context": "context: no `Context`",
+  "no_due": "due: no `Due` (every kind but fyi carries one)",
+  "one_answer_decide": "answers: a decide carries two or more answers",
   "out_of_order": "header: Context stands after Due; the fields' order is Kind, Added, Session, Context, Parts, Doer, Scope, Due, Hide until, Answers, Lifts, Decided, Closed",
   "parts_on_act": "parts: an act carries no `Parts`: only a decide asks about a parent's parts",
   "scope_no_name": "scope: `Scope` is one name",
   "scope_no_name_on_act": "scope: an act carries no `Scope`: only a decide names its scope; scope: `Scope` is one name",
   "scope_on_act": "scope: an act carries no `Scope`: only a decide names its scope",
   "twice": "header: Due stands twice",
+  "two_defaults_decided": "answers: more than one marked ` (default)`",
+  "two_defaults_open": "answers: more than one marked ` (default)`",
   "two_forms_closed": null,
   "two_forms_decided": null,
   "two_forms_open": "answers: two answers are forms with one head, Hold: a fill could not say which",
@@ -2679,7 +2739,7 @@
    "not a subject": null,
    "queue: rank TD-1 (shiftlead)": null,
    "shiftlead: append Ship it (session n/a)": null,
-   "shiftlead: lift decision (paul) on TD-12 (session n/a)": null
+   "shiftlead: lift decision (pat) on TD-12 (session n/a)": null
   },
   "lift_subjects": {
    "reader": {
@@ -2689,28 +2749,28 @@
      "session": "lb-designer",
      "tool": "shiftlead"
     },
-    "shiftlead: lift decision (paul) on TD-12 (session `lb-designer`)": null,
-    "shiftlead: lift decision (paul) on TD-12 (session n/a)": {
-     "gate": "decision (paul)",
+    "shiftlead: lift decision (pat) on TD-12 (session `lb-designer`)": null,
+    "shiftlead: lift decision (pat) on TD-12 (session n/a)": {
+     "gate": "decision (pat)",
      "id": "TD-12",
      "session": "n/a",
      "tool": "shiftlead"
     },
-    "shiftlead: lift decision (paul) on TD-12 (session n/a)\n": null,
-    "shiftlead: lift decision (paul) on TD-123456789012345678 (session n/a)": {
-     "gate": "decision (paul)",
+    "shiftlead: lift decision (pat) on TD-12 (session n/a)\n": null,
+    "shiftlead: lift decision (pat) on TD-123456789012345678 (session n/a)": {
+     "gate": "decision (pat)",
      "id": "TD-123456789012345678",
      "session": "n/a",
      "tool": "shiftlead"
     },
-    "shiftlead: lift decision (paul) on TD-1234567890123456789 (session n/a)": null,
-    "shiftlead: lift decision (paul) on TD-١٢ (session n/a)": null,
-    "shiftlead: lift decision (paul) on acme/other#TD-12 (session n/a)": null,
+    "shiftlead: lift decision (pat) on TD-1234567890123456789 (session n/a)": null,
+    "shiftlead: lift decision (pat) on TD-١٢ (session n/a)": null,
+    "shiftlead: lift decision (pat) on acme/other#TD-12 (session n/a)": null,
     "shiftlead: lift until 2026-02-01 on TD-12 (session n/a)": null
    },
    "writer": [
     {
-     "ok": "shiftlead: lift decision (paul) on TD-12 (session n/a)"
+     "ok": "shiftlead: lift decision (pat) on TD-12 (session n/a)"
     },
     {
      "ok": "shiftlead: lift decision (Ann) on TD-012 (session lb-designer)"
@@ -2731,7 +2791,7 @@
      "refused": "a lift's subject names a bare TD-n of 1 to 18 digits, not 'TD-1234567890123456789'"
     },
     {
-     "ok": "shiftlead: lift decision (paul) on TD-123456789012345678 (session n/a)"
+     "ok": "shiftlead: lift decision (pat) on TD-123456789012345678 (session n/a)"
     }
    ]
   },
@@ -2743,7 +2803,7 @@
    "board_edit: done Ship it (session s-1)": null,
    "shiftlead: append Ship it (session n/a)": null,
    "shiftlead: board A new item (from TD-12)": null,
-   "shiftlead: lift decision (paul) on TD-12 (session n/a)": null
+   "shiftlead: lift decision (pat) on TD-12 (session n/a)": null
   },
   "subject_kinds": {
    "Fix the parser (#12)": null,
@@ -2769,7 +2829,7 @@
    "shiftlead: archive 3 closed items (session w-1)": "archive",
    "shiftlead: board A new item (from TD-12)": "append",
    "shiftlead: board decide TD-12 (person)": "append",
-   "shiftlead: lift decision (paul) on TD-12 (session n/a)": "lift",
+   "shiftlead: lift decision (pat) on TD-12 (session n/a)": "lift",
    "shiftlead: reply on Pick a name (session w-1)": "edit"
   },
   "subjects": [
@@ -2803,6 +2863,9 @@
   "decided_by": null,
   "decided_by_words": null,
   "decided_default_form": null,
+  "decided_form_bar_complete_kept": null,
+  "decided_form_bar_head_fill": null,
+  "decided_form_fill_spelling": null,
   "decided_no_by": null,
   "decided_said_fields": null,
   "field_words": null,

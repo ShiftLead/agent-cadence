@@ -1,0 +1,14 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "set",
+  "id": "TD-001",
+  "notes": [
+   "⚠ TD-001: cannot resolve far#TD-009 — no clone of far on this machine; the block stays"
+  ],
+  "paths": [
+   "ledger/TD-001.md"
+  ],
+  "subject": null
+ }
+}

@@ -1,0 +1,236 @@
+{
+ "blocked": [
+  "TD-532",
+  "TD-535"
+ ],
+ "check": [
+  {
+   "field": "blocked by",
+   "id": "TD-531",
+   "kind": "blockers-archived",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-531: every blocker is archived (TD-541, TD-542) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-534",
+   "kind": "cross-superseded",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-534: Blocked by far#TD-020, superseded (far#TD-020 → third#TD-021) — name third#TD-021 instead; that entry is Resolved, so the block is lifted"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-534",
+   "kind": "blockers-archived",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-534: every blocker is archived (far#TD-020) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-535",
+   "kind": "cross-superseded",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-535: Blocked by far#TD-022, superseded (far#TD-022), whose chain cannot be followed to its end — decide this entry; the block stays"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "TD-531",
+   "kind": "blockers-archived",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-531: every blocker is archived (TD-541, TD-542) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-534",
+   "kind": "cross-superseded",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-534: Blocked by far#TD-020, superseded (far#TD-020 → third#TD-021) — name third#TD-021 instead; that entry is Resolved, so the block is lifted"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-534",
+   "kind": "blockers-archived",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-534: every blocker is archived (far#TD-020) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-535",
+   "kind": "cross-superseded",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-535: Blocked by far#TD-022, superseded (far#TD-022), whose chain cannot be followed to its end — decide this entry; the block stays"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000531",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": ", TD-541,, TD-542, ,",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-531",
+   "key": "2|0|000531",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "Empty items between, before and after its blockers",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000532",
+   "cross_repo": [],
+   "fields": {
+    "part of": "TD-532",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-533",
+   "key": "2|0|000533",
+   "part_of": "TD-532",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "A part whose number another repo's entry has too",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "far#TD-533"
+   ],
+   "card_key": "2|0|000532",
+   "cross_repo": [
+    {
+     "item": "far#TD-533",
+     "state": "open",
+     "why": ""
+    }
+   ],
+   "fields": {
+    "blocked by": "far#TD-533",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-532",
+   "key": "2|0|000532",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [
+    "TD-533"
+   ],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Blocked by another repo's entry with the number of its own part",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000534",
+   "cross_repo": [
+    {
+     "item": "far#TD-020",
+     "state": "archived",
+     "status": "Superseded 2026-01-05 by third#TD-021",
+     "successor": "third#TD-021",
+     "why": ""
+    }
+   ],
+   "fields": {
+    "blocked by": "far#TD-020",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-534",
+   "key": "2|0|000534",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "Blocked by another repo's entry superseded by a third repo's, which is Resolved",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "far#TD-022"
+   ],
+   "card_key": "2|0|000535",
+   "cross_repo": [
+    {
+     "item": "far#TD-022",
+     "state": "archived",
+     "status": "Superseded 2026-01-05 by junk",
+     "successor": "junk",
+     "why": ""
+    }
+   ],
+   "fields": {
+    "blocked by": "far#TD-022",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-535",
+   "key": "2|0|000535",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Blocked by another repo's entry whose successor is no id",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-531",
+   "kind": "blockers-archived",
+   "level": "info",
+   "text": "ℹ TD-531: every blocker is archived (TD-541, TD-542) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-534",
+   "kind": "cross-superseded",
+   "level": "info",
+   "text": "ℹ TD-534: Blocked by far#TD-020, superseded (far#TD-020 → third#TD-021) — name third#TD-021 instead; that entry is Resolved, so the block is lifted"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-534",
+   "kind": "blockers-archived",
+   "level": "info",
+   "text": "ℹ TD-534: every blocker is archived (far#TD-020) — pickable; the Blocked by field can go"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-535",
+   "kind": "cross-superseded",
+   "level": "info",
+   "text": "ℹ TD-535: Blocked by far#TD-022, superseded (far#TD-022), whose chain cannot be followed to its end — decide this entry; the block stays"
+  }
+ ],
+ "pickable": [
+  "TD-531",
+  "TD-533",
+  "TD-534"
+ ],
+ "rows": []
+}

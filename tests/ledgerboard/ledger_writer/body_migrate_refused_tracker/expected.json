@@ -1,0 +1,16 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "migrate-body",
+  "entries": 1,
+  "migrated": [],
+  "paths": [],
+  "refused": [
+   {
+    "path": "ledger/TD-003.md",
+    "why": "TD-003: respelling '**Tracker.**' as **Tracker:** would make it a section this format reads — reword it by hand"
+   }
+  ],
+  "subject": null
+ }
+}

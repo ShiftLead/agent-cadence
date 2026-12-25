@@ -18,6 +18,111 @@
    ]
   },
   {
+   "name": "a lift, closed in the same write, its links rewritten for the archive",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose written answer holds a relative link, closed and its links rewritten",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "ledgerboard: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go: as [plan](../plans/cache.md) (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose written answer holds a link that backticks keep as code once closed",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "ledgerboard: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go: as [plan](../plans/cache.md) it`s fine (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose written answer holds a dot-slash link, closed and its links rewritten",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "ledgerboard: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go: as [plan](./cache-plan.md) (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose fixed answer holds a relative link, closed and its links rewritten",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "ledgerboard: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go as [plan](../plans/cache.md) (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose fixed answer holds a dot-slash link, closed and its links rewritten",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "ledgerboard: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go as [plan](./cache-plan.md) (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift, closed in the same write, its links left as written",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
    "name": "a Decided one day ahead of both UTC dates",
    "files": [
     "docs/ledger/TD-100.md",
@@ -49,6 +154,51 @@
   },
   {
    "name": "a Log date two days after the PR opened",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-17",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a Log date five days before the PR opened",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a Log date the day after the merge",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a Log date that is no day of the calendar",
    "files": [
     "docs/ledger/TD-100.md",
     "docs/user_attention/2026-01-06-85a7b461.md",
@@ -976,6 +1126,531 @@
    "delete": [
     "docs/user_attention/2026-01-06-54236abb.md"
    ]
+  },
+  {
+   "name": "a decide lift whose Context goes on past its gate",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "another repo's entry, its gate's person not on People",
+   "files": [
+    "docs/user_attention/2026-01-06-be7088b5.md"
+   ],
+   "subject": "board: decide Go on the other repo's entry?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "another repo's entry, its answerer not on People",
+   "files": [
+    "docs/user_attention/2026-01-06-be7088b5.md"
+   ],
+   "subject": "board: decide Go on the other repo's entry?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "another repo's entry, a teammate's answer on an owner board",
+   "files": [
+    "docs/user_attention/2026-01-06-be7088b5.md"
+   ],
+   "subject": "board: decide Go on the other repo's entry?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "this repo's entry written as another repo's",
+   "files": [
+    "docs/user_attention/2026-01-06-be7088b5.md"
+   ],
+   "subject": "board: decide Go on the other repo's entry?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a decide subject whose item gains no Decided",
+   "files": [
+    "docs/user_attention/2026-01-06-be7088b5.md"
+   ],
+   "subject": "board: decide Go on the other repo's entry?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a lift on a v1 ledger",
+   "files": [
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete_base": [
+    "docs/ledger/"
+   ],
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose new Log lines carry two dates",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift that archives its entry's file",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/archive/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/ledger/TD-100.md"
+   ]
+  },
+  {
+   "name": "a closed item left in the open directory, answered again",
+   "files": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a lift whose closed item's open file is left behind, changed",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a lift whose archive file is already at the base",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a decide whose one board file is the board's README",
+   "files": [
+    "docs/user_attention/README.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a decide whose one board file is an item's name with another ending",
+   "files": [
+    "docs/user_attention/2026-01-06-85a7b461.bk"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a decide whose one board file is a new item, already answered",
+   "files": [
+    "docs/user_attention/2026-01-06-0a1b2c3d.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a decide whose one board file is an open item, deleted",
+   "files": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift left open that also changes the board's README",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/README.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a closed item's file added beside a README change, its open file kept",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a lift whose archive file is another item's",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-be7088b5.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift archived under a month that is none, its path not listed",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift archived a directory too deep, its path not listed",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "an answer over an item marked not clear",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "an item marked not clear again",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Not clear: rewrite this line — the person could not follow it. (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "an answer over not clear on a board declaring no not answers",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "an item marked not clear",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide Warm the cache nightly?: Not clear: rewrite this line — the person could not follow it. (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a lift, closed in the same write, other files' links to the item repointed",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose close repointed an item that also changes otherwise",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose close repointed a file outside the board that also changes otherwise",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose close repointed an entry that also changes otherwise",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift with a link repointed at another month",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose lifted entry links the item and is left as written",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose closed item is added under two months",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-02/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose closed item's open file is kept, other files repointed",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "a lift with a link repointed to a closed item that was never open",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/plans/old.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-08-0b0b0b02.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift with a link repointed to a copy the archive already held",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/plans/old.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/2026-01-08-0b0b0b02.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "board: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-08-0b0b0b02.md"
+   ]
+  },
+  {
+   "name": "a lift whose close repointed an older answer's Log line",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "ledgerboard: decide 2026-01-06-85a7b461 Warm the cache nightly?: Go: see [the board](./../user_attention/archive/2026-01/2026-01-06-85a7b461.md) (session w-1)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
   }
  ],
  "tripwire": [
@@ -1114,11 +1789,442 @@
    "created_at": "2026-01-15",
    "merged_at": "2026-01-15",
    "delete": []
+  },
+  {
+   "name": "no board item, with one covering item at the base and a second added at the head",
+   "subject": "ledger: set TD-191 (session w-1)",
+   "delete": []
+  },
+  {
+   "name": "a lift with no suffix, and no item covering the gate at the base or the head",
+   "subject": "ledger: set TD-192 (session w-1)",
+   "delete": []
+  },
+  {
+   "name": "a lift on an any board by someone its People does not list",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a teammate's lift on an any board, its Decided naming the gate's person",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a teammate's lift on an any board, its Decided naming no one",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a teammate's lift on an any board, with a suffix",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a teammate's lift on an any board, the name in another case",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a teammate's lift on an any board with no People",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a lift by the gate's person, the name in another case",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a reassign of another gate",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "an override of another gate",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "an answer to another gate",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "a gate removed by hand, its Log holding an older reassign",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "an answer said to be on this repo's own board, in other capitals",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "no board item, but the head files one",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete_base": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "following no board item: the item the base holds is decided",
+   "subject": "ledger: set TD-191 (session w-1)"
+  },
+  {
+   "name": "following no board item: the entry's Part of merged first, then decided",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "following no board item: the new item merged first, then decided",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete_base": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, the item answered and closed in the diff",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, the item answered in the diff and left open",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "an answered item's second question takes its own item",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, the item closed in the diff with no answer",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "an item closed with no answer is reopened and decided",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, the item held its answer at the base",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "an item answered before the diff, its second question's item merged first",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-10-91aa0004.md"
+   ]
+  },
+  {
+   "name": "no board item, the diff deletes the item that asked",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, the diff moves the item's Context to another entry",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "no board item, one item answered in the diff and another still unanswered",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, one item answered in the diff and another closed with no answer",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md",
+    "docs/user_attention/2026-01-10-91aa0004.md"
+   ]
+  },
+  {
+   "name": "no board item, one item closed with no answer and another answered at the base",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, the only item that covers it added already answered",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete_base": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a lift whose item was decided already and is left as it was",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "a lift whose item loses its Decided",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "a lift whose decided item is closed for another reason",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a lift whose item is closed as lifted, its Decided gone",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a shared item left open, its Context entry alone still waiting",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a shared item left open, its other part waiting on someone else",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a shared item left open, its other part another repo's",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a shared item said to be left open, filed in the same diff",
+   "subject": "ledger: set TD-111 (session w-1)",
+   "delete_base": [
+    "docs/user_attention/2026-01-06-d6f09cf2.md"
+   ]
+  },
+  {
+   "name": "a shared item left open, decided already at the base",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a shared item left open, decided already, its answer's link repointed by a close",
+   "subject": "ledger: set TD-111 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-be7088b5.md"
+   ]
+  },
+  {
+   "name": "a shared item left open, its Decided removed",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a shared item left open, beside a decided one filed in the same diff",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a teammate's lift on an any board, the teammate added to People in the same diff",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a teammate's lift, the board made an any board in the same diff",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "both parts of a shared item lifted in one diff, the item left open",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a shared item left open, its Decided given to someone else",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a shared item left open, the delegate who answered it changed",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "two lifts logged for one gate, the last on this repo's own board",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "two lifts logged for one gate, the first on this repo's own board",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "two lifts logged for one gate, the last by someone else",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "two lifts logged for one gate, the first by someone else",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
+   "name": "a lift on an any board, the line written in capitals",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, the only one that asked closed before the diff",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete_base": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "no board item, the entry's Part of removed in the same diff",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "no board item, the entry's Part of added in the same diff",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a shared item left open, its other part taken off it in the same diff",
+   "subject": "ledger: set TD-111 (session w-1)"
+  },
+  {
+   "name": "a lift with no suffix, its answered item filed in the same diff",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete_base": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a lift beside an entry filed in the same diff",
+   "subject": "ledger: set TD-150 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-54236abb.md"
+   ]
+  },
+  {
+   "name": "a decided item whose answer links to an item the diff closes",
+   "subject": "ledger: set TD-100 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-be7088b5.md"
+   ]
+  },
+  {
+   "name": "a decided item whose answer links to an item the diff closes, left as written",
+   "subject": "ledger: set TD-100 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-be7088b5.md"
+   ]
+  },
+  {
+   "name": "a decided item whose answer links to two items the diff closes, one repointed and one left",
+   "subject": "ledger: set TD-100 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-be7088b5.md",
+    "docs/user_attention/2026-01-06-f2eaab8c.md"
+   ]
+  },
+  {
+   "name": "a decided item whose answer links to two items the diff closes, one repointed and one left, the item closed too",
+   "subject": "ledger: set TD-100 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-be7088b5.md",
+    "docs/user_attention/2026-01-06-f2eaab8c.md",
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a decided item whose answer links to an item the diff closes, closed by hand with a backtick added above that keeps the link as code, so only the item's own move matches",
+   "subject": "ledger: set TD-100 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-be7088b5.md",
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a decided item whose answer holds a link, closed for another reason",
+   "subject": "ledger: set TD-100 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a decided item whose answer holds a code-breaking backtick and a link, closed with a backtick in its why",
+   "subject": "ledger: set TD-100 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a decided item whose answer holds two links and a code-breaking backtick, closed with a backtick in its why",
+   "subject": "ledger: set TD-100 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "an answer over an item marked not clear",
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "an item marked not clear again",
+   "subject": "board: decide Warm the cache nightly?: Not clear: rewrite this line — the person could not follow it. (session w-1)"
+  },
+  {
+   "name": "an answer over not clear on a board declaring no not answers",
+   "subject": "board: decide Warm the cache nightly?: Go (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "a lift whose item gains only a not-an-answer",
+   "subject": "board: decide Warm the cache nightly?: Not clear: rewrite this line — the person could not follow it. (session w-1)"
+  },
+  {
+   "name": "an item marked not clear",
+   "subject": "board: decide Warm the cache nightly?: Not clear: rewrite this line — the person could not follow it. (session w-1)"
+  },
+  {
+   "name": "a not-clear item newly closed lifted, with no new answer",
+   "subject": "ledger: set TD-112 (session w-1)",
+   "delete": [
+    "docs/user_attention/2026-01-06-d6f09cf2.md"
+   ]
+  },
+  {
+   "name": "a shared item left open, gaining only a not-an-answer",
+   "subject": "ledger: set TD-111 (session w-1)"
   }
  ],
  "uncovered": [
   {
    "name": "a new decision, its item filed with it",
+   "boards": []
+  },
+  {
+   "name": "a new decision, its only item closed with an answer",
+   "boards": []
+  },
+  {
+   "name": "a new decision, its only item closed with no answer",
    "boards": []
   },
   {
@@ -1150,7 +2256,15 @@
    "boards": []
   },
   {
+   "name": "a new decision item naming two decisions",
+   "boards": []
+  },
+  {
    "name": "a new decision item whose Lifts name its answers",
+   "boards": []
+  },
+  {
+   "name": "a new decision item whose Lifts name only a waiting-only answer",
    "boards": []
   },
   {
@@ -1245,6 +2359,36 @@
   },
   {
    "name": "lift-decided",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "shiftlead: lift decision (Pat) on TD-100 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "lift-decided, its links rewritten for the archive",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "shiftlead: lift decision (Pat) on TD-100 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "lift-decided, its links left as written",
    "files": [
     "docs/ledger/TD-100.md",
     "docs/user_attention/2026-01-06-85a7b461.md",
@@ -1932,6 +3076,147 @@
    "delete": [
     "docs/user_attention/2026-01-07-0c1d2e0a.md"
    ]
+  },
+  {
+   "name": "lift-decided, the item marked not clear",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "shiftlead: lift decision (Pat) on TD-100 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "lift-shared, the item marked not clear by a delegate",
+   "files": [
+    "docs/ledger/TD-111.md"
+   ],
+   "subject": "shiftlead: lift decision (pat) on TD-111 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "lift-shared, the item answered by a delegate",
+   "files": [
+    "docs/ledger/TD-111.md"
+   ],
+   "subject": "shiftlead: lift decision (pat) on TD-111 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "lift-decided, other files' links to the item repointed",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "shiftlead: lift decision (pat) on TD-100 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "lift-decided, a repointed item that also changes otherwise",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "shiftlead: lift decision (pat) on TD-100 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "lift-decided, a repointed file outside the board that also changes otherwise",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+   ],
+   "subject": "shiftlead: lift decision (pat) on TD-100 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md"
+   ]
+  },
+  {
+   "name": "lift-two decided items linking each other, the older closed first",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/2026-01-07-0c1d2e01.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-07-0c1d2e01.md"
+   ],
+   "subject": "shiftlead: lift decision (pat) on TD-100 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-07-0c1d2e01.md"
+   ]
+  },
+  {
+   "name": "lift-two decided items linking each other, the older closed last",
+   "files": [
+    "docs/ledger/TD-100.md",
+    "docs/ledger/TD-110.md",
+    "docs/plans/cache.md",
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-06-d6f09cf2.md",
+    "docs/user_attention/2026-01-07-0c1d2e01.md",
+    "docs/user_attention/README.md",
+    "docs/user_attention/archive/2025-12/2025-12-01-0a0a0a01.md",
+    "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md",
+    "docs/user_attention/archive/2026-01/2026-01-07-0c1d2e01.md"
+   ],
+   "subject": "shiftlead: lift decision (pat) on TD-100 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/user_attention/2026-01-06-85a7b461.md",
+    "docs/user_attention/2026-01-07-0c1d2e01.md"
+   ]
   }
  ],
  "lift_form": [
@@ -2002,6 +3287,939 @@
    "name": "lift-form with an archived part",
    "tid": "TD-171",
    "gate": "decision (pat)"
+  },
+  {
+   "name": "lift-form of an item marked not clear",
+   "tid": "TD-100",
+   "gate": "decision (pat)"
+  },
+  {
+   "name": "lift-form of an item marked not clear, on a board declaring no not answers",
+   "tid": "TD-100",
+   "gate": "decision (pat)"
   }
- ]
+ ],
+ "ask": [
+  {
+   "name": "ask-plain",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-f4a90453.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-until",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-e36bbde6.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-id-until",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-aa4722c2.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-open-blocker",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-e25ec330.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-commented",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-e25ec330.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-xrepo-blocker",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-980e8321.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-earlier-answers",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-7409429f.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-default-answer",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-b209392c.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-status-notes",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-55635c93.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-two-paragraphs",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-8af1d4a1.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-edge-space",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-7494ac24.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-kept-waiting",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-2770f4cb.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-local-behind",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-14-c8ca24a1.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-local-ahead",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-16-d646829f.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-near-fyi",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-9bdbd619.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-near-other-gate",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-ff8e777d.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-no-board",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-88072354.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete_base": [
+    "docs/user_attention/"
+   ]
+  },
+  {
+   "name": "ask-board-v2",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-623ffabb.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete_base": [
+    "docs/user_attention/"
+   ]
+  },
+  {
+   "name": "ask-no-people",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-7288fa84.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-not-a-question",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-6d4fef8d.md"
+   ],
+   "subject": "shiftlead: lift decision (pat) on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-two-commits",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-982f9b14.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 2,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-entry-archived",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-00adb188.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-entry-absent",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-550ff800.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-171 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-v1-ledger",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-f5baf5c7.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete_base": [
+    "docs/ledger/"
+   ]
+  },
+  {
+   "name": "ask-field-changed",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-685c7bad.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-entry-changed",
+   "files": [
+    "docs/ledger/TD-120.md",
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-a018744a.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-item-added",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-0e0f0a0b.md",
+    "docs/user_attention/2026-01-15-4b09427c.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-gate-dropped",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-7cb56122.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-decision-standing",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-10672435.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-old-form",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-8ea7450c.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-retired-role",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-f5bf255f.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-retired-hold",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-f2808b9c.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-repeated-nonce",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-10f4c646.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-extra-log-line",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-ea1240f5.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-last-line",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-1f8ee174.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-unusable-answers",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-fbcc465e.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-off-people",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-ebd840af.md"
+   ],
+   "subject": "shiftlead: ask kim on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-item-word",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-23682a20.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-item-id-date",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-13-fc7fabde.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-other-person",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-e472b132.md"
+   ],
+   "subject": "shiftlead: ask sam on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-log-date",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-18-7cc422ec.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-20"
+  },
+  {
+   "name": "ask-added-date",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-19-dd3948b8.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-near-decide",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-9728266d.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-near-act",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-ed6ab71a.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "ask-near-decided",
+   "files": [
+    "docs/ledger/TD-170.md",
+    "docs/user_attention/2026-01-15-39956dd7.md"
+   ],
+   "subject": "shiftlead: ask pat on TD-170 (session n/a)",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  }
+ ],
+ "sweep_lifts": [
+  {
+   "name": "sweep-until",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-event",
+   "files": [
+    "docs/ledger/TD-181.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-several entries",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "docs/ledger/TD-181.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 2 gates lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-two gates of one entry",
+   "files": [
+    "docs/ledger/TD-182.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 2 gates lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-host-log",
+   "files": [
+    "docs/ledger/TD-183.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-still open",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": null
+  },
+  {
+   "name": "sweep-a day either side of the opening",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "docs/ledger/TD-181.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 2 gates lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": null
+  },
+  {
+   "name": "sweep-two commits",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 2,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-another subject",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: sweep the gates",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a file that is no entry's",
+   "files": [
+    "docs/ledger/README.md",
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a board file",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "docs/user_attention/README.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a rank file",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "docs/ledger/rank.yml"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a file outside the ledger",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "src/thing.py"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-files the trees do not change",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "docs/ledger/TD-181.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a changed file the list omits",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 2 gates lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-no change",
+   "files": [],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-an entry archived",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "docs/ledger/archive/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15",
+   "delete": [
+    "docs/ledger/TD-180.md"
+   ]
+  },
+  {
+   "name": "sweep-an entry added",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "docs/ledger/TD-184.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a changed byte",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a gate dropped beyond the Log's",
+   "files": [
+    "docs/ledger/TD-182.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-no Log line",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a Log line that is no lift",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a decision lifted",
+   "files": [
+    "docs/ledger/TD-185.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a decision overridden",
+   "files": [
+    "docs/ledger/TD-185.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-an event lifted by an answer",
+   "files": [
+    "docs/ledger/TD-181.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a Log line two days before the opening",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": null
+  },
+  {
+   "name": "sweep-a Log line two days after the opening",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": null
+  },
+  {
+   "name": "sweep-a Log line after the merge",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a Log date that is no day",
+   "files": [
+    "docs/ledger/TD-180.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-until the day after the opening",
+   "files": [
+    "docs/ledger/TD-186.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": null
+  },
+  {
+   "name": "sweep-until the opening's own day",
+   "files": [
+    "docs/ledger/TD-187.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-evidence of another PR",
+   "files": [
+    "docs/ledger/TD-181.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a count that does not match",
+   "files": [
+    "docs/ledger/TD-180.md",
+    "docs/ledger/TD-181.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  },
+  {
+   "name": "sweep-a count of entries, not gates",
+   "files": [
+    "docs/ledger/TD-182.md"
+   ],
+   "subject": "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "commits": 1,
+   "created_at": "2026-01-15",
+   "merged_at": "2026-01-15"
+  }
+ ],
+ "sweep_subjects": {
+  "writer": [
+   {
+    "day": "2026-01-15",
+    "n": 1
+   },
+   {
+    "day": "2026-01-15",
+    "n": 2
+   },
+   {
+    "day": "2026-01-15",
+    "n": 10
+   },
+   {
+    "day": "2026-01-15",
+    "n": 0
+   },
+   {
+    "day": "2026-01-15",
+    "n": -1
+   },
+   {
+    "day": "2026-01-15",
+    "n": 1000000000
+   },
+   {
+    "day": "2026-01-15",
+    "n": true
+   },
+   {
+    "day": "2026-01-15",
+    "n": "2"
+   },
+   {
+    "day": "2026-02-30",
+    "n": 1
+   },
+   {
+    "day": "15 January",
+    "n": 1
+   }
+  ],
+  "reader": [
+   "ledger: gate sweep 2026-01-15 — 2 gates lifted",
+   "ledger: gate sweep 2026-01-15 — 1 gate lifted",
+   "ledger: gate sweep 2026-01-15 — 10 gates lifted",
+   "ledger: gate sweep 2026-01-15 — 1 gates lifted",
+   "ledger: gate sweep 2026-01-15 — 2 gate lifted",
+   "ledger: gate sweep 2026-01-15 — 02 gates lifted",
+   "ledger: gate sweep 2026-01-15 — 0 gates lifted",
+   "ledger: gate sweep 2026-02-30 — 2 gates lifted",
+   "ledger: gate sweep 2026-01-15 - 2 gates lifted",
+   "ledger: gate sweep 2026-01-15 — 2 gates lifted ",
+   " ledger: gate sweep 2026-01-15 — 2 gates lifted",
+   "ledger: gate sweep 2026-01-15 — 2 gates lifted\n",
+   "ledger: gate sweep 2026-01-15 — 2 gates lifted (#12)",
+   "Ledger: gate sweep 2026-01-15 — 2 gates lifted",
+   "ledger: gate sweep — 2 gates lifted",
+   "ledger: gate sweep 2026-01-15 — ٢ gates lifted"
+  ]
+ }
 }

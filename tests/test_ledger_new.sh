@@ -219,7 +219,7 @@ printf 'Plain.\n\n**Bold** opens this one.\n' > "$TMP/boldwhy.md"
 echo "$R2" > "$AGENT_CADENCE_REG_DIR/repos.txt"
 lp new --id "$t3" --title "files/scripts/ledger.py stops early" --priority Low --why "$TMP/boldwhy.md" --field "Id take=abc" \
   >/dev/null 2>"$TMP/err"; rc=$?
-[ $rc -eq 1 ] && grep -q 'refused — the title: rule 3' "$TMP/err" && grep -q 'refused — .*opening in bold starts a section' "$TMP/err" \
+[ $rc -eq 1 ] && grep -q 'refused — the title: rule 3' "$TMP/err" && grep -q 'refused — .*lead is not a strict' "$TMP/err" \
   && grep -q 'refused — --field "Id take=' "$TMP/err" && ! grep -q 'no id was taken' "$TMP/err" \
   && [ ! -e "$W/docs/ledger/$t3.md" ] && [ "$(last "$O")" = "$was" ] \
   && ok "one run names a path in the title, a Why paragraph opening in bold and an Id take field beside --id" \
@@ -227,7 +227,7 @@ lp new --id "$t3" --title "files/scripts/ledger.py stops early" --priority Low -
 lp new --title "TD-12 follow-up" --priority Low --type nonsense --owner person --field "Stage=next, waits on TD-001" \
   --blocked-by "other#TD-098, other#TD-099" --why "$TMP/boldwhy.md" >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && grep -q 'the title: rule 3' "$TMP/err" && grep -q 'other has no TD-098' "$TMP/err" && grep -q 'other has no TD-099' "$TMP/err" \
-  && grep -q 'opening in bold' "$TMP/err" && grep -q 'refused — .*nonsense' "$TMP/err" && grep -q 'refused — .*waits on TD-001' "$TMP/err" \
+  && grep -q 'lead is not a strict' "$TMP/err" && grep -q 'refused — .*nonsense' "$TMP/err" && grep -q 'refused — .*waits on TD-001' "$TMP/err" \
   && grep -q 'refused — .*has no decision' "$TMP/err" && grep -q 'no id was taken and nothing was written' "$TMP/err" && [ "$(last "$O")" = "$was" ] \
   && ok "one run names both missing cross-repo blockers and the ledger's own flags beside a Why it cannot write" \
   || bad "all at once (rc=$rc): $(cat "$TMP/err")"

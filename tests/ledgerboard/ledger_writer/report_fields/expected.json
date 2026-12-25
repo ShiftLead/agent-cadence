@@ -1,0 +1,99 @@
+{
+ "exit": 0,
+ "out": {
+  "fields": [
+   {
+    "declared": null,
+    "defined_by": "cadence",
+    "entries": 3,
+    "field": "priority",
+    "values": {
+     "high": 1,
+     "low": 1,
+     "medium": 1
+    }
+   },
+   {
+    "declared": null,
+    "defined_by": "cadence",
+    "entries": 3,
+    "field": "type",
+    "values": {
+     "debt": 1,
+     "feature": 2
+    }
+   },
+   {
+    "declared": null,
+    "defined_by": "cadence",
+    "entries": 3,
+    "field": "added",
+    "values": {
+     "2026-01-02": 1,
+     "2026-01-03": 1,
+     "2026-01-04": 1
+    }
+   },
+   {
+    "declared": null,
+    "defined_by": "cadence",
+    "entries": 3,
+    "field": "status",
+    "values": {
+     "open": 3
+    }
+   },
+   {
+    "declared": null,
+    "defined_by": "cadence",
+    "entries": 1,
+    "field": "blocked by",
+    "values": {
+     "td-001": 1
+    }
+   },
+   {
+    "declared": null,
+    "defined_by": "cadence",
+    "entries": 1,
+    "field": "location",
+    "values": {
+     "src/parse.py": 1
+    }
+   },
+   {
+    "declared": null,
+    "defined_by": "undeclared",
+    "entries": 1,
+    "field": "area",
+    "values": {
+     "charts": 1
+    }
+   },
+   {
+    "declared": [
+     "builder",
+     "designer"
+    ],
+    "defined_by": "preamble",
+    "entries": 2,
+    "field": "owner",
+    "values": {
+     "builder": 1,
+     "designer": 1
+    }
+   },
+   {
+    "declared": [
+     "build",
+     "look"
+    ],
+    "defined_by": "preamble",
+    "entries": 0,
+    "field": "kind",
+    "values": {}
+   }
+  ],
+  "flags": []
+ }
+}
