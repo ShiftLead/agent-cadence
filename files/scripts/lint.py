@@ -1444,17 +1444,18 @@ def unchecked_uses(text: str) -> int:
     """How often a file uses `no_type_check`, under any name it is imported by: over a function, it hides every error in it."""
     if "no_type_check" not in text:
         return 0
-    names, used, statement = {"no_type_check"}, Counter[str](), [""]
     # its tokens and not its tree, which this Python cannot build of a newer one's syntax
-    for t in tokens(text):
-        if t.type == tokenize.NEWLINE or t.string == ";":
-            statement = [""]
-        elif t.type == tokenize.NAME:
-            statement.append(t.string)
-            if statement[1] not in ("from", "import"):
-                used[t.string] += 1
-            elif statement[-3:-1] == ["no_type_check", "as"]:
-                names.add(t.string)
+    read = [t for t in tokens(text) if t.type not in (tokenize.COMMENT, tokenize.NL)]
+    names, used, imports = {"no_type_check"}, Counter[str](), False
+    for before, t, after in zip(read, read[1:], read[2:]):
+        if t.string in ("from", "import") and before.string != "yield":
+            imports = True
+        elif t.type == tokenize.NEWLINE or t.string == ";":
+            imports = False
+        elif t.string == "no_type_check" and imports and after.string == "as":
+            names.add(read[read.index(after) + 1].string)
+        elif t.type == tokenize.NAME and not imports and (t.string == "no_type_check" or before.string != "." and after.string != "="):
+            used[t.string] += 1   # another module's `.q`, or an argument `q=`, is not the name it was imported by
     return sum(used[name] for name in names)
 
 

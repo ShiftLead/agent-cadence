@@ -48,6 +48,10 @@ import lint
 newer = "from typing import (no_type_check as q,\n    cast)\nX = 1  # type: ignore[x] why\n@q\ndef f(): pass\nif 1: import re; q(f)\nmatch 1 2:\n    pass\n"
 lines, whole = lint.Basedpyright.excuses_of(newer.encode())
 torn = lint.Basedpyright.excuses_of(b"no_type_check = (")   # no Python at all: a run names that by itself
+uses = {"if 1: from typing import no_type_check as q\n@q\ndef f(): pass\n@q\ndef g(): pass\n": 2, "from typing import no_type_check as q\nx.q(q=1)\n": 0,
+        "import typing\n@typing.no_type_check\ndef f(): pass\nz = typing.no_type_check\n": 2, "if 1: from typing import no_type_check\n": 0}
+if [lint.unchecked_uses(text) for text in uses] != list(uses.values()):
+    sys.exit(1)
 sys.exit(not (len(lines) == 1 and whole["@no_type_check", ""] == 2 and not torn[0] and not torn[1]))
 P
 typed; printf '# pyright: strict, reportReturnType=true, reportCallIssue=error\nX: int = 1\n' | put src/w.py; passes "3b one that only asks for more is none"
