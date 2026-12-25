@@ -41,6 +41,14 @@ P
 fails "3g no_type_check over a function, by whatever name, needs the trailer too" "src/w.py: \`@no_type_check\` over the whole function, one more than the merge-base has"
 save x -m "Lint-change: made by a tool"; passes "3h which lets it through"
 g update-ref refs/remotes/origin/main HEAD; echo '# more' >> "$R/src/w.py"; passes "3i one that was there is not asked"
+python3 - "$DC/files/scripts" <<'P' && ok "3j in a file whose syntax this Python cannot read, every excuse is still seen" || bad "3j"
+import sys
+sys.path.insert(0, sys.argv[1])
+import lint
+newer = "from typing import (no_type_check as q,\n    cast)\nX = 1  # type: ignore[x] why\n@q\ndef f(): pass\nif 1: import re; q(f)\nmatch 1 2:\n    pass\n"
+lines, whole = lint.Basedpyright.excuses_of(newer.encode())
+sys.exit(not (len(lines) == 1 and whole["@no_type_check", ""] == 2))
+P
 typed; printf '# pyright: strict, reportReturnType=true, reportCallIssue=error\nX: int = 1\n' | put src/w.py; passes "3b one that only asks for more is none"
 typed; printf 'Y = 1\nX: int = "a"  # type: ignore\nZ: int = "a"  # type: ignore[assignment] why\n' | put src/w.py; save x -m "Lint-change: a try"
 fails "3c # type: ignore on a line fails in every form, whatever the trailer" 'src/w.py:2: `# type: ignore`' 'src/w.py:3: `# type: ignore[assignment] why`' "Excuse a type error by its rule"

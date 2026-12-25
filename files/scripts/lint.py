@@ -1439,9 +1439,18 @@ def unchecked_uses(text: str) -> int:
     """How often a file uses `no_type_check`, under any name it is imported by: over a function, it hides every error in it."""
     if "no_type_check" not in text:
         return 0
-    nodes = list(ast.walk(ast.parse(text)))
-    names = {"no_type_check"} | {a.asname for n in nodes if isinstance(n, ast.ImportFrom) for a in n.names if a.name == "no_type_check" and a.asname}
-    return sum(isinstance(n, ast.Name) and n.id in names or isinstance(n, ast.Attribute) and n.attr == "no_type_check" for n in nodes)
+    names, used, statement = {"no_type_check"}, Counter[str](), [""]
+    # its tokens and not its tree, which this Python cannot build of a newer one's syntax
+    for t in tokenize.generate_tokens(io.StringIO(text, newline="").readline):
+        if t.type == tokenize.NEWLINE or t.string == ";":
+            statement = [""]
+        elif t.type == tokenize.NAME:
+            statement.append(t.string)
+            if statement[1] not in ("from", "import"):
+                used[t.string] += 1
+            elif statement[-3:-1] == ["no_type_check", "as"]:
+                names.add(t.string)
+    return sum(used[name] for name in names)
 
 
 def type_excuses(text: str) -> tuple[list[tuple[int, str, str, str]], Counter[tuple[str, str]]]:
