@@ -156,8 +156,22 @@ j=$(judge open); review "$j" "the title is not its commit's subject" && ok "3f a
 cp "$TMP/title" "$FIX/title"
 redo sed -i 's/$/\r/' "$R/docs/ledger/TD-003.md"
 j=$(judge open); review "$j" "TD-003.md holds a carriage return" && ok "3g a lifted entry rewritten with carriage returns: ordinary review" || bad "3g: $j"
+git -C "$R" checkout -q --detach "$GOOD"
+got=$(cd "$R" && python3 - "$S" "$R" <<'EOF2'
+import subprocess, sys
+s, root = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+f = "docs/ledger/TD-003.md"
+raw = open(f"{root}/{f}", "rb").read()
+open(f"{root}/{f}", "wb").write(raw.replace(b"entry 3", b"entry \xff3"))
+subprocess.run(["git", "-C", root, "commit", "-qam", "odd byte"], check=True)
+print(C._unseen_change(root, "HEAD^", "HEAD", C._DocsTree(root, "HEAD"), [f]))
+EOF2
+)
+grep -q "a byte that is no UTF-8" <<< "$got" && ok "3l a byte that is no UTF-8 is seen, though the tree's text replaces it" || bad "3l: $got"
 redo chmod +x "$R/docs/ledger/TD-003.md"
-j=$(judge open); review "$j" "TD-003.md changes in its file mode" && ok "3h a lifted entry made executable: ordinary review" || bad "3h: $j"
+j=$(judge open); m=$(judge merged); review "$j" "TD-003.md changes in its file mode" && passes "$m" && ok "3h a lifted entry made executable: ordinary review while open, the verdict alone once merged" || bad "3h: $j"
 git -C "$R" checkout -q --detach "$GOOD"; j=$(judge closed); passes "$j" && landed open false && j=$(judge closed) && review "$j" "TD-004 event (landed)" \
   && ok "3i a PR closed unmerged is judged as an open one, its events checked again" || bad "3i: $j"
 landed closed true
@@ -185,6 +199,10 @@ publish "a host-log gate"
 HOST="$TMP/host.toml"; printf '[repos."*"]\n[[allow]]\nroot = "%s"\nvisibility = "private"\n' "$TMP/logs" > "$HOST"
 cp "$HOST" "$AGENT_CADENCE_REG_DIR/host-log.toml"; out=$(sweep); fetched || bad "4 no lift: $out"
 rm "$AGENT_CADENCE_REG_DIR/host-log.toml"
+LIFTED=$(git -C "$R" rev-parse HEAD); B=$(git -C "$R" rev-parse origin/main); git -C "$R" checkout -q main
+src other.log > "$R/docs/ledger/log-sources.toml"; publish "the source moves"; git -C "$R" checkout -q --detach "$LIFTED"
+j=$(judge open "$HOST"); review "$j" "TD-008 event (red): origin/main has changed it since" && ok "4h main changed the log sources since the base: ordinary review" || bad "4h: $j"
+git -C "$R" update-ref refs/remotes/origin/main "$B"
 src none.log > "$R/docs/ledger/log-sources.toml"   # the working tree's: never read
 j=$(judge open "$HOST"); passes "$j" && ok "4a a host-log gate with the host file and the same evidence passes, read by the base's sources" || bad "4a: $j / $out"
 j=$(judge open); review "$j" "TD-008 event (red): its check reads no outcome now (no host file" && ok "4b no host file: ordinary review, the row naming the gate" || bad "4b: $j"

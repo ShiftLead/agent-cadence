@@ -2076,7 +2076,7 @@ def writers_made(base: str, head: str, frm: str = "", to: str = "", moves: dict[
 def _writers_made(base: str, head: str, frm: str, to: str, moves: dict[str, str]) -> bool:
     if moves:   # the head's words as they were given, before the close rewrote their links
         given = _relinked(head, to, frm, {new: old for old, new in moves.items()})
-        return any(_replayed(base, h, head, lambda t: _relinked(t, frm, to, moves)) for h in dict.fromkeys((given, head)))
+        return _replayed(base, given, head, lambda t: _relinked(t, frm, to, moves))
     return _replayed(base, head, head, lambda t: t)
 
 
@@ -3259,9 +3259,9 @@ def row_sweep_lifts_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] |
             unproved = _events_unproved(root, old, verdict_["events"])
             if pr["title"] != args[3]:   # the squash takes its subject from the title
                 unproved.append("the title is not its commit's subject")
-        unseen = _unseen_change(root, old, new, args[1], args[2])
-        if unseen:
-            unproved.append(unseen)
+            unseen = _unseen_change(root, old, new, args[1], args[2])
+            if unseen:
+                unproved.append(unseen)
         if not unproved:
             again = f", {len(verdict_['events'])} event check(s) passed again" if pr["state"] != "merged" else ""
             out = row("review", "pass", "gate sweep's lifts (ledgerboard SPEC *The merge gate's verdicts*): one commit, "
