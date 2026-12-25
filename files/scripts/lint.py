@@ -497,15 +497,20 @@ def split_lines(text: str) -> list[str]:
     return re.findall(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+", text)
 
 
-def comments(text: str) -> Iterator[tuple[int, str, str]]:
-    """(row, the line's text ahead of it, the comment), never one in a string. SyntaxError where Python cannot read it."""
+def tokens(text: str) -> Iterator[tokenize.TokenInfo]:
+    """A file's tokens, SyntaxError where Python cannot read one."""
     try:
-        for t in tokenize.generate_tokens(io.StringIO(text, newline="").readline):
-            if t.type == tokenize.COMMENT:
-                yield t.start[0], t.line[:t.start[1]] if "\n" not in t.line.rstrip("\r\n") else \
-                    split_lines(text)[t.start[0] - 1][:t.start[1]], t.string.rstrip("\r\n")
+        yield from tokenize.generate_tokens(io.StringIO(text, newline="").readline)
     except tokenize.TokenError as e:
         raise SyntaxError(str(e)) from None
+
+
+def comments(text: str) -> Iterator[tuple[int, str, str]]:
+    """(row, the line's text ahead of it, the comment), never one in a string. SyntaxError where Python cannot read it."""
+    for t in tokens(text):
+        if t.type == tokenize.COMMENT:
+            yield t.start[0], t.line[:t.start[1]] if "\n" not in t.line.rstrip("\r\n") else \
+                split_lines(text)[t.start[0] - 1][:t.start[1]], t.string.rstrip("\r\n")
 
 
 def functions(text: str) -> dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]]:
@@ -1441,7 +1446,7 @@ def unchecked_uses(text: str) -> int:
         return 0
     names, used, statement = {"no_type_check"}, Counter[str](), [""]
     # its tokens and not its tree, which this Python cannot build of a newer one's syntax
-    for t in tokenize.generate_tokens(io.StringIO(text, newline="").readline):
+    for t in tokens(text):
         if t.type == tokenize.NEWLINE or t.string == ";":
             statement = [""]
         elif t.type == tokenize.NAME:
