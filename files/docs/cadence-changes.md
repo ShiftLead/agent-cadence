@@ -14,7 +14,7 @@ the convention (cadence.md §7).
 
 ## 2026-12-25 — The recommended lint set reads JavaScript and TypeScript, from generation 2027-02
 Do: in a repo where git tracks an `eslint.config.*`, first put the package's install into `precheck` ahead of `lint.py`, in a pull request of its own; then, in the one that sets `set = "2027-02"`, run `lint.py --baseline` after the install and give the `Lint-change: <why>` trailer. From then on write each comment to ESLint as `// eslint-disable-next-line <rule> -- <why>`, and after renaming a file with old faults run `lint.py --baseline`, with no trailer.
-See: cadence.md §4.12.13; `agent-cadence run lint.py --help`; TD-334.
+See: cadence.md §4.12.17; `agent-cadence run lint.py --help`; TD-334.
 
 ## 2026-12-24 — The recommended lint set can check Python's types, from generation 2027-01
 Do: to turn it on, have the repo install basedpyright, put `lint.py` after the install in `precheck`, and in one pull request set `set = "2027-01"` and `type-checker = "on"`, run `lint.py --baseline`, and give the `Lint-change: <why>` trailer; `lint.py --measure` says whether it is worth it. Then excuse a type error only by `# pyright: ignore[<rule>] <why>`, and after renaming a file run `lint.py --fix-renames`.

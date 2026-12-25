@@ -34,6 +34,11 @@ test_parity.sh
 # root: test_lift.sh 1 files/ alone
 # root: test_lint.sh 1 lint.py over this checkout, which reads its Python, ruff.toml and docs/cadence.toml
 # root: test_lint_baseline.sh 1 sources tests/fixtures/lint_repo.sh, which uses files/scripts alone
+# root: test_lint_globs.sh 1 sources tests/fixtures/lint_repo.sh, and imports files/scripts/lint.py
+# root: test_lint_js.sh 1 sources tests/fixtures/lint_eslint.sh, whose ESLint is tests/fixtures/eslint/, and runs files/scripts
+# root: test_lint_js_measure.sh 1 sources tests/fixtures/lint_eslint.sh, whose ESLint is tests/fixtures/eslint/
+# root: test_lint_js_pr.sh 1 sources tests/fixtures/lint_eslint.sh, whose ESLint is tests/fixtures/eslint/
+# root: test_lint_js_read.sh 1 sources tests/fixtures/lint_eslint.sh, whose ESLint is tests/fixtures/eslint/
 # root: test_lint_measure.sh 1 sources tests/fixtures/lint_repo.sh too
 # root: test_lint_measure_list.sh 1 sources tests/fixtures/lint_repo.sh too
 # root: test_lint_next.sh 1 sources it too, and runs files/scripts/ledger.py on a fixture

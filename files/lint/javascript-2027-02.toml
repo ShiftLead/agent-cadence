@@ -1,7 +1,7 @@
 # SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/lint/javascript-2027-02.toml
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
 #
-# The recommended lint set for JavaScript and TypeScript, generation 2027-02 (TD-334, cadence.md §4.12.13): the first one that
+# The recommended lint set for JavaScript and TypeScript, generation 2027-02 (TD-334, cadence.md §4.12.17): the first one that
 # covers them. scripts/lint.py runs it through the repo's own ESLint where a repo's `[lint] set` names it. The design is
 # docs/plans/2026-12-24-javascript-and-typescript-lint.md.
 #

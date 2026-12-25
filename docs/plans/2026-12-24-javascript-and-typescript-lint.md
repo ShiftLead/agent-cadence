@@ -140,7 +140,7 @@ One build, TD-334. It comes after TD-335, which is built (#463), since the one r
 - `--measure` runs no ESLint without `--repo-config` and says so, counts with it, and names the `tsc` line where there is a `tsconfig.json`; its `--noEmit` form, run as printed by the suite of real tools, fails on a type error and writes no file; `adopt` of a repo with an ESLint config leaves the table commented out;
 - `--next` cuts a piece of ESLint's faults with their lines and never mixes them with ruff's, and `--next --check` runs no ESLint;
 - under a generation with no JavaScript file ESLint is not run, and taking its config away needs no trailer; a `same-as` file gives the rules of the file it names, and one that names another such file is refused;
-- `cadence.md` §4.12.13 says when JavaScript is read, and that the install goes into `precheck` first and in a pull request before; `bump` says it to a repo on an older set with an ESLint config; `cadence-changes.md` has its line; the new files are in `sync.sh` and the README's table.
+- `cadence.md` §4.12.17 (a rule of its own, since §4.12.13 was at its length) says when JavaScript is read, and that the install goes into `precheck` first and in a pull request before; `bump` says it to a repo on an older set with an ESLint config; `cadence-changes.md` has its line; the new files are in `sync.sh` and the README's table.
 
 **As built** (TD-334, 2026-12-25). The real ESLint 9.39.4 and 10.17.0 behave as *Context* says. The three corrections above, on the globs, `--config` and the environment, are the only changes to the text. Settled in the build, where the text was silent:
 
