@@ -1,4 +1,4 @@
-# ledgerboard v4.0 sha256:e0150a0ee9bba9a9846383cf1af8e6d0fce2144340902c14db9cb4dfdb158d0f
+# ledgerboard v4.1 sha256:985cd7a3e8a04023b7b36592e0b83a1b80353ac8b40e550e428ecf6790a76629
 # SYNCED FILE — canonical copy: ShiftLead/ledgerboard ledgerboard/__init__.py (vendored by agent-cadence as files/scripts/ledgerboard/__init__.py)
 # Edit it there and release; an edit made in a consumer's copy is overwritten by the next vendor or sync.
 """The ledger and board formats, defined once (SPEC.md).
@@ -10233,16 +10233,32 @@ def _moved_tripwire(base: _Tree, head: _Tree) -> list[tuple[str, str]]:
     return _by_file(flags, base, head)
 
 
-def _parted_from(head: _Tree, base: _Tree, num: int) -> int | None:
-    """The number of the entry that ``migrate-body`` parted the head's entry ``num`` from, or None: an entry new at the
-    head, ``Part of`` it, its Why opening with the parted note."""
+def _number_at_head(base: _Tree, head: _Tree, num: int) -> int | None:
+    """The number the head has the base's open entry ``num`` open under: its own, or the one it was given, or None."""
+    if num in head.live or num in head.closed:
+        return num if num in head.live else None
+    there = _twin(num, base.live[num], head.live, base)
+    return next((n for n, t in head.live.items() if t is there), None)
+
+
+def _parted_from(head: _Tree, base: _Tree, num: int) -> tuple[int, int | None] | None:
+    """The entry that ``migrate-body`` parted the head's entry ``num`` from, as its number at the base and at the head
+    (None where the head has it open under none), or None: ``num`` is new at the head, ``Part of`` it, its Why opening
+    with the parted note. The part and its note may each name that entry by the number it had or the one it is given."""
     if num in base.live or num not in head.live:
         return None
     parent, _ = parse_part_of(_record(head.live[num])["part_of_raw"])
     if not parent or "#" in parent:
         return None
-    why = next(iter(_sections_of(head.live[num]).get("why", [])), "")
-    return _num(parent) if why.lower().startswith(PARTED_NOTE.format(tid=parent).lower()) else None
+    named = _num(parent)
+    was = named if named in base.live else next(
+        (n for n in sorted(base.live) if _number_at_head(base, head, n) == named), None)
+    if was is None:
+        return None
+    now = _number_at_head(base, head, was)
+    ids = [parent, _record(base.live[was])["id"], *([_record(head.live[now])["id"]] if now is not None else [])]
+    why = next(iter(_sections_of(head.live[num]).get("why", [])), "").lower()
+    return (was, now) if any(why.startswith(PARTED_NOTE.format(tid=t).lower()) for t in ids) else None
 
 
 def _move_tripwire(base: _Tree, head: _Tree) -> list[tuple[str, str]]:
@@ -10252,10 +10268,8 @@ def _move_tripwire(base: _Tree, head: _Tree) -> list[tuple[str, str]]:
     for num in sorted(base.live):
         text = base.live[num]
         tid = _record(text)["id"]
-        holders = [head.live.get(num)]
-        if holders[0] is None and num not in head.closed:
-            holders = [_twin(num, text, head.live, base)]
-        holders += [head.live[n] for n in sorted(head.live) if _parted_from(head, base, n) == num]
+        holders = [head.live.get(_number_at_head(base, head, num))]
+        holders += [head.live[n] for n in sorted(head.live) if (_parted_from(head, base, n) or (None,))[0] == num]
         holders = [t for t in holders if t is not None]
         for gate in _decisions(text):
             if any(_holds(t, gate) for t in holders):
@@ -10317,10 +10331,11 @@ def _moved_additions(base: _Tree, head: _Tree) -> list[tuple[str, str]]:
         was = base.live.get(num)
         if was is None:
             was = _twin(num, text, base.live, head)
-        if was is None and base.major < MOVED_MAJOR:  # a parted gate is one that was there
-            was = base.live.get(_parted_from(head, base, num))
-        gates = _gates_of(text)
-        gained = [x for x in gates if not _holds(was, x[2])]
+        kept = None  # the head's copy of the entry this one was parted from
+        if was is None and base.major < MOVED_MAJOR and (parted := _parted_from(head, base, num)):
+            was, kept = base.live[parted[0]], head.live.get(parted[1])
+        gates = _gates_of(text)  # a parted gate is one that was there, once the entry it came from has let it go
+        gained = [x for x in gates if not _holds(was, x[2]) or _holds(kept, x[2])]
         if not gained:
             continue
         tid = e["id"]

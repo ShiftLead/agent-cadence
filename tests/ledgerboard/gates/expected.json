@@ -223,6 +223,16 @@
    ]
   ]
  },
+ "a move from a one-file ledger with no Moved from line": {
+  "flags": [],
+  "refused": [
+   [
+    "move-from",
+    "the pull request moves the repo and the ledger's README.md has no `Moved from:` line — nothing says what the move was made from: run migrate-body --moved-from <commit>"
+   ]
+  ],
+  "tripwire": []
+ },
  "a move that archives an entry that had a gate": {
   "flags": [],
   "refused": [],
@@ -378,7 +388,36 @@
    ]
   ]
  },
+ "a move that parts a gate and leaves it where it was": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-002 gains decision (robin) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-002 gains decision (robin) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
  "a move that parts a gate that had no sentence": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that parts an entry and gives it another number, the part naming its new number": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that parts an entry and gives it another number, the part naming its new number, the note by its old": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that parts an entry and gives it another number, the part naming its old number": {
   "flags": [],
   "refused": [],
   "tripwire": []
@@ -402,6 +441,44 @@
     "TD-001 held decision (lee) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
    ]
   ]
+ },
+ "a move that puts a new listed person's gate in place of a listed one's": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (pat) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that renumbers an entry and copies a gate to a part naming its new number": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-002 gains decision (robin) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-002 gains decision (robin) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
+ "a move that renumbers an entry and copies a gate to a part naming its old number": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-002 gains decision (robin) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-002 gains decision (robin) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
  },
  "a move that replaces a listed person's gate": {
   "flags": [],

@@ -16,7 +16,7 @@ the convention (cadence.md §7).
 Do: merge the PR on `lifts/<time>` through step 5 once its precheck is green, with no review where `/cadence`'s review row passes (`gate-sweep-lifts`; a `host-log` gate passes only where this machine's `host-log.toml`, or `check_cadence.py --host-config <file>`, answers for its log). Mend an entry the sweep's `act` item names; closing the PR no longer keeps a gate. Make no PR to tidy the rank file.
 See: cadence.md §2.14.5, §4.6.4, §2.4.4; TD-384.
 
-## 2026-12-25 — Closing a board item also repoints the links to it, and ledgerboard is v4.0
+## 2026-12-25 — Closing a board item also repoints the links to it, and ledgerboard is v4.1
 Do: before your pin moves to this, run `agent-cadence run ledger.py migrate-body` as its own PR (`--check` says if anything is left). After a close, commit every board file `done` changed, `README.md` and other items included: the check passes them as part of that one edit.
 See: cadence.md §4.5, §3.4.1, §2.12.5; TD-346.
 

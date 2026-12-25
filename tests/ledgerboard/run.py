@@ -114,7 +114,8 @@ Fixtures, each an invented input and its expected JSON:
 - ``gates/cases.json`` → ``gates/expected.json`` (v4.0, TD-418): the merge check where the base declares 4, and of
   the pull request that moves a repo — ``tripwire()`` on each gate that goes away and ``uncovered_decisions()`` on
   each one added: each road passed and refused, a covered part's rows, the person's own road with its bytes changed,
-  and a ledger below 4 read as before. Of a move (TD-447): no gate taken off, but an unlisted person's replaced; no
+  and a ledger below 4 read as before. Of a move (TD-447): no gate taken off, but an unlisted person's replaced, a parted
+  gate copied and an entry both parted and renumbered (TD-449) among them; no
   going back below 4; ``Moved from:``, the board's lines and the Log line of each item closed as moved; and
   ``moved_behind()`` over a case's ``behind`` trees.
 - ``person_verdict/cases.json`` → ``person_verdict/expected.json`` (v4.0, TD-415): ``person_pr_verdict()`` of each
