@@ -2076,7 +2076,8 @@ def writers_made(base: str, head: str, frm: str = "", to: str = "", moves: dict[
 def _writers_made(base: str, head: str, frm: str, to: str, moves: dict[str, str]) -> bool:
     if moves:   # the head's words as they were given, before the close rewrote their links
         given = _relinked(head, to, frm, {new: old for old, new in moves.items()})
-        return _replayed(base, given, head, lambda t: _relinked(t, frm, to, moves))
+        # and as the head has them: undoing a relink respells a link the close left alone (`./archive/…`)
+        return any(_replayed(base, h, head, lambda t: _relinked(t, frm, to, moves)) for h in dict.fromkeys((given, head)))
     return _replayed(base, head, head, lambda t: t)
 
 

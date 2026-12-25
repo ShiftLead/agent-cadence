@@ -173,6 +173,8 @@ case("TD-346: the close, with a reply and a snooze of the item that links to it,
      C.board_of({**LHEAD, path(iid(2), TO1): ed(LHEAD[path(iid(2), TO1)], ("snooze", {"to": F2}), ("reply", {"reply": "ok", "by": "Pat"}))}), True)
 case("TD-346: a close whose reason holds a relative link", lbase,
      C.board_of(closed_by_writer(LTREE, 1, why="see [the plan](../plans/key.md)")), True)
+case("TD-346: beside a real close, a reply that links the archived item in a spelling the relink leaves alone", lbase,
+     C.board_of({**LHEAD, path(iid(2), TO1): ed(LHEAD[path(iid(2), TO1)], ("reply", {"reply": f"see [it](./{apath})", "by": "Pat"}))}), True)
 case("TD-346: beside a real close, a repointed archived item moved to another month", lbase,
      C.board_of({**{k: v for k, v in LHEAD.items() if k != path(iid(3), ARC)},
                  f"{D}/archive/1999-01/{iid(3)}.md": LHEAD[path(iid(3), ARC)]}), False, "archived item changed")

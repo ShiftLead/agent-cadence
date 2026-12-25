@@ -96,7 +96,7 @@ would change and writes nothing. Exit 1 when an entry was refused, or under ``--
 ``migrate-body`` (TD-283) is ``fmt``'s twin over ledgerboard's ``plan_migrate_body()`` (v3.3, its TD-133): each
 entry's body leads respelled so ``--check`` flags none of ``lead-form``, ``glued-lead`` or ``field-lines``
 (``fence-open`` it does not rewrite: that is a hand fix). The same scope, ``--check`` and exits. Run it on a
-repo's ledger, as its own PR, before the repo takes ledgerboard v4.0, which reads a body strictly (cadence.md §2.12.5).
+repo's ledger, as its own PR, before the repo takes ledgerboard v4.0 or later, which reads a body strictly (cadence.md §2.12.5).
 
 ``new`` (TD-198) files one entry in a v2 ledger: ``docs/ledger/TD-NNN.md`` from ledgerboard's writer,
 ``plan_new()`` (TD-188), so canonical by construction — a flag per header field (``--priority``, ``--type``,
@@ -1070,7 +1070,7 @@ REWRITES = {   # a whole-ledger rewrite: (its ledgerboard plan, its info key, th
     "fmt": ("plan_fmt", "formatted", "formatted", "write each entry of a v2 ledger in canonical form (ledgerboard SPEC)"),
     "migrate-body": ("plan_migrate_body", "migrated", "migrated",
                      "rewrite each entry of a v2 ledger so --check flags no lead-form, glued-lead or field-lines "
-                     "(ledgerboard v3.3); run it before the repo takes ledgerboard v4.0, which reads a body strictly"),
+                     "(ledgerboard v3.3); run it before the repo takes ledgerboard v4.0 or later, which reads a body strictly"),
 }
 
 
