@@ -8,6 +8,7 @@
 # untaken one; a v1 ledger, two stdin sections and missing --priority/--why are usage errors.
 # One run names every refusal, and --help says the rules it refuses on (TD-313) and the values Type and
 # Priority take; a refusal under --id names that id (TD-350).
+# A run judges each different ledger once and parses each text once (TD-353).
 # Offline: origin is a local bare repo, the roster a temp dir; HOME/XDG are temp dirs.
 set -u
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -269,6 +270,40 @@ for c in new set; do
   grep -q -- '--priority PRIORITY .*High, Medium or Low' <<< "$h" && grep -q -- '--type TYPE .*debt or feature' <<< "$h" \
     && ok "$c --help names the values Priority and Type take" || bad "$c help: $h"
 done
+
+# --- TD-353: one run judges each different ledger once and parses each text once. Counted inside the package, below its
+# run's memory: a refused new reads two ledgers (before and after), one that files three (after under the provisional id
+# and under the real one), a set two. A second resolver object, day or run would double them.
+cat > "$TMP/count.py" <<'PY'
+import sys
+from collections import Counter
+sys.path.insert(0, sys.argv[1])
+import ledger as L
+judged, parsed = [], Counter()
+judge, parse = L.LB._judge, L.LB._parse_entries
+def _judge(*a, **k):
+    judged.append(a[0])
+    return judge(*a, **k)
+def _parse(text):
+    parsed[text] += 1
+    return parse(text)
+L.LB._judge, L.LB._parse_entries = _judge, _parse
+rc = L.main(sys.argv[2:])
+again = sum(n - 1 for n in parsed.values())
+print(f"rc={rc} judged={len(judged)} different={len(set(judged))} parsed={'some' if parsed else 'none'} again={again}")
+PY
+count() { (cd "$W" && python3 "$TMP/count.py" "$DC/files/scripts" "$@" 2>"$TMP/err" | tail -1); }
+got=$(count new --title counted --priority Low --type bug --why "$TMP/why.md")
+[ "$got" = "rc=1 judged=2 different=2 parsed=some again=0" ] && grep -q "unknown Type 'bug'" "$TMP/err" \
+  && ok "a refused new judges two ledgers, each once, and parses no text twice" || bad "refused new: $got: $(cat "$TMP/err")"
+got=$(count new --title counted --priority Low --blocked-by "ghost#TD-001" --why "$TMP/why.md")
+[ "$got" = "rc=0 judged=3 different=3 parsed=some again=0" ] \
+  && [ "$(grep -c 'note — ℹ .*ghost#TD-001 is not checked — ' "$TMP/err")" = 1 ] \
+  && ok "a new that files judges three ledgers, each once, parses no text twice, and still notes a blocker whose repo is not here" \
+  || bad "filing new: $got: $(cat "$TMP/err")"
+got=$(count set TD-001 --priority High)
+[ "$got" = "rc=0 judged=2 different=2 parsed=some again=0" ] \
+  && ok "a set judges two ledgers, each once, and parses no text twice" || bad "set: $got: $(cat "$TMP/err")"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
