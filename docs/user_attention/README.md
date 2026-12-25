@@ -4,6 +4,7 @@ Ledgerboard: 3
 Swept: 2026-09-22 (kmaster, quick)
 
 People: Paul
+Not answers: Not clear: rewrite this line — the person could not follow it. | Not clear: rewrite it — the person could not follow it.
 
 Items that need Paul to act or decide, plus in-flight work parked by a session. Sessions add
 entries **the moment they arise** and close them when handled — never delete (see

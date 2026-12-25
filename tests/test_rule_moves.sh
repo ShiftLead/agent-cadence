@@ -78,6 +78,7 @@ holds "check_cadence.py --help: a decide lift (§4.6.2)" "$TMP/check" <<'P'
 ledgerboard's lift_pr_verdict
 one commit under the board's decide subject, a v3 board whose base has People:
 a board change of one item, a `decide` whose Context names one entry and one gate and that was not answered before
+a Decided: whose text the base board's `Not answers:` line lists is no answer
 the edit_item() answer (a delegate's only where the board's Delegates: covers it) and the ledger decide_lift() writes
 its Log date within a day of the PR's opening and not after the merge, and its Decided: date from a day before the opening to a day after the merge
 For another repo's entry the lift is the board's answer alone, its person and the answerer on People:.

@@ -99,6 +99,29 @@ IFS=$'\t' read -r st cls det <<< "$(COMMITS=2 judge merged 2026-01-15T09:00:00Z)
 [ "$st" = fail ] && echo "$det" | grep -q "is not a decide lift" && ok "the same tip from a two-commit PR takes review (TD-224)" || bad "merged two-commit lift: $st $det"
 git -C "$R" reset -q --hard origin/main
 
+# TD-337: a base `Decided:` the board's `Not answers:` line lists (ShiftLead's Not clear) is no answer. main takes a
+# verdict case's own base overlay, so the item stands marked at the PR's base.
+NC="Not clear: rewrite this line — the person could not follow it."
+nc_case() {  # $1 = a verdict case with a base overlay, $2 = the commit's subject
+  git -C "$R" switch -q -C marked "$PLAIN"; cp -r "$V/cases/$1/base/docs/." "$R/docs/"
+  git -C "$R" add -A; git -C "$R" commit -qm "the item is marked"
+  git -C "$R" push -qf origin marked:main 2>/dev/null
+  case_pr "$1" "$2"
+}
+PLAIN=$(git -C "$R" rev-parse origin/main)
+nc_case "an answer over an item marked not clear" "$DECIDE"
+IFS=$'\t' read -r st cls det co <<< "$(judge open 2026-01-15T09:00:00Z)"
+[ "$st" = pass ] && [ "$co" = decide-lift ] && ok "TD-337: the person's answer over a declared Not clear is a decide lift, no comment" || bad "answer over not clear: $st $co $det"
+nc_case "an item marked not clear again" "board: decide Warm the cache nightly?: $NC (session w-1)"
+IFS=$'\t' read -r st cls det co <<< "$(judge open 2026-01-15T09:00:00Z)"
+[ "$st" = fail ] && [ "$co" = None ] && echo "$det" | grep -q "no answer over no answer" \
+  && ok "TD-337: a second Not clear over the first takes review" || bad "not clear again: $st $co $det"
+nc_case "an answer over not clear on a board declaring no not answers" "$DECIDE"
+IFS=$'\t' read -r st cls det co <<< "$(judge open 2026-01-15T09:00:00Z)"
+[ "$st" = fail ] && [ "$co" = None ] && echo "$det" | grep -q "re-answer" \
+  && ok "TD-337: with no Not answers: line the same answer is a re-answer and takes review" || bad "undeclared not clear: $st $co $det"
+git -C "$R" push -qf origin "$PLAIN:main" 2>/dev/null
+
 # opened two days after the answer's date: out of the window, so ordinary review — with no comment, a fail naming why
 case_pr "$LIFT" "$DECIDE"
 IFS=$'\t' read -r st cls det <<< "$(judge open 2026-01-18T09:00:00Z)"

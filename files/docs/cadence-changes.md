@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-25 — A board declares the texts that answer nothing, so an answer after Not clear needs no review
+Do: on a board whose items ShiftLead's **Not clear** can mark, add to its `README.md`, beside `People:`, the line `Not answers: Not clear: rewrite this line — the person could not follow it. | Not clear: rewrite it — the person could not follow it.` The person's real answer then passes the review row as a first answer. Without the line it still takes review.
+See: cadence.md §4.6.2, §3.3; TD-337.
+
 ## 2026-12-25 — A gate sweep's lifts are one pull request, merged on the cadence check with no review
 Do: merge the PR on `lifts/<time>` through step 5 once its precheck is green, with no review where `/cadence`'s review row passes (`gate-sweep-lifts`; a `host-log` gate passes only where this machine's `host-log.toml`, or `check_cadence.py --host-config <file>`, answers for its log). Mend an entry the sweep's `act` item names; closing the PR no longer keeps a gate. Make no PR to tidy the rank file.
 See: cadence.md §2.14.5, §4.6.4, §2.4.4; TD-384.
