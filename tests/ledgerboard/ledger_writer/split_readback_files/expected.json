@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "split",
+  "refused": "the split would not read as its files say (TD-001.md: an HTML comment is not closed in the file — it would hide the next entry) — nothing was split"
+ }
+}

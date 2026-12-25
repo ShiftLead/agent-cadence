@@ -54,7 +54,7 @@
    "ok": "## **Go on the parts?**\n\n**Kind:** decide\n**Added:** 2026-01-06\n**Session:** w-1\n**Context:** TD-500 decision (pat)\n**Parts:** TD-501, TD-502\n**Due:** 2026-01-20\n**Answers:** Go (default) | Not yet | One more round\n**Decided:** 2026-01-15 by pat — Go\n**Closed:** 2026-01-15 — lifted\n"
   },
   "no_gate_refused": {
-   "refused": "only an item whose Context names a gate is closed by its answer"
+   "refused": "only an item whose Context names exactly one gate is closed by its answer"
   },
   "not_a_decide_refused": {
    "refused": "only a decide closes the item it answers (close)"
@@ -258,10 +258,20 @@
     "TD-501": "## TD-501: The first part, waiting on the same go and an entry\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-9, decision (pat)\n**Part of:** TD-500\n\n**Why:** the first half of the work.\n\n**Ask:** the parent's go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"\n"
    }
   },
+  "kept_waiting_on_commented_gate": {
+   "ok": {
+    "TD-583": "## TD-583: A comment on the gates\n\n**Priority:** Low <!-- was High -->\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-9, decision (pat) <!-- asked in review -->\n**Tracker:** a <!-- x --> b\n\n**Why:** a reason.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"\n"
+   }
+  },
   "lift_parent_go": {
    "ok": {
     "TD-500": "## TD-500: A parent waiting on its go\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n\n**Why:** the design is still being shaped.\n\n**Ask:** say go once the parts read right.\n\n**Log:**\n- 2026-01-02: filed by pat, session w-1: \"file the parent\"\n- 2026-01-02: gate added: decision (Pat)\n- 2026-01-15: gate lifted: decision (Pat) — by pat; answer \"Go\"\n- 2026-01-15: gate lift skipped: TD-502 no longer carries decision (Pat)\n",
     "TD-501": "## TD-501: The first part, waiting on the same go and an entry\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-9\n**Part of:** TD-500\n\n**Why:** the first half of the work.\n\n**Ask:** the parent's go.\n\n**Log:**\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
+  "listed_waiting_lifts_nothing": {
+   "ok": {
+    "TD-521": "## TD-521: Its one part, waiting only on the go\n\n**Priority:** Low\n**Type:** feature\n**Added:** 2026-01-04\n**Status:** Open\n**Blocked by:** decision (Pat)\n**Part of:** TD-520\n\n**Why:** the only part.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (Pat) — by pat; answer \"Not yet\"\n"
    }
   },
   "mismatched_snapshot_refused": {
@@ -271,9 +281,26 @@
    "refused": "TD-599, a part the item lists, is not among the entries given"
   },
   "no_people_line": {
+   "refused": "TD-500's decision (pat) cannot be lifted by an answer on this board: it has no People: line, so the merge gate does not count it — add a People: line naming pat, or log the lift with ; no board item"
+  },
+  "no_people_line_event": {
    "ok": {
-    "TD-500": "## TD-500: A parent waiting on its go\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n\n**Why:** the design is still being shaped.\n\n**Ask:** say go once the parts read right.\n\n**Log:**\n- 2026-01-02: filed by pat, session w-1: \"file the parent\"\n- 2026-01-02: gate added: decision (Pat)\n- 2026-01-15: gate lifted: decision (Pat) — by pat; answer \"Go\"\n- 2026-01-15: gate lift skipped: TD-502 no longer carries decision (Pat)\n",
-    "TD-501": "## TD-501: The first part, waiting on the same go and an entry\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-9\n**Part of:** TD-500\n\n**Why:** the first half of the work.\n\n**Ask:** the parent's go.\n\n**Log:**\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+    "TD-530": "## TD-530: Waits on a vendor's merged PR\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-05\n**Status:** Open\n\n**Why:** the vendor's fix must land first.\n\n**Event (vendor-ships):** the vendor merges its fix.\ncheck: pr-merged acme/tools#42\n\n**Log:**\n- 2026-01-05: gate added: event (vendor-ships)\n- 2026-01-15: gate lifted: event (vendor-ships) — by pat; answer \"Go\"\n"
+   }
+  },
+  "no_people_line_not_yet": {
+   "ok": {
+    "TD-500": "## TD-500: A parent waiting on its go\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (Pat)\n\n**Why:** the design is still being shaped.\n\n**Ask:** say go once the parts read right.\n\n**Log:**\n- 2026-01-02: filed by pat, session w-1: \"file the parent\"\n- 2026-01-02: gate added: decision (Pat)\n- 2026-01-15: kept waiting: decision (Pat) — by pat; answer \"Not yet\"\n",
+    "TD-501": "## TD-501: The first part, waiting on the same go and an entry\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-9, decision (pat)\n**Part of:** TD-500\n\n**Why:** the first half of the work.\n\n**Ask:** the parent's go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"\n"
+   }
+  },
+  "no_people_line_nothing_left": {
+   "ok": {}
+  },
+  "no_people_line_work_order": {
+   "ok": {
+    "TD-500": "## TD-500: A parent waiting on its go\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (Pat)\n\n**Why:** the design is still being shaped.\n\n**Ask:** say go once the parts read right.\n\n**Log:**\n- 2026-01-02: filed by pat, session w-1: \"file the parent\"\n- 2026-01-02: gate added: decision (Pat)\n- 2026-01-15: kept waiting: decision (Pat) — by pat; answer \"One more round\"\n",
+    "TD-501": "## TD-501: The first part, waiting on the same go and an entry\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-9, decision (pat)\n**Part of:** TD-500\n\n**Why:** the first half of the work.\n\n**Ask:** the parent's go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"One more round\"\n"
    }
   },
   "no_people_line_wrong_person_refused": {
@@ -290,6 +317,17 @@
     "TD-521": "## TD-521: Its one part, waiting only on the go\n\n**Priority:** Low\n**Type:** feature\n**Added:** 2026-01-04\n**Status:** Open\n**Part of:** TD-520\n\n**Why:** the only part.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: gate lifted: decision (Pat) — by pat; answer \"Go\"\n"
    }
   },
+  "question_mark_tail_refused": {
+   "refused": "TD-580's decision (pat) cannot be lifted by an answer on this item: its Context goes on past the gate, so the merge gate does not count it — answer an item naming the entry and the gate alone (the sweep files one when it can), or, while none is open, log the lift with ; no board item"
+  },
+  "spaced_dots_tail_refused": {
+   "refused": "TD-580's decision (pat) cannot be lifted by an answer on this item: its Context goes on past the gate, so the merge gate does not count it — answer an item naming the entry and the gate alone (the sweep files one when it can), or, while none is open, log the lift with ; no board item"
+  },
+  "trailing_dot_lifts": {
+   "ok": {
+    "TD-580": "## TD-580: Waits on a go, or a hold with a note\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-04\n**Status:** Open\n\n**Why:** the build waits on the person's answer.\n\n**Ask:** go, or hold with a note.\n\n**Log:**\n- 2026-01-04: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+   }
+  },
   "two_lifts_second_label": {
    "ok": {
     "TD-521": "## TD-521: Its one part, waiting only on the go\n\n**Priority:** Low\n**Type:** feature\n**Added:** 2026-01-04\n**Status:** Open\n**Part of:** TD-520\n\n**Why:** the only part.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: gate lifted: decision (Pat) — by PAT; answer \"db\"\n"
@@ -298,6 +336,38 @@
   "two_lifts_waiting": {
    "ok": {
     "TD-521": "## TD-521: Its one part, waiting only on the go\n\n**Priority:** Low\n**Type:** feature\n**Added:** 2026-01-04\n**Status:** Open\n**Blocked by:** decision (Pat)\n**Part of:** TD-520\n\n**Why:** the only part.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (Pat) — by pat; answer \"Not yet\"\n"
+   }
+  },
+  "words_after_gate_archived_part": {
+   "ok": {
+    "TD-520": "## TD-520: A parent that carries no gate of its own\n\n**Priority:** Low\n**Type:** feature\n**Added:** 2026-01-04\n**Status:** Open\n\n**Why:** its parts wait, not it.\n\n**Log:**\n- 2026-01-15: gate lift skipped: TD-506 no longer carries decision (pat)\n"
+   }
+  },
+  "words_after_gate_event": {
+   "ok": {
+    "TD-530": "## TD-530: Waits on a vendor's merged PR\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-05\n**Status:** Open\n\n**Why:** the vendor's fix must land first.\n\n**Event (vendor-ships):** the vendor merges its fix.\ncheck: pr-merged acme/tools#42\n\n**Log:**\n- 2026-01-05: gate added: event (vendor-ships)\n- 2026-01-15: gate lifted: event (vendor-ships) — by pat; answer \"Go\"\n"
+   }
+  },
+  "words_after_gate_no_people": {
+   "refused": "TD-580's decision (pat) cannot be lifted by an answer on this item: its Context goes on past the gate, so the merge gate does not count it — answer an item naming the entry and the gate alone (the sweep files one when it can), or, while none is open, log the lift with ; no board item"
+  },
+  "words_after_gate_not_yet": {
+   "ok": {
+    "TD-580": "## TD-580: Waits on a go, or a hold with a note\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-04\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** the build waits on the person's answer.\n\n**Ask:** go, or hold with a note.\n\n**Log:**\n- 2026-01-04: gate added: decision (pat)\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"\n"
+   }
+  },
+  "words_after_gate_nothing_left": {
+   "ok": {}
+  },
+  "words_after_gate_part_carries": {
+   "refused": "TD-520's decision (pat) cannot be lifted by an answer on this item: its Context goes on past the gate, so the merge gate does not count it — answer an item naming the entry and the gate alone (the sweep files one when it can), or, while none is open, log the lift with ; no board item"
+  },
+  "words_after_gate_refused": {
+   "refused": "TD-580's decision (pat) cannot be lifted by an answer on this item: its Context goes on past the gate, so the merge gate does not count it — answer an item naming the entry and the gate alone (the sweep files one when it can), or, while none is open, log the lift with ; no board item"
+  },
+  "words_before_gate_lifts": {
+   "ok": {
+    "TD-580": "## TD-580: Waits on a go, or a hold with a note\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-04\n**Status:** Open\n\n**Why:** the build waits on the person's answer.\n\n**Ask:** go, or hold with a note.\n\n**Log:**\n- 2026-01-04: gate added: decision (pat)\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
    }
   },
   "work_order_keeps_waiting": {
@@ -318,6 +388,15 @@
  "lift_gate": {
   "archived_refused": {
    "refused": "TD-550 is archived — a gate is lifted only on an open entry"
+  },
+  "blocked_comment_kept": {
+   "ok": "## TD-583: A comment on the gates\n\n**Priority:** Low <!-- was High -->\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-9 <!-- asked in review -->\n**Tracker:** a <!-- x --> b\n\n**Why:** a reason.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+  },
+  "blocked_comment_only_left": {
+   "ok": "## TD-584: A comment on the only gate\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- asked in review -->\n\n**Why:** a reason.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
+  },
+  "blocked_comment_runs_on_refused": {
+   "refused": "Blocked by holds an HTML comment that does not close on its line, so a rewrite of the field would cut it — close it on that line, or move it below the header, by hand"
   },
   "decision_answer": {
    "ok": "## TD-501: The first part, waiting on the same go and an entry\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-9\n**Part of:** TD-500\n\n**Why:** the first half of the work.\n\n**Ask:** the parent's go.\n\n**Log:**\n- 2026-01-15: gate lifted: decision (pat) — by pat; answer \"Go\"\n"
@@ -448,6 +527,9 @@
   "event_suffix_refused": {
    "refused": "lifting event (vendor-ships) takes no suffix"
   },
+  "header_comment_kept": {
+   "ok": "## TD-581: A comment in the header block\n\n**Priority:** Medium<!-- was High -->\n**Added:** 2026-01-02\n**Status:** Open\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-15: gate lifted: until 2026-01-12 — by host-a; date reached\n"
+  },
   "not_a_gate_refused": {
    "refused": "a gate is decision (<person>), until YYYY-MM-DD or event (<name>), one of them, not 'hold'"
   },
@@ -457,11 +539,17 @@
   "old_form_refused": {
    "refused": "TD-560 does not carry decision (pat)"
   },
+  "open_fence_refused": {
+   "refused": "after the lift the entry would not read back as meant — edit by hand"
+  },
   "override": {
    "ok": "## TD-500: A parent waiting on its go\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n\n**Why:** the design is still being shaped.\n\n**Ask:** say go once the parts read right.\n\n**Log:**\n- 2026-01-02: filed by pat, session w-1: \"file the parent\"\n- 2026-01-02: gate added: decision (Pat)\n- 2026-01-15: gate lifted: decision (Pat) — by sam; override: pat is away for a month\n"
   },
   "override_of_an_event_refused": {
    "refused": "an override lifts a decision, not event (vendor-ships)"
+  },
+  "override_with_a_comment_refused": {
+   "refused": "the lift's words hold an HTML comment, which the Log does not read, so its line would not read back as written — give the words without it"
   },
   "override_with_answer_refused": {
    "refused": "lifting decision (pat) takes no answer"
@@ -486,6 +574,9 @@
   "already_carried_refused": {
    "refused": "the entry already waits on decision (Sam) — lift decision (pat) instead"
   },
+  "blocked_comment_kept": {
+   "ok": "## TD-583: A comment on the gates\n\n**Priority:** Low <!-- was High -->\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-9, decision (sam) <!-- asked in review -->\n**Tracker:** a <!-- x --> b\n\n**Why:** a reason.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: gate reassigned: decision (pat) → decision (sam) — by pat; pat is away\n"
+  },
   "no_why_refused": {
    "refused": "the reassign's why needs its words"
   },
@@ -500,6 +591,12 @@
   },
   "same_person_refused": {
    "refused": "a reassign names another person: decision (pat) is already PAT's"
+  },
+  "why_with_a_comment_refused": {
+   "refused": "the reassign's words hold an HTML comment, which the Log does not read, so its line would not read back as written — give the words without it"
+  },
+  "why_with_half_a_comment": {
+   "ok": "## TD-500: A parent waiting on its go\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (sam)\n\n**Why:** the design is still being shaped.\n\n**Ask:** say go once the parts read right.\n\n**Log:**\n- 2026-01-02: filed by pat, session w-1: \"file the parent\"\n- 2026-01-02: gate added: decision (Pat)\n- 2026-01-15: gate reassigned: decision (Pat) → decision (sam) — by pat; pat is away --> for now\n"
   }
  },
  "reassigns": [

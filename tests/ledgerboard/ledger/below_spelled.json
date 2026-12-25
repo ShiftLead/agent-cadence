@@ -1,0 +1,983 @@
+{
+ "blocked": [
+  "TD-711",
+  "TD-715",
+  "TD-723",
+  "TD-717",
+  "TD-729",
+  "TD-730",
+  "TD-712",
+  "TD-713",
+  "TD-714",
+  "TD-719",
+  "TD-720",
+  "TD-721",
+  "TD-722"
+ ],
+ "check": [
+  {
+   "field": "blocked by",
+   "id": "TD-711",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-711: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-712",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-712: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-713",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-713: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-714",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-714: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-715",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-715: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-716: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-716: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-716: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-719",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-719: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-720",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-720: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-721",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-721: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-722",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-722: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-723",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-723: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-725: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-725: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-725: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-726: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-726: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-726: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-727",
+   "kind": "priority",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-727: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "priority",
+   "id": "TD-728",
+   "kind": "priority",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-728: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-729",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-729: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-717",
+   "kind": "misplaced-name",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-717: a body section named blocked-by belongs in the header — remove it with edit TD-717 --section blocked-by --remove"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-724",
+   "kind": "misplaced-name",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-724: its body has 2 sections named blocked by, which belongs in the header — edit and --remove refuse a name two sections share: merge them and fix it by hand"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "TD-711",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-711: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-712",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-712: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-713",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-713: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-714",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-714: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-715",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-715: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-716: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-716: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-716: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-719",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-719: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-720",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-720: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-721",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-721: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-722",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-722: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-723",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-723: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-725: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-725: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-725: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-726: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-726: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-726: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-727",
+   "kind": "priority",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-727: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "priority",
+   "id": "TD-728",
+   "kind": "priority",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-728: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-729",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-729: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-717",
+   "kind": "misplaced-name",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-717: a body section named blocked-by belongs in the header — remove it with edit TD-717 --section blocked-by --remove"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-724",
+   "kind": "misplaced-name",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-724: its body has 2 sections named blocked by, which belongs in the header — edit and --remove refuse a name two sections share: merge them and fix it by hand"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "part of": "TD-711",
+    "priority": "High",
+    "status": "Open",
+    "type": "debt"
+   },
+   "id": "TD-725",
+   "key": "1|0|000725",
+   "part_of": "TD-711",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "High",
+   "title": "The other three names twice, the exact spelling second",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "part of": "TD-711",
+    "priority": "Medium",
+    "status": "Open",
+    "type": "feature"
+   },
+   "id": "TD-716",
+   "key": "2|1|000716",
+   "part_of": "TD-711",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "The other three names below the header, each in another spelling",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "part of": "TD-711",
+    "priority": "Medium",
+    "status": "Open",
+    "type": "feature"
+   },
+   "id": "TD-726",
+   "key": "2|1|000726",
+   "part_of": "TD-711",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "The other three names twice, the exact spelling empty or absent",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-711",
+   "key": "1|0|000711",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [
+    "TD-716",
+    "TD-725",
+    "TD-726"
+   ],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blocker below the header, in lower case",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-711"
+   ],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-711",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-715",
+   "key": "1|0|000715",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blocker glued under the Why, two spaces in its name and one after it",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-711"
+   ],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-711",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-723",
+   "key": "1|0|000723",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "One blocker written twice",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-711"
+   ],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-711",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-717",
+   "key": "3|0|000717",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "The header names its blocker, so the line in the body is a misplaced section",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-711"
+   ],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-711",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-729",
+   "key": "3|0|000729",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "The Kelvin sign below the header is a k",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-711"
+   ],
+   "card_key": "1|0|000711",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-711",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-730",
+   "key": "3|0|000730",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "The Kelvin sign in the header is a k",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000712",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-712",
+   "key": "1|0|000712",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blocker below the header, hyphenated",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000713",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-713",
+   "key": "1|0|000713",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blocker below the header, both words capitalised",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000714",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-714",
+   "key": "1|0|000714",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blocker below the header, in capitals with an underscore",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000719",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-719",
+   "key": "1|0|000719",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "An empty blocker in another spelling, then one in the exact spelling",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000720",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-720",
+   "key": "1|0|000720",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "An empty blocker in the exact spelling, then one in another",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000721",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-702, decision (Pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-721",
+   "key": "1|0|000721",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A closed blocker in another spelling, then a decision in the exact spelling",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (Pat)"
+   ],
+   "card_key": "1|0|000722",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (Pat), TD-702",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-722",
+   "key": "1|0|000722",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A decision in another spelling, then a closed blocker in the exact spelling",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000724",
+   "cross_repo": [],
+   "fields": {
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-724",
+   "key": "1|0|000724",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "High",
+   "title": "Two empty blockers hold nothing",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000718",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-718",
+   "key": "3|0|000718",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "Names that only look like the field",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "4|0|000727",
+   "cross_repo": [],
+   "fields": {
+    "status": "Open"
+   },
+   "id": "TD-727",
+   "key": "4|0|000727",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "?",
+   "title": "A dotless i or a dotted I below the header makes another name",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "4|0|000728",
+   "cross_repo": [],
+   "fields": {
+    "pri̇ority": "High",
+    "prıority": "High",
+    "status": "Open"
+   },
+   "id": "TD-728",
+   "key": "4|0|000728",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "?",
+   "title": "The same names in the header are other fields there too",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-711",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-711: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-712",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-712: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-713",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-713: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-714",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-714: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-715",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-715: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-716: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-716: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-716",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-716: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-719",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-719: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-720",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-720: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-721",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-721: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-722",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-722: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-723",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-723: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-725: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-725: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-725",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-725: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-726: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-726: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "part of",
+   "id": "TD-726",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-726: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-727",
+   "kind": "priority",
+   "level": "info",
+   "text": "ℹ TD-727: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "priority",
+   "id": "TD-728",
+   "kind": "priority",
+   "level": "info",
+   "text": "ℹ TD-728: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-729",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-729: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  }
+ ],
+ "pickable": [
+  "TD-725",
+  "TD-716",
+  "TD-726",
+  "TD-724",
+  "TD-718",
+  "TD-727",
+  "TD-728"
+ ],
+ "rows": []
+}

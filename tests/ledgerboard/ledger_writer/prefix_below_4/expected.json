@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "prefix",
+  "refused": "ledger/README.md does not declare `Ledgerboard: 4`, which a ledger with a `Prefix:` line must: move the ledger to 4 first, in a change of its own, then name it"
+ }
+}

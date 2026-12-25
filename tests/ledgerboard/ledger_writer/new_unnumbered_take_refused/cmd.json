@@ -1,0 +1,21 @@
+{
+ "argv": [
+  "new",
+  "--unnumbered",
+  "--nonce",
+  "1a2b3c4d",
+  "--title",
+  "Give the export a header row",
+  "--priority",
+  "Low",
+  "--why",
+  "why.md",
+  "--take",
+  "00000000000000000000000000000000",
+  "--ledger",
+  "ledger",
+  "--today",
+  "2026-01-15",
+  "--json"
+ ]
+}

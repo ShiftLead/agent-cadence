@@ -106,3 +106,26 @@ Ledgerboard: 2
 **Answers:** Works — I'll archive the check | Not yet — nobody looks until you say | Not right: <what it printed> — I'll file what you saw
 
 **Lifts:** Works
+
+## TD-310: The widget's finish waits on pat, its Ask running past its line
+
+**Priority:** Medium
+**Added:** 2026-10-01
+**Status:** Open
+**Blocked by:** decision (pat)
+
+**Ask:** Should the widget be matt?
+or gloss?
+
+The samples are on the shelf.
+
+## TD-311: The widget's lid waits on pat, its old-form answers refused
+
+**Priority:** Medium
+**Added:** 2026-10-01
+**Status:** Open
+**Blocked by:** decision (pat)
+
+**Ask:** Should the widget have a lid?
+
+**Answers**: Go — I'll add it | Not yet — nobody adds it until you say

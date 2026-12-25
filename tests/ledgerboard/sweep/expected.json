@@ -156,6 +156,38 @@
       "Works"
      ],
      "text": "Did the import read the widget's name?"
+    },
+    {
+     "answers": [
+      "Go",
+      "Not yet"
+     ],
+     "context": "TD-310 decision (pat)",
+     "default": null,
+     "detail": {
+      "context": "TD-310 (The widget's finish waits on pat, its Ask running past its line) waits on decision (pat), and no board item asked for it",
+      "question": "Should the widget be matt?",
+      "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+     },
+     "kind": "decide",
+     "lifts": null,
+     "text": "Should the widget be matt?"
+    },
+    {
+     "answers": [
+      "Go",
+      "Not yet"
+     ],
+     "context": "TD-311 decision (pat)",
+     "default": null,
+     "detail": {
+      "context": "TD-311 (The widget's lid waits on pat, its old-form answers refused) waits on decision (pat), and no board item asked for it; its own answers could not be offered (the ledger check names why)",
+      "question": "Should the widget have a lid?",
+      "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+     },
+     "kind": "decide",
+     "lifts": null,
+     "text": "Should the widget have a lid?"
     }
    ]
   }
@@ -372,14 +404,7 @@
    "error": "Refused"
   },
   "colon after the bold": {
-   "ok": {
-    "answers": [
-     "Go",
-     "Not yet"
-    ],
-    "default": null,
-    "lifts": null
-   }
+   "error": "Refused"
   },
   "empty answers": {
    "error": "Refused"
@@ -1231,6 +1256,1323 @@
    }
   }
  },
+ "moved": {
+  "bare": {
+   "builds": [
+    {
+     "done_when": "TD-5 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-5.",
+     "gate": "event (beta)",
+     "id": "TD-5",
+     "title": "A check that another entry waits on is broken",
+     "why": "TD-5 (\"A check that is broken\") waits on `event (beta)`, and its check is broken.",
+     "wrong": "broken"
+    },
+    {
+     "done_when": "TD-6 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-6.",
+     "gate": "event (gamma)",
+     "id": "TD-6",
+     "title": "A check that another entry waits on can no longer pass",
+     "why": "TD-6 (\"A check that can no longer pass\") waits on `event (gamma)`, and its check can no longer pass.",
+     "wrong": "impossible"
+    },
+    {
+     "done_when": "TD-7 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-7.",
+     "gate": "event (delta)",
+     "id": "TD-7",
+     "title": "A check has held another entry for a long time",
+     "why": "TD-7 (\"A check that has waited 30 days\") waits on `event (delta)`, and its check has still not passed.",
+     "wrong": "waited"
+    },
+    {
+     "done_when": "TD-9 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-9.",
+     "gate": "event (zeta)",
+     "id": "TD-9",
+     "title": "A check has held another entry for a long time",
+     "why": "TD-9 (\"A check nothing answered for 30 days\") waits on `event (zeta)`, and its check has still not passed.",
+     "wrong": "waited"
+    },
+    {
+     "done_when": "TD-12 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-12.",
+     "gate": "event (theta)",
+     "id": "TD-12",
+     "title": "A check that another entry waits on is broken",
+     "why": "TD-12 (\"A broken check whose filed entry was archived\") waits on `event (theta)`, and its check is broken.",
+     "wrong": "broken"
+    },
+    {
+     "done_when": "TD-20 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-20.",
+     "gate": "event (mu)",
+     "id": "TD-20",
+     "title": "A check has held another entry for a long time",
+     "why": "TD-20 (\"A long wait filed about 30 days ago\") waits on `event (mu)`, and its check has still not passed.",
+     "wrong": "waited"
+    },
+    {
+     "done_when": "TD-28 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-28.",
+     "gate": "event (pi)",
+     "id": "TD-28",
+     "title": "A check that another entry waits on is broken",
+     "why": "TD-28 (\"A broken check whose entry was replaced by this one\") waits on `event (pi)`, and its check is broken.",
+     "wrong": "broken"
+    }
+   ],
+   "lifts": [
+    {
+     "evidence": "date reached",
+     "gate": "until 2026-11-03",
+     "id": "TD-2",
+     "kind": "until"
+    },
+    {
+     "evidence": "acme/other#1",
+     "gate": "event (alpha)",
+     "id": "TD-4",
+     "kind": "event"
+    },
+    {
+     "evidence": "date reached",
+     "gate": "until 2026-11-01",
+     "id": "TD-16",
+     "kind": "until"
+    },
+    {
+     "evidence": "acme/other#1",
+     "gate": "event (kappa)",
+     "id": "TD-17",
+     "kind": "event"
+    }
+   ],
+   "near": [],
+   "to_close": {},
+   "to_file": {},
+   "unnumbered": [
+    "unnumbered/2026-11-02-a1b2c3d4.md"
+   ]
+  },
+  "filed": [
+   {
+    "id": "TD-30",
+    "waiting": "- 2026-11-03: check filed: event (beta) — by host; TD-30"
+   },
+   {
+    "id": "TD-31",
+    "waiting": "- 2026-11-03: check filed: event (gamma) — by host; TD-31"
+   },
+   {
+    "id": "TD-32",
+    "waiting": "- 2026-11-03: check filed: event (delta) — by host; TD-32"
+   },
+   {
+    "id": "TD-33",
+    "waiting": "- 2026-11-03: check filed: event (zeta) — by host; TD-33"
+   },
+   {
+    "id": "TD-34",
+    "waiting": "- 2026-11-03: check filed: event (theta) — by host; TD-34"
+   },
+   {
+    "id": "TD-35",
+    "waiting": "- 2026-11-03: check filed: event (mu) — by host; TD-35"
+   },
+   {
+    "id": "TD-36",
+    "waiting": "- 2026-11-03: check filed: event (pi) — by host; TD-36"
+   },
+   {
+    "id": "TD-37",
+    "record": {
+     "done_when": "TD-16 no longer waits on `until 2026-11-01`, or waits on the person.",
+     "evidence": "ledger.py lift refused it.",
+     "fix": "Mend what refused the lift and lift the gate, or ask the person on TD-16.",
+     "gate": "until 2026-11-01",
+     "id": "TD-16",
+     "title": "A finished wait could not be lifted",
+     "why": "TD-16 (\"A date whose lift could not be written\") waits on `until 2026-11-01`, and lifting it could not be written. What the sweep read: ledger.py lift refused it.",
+     "wrong": "unwritten"
+    },
+    "waiting": "- 2026-11-03: check filed: until 2026-11-01 — by host; TD-37"
+   },
+   {
+    "id": "TD-38",
+    "record": {
+     "done_when": "TD-17 no longer waits on `event (kappa)`, or waits on the person.",
+     "evidence": "--check gave a new error.",
+     "fix": "Mend what refused the lift and lift the gate, or ask the person on TD-17.",
+     "gate": "event (kappa)",
+     "id": "TD-17",
+     "title": "A finished wait could not be lifted",
+     "why": "TD-17 (\"A passed check whose lift could not be written\") waits on `event (kappa)`, and lifting it could not be written. What the sweep read: --check gave a new error.",
+     "wrong": "unwritten"
+    },
+    "waiting": "- 2026-11-03: check filed: event (kappa) — by host; TD-38"
+   }
+  ],
+  "first": {
+   "builds": [
+    {
+     "done_when": "TD-5 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-5.",
+     "gate": "event (beta)",
+     "id": "TD-5",
+     "title": "A check that another entry waits on is broken",
+     "why": "TD-5 (\"A check that is broken\") waits on `event (beta)`, and its check is broken.",
+     "wrong": "broken"
+    },
+    {
+     "done_when": "TD-6 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-6.",
+     "gate": "event (gamma)",
+     "id": "TD-6",
+     "title": "A check that another entry waits on can no longer pass",
+     "why": "TD-6 (\"A check that can no longer pass\") waits on `event (gamma)`, and its check can no longer pass.",
+     "wrong": "impossible"
+    },
+    {
+     "done_when": "TD-7 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-7.",
+     "gate": "event (delta)",
+     "id": "TD-7",
+     "title": "A check has held another entry for a long time",
+     "why": "TD-7 (\"A check that has waited 30 days\") waits on `event (delta)`, and its check has still not passed.",
+     "wrong": "waited"
+    },
+    {
+     "done_when": "TD-9 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-9.",
+     "gate": "event (zeta)",
+     "id": "TD-9",
+     "title": "A check has held another entry for a long time",
+     "why": "TD-9 (\"A check nothing answered for 30 days\") waits on `event (zeta)`, and its check has still not passed.",
+     "wrong": "waited"
+    },
+    {
+     "done_when": "TD-12 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-12.",
+     "gate": "event (theta)",
+     "id": "TD-12",
+     "title": "A check that another entry waits on is broken",
+     "why": "TD-12 (\"A broken check whose filed entry was archived\") waits on `event (theta)`, and its check is broken.",
+     "wrong": "broken"
+    },
+    {
+     "done_when": "TD-20 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-20.",
+     "gate": "event (mu)",
+     "id": "TD-20",
+     "title": "A check has held another entry for a long time",
+     "why": "TD-20 (\"A long wait filed about 30 days ago\") waits on `event (mu)`, and its check has still not passed.",
+     "wrong": "waited"
+    },
+    {
+     "done_when": "TD-28 waits on a check that can pass, on the person, or on neither.",
+     "evidence": null,
+     "fix": "Repair the check, drop the gate, or ask the person on TD-28.",
+     "gate": "event (pi)",
+     "id": "TD-28",
+     "title": "A check that another entry waits on is broken",
+     "why": "TD-28 (\"A broken check whose entry was replaced by this one\") waits on `event (pi)`, and its check is broken.",
+     "wrong": "broken"
+    }
+   ],
+   "lifts": [
+    {
+     "evidence": "date reached",
+     "gate": "until 2026-11-03",
+     "id": "TD-2",
+     "kind": "until"
+    },
+    {
+     "evidence": "acme/other#1",
+     "gate": "event (alpha)",
+     "id": "TD-4",
+     "kind": "event"
+    },
+    {
+     "evidence": "date reached",
+     "gate": "until 2026-11-01",
+     "id": "TD-16",
+     "kind": "until"
+    },
+    {
+     "evidence": "acme/other#1",
+     "gate": "event (kappa)",
+     "id": "TD-17",
+     "kind": "event"
+    }
+   ],
+   "near": [],
+   "to_close": {
+    "example.com/acme/widgets": [
+     "2026-10-04-00000001",
+     "2026-09-01-00000003"
+    ]
+   },
+   "to_file": {},
+   "unnumbered": [
+    "unnumbered/2026-11-02-a1b2c3d4.md"
+   ]
+  },
+  "rerun": {
+   "builds": [],
+   "lifts": [
+    {
+     "evidence": "date reached",
+     "gate": "until 2026-11-03",
+     "id": "TD-2",
+     "kind": "until"
+    },
+    {
+     "evidence": "acme/other#1",
+     "gate": "event (alpha)",
+     "id": "TD-4",
+     "kind": "event"
+    },
+    {
+     "evidence": "date reached",
+     "gate": "until 2026-11-01",
+     "id": "TD-16",
+     "kind": "until"
+    },
+    {
+     "evidence": "acme/other#1",
+     "gate": "event (kappa)",
+     "id": "TD-17",
+     "kind": "event"
+    }
+   ],
+   "near": [],
+   "to_close": {},
+   "to_file": {},
+   "unnumbered": [
+    "unnumbered/2026-11-02-a1b2c3d4.md"
+   ]
+  }
+ },
+ "near": {
+  "01 an act naming the entry and two others": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "02 a decide naming the entry with no gate": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "03 a decide naming two entries and the gate": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "04 a decide on a board that does not list the person": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/other",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/other": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "acme/widgets#TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 on example.com/acme/widgets also names acme/widgets#TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "05 a decide whose Context goes on past the gate": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "06 an act keyed to the gate in its own words": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "07a not named an fyi": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "07b not named a decide about another gate": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {
+    "example.com/acme/widgets": [
+     "2026-10-01-a1b2c3d4"
+    ]
+   },
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "07c not named an act about two entries and another gate": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "07d not named a closed act": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "07e not named the sweep's has no board act": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-a1b2c3d4"
+     ]
+    },
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "07f not named an act qualified lift": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "07g not named an act qualified board": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "08 two near items in id order": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a0000001"
+      ],
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-b0000002"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; items 2026-10-01-a0000001, 2026-10-01-b0000002 also name TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "09 an act on another board": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/other",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 on example.com/acme/other also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "10 a covering decide beside a near act": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {}
+  },
+  "11 a deferred entry with a near act": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {}
+  },
+  "12 an entry's Context ending in a full stop": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "The widget is ready to ship; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "13a refused answers and a near act": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; its own answers could not be offered (the ledger check names why); item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "13b refused answers, a Context ending in a full stop and a near act": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "The widget is ready to ship.; its own answers could not be offered (the ledger check names why); item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "14a a parent's decide about another gate": {
+   "lifts": [],
+   "near": [],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {
+    "example.com/acme/widgets": [
+     "2026-10-01-a1b2c3d4"
+    ]
+   },
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "14b a parent's decide on a board that does not list the person": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/other",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 on example.com/acme/other also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "14c a parent's decide with no gate": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "15 two gates and one near act": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    },
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (sam)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (sam)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (sam), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (sam) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only sam can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "16a a look naming the entry": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  },
+  "16b a watch naming the entry": {
+   "lifts": [],
+   "near": [
+    {
+     "board": "example.com/acme/widgets",
+     "gate": "decision (pat)",
+     "id": "TD-5",
+     "items": [
+      [
+       "example.com/acme/widgets",
+       "2026-10-01-a1b2c3d4"
+      ]
+     ]
+    }
+   ],
+   "rerun": {
+    "lifts": [],
+    "near": [],
+    "to_close": {},
+    "to_file": {}
+   },
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-5 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-5 (The widget waits on a go) waits on decision (pat), and no board item asked for it; item 2026-10-01-a1b2c3d4 also names TD-5, but only an answer here is counted when decision (pat) is lifted",
+       "question": "Should the widget ship?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the widget ship?"
+     }
+    ]
+   }
+  }
+ },
  "parts_problems": {
   "context-archived-no-entry": {
    "lift": {
@@ -1368,14 +2710,7 @@
     "TD-9": []
    },
    "lift": {
-    "ok": {
-     "TD-10": [
-      "gate lifted: decision (pat) — by pat; answer \"Go\""
-     ],
-     "TD-9": [
-      "gate lifted: decision (pat) — by pat; answer \"Go\""
-     ]
-    }
+    "refused": "TD-4's decision (pat) cannot be lifted by an answer on this item: its Context goes on past the gate, so the merge gate does not count it — answer an item naming the entry and the gate alone (the sweep files one when it can), or, while none is open, log the lift with ; no board item"
    },
    "problems": [
     "item: context: not one entry and one decision"
@@ -1387,14 +2722,7 @@
     "TD-9": []
    },
    "lift": {
-    "ok": {
-     "TD-10": [
-      "gate lifted: decision (pat) — by pat; answer \"Go\""
-     ],
-     "TD-9": [
-      "gate lifted: decision (pat) — by pat; answer \"Go\""
-     ]
-    }
+    "refused": "TD-4's decision (pat) cannot be lifted by an answer on this item: its Context goes on past the gate, so the merge gate does not count it — answer an item naming the entry and the gate alone (the sweep files one when it can), or, while none is open, log the lift with ; no board item"
    },
    "problems": [
     "item: context: not one entry and one decision"
@@ -1756,8 +3084,1000 @@
     "kind": "event"
    }
   ],
+  "near": [],
   "to_close": {},
   "to_file": {}
+ },
+ "rules": {
+  "an event not yet: asked once its gate is over 30 days old": {
+   "2026-11-03": {},
+   "2026-11-04": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "Still waiting on event (ready) for TD-1?"
+      ]
+     ]
+    }
+   }
+  },
+  "answered Keep waiting, its Lifts naming it: an event's question is not filed for 30 days, then filed": {
+   "2026-11-03": {},
+   "2026-11-04": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "Still waiting on event (ready) for TD-1?"
+      ]
+     ]
+    }
+   }
+  },
+  "answered Not yet, its Lifts naming it: a decision owes no lift, and is not asked for 30 days": {
+   "2026-11-03": {},
+   "2026-11-04": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "answered, no lift, closed done: a decision added again waits out the window": {
+   "2026-10-15": {}
+  },
+  "answered, no lift, closed done: an event's question waits out the window when its gate is added again": {
+   "2026-10-15": {}
+  },
+  "answered, no lift, closed lifted with a full stop: a decision added again is asked at once": {
+   "2026-10-15": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "answered, no lift, closed lifted: a decision added again is asked at once": {
+   "2026-10-15": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "answered, no lift, closed lifted: an event's question is filed at once when its gate is added again": {
+   "2026-10-15": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "event (ready) on TD-1 can no longer happen."
+      ]
+     ]
+    }
+   }
+  },
+  "answered, no lift: a decision is not asked for 30 days, then asked": {
+   "2026-11-03": {},
+   "2026-11-04": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "answered, no lift: an event's question is not filed for 30 days, then filed": {
+   "2026-11-03": {},
+   "2026-11-04": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "Still waiting on event (ready) for TD-1?"
+      ]
+     ]
+    }
+   }
+  },
+  "ask: a case's urls sets a board's pick key": {
+   "2026-11-03": {
+    "to_file": {
+     "a.example/acme/alpha": [
+      [
+       "decide",
+       "acme/widgets#TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "ask: this repo's board is asked on before one with a lower pick key": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "audit: a kept-waiting line before the lift does not hold it back": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) board acme/beta",
+       "TD-1's decision (pat) was lifted by an answer on acme/beta's board, which holds no decided item for TD-1."
+      ]
+     ]
+    }
+   }
+  },
+  "audit: a kept-waiting line for the gate added again holds back its question, not the audit": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) board acme/beta",
+       "TD-1's decision (pat) was lifted by an answer on acme/beta's board, which holds no decided item for TD-1."
+      ]
+     ]
+    }
+   }
+  },
+  "audit: an answer about another entry does not satisfy it": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) board acme/beta",
+       "TD-1's decision (pat) was lifted by an answer on acme/beta's board, which holds no decided item for TD-1."
+      ]
+     ]
+    }
+   }
+  },
+  "audit: an answer on another board does not satisfy it": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) board acme/beta",
+       "TD-1's decision (pat) was lifted by an answer on acme/beta's board, which holds no decided item for TD-1."
+      ]
+     ]
+    }
+   }
+  },
+  "audit: an answered item satisfies it": {
+   "2026-11-03": {}
+  },
+  "audit: an unanswered item does not satisfy it": {
+   "2026-11-03": {
+    "to_close": {
+     "github.com/acme/beta": [
+      "2026-10-01-00000001"
+     ]
+    },
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) board acme/beta",
+       "TD-1's decision (pat) was lifted by an answer on acme/beta's board, which holds no decided item for TD-1."
+      ]
+     ]
+    }
+   }
+  },
+  "close: a look in that act's words, or the act without lift in its Context, stays while the gate stands": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "close: a part's no-board act closes once its parent's question lists it": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "close: a question holding the words has no board stays while its gate stands": {
+   "2026-11-03": {}
+  },
+  "close: a question in the broken check's words, or an act in its own, stays while the gate stands": {
+   "2026-11-03": {}
+  },
+  "close: a question whose Context goes on past the gate stays": {
+   "2026-11-03": {}
+  },
+  "close: a work order stays once its gate is gone, any other answer closes": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000004",
+      "2026-10-01-00000003",
+      "2026-10-01-00000002"
+     ]
+    }
+   }
+  },
+  "close: an act in its own words stays once the gate is gone": {
+   "2026-11-03": {}
+  },
+  "close: an act in the still-waiting question's words stays once the gate is gone": {
+   "2026-11-03": {}
+  },
+  "close: an audit's words on a look, on another board, or other words, stay": {
+   "2026-11-03": {}
+  },
+  "close: the act for an owed lift closes beside an answer still open, which owes none": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "close: the act for an owed lift closes once nothing is owed": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    },
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "close: the audit's act closes once no Log line names that gate and board": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    },
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) board acme/alpha",
+       "TD-1's decision (pat) was lifted by an answer on acme/alpha's board, which holds no decided item for TD-1."
+      ],
+      [
+       "act",
+       "TD-1 decision (kim) board acme/beta",
+       "TD-1's decision (kim) was lifted by an answer on acme/beta's board, which holds no decided item for TD-1."
+      ]
+     ]
+    }
+   }
+  },
+  "close: the audit's act closes once that board holds the answer": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "close: the audit's act stays while its Log line is unanswered": {
+   "2026-11-03": {}
+  },
+  "close: the audit's act stays while its Log line, written acme/Beta, is unanswered": {
+   "2026-11-03": {}
+  },
+  "close: the broken-check act, its check errors": {
+   "2026-11-03": {}
+  },
+  "close: the broken-check act, its check errors and the gate is gone": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "close: the broken-check act, its check gives no outcome": {
+   "2026-11-03": {}
+  },
+  "close: the broken-check act, its check says not yet": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "close: the no-board act closes once the gate is gone": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "close: the no-board act closes once the question is open": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "close: the no-board act stays beside a question closed with no answer": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "close: the no-board act stays while its gate stands uncovered": {
+   "2026-11-03": {}
+  },
+  "close: the still-waiting question, its check impossible": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    },
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "event (ready) on TD-1 can no longer happen."
+      ]
+     ]
+    }
+   }
+  },
+  "close: the still-waiting question, its check not yet": {
+   "2026-11-03": {}
+  },
+  "close: the still-waiting question, its check not yet and the gate is gone": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "file: an open item of another kind in the broken-check act's words does not stop the act": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 event (ready)",
+       "Event check broken on TD-1: the check for event (ready) errors."
+      ]
+     ]
+    }
+   }
+  },
+  "kept waiting: an event's line holds its broken check's act for 30 days": {
+   "2026-11-03": {},
+   "2026-11-04": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 event (ready)",
+       "Event check broken on TD-1: the check for event (ready) errors."
+      ]
+     ]
+    }
+   }
+  },
+  "kept waiting: another gate's line holds nothing": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "kept waiting: not asked for 30 days, then asked": {
+   "2026-11-03": {},
+   "2026-11-04": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "marked not clear, closed lifted, its Lifts naming that text: it owes no lift": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "marked not clear, closed, on a board declaring no not answers: it waits out the window": {
+   "2026-11-03": {}
+  },
+  "marked not clear, closed: its decision is asked at once": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "marked not clear, on a board declaring no not answers: a work order stays once its gate is gone": {
+   "2026-11-03": {}
+  },
+  "marked not clear, open: it covers its gate, so nothing is filed": {
+   "2026-11-03": {}
+  },
+  "marked not clear: an item so marked does not satisfy the audit": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) board acme/beta",
+       "TD-1's decision (pat) was lifted by an answer on acme/beta's board, which holds no decided item for TD-1."
+      ]
+     ]
+    }
+   }
+  },
+  "marked not clear: an open question closes once its gate is gone, as an unanswered one does": {
+   "2026-11-03": {
+    "to_close": {
+     "example.com/acme/widgets": [
+      "2026-10-01-00000001"
+     ]
+    }
+   }
+  },
+  "marked not clear: another board's Not answers is not read for it": {
+   "2026-11-03": {}
+  },
+  "no such day: a Log with no day is skipped for Added": {
+   "2026-11-03": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ]
+   },
+   "2026-11-04": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ],
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "Still waiting on event (ready) for TD-1?"
+      ]
+     ]
+    }
+   }
+  },
+  "no such day: a decision kept waiting then is asked": {
+   "2026-11-03": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ],
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "no such day: a decision's other kept waiting line still holds it": {
+   "2026-11-03": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ]
+   },
+   "2026-11-04": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ],
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "no such day: a gate added line is skipped for the gate's other line": {
+   "2026-11-03": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ]
+   },
+   "2026-11-04": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ],
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "Still waiting on event (ready) for TD-1?"
+      ]
+     ]
+    }
+   }
+  },
+  "no such day: a gate's only line is skipped for the first Log line": {
+   "2026-11-03": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ]
+   },
+   "2026-11-04": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ],
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "Still waiting on event (ready) for TD-1?"
+      ]
+     ]
+    }
+   }
+  },
+  "no such day: an Added that is none gives no age": {
+   "2026-12-31": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ]
+   }
+  },
+  "no such day: an event's question kept waiting then is filed": {
+   "2026-11-03": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ],
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "event (ready) on TD-1 can no longer happen."
+      ]
+     ]
+    }
+   }
+  },
+  "no such day: the first Log line is skipped for the next": {
+   "2026-11-03": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ]
+   },
+   "2026-11-04": {
+    "lifts": [
+     [
+      "TD-2",
+      "until 2026-10-01"
+     ]
+    ],
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 event (ready)",
+       "Still waiting on event (ready) for TD-1?"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: a lift logged the day before the answer is its lift": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: a lift logged two days before the answer is not": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   }
+  },
+  "owing: an act closed unlifted, dated the day before the answer": {
+   "2026-11-03": {}
+  },
+  "owing: an act closed unlifted, dated two days before it": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   }
+  },
+  "owing: an answer by no one named": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   }
+  },
+  "owing: an answer on a board that does not list the person, or lists nobody": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: an answer whose Context entry is in no ledger owes its parts nothing": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: an answer whose Context names no gate, or goes on past it, is none": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: an answered act is no answer": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: an open act, however old, is not filed twice and stays": {
+   "2026-11-03": {},
+   "2026-11-19": {}
+  },
+  "owing: an open look in the act's words, or the host's own act, is not the act": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   }
+  },
+  "owing: another person's answer, the board letting any of its people answer": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   }
+  },
+  "owing: another person's answer, the board letting only the person answer": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: another person's answer, the board's Answered by written Any": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   }
+  },
+  "owing: from the day of the answer, not the day before": {
+   "2026-10-19": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   },
+   "2026-10-20": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   }
+  },
+  "owing: only the open parts of the entry": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1, TD-2: lift it."
+      ],
+      [
+       "decide",
+       "TD-3 decision (pat)",
+       "An invented entry"
+      ],
+      [
+       "decide",
+       "TD-4 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: the act is filed for 30 days, then the question is asked again": {
+   "2026-11-18": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   },
+   "2026-11-19": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "owing: the gate added again the day after the answer still owes": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "act",
+       "TD-1 decision (pat) lift",
+       "decision (pat) on TD-1 was answered with a lift on 2026-10-20 but still stands on TD-1: lift it."
+      ]
+     ]
+    }
+   }
+  },
+  "owing: the gate added again two days after the answer is a new question": {
+   "2026-11-03": {
+    "to_file": {
+     "example.com/acme/widgets": [
+      [
+       "decide",
+       "TD-1 decision (pat)",
+       "An invented entry"
+      ]
+     ]
+    }
+   }
+  },
+  "until: lifts on its day, not the day before": {
+   "2026-11-03": {},
+   "2026-11-04": {
+    "lifts": [
+     [
+      "TD-1",
+      "until 2026-11-04"
+     ]
+    ]
+   }
+  },
+  "until: read against the UTC day": {
+   "2026-11-04": {}
+  }
  },
  "runs": {
   "reask_days 0": {
@@ -1781,6 +4101,7 @@
      "kind": "event"
     }
    ],
+   "near": [],
    "to_close": {
     "example.com/acme/widgets": [
      "2026-10-02-f15357db",
@@ -2479,6 +4800,102 @@
       "kind": "decide",
       "lifts": null,
       "text": "Should the banner show the release date?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-284 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-284 (A commented-out template's Ask before the real one (v3.6)) waits on decision (pat), and no board item asked for it",
+       "question": "Should the footer name its author?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 0 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer name its author?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-285 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-285 (An Ask only inside a comment, so the title is asked (v3.6)) waits on decision (pat), and no board item asked for it",
+       "question": "An Ask only inside a comment, so the title is asked (v3.6)",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 0 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "An Ask only inside a comment, so the title is asked (v3.6)"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-286 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-286 waits on decision (pat), and no board item asked for it",
+       "question": "TD-286 waits on decision (pat)",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 0 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "TD-286 waits on decision (pat)"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-288 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-288 waits on decision (pat), and no board item asked for it",
+       "question": "Should the untitled entry be kept?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 0 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the untitled entry be kept?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-289 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "The footer shows the month today.",
+       "question": "Should the footer show the year?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 0 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer show the year?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-290 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-290 (A Context only inside a comment, so no context is read (v4.0)) waits on decision (pat), and no board item asked for it",
+       "question": "Should the footer show the week?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 0 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer show the week?"
      }
     ],
     "github.com/acme/beta": [
@@ -2513,6 +4930,22 @@
       "kind": "decide",
       "lifts": null,
       "text": "Its answer in another board's archive"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "acme/widgets#TD-287 decision (kim)",
+      "default": null,
+      "detail": {
+       "context": "TD-287 waits on decision (kim), and no board item asked for it",
+       "question": "acme/widgets#TD-287 waits on decision (kim)",
+       "recommended": "Only kim can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 0 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "acme/widgets#TD-287 waits on decision (kim)"
      }
     ]
    }
@@ -2538,6 +4971,7 @@
      "kind": "event"
     }
    ],
+   "near": [],
    "to_close": {
     "example.com/acme/widgets": [
      "2026-10-02-f15357db",
@@ -3050,6 +5484,102 @@
       "kind": "decide",
       "lifts": null,
       "text": "Should the banner show the release date?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-284 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-284 (A commented-out template's Ask before the real one (v3.6)) waits on decision (pat), and no board item asked for it",
+       "question": "Should the footer name its author?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer name its author?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-285 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-285 (An Ask only inside a comment, so the title is asked (v3.6)) waits on decision (pat), and no board item asked for it",
+       "question": "An Ask only inside a comment, so the title is asked (v3.6)",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "An Ask only inside a comment, so the title is asked (v3.6)"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-286 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-286 waits on decision (pat), and no board item asked for it",
+       "question": "TD-286 waits on decision (pat)",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "TD-286 waits on decision (pat)"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-288 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-288 waits on decision (pat), and no board item asked for it",
+       "question": "Should the untitled entry be kept?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the untitled entry be kept?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-289 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "The footer shows the month today.",
+       "question": "Should the footer show the year?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer show the year?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-290 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-290 (A Context only inside a comment, so no context is read (v4.0)) waits on decision (pat), and no board item asked for it",
+       "question": "Should the footer show the week?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer show the week?"
      }
     ],
     "github.com/acme/beta": [
@@ -3081,6 +5611,22 @@
       "kind": "decide",
       "lifts": null,
       "text": "Should the importer skip blank lines?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "acme/widgets#TD-287 decision (kim)",
+      "default": null,
+      "detail": {
+       "context": "TD-287 waits on decision (kim), and no board item asked for it",
+       "question": "acme/widgets#TD-287 waits on decision (kim)",
+       "recommended": "Only kim can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "acme/widgets#TD-287 waits on decision (kim)"
      }
     ],
     "gitlab.example/acme/alpha": [
@@ -3134,6 +5680,7 @@
      "kind": "event"
     }
    ],
+   "near": [],
    "to_close": {
     "example.com/acme/widgets": [
      "2026-10-02-f15357db",
@@ -3668,6 +6215,102 @@
       "kind": "decide",
       "lifts": null,
       "text": "Should the banner show the release date?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-284 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-284 (A commented-out template's Ask before the real one (v3.6)) waits on decision (pat), and no board item asked for it",
+       "question": "Should the footer name its author?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer name its author?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-285 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-285 (An Ask only inside a comment, so the title is asked (v3.6)) waits on decision (pat), and no board item asked for it",
+       "question": "An Ask only inside a comment, so the title is asked (v3.6)",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "An Ask only inside a comment, so the title is asked (v3.6)"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-286 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-286 waits on decision (pat), and no board item asked for it",
+       "question": "TD-286 waits on decision (pat)",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "TD-286 waits on decision (pat)"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-288 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-288 waits on decision (pat), and no board item asked for it",
+       "question": "Should the untitled entry be kept?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the untitled entry be kept?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-289 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "The footer shows the month today.",
+       "question": "Should the footer show the year?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer show the year?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "TD-290 decision (pat)",
+      "default": null,
+      "detail": {
+       "context": "TD-290 (A Context only inside a comment, so no context is read (v4.0)) waits on decision (pat), and no board item asked for it",
+       "question": "Should the footer show the week?",
+       "recommended": "Only pat can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "Should the footer show the week?"
      }
     ],
     "github.com/acme/beta": [
@@ -3699,6 +6342,22 @@
       "kind": "decide",
       "lifts": null,
       "text": "Should the importer skip blank lines?"
+     },
+     {
+      "answers": [
+       "Go",
+       "Not yet"
+      ],
+      "context": "acme/widgets#TD-287 decision (kim)",
+      "default": null,
+      "detail": {
+       "context": "TD-287 waits on decision (kim), and no board item asked for it",
+       "question": "acme/widgets#TD-287 waits on decision (kim)",
+       "recommended": "Only kim can say: Go lifts the gate, and Not yet keeps it waiting, asked again in 30 days"
+      },
+      "kind": "decide",
+      "lifts": null,
+      "text": "acme/widgets#TD-287 waits on decision (kim)"
      }
     ],
     "gitlab.example/acme/alpha": [
@@ -3733,6 +6392,14 @@
   }
  },
  "sets": {
+  "closed_lifted": {
+   "to_close": {},
+   "to_file": {
+    "example.com/acme/widgets": [
+     "event (eps-ready) on TD-212 can no longer happen."
+    ]
+   }
+  },
   "head_in_reply": {
    "to_close": {},
    "to_file": {

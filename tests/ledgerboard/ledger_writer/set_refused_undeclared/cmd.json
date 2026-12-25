@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "set",
+  "TD-1",
+  "--field",
+  "Area=parser",
+  "--ledger",
+  "ledger",
+  "--today",
+  "2026-01-15",
+  "--json"
+ ]
+}

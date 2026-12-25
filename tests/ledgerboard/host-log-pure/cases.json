@@ -220,6 +220,49 @@
    ]
   },
   {
+   "name": "public_only_no_public_key",
+   "check": "host-log team-events kind press \"Apply\"",
+   "since": "2026-01-10",
+   "public_only": true,
+   "records": [
+    {
+     "at": "2026-01-11T10:00:00Z",
+     "kind": "press",
+     "text": "Apply nightly-build",
+     "id": "a"
+    }
+   ]
+  },
+  {
+   "name": "private_ledger_counts_private",
+   "check": "host-log team-events kind press \"Apply\"",
+   "since": "2026-01-10",
+   "public_only": false,
+   "records": [
+    {
+     "at": "2026-01-11T10:00:00Z",
+     "kind": "press",
+     "text": "Apply nightly-build",
+     "public": false,
+     "id": "a"
+    }
+   ]
+  },
+  {
+   "name": "private_ledger_counts_no_public_key",
+   "check": "host-log team-events kind press \"Apply\"",
+   "since": "2026-01-10",
+   "public_only": false,
+   "records": [
+    {
+     "at": "2026-01-11T10:00:00Z",
+     "kind": "press",
+     "text": "Apply nightly-build",
+     "id": "a"
+    }
+   ]
+  },
+  {
    "name": "ties_by_id_none_first",
    "check": "host-log team-events times 2 \"Apply\"",
    "since": "2026-01-10",

@@ -1,0 +1,16 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "done",
+  "id": "2026-01-10-a1000001",
+  "paths": [
+   "board/archive/2026-01/2026-01-10-a1000001.md",
+   "board/2026-01-10-a1000001.md",
+   "board/2026-01-11-a1000002.md",
+   "board/README.md",
+   "board/archive/2026-01/2026-01-02-a1000003.md",
+   "docs/notes.md"
+  ],
+  "subject": "ledgerboard: done 2026-01-10-a1000001 Merge the parser fix (session w-1)"
+ }
+}

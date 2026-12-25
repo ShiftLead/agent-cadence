@@ -1,0 +1,922 @@
+{
+ "Back to design…": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes",
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "Back to design… on an entry that is Part of none": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "Done… on a pickable entry": {
+  "a byte changed": {
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "Done… on an entry with a decision": {
+  "a byte changed": {
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "Done… that repoints a link outside the ledger": {
+  "a byte changed": {
+   "docs/ledger/archive/TD-001.md": "person-bytes",
+   "docs/notes.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "Done… with the live check that waited": {
+  "a Live ref: line only the head has": "person-bytes",
+  "a byte changed": {
+   "docs/ledger/TD-004.md": "person-bytes",
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "docs/ledger/TD-004.md gated on another ref": "person-bytes",
+  "docs/ledger/TD-004.md left out": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "Done… with words, by the person's own session": {
+  "a byte changed": {
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "Lift the hold": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "Works on a last step, with the live check that waited": {
+  "a Live ref: line only the head has": "person-bytes",
+  "a byte changed": {
+   "docs/ledger/TD-004.md": "person-bytes",
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "docs/ledger/TD-004.md gated on another ref": "person-bytes",
+  "docs/ledger/TD-004.md left out": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a Not yet with no day": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a Not yet with the person's day": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a Step's Done beside a live check, nothing archived": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a delegate's answer under the base ledger's grant": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a delegate's answer with no grant": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-refused",
+     "the writer refuses it: rule 2: no faultless Delegates: grant covers lead for pat (wording)"
+    ]
+   ]
+  }
+ },
+ "a last step that is a look": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a last step with an open part, nothing archived": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a last step's Done, a check that holds the gate's name already": {
+  "a Live ref: line only the head has": "person-bytes",
+  "a byte changed": {
+   "docs/ledger/TD-004.md": "person-bytes",
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "docs/ledger/TD-004.md gated on another ref": "person-bytes",
+  "docs/ledger/TD-004.md left out": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a last step's Done, archived": {
+  "a byte changed": {
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a last step's Done, with no Live ref: line": {
+  "a byte changed": {
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a last step's Done, with two live checks": {
+  "a Live ref: line only the head has": "person-bytes",
+  "a byte changed": {
+   "docs/ledger/TD-004.md": "person-bytes",
+   "docs/ledger/TD-005.md": "person-bytes",
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "docs/ledger/TD-004.md gated on another ref": "person-bytes",
+  "docs/ledger/TD-004.md left out": "person-bytes",
+  "docs/ledger/TD-005.md gated on another ref": "person-bytes",
+  "docs/ledger/TD-005.md left out": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a ledger that has not moved": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-not-moved",
+     "the base ledger does not declare Ledgerboard: 4 — the other verdicts judge its pull requests"
+    ]
+   ]
+  }
+ },
+ "a note closed a day short of 30": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-note",
+     "docs/user_attention/2025-12-01-0123abcd.md was not added 30 days or more before 2026-01-15"
+    ]
+   ]
+  }
+ },
+ "a note closed the day after the merge": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-date",
+     "the Closed: date 2026-01-16 is outside 2026-01-14 .. 2026-01-15"
+    ]
+   ]
+  }
+ },
+ "a number given": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes",
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a number given to a file whose Log is days old": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a pull request that changes nothing": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-log",
+     "TD-001's Log gains no answered or kept-waiting or gate-lifted line"
+    ]
+   ]
+  }
+ },
+ "a question": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a question asked again": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a question in place of an answered one, of another person": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a question that brings a Scope": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-scope",
+     "TD-001's question stands under a Scope:, which a delegate may answer — only a reviewed pull request gives one"
+    ]
+   ]
+  }
+ },
+ "a question that covers a part": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes",
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a question that releases a part": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-release",
+     "the question leaves out TD-002, which TD-001's question covers: a release is a session's work, and takes ordinary review"
+    ]
+   ]
+  }
+ },
+ "a step": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a step in an answered question's place, which lets a part go": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-release",
+     "the write lets go TD-002: a release is a session's work, and takes ordinary review"
+    ]
+   ]
+  }
+ },
+ "a step's Done": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a step's other words": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a subject that is no person's write": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-subject",
+     "the commit's subject is not a person's write: 'shiftlead: tidy TD-001 (session n/a)'"
+    ]
+   ]
+  }
+ },
+ "a sweep's closing of a note 30 days old": {
+  "a byte changed": {
+   "docs/user_attention/archive/2026-01/2025-12-01-0123abcd.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a sweep's closing of an old note": {
+  "a byte changed": {
+   "docs/user_attention/archive/2026-01/2025-12-01-0123abcd.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a sweep's entry for a broken check": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes",
+   "docs/ledger/TD-002.md": "person-log"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a sweep's lift": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "sweep-bytes"
+  },
+  "a file beside them": "sweep-files",
+  "a file outside the ledger": "sweep-files",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer dated days before the pull request opened": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-date",
+     "the Log date 2026-01-15 is outside 2026-01-19 .. 2026-01-21"
+    ]
+   ]
+  }
+ },
+ "an answer merged before its date": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-date",
+     "the Log date 2026-01-15 is outside 2026-01-11 .. 2026-01-13"
+    ]
+   ]
+  }
+ },
+ "an answer that lifts": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer that lifts nothing": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer that lifts, with its covered parts": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes",
+   "docs/ledger/TD-002.md": "person-bytes",
+   "docs/ledger/TD-003.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer whose asker is gone, a Not yet": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer whose asker is gone, about another repo's entry": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer whose asker is gone, about no entry": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer whose asker is gone, its entry asking something else": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer whose asker is gone, on an entry that asks nothing": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an answer whose asker is gone, on the entry that asks it": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an archive for a step's words, which are no question's answer": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive that rewrites links in Log lines the entries had": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes",
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an archive with no answer and no parts": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an entry filed over one the base holds": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-refused",
+     "the writer refuses it: TD-002 is in the ledger or its archive already"
+    ]
+   ]
+  }
+ },
+ "an entry filed with a last step": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an entry filed with a look": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an entry filed with a question": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "an entry filed with a question under a Scope": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-scope",
+     "TD-002's question stands under a Scope:, which a delegate may answer — only a reviewed pull request gives one"
+    ]
+   ]
+  }
+ },
+ "an entry filed with no step and no question": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-log",
+     "TD-002 is not filed with a step or a question of a person's"
+    ]
+   ]
+  }
+ },
+ "an entry with work filed with a step": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "another action's subject": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-log",
+     "TD-001's Log gains no gate-added or asked-again line"
+    ]
+   ]
+  }
+ },
+ "numbers given to two files of different days": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes",
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "the archive for an answer that lifted": {
+  "a byte changed": {
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "the archive for an answer that stands, Dropped": {
+  "a byte changed": {
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "the archive for an answer that stands, with the live check": {
+  "a Live ref: line only the head has": "person-bytes",
+  "a byte changed": {
+   "docs/ledger/TD-004.md": "person-bytes",
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "docs/ledger/TD-004.md gated on another ref": "person-bytes",
+  "docs/ledger/TD-004.md left out": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "the archive of a design whose last part is done": {
+  "a Live ref: line only the head has": "person-bytes",
+  "a byte changed": {
+   "docs/ledger/TD-004.md": "person-bytes",
+   "docs/ledger/archive/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "docs/ledger/TD-004.md gated on another ref": "person-bytes",
+  "docs/ledger/TD-004.md left out": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ }
+}

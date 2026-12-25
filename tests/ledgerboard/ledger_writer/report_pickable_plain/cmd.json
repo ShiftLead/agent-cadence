@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "--pickable",
+  "--ledger",
+  "ledger",
+  "--today",
+  "2026-01-15"
+ ]
+}

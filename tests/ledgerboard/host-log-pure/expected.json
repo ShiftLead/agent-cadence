@@ -91,11 +91,32 @@
     "outcome": "passed"
    }
   },
+  "private_ledger_counts_no_public_key": {
+   "ok": {
+    "count": 1,
+    "evidence": "team-events/a",
+    "outcome": "passed"
+   }
+  },
+  "private_ledger_counts_private": {
+   "ok": {
+    "count": 1,
+    "evidence": "team-events/a",
+    "outcome": "passed"
+   }
+  },
   "public_only_counts_public": {
    "ok": {
     "count": 1,
     "evidence": "team-events/b",
     "outcome": "passed"
+   }
+  },
+  "public_only_no_public_key": {
+   "ok": {
+    "count": 0,
+    "evidence": null,
+    "outcome": "not yet"
    }
   },
   "public_only_nothing_public": {

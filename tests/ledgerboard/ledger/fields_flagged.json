@@ -1,0 +1,241 @@
+{
+ "blocked": [],
+ "check": [
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: cannot read 'Kind' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: cannot read '= build | design-first' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: cannot read 'Area =' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: 'priority' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: 'escaped from' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: 'tracker' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "owner",
+   "id": "TD-002",
+   "kind": "vocabulary",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-002: owner 'nobody' is not in the preamble's Fields: vocabulary (builder | designer)"
+  },
+  {
+   "field": "kind",
+   "id": "TD-002",
+   "kind": "undeclared-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-002: field 'kind' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: cannot read 'Kind' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: cannot read '= build | design-first' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: cannot read 'Area =' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: 'priority' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: 'escaped from' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ Fields: 'tracker' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "owner",
+   "id": "TD-002",
+   "kind": "vocabulary",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-002: owner 'nobody' is not in the preamble's Fields: vocabulary (builder | designer)"
+  },
+  {
+   "field": "kind",
+   "id": "TD-002",
+   "kind": "undeclared-field",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-002: field 'kind' has no vocabulary on the preamble's Fields: line — not validated; declare it (cadence.md §2.12)"
+  }
+ ],
+ "declared": {
+  "owner": [
+   "builder",
+   "designer"
+  ]
+ },
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000001",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-10",
+    "escaped from": "other-repo#TD-040",
+    "owner": "builder",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-001",
+   "key": "1|0|000001",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "High",
+   "title": "An entry whose priority the redeclared list does not hold",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000002",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-11",
+    "kind": "build",
+    "owner": "nobody",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-002",
+   "key": "3|0|000002",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "An entry whose owner the list that does read does not hold",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "text": "⚠ Fields: cannot read 'Kind' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "text": "⚠ Fields: cannot read '= build | design-first' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "text": "⚠ Fields: cannot read 'Area =' — write Name = value | value"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "text": "⚠ Fields: 'priority' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "text": "⚠ Fields: 'escaped from' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "fields",
+   "id": null,
+   "kind": "fields-decl",
+   "level": "error",
+   "text": "⚠ Fields: 'tracker' is the cadence's own field (cadence.md §2.12) — its vocabulary is not redeclared; ignored"
+  },
+  {
+   "field": "owner",
+   "id": "TD-002",
+   "kind": "vocabulary",
+   "level": "error",
+   "text": "⚠ TD-002: owner 'nobody' is not in the preamble's Fields: vocabulary (builder | designer)"
+  }
+ ],
+ "pickable": [
+  "TD-001",
+  "TD-002"
+ ],
+ "rows": []
+}

@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "split",
+  "refused": "the split README would not read as Ledgerboard: 2 — nothing was split"
+ }
+}

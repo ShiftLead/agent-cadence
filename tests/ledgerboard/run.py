@@ -18,14 +18,16 @@ not match, or two name different releases). It then checks this set's ``MANIFEST
 names and the sha256 of every other file here, which must match, with no file missing or added, and the same
 release as the package (exit 1 on any difference). ``--stamp <x.y>`` writes that ``MANIFEST`` for this set,
 and ``--check-tracked`` compares its paths with the NUL-separated paths on stdin (what git tracks, which
-``release.sh`` pipes in; this file runs no git); ``release.sh`` runs both. Stdlib only.
+``release.sh`` pipes in; this file runs no git); ``release.sh`` runs both. Its messages, on stdout and stderr, are
+UTF-8 whatever the locale (TD-204). Stdlib only.
 
 Fixtures, each an invented input and its expected JSON:
 - ``ledger/<case>.md`` (+ ``<case>.archive.md``, optional ``<case>.resolve.json`` mapping a
   ``<repo>#TD-NNN`` item to ``[state, why]``, optional ``<case>.rank.yml``, its rank file) →
   ``<case>.json``: ``pickable()`` and ``check()``. Its optional v2 twin, the directory
   ``<case>.v2/`` (``README.md``, ``TD-NNN.md``, ``archive/``, ``rank.yml``), is what ``split()``
-  writes from the v1 texts, and ``load()`` of it gives the same ``<case>.json`` (v2.0).
+  writes from the v1 texts, and ``load()`` of it gives the same ``<case>.json`` (v2.0). ``prefix`` (v4.0, TD-389):
+  a ledger at 4 with ``Prefix: SHL, SL``, ids of each prefix, one the line does not list, and wrong prefixes.
 - ``board/<case>.md`` → ``<case>.json``: the board read through ``load_board()`` (v3.0; a case directory,
   ``board/<case>/``, holds ``board.md`` and its archive ``board_archive.md`` beside it, and its ``expected.json``):
   every open and closed item's ``item_record()`` at ``TODAY``, each with its ``fields`` (``item_fields()``), the
@@ -35,7 +37,9 @@ Fixtures, each an invented input and its expected JSON:
   of one board compared* says; ``board/split_notes.json`` holds ``split_board_notes()`` of each such split.
 - ``board_split/<case>/`` (v3.0): ``board.md`` and an optional ``archive.md`` through ``split_board()`` — the
   files or the refusal, ``split_board_notes()`` of them, and whether each line's persisted key (the hash a
-  consumer's ``board:<8 hex>`` holds) ends an id — against ``expected.json``.
+  consumer's ``board:<8 hex>`` holds) ends an id — against ``expected.json``. ``readback_*`` (TD-222): a split
+  refused because its files read back as other items, another ``People:``, ``Answered by:``, ``Delegates:`` or
+  ``Not answers:`` (v4.0), or with a problem of their own.
 - ``board_dir/<case>/`` (v3.0): ``board/`` (or ``case.json``'s ``path``, relative to the case, which need not
   exist; its ``unreadable`` paths read as None) through ``load_board()`` — its form, major, path and problems, its
   reads as ``board/``'s, ``board_dir_problems()`` and ``version_problem()``, and with ``since`` the ids such a read
@@ -43,7 +47,8 @@ Fixtures, each an invented input and its expected JSON:
 - ``edit/cases.json`` → ``edit/expected.json``: the line predicates, the version reader (v1.0), and
   ``bold_head()`` (from v3.0 a heading too, read whole), ``is_not_right_form()`` and ``fill_not_right()`` (v1.1), and the rank —
   ``queue_subject()``, ``implicit_key()``, ``key_order()``, ``midpoint()``, ``rank()``, ``set_rank()``,
-  ``rank_path()`` and ``components()`` of a ledger fixture's entries (v1.2), and ``respace()`` (v2.3), and
+  ``rank_path()`` and ``components()`` of a ledger fixture's entries (v1.2), and ``respace()`` (v2.3), the three
+  that read a rank file also given one entry's id padded two ways (v4.0, TD-243), and
   ``split_notes()`` of a README and ``item_notes()`` of a line, or (v3.0) of an item file, at the file's ``today``
   (v2.4); ``item_key()`` of lines that carry a ``Hide until`` (v2.3); and answer forms (v2.8): ``is_form()``,
   ``form_head()`` and ``fill_form()``. v3.0 retired its groups of the v2 line writers (``edit_line()``,
@@ -58,9 +63,23 @@ Fixtures, each an invented input and its expected JSON:
   the gate, ``board_problems()`` over ``Board``s (``gate``, each board a ``{path, files}`` read through
   ``load_board()``); and D7's one rule for a string, ``closes()`` and ``parts_problems()`` of an item file and of
   v2 strings (``strings``), which v3.0 takes as no item: ``closes()`` refuses one, ``parts_problems()`` gives ``[]``.
-- ``sweep/cases.json`` → ``sweep/expected.json`` (v2.4): ``sweep()`` and ``covers()`` over ``sweep/``'s ledger and
-  boards, each read whole through ``load_board()`` (v3.0: a board names its file, its archive beside it as
-  ``<stem>_archive.md``, or a ``dir``; ``to_close`` lists ids, ``covers()`` names each item by id); the ``sets``,
+- ``delegates/cases.json`` → ``delegates/expected.json`` (v3.4): delegated answers — each case a call (``fn``) over
+  boards built from a ``README.md`` text (``readme``) and item files (``items``): ``board_delegates()``,
+  ``delegates_problems()`` and ``board_problems()`` (each with an ``old`` board, where the case gives one),
+  ``delegation_covers()``, ``delegates_changed()`` and ``delegate_problem()``; or ``parse_decided_delegation()`` of a
+  ``Decided`` value. A ``Refused`` is recorded as ``{"refused": why}``.
+- ``needs/cases.json`` → ``needs/expected.json`` (v4.0): ``person_needs()`` over ``needs/``'s ``ledger.md`` and
+  ``archive.md`` — a *Not yet* at its 29th and 30th day, a work order's line alone and after one, *Later*, a gate added
+  or reassigned after one, each kind of deferred gate, a gate with no sentence, and the gates that name no person.
+  ``moved`` (TD-413) is the same over ``moved.md``, a ledger at 4, on ``moved_days``: each of the five states, an
+  answer two and three days old, a returned one behind a blocker, a *Not yet* on a returned answer and after **Not
+  clear**, covered parts, steps, gates with no sentence, and a record of each kind with every field filled.
+  ``unnumbered`` (TD-409) is a directory, ``needs/unnumbered/``: a question and a step with no number yet, one
+  blocked and Part of an entry, an entry that names one, and two files left out.
+- ``sweep/cases.json`` → ``sweep/expected.json`` (v2.4): ``sweep()`` (``runs``, each on its own dates) and
+  ``covers()`` over ``sweep/``'s ledger and boards, each read whole through ``load_board()`` (v3.0: a board
+  names its file, its archive beside it as ``<stem>_archive.md``, or a ``dir``; ``to_close`` lists ids, ``covers()``
+  names each item by id); the ``sets``,
   each its own boards over the same ledger; ``rerun``, over each v2 board's split (v3.0), the first run's closes and
   filings made there; and ``split``, a run with a v2 board replaced by its split, made in memory, compared as two
   reads of one board are; and ``parts_problems()`` (v2.6) of each ``parts_problems`` case's item file against its own entries and
@@ -69,11 +88,114 @@ Fixtures, each an invented input and its expected JSON:
   TD-269): the ``act`` that says its lift is owed, held entries, its close, and a run's own ``reask_days``.
   From v3.5 (TD-150), ``in_flight``: each case its own ``sweep/in_flight/<case>/`` ledger, archive and v3 board,
   swept with its ``resolve`` and swept again once its filings and closes are made — a decision deferred behind
-  a blocker in flight.
+  a blocker in flight. ``rules`` (TD-219): each case its own entries and boards, written in ``cases.json`` as fields,
+  swept once per ``days`` date, so a window's last day and the day after it stand side by side: when a date lifts,
+  when a question is asked again, which board it is asked on, when an item already open stops one being filed, which
+  answer owes a lift, and each condition of the close rule.
+  ``moved`` (v4.0, TD-417): ``sweep()`` over ``sweep/moved/``'s ledger at 4, archive and board: a question with no
+  item, each kind of lift, each thing wrong with a gate, a lift filed as unwritten, a filed entry open, archived and superseded, a note at 29 and
+  30 days and a file with no number; ``filed`` and ``rerun``, what the writer's two halves log and the sweep after.
+  ``refused``: ``sweep()`` of the same ledger and boards given a bad ``repo``, a ``repo`` none of the boards is, or a
+  negative ``reask_days``, and why it refuses each. ``answers`` (v3.3): ``sweep()`` over a ledger and a v3 board of
+  its own, ``sweep/answers/``, whose entries carry their own ``Answers`` and ``Lifts``: the decide filed for each
+  offers them, or ``Go | Not yet`` where the entry has none or they cannot be offered. ``entry_answers`` (v3.3):
+  ``entry_answers()`` of each case's one entry, its whole ``text`` or a ``body`` put after ``ENTRY_ANSWERS_HEAD``:
+  ``{"ok": …}``, the answers, the default's index and the labels that lift, or null where it offers none, or
+  ``{"error": "Refused"}``. ``delegated`` (v3.4): ``sweep()`` over each case's own ledger and v3 board, as
+  ``answers`` is run, where a delegate answered for the person: an open work order covers its gate, and a closed
+  lifting answer owes its lift while the gate stands. ``near`` (v3.6, TD-152): ``sweep()`` over each case's own
+  ``sweep/near/<case>/`` ledger and v3 board, and a second board, ``other/``, where it names one, then swept again
+  once its closes and filings are made: the open items that name an entry but do not cover its gate, listed under
+  the result's ``near`` and named in the decide it files, and the items that are not near.
+- ``ledger/moved.md`` (v4.0, TD-407): a ledger at 4, whose README lines and ``Swept:`` stamps are its own: a
+  ``decision`` with a ``Scope``, each kind of ``step``, a look, a question with ``Covers``, a covered part with no Ask,
+  an Ask left behind by ``gate applied`` and by a step, and each flag. ``ledger/unmoved.md`` is its like below 4,
+  whose expected JSON is what the reader before this format wrote.
+- ``gates/cases.json`` → ``gates/expected.json`` (v4.0, TD-418): the merge check where the base declares 4, and of
+  the pull request that moves a repo — ``tripwire()`` on each gate that goes away and ``uncovered_decisions()`` on
+  each one added: each road passed and refused, a covered part's rows, the person's own road with its bytes changed,
+  and a ledger below 4 read as before. Of a move (TD-447): no gate taken off, but an unlisted person's replaced; no
+  going back below 4; ``Moved from:``, the board's lines and the Log line of each item closed as moved; and
+  ``moved_behind()`` over a case's ``behind`` trees.
+- ``person_verdict/cases.json`` → ``person_verdict/expected.json`` (v4.0, TD-415): ``person_pr_verdict()`` of each
+  case's base tree and head (the base with the case's ``head`` files written, a null one removed): each press and
+  sweep write as the writers make it, and the heads that take review. For each case that passes, the head is judged
+  again with a byte of each file changed (of an entry newly filed, a byte its writer writes), a file beside them, each live check it gates left out or gated on another
+  ref, and a ``Live ref:`` line only the head has; each must give a review's kind.
+- ``moved/cases.json`` → ``moved/expected.json`` (v4.0, TD-407): ``person_gate()`` and ``answer_standing()`` of
+  ``ledger/moved.md``'s entries (an answer that stands, one after **Not clear**, one with a ``kept waiting`` after
+  it), the new Log lines as ``log_line()`` reads them, and the preamble readers with their faults.
 - ``ledger/belowheader.md`` (TD-049): a ``decision`` gate below the header block — ``check()`` gives its ℹ and
   reads on, where v2.4 raised, so the next entry's reassign note still comes.
+- ``ledger/below_spelled.md`` (TD-268, v4.0): a ``Blocked by`` below the header in each spelling the header takes
+  holds its entry and is flagged, as are the other three names; one the header has too is a misplaced section.
+  Of two lines of one name, an empty one is passed over, every ``Blocked by`` holds, and the exact spelling is read
+  before another for the other three. TD-727 to TD-730 (TD-355): a letter's case is read below the header as in it,
+  so a dotless ``ı`` or a dotted ``İ`` makes another name in both places, and the Kelvin sign is a ``k`` in both.
+- ``ledger/below_blank.md`` (TD-322, v4.0): each of the four names left blank in the header takes the line below that
+  says something, flagged; with nothing said below, the blank line stays the field and holds nothing. TD-741 and
+  TD-742 are the same under a heading with no title. TD-743 and TD-744 (TD-324): a blank ``Priority`` below the
+  header, where the header lacks it and where it leaves it blank, takes no word from the paragraph after it, and is a
+  misplaced section, not the field; TD-747 to TD-749 the same with a field line, a list item or the entry's end after
+  it. TD-745, TD-746 and TD-750 to TD-752 (TD-324): one below that says something is read as a header line is, a value
+  opening with no word (``High/Medium``, ``(High)``, ``**High**``, ```High```, ``— High``) included, and a later line
+  of the name is not read. TD-753 to TD-755 (TD-340): a blank ``Type``, ``Blocked by`` or ``Part of`` below a header
+  that lacks it is a misplaced section as a blank ``Priority`` is, not the field. TD-756 to TD-758 (TD-369): a blank
+  ``Status`` (TD-757: a no-break space) below an untitled header that lacks one is the same; a later one is read.
+- ``ledger/below_nbsp.md`` (TD-339, v4.0): a ``Priority``, ``Type`` or ``Part of`` below the header holding only
+  whitespace, a no-break space among it, is passed over for a later line that says something, and a header line
+  holding one lacks its field where a line below says something; a ``Blocked by`` of one holds the entry. TD-777 is
+  two lines of a name under a heading with no title.
+- ``ledger/repeated_field.md`` (TD-323, v4.0): a field the header names twice, each flagged ``repeated-field``: a blank
+  line is passed over for one that says something, every ``Blocked by`` line's items hold the entry, and any other
+  field is the first line that says something. TD-761 and TD-762: where one of the header's ``Blocked by`` lines is
+  blank, a decision below the header holds the entry too; TD-763: where none is, the line below is misplaced. TD-759 and TD-760 are the same under a heading with no title.
+- ``ledger/cycle_order.md`` (TD-241, v4.0): the order within a card that holds a cycle. Each card's best key is on an
+  entry downstream, which still comes after what blocks it: of a ``Blocked by`` cycle (TD-801 to TD-803), of a
+  ``Part of`` one (TD-811 to TD-813), of two cycles in a row (TD-821 to TD-825), and of a cycle that itself waits on
+  an entry outside it (TD-831 to TD-834).
+- ``ledger/empty_title.md`` (v4.0, TD-269): a heading with no title, or only a comment for one, reads as an empty
+  title, and every field of its header block is read; the entry after one with no text is read too. TD-726 to TD-731
+  wait on an archived entry that is Dropped, its title on a line below the heading (with and without a blank line,
+  under a comment, wrapped, or two paragraphs) or its first field alone above the Status: each stays blocked. TD-734
+  and TD-735 wait on one with two Status lines that disagree, and stay blocked. TD-732, TD-733, TD-736 and TD-737 are
+  open entries of these shapes, every field read; TD-738's second paragraph is its body, and both of TD-739's
+  ``Blocked by`` lines hold it. TD-764 to TD-767 (TD-329): a header of two field lines is not read with the paragraph
+  after it; a header of one is, where that paragraph holds only ``Owner`` or only ``Escaped from``; and under a passed-over
+  title, the header block is not read a second time as the body, so a name spelled with a dotless i there stays
+  another field. ``ledger_edit/``'s
+  ``empty_title``, ``comment_title`` and ``note_empty_title`` keep the header, ``set_title_from_empty`` titles it.
+  Its ``title_below_heading`` and ``empty_title_status_below``, ``_fields_below`` and ``_two_blockers`` are refused, for a person to put right.
+  ``sweep/``'s TD-286 to TD-288 are asked with no title: by entry and gate where there is no Ask, on this repo's board
+  and on another's, and the rerun files each with ``item_file()``.
+  ``sweep/``'s TD-289 and TD-290 (TD-262) hold a ``Context`` inside a comment: never the detail's context, and
+  ``ledger_writer/body_migrate``'s TD-029 moves an Ask's rest beside one.
+- ``verdict/``'s ``tripwire`` cases named ``no board item, …`` (v4.0, TD-391): ``tripwire-no-board-item``'s words
+  by the state of the covering items at the head, and which win where two differ; ``an answered item's second
+  question takes its own item``, ``an item closed with no answer is reopened and decided`` and ``an item answered
+  before the diff, its second question's item merged first`` are the heads the words' cures give, which pass.
+- ``verdict/``'s ``tripwire`` case named ``…, so only the item's own move matches`` (TD-379): a close by hand that
+  repoints no link to another closed item, its head keeping that link as code so relinking the head file cannot
+  recover the repointed form; only the base answer relinked for the item's own move alone matches it.
+- ``verdict/``'s ``ask-commented`` (v4.0, TD-383): a question about an entry whose ``Blocked by`` holds a comment
+  keeps it, after the items.
+- ``ledger_edit/``'s ``note_refused_comment``, ``note_refused_comment_only``, ``archive_refused_comment``,
+  ``reopen_refused_comment`` and ``filed_refused_words_comment`` (v4.0, TD-344): no writer of a Log line takes words
+  holding a whole HTML comment, as ``lift/`` holds of the lift; ``note_comment_end_alone``, a ``-->`` alone is words.
+- ``ledger/ask_sections.md`` (v4.0): ``ask-missing`` reads the ``Ask`` section, so an Ask glued to the line above, in
+  a fence, in a comment or in an old spelling is none, and one in lower case is one.
+- ``ledger/cross_unresolved.md`` (TD-305): another repo's entry the resolver cannot read keeps the block and is
+  flagged, saying why.
+- ``ledger/blocker_reads.md`` (TD-307): an empty item between commas is skipped; another repo's blocker with the
+  number of the entry's own part is no ``legacy-part``; and another repo's superseded blocker is followed to a
+  successor in a third repo, while a successor that is no id is never asked of the resolver (which would answer
+  ``far#junk``) and keeps the block.
+- ``ledger/table_priority.md`` (TD-307): a v1 entry with no Priority takes its row's in the summary table, and one
+  with its own keeps it.
 - ``ledger/parts.md`` (v2.1): ``Part of`` — a parent with open and with archived parts, the order,
   and each check; ``components()`` of it joins through the field.
+- ``ledger/cards_after_gate.md`` (TD-177): ``components()`` joins a ``Blocked by`` id written after a gate
+  (``decision (…)``, ``until``, ``event``) as it joins one written before.
 - ``ledger_edit/cases.json`` (+ the entry files it names) → ``ledger_edit/expected.json`` (v2.2): one
   entry's writers — ``canonical()`` of each input (and whether a second pass changes it) and
   ``entry_text()`` of each new entry, and ``edit_entry()`` of each case's steps run in order, or why
@@ -88,7 +210,13 @@ Fixtures, each an invented input and its expected JSON:
   field or the old decision form, whatever the edit, never ℹ. From v3.1, ``decision-missing`` given a base
   (``check/asks_*.md``: standing, a note, a lift, a direct drop, a new Ask, and an answered entry noted, respaced,
   relinked, renumbered and reopened), and ``edit_entry()``'s Ask refusals, its wider ``remove`` and ``set``'s
-  header ``Ask``.
+  header ``Ask``. From v4.0 (TD-236), ids re-padded by an edit (``check/repad_*.md``): each kind of flag stays
+  standing, but on an entry edited too, and on a new entry beside the one whose number it repeats. From v4.0
+  (TD-271), a ``Blocked by`` loop and a legacy edge (``check/cycle_*.md``): an edit to the body alone leaves each
+  ``cycle`` and ``legacy-part`` flag standing; one that changes an entry's fields makes that entry's an error, a
+  ``Blocked by`` added below the header that closes a loop among them (``check/cycle_below_*.md``). From v4.0
+  (TD-343), a ``Part of`` given to a part its parent already names in ``Blocked by`` (``check/legacy_part_*.md``):
+  the parent's ``legacy-part`` is an error.
 - ``ledger/supersede.md`` (v2.4): an archived blocker's Status read — Resolved, Superseded (by an open entry, a
   Resolved one, another repo's, a chain ending in Dropped, a loop, no successor) and Dropped, here and through the
   resolver's ``status`` and ``successor``.
@@ -106,6 +234,9 @@ Fixtures, each an invented input and its expected JSON:
   repo's board under ``boards/`` a directory or a v2 file read through ``load_board()`` (v3.0); and (v3.3)
   ``ledger_lift_verdict()`` of each ``ledger_lift`` case, and ``lift_form()``'s ``[case, item ids]`` of each
   ``lift_form`` case, read from the base of the ``ledger_lift`` case it names (``case``), else its own overlay.
+  ``ask_pr_verdict()`` of each ``ask`` case (v3.6), its trees laid out as ``ledger_lift``'s.
+  ``sweep_lifts_verdict()`` of each ``sweep_lifts`` case (v4.0), the same, and ``sweep_subjects``: what
+  ``sweep_subject()`` writes, and ``[sweep_subject_parts(), subject_kind()]`` of each line.
 - ``board_writer/<case>/`` (v2.3): the board writer, ``board.py`` — ``before/`` (the files a command
   starts from; from v3.0 the board a directory of item files, ``board/`` with its ``README.md``, or a v2 file
   for the reads and the refusals), ``cmd.json`` (``{"argv": [...]}``, run in a copy of ``before/``), ``after/``
@@ -115,11 +246,41 @@ Fixtures, each an invented input and its expected JSON:
   ``expected_stdout.txt`` (v3.0, ``show``) has its stdout compared with that file byte for byte, never stripped
   or parsed, and its ``expected.json``'s ``out`` is null. A ``before/`` holds no empty directory (git keeps
   none): an empty board is ``tests/``'.
+- ``asking/cases.json`` → ``asking/expected.json`` (v4.0, TD-408), *Asking, stepping and answering*: ``answer_*``
+  (each row of the answer table, who may answer, a delegate's answer and its refusals, a last step's answer
+  archiving the entry), ``ask_moved_*``, ``step_*``, ``applied_*``, ``new_last_step*``, ``new_step*``,
+  ``new_question*``, ``left_answer_*``, ``set_moved_drop_step_refused``, ``lift_moved_board_flag_refused`` and the
+  board's ``add_moved_*``. ``delegates/``'s ``delegate_problem`` cases over a ledger and an entry go with it.
+  ``done_*`` and ``design_*`` (TD-410), *Closing by hand and sending back to design*: each press, who may make it
+  and what it is refused on. ``set_moved_lift_*`` and ``lift_moved_*_gate_fields`` (TD-419): the gate's header
+  fields, off once no person's gate is left.
+- ``move/cases.json`` → ``move/expected.json`` (v4.0, TD-416), *Moving a repo*: ``take-board``'s table row by row and
+  by each of the board's kinds, and what ``migrate-body`` does in a ledger at 4; (TD-445) the preamble's lines, the
+  ``Moved from:`` line and ``take-board --put-back``, a case's ``then/`` and ``now/`` its two other trees; two
+  people's gates parted with ``People:`` on the board alone, a gate read as none in ``then/``, a put-back whose
+  board is missing or not given, one over an entry whose Log named the item before the move, and one over a question
+  changed in the header; cases as ``asking/``'s.
 - ``ledger_writer/<case>/`` (v2.4): the ledger writer, ``ledger.py`` — laid out as ``board_writer/``'s cases, each
   ``argv`` carrying ``--json`` so what it prints is one object: a report, the paths written, the plan, why it
-  refused, or the ids it ``needs``. From v3.1, ``ask_*``: ``set --ask`` and ``new --ask`` and their refusals, the
+  refused, or the ids it ``needs`` — except ``report_*_plain*``, each report's plain text in
+  ``expected_stdout.txt`` as ``board_writer/``'s ``show`` has it. From v3.1, ``ask_*``: ``set --ask`` and ``new --ask`` and their refusals, the
   old two writes each refused, the writes over an ungated Ask (a standing one passes, a ``renumber`` or ``reopen``
-  is refused), and ``--check`` of the ledger a decide lift left (``ask_check_after_decide``).
+  is refused), and ``--check`` of the ledger a decide lift left (``ask_check_after_decide``). ``split_readback_*``
+  and ``body_migrate_readback_refused`` (TD-222): a rewrite refused because it reads back as something else.
+  ``archive_links_*`` (v4.0, TD-239): the links a move rewrites and leaves, around each form of code, an escaped
+  title and a footnote. ``renumber_rank_padded`` (v4.0, TD-243): the rank line moves though it pads the id otherwise.
+  ``renumber_refused_log_while`` (v4.0, TD-282): an entry the writer cannot rewrite names the old id in a Log
+  ``while``, so the renumber is refused.
+  ``archive_resolved`` and the other archives of TD-001, the only blocker of TD-002, print TD-002's
+  ``blockers-archived`` among their ``notes`` (v4.0, TD-255). ``prefix_*`` (v4.0, TD-389): the ``Prefix:`` line
+  written first, its name changed with the old one kept, and refused on a ledger below 4. ``new_unnumbered_*``,
+  ``live_gate_*`` (v4.0, TD-411): the live checks that waited, gated by each road to an archive (**Done…**, a last
+  step's answer, ``found``, ``archive``, superseded by an archived entry, one with no number yet and its number given),
+  let go with no ``Live ref:`` line, and left alone by a write that archives nothing and by a supersede that rewires.
+  ``number_*`` and ``*_unnumbered*`` (v4.0, TD-409): an entry filed with no number and its refusals, numbers given to
+  several files in one write, faulty ones with their takes among them (``number_faulty_take``), a file already gone, an
+  entry that names one flagged and refused, what such a file names rewritten by ``renumber`` and a supersede and
+  holding a drop, the card order it has no place in, and a ledger below 4 that does not read ``unnumbered/``.
 - ``status/cases.json`` → ``status/expected.json`` (v2.7; ``migrate/``'s ``status_problem`` group until v3.0, which
   removed ``migrate_entry()``): ``status_problem()`` of each form, in its place and out of it.
 - ``person_text/cases.json`` → ``person_text/expected.json`` (v3.2): *Text a person reads* — each case a call
@@ -128,10 +289,16 @@ Fixtures, each an invented input and its expected JSON:
   ``{"error": "ValueError"}``; or ``{"constant": name}``, its result the constant's value. The expected results
   are written from SPEC's text and its examples, never from the module's output.
 - ``grammar/cases.json`` → ``grammar/expected.json`` (v2.3): SPEC's grammar appendix — per start symbol and
-  production, strings that production's EBNF accepts and refuses, and the module's verdict on each:
+  production, strings that production's EBNF accepts and refuses (and, under ``differ``, strings SPEC's prose names
+  that the EBNF judges otherwise than the module), and the module's verdict on each:
   ``item_file_problem()`` of a whole item file (v3.0; v3.0 retired the ``item-line`` start, whose judge was
   ``item_problem()``), ``rank()``'s flags of a rank file, ``parse_gates()`` of a ``Blocked by`` (v2.4,
-  whose ``person`` productions hold a person's name), ``parse_event_section()`` of an Event section (v2.4).
+  whose ``person`` productions hold a person's name), ``parse_event_section()`` of an Event section (v2.4),
+  ``status_problem()`` of a Status value on a minimal entry, ``log_line()`` of a Log line (one it reads as
+  ``malformed`` is refused) and ``canonical()`` of a header block (v2.7), ``_real_day()`` of an ``Added`` value,
+  whole (v3.0), ``lift_subject_parts()`` of a ledger lift's commit subject (v3.3), ``board_delegates()`` of a
+  ``Delegates:`` line as a directory board's preamble, its grants re-rendered as the line itself (v3.4), and
+  ``ask_subject_parts()`` of a tool's question's commit subject (v3.6).
   ``tests/test_grammar.py`` checks the appendix's EBNF against these verdicts.
 - ``origins/cases.json`` → ``origins/expected.json`` (v2.4): repos and origins — ``origin_key()`` and
   ``origin_path()`` of ssh, https and unreadable URLs; ``item_key()`` of two lines differing only in a repo's
@@ -163,9 +330,19 @@ Fixtures, each an invented input and its expected JSON:
   item an item file where v2.x took a line).
 - ``ids/cases.json`` → ``ids/expected.json`` (v2.4): the next id — ``parse_take()`` of takes, a range and commits
   that are not takes, ``next_id()`` over ``LAST``, ids and a floor, ``ids_held()`` of each layout, and
-  ``judge_takes()`` of each id's ``Id take`` against a counter's takes (v3.0: a ``Taken by`` is no take).
+  ``judge_takes()`` of each id's ``Id take`` against a counter's takes (v3.0: a ``Taken by`` is no take); from
+  v4.0 takes of a repo's own prefix, and an entry spelled unlike its take.
 - ``ledger/escaped.md`` (v2.2): ``Escaped from`` is the format's own field — a ledger with a
   ``Fields:`` line flags an undeclared field beside it, never it.
+- ``ledger/fields_flagged.md`` (TD-200): a ``Fields:`` line's unreadable parts (no ``=``, no name, no values) and the
+  format's own fields redeclared on it are each flagged and ignored, and the part that does read still holds.
+- ``ledger/tracker.md`` (v4.0, TD-237): ``Tracker`` is the format's own field, so beside a ``Fields:`` line it is not
+  flagged, where an undeclared field is: ℹ with no base, an error on a new entry. The writer answers the same:
+  ``ledger_writer/`` ``new_field_tracker`` and ``set_field_tracker`` write it, ``new_refused_undeclared``,
+  ``set_refused_undeclared``, ``reopen_refused_undeclared`` and ``renumber_refused_undeclared`` refuse the other, and
+  ``set_standing_undeclared`` writes an entry that carried it already. A body section so named is a misplaced one, in a
+  ledger with no ``Fields:`` line too: ``ledger_edit/``'s ``edit_refused_tracker`` and
+  ``new_refused_tracker_section``, and ``ledger_writer/``'s ``body_migrate_refused_tracker``.
 """
 
 from __future__ import annotations
@@ -239,12 +416,18 @@ NOT_A_FILE = "MANIFEST is not a file"
 NOT_LF_TEXT = "MANIFEST is not UTF-8 text with LF line endings and a final LF"
 
 
+def _name(raw: bytes) -> str:
+    """A name's bytes as the text a path is held in: their UTF-8, a byte that is not UTF-8 as a lone surrogate,
+    whatever the locale's file system encoding (TD-266, the plan's rule 1)."""
+    return raw.decode("utf-8", "surrogateescape")
+
+
 def _odd(path: str) -> str | None:
     """Why a relative path cannot be a manifest line's path (its name not UTF-8, or a newline, CR or
     backslash in it), or None."""
     try:
-        os.fsencode(path).decode("utf-8")
-    except UnicodeDecodeError:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
         return "a name that is not UTF-8"
     if any(c in path for c in "\n\r\\"):
         return "a path holding a newline, a carriage return or a backslash"
@@ -257,13 +440,13 @@ def _shown(path: str) -> str:
 
 
 def _bkey(path: str) -> bytes:
-    return os.fsencode(path)
+    return path.encode("utf-8", "surrogateescape")
 
 
 def _walk(root: Path) -> tuple[dict[str, Path], dict[str, str]]:
     """The set on disk: ``({path: file}, {path: problem})`` — every regular file under ``root`` but the
     top-level ``MANIFEST`` and anything under a ``__pycache__`` directory, by its ``/``-joined relative
-    path, and each entry refused (not a regular file, a name not UTF-8, an odd path), one problem each.
+    path held as UTF-8 text (``_name``), and each entry refused (not a regular file, a name not UTF-8, an odd path), one problem each.
     No symbolic link is followed; a link named ``__pycache__`` is a link, refused, not pruned."""
     files: dict[str, Path] = {}
     refused: dict[str, str] = {}
@@ -272,21 +455,21 @@ def _walk(root: Path) -> tuple[dict[str, Path], dict[str, str]]:
         raise err
     for d, dirnames, filenames in os.walk(top, onerror=unreadable, followlinks=False):
         rel_dir = os.path.relpath(d, top)
-        parts = [] if rel_dir == "." else rel_dir.split(os.sep)
+        parts = [] if rel_dir == "." else [_name(os.fsencode(s)) for s in rel_dir.split(os.sep)]
         if not parts:
             dirnames[:] = [n for n in dirnames if n != MANIFEST]
             filenames[:] = [n for n in filenames if n != MANIFEST]
         keep = []
         for n in dirnames:
-            rel = "/".join([*parts, n])
+            rel = "/".join([*parts, _name(os.fsencode(n))])
             if os.path.islink(os.path.join(d, n)):
                 refused[rel] = "not a regular file"
             elif n != "__pycache__":
                 keep.append(n)
         dirnames[:] = keep
         for n in filenames:
-            rel = "/".join([*parts, n])
-            full = os.path.join(d, n)
+            rel = "/".join([*parts, _name(os.fsencode(n))])
+            full = os.path.join(d, n)  # opened by the name the walk gave
             if not stat.S_ISREG(os.lstat(full).st_mode):
                 refused[rel] = "not a regular file"
             elif _odd(rel):
@@ -425,7 +608,7 @@ def _check_tracked() -> int:
     raw = sys.stdin.buffer.read().split(b"\0")
     if raw and raw[-1] == b"":
         raw.pop()
-    tracked = {os.fsdecode(b) for b in raw}
+    tracked = {_name(b) for b in raw}
     tracked = {p for p in tracked if p != MANIFEST and "__pycache__" not in p.split("/")[:-1]}
     listed = {p for _, p in manifest_entries(HERE)}
     diff = sorted(tracked ^ listed, key=_bkey)
@@ -835,6 +1018,8 @@ def delegates_cases(L, spec: dict) -> dict:
             return L.delegation_covers(board(c["board"]), c["delegate"], c["person"], c["scope"])
         if fn == "delegates_changed":
             return L.delegates_changed(board(c["base"]), board(c["head"]))
+        if fn == "delegate_problem" and "ledger" in c:  # v4.0: a moved ledger's entry
+            return L.delegate_problem(c["ledger"], c["entry"], c["delegate"], c["person"])
         if fn == "delegate_problem":
             b = board(c["board"])
             return L.delegate_problem(b, next(i for i in b.items if i.path == c["item"]), c["delegate"], c["person"])
@@ -896,7 +1081,9 @@ def ledger_edit_cases(L, spec: dict, root: Path = HERE) -> dict:
                                                    "misplaced-name",  # v2.8
                                                    "decision-missing",  # v3.1
                                                    "lead-form", "glued-lead", "fence-open", "field-lines",  # v3.3
-                                                   "answers-unusable")  # v3.3
+                                                   "answers-unusable",  # v3.3
+                                                   "ask-missing", "priority",  # v4.0: an id re-padded
+                                                   "cycle", "legacy-part")  # v4.0: a body edit on a cycle (TD-271)
                                   or r["kind"] == "retired"]  # v3.0: every retired kind
                       for c in spec["check"]},
             "entry_text": {c["name"]: _refused(lambda c=c: L.entry_text(
@@ -1067,6 +1254,9 @@ def sweep_cases(L, spec: dict, root: Path = HERE) -> dict:
         **({"delegated": {c["name"]: answers_case(L, c, files) for c in spec["delegated"]}}  # v3.4
            if "delegated" in spec and hasattr(L, "board_delegates") else {}),
         **({"in_flight": in_flight_cases(L, spec, files)} if "in_flight" in spec else {}),  # v3.5
+        **({"near": near_cases(L, spec, files)} if "near" in spec else {}),  # v3.6
+        **({"moved": moved_sweep_case(L, spec["moved"], files)} if "moved" in spec else {}),  # v4.0
+        **({"rules": rules_cases(L, spec)} if "rules" in spec else {}),
         **({"entry_answers": entry_answers_cases(L, spec["entry_answers"])} if "entry_answers" in spec else {}),
         "runs": runs,
         "rerun": run(first, boards_of(rerun_boards, after)),
@@ -1078,6 +1268,45 @@ def sweep_cases(L, spec: dict, root: Path = HERE) -> dict:
         "sets": {c["name"]: sets(c) for c in spec.get("sets", [])},
         **({"split": split(spec["split"])} if "split" in spec else {}),
     }
+
+
+def moved_sweep_case(L, c: dict, files: dict[str, str]) -> dict:
+    """A moved ledger's sweep (v4.0): ``sweep()`` over ``c``'s ledger at 4, archive and board.
+    ``filed`` is each ``builds`` record filed as the writer does, ``check_build()``'s words and the waiting entry's
+    ``check filed`` line, under ids from ``first_id``, and after them one for each lift of ``c``'s ``unwritten``, as
+    a caller files one it could not write, with the words ``check_build()`` gives it; ``rerun`` is the sweep after that and after
+    the old notes are closed, and ``bare`` the same ledger swept with no board."""
+    if "unwritten" not in getattr(L, "CHECK_WRONG", {}):
+        return {"missing": "the module has no check_build for an unwritten lift — older than v4.0"}
+    ledger, archive = files[c["ledger"]], files[c["archive"]]
+    results = {(r[0], r[1]): (r[2], r[3]) if len(r) > 3 else r[2] for r in c["results"]}
+
+    def run(text, fs, boards=True):
+        bs = [(c["url"], c["basename"], L.load_board(c["board"], dict_ls(fs), fs.get))] if boards else []
+        return L.sweep([text, archive], bs, results, c["today_utc"], c["today_local"], repo=c["repo"])
+    got = run(ledger, files)
+    after, filed, added = ledger, [], ""
+    for n, b in enumerate([*got["builds"], *c["unwritten"]], c["first_id"]):
+        owed = isinstance(b, list)  # a lift the caller could not write: [TD-n, gate, evidence]
+        tid = b[0] if owed else b["id"]
+        new, at = f"TD-{n}", after.index(f"## {tid}:")
+        nxt = after.find("\n## ", at)
+        entry = after[at: nxt if nxt >= 0 else len(after)].rstrip("\n") + "\n"
+        if owed:
+            b = L.check_build(entry, b[1], "unwritten", evidence=b[2])
+        logged = L.log_check_filed(entry, b["gate"], new, c["by"], c["today_utc"])
+        after = after[:at] + logged + after[at + len(entry):]
+        added += (f"\n## {new}: {b['title']}\n\n**Priority:** Medium\n**Added:** {c['today_utc']}\n**Status:** Open\n"
+                  f"**Kind:** build\n\n**Why:** {b['why']}\n\n**Fix:** {b['fix']}\n\n**Done when:** {b['done_when']}\n")
+        filed.append({"id": new, "waiting": logged.rstrip("\n").split("\n")[-1], **({"record": b} if owed else {})})
+    first = after.index("\n## TD-") + 1
+    after = after[:first] + added.lstrip("\n") + "\n" + after[first:]
+    moved = dict(files)
+    for i in next(iter(got["to_close"].values()), []):
+        src = moved.pop(f"{c['board']}/{i}.md")
+        moved[f"{c['board']}/{L.item_path(i, c['today_local'])}"] = L.edit_item(
+            src, "done", why="30 days old", today=date.fromisoformat(c["today_local"]))
+    return {"first": got, "filed": filed, "rerun": run(after, moved), "bare": run(ledger, files, False)}
 
 
 def answers_case(L, c: dict, files: dict[str, str]) -> dict:
@@ -1145,6 +1374,125 @@ def in_flight_cases(L, spec: dict, files: dict[str, str]) -> dict:
     return out
 
 
+def needs_cases(L, spec: dict, root: Path = HERE) -> dict:
+    """``person_needs()`` (v4.0) over ``needs/``'s ledger and archive, once per ``days`` date with the case's
+    ``resolve``, once on the first with no resolver, and why each of ``refused``'s dates is refused."""
+    if not hasattr(L, "person_needs"):
+        return {"missing": "the module has no person_needs — older than v4.0"}
+    texts = [(root / "needs" / name).read_text(encoding="utf-8") for name in ("ledger.md", "archive.md")]
+    answers = spec["resolve"]
+
+    def resolve(item):
+        return tuple(answers[item])
+    moved = [(root / "needs" / "moved.md").read_text(encoding="utf-8"), texts[1]]
+    return {"moved": {day: L.person_needs(moved, day, resolve) for day in spec["moved_days"]},
+            "days": {day: L.person_needs(texts, day, resolve) for day in spec["days"]},
+            "no_resolver": L.person_needs(texts, spec["days"][0]),
+            "refused": {day: _refused(lambda day=day: L.person_needs(texts, day)) for day in spec["refused"]},
+            "unnumbered": unnumbered_case(L, str(root / "needs" / "unnumbered"), spec["moved_days"][0])}
+
+
+def unnumbered_case(L, path: str, day: str) -> dict:
+    """``needs/unnumbered/`` (v4.0), a moved ledger directory with files that have no number yet: what ``load()``,
+    ``person_needs()``, ``check()``, ``pickable()`` and ``v2_problems()`` make of them on ``day``."""
+    text, archive = L.load(path, fs_ls, fs_read)
+    return {"needs": L.person_needs([text, archive], day),
+            "check": L.check(text, archive, today=day),
+            "entries": [e["id"] for e in L.entries(text)],
+            "problems": [p.replace(path, "") for p in L.v2_problems(path, fs_ls, fs_read)]}
+
+
+def near_cases(L, spec: dict, files: dict[str, str]) -> dict:
+    """The near items (v3.6, TD-152): ``sweep()`` over each ``near`` case's own ``ledger.md`` and v3 board ``board/``,
+    given under the first top-level board's ``url`` and ``basename``, and its ``other/`` board under the case's
+    ``other`` where it names one, on its one date. ``rerun`` is the same sweep once the first run's closes are moved
+    and its filings written (``item_file()``) on each board by its name. Against a module whose ``sweep()`` result
+    has no ``near`` key (read on the first case), the whole entry says so."""
+    top = spec["boards"][0]
+    out: dict = {}
+    for c in spec["near"]:
+        d = c["dir"]
+        sides = [(top["url"], top["basename"], f"{d}/board")]
+        if "other" in c:
+            sides.append((c["other"]["url"], c["other"]["basename"], f"{d}/other"))
+        ents = [files[f"{d}/ledger.md"], ""]
+
+        def run(fs, c=c, ents=ents, sides=sides):
+            return L.sweep(ents, [(u, b, L.load_board(p, dict_ls(fs), fs.get)) for u, b, p in sides], {},
+                           c["today_utc"], c["today_local"], repo=spec["repo"])
+        fs = {k: v for k, v in files.items() if k.startswith(f"{d}/")}
+        got = run(fs)
+        if "near" not in got:
+            return {"missing": "the module's sweep returns no near — older than v3.6"}
+        day = c["today_local"]
+        after = dict(fs)
+        for u, b, path in sides:
+            name = L.origin_key(u) or b
+            for i in sorted(got["to_close"].get(name, [])):
+                src = after.pop(f"{path}/{i}.md")
+                after[f"{path}/{L.item_path(i, day)}"] = L.edit_item(src, "done", why="swept",
+                                                                     today=date.fromisoformat(day))
+            for it in got["to_file"].get(name, []):
+                new = L.item_file(it["text"], None if it["kind"] == "fyi" else day, day, "sweep", None, it["context"],
+                                  kind=it["kind"], answers=it["answers"], default=it["default"], detail=it["detail"],
+                                  lifts=it["lifts"])
+                after[f"{path}/{L.item_id(day, hashlib.sha256(new.encode()).hexdigest()[:8])}.md"] = new
+        again = run(after)
+        keys = ("to_file", "to_close", "lifts", "near")
+        out[c["name"]] = {**{k: got[k] for k in keys}, "rerun": {k: again[k] for k in keys}}
+    return out
+
+
+def _rules_item(it: dict) -> str:
+    """A ``rules`` case's board item as its file: a ``decide`` unless it says its ``kind``, ``decided`` its
+    ``Decided:`` value and ``closed`` its ``Closed:`` one."""
+    kind = it.get("kind", "decide")
+    rows = [("Kind", kind), ("Added", it["added"]), ("Session", "w-1"), ("Context", it["context"]),
+            ("Parts", it.get("parts")), ("Due", "2026-11-20"),
+            ("Answers", it.get("answers", "Go | Not yet | One more round" if kind == "decide" else None)),
+            ("Lifts", it.get("lifts")), ("Decided", it.get("decided")), ("Closed", it.get("closed"))]
+    return f"## {it['text']}\n\n" + "\n".join(f"**{k}:** {v}" for k, v in rows if v) + "\n"
+
+
+def rules_cases(L, spec: dict) -> dict:
+    """The sweep's rules, one a case (TD-219): ``sweep()`` over the case's own ``entries`` and ``archive``
+    (``_parts_entry()``'s fields, and a ``log``) and its ``boards`` (a name's items by id, each ``_rules_item()``'s
+    fields; a closed one lies in the archive month of its close), once per date of ``days`` (``today_local``; the UTC
+    day is the same unless the case gives ``utc``). ``people`` is each board's ``People:``, ``pat`` where it names
+    none, and null for no line; ``urls`` gives a board an origin of its own, in place of the top-level one (TD-315);
+    ``answered_by`` is the ``Answered by:`` of each board that has one;
+    ``not_answers`` a board's ``Not answers:`` value (v4.0). Kept per date: each item filed as
+    ``[kind, context, text]``, the ids closed and the gates lifted, each left out when there is none."""
+    urls = {b["basename"]: b["url"] for b in spec["boards"]}
+    out = {}
+    for c in spec["rules"]:
+        ents = []
+        for held in ("entries", "archive"):
+            ents.append("\n".join(
+                _parts_entry(k, v) + ("\n**Log:**\n" + "".join(f"- {ln}\n" for ln in v["log"]) if "log" in v else "")
+                for k, v in c.get(held, {}).items()))
+        boards = []
+        for name, items in {"widgets": {}, **c.get("boards", {})}.items():
+            people = c.get("people", {}).get(name, "pat")
+            head = ["# Needs the user", "", "Ledgerboard: 3"] + ([f"People: {people}"] if people else [])
+            head += [f"Answered by: {c['answered_by'][name]}"] if name in c.get("answered_by", {}) else []
+            head += [f"Not answers: {c['not_answers'][name]}"] if name in c.get("not_answers", {}) else []
+            fs = {f"{name}/README.md": "\n".join(head) + "\n"}
+            for i, it in items.items():
+                at = f"archive/{it['closed'][:7]}/{i}.md" if "closed" in it else f"{i}.md"
+                fs[f"{name}/{at}"] = _rules_item(it)
+            boards.append((c.get("urls", {}).get(name, urls[name]), name, L.load_board(name, dict_ls(fs), fs.get)))
+        results = {(t, e): got for t, e, got in c.get("results", [])}
+        runs = {}
+        for day in c["days"]:
+            got = L.sweep(ents, boards, results, c.get("utc", day), day, repo=spec["repo"])
+            kept = {"to_file": {b: [[x["kind"], x["context"], x["text"]] for x in v] for b, v in got["to_file"].items()},
+                    "to_close": got["to_close"], "lifts": [[x["id"], x["gate"]] for x in got["lifts"]]}
+            runs[day] = {k: v for k, v in kept.items() if v}
+        out[c["name"]] = runs
+    return out
+
+
 ENTRY_ANSWERS_HEAD = ("## TD-5: An invented entry\n\n**Priority:** Medium\n**Status:** Open\n"
                       "**Blocked by:** decision (pat)\n\n**Ask:** Does the widget work?\n\n")
 
@@ -1164,11 +1512,11 @@ def entry_answers_cases(L, cases: list[dict]) -> dict:
 
 
 def _parts_entry(tid: str, e) -> object:
-    """A ``parts_problems`` case's entry: an object is built into an entry's text (its ``status``, ``blocked``
-    and ``part_of``); anything else (a text holding no entry, a value that is no string) is given as it is."""
+    """A ``parts_problems`` case's entry: an object is built into an entry's text (its ``added``, ``status``,
+    ``blocked`` and ``part_of``); anything else (a text holding no entry, a value that is no string) is given as it is."""
     if not isinstance(e, dict):
         return e
-    head = ["**Priority:** Medium", "**Type:** debt", "**Added:** 2026-11-01", f"**Status:** {e.get('status', 'Open')}"]
+    head = ["**Priority:** Medium", "**Type:** debt", f"**Added:** {e.get('added', '2026-11-01')}", f"**Status:** {e.get('status', 'Open')}"]
     head += [f"**Blocked by:** {e['blocked']}"] if e.get("blocked") else []
     head += [f"**Part of:** {e['part_of']}"] if e.get("part_of") else []
     return f"## {tid}: {e.get('title', 'An invented entry')}\n\n" + "\n".join(head) + "\n\n**Why:** Invented.\n"
@@ -1298,6 +1646,19 @@ def verdict_cases(L, spec: dict, root: Path = HERE) -> dict:
                                     c["merged_at"], spec["repo"])
         return {"carve_out": got["carve_out"], "flags": [list(x) for x in got["flags"]],
                 "review": [list(x) for x in got["review"]]}
+
+    def ask(c):  # v3.6: a tool's question's verdict
+        base, head = trees(c)
+        got = L.ask_pr_verdict(base, head, c["files"], c["subject"], c["commits"], c["created_at"],
+                               c["merged_at"], spec["repo"])
+        return {"carve_out": got["carve_out"], "flags": [list(x) for x in got["flags"]],
+                "review": [list(x) for x in got["review"]]}
+    def sweep_lifts(c):  # v4.0: the verdict of a gate sweep's lifts
+        base, head = trees(c)
+        got = L.sweep_lifts_verdict(base, head, c["files"], c["subject"], c["commits"], c["created_at"],
+                                    c["merged_at"], spec["repo"])
+        return {"carve_out": got["carve_out"], "flags": [list(x) for x in got["flags"]],
+                "review": [list(x) for x in got["review"]], "events": got["events"]}
     lifts = {c["name"]: c for c in spec.get("ledger_lift", [])}
 
     def form(c):  # v3.3: the base a named ledger_lift case reads, else the form case's own overlay
@@ -1314,6 +1675,18 @@ def verdict_cases(L, spec: dict, root: Path = HERE) -> dict:
                         {"missing": "the module has no ledger_lift_verdict — older than v3.3"}),
         "lift_form": ({c["name"]: form(c) for c in spec.get("lift_form", [])} if hasattr(L, "lift_form") else
                       {"missing": "the module has no lift_form — older than v3.3"}),
+        "ask": ({c["name"]: ask(c) for c in spec.get("ask", [])} if hasattr(L, "ask_pr_verdict") else
+                {"missing": "the module has no ask_pr_verdict — older than v3.6"}),
+        "sweep_lifts": ({c["name"]: sweep_lifts(c) for c in spec.get("sweep_lifts", [])}
+                        if hasattr(L, "sweep_lifts_verdict") else
+                        {"missing": "the module has no sweep_lifts_verdict — older than v4.0"}),
+        "sweep_subjects": ({
+            "writer": [_refused(lambda c=c: L.sweep_subject(c["day"], c["n"]))
+                       for c in spec.get("sweep_subjects", {}).get("writer", [])],
+            "reader": {s: [L.sweep_subject_parts(s), L.subject_kind(s)]
+                       for s in spec.get("sweep_subjects", {}).get("reader", [])}}
+            if hasattr(L, "sweep_subject") else
+            {"missing": "the module has no sweep_subject — older than v4.0"}),
     }
 
 
@@ -1333,20 +1706,24 @@ def grammar_cases(L, spec: dict) -> dict:
         "status-resolved": status(True),
         "status-superseded": status(True),
         "status-dropped": status(True),
-        "log-line": lambda s: _log_verdict(L.log_line(s)),
+        "log-line": lambda s: _log_verdict(L.log_line(s, **({"moved": True} if hasattr(L, "person_gate") else {}))),
         "header-block": lambda s: _why(_refused(lambda: L.canonical(f"## TD-1: x\n\n{s}\n")).get("refused")),
         "added": lambda s: (L._real_day(s), None),  # v3.0: a real date, whole
         "item-file": lambda s: _why(L.item_file_problem(s)),  # v3.0: a whole item file
         "rank-file": lambda s: (not L.rank(s)[1], L.rank(s)[1]),
         "blocked-by": lambda s: _gates_verdict(L.parse_gates(s)),  # v2.4: a person's name is a decision's
+        "blocked-by-moved": lambda s: _gates_verdict(L.parse_gates(s, moved=True)),  # v4.0
         "event-section": lambda s: (L.parse_event_section(s)["problem"] is None, L.parse_event_section(s)["problem"]),
         "lift-subject": lambda s: (L.lift_subject_parts(s) is not None, None),  # v3.3: a ledger lift's subject
+        "ask-subject": lambda s: (L.ask_subject_parts(s) is not None, None),  # v3.6: a tool's question's subject
         "delegates-line": lambda s: (_delegates_canonical(L, s), None),  # v3.4
     }
-    return {start: ({prod: [dict(zip(("accepted", "why"), judge[start](s))) for s in g["accept"] + g["refuse"]]
+    return {start: ({prod: [dict(zip(("accepted", "why"), judge[start](s))) for s in g["accept"] + g["refuse"] + g.get("differ", [])]
                      for prod, g in groups.items()}
                     if (start != "lift-subject" or hasattr(L, "lift_subject_parts"))
-                    and (start != "delegates-line" or hasattr(L, "board_delegates")) else
+                    and (start != "ask-subject" or hasattr(L, "ask_subject_parts"))
+                    and (start != "delegates-line" or hasattr(L, "board_delegates"))
+                    and (start != "blocked-by-moved" or hasattr(L, "person_gate")) else
                     {"missing": f"the module has no reader for {start} — older than its release"})
             for start, groups in spec.items()}
 
@@ -1482,6 +1859,27 @@ def person_text_cases(L, spec: list) -> dict:
     return out
 
 
+def asking_cases(L, spec: dict) -> dict:
+    """*Asking, stepping and answering* (v4.0): each case a writer's (``ledger.py``'s or ``board.py``'s) ``main()`` of
+    ``argv`` over ``files``; its result the exit, the printed JSON and ``changes``, each file written with its new text
+    and each removed with null. A group of its own, not a directory per case, so a change to it stays one diff a forge
+    can serve."""
+    out = {}
+    for case in spec["cases"]:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "case"
+            for rel, text in case["files"].items():
+                (src / "before" / rel).parent.mkdir(parents=True, exist_ok=True)
+                (src / "before" / rel).write_bytes(text.encode("utf-8"))
+            (src / "cmd.json").write_text(json.dumps({"argv": case["argv"]}), encoding="utf-8")
+            got = writer_case(L, src, case["writer"])
+            after = got.pop("after")
+            before = tree(src / "before")
+        got["changes"] = {p: after.get(p) for p in sorted(before.keys() | after.keys()) if before.get(p) != after.get(p)}
+        out[case["name"]] = got
+    return out
+
+
 def cases(L, root: Path):
     for md in sorted((root / "ledger").glob("*.md")):
         if not md.name.endswith(".archive.md"):
@@ -1508,6 +1906,10 @@ def cases(L, root: Path):
     spec = json.loads((root / "delegates" / "cases.json").read_text(encoding="utf-8"))
     yield root / "delegates" / "expected.json", delegates_cases(L, spec)  # v3.4
     if hasattr(L, "__path__"):  # the writers ship in the package; a single module file has none
+        spec = json.loads((root / "asking" / "cases.json").read_text(encoding="utf-8"))
+        yield root / "asking" / "expected.json", asking_cases(L, spec)  # v4.0
+        spec = json.loads((root / "move" / "cases.json").read_text(encoding="utf-8"))
+        yield root / "move" / "expected.json", asking_cases(L, spec)  # v4.0, *Moving a repo*
         for case in sorted(p for p in (root / "board_writer").glob("*") if p.is_dir()):
             yield case, writer_case(L, case)
         for case in sorted(p for p in (root / "ledger_writer").glob("*") if p.is_dir()):
@@ -1532,8 +1934,121 @@ def cases(L, root: Path):
     yield root / "verdict" / "expected.json", verdict_cases(L, spec, root)
     spec = json.loads((root / "status" / "cases.json").read_text(encoding="utf-8"))
     yield root / "status" / "expected.json", status_cases(L, spec)
+    spec = json.loads((root / "needs" / "cases.json").read_text(encoding="utf-8"))
+    yield root / "needs" / "expected.json", needs_cases(L, spec, root)  # v4.0
     spec = json.loads((root / "person_text" / "cases.json").read_text(encoding="utf-8"))
     yield root / "person_text" / "expected.json", person_text_cases(L, spec)  # v3.2
+    spec = json.loads((root / "moved" / "cases.json").read_text(encoding="utf-8"))
+    yield root / "moved" / "expected.json", moved_cases(L, spec, root)  # v4.0
+    spec = json.loads((root / "person_verdict" / "cases.json").read_text(encoding="utf-8"))
+    yield root / "person_verdict" / "expected.json", person_verdict_cases(L, spec)  # v4.0
+    spec = json.loads((root / "gates" / "cases.json").read_text(encoding="utf-8"))
+    yield root / "gates" / "expected.json", gates_cases(L, spec)  # v4.0
+
+
+def gates_cases(L, spec: dict) -> dict:
+    """The merge check of a moved ledger, and of the pull request that moves a repo (v4.0): each case's
+    ``tripwire()`` flags, and ``uncovered_decisions()``'s refusals and flags, over its base tree and head (the base
+    with ``head``'s files written, a null one removed). A case with ``behind`` also holds ``moved_behind()`` of its
+    ``then`` and ``now`` trees."""
+    if not hasattr(L, "person_needs"):
+        return {"missing": "the module has no person_needs — older than v4.0"}
+    out = {}
+    for c in spec["cases"]:
+        base = c["base"]
+        head = dict(base)
+        for path, text in c["head"].items():
+            if text is None:
+                del head[path]
+            else:
+                head[path] = text
+        gone = L.tripwire(base, head, c["subject"], spec["repo"])
+        refusals, flags = L.uncovered_decisions(base, head, [], spec["repo"])
+        out[c["name"]] = {"tripwire": [list(x) for x in gone], "refused": [list(x) for x in refusals],
+                          "flags": [list(x) for x in flags]}
+        if "behind" in c:
+            out[c["name"]]["behind"] = [list(x) for x in L.moved_behind(c["behind"]["then"], c["behind"]["now"],
+                                                                        spec["repo"])]
+    return out
+
+
+def person_verdict_cases(L, spec: dict) -> dict:
+    """``person_pr_verdict()`` (v4.0) of each case's base tree and head (the base with ``head``'s files written, a null
+    one removed), and, for each that passes, of the head changed in every way that must send it to review: a byte of
+    each file it writes, each live check it gates left as it was, that check gated on another ref, a file beside
+    them, and, where it gates one, a ``Live ref:`` line that only the head has."""
+    if not hasattr(L, "person_subject"):
+        return {"missing": "the module has no person_subject — older than v4.0"}
+    verdict = importlib.import_module(f"{L.__name__}.ledger").person_pr_verdict
+    out = {}
+    for c in spec["cases"]:
+        base = c["base"]
+        head = dict(base)
+        for path, text in c["head"].items():
+            if text is None:
+                del head[path]
+            else:
+                head[path] = text
+
+        def judged(h, b=base, c=c):
+            got = verdict(b, h, c["subject"], c.get("created_at", spec["created_at"]), c.get("merged_at"))
+            return {**got, "review": [list(r) for r in got["review"]]}
+
+        def sent(h, b=base, judged=judged):  # the kind alone: the words name what differs
+            got = judged(h, b)
+            return "passed" if got["carve_out"] else got["review"][0][0]
+        first = judged(head)
+        record = {"verdict": first}
+        if first["carve_out"]:
+            written = [p for p in c["head"] if p in head]
+            # A new entry's title and words are the head's, so there the byte is one of the writer's.
+            filed = c["subject"].split(" ")[2] in ("new", "left-answer")
+            record["a byte changed"] = {p: sent({**head, p: head[p].replace("**Status:** Open", "**Status:** open")
+                                                 if filed and p not in base else head[p].replace("e", "E", 1)})
+                                        for p in written}
+            record["a file beside them"] = sent({**head, "docs/ledger/TD-900.md": "## TD-900: Extra\n"})
+            record["a file outside the ledger"] = sent({**head, "tool.py": "pass\n"})
+            gated = [p for p in written if p in base and "gate added: event (live" in head[p]
+                     and head[p] != base[p]]
+            for p in gated:
+                record[f"{p} left out"] = sent({**head, p: base[p]})
+                record[f"{p} gated on another ref"] = sent(
+                    {**head, p: head[p].replace("@promote/live", "@main")})
+            readme = "docs/ledger/README.md"
+            if gated:
+                bare = "".join(x for x in base[readme].splitlines(True) if not x.startswith("Live ref:"))
+                record["a Live ref: line only the head has"] = sent(head, {**base, readme: bare})
+        out[c["name"]] = record
+    return out
+
+
+def moved_cases(L, spec: dict, root: Path) -> dict:
+    """A moved ledger's readers (v4.0): ``person_gate()`` and ``answer_standing()`` over ``ledger/moved.md``'s
+    entries, its Log lines read, and each preamble's lines with the faults ``check()`` gives them."""
+    if not hasattr(L, "person_gate"):
+        return {"missing": "the module has no person_gate — older than v4.0"}
+    ledger = (root / spec["ledger"]).read_text(encoding="utf-8")
+    texts = {e["id"]: ledger[ledger.index(f"## {e['id']}:"):].split("\n## ")[0] for e in L.entries(ledger)}
+    declared = L.ledger_not_answers(ledger)
+
+    def entry(log: str) -> str:
+        return f"## TD-1: x\n\n**Status:** Open\n\n**Why:** Invented.\n\n**Log:**\n{log}\n"
+    return {
+        "gates": {t: L.person_gate(texts[t]) for t in spec["gates"]},
+        "answers": {f"{t} {g}": L.answer_standing(texts[t], g, declared) for t, g in spec["answers"]},
+        "declared_nothing": [L.answer_standing(entry(x), "decision (pat)", declared) for x in spec["declared_nothing"]],
+        "log_lines": {x: {"moved": L.log_line(x, moved=True), "below": L.log_line(x)["kind"]} for x in spec["log_lines"]},
+        "preambles": [{"people": L.ledger_people(t), "answered_by": L.ledger_answered_by(t),
+                       "delegates": L.ledger_delegates(t), "not_answers": L.ledger_not_answers(t),
+                       "live_ref": L.live_ref(t),
+                       "faults": [r["text"] for r in L.check(t, "", today=TODAY) if r["kind"] == "preamble-line"]}
+                      for t in spec["preambles"]],
+    }
+
+
+def expected_text(got) -> str:
+    """An expected JSON file's text, as ``--write`` writes it."""
+    return json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1580,8 +2095,7 @@ def main(argv: list[str] | None = None) -> int:
                     (path / "after" / rel).write_bytes(text.encode("utf-8"))
                 if stdout is not None:
                     (path / STDOUT).write_bytes(stdout.encode("utf-8"))
-                (path / "expected.json").write_text(
-                    json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+                (path / "expected.json").write_text(expected_text(got), encoding="utf-8")
                 continue
             want = (json.loads((path / "expected.json").read_text(encoding="utf-8"))
                     if (path / "expected.json").exists() else None)
@@ -1595,7 +2109,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if a.write:
             if not twin:
-                path.write_text(json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+                path.write_text(expected_text(got), encoding="utf-8")
             continue
         want = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
         if twin:
@@ -1612,4 +2126,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdout, sys.stderr):  # the messages are UTF-8 whatever the locale (TD-204)
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main())

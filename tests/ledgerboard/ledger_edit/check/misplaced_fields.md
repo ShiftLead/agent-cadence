@@ -2,7 +2,7 @@
 
 Ledgerboard: 2
 
-Fields: Owner = builder | designer; Tracker = open | shut
+Fields: Owner = builder | designer; Area = open | shut
 
 ## TD-611: A header Title on a ledger with a Fields line
 
@@ -13,13 +13,13 @@ Fields: Owner = builder | designer; Tracker = open | shut
 
 **Why:** a case.
 
-## TD-612: A body Tracker, a name the Fields line declares
+## TD-612: A body Area, a name the Fields line declares
 
 **Priority:** Low
 **Added:** 2026-01-02
 **Status:** Open
-**Tracker:** open
+**Area:** open
 
 **Why:** a case.
 
-**Tracker:** shut, written in the body
+**Area:** shut, written in the body

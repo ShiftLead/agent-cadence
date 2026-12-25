@@ -4,7 +4,7 @@
   "2026-01-05 (session s-1) — **  ** is no head. Due: 2026-01-20.": null,
   "2026-01-05 (session s-1) — **First**, then **second**. Due: 2026-01-20.": "First",
   "2026-01-05 (session s-1) — **Spread\tover   space** here. Due: 2026-01-20.": "Spread over space",
-  "2026-01-05 (session s-1) — Plain words. Due: 2026-01-20. — Paul, 2026-01-10: **mine**, not a head": null,
+  "2026-01-05 (session s-1) — Plain words. Due: 2026-01-20. — Pat, 2026-01-10: **mine**, not a head": null,
   "decide 2026-01-05 (session s-1) — Pick one. Context: TD-004. Due: 2026-01-20. Answers: a | b.": null,
   "decide 2026-01-05 (session s-1) — Pick one. Due: 2026-01-20. Answers: **a** | b.": "a",
   "heading: Ask — pat, 2026-01-05: **hm**": "hm"
@@ -53,6 +53,32 @@
     "others": [
      "TD-099"
     ]
+   }
+  ],
+  "ledger/cards_after_gate.md": [
+   {
+    "cross_repo": [],
+    "ids": [
+     "TD-801",
+     "TD-802"
+    ],
+    "others": []
+   },
+   {
+    "cross_repo": [],
+    "ids": [
+     "TD-803"
+    ],
+    "others": [
+     "TD-899"
+    ]
+   },
+   {
+    "cross_repo": [],
+    "ids": [
+     "TD-804"
+    ],
+    "others": []
    }
   ],
   "ledger/parts.md": [
@@ -427,6 +453,9 @@
   },
   {
    "ok": "0|0"
+  },
+  {
+   "ok": "a|"
   }
  ],
  "not_right_fills": {
@@ -624,7 +653,24 @@
     "TD-004": "0hzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzi"
    },
    [
-    "ℹ rank line 4: TD-004's key is 73 characters, over 64 — respace the file"
+    "ℹ rank line 4: TD-004's key is 73 characters, over 64 — respace the file, which shortens it unless it equals a key the respace holds fixed or the fixed keys beside it leave no room for shorter keys of the form a respace writes"
+   ]
+  ],
+  [
+   {
+    "TD-007": "a",
+    "TD-8": "b"
+   },
+   [
+    "⚠ rank line 4: TD-7 is TD-007 again — its first line holds (a)"
+   ]
+  ],
+  [
+   {
+    "TD-001": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaai"
+   },
+   [
+    "ℹ rank line 3: TD-001's key is 71 characters, over 64 — respace the file, which shortens it unless it equals a key the respace holds fixed or the fixed keys beside it leave no room for shorter keys of the form a respace writes"
    ]
   ]
  ],
@@ -655,12 +701,36 @@
   },
   {
    "refused": "not a key: 'é'"
+  },
+  {
+   "refused": "the rank file does not read back as written"
+  },
+  {
+   "refused": "the rank file does not read back as written"
+  },
+  {
+   "ok": "# c\nTD-8: b\nTD-7: c\n"
+  },
+  {
+   "ok": "# c\nTD-8: b\n"
+  },
+  {
+   "ok": "# c\nTD-0007: a\nTD-8: b\n"
+  },
+  {
+   "ok": "# c\nTD-8: b\n"
+  },
+  {
+   "ok": "# c\nTD-7: a\n"
+  },
+  {
+   "refused": "TD-007 and TD-7 are one entry: set it once"
   }
  ],
  "respaces": [
   {
    "ok": [
-    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0i\nTD-004: 0r\n",
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0a\nTD-004: 0s\n",
     [
      "TD-003",
      "TD-004"
@@ -669,7 +739,7 @@
   },
   {
    "ok": [
-    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0i\nTD-004: 0r\n",
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0a\nTD-004: 0s\n",
     []
    ]
   },
@@ -684,16 +754,15 @@
   },
   {
    "ok": [
-    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 09\nTD-004: 0r\n",
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0h\nTD-004: 1\n",
     [
-     "TD-003",
      "TD-004"
     ]
    ]
   },
   {
    "ok": [
-    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 2|0|000004\nTD-004: 2|0|000004i\n",
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 2|0|000003\nTD-004: 2|0|000005\n",
     [
      "TD-003",
      "TD-004"
@@ -714,10 +783,66 @@
   },
   {
    "ok": [
-    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-006: 1i\nTD-005: 2|0|000030i\n",
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-006: 2\nTD-005: 2|0|000030i\n",
     [
      "TD-006"
     ]
+   ]
+  },
+  {
+   "refused": "the rank file does not read back as written"
+  },
+  {
+   "refused": "the rank file has lines the reader cannot use: ⚠ rank line 4: TD-7 is TD-007 again — its first line holds (a)"
+  },
+  {
+   "ok": [
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: 1|0|000005i\n",
+    [
+     "TD-001"
+    ]
+   ]
+  },
+  {
+   "ok": [
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: 1|0|000005i\n",
+    [
+     "TD-001"
+    ]
+   ]
+  },
+  {
+   "ok": [
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: 1|0|000005|wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww\n",
+    []
+   ]
+  },
+  {
+   "ok": [
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: 2\nTD-002: 4\n",
+    [
+     "TD-002"
+    ]
+   ]
+  },
+  {
+   "ok": [
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaai\n",
+    []
+   ]
+  },
+  {
+   "ok": [
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: a0\n",
+    [
+     "TD-001"
+    ]
+   ]
+  },
+  {
+   "ok": [
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9z\n",
+    []
    ]
   }
  ],
@@ -783,7 +908,7 @@
   },
   {
    "major": 3,
-   "problem": "this file declares Ledgerboard: 3, newer than this ledgerboard.py reads (2) — vendor a newer release; nothing was read"
+   "problem": "this file declares Ledgerboard: 3, a board's version that no ledger has (a ledger is 1, 2 or 4) — nothing was read"
   }
  ]
 }

@@ -1,0 +1,3 @@
+Entries (1), in pick order:
+  TD-002  Low     feature  A report for the weekly totals — blocked by TD-001
+⚠ TD-003: unknown Type 'chore' — write one of debt | feature; read as debt

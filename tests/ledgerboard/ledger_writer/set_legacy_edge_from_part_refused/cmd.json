@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "set",
+  "TD-24",
+  "--part-of",
+  "TD-23",
+  "--ledger",
+  "ledger",
+  "--today",
+  "2026-01-15",
+  "--json"
+ ]
+}

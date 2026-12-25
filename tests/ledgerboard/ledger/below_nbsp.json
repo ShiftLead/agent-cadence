@@ -1,0 +1,558 @@
+{
+ "blocked": [
+  "TD-771",
+  "TD-776"
+ ],
+ "check": [
+  {
+   "field": "priority",
+   "id": "TD-771",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-771: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-771",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-771: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-772",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-772: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-772",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-772: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-773",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-773: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-773",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-773: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-774",
+   "kind": "priority",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-774: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "part of",
+   "id": "TD-775",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-775: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-776",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-776: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-776",
+   "kind": "blocked-item",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-776: cannot read Blocked by item '\\xa0' — write TD-n, <repo>#TD-n, decision (<person>), until YYYY-MM-DD or event (<name>)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-777",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-777: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-777",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-777: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-778: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "type",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-778: its header block names Type more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "part of",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-778: its header block names Part of more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "priority",
+   "id": "TD-774",
+   "kind": "misplaced-name",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-774: a body section named Priority belongs in the header — set Priority first, then remove it with edit TD-774 --section Priority --remove"
+  },
+  {
+   "field": "type",
+   "id": "TD-774",
+   "kind": "misplaced-name",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-774: a body section named Type belongs in the header — set Type first, then remove it with edit TD-774 --section Type --remove"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "priority",
+   "id": "TD-771",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-771: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-771",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-771: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-772",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-772: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-772",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-772: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-773",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-773: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-773",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-773: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-774",
+   "kind": "priority",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-774: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "part of",
+   "id": "TD-775",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-775: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-776",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-776: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-776",
+   "kind": "blocked-item",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-776: cannot read Blocked by item '\\xa0' — write TD-n, <repo>#TD-n, decision (<person>), until YYYY-MM-DD or event (<name>)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-777",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-777: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-777",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-777: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-778: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "type",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-778: its header block names Type more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "part of",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-778: its header block names Part of more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "priority",
+   "id": "TD-774",
+   "kind": "misplaced-name",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-774: a body section named Priority belongs in the header — set Priority first, then remove it with edit TD-774 --section Priority --remove"
+  },
+  {
+   "field": "type",
+   "id": "TD-774",
+   "kind": "misplaced-name",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-774: a body section named Type belongs in the header — set Type first, then remove it with edit TD-774 --section Type --remove"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000775",
+   "cross_repo": [],
+   "fields": {
+    "part of": "TD-771",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-775",
+   "key": "1|0|000775",
+   "part_of": "TD-771",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "High",
+   "title": "A parent below the header, after a line of a no-break space",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000775",
+   "cross_repo": [],
+   "fields": {
+    "part of": "TD-771",
+    "priority": "Low",
+    "status": "Open",
+    "type": "feature"
+   },
+   "id": "TD-778",
+   "key": "3|1|000778",
+   "part_of": "TD-771",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "Header lines holding only a no-break space, a second line of each in the header that says something",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "1|0|000775",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open",
+    "type": "feature"
+   },
+   "id": "TD-771",
+   "key": "3|1|000771",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [
+    "TD-775",
+    "TD-778"
+   ],
+   "pickable": false,
+   "priority": "Low",
+   "title": "A Priority and a Type of a no-break space below the header, each with a line after that says something",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [
+    "TD-771",
+    "'\\xa0'"
+   ],
+   "card_key": "1|0|000775",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": " , TD-771",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-776",
+   "key": "1|0|000776",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "A blocker of a no-break space holds the entry with the one after it",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|1|000772",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open",
+    "type": "feature"
+   },
+   "id": "TD-772",
+   "key": "3|1|000772",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "The same, the header leaving both blank",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|1|000773",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open",
+    "type": "feature"
+   },
+   "id": "TD-773",
+   "key": "3|1|000773",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "Header lines holding only a no-break space, a line below each that says something",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|1|000777",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open",
+    "type": "feature"
+   },
+   "id": "TD-777",
+   "key": "3|1|000777",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "4|0|000774",
+   "cross_repo": [],
+   "fields": {
+    "status": "Open"
+   },
+   "id": "TD-774",
+   "key": "4|0|000774",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "?",
+   "title": "Nothing but no-break spaces below a header that lacks both",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "priority",
+   "id": "TD-771",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-771: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-771",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-771: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-772",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-772: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-772",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-772: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-773",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-773: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-773",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-773: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-774",
+   "kind": "priority",
+   "level": "info",
+   "text": "ℹ TD-774: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "part of",
+   "id": "TD-775",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-775: its Part of line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-776",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-776: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-776",
+   "kind": "blocked-item",
+   "level": "error",
+   "text": "⚠ TD-776: cannot read Blocked by item '\\xa0' — write TD-n, <repo>#TD-n, decision (<person>), until YYYY-MM-DD or event (<name>)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-777",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-777: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "type",
+   "id": "TD-777",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-777: its Type line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-778: its header block names Priority more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "type",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-778: its header block names Type more than once — one line's value is read; keep one line, by hand"
+  },
+  {
+   "field": "part of",
+   "id": "TD-778",
+   "kind": "repeated-field",
+   "level": "info",
+   "text": "ℹ TD-778: its header block names Part of more than once — one line's value is read; keep one line, by hand"
+  }
+ ],
+ "pickable": [
+  "TD-775",
+  "TD-778",
+  "TD-772",
+  "TD-773",
+  "TD-777",
+  "TD-774"
+ ],
+ "rows": []
+}

@@ -1,0 +1,22 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "renumber",
+  "id": "TD-012",
+  "mentions": [
+   "ledger/TD-001.md:13: **Covers:** TD-012, TD-003 <!-- TD-002 first -->"
+  ],
+  "moved": {
+   "from": "ledger/TD-002.md",
+   "to": "ledger/TD-012.md"
+  },
+  "notes": [],
+  "paths": [
+   "ledger/TD-002.md",
+   "ledger/TD-012.md",
+   "ledger/TD-001.md"
+  ],
+  "subject": null,
+  "was": "TD-002"
+ }
+}

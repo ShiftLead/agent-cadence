@@ -1,0 +1,24 @@
+{
+ "exit": 1,
+ "out": {
+  "errors": 2,
+  "flags": [
+   {
+    "field": "blocked by",
+    "id": "TD-002",
+    "kind": "blocked-item",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-002: cannot read Blocked by item 'unnumbered/2026-01-02-0a0a0a0a.md' — write TD-n, <repo>#TD-n, decision (<person>), until YYYY-MM-DD or event (<name>)"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-002",
+    "kind": "names-unnumbered",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-002: names unnumbered/2026-01-02-0a0a0a0a.md, which has no number yet — nothing may name it until it has one"
+   }
+  ]
+ }
+}

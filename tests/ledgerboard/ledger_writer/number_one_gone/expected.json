@@ -1,0 +1,21 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "number",
+  "gone": [
+   "unnumbered/2026-01-02-0a0a0a0a.md"
+  ],
+  "notes": [],
+  "numbered": [
+   {
+    "file": "unnumbered/2026-01-03-0b0b0b0b.md",
+    "id": "TD-008"
+   }
+  ],
+  "paths": [
+   "ledger/unnumbered/2026-01-03-0b0b0b0b.md",
+   "ledger/TD-008.md"
+  ],
+  "subject": null
+ }
+}

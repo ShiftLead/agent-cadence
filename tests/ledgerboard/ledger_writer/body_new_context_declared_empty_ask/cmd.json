@@ -1,0 +1,22 @@
+{
+ "argv": [
+  "new",
+  "--id",
+  "TD-2",
+  "--title",
+  "A new entry",
+  "--priority",
+  "Low",
+  "--why",
+  "why.txt",
+  "--field",
+  "Ask=",
+  "--context",
+  "context.txt",
+  "--today",
+  "2026-01-10",
+  "--ledger",
+  "ledger",
+  "--json"
+ ]
+}

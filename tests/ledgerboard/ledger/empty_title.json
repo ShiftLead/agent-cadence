@@ -1,0 +1,1084 @@
+{
+ "blocked": [
+  "TD-721",
+  "TD-722",
+  "TD-732",
+  "TD-739",
+  "TD-726",
+  "TD-727",
+  "TD-728",
+  "TD-729",
+  "TD-730",
+  "TD-731",
+  "TD-734",
+  "TD-735"
+ ],
+ "check": [
+  {
+   "field": "priority",
+   "id": "TD-724",
+   "kind": "priority",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-724: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-726",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-726: Blocked by TD-701, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-727",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-727: Blocked by TD-702, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-728",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-728: Blocked by TD-703, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-729",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-729: Blocked by TD-704, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-730",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-730: Blocked by TD-705, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-731",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-731: Blocked by TD-706, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "status",
+   "id": "TD-733",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-733: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-734",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-734: Blocked by TD-707, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-735",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-735: Blocked by TD-708, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "status",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-736: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-736: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "id take",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-736: its Id take line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "status",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-737: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-737: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-737: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-738",
+   "kind": "priority",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-738: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "status",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-739: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-739: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-739: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-765",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-765: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "escaped from",
+   "id": "TD-766",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-766: its Escaped from line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-767",
+   "kind": "priority",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-767: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "status",
+   "id": "TD-724",
+   "kind": "status",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-724: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+  },
+  {
+   "field": "status",
+   "id": "TD-764",
+   "kind": "status",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-764: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+  },
+  {
+   "field": "status",
+   "id": "TD-765",
+   "kind": "status",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-765: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+  },
+  {
+   "field": "status",
+   "id": "TD-766",
+   "kind": "status",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-766: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "priority",
+   "id": "TD-724",
+   "kind": "priority",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-724: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-726",
+   "kind": "blocker-dropped",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-726: Blocked by TD-701, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-727",
+   "kind": "blocker-dropped",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-727: Blocked by TD-702, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-728",
+   "kind": "blocker-dropped",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-728: Blocked by TD-703, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-729",
+   "kind": "blocker-dropped",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-729: Blocked by TD-704, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-730",
+   "kind": "blocker-dropped",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-730: Blocked by TD-705, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-731",
+   "kind": "blocker-dropped",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-731: Blocked by TD-706, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "status",
+   "id": "TD-733",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-733: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-734",
+   "kind": "blocker-dropped",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-734: Blocked by TD-707, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-735",
+   "kind": "blocker-dropped",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-735: Blocked by TD-708, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "status",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-736: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-736: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "id take",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-736: its Id take line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "status",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-737: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-737: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-737: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-738",
+   "kind": "priority",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-738: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "status",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-739: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-739: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-739: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-765",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-765: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "escaped from",
+   "id": "TD-766",
+   "kind": "below-header",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-766: its Escaped from line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-767",
+   "kind": "priority",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-767: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "status",
+   "id": "TD-724",
+   "kind": "status",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-724: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+  },
+  {
+   "field": "status",
+   "id": "TD-764",
+   "kind": "status",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-764: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+  },
+  {
+   "field": "status",
+   "id": "TD-765",
+   "kind": "status",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-765: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+  },
+  {
+   "field": "status",
+   "id": "TD-766",
+   "kind": "status",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-766: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "1|0|000721",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "decision (pat)",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-721",
+   "key": "1|0|000721",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-721"
+   ],
+   "card_key": "1|0|000721",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-721",
+    "priority": "High",
+    "status": "Open"
+   },
+   "id": "TD-722",
+   "key": "1|0|000722",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "High",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-721"
+   ],
+   "card_key": "1|0|000721",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-721",
+    "owner": "builder",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-732",
+   "key": "3|0|000732",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000725",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-725",
+   "key": "2|0|000725",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "An entry after one with no title and no text",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-725",
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000725",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-725, decision (pat)",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-739",
+   "key": "3|0|000739",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-701"
+   ],
+   "card_key": "2|0|000726",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-701",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-726",
+   "key": "2|0|000726",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on a dropped entry with no title, shape 1",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-702"
+   ],
+   "card_key": "2|0|000727",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-702",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-727",
+   "key": "2|0|000727",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on a dropped entry with no title, shape 2",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-703"
+   ],
+   "card_key": "2|0|000728",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-703",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-728",
+   "key": "2|0|000728",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on a dropped entry with no title, shape 3",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-704"
+   ],
+   "card_key": "2|0|000729",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-704",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-729",
+   "key": "2|0|000729",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on a dropped entry with no title, shape 4",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-705"
+   ],
+   "card_key": "2|0|000730",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-705",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-730",
+   "key": "2|0|000730",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on a dropped entry with no title, shape 5",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-706"
+   ],
+   "card_key": "2|0|000731",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-706",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-731",
+   "key": "2|0|000731",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on a dropped entry with no title, shape 6",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-707"
+   ],
+   "card_key": "2|0|000734",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-707",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-734",
+   "key": "2|0|000734",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on a dropped entry with no title, shape 7",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-708"
+   ],
+   "card_key": "2|0|000735",
+   "cross_repo": [],
+   "fields": {
+    "blocked by": "TD-708",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-735",
+   "key": "2|0|000735",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on a dropped entry with no title, shape 8",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000723",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-723",
+   "key": "3|0|000723",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000733",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-733",
+   "key": "3|0|000733",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000736",
+   "cross_repo": [],
+   "fields": {
+    "id take": "0123456789abcdef0123456789abcdef",
+    "owner": "builder",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-736",
+   "key": "3|0|000736",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000737",
+   "cross_repo": [],
+   "fields": {
+    "owner": "builder",
+    "priority": "Low",
+    "status": "Open",
+    "title": "An old report"
+   },
+   "id": "TD-737",
+   "key": "3|0|000737",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000765",
+   "cross_repo": [],
+   "fields": {
+    "owner": "builder",
+    "priority": "Low"
+   },
+   "id": "TD-765",
+   "key": "3|0|000765",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|0|000766",
+   "cross_repo": [],
+   "fields": {
+    "escaped from": "TD-725",
+    "priority": "Low"
+   },
+   "id": "TD-766",
+   "key": "3|0|000766",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "3|1|000764",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Low",
+    "type": "feature"
+   },
+   "id": "TD-764",
+   "key": "3|1|000764",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Low",
+   "title": "",
+   "type": "feature"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "4|0|000724",
+   "cross_repo": [],
+   "fields": {},
+   "id": "TD-724",
+   "key": "4|0|000724",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "?",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "4|0|000738",
+   "cross_repo": [],
+   "fields": {
+    "status": "Open"
+   },
+   "id": "TD-738",
+   "key": "4|0|000738",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "?",
+   "title": "",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "4|0|000767",
+   "cross_repo": [],
+   "fields": {
+    "prıority": "High",
+    "status": "Open"
+   },
+   "id": "TD-767",
+   "key": "4|0|000767",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "?",
+   "title": "",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "priority",
+   "id": "TD-724",
+   "kind": "priority",
+   "level": "info",
+   "text": "ℹ TD-724: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-726",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "text": "ℹ TD-726: Blocked by TD-701, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-727",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "text": "ℹ TD-727: Blocked by TD-702, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-728",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "text": "ℹ TD-728: Blocked by TD-703, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-729",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "text": "ℹ TD-729: Blocked by TD-704, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-730",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "text": "ℹ TD-730: Blocked by TD-705, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-731",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "text": "ℹ TD-731: Blocked by TD-706, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "status",
+   "id": "TD-733",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-733: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-734",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "text": "ℹ TD-734: Blocked by TD-707, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-735",
+   "kind": "blocker-dropped",
+   "level": "info",
+   "text": "ℹ TD-735: Blocked by TD-708, entry archived Dropped — decide this entry: drop the blocker if it no longer applies, or block on what replaces it; the block stays"
+  },
+  {
+   "field": "status",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-736: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-736: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "id take",
+   "id": "TD-736",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-736: its Id take line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "status",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-737: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-737: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-737",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-737: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-738",
+   "kind": "priority",
+   "level": "info",
+   "text": "ℹ TD-738: has no Priority — read after Low; write High, Medium or Low"
+  },
+  {
+   "field": "status",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-739: its Status line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-739: its Priority line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-739",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-739: its Blocked by line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "owner",
+   "id": "TD-765",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-765: its Owner line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "escaped from",
+   "id": "TD-766",
+   "kind": "below-header",
+   "level": "info",
+   "text": "ℹ TD-766: its Escaped from line is below the header block — read anyway; move it up (cadence.md §2.12)"
+  },
+  {
+   "field": "priority",
+   "id": "TD-767",
+   "kind": "priority",
+   "level": "info",
+   "text": "ℹ TD-767: has no Priority — read after Low; write High, Medium or Low"
+  }
+ ],
+ "pickable": [
+  "TD-725",
+  "TD-723",
+  "TD-733",
+  "TD-736",
+  "TD-737",
+  "TD-765",
+  "TD-766",
+  "TD-764",
+  "TD-724",
+  "TD-738",
+  "TD-767"
+ ],
+ "rows": []
+}

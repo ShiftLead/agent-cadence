@@ -1,0 +1,277 @@
+{
+ "blocked": [
+  "TD-001",
+  "TD-002",
+  "TD-003",
+  "TD-004",
+  "TD-005",
+  "TD-006"
+ ],
+ "check": [
+  {
+   "field": "blocked by",
+   "id": "TD-003",
+   "kind": "ask-missing",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-003: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-004",
+   "kind": "ask-missing",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-004: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-005",
+   "kind": "ask-missing",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-005: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-006",
+   "kind": "ask-missing",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-006: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "ask",
+   "id": "TD-003",
+   "kind": "glued-lead",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-003: the 1st `**ask:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+  },
+  {
+   "field": "ask",
+   "id": "TD-005",
+   "kind": "lead-form",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-005: the 1st `**ask**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**ask:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "TD-003",
+   "kind": "ask-missing",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-003: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-004",
+   "kind": "ask-missing",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-004: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-005",
+   "kind": "ask-missing",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-005: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-006",
+   "kind": "ask-missing",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-006: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "ask",
+   "id": "TD-003",
+   "kind": "glued-lead",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-003: the 1st `**ask:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+  },
+  {
+   "field": "ask",
+   "id": "TD-005",
+   "kind": "lead-form",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-005: the 1st `**ask**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**ask:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "3|0|000001",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-001",
+   "key": "3|0|000001",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "An Ask that opens its paragraph",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "3|0|000002",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-002",
+   "key": "3|0|000002",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "An Ask in lower case, a space before its colon",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "3|0|000003",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-003",
+   "key": "3|0|000003",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "An Ask glued to the line above is no Ask",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "3|0|000004",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-004",
+   "key": "3|0|000004",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "An Ask only in a code fence is no Ask",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "3|0|000005",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-005",
+   "key": "3|0|000005",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "An Ask with the colon after the bold is no Ask",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "3|0|000006",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Low",
+    "status": "Open"
+   },
+   "id": "TD-006",
+   "key": "3|0|000006",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Low",
+   "title": "An Ask only in an HTML comment is no Ask",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-003",
+   "kind": "ask-missing",
+   "level": "info",
+   "text": "ℹ TD-003: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-004",
+   "kind": "ask-missing",
+   "level": "info",
+   "text": "ℹ TD-004: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-005",
+   "kind": "ask-missing",
+   "level": "info",
+   "text": "ℹ TD-005: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-006",
+   "kind": "ask-missing",
+   "level": "info",
+   "text": "ℹ TD-006: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  }
+ ],
+ "pickable": [],
+ "rows": []
+}

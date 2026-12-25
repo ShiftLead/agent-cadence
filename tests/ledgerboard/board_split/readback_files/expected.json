@@ -1,0 +1,3 @@
+{
+ "refused": "the split would not read as its files say (README.md: readme: declares no `Ledgerboard:` major; the board is read as Ledgerboard: 3) — nothing was split"
+}

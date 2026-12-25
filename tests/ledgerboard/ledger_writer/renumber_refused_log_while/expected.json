@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "renumber",
+  "refused": "ledger/TD-003.md names TD-001, and its header block names 'Priority' twice — keep one, by hand"
+ }
+}

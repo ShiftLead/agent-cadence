@@ -1,0 +1,41 @@
+{
+  "ledger": "ledger/moved.md",
+  "gates": ["TD-001", "TD-002", "TD-003", "TD-004", "TD-005", "TD-006", "TD-009", "TD-010", "TD-011", "TD-012", "TD-013", "TD-018", "TD-022", "TD-023"],
+  "answers": [
+    ["TD-001", "decision (pat)"],
+    ["TD-015", "decision (pat)"],
+    ["TD-015", "decision (PAT)"],
+    ["TD-015", "step (pat)"],
+    ["TD-016", "decision (pat)"],
+    ["TD-017", "decision (pat)"],
+    ["TD-018", "decision (pat)"],
+    ["TD-023", "decision (pat)"]
+  ],
+  "declared_nothing": [
+    "- 2026-01-03: gate added: decision (pat)\n- 2026-01-04: answered: decision (pat) — by pat; answer \"Too long\"\n- 2026-01-05: kept waiting: decision (pat) — by pat; answer \"Not yet\"",
+    "- 2026-01-04: answered: decision (pat) — by pat; answer \"not clear.\"\n- 2026-01-05: kept waiting: decision (pat) — by pat; answer \"Not yet\"",
+    "- 2026-01-04: answered: decision (pat) — by pat; answer \"Go slower\"\n- 2026-01-05: gate added: decision (pat)",
+    "- 2026-01-04: answered: decision (pat) — by lead for pat (wording); answer \"Shorter\""
+  ],
+  "log_lines": [
+    "- 2026-01-05: gate added: step (pat)",
+    "- 2026-01-05: gate lifted: step (pat) — by pat; answer \"Done\"",
+    "- 2026-01-05: kept waiting: decision (pat) — by pat; answer \"Not yet\"; asks again 2026-02-04",
+    "- 2026-01-05: kept waiting: decision (pat) — by pat; answer \"Keep waiting\"",
+    "- 2026-01-05: answered: step (pat) — by pat; answer \"have a session do it\"",
+    "- 2026-01-05: asked again: step (pat)",
+    "- 2026-01-05: gate applied: step (pat) — by build-1; the step is another entry's work",
+    "- 2026-01-05: gate applied: decision (pat) — by build-1; covered by TD-005; the design is built",
+    "- 2026-01-05: gate found done: step (pat) — by build-1; read the mailbox",
+    "- 2026-01-05: sent back to design — by pat; it solves the wrong thing",
+    "- 2026-01-05: sent back to design — by the person's session desk",
+    "- 2026-01-05: answered: yes, by phone",
+    "- 2026-01-05: gate found done: decision (pat) — by build-1; settled"
+  ],
+  "preambles": [
+    "# L\n\nLedgerboard: 4\n",
+    "# L\n\nLedgerboard: 4\n\nPeople:\nLive ref:\n",
+    "# L\n\nLedgerboard: 4\n\nPeople: pat, not a name, pat\nAnswered by: everyone\nDelegates: pat for pat (wording)\nNot answers:\n",
+    "# L\n\nLedgerboard: 4\n\nPeople: pat\nAnswered by: any\nDelegates: lead for pat (wording, naming)\nNot answers: Too long | Say it again\nLive ref: acme/reports@promote/live\n\n## TD-1: x\n\nPeople: robin\n"
+  ]
+}

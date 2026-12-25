@@ -1,0 +1,9 @@
+{
+ "files": {
+  "README.md": "# Board\n\nLedgerboard: 3\nPeople: pat, sam.lee\n",
+  "archive/2026-01/2026-01-01-f13b0918.md": "## Which colour?\n\n**Kind:** decide\n**Added:** 2026-01-01\n**Context:** TD-1\n**Due:** 2026-01-25\n**Answers:** keep it | drop it\n**Decided:** 2026-01-08 — keep it\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-02-34967863.md": "## Which size?\n\n**Kind:** decide\n**Added:** 2026-01-02\n**Context:** TD-2\n**Due:** 2026-01-25\n**Answers:** small | large\n**Closed:** 2026-01-12 — answered\n\n**Log:**\n- 2026-01-08: pat: leaning  small.\n"
+ },
+ "notes": [],
+ "persisted_keys_found": true
+}

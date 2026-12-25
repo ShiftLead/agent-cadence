@@ -14,6 +14,10 @@
   "abc1234",
   "0f1e2d3c4b5a"
  ],
+ "code_tokens: commit-forty": [
+  "0f1e2d3c4b5a69788796a5b4c3d2e1f001234567"
+ ],
+ "code_tokens: commit-forty-one": [],
  "code_tokens: commit-letters-only": [],
  "code_tokens: commit-six": [],
  "code_tokens: crlf-blank-line-span-plain": [
@@ -30,6 +34,12 @@
   "``a`b``"
  ],
  "code_tokens: fence": [
+  "a code block"
+ ],
+ "code_tokens: fence-holds-other-character": [
+  "a code block"
+ ],
+ "code_tokens: fence-holds-shorter": [
   "a code block"
  ],
  "code_tokens: fence-info-spaces": [
@@ -102,9 +112,15 @@
  "code_tokens: gap-two-part-path": [],
  "code_tokens: ids-none": [],
  "code_tokens: link-target-dropped": [],
+ "code_tokens: lone-backticks-around-fence": [
+  "a code block"
+ ],
  "code_tokens: lone-marks-none": [],
  "code_tokens: option": [
   "--write"
+ ],
+ "code_tokens: option-in-brackets": [
+  "--force"
  ],
  "code_tokens: order-once": [
   "foo_bar",
@@ -142,6 +158,10 @@
  "code_tokens: span": [
   "`make test`"
  ],
+ "code_tokens: span-after-fence": [
+  "a code block",
+  "`foo_bar`"
+ ],
  "code_tokens: span-blank-line-plain": [],
  "code_tokens: span-not-fence": [
   "```x```"
@@ -152,6 +172,27 @@
  "code_tokens: standin-word-two-spans": [
   "`a`",
   "`b`"
+ ],
+ "code_tokens: strip-brackets": [
+  "a_one",
+  "b_two",
+  "c_three"
+ ],
+ "code_tokens: strip-emphasis": [
+  "a_one",
+  "b_two"
+ ],
+ "code_tokens: strip-quotes": [
+  "a_one",
+  "b_two"
+ ],
+ "code_tokens: strip-stops": [
+  "a_one",
+  "b_two",
+  "c_three",
+  "d_four",
+  "e_five",
+  "f_six"
  ],
  "code_tokens: tilde-fence": [
   "a code block"
@@ -170,6 +211,10 @@
  ],
  "code_tokens: url-in-span": [
   "`curl https://x.io/a`"
+ ],
+ "code_tokens: url-joined-span": [
+  "`a_b`",
+  "`c`"
  ],
  "code_tokens: whole-word": [],
  "code_tokens: www-dotted": [
@@ -377,6 +422,13 @@
   ]
  ],
  "person_text_problems: form-with-consequence": [],
+ "person_text_problems: lone-backticks-around-fence": [
+  [
+   4,
+   false,
+   "rule 4: the person reads the context in plain words: a code block go behind the link"
+  ]
+ ],
  "person_text_problems: me-you-gap": [
   [
    2,
@@ -592,6 +644,13 @@
  "sentence_problems: abbrev-a.m": [],
  "sentence_problems: abbrev-approx": [],
  "sentence_problems: abbrev-cf": [],
+ "sentence_problems: abbrev-detached-stop": [
+  [
+   1,
+   true,
+   "rule 1: the sentence is one plain sentence of at most 25 words: this has a sentence end inside it (write it without the stop)"
+  ]
+ ],
  "sentence_problems: abbrev-dr": [],
  "sentence_problems: abbrev-e.g": [],
  "sentence_problems: abbrev-est": [],

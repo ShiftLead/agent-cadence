@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "rank",
+  "refused": "a join sets a line: it removes none alone (TD-3)"
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "step",
+  "id": "TD-001",
+  "notes": [],
+  "paths": [
+   "ledger/TD-001.md"
+  ],
+  "subject": null,
+  "waiting_on": {
+   "blocked": [
+    "TD-002",
+    "unnumbered/2026-01-02-0a0a0a0a.md"
+   ],
+   "parent": null,
+   "parent_blocked": []
+  }
+ }
+}

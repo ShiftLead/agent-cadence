@@ -1,4 +1,376 @@
 {
+ "ask": {
+  "ask-added-date": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-date",
+     "the Added date 2026-01-19 is outside 2026-01-14 .. 2026-01-16"
+    ]
+   ]
+  },
+  "ask-board-v2": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-board-v2",
+     "the PR's board is a v2 board at its base or head: a v3 writer writes none"
+    ]
+   ]
+  },
+  "ask-commented": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-decision-standing": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "ask_gate refuses the question: TD-170's Blocked by already holds a decision: decision (sam)"
+    ]
+   ]
+  },
+  "ask-default-answer": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-earlier-answers": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-edge-space": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-entry-absent": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-entry",
+     "the base ledger holds no open TD-171"
+    ]
+   ]
+  },
+  "ask-entry-archived": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-entry",
+     "the base ledger holds no open TD-170"
+    ]
+   ]
+  },
+  "ask-entry-changed": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-files",
+     "the PR changes ['docs/ledger/TD-120.md', 'docs/ledger/TD-170.md', 'docs/user_attention/2026-01-15-a018744a.md'], and a question changes docs/ledger/TD-170.md and adds one item file directly in docs/user_attention/"
+    ]
+   ]
+  },
+  "ask-extra-log-line": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "docs/ledger/TD-170.md is not what ask_gate writes, byte for byte"
+    ]
+   ]
+  },
+  "ask-field-changed": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "docs/ledger/TD-170.md is not what ask_gate writes, byte for byte"
+    ]
+   ]
+  },
+  "ask-gate-dropped": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "docs/ledger/TD-170.md is not what ask_gate writes, byte for byte"
+    ]
+   ]
+  },
+  "ask-id-until": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-item-added": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-files",
+     "the PR changes ['docs/ledger/TD-170.md', 'docs/user_attention/2026-01-15-0e0f0a0b.md', 'docs/user_attention/2026-01-15-4b09427c.md'], and a question changes docs/ledger/TD-170.md and adds one item file directly in docs/user_attention/"
+    ]
+   ]
+  },
+  "ask-item-id-date": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-item",
+     "docs/user_attention/2026-01-13-fc7fabde.md does not read as an item whose id carries its Added day"
+    ]
+   ]
+  },
+  "ask-item-word": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-item",
+     "docs/user_attention/2026-01-15-23682a20.md is not the decide the sweep files, byte for byte"
+    ]
+   ]
+  },
+  "ask-kept-waiting": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-last-line": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-sections",
+     "docs/ledger/TD-170.md does not end in the line - <day>: asked by the stage record: <nonce>"
+    ]
+   ]
+  },
+  "ask-local-ahead": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-local-behind": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-log-date": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-date",
+     "the Log date 2026-01-18 is outside 2026-01-14 .. 2026-01-16"
+    ]
+   ]
+  },
+  "ask-near-act": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-item",
+     "docs/user_attention/2026-01-15-ed6ab71a.md is not the decide the sweep files, byte for byte"
+    ]
+   ]
+  },
+  "ask-near-decide": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-item",
+     "docs/user_attention/2026-01-15-9728266d.md is not the decide the sweep files, byte for byte"
+    ]
+   ]
+  },
+  "ask-near-decided": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-item",
+     "docs/user_attention/2026-01-15-39956dd7.md is not the decide the sweep files, byte for byte"
+    ]
+   ]
+  },
+  "ask-near-fyi": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-near-other-gate": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-no-board": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-no-board",
+     "the PR has no board at docs/user_attention/ or docs/user_attention.md at its base or head"
+    ]
+   ]
+  },
+  "ask-no-people": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-no-people",
+     "the base board declares no People: line, so who may be asked is unchecked"
+    ]
+   ]
+  },
+  "ask-not-a-question": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-subject",
+     "the commit's subject is not a tool's question: 'shiftlead: lift decision (pat) on TD-170 (session n/a)'"
+    ]
+   ]
+  },
+  "ask-off-people": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-people",
+     "kim is not on the base board's People:"
+    ]
+   ]
+  },
+  "ask-old-form": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "ask_gate refuses the question: TD-170's Blocked by already holds a decision: decision (sam) — when the report is read"
+    ]
+   ]
+  },
+  "ask-open-blocker": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-other-person": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "docs/ledger/TD-170.md is not what ask_gate writes, byte for byte"
+    ]
+   ]
+  },
+  "ask-plain": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-repeated-nonce": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "ask_gate refuses the question: TD-170 already holds 'asked by the stage record: n-ask-repeated-nonce'"
+    ]
+   ]
+  },
+  "ask-retired-hold": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "ask_gate refuses the question: TD-170's Blocked by already holds a decision: hold"
+    ]
+   ]
+  },
+  "ask-retired-role": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-bytes",
+     "ask_gate refuses the question: TD-170's Blocked by already holds a decision: decision (designer)"
+    ]
+   ]
+  },
+  "ask-status-notes": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-two-commits": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-subject",
+     "a question's PR is one commit, squash-merged; this has 2"
+    ]
+   ]
+  },
+  "ask-two-paragraphs": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-until": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "ask-unusable-answers": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-check",
+     "the head ledger adds: ⚠ TD-170: the gate sweep cannot offer its own answers (answers-unusable): as a decide's answers they are refused: a lifting answer is one of the item's answers, not 'Nope' (the first fault found)"
+    ]
+   ]
+  },
+  "ask-v1-ledger": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ask-entry",
+     "a v1 ledger's question is not recomputed — it takes ordinary review"
+    ]
+   ]
+  },
+  "ask-xrepo-blocker": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  }
+ },
  "ledger_lift": {
   "delegated: ledger lift, a delegated item in the shared set while decided wins": {
    "carve_out": false,
@@ -115,7 +487,7 @@
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
     ]
    ],
    "review": [
@@ -320,7 +692,7 @@
    "flags": [
     [
      "tripwire-no-board-item",
-     "TD-100 lifts decision (Pat) with no board item, but an open item on this repo's board asks it — answer that item"
+     "TD-100 lifts decision (Pat) with no board item, but an open item on this repo's board asks it — take back the lift (remove its Log line and put the gate back in Blocked by), then decide the item the base holds unanswered, which logs the lift with no suffix (2026-01-06-85a7b461)"
     ]
    ],
    "review": [
@@ -335,7 +707,7 @@
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461, 2026-01-07-0c1d2e01)"
     ]
    ],
    "review": [
@@ -375,6 +747,26 @@
     ]
    ]
   },
+  "lift-decided, a repointed file outside the board that also changes otherwise": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ledger-lift-files",
+     "the PR changes docs/plans/cache.md, neither docs/ledger/TD-100.md nor an item file of the board"
+    ]
+   ]
+  },
+  "lift-decided, a repointed item that also changes otherwise": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ledger-lift-board",
+     "the board's changes ['docs/user_attention/2026-01-06-85a7b461.md', 'docs/user_attention/2026-01-06-d6f09cf2.md', 'docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md'] are not the decided form's ['docs/user_attention/2026-01-06-85a7b461.md', 'docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md']"
+    ]
+   ]
+  },
   "lift-decided, also closing the shared item": {
    "carve_out": false,
    "flags": [],
@@ -390,7 +782,7 @@
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
     ]
    ],
    "review": [
@@ -405,18 +797,53 @@
    "flags": [],
    "review": []
   },
+  "lift-decided, its links left as written": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ledger-lift-board",
+     "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md is not what the close writes at docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md"
+    ]
+   ]
+  },
+  "lift-decided, its links rewritten for the archive": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "lift-decided, other files' links to the item repointed": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
   "lift-decided, the item left open": {
    "carve_out": false,
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
     ]
    ],
    "review": [
     [
      "ledger-lift-board",
      "docs/user_attention/2026-01-06-85a7b461.md has no readable Closed:"
+    ]
+   ]
+  },
+  "lift-decided, the item marked not clear": {
+   "carve_out": false,
+   "flags": [
+    [
+     "tripwire-no-decided",
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+    ]
+   ],
+   "review": [
+    [
+     "ledger-lift-asked",
+     "an open item on this repo's board asks decision (Pat) for TD-100 — its answer is the decide lift"
     ]
    ]
   },
@@ -485,7 +912,7 @@
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-160 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-160 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (no item on this repo's board covers it: log the lift with the suffix \"; no board item\", or \"; board <repo>\" for an answer on another repo's board)"
     ]
    ],
    "review": [
@@ -500,7 +927,7 @@
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-160 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-160 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (no item on this repo's board covers it: log the lift with the suffix \"; no board item\", or \"; board <repo>\" for an answer on another repo's board)"
     ]
    ],
    "review": [
@@ -534,6 +961,21 @@
      "the board's changes ['docs/user_attention/2026-01-06-d6f09cf2.md'] are not the shared form's []"
     ]
    ]
+  },
+  "lift-shared, the item answered by a delegate": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "ledger-lift-delegated",
+     "the item 2026-01-06-d6f09cf2 covering decision (pat) for TD-111 was answered by director for pat (merge-line): its lift takes review"
+    ]
+   ]
+  },
+  "lift-shared, the item marked not clear by a delegate": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
   },
   "lift-the entry does not carry the subject's gate": {
    "carve_out": false,
@@ -586,6 +1028,16 @@
    ]
   },
   "lift-two decided items": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "lift-two decided items linking each other, the older closed first": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "lift-two decided items linking each other, the older closed last": {
    "carve_out": true,
    "flags": [],
    "review": []
@@ -647,6 +1099,18 @@
     "2026-01-06-85a7b461"
    ]
   ],
+  "lift-form of an item marked not clear": [
+   "asked",
+   [
+    "2026-01-06-85a7b461"
+   ]
+  ],
+  "lift-form of an item marked not clear, on a board declaring no not answers": [
+   "decided",
+   [
+    "2026-01-06-85a7b461"
+   ]
+  ],
   "lift-form through Part of": [
    "asked",
    [
@@ -672,8 +1136,531 @@
    ]
   ]
  },
+ "sweep_lifts": {
+  "sweep-a Log date that is no day": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-log-date",
+     "TD-180's Log date 2026-01-32 is no day of the calendar"
+    ]
+   ]
+  },
+  "sweep-a Log line after the merge": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-log-date",
+     "TD-180's Log date 2026-01-16 is outside 2026-01-14 .. 2026-01-15"
+    ]
+   ]
+  },
+  "sweep-a Log line that is no lift": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-log",
+     "TD-180's Log gains a line that is no gate lifted: a note"
+    ]
+   ]
+  },
+  "sweep-a Log line two days after the opening": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-log-date",
+     "TD-180's Log date 2026-01-17 is outside 2026-01-14 .. 2026-01-16"
+    ]
+   ]
+  },
+  "sweep-a Log line two days before the opening": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-log-date",
+     "TD-180's Log date 2026-01-13 is outside 2026-01-14 .. 2026-01-16"
+    ]
+   ]
+  },
+  "sweep-a board file": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR changes docs/user_attention/README.md, which is no file of an entry open at the base and the head"
+    ]
+   ]
+  },
+  "sweep-a changed byte": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-bytes",
+     "docs/ledger/TD-180.md is not what lift_gate writes for its new Log lines, byte for byte"
+    ]
+   ]
+  },
+  "sweep-a changed file the list omits": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR's files ['docs/ledger/TD-180.md'] are not what its trees change ['docs/ledger/TD-180.md', 'docs/ledger/TD-181.md']"
+    ]
+   ]
+  },
+  "sweep-a count of entries, not gates": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-count",
+     "the subject counts 1 and the PR lifts 2"
+    ]
+   ]
+  },
+  "sweep-a count that does not match": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-count",
+     "the subject counts 1 and the PR lifts 2"
+    ]
+   ]
+  },
+  "sweep-a day either side of the opening": {
+   "carve_out": true,
+   "events": [
+    {
+     "evidence": "acme/widgets#7",
+     "gate": "event (release-cut)",
+     "id": "TD-181"
+    }
+   ],
+   "flags": [],
+   "review": []
+  },
+  "sweep-a decision lifted": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-decision",
+     "TD-185 lifts decision (pat): a decision is its person's, never a sweep's"
+    ]
+   ]
+  },
+  "sweep-a decision overridden": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-decision",
+     "TD-185 lifts decision (pat): a decision is its person's, never a sweep's"
+    ]
+   ]
+  },
+  "sweep-a file outside the ledger": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR changes src/thing.py, which is no file of an entry open at the base and the head"
+    ]
+   ]
+  },
+  "sweep-a file that is no entry's": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR changes docs/ledger/README.md, which is no file of an entry open at the base and the head"
+    ]
+   ]
+  },
+  "sweep-a gate dropped beyond the Log's": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-bytes",
+     "docs/ledger/TD-182.md is not what lift_gate writes for its new Log lines, byte for byte"
+    ]
+   ]
+  },
+  "sweep-a rank file": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR changes docs/ledger/rank.yml, which is no file of an entry open at the base and the head"
+    ]
+   ]
+  },
+  "sweep-an entry added": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR changes docs/ledger/TD-184.md, which is no file of an entry open at the base and the head"
+    ]
+   ]
+  },
+  "sweep-an entry archived": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR changes docs/ledger/TD-180.md, which is no file of an entry open at the base and the head"
+    ]
+   ]
+  },
+  "sweep-an event lifted by an answer": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-answer",
+     "TD-181 lifts event (release-cut) by a person's answer, which has no evidence to check again"
+    ]
+   ]
+  },
+  "sweep-another subject": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-subject",
+     "the commit's subject is not a gate sweep's: 'ledger: sweep the gates'"
+    ]
+   ]
+  },
+  "sweep-event": {
+   "carve_out": true,
+   "events": [
+    {
+     "evidence": "acme/widgets#7",
+     "gate": "event (release-cut)",
+     "id": "TD-181"
+    }
+   ],
+   "flags": [],
+   "review": []
+  },
+  "sweep-evidence of another PR": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-bytes",
+     "lift_gate refuses TD-181's lift of event (release-cut): a pr-merged check's evidence is <repo>#<n>, the merged PR of its own check, not 'acme/widgets#8'"
+    ]
+   ]
+  },
+  "sweep-files the trees do not change": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR's files ['docs/ledger/TD-180.md', 'docs/ledger/TD-181.md'] are not what its trees change ['docs/ledger/TD-180.md']"
+    ]
+   ]
+  },
+  "sweep-host-log": {
+   "carve_out": true,
+   "events": [
+    {
+     "evidence": "team-events/run-12",
+     "gate": "event (release-cut)",
+     "id": "TD-183"
+    }
+   ],
+   "flags": [],
+   "review": []
+  },
+  "sweep-no Log line": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-log",
+     "docs/ledger/TD-180.md changes and TD-180's Log gains no gate lifted line"
+    ]
+   ]
+  },
+  "sweep-no change": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-files",
+     "the PR's files [] are not what its trees change []"
+    ]
+   ]
+  },
+  "sweep-several entries": {
+   "carve_out": true,
+   "events": [
+    {
+     "evidence": "acme/widgets#7",
+     "gate": "event (release-cut)",
+     "id": "TD-181"
+    }
+   ],
+   "flags": [],
+   "review": []
+  },
+  "sweep-still open": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  },
+  "sweep-two commits": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-commits",
+     "a sweep's PR is one commit, squash-merged; this has 2"
+    ]
+   ]
+  },
+  "sweep-two gates of one entry": {
+   "carve_out": true,
+   "events": [
+    {
+     "evidence": "acme/widgets#7",
+     "gate": "event (release-cut)",
+     "id": "TD-182"
+    }
+   ],
+   "flags": [],
+   "review": []
+  },
+  "sweep-until": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  },
+  "sweep-until the day after the opening": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "sweep-until",
+     "TD-186 lifts until 2026-01-16, a day after the PR's opening day 2026-01-15"
+    ]
+   ]
+  },
+  "sweep-until the opening's own day": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "sweep_subjects": {
+  "reader": {
+   " ledger: gate sweep 2026-01-15 — 2 gates lifted": [
+    null,
+    null
+   ],
+   "Ledger: gate sweep 2026-01-15 — 2 gates lifted": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 - 2 gates lifted": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 0 gates lifted": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 02 gates lifted": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 1 gate lifted": [
+    {
+     "day": "2026-01-15",
+     "n": 1
+    },
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 1 gates lifted": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 10 gates lifted": [
+    {
+     "day": "2026-01-15",
+     "n": 10
+    },
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 2 gate lifted": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 2 gates lifted": [
+    {
+     "day": "2026-01-15",
+     "n": 2
+    },
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 2 gates lifted\n": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 2 gates lifted ": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — 2 gates lifted (#12)": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-01-15 — ٢ gates lifted": [
+    null,
+    null
+   ],
+   "ledger: gate sweep 2026-02-30 — 2 gates lifted": [
+    null,
+    null
+   ],
+   "ledger: gate sweep — 2 gates lifted": [
+    null,
+    null
+   ]
+  },
+  "writer": [
+   {
+    "ok": "ledger: gate sweep 2026-01-15 — 1 gate lifted"
+   },
+   {
+    "ok": "ledger: gate sweep 2026-01-15 — 2 gates lifted"
+   },
+   {
+    "ok": "ledger: gate sweep 2026-01-15 — 10 gates lifted"
+   },
+   {
+    "refused": "a sweep's subject counts the gates lifted, 1 to 999999999, not 0"
+   },
+   {
+    "refused": "a sweep's subject counts the gates lifted, 1 to 999999999, not -1"
+   },
+   {
+    "refused": "a sweep's subject counts the gates lifted, 1 to 999999999, not 1000000000"
+   },
+   {
+    "refused": "a sweep's subject counts the gates lifted, 1 to 999999999, not True"
+   },
+   {
+    "refused": "a sweep's subject counts the gates lifted, 1 to 999999999, not '2'"
+   },
+   {
+    "refused": "a sweep's subject needs today's date as YYYY-MM-DD, not '2026-02-30'"
+   },
+   {
+    "refused": "a sweep's subject needs today's date as YYYY-MM-DD, not '15 January'"
+   }
+  ]
+ },
  "tripwire": {
   "a decide lift": [],
+  "a decided item whose answer holds a code-breaking backtick and a link, closed with a backtick in its why": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
+  "a decided item whose answer holds a link, closed for another reason": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
+  "a decided item whose answer holds two links and a code-breaking backtick, closed with a backtick in its why": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
+  "a decided item whose answer links to an item the diff closes": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
+  "a decided item whose answer links to an item the diff closes, closed by hand with a backtick added above that keeps the link as code, so only the item's own move matches": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
+  "a decided item whose answer links to an item the diff closes, left as written": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
+  "a decided item whose answer links to two items the diff closes, one repointed and one left": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
+  "a decided item whose answer links to two items the diff closes, one repointed and one left, the item closed too": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
   "a gate removed by hand": [
    [
     "tripwire-unanswered",
@@ -681,13 +1668,124 @@
    ]
   ],
   "a gate removed by hand, in the migrate commit": [],
+  "a gate removed by hand, its Log holding an older reassign": [
+   [
+    "tripwire-unanswered",
+    "TD-150 drops decision (pat) with no answer logged — a gate is lifted by its person's answer, reassigned (gate reassigned) or overridden (override:)"
+   ]
+  ],
+  "a lift beside an entry filed in the same diff": [],
   "a lift by someone other than the gate's person, owner board": [
    [
     "tripwire-by",
     "TD-150 lifts decision (pat) by sam, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
    ]
   ],
+  "a lift by the gate's person, the name in another case": [],
+  "a lift on an any board by someone its People does not list": [
+   [
+    "tripwire-by",
+    "TD-150 lifts decision (pat) by kim, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
+   ]
+  ],
+  "a lift on an any board, the line written in capitals": [],
+  "a lift whose decided item is closed for another reason": [
+   [
+    "tripwire-no-decided",
+    "TD-150 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-54236abb)"
+   ]
+  ],
+  "a lift whose item gains only a not-an-answer": [
+   [
+    "tripwire-no-decided",
+    "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+   ]
+  ],
+  "a lift whose item is closed as lifted, its Decided gone": [
+   [
+    "tripwire-no-decided",
+    "TD-150 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-54236abb)"
+   ]
+  ],
+  "a lift whose item loses its Decided": [
+   [
+    "tripwire-no-decided",
+    "TD-150 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-54236abb)"
+   ]
+  ],
+  "a lift whose item was decided already and is left as it was": [
+   [
+    "tripwire-no-decided",
+    "TD-150 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-54236abb)"
+   ]
+  ],
+  "a lift with no suffix, and no item covering the gate at the base or the head": [
+   [
+    "tripwire-no-decided",
+    "TD-192 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (no item on this repo's board covers it: log the lift with the suffix \"; no board item\", or \"; board <repo>\" for an answer on another repo's board)"
+   ]
+  ],
+  "a lift with no suffix, its answered item filed in the same diff": [
+   [
+    "tripwire-no-decided",
+    "TD-150 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-15-91aa0003)"
+   ]
+  ],
+  "a not-clear item newly closed lifted, with no new answer": [
+   [
+    "tripwire-no-decided",
+    "TD-112 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-d6f09cf2)"
+   ]
+  ],
   "a reassign": [],
+  "a reassign of another gate": [
+   [
+    "tripwire-unanswered",
+    "TD-150 drops decision (pat) with no answer logged — a gate is lifted by its person's answer, reassigned (gate reassigned) or overridden (override:)"
+   ]
+  ],
+  "a shared item left open, beside a decided one filed in the same diff": [],
+  "a shared item left open, decided already at the base": [],
+  "a shared item left open, decided already, its answer's link repointed by a close": [],
+  "a shared item left open, gaining only a not-an-answer": [],
+  "a shared item left open, its Context entry alone still waiting": [],
+  "a shared item left open, its Decided given to someone else": [
+   [
+    "tripwire-shared-decided",
+    "TD-111 lifts decision (pat) leaving a shared board item open, but the item gains a Decided: that speaks for the entries left — leave it unanswered"
+   ]
+  ],
+  "a shared item left open, its Decided removed": [],
+  "a shared item left open, its other part another repo's": [
+   [
+    "tripwire-shared",
+    "TD-111 lifts decision (pat) leaving a shared board item open, but no item it covers still asks another listed entry"
+   ]
+  ],
+  "a shared item left open, its other part taken off it in the same diff": [
+   [
+    "tripwire-shared",
+    "TD-111 lifts decision (pat) leaving a shared board item open, but no item it covers still asks another listed entry"
+   ]
+  ],
+  "a shared item left open, its other part waiting on someone else": [
+   [
+    "tripwire-shared",
+    "TD-111 lifts decision (pat) leaving a shared board item open, but no item it covers still asks another listed entry"
+   ]
+  ],
+  "a shared item left open, the delegate who answered it changed": [
+   [
+    "tripwire-shared-decided",
+    "TD-111 lifts decision (pat) leaving a shared board item open, but the item gains a Decided: that speaks for the entries left — leave it unanswered"
+   ]
+  ],
+  "a shared item said to be left open, filed in the same diff": [
+   [
+    "tripwire-shared",
+    "TD-111 lifts decision (pat) leaving a shared board item open, but no item it covers still asks another listed entry"
+   ]
+  ],
   "a shared item said to be left open, with nothing shared": [
    [
     "tripwire-shared",
@@ -695,24 +1793,188 @@
    ]
   ],
   "a teammate's lift on an any board": [],
+  "a teammate's lift on an any board with no People": [
+   [
+    "tripwire-no-decided",
+    "TD-150 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (no item on this repo's board covers it: log the lift with the suffix \"; no board item\", or \"; board <repo>\" for an answer on another repo's board)"
+   ],
+   [
+    "tripwire-by",
+    "TD-150 lifts decision (pat) by sam, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
+   ]
+  ],
+  "a teammate's lift on an any board, its Decided naming no one": [
+   [
+    "tripwire-by",
+    "TD-150 lifts decision (pat) by sam, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
+   ]
+  ],
+  "a teammate's lift on an any board, its Decided naming the gate's person": [
+   [
+    "tripwire-by",
+    "TD-150 lifts decision (pat) by sam, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
+   ]
+  ],
+  "a teammate's lift on an any board, the name in another case": [],
+  "a teammate's lift on an any board, the teammate added to People in the same diff": [
+   [
+    "tripwire-by",
+    "TD-150 lifts decision (pat) by sam, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
+   ]
+  ],
+  "a teammate's lift on an any board, with a suffix": [
+   [
+    "tripwire-by",
+    "TD-150 lifts decision (pat) by sam, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
+   ]
+  ],
+  "a teammate's lift, the board made an any board in the same diff": [
+   [
+    "tripwire-by",
+    "TD-150 lifts decision (pat) by sam, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
+   ]
+  ],
   "an answer on another repo's board": [],
+  "an answer over an item marked not clear": [],
+  "an answer over not clear on a board declaring no not answers": [],
   "an answer said to be on this repo's own board": [
    [
     "tripwire-board",
     "TD-150 lifts decision (pat) on board acme/widgets, which is this repo's own — its answer is on this board, written as Decided:"
    ]
   ],
+  "an answer said to be on this repo's own board, in other capitals": [
+   [
+    "tripwire-board",
+    "TD-150 lifts decision (pat) on board Acme/Widgets, which is this repo's own — its answer is on this board, written as Decided:"
+   ]
+  ],
+  "an answer to another gate": [
+   [
+    "tripwire-unanswered",
+    "TD-150 drops decision (pat) with no answer logged — a gate is lifted by its person's answer, reassigned (gate reassigned) or overridden (override:)"
+   ]
+  ],
+  "an answered item's second question takes its own item": [],
   "an entry the diff archives": [],
+  "an item answered before the diff, its second question's item merged first": [],
+  "an item closed with no answer is reopened and decided": [],
+  "an item marked not clear": [],
+  "an item marked not clear again": [],
   "an override": [],
+  "an override of another gate": [
+   [
+    "tripwire-unanswered",
+    "TD-150 drops decision (pat) with no answer logged — a gate is lifted by its person's answer, reassigned (gate reassigned) or overridden (override:)"
+   ]
+  ],
+  "both parts of a shared item lifted in one diff, the item left open": [
+   [
+    "tripwire-shared",
+    "TD-111 lifts decision (pat) leaving a shared board item open, but no item it covers still asks another listed entry"
+   ],
+   [
+    "tripwire-shared",
+    "TD-112 lifts decision (pat) leaving a shared board item open, but no item it covers still asks another listed entry"
+   ]
+  ],
   "delegated: a change of the delegate alone, seen by the tripwire": [],
+  "following no board item: the entry's Part of merged first, then decided": [],
+  "following no board item: the item the base holds is decided": [],
+  "following no board item: the new item merged first, then decided": [],
   "no board item, and none at base or head": [],
   "no board item, but the base had one (read the head alone and it passes)": [
    [
     "tripwire-no-board-item",
-    "TD-150 lifts decision (pat) with no board item, but an open item on this repo's board asks it — answer that item"
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board that asks it was closed in this diff with no answer — undo the close, take back the lift (remove its Log line and put the gate back in Blocked by), then decide that item (2026-01-06-54236abb)"
+   ]
+  ],
+  "no board item, but the head files one": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an open item on this repo's board asks it, and no item the base holds unanswered still does — take back the lift (remove its Log line and put the gate back in Blocked by), and first merge what makes that item cover the gate (the item, or a change to it, to this entry or to People:): the pull request that then decides the item lifts the gate (2026-01-15-91aa0003)"
    ]
   ],
   "no board item, on a board with no People": [],
+  "no board item, one item answered in the diff and another closed with no answer": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board that asks it already holds an answer, and a later question on the same gate takes an item of its own — take back the lift (remove its Log line and put the gate back in Blocked by), add an item for the new question, then decide it, which logs the lift with no suffix (2026-01-06-54236abb, 2026-01-10-91aa0004)"
+   ]
+  ],
+  "no board item, one item answered in the diff and another still unanswered": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an open item on this repo's board asks it, and no item the base holds unanswered still does — take back the lift (remove its Log line and put the gate back in Blocked by), and first merge what makes that item cover the gate (the item, or a change to it, to this entry or to People:): the pull request that then decides the item lifts the gate (2026-01-06-54236abb, 2026-01-10-91aa0004)"
+   ]
+  ],
+  "no board item, one item closed with no answer and another answered at the base": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board that asks it was closed in this diff with no answer — undo the close, take back the lift (remove its Log line and put the gate back in Blocked by), then decide that item (2026-01-06-54236abb, 2026-01-10-91aa0004)"
+   ]
+  ],
+  "no board item, the diff deletes the item that asked": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board asked it at the base (2026-01-06-54236abb)"
+   ]
+  ],
+  "no board item, the diff moves the item's Context to another entry": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board asked it at the base (2026-01-06-54236abb)"
+   ]
+  ],
+  "no board item, the entry's Part of added in the same diff": [
+   [
+    "tripwire-no-board-item",
+    "TD-111 lifts decision (pat) with no board item, but an open item on this repo's board asks it, and no item the base holds unanswered still does — take back the lift (remove its Log line and put the gate back in Blocked by), and first merge what makes that item cover the gate (the item, or a change to it, to this entry or to People:): the pull request that then decides the item lifts the gate (2026-01-06-d6f09cf2)"
+   ]
+  ],
+  "no board item, the entry's Part of removed in the same diff": [
+   [
+    "tripwire-no-board-item",
+    "TD-111 lifts decision (pat) with no board item, but an item on this repo's board asked it at the base (2026-01-06-d6f09cf2)"
+   ]
+  ],
+  "no board item, the item answered and closed in the diff": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board that asks it already holds an answer, and a later question on the same gate takes an item of its own — take back the lift (remove its Log line and put the gate back in Blocked by), add an item for the new question, then decide it, which logs the lift with no suffix (2026-01-06-54236abb)"
+   ]
+  ],
+  "no board item, the item answered in the diff and left open": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board that asks it already holds an answer, and a later question on the same gate takes an item of its own — take back the lift (remove its Log line and put the gate back in Blocked by), add an item for the new question, then decide it, which logs the lift with no suffix (2026-01-06-54236abb)"
+   ]
+  ],
+  "no board item, the item closed in the diff with no answer": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board that asks it was closed in this diff with no answer — undo the close, take back the lift (remove its Log line and put the gate back in Blocked by), then decide that item (2026-01-06-54236abb)"
+   ]
+  ],
+  "no board item, the item held its answer at the base": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board that asks it already held its answer at the base — take back the lift (remove its Log line and put the gate back in Blocked by), and merge an item for the new question to the board first: the pull request that then decides that item lifts the gate (2026-01-06-54236abb)"
+   ]
+  ],
+  "no board item, the only item that covers it added already answered": [
+   [
+    "tripwire-no-board-item",
+    "TD-150 lifts decision (pat) with no board item, but an item on this repo's board covers it (2026-01-10-91aa0004)"
+   ]
+  ],
+  "no board item, the only one that asked closed before the diff": [],
+  "no board item, with one covering item at the base and a second added at the head": [
+   [
+    "tripwire-no-board-item",
+    "TD-191 lifts decision (pat) with no board item, but an open item on this repo's board asks it — take back the lift (remove its Log line and put the gate back in Blocked by), then decide the item the base holds unanswered, which logs the lift with no suffix (2026-01-07-91aa0001, 2026-01-08-91aa0002)"
+   ]
+  ],
   "set by= on one part of a shared item, decided": [
    [
     "tripwire-shared-decided",
@@ -725,11 +1987,25 @@
   "the item closed with no Decided": [
    [
     "tripwire-no-decided",
-    "TD-150 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+    "TD-150 lifts decision (pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-54236abb)"
    ]
   ],
   "the last part of a shared item lifted, the item newly closed": [],
   "the last part of a shared item lifted, undecided at the base": [],
+  "two lifts logged for one gate, the first by someone else": [],
+  "two lifts logged for one gate, the first on this repo's own board": [],
+  "two lifts logged for one gate, the last by someone else": [
+   [
+    "tripwire-by",
+    "TD-150 lifts decision (pat) by sam, not pat — only the gate's person answers, or anyone listed on a board whose Answered by is any"
+   ]
+  ],
+  "two lifts logged for one gate, the last on this repo's own board": [
+   [
+    "tripwire-board",
+    "TD-150 lifts decision (pat) on board Acme/Widgets, which is this repo's own — its answer is on this board, written as Decided:"
+   ]
+  ],
   "v3_tripwire_lifted": []
  },
  "uncovered": {
@@ -746,9 +2022,35 @@
    ],
    "refusals": []
   },
+  "a new decision item naming two decisions": {
+   "flags": [],
+   "refusals": [
+    [
+     "decision-uncovered",
+     "TD-160 gains decision (pat) and no open decide item on this repo's board asks it — file the item in the same PR"
+    ],
+    [
+     "decision-uncovered",
+     "TD-160 gains decision (sam) and no open decide item on this repo's board asks it — file the item in the same PR"
+    ],
+    [
+     "decision-no-lift",
+     "the new decide item 2026-01-06-4c2b9d17 asks decision (pat), decision (sam), and an answer lifts only a Context naming one gate — file one item per gate"
+    ]
+   ]
+  },
   "a new decision item whose Lifts name its answers": {
    "flags": [],
    "refusals": []
+  },
+  "a new decision item whose Lifts name only a waiting-only answer": {
+   "flags": [],
+   "refusals": [
+    [
+     "decision-no-lift",
+     "the new decide item 2026-01-06-3d91c07b asks decision (pat) and none of its answers lifts it (Not yet)"
+    ]
+   ]
   },
   "a new decision item whose only lifting answer is a form": {
    "flags": [],
@@ -784,6 +2086,24 @@
   "a new decision, its item filed with it": {
    "flags": [],
    "refusals": []
+  },
+  "a new decision, its only item closed with an answer": {
+   "flags": [],
+   "refusals": [
+    [
+     "decision-uncovered",
+     "TD-160 gains decision (pat) and no open decide item on this repo's board asks it — file the item in the same PR"
+    ]
+   ]
+  },
+  "a new decision, its only item closed with no answer": {
+   "flags": [],
+   "refusals": [
+    [
+     "decision-uncovered",
+     "TD-160 gains decision (pat) and no open decide item on this repo's board asks it — file the item in the same PR"
+    ]
+   ]
   },
   "deferred: a part whose parent carries the gate and a live blocker": {
    "flags": [
@@ -975,6 +2295,36 @@
     ]
    ]
   },
+  "a Log date five days before the PR opened": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-log-date",
+     "the Log date 2026-01-10 is outside 2026-01-14 .. 2026-01-15"
+    ]
+   ]
+  },
+  "a Log date that is no day of the calendar": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-log-date",
+     "the Log date 2026-02-30 is no day of the calendar"
+    ]
+   ]
+  },
+  "a Log date the day after the merge": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-log-date",
+     "the Log date 2026-01-16 is outside 2026-01-14 .. 2026-01-15"
+    ]
+   ]
+  },
   "a Log date two days after the PR opened": {
    "carve_out": false,
    "flags": [],
@@ -990,7 +2340,7 @@
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (no item on this repo's board covers it: log the lift with the suffix \"; no board item\", or \"; board <repo>\" for an answer on another repo's board)"
     ]
    ],
    "review": [
@@ -1005,6 +2355,26 @@
    "flags": [],
    "review": []
   },
+  "a closed item left in the open directory, answered again": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the changed board file is not one open item's file, changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a closed item's file added beside a README change, its open file kept": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
   "a decide lift that edits the archived part": {
    "carve_out": false,
    "flags": [],
@@ -1012,6 +2382,21 @@
     [
      "lift-files",
      "the PR changes ['docs/ledger/TD-160.md', 'docs/ledger/TD-161.md', 'docs/ledger/archive/TD-162.md', 'docs/user_attention/2026-01-06-37630303.md', 'docs/user_attention/archive/2026-01/2026-01-06-37630303.md'], and a lift changes ['docs/ledger/TD-160.md', 'docs/ledger/TD-161.md', 'docs/user_attention/2026-01-06-37630303.md', 'docs/user_attention/archive/2026-01/2026-01-06-37630303.md']"
+    ]
+   ]
+  },
+  "a decide lift whose Context goes on past its gate": {
+   "carve_out": false,
+   "flags": [
+    [
+     "tripwire-no-decided",
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (no item on this repo's board covers it: log the lift with the suffix \"; no board item\", or \"; board <repo>\" for an answer on another repo's board)"
+    ]
+   ],
+   "review": [
+    [
+     "lift-refused",
+     "decide_lift refuses it: TD-100's decision (pat) cannot be lifted by an answer on this item: its Context goes on past the gate, so the merge gate does not count it — answer an item naming the entry and the gate alone (the sweep files one when it can), or, while none is open, log the lift with ; no board item"
     ]
    ]
   },
@@ -1035,6 +2420,56 @@
    "flags": [],
    "review": []
   },
+  "a decide subject whose item gains no Decided": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-not-answered",
+     "the changed item gains no Decided:"
+    ]
+   ]
+  },
+  "a decide whose one board file is a new item, already answered": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a decide whose one board file is an item's name with another ending": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a decide whose one board file is an open item, deleted": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a decide whose one board file is the board's README": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
   "a finished lift left open": {
    "carve_out": false,
    "flags": [],
@@ -1055,15 +2490,235 @@
     ]
    ]
   },
+  "a lift archived a directory too deep, its path not listed": {
+   "carve_out": false,
+   "flags": [
+    [
+     "tripwire-no-decided",
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+    ]
+   ],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a lift archived under a month that is none, its path not listed": {
+   "carve_out": false,
+   "flags": [
+    [
+     "tripwire-no-decided",
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+    ]
+   ],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
   "a lift by a form's fill": {
    "carve_out": true,
    "flags": [],
    "review": []
   },
+  "a lift left open that also changes the board's README": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
   "a lift not yet merged": {
    "carve_out": true,
    "flags": [],
    "review": []
+  },
+  "a lift on a v1 ledger": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-v1",
+     "a v1 ledger's lift is not recomputed — it takes ordinary review"
+    ]
+   ]
+  },
+  "a lift that archives its entry's file": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-files",
+     "TD-100's file is not one open file at the base and head"
+    ]
+   ]
+  },
+  "a lift whose archive file is already at the base": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a lift whose archive file is another item's": {
+   "carve_out": false,
+   "flags": [
+    [
+     "tripwire-no-decided",
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
+    ]
+   ],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a lift whose close repointed a file outside the board that also changes otherwise": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-files",
+     "the PR changes docs/plans/cache.md, outside the board and the ledger"
+    ]
+   ]
+  },
+  "a lift whose close repointed an entry that also changes otherwise": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-files",
+     "the PR changes ['docs/ledger/TD-100.md', 'docs/ledger/TD-110.md', 'docs/user_attention/2026-01-06-85a7b461.md', 'docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md'], and a lift changes ['docs/ledger/TD-100.md', 'docs/user_attention/2026-01-06-85a7b461.md', 'docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md']"
+    ]
+   ]
+  },
+  "a lift whose close repointed an item that also changes otherwise": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a lift whose close repointed an older answer's Log line": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift whose closed item is added under two months": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-files",
+     "the PR changes docs/plans/cache.md, outside the board and the ledger"
+    ]
+   ]
+  },
+  "a lift whose closed item's open file is kept, other files repointed": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-files",
+     "the PR changes docs/plans/cache.md, outside the board and the ledger"
+    ]
+   ]
+  },
+  "a lift whose closed item's open file is left behind, changed": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a lift whose fixed answer holds a dot-slash link, closed and its links rewritten": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift whose fixed answer holds a relative link, closed and its links rewritten": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift whose lifted entry links the item and is left as written": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift whose new Log lines carry two dates": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-log-date",
+     "the new Log lines carry more than one date: ['2026-01-14', '2026-01-15']"
+    ]
+   ]
+  },
+  "a lift whose written answer holds a dot-slash link, closed and its links rewritten": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift whose written answer holds a link that backticks keep as code once closed": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift whose written answer holds a relative link, closed and its links rewritten": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift with a link repointed at another month": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-diff",
+     "the board changes are not one item's file changed in place or moved to archive/"
+    ]
+   ]
+  },
+  "a lift with a link repointed to a closed item that was never open": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-files",
+     "the PR changes docs/plans/old.md, outside the board and the ledger"
+    ]
+   ]
+  },
+  "a lift with a link repointed to a copy the archive already held": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-files",
+     "the PR changes docs/plans/old.md, outside the board and the ledger"
+    ]
+   ]
   },
   "a lift with another file changed": {
    "carve_out": false,
@@ -1086,6 +2741,26 @@
    ]
   },
   "a lift, closed in the same write": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift, closed in the same write, its links left as written": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-board-line",
+     "docs/user_attention/archive/2026-01/2026-01-06-85a7b461.md at the head is not what the decide edit writes at archive/2026-01/2026-01-06-85a7b461.md"
+    ]
+   ]
+  },
+  "a lift, closed in the same write, its links rewritten for the archive": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "a lift, closed in the same write, other files' links to the item repointed": {
    "carve_out": true,
    "flags": [],
    "review": []
@@ -1155,10 +2830,40 @@
    "flags": [],
    "review": []
   },
+  "an answer over an item marked not clear": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "an answer over not clear on a board declaring no not answers": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-reanswer",
+     "the item was answered already — a re-answer takes ordinary review"
+    ]
+   ]
+  },
   "an event item answered by anyone listed": {
    "carve_out": true,
    "flags": [],
    "review": []
+  },
+  "an item marked not clear": {
+   "carve_out": true,
+   "flags": [],
+   "review": []
+  },
+  "an item marked not clear again": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-reanswer",
+     "the item holds a text the board's Not answers: declares, and gains another — no answer over no answer takes ordinary review"
+    ]
+   ]
   },
   "an item whose Context names two entries and one gate": {
    "carve_out": false,
@@ -1167,6 +2872,36 @@
     [
      "lift-no-gate",
      "the answered item is not a decide whose Context names one entry and one gate"
+    ]
+   ]
+  },
+  "another repo's entry, a teammate's answer on an owner board": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-people",
+     "only pat answers decision (pat) on a board whose Answered by is owner"
+    ]
+   ]
+  },
+  "another repo's entry, its answerer not on People": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-people",
+     "sam is not on the board's People:"
+    ]
+   ]
+  },
+  "another repo's entry, its gate's person not on People": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-people",
+     "the gate's person pat is not on the board's People:"
     ]
    ]
   },
@@ -1330,6 +3065,16 @@
     ]
    ]
   },
+  "this repo's entry written as another repo's": {
+   "carve_out": false,
+   "flags": [],
+   "review": [
+    [
+     "lift-own-ref",
+     "acme/widgets#TD-5 names this repo's entry as another repo's"
+    ]
+   ]
+  },
   "two commits": {
    "carve_out": false,
    "flags": [],
@@ -1380,7 +3125,7 @@
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
     ]
    ],
    "review": [
@@ -1475,7 +3220,7 @@
    "flags": [
     [
      "tripwire-no-decided",
-     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff"
+     "TD-100 lifts decision (Pat), and no item covering it on this repo's board gains a Decided: in the same diff (asked by 2026-01-06-85a7b461)"
     ]
    ],
    "review": [

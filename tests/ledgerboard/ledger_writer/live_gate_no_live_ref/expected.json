@@ -1,0 +1,26 @@
+{
+ "exit": 0,
+ "out": {
+  "action": "archive",
+  "id": "TD-001",
+  "let_go": [
+   "TD-002",
+   "TD-003"
+  ],
+  "moved": {
+   "from": "ledger/TD-001.md",
+   "to": "ledger/archive/TD-001.md"
+  },
+  "notes": [
+   "ℹ TD-002: every blocker is archived (TD-001) — pickable; the Blocked by field can go",
+   "ℹ TD-003: every blocker is archived (TD-001) — pickable; the Blocked by field can go"
+  ],
+  "paths": [
+   "ledger/TD-001.md",
+   "ledger/archive/TD-001.md"
+  ],
+  "rewired": [],
+  "subject": null,
+  "successor": null
+ }
+}

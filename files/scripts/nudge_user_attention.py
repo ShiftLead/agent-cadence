@@ -157,7 +157,6 @@ from ledgerboard import (  # noqa: F401 # sibling SYNC file: the board format, d
     REF_BRANCH_RE,
     REF_FILE_RE,
     REF_PR_RE,
-    REF_TD_RE,
     REPLY_TAIL_RE,
     Board,
     BoardItem,

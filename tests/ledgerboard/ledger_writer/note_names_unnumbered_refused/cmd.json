@@ -1,0 +1,12 @@
+{
+ "argv": [
+  "note",
+  "TD-1",
+  "waits on 2026-01-02-0a0a0a0a.md",
+  "--ledger",
+  "ledger",
+  "--today",
+  "2026-01-15",
+  "--json"
+ ]
+}

@@ -24,7 +24,7 @@
     "2026-01-05 (session s-1 on h) — **Fix the export** before Friday. Due: 2026-01-20.",
     "decide 2026-01-05 (session s-1) — Pick one. Context: TD-004. Due: 2026-01-20. Answers: a | b.",
     "2026-01-05 (session s-1) — **First**, then **second**. Due: 2026-01-20.",
-    "2026-01-05 (session s-1) — Plain words. Due: 2026-01-20. — Paul, 2026-01-10: **mine**, not a head",
+    "2026-01-05 (session s-1) — Plain words. Due: 2026-01-20. — Pat, 2026-01-10: **mine**, not a head",
     "2026-01-05 (session s-1) — **Spread\tover   space** here. Due: 2026-01-20.",
     "2026-01-05 (session s-1) — **  ** is no head. Due: 2026-01-20.",
     "decide 2026-01-05 (session s-1) — Pick one. Due: 2026-01-20. Answers: **a** | b.",
@@ -322,13 +322,19 @@
     [
       "0",
       "0|0|"
+    ],
+    [
+      "a",
+      "a||"
     ]
   ],
   "rank_reads": [
     "# comment\nTD-1: 0h\nTD-2: 2|0|000004\n",
     "TD-1: 0h\n\n# late comment\nTD-1: 1h\nTD-2: 09\nTD-3 0h\nTD-4: |bad\nTD-5: two words\n",
     "",
-    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0h\nTD-004: 0hzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzi\n"
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0h\nTD-004: 0hzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzi\n",
+    "# c\nTD-007: a\nTD-8: b\nTD-7: c\n",
+    "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaai\n"
   ],
   "rank_writes": [
     {
@@ -387,6 +393,56 @@
       "lines": {
         "TD-2": "é"
       }
+    },
+    {
+      "text": "TD-1: 0h\f\nTD-2: 1a\n",
+      "lines": {
+        "TD-1": "2b"
+      }
+    },
+    {
+      "text": "TD-1: 0h\f\nTD-2: 1a\n",
+      "lines": {
+        "TD-1": null
+      }
+    },
+    {
+      "text": "# c\nTD-007: a\nTD-8: b\n",
+      "lines": {
+        "TD-7": "c"
+      }
+    },
+    {
+      "text": "# c\nTD-007: a\nTD-8: b\n",
+      "lines": {
+        "TD-7": null
+      }
+    },
+    {
+      "text": "# c\nTD-007: a\nTD-8: b\nTD-7: c\n",
+      "lines": {
+        "TD-0007": "a"
+      }
+    },
+    {
+      "text": "# c\nTD-007: a\nTD-8: b\nTD-7: c\n",
+      "lines": {
+        "TD-007": null
+      }
+    },
+    {
+      "text": "# c\nTD-007: a\n",
+      "lines": {
+        "TD-007": null,
+        "TD-7": "a"
+      }
+    },
+    {
+      "text": "# c\nTD-007: a\n",
+      "lines": {
+        "TD-007": "b",
+        "TD-7": "c"
+      }
     }
   ],
   "rank_paths": [
@@ -399,7 +455,8 @@
     "ledger/ranked.md",
     "ledger/ranked.archive.md",
     "ledger/basic.md",
-    "ledger/parts.md"
+    "ledger/parts.md",
+    "ledger/cards_after_gate.md"
   ],
   "item_keys": [
     "- [ ] act 2026-01-05 (session `s-1`) — Rotate. Context: TD-1. Due: 2026-01-10. Hide until: 2026-01-12. — Pat, 2026-01-06: later. Answers: now | later.",
@@ -415,7 +472,7 @@
       "ledger": "# L\n\n## TD-001: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-002: x\n\n**Priority:** Medium\n\n**Why:** x\n\n## TD-003: x\n\n**Priority:** Low\n\n**Why:** x\n\n## TD-004: x\n\n**Priority:** Low\n\n**Why:** x\n\n## TD-005: x\n\n**Priority:** Medium\n\n**Why:** x\n\n"
     },
     {
-      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0i\nTD-004: 0r\n",
+      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-003: 0a\nTD-004: 0s\n",
       "ledger": "# L\n\n## TD-001: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-002: x\n\n**Priority:** Medium\n\n**Why:** x\n\n## TD-003: x\n\n**Priority:** Low\n\n**Why:** x\n\n## TD-004: x\n\n**Priority:** Low\n\n**Why:** x\n\n## TD-005: x\n\n**Priority:** Medium\n\n**Why:** x\n\n"
     },
     {
@@ -452,6 +509,57 @@
     {
       "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-006: 2|0|000006zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz1\nTD-005: 2|0|000030i\n",
       "ledger": "# L\n\n## TD-005: x\n\n**Priority:** Medium\n\n**Type:** debt\n\n**Why:** x\n\n## TD-006: x\n\n**Priority:** Medium\n\n**Type:** debt\n\n**Why:** x\n\n"
+    },
+    {
+      "text": "TD-001: 2|0|000000zzzzzzzzzzzz\f\n",
+      "ledger": "# L\n\n## TD-001: x\n\n**Priority:** Medium\n\n**Why:** x\n"
+    },
+    {
+      "text": "# c\nTD-007: a\nTD-8: b\nTD-7: c\n",
+      "ledger": ""
+    },
+    {
+      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: 1|0|000005|iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii\n",
+      "ledger": "# L\n\n## TD-001: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-002: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-003: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-004: x\n\n**Priority:** High\n\n**Why:** x\n\n"
+    },
+    {
+      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: 1|0|000005|iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii\n",
+      "ledger": "# L\n\n## TD-001: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-002: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-003: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-004: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-005: x\n\n**Priority:** High\n\n**Why:** x\n\n"
+    },
+    {
+      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: 1|0|000005|wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww\n",
+      "ledger": "# L\n\n## TD-001: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-002: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-003: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-004: x\n\n**Priority:** High\n\n**Why:** x\n\n",
+      "fixed": [
+        "1|0|000005|wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+      ]
+    },
+    {
+      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: 2\nTD-002: 3130a\n",
+      "ledger": "# L\n\n## TD-001: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-002: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-003: x\n\n**Priority:** High\n\n**Why:** x\n\n## TD-004: x\n\n**Priority:** High\n\n**Why:** x\n\n"
+    },
+    {
+      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaai\n",
+      "ledger": "",
+      "fixed": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"
+      ]
+    },
+    {
+      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: a000000000000000000000000000000000000000000000000000000000000000000000005\n",
+      "ledger": "",
+      "fixed": [
+        "a",
+        "a00000000000000000000000000000000000000000000000000000000000000000000001"
+      ]
+    },
+    {
+      "text": "# The rank: one `TD-NNN: <key>` line per entry, sorted by key (ledgerboard SPEC, The rank).\n# Written by a tool; read only through ledgerboard's rank().\nTD-001: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9z\n",
+      "ledger": "",
+      "fixed": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
     }
   ],
   "split_notes": [

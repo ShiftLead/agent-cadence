@@ -1,0 +1,95 @@
+{
+ "files": {
+  "README.md": "# Board\n\nLedgerboard: 3\nPeople: pat, sam.lee\n",
+  "archive/2026-01/2026-01-01-042c878f.md": "## Only the open line is answered?\n\n**Kind:** decide\n**Added:** 2026-01-01\n**Context:** TD-1\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-02-987f12bb.md": "## The answers differ?\n\n**Kind:** decide\n**Added:** 2026-01-02\n**Context:** TD-2\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Decided:** 2026-01-08 — Yes\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-03-f3e1cadd.md": "## The days differ?\n\n**Kind:** decide\n**Added:** 2026-01-03\n**Context:** TD-3\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Decided:** 2026-01-09 — No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-04-515c176d.md": "## Only the open line names who?\n\n**Kind:** decide\n**Added:** 2026-01-04\n**Context:** TD-4\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Decided:** 2026-01-08 — No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-05-a8219e82.md": "## The date is no day?\n\n**Kind:** decide\n**Added:** 2026-01-05\n**Context:** TD-5\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-06-a843b983.md": "## The open line holds a Closed too?\n\n**Kind:** decide\n**Added:** 2026-01-06\n**Context:** TD-6\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-07-00eb7824.md": "## Both hold the same answer?\n\n**Kind:** decide\n**Added:** 2026-01-07\n**Context:** TD-7\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Decided:** 2026-01-08 by pat — No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-08-11c38cd2.md": "## Only the closed line is answered?\n\n**Kind:** decide\n**Added:** 2026-01-08\n**Context:** TD-8\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Decided:** 2026-01-08 — No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-09-fe34c480.md": "## Its twin is in the archive?\n\n**Kind:** decide\n**Added:** 2026-01-09\n**Context:** TD-9\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-10-ec2653fd.md": "## The answer follows a Closed?\n\n**Kind:** decide\n**Added:** 2026-01-10\n**Context:** TD-10\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-11-179d400b.md": "## It follows a Closed and its date is no day?\n\n**Kind:** decide\n**Added:** 2026-01-11\n**Context:** TD-11\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-12-03a9403b.md": "## It stands between two Closed?\n\n**Kind:** decide\n**Added:** 2026-01-12\n**Context:** TD-12\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-13-ab560d48.md": "## One before a Closed is shared and one after is not?\n\n**Kind:** decide\n**Added:** 2026-01-13\n**Context:** TD-13\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Decided:** 2026-01-08 — Yes\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-14-9962ede1.md": "## It follows a Closed and both hold it?\n\n**Kind:** decide\n**Added:** 2026-01-14\n**Context:** TD-14\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Decided:** 2026-01-11 — No\n**Closed:** 2026-01-12 — answered\n",
+  "archive/2026-01/2026-01-15-21724706.md": "## Two follow a Closed and one is shared?\n\n**Kind:** decide\n**Added:** 2026-01-15\n**Context:** TD-15\n**Due:** 2026-01-25\n**Answers:** Yes | No\n**Decided:** 2026-01-12 — Yes\n**Closed:** 2026-01-12 — answered\n"
+ },
+ "notes": [
+  [
+   "archive/2026-01/2026-01-01-042c878f.md",
+   1,
+   "## Only the open line is answered?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-02-987f12bb.md",
+   1,
+   "## The answers differ?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-03-f3e1cadd.md",
+   1,
+   "## The days differ?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-04-515c176d.md",
+   1,
+   "## Only the open line names who?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-05-a8219e82.md",
+   1,
+   "## The date is no day?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-06-a843b983.md",
+   1,
+   "## The open line holds a Closed too?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-10-ec2653fd.md",
+   1,
+   "## The answer follows a Closed?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-11-179d400b.md",
+   1,
+   "## It follows a Closed and its date is no day?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-12-03a9403b.md",
+   1,
+   "## It stands between two Closed?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-13-ab560d48.md",
+   1,
+   "## One before a Closed is shared and one after is not?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-15-21724706.md",
+   1,
+   "## Two follow a Closed and one is shared?",
+   "open twin's line not carried"
+  ],
+  [
+   "archive/2026-01/2026-01-09-fe34c480.md",
+   1,
+   "## Its twin is in the archive?",
+   "open twin's line not carried"
+  ]
+ ],
+ "persisted_keys_found": true
+}

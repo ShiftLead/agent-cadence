@@ -1,0 +1,7 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "decide",
+  "refused": "the gate's person kim is not on the board's People: (robin, sam)"
+ }
+}

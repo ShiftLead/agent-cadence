@@ -81,15 +81,42 @@
    "idempotent": true,
    "ok": "## TD-041: An entry already in canonical form\n\n**Priority:** Low\n**Type:** debt\n**Added:** 2026-01-11\n**Owner:** designer\n**Kind:** design-first\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n**Blocked by:** TD-012, decision (the owner)\n**Part of:** TD-030\n**Taken by:** a-session\n**Waits:** the next run\n**Location:** `docs/x.md`\n**Escaped from:** other-repo#TD-007\n**Resolved:** kept where the file has it\n\n**Why:** a reason.\n"
   },
+  "comment_title": {
+   "idempotent": true,
+   "ok": "## TD-077: <!-- x -->\n\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** go?\n"
+  },
   "crlf": {
    "idempotent": true,
    "ok": "## TD-049: Written with CRLF line endings\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n- a bullet\n"
+  },
+  "empty_title": {
+   "idempotent": true,
+   "ok": "## TD-077:\n\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** go?\n"
+  },
+  "empty_title_crlf": {
+   "idempotent": true,
+   "ok": "## TD-077:\n\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** go?\n"
+  },
+  "empty_title_fields_below": {
+   "refused": "its Priority, Owner line is below the header block, where the reader still lifts it — move it into the header block, by hand"
+  },
+  "empty_title_status_below": {
+   "refused": "its Status line is below the header block, where the reader still lifts it — move it into the header block, by hand"
+  },
+  "empty_title_two_blockers": {
+   "refused": "its Blocked by line is below the header block, where the reader still lifts it — move it into the header block, by hand"
   },
   "heading_only": {
    "idempotent": true,
    "ok": "## TD-042: Nothing but a heading\n"
   },
+  "refused_form_feed_after_status": {
+   "refused": "the canonical form would not read back the entry's fields and body unchanged — nothing was written"
+  },
   "refused_lifted": {
+   "refused": "its Blocked by line is below the header block, where the reader still lifts it — move it into the header block, by hand"
+  },
+  "refused_lifted_hyphen": {
    "refused": "its Blocked by line is below the header block, where the reader still lifts it — move it into the header block, by hand"
   },
   "refused_no_header": {
@@ -109,14 +136,871 @@
   },
   "reordered": {
    "idempotent": true,
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n"
   },
   "retired_after_part_of": {
    "idempotent": true,
    "ok": "## TD-041: A Waits and a header Location, placed after Part of in the file's order\n\n**Priority:** Low\n**Status:** Open\n**Part of:** TD-012\n**location:** `src/thing.py`\n**Waits:** the vendor's next release\n**Tracker:** ABC-123\n\n**Why:** a reason.\n"
+  },
+  "title_below_heading": {
+   "refused": "the paragraph after its heading is its header block, and 'An old export' is not a field — an entry with a body needs its fields first; add them by hand"
   }
  },
  "check": {
+  "answers_unusable_against_old": [
+   {
+    "field": "answers",
+    "id": "TD-801",
+    "kind": "answers-unusable",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-801: the gate sweep cannot offer its own answers (answers-unusable): as a decide's answers they are refused: a decide offers two or more answers (the first fault found)"
+   },
+   {
+    "field": "answers",
+    "id": "TD-802",
+    "kind": "answers-unusable",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-802: the gate sweep cannot offer its own answers (answers-unusable): an Answers or Lifts lead that starts no section (glued to the line above it, indented, or not written **Answers:** or **Lifts:**) (the first fault found)"
+   },
+   {
+    "field": "lifts",
+    "id": "TD-802",
+    "kind": "glued-lead",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-802: the 1st `**lifts:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   }
+  ],
+  "answers_unusable_no_old": [
+   {
+    "field": "answers",
+    "id": "TD-801",
+    "kind": "answers-unusable",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-801: the gate sweep cannot offer its own answers (answers-unusable): as a decide's answers they are refused: a decide offers two or more answers (the first fault found)"
+   },
+   {
+    "field": "answers",
+    "id": "TD-802",
+    "kind": "answers-unusable",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-802: the gate sweep cannot offer its own answers (answers-unusable): an Answers or Lifts lead that starts no section (glued to the line above it, indented, or not written **Answers:** or **Lifts:**) (the first fault found)"
+   },
+   {
+    "field": "lifts",
+    "id": "TD-802",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-802: the 1st `**lifts:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   }
+  ],
+  "body_shape_against_old": [
+   {
+    "field": "done when",
+    "id": "TD-851",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-851: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-852",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-852: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-852",
+    "kind": "lead-form",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-852: the 2nd `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "fix",
+    "id": "TD-853",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-853: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "done when",
+    "id": "TD-854",
+    "kind": "lead-form",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-854: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-856",
+    "kind": "lead-form",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-856: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-857",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-857: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "note",
+    "id": "TD-858",
+    "kind": "glued-lead",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-858: the 1st `**note:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   }
+  ],
+  "body_shape_no_old": [
+   {
+    "field": "blocked by",
+    "id": "TD-831",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-831: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-832",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-832: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-834",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-834: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "done when",
+    "id": "TD-801",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-801: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-802",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-802: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "fix",
+    "id": "TD-803",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-803: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "body",
+    "id": "TD-804",
+    "kind": "fence-open",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-804: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
+   },
+   {
+    "field": "body",
+    "id": "TD-805",
+    "kind": "fence-open",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-805: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
+   },
+   {
+    "field": "ask",
+    "id": "TD-806",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-806: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "ask",
+    "id": "TD-807",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-807: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "ask",
+    "id": "TD-808",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-808: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-809",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-809: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-810",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-810: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-811",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-811: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-812",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-812: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-813",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-813: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "fix",
+    "id": "TD-816",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-816: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "why",
+    "id": "TD-817",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-817: the 1st `**why**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**why:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "fix",
+    "id": "TD-818",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-818: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "body",
+    "id": "TD-822",
+    "kind": "fence-open",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-822: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
+   },
+   {
+    "field": "ask",
+    "id": "TD-823",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-823: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "fix",
+    "id": "TD-824",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-824: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "ask",
+    "id": "TD-825",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-825: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "fix",
+    "id": "TD-825",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-825: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "ask",
+    "id": "TD-827",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-827: the 1st `**ask:**` section has no question on its lead's line (field-lines): write the question there, one line"
+   },
+   {
+    "field": "done when",
+    "id": "TD-828",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-828: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-828",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-828: the 2nd `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "body",
+    "id": "TD-829",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-829: the 1st nameless lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**Name:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "ask",
+    "id": "TD-831",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-831: the 1st `**ask:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "ask",
+    "id": "TD-834",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-834: the 1st `**ask**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**ask:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "ask",
+    "id": "TD-835",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-835: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "done when",
+    "id": "TD-835",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-835: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "ask",
+    "id": "TD-836",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-836: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   }
+  ],
+  "body_shape_old_none": [
+   {
+    "field": "done when",
+    "id": "TD-851",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-851: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-852",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-852: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-852",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-852: the 2nd `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "fix",
+    "id": "TD-853",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-853: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "done when",
+    "id": "TD-854",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-854: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-856",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-856: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-857",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-857: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "note",
+    "id": "TD-858",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-858: the 1st `**note:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   }
+  ],
+  "body_shape_standing": [
+   {
+    "field": "blocked by",
+    "id": "TD-831",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-831: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-832",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-832: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-834",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-834: Blocked by names decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "done when",
+    "id": "TD-801",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-801: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-802",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-802: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "fix",
+    "id": "TD-803",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-803: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "body",
+    "id": "TD-804",
+    "kind": "fence-open",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-804: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
+   },
+   {
+    "field": "body",
+    "id": "TD-805",
+    "kind": "fence-open",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-805: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
+   },
+   {
+    "field": "ask",
+    "id": "TD-806",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-806: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "ask",
+    "id": "TD-807",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-807: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "ask",
+    "id": "TD-808",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-808: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-809",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-809: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-810",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-810: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-811",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-811: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-812",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-812: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "ask",
+    "id": "TD-813",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-813: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
+   },
+   {
+    "field": "fix",
+    "id": "TD-816",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-816: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "why",
+    "id": "TD-817",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-817: the 1st `**why**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**why:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "fix",
+    "id": "TD-818",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-818: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "body",
+    "id": "TD-822",
+    "kind": "fence-open",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-822: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
+   },
+   {
+    "field": "ask",
+    "id": "TD-823",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-823: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "fix",
+    "id": "TD-824",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-824: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "ask",
+    "id": "TD-825",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-825: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "fix",
+    "id": "TD-825",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-825: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "ask",
+    "id": "TD-827",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-827: the 1st `**ask:**` section has no question on its lead's line (field-lines): write the question there, one line"
+   },
+   {
+    "field": "done when",
+    "id": "TD-828",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-828: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "done when",
+    "id": "TD-828",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-828: the 2nd `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "body",
+    "id": "TD-829",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-829: the 1st nameless lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**Name:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "ask",
+    "id": "TD-831",
+    "kind": "glued-lead",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-831: the 1st `**ask:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
+   },
+   {
+    "field": "ask",
+    "id": "TD-834",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-834: the 1st `**ask**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**ask:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "ask",
+    "id": "TD-835",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-835: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   },
+   {
+    "field": "done when",
+    "id": "TD-835",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-835: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   },
+   {
+    "field": "ask",
+    "id": "TD-836",
+    "kind": "field-lines",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-836: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
+   }
+  ],
+  "cycle_body_edit_stays_standing": [
+   {
+    "field": "blocked by",
+    "id": "TD-23",
+    "kind": "legacy-part",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-23: its Blocked by names TD-24, Part of it — a parent's parts keep it unpicked by their Part of line; drop them from Blocked by"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-21",
+    "kind": "cycle",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-21: on a waits-on cycle with TD-22 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-22",
+    "kind": "cycle",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-22: on a waits-on cycle with TD-21 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+   }
+  ],
+  "cycle_closed_below_the_header_is_an_error": [
+   {
+    "field": "blocked by",
+    "id": "TD-25",
+    "kind": "cycle",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-25: on a waits-on cycle with TD-26 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-26",
+    "kind": "cycle",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-26: on a waits-on cycle with TD-25 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+   }
+  ],
+  "cycle_header_edit_is_an_error": [
+   {
+    "field": "blocked by",
+    "id": "TD-23",
+    "kind": "legacy-part",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-23: its Blocked by names TD-24, Part of it — a parent's parts keep it unpicked by their Part of line; drop them from Blocked by"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-21",
+    "kind": "cycle",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-21: on a waits-on cycle with TD-22 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-22",
+    "kind": "cycle",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-22: on a waits-on cycle with TD-21 — none of it can be picked; break it (a part is never blocked by its parent or an ancestor)"
+   }
+  ],
+  "decision_missing_no_old": [
+   {
+    "field": "blocked by",
+    "id": "TD-701",
+    "kind": "decision-missing",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-701: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-701 --section Ask --remove"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-702",
+    "kind": "decision-missing",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-702: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-702 --section Ask --remove"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-704",
+    "kind": "decision-missing",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-704: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-704 --section Ask --remove"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-706",
+    "kind": "decision-missing",
+    "level": "info",
+    "standing": false,
+    "text": "ℹ TD-706: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-706 --section Ask --remove"
+   }
+  ],
+  "decision_missing_scope": [
+   {
+    "field": "blocked by",
+    "id": "TD-701",
+    "kind": "decision-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-701: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-701 --section Ask --remove"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-702",
+    "kind": "decision-missing",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-702: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-702 --section Ask --remove"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-704",
+    "kind": "decision-missing",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-704: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-704 --section Ask --remove"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-706",
+    "kind": "decision-missing",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-706: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-706 --section Ask --remove"
+   }
+  ],
   "host_log_dated_anew": [
    {
     "field": "event",
@@ -489,6 +1373,16 @@
     "text": "⚠ TD-316: an open entry's Status is Open alone — it has none — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
    }
   ],
+  "legacy_edge_made_from_the_part_is_an_error": [
+   {
+    "field": "blocked by",
+    "id": "TD-023",
+    "kind": "legacy-part",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-023: its Blocked by names TD-24, Part of it — a parent's parts keep it unpicked by their Part of line; drop them from Blocked by"
+   }
+  ],
   "location_no_old": [
    {
     "field": "location",
@@ -685,12 +1579,12 @@
     "text": "ℹ TD-611: a header field named Title is not the title, which is the heading — retitle with set TD-611 --title, and remove the field with an empty set value (--field 'Title=')"
    },
    {
-    "field": "tracker",
+    "field": "area",
     "id": "TD-612",
     "kind": "misplaced-name",
     "level": "info",
     "standing": false,
-    "text": "ℹ TD-612: a body section named Tracker belongs in the header — remove it with edit TD-612 --section Tracker --remove"
+    "text": "ℹ TD-612: a body section named Area belongs in the header — remove it with edit TD-612 --section Area --remove"
    }
   ],
   "no_old_no_rule": [
@@ -736,6 +1630,16 @@
    }
   ],
   "nothing_left": [],
+  "old_form_untouched": [
+   {
+    "field": "blocked by",
+    "id": "TD-423",
+    "kind": "retired",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-423: Blocked by item 'decision (Kim) — after the review' is in the old decision form — write decision (<person>), with the text in an **Ask:** section (SPEC *Retired words*); v3.0 reads no such form: on an open entry write its text with edit --section Ask, then rewrite it decision (<person>) with set; on an archived one by hand, then ledger.py fmt TD-n"
+   }
+  ],
   "parent_archived_ahead_of_its_parts": [
    {
     "field": "part of",
@@ -784,6 +1688,106 @@
     "level": "info",
     "standing": false,
     "text": "ℹ TD-031: an archived entry's Status is Resolved D, Superseded D by <id> or Dropped D — this one is Resolved, not in that form — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
+   }
+  ],
+  "repadded_ids_stay_standing": [
+   {
+    "field": "blocked by",
+    "id": "TD-012",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-012: Blocked by names decision (Pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "priority",
+    "id": "TD-016",
+    "kind": "priority",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-016: Priority 'Soon' is not High, Medium or Low — read after Low; write High, Medium or Low"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-017",
+    "kind": "ask-missing",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-017: Blocked by names decision (Pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-18",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-18: Blocked by names decision (Pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-018",
+    "kind": "ask-missing",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-018: Blocked by names decision (Pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-19",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-19: Blocked by names decision (Pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-019",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-019: Blocked by names decision (Pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "blocked by",
+    "id": "TD-020",
+    "kind": "ask-missing",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-020: Blocked by names decision (Pat) and the entry has no **Ask:** — say what the person owes, a go included"
+   },
+   {
+    "field": "log",
+    "id": "TD-013",
+    "kind": "log-line",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-013: its Log line '- 2026-01-02 a line with no colon' is not `- YYYY-MM-DD: words`"
+   },
+   {
+    "field": "event",
+    "id": "TD-014",
+    "kind": "event-undated",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-014: its event (apply) gate's host-log check has no gate added: event (apply) Log line to count from (none, or a gate lifted after the last)"
+   },
+   {
+    "field": "done when",
+    "id": "TD-015",
+    "kind": "lead-form",
+    "level": "info",
+    "standing": true,
+    "text": "ℹ TD-015: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form), so it opens no section: write it `**done when:**` to make it one (ledger.py migrate-body respells it, or refuses and says why), or reword the paragraph to open with words"
+   }
+  ],
+  "resolved_header_untouched": [
+   {
+    "field": "resolved",
+    "id": "TD-422",
+    "kind": "retired",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-422: the Resolved field is retired — write the **Resolved:** body line of an archived entry (SPEC *Retired words*); v3.0 reads no such form: on an open entry move its value with edit --section Resolved, then remove it with set; on an archived one by hand, then ledger.py fmt TD-n"
    }
   ],
   "status_after_archive_open_parts": [
@@ -1242,6 +2246,26 @@
     "text": "ℹ TD-543: an archived entry's Status is Resolved D, Superseded D by <id> or Dropped D — this one is Resolved, not in that form — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
    }
   ],
+  "taken_by_archived_untouched": [
+   {
+    "field": "taken by",
+    "id": "TD-432",
+    "kind": "retired",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-432: the Taken by field is retired — write Id take, the counter take's nonce (SPEC *Retired words*); v3.0 reads no such form: on an open entry remove it with set (an empty value); on an archived one by hand, then ledger.py fmt TD-n"
+   }
+  ],
+  "taken_by_untouched": [
+   {
+    "field": "taken by",
+    "id": "TD-421",
+    "kind": "retired",
+    "level": "error",
+    "standing": false,
+    "text": "⚠ TD-421: the Taken by field is retired — write Id take, the counter take's nonce (SPEC *Retired words*); v3.0 reads no such form: on an open entry remove it with set (an empty value); on an archived one by hand, then ledger.py fmt TD-n"
+   }
+  ],
   "waits_no_old": [
    {
     "field": "status",
@@ -1421,713 +2445,20 @@
     "standing": false,
     "text": "⚠ TD-406: the Waits field is retired — write a gate in Blocked by — until YYYY-MM-DD or event (<name>) (SPEC *Retired words*); v3.0 reads no such form: on an open entry remove it with set (an empty value); on an archived one by hand, then ledger.py fmt TD-n"
    }
-  ],
-  "old_form_untouched": [
-   {
-    "field": "blocked by",
-    "id": "TD-423",
-    "kind": "retired",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-423: Blocked by item 'decision (Kim) — after the review' is in the old decision form — write decision (<person>), with the text in an **Ask:** section (SPEC *Retired words*); v3.0 reads no such form: on an open entry write its text with edit --section Ask, then rewrite it decision (<person>) with set; on an archived one by hand, then ledger.py fmt TD-n"
-   }
-  ],
-  "resolved_header_untouched": [
-   {
-    "field": "resolved",
-    "id": "TD-422",
-    "kind": "retired",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-422: the Resolved field is retired — write the **Resolved:** body line of an archived entry (SPEC *Retired words*); v3.0 reads no such form: on an open entry move its value with edit --section Resolved, then remove it with set; on an archived one by hand, then ledger.py fmt TD-n"
-   }
-  ],
-  "taken_by_archived_untouched": [
-   {
-    "field": "taken by",
-    "id": "TD-432",
-    "kind": "retired",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-432: the Taken by field is retired — write Id take, the counter take's nonce (SPEC *Retired words*); v3.0 reads no such form: on an open entry remove it with set (an empty value); on an archived one by hand, then ledger.py fmt TD-n"
-   }
-  ],
-  "taken_by_untouched": [
-   {
-    "field": "taken by",
-    "id": "TD-421",
-    "kind": "retired",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-421: the Taken by field is retired — write Id take, the counter take's nonce (SPEC *Retired words*); v3.0 reads no such form: on an open entry remove it with set (an empty value); on an archived one by hand, then ledger.py fmt TD-n"
-   }
-  ],
-  "decision_missing_no_old": [
-   {
-    "field": "blocked by",
-    "id": "TD-701",
-    "kind": "decision-missing",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-701: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-701 --section Ask --remove"
-   },
-   {
-    "field": "blocked by",
-    "id": "TD-702",
-    "kind": "decision-missing",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-702: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-702 --section Ask --remove"
-   },
-   {
-    "field": "blocked by",
-    "id": "TD-704",
-    "kind": "decision-missing",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-704: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-704 --section Ask --remove"
-   },
-   {
-    "field": "blocked by",
-    "id": "TD-706",
-    "kind": "decision-missing",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-706: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-706 --section Ask --remove"
-   }
-  ],
-  "decision_missing_scope": [
-   {
-    "field": "blocked by",
-    "id": "TD-701",
-    "kind": "decision-missing",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-701: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-701 --section Ask --remove"
-   },
-   {
-    "field": "blocked by",
-    "id": "TD-702",
-    "kind": "decision-missing",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-702: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-702 --section Ask --remove"
-   },
-   {
-    "field": "blocked by",
-    "id": "TD-704",
-    "kind": "decision-missing",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-704: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-704 --section Ask --remove"
-   },
-   {
-    "field": "blocked by",
-    "id": "TD-706",
-    "kind": "decision-missing",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-706: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-706 --section Ask --remove"
-   }
-  ],
-  "body_shape_against_old": [
-   {
-    "field": "done when",
-    "id": "TD-851",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-851: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-852",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-852: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-852",
-    "kind": "lead-form",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-852: the 2nd `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-853",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-853: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "done when",
-    "id": "TD-854",
-    "kind": "lead-form",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-854: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-856",
-    "kind": "lead-form",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-856: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-857",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-857: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "note",
-    "id": "TD-858",
-    "kind": "glued-lead",
-    "level": "error",
-    "standing": false,
-    "text": "⚠ TD-858: the 1st `**note:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   }
-  ],
-  "body_shape_no_old": [
-   {
-    "field": "done when",
-    "id": "TD-801",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-801: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-802",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-802: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-803",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-803: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "body",
-    "id": "TD-804",
-    "kind": "fence-open",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-804: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
-   },
-   {
-    "field": "body",
-    "id": "TD-805",
-    "kind": "fence-open",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-805: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
-   },
-   {
-    "field": "ask",
-    "id": "TD-806",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-806: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
-   },
-   {
-    "field": "ask",
-    "id": "TD-807",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-807: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
-   },
-   {
-    "field": "ask",
-    "id": "TD-808",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-808: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-809",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-809: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-810",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-810: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-811",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-811: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-812",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-812: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-813",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-813: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "fix",
-    "id": "TD-816",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-816: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "why",
-    "id": "TD-817",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-817: the 1st `**why**` lead is not a strict `**Name:**` (lead-form): write it `**why:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-818",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-818: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "body",
-    "id": "TD-822",
-    "kind": "fence-open",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-822: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
-   },
-   {
-    "field": "ask",
-    "id": "TD-823",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-823: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-824",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-824: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "ask",
-    "id": "TD-825",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-825: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-825",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-825: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "ask",
-    "id": "TD-827",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-827: the 1st `**ask:**` section has no question on its lead's line (field-lines): write the question there, one line"
-   },
-   {
-    "field": "done when",
-    "id": "TD-828",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-828: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-828",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-828: the 2nd `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "body",
-    "id": "TD-829",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-829: the 1st nameless lead is not a strict `**Name:**` (lead-form): write it `**Name:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   }
-  ],
-  "body_shape_old_none": [
-   {
-    "field": "done when",
-    "id": "TD-851",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-851: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-852",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-852: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-852",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-852: the 2nd `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-853",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-853: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "done when",
-    "id": "TD-854",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-854: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-856",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-856: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-857",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-857: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "note",
-    "id": "TD-858",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": false,
-    "text": "ℹ TD-858: the 1st `**note:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   }
-  ],
-  "body_shape_standing": [
-   {
-    "field": "done when",
-    "id": "TD-801",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-801: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-802",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-802: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-803",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-803: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "body",
-    "id": "TD-804",
-    "kind": "fence-open",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-804: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
-   },
-   {
-    "field": "body",
-    "id": "TD-805",
-    "kind": "fence-open",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-805: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
-   },
-   {
-    "field": "ask",
-    "id": "TD-806",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-806: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
-   },
-   {
-    "field": "ask",
-    "id": "TD-807",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-807: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
-   },
-   {
-    "field": "ask",
-    "id": "TD-808",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-808: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-809",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-809: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-810",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-810: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-811",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-811: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-812",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-812: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "ask",
-    "id": "TD-813",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-813: the 1st `**ask:**` lead is indented or quoted, so it opens no section and the Ask is never read (glued-lead): remove the indent or the quote"
-   },
-   {
-    "field": "fix",
-    "id": "TD-816",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-816: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "why",
-    "id": "TD-817",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-817: the 1st `**why**` lead is not a strict `**Name:**` (lead-form): write it `**why:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-818",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-818: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "body",
-    "id": "TD-822",
-    "kind": "fence-open",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-822: the 1st code fence opens and never closes (fence-open), so no lead after it is read: close it"
-   },
-   {
-    "field": "ask",
-    "id": "TD-823",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-823: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-824",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-824: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "ask",
-    "id": "TD-825",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-825: the 1st `**ask:**` section runs past its lead's line (field-lines): an Ask is one line, `**Ask:** <the question>` — move the rest under a `**Context:**` section after it (migrate-body does)"
-   },
-   {
-    "field": "fix",
-    "id": "TD-825",
-    "kind": "glued-lead",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-825: the 1st `**fix:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   },
-   {
-    "field": "ask",
-    "id": "TD-827",
-    "kind": "field-lines",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-827: the 1st `**ask:**` section has no question on its lead's line (field-lines): write the question there, one line"
-   },
-   {
-    "field": "done when",
-    "id": "TD-828",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-828: the 1st `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "done when",
-    "id": "TD-828",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-828: the 2nd `**done when**` lead is not a strict `**Name:**` (lead-form): write it `**done when:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   },
-   {
-    "field": "body",
-    "id": "TD-829",
-    "kind": "lead-form",
-    "level": "info",
-    "standing": true,
-    "text": "ℹ TD-829: the 1st nameless lead is not a strict `**Name:**` (lead-form): write it `**Name:**` to keep it a section, or reword the paragraph to open with words; it is read as a lead until v4.0 (ledger.py migrate-body respells it)"
-   }
-  ],
-  "answers_unusable_against_old": [
-   {
-    "level": "info",
-    "id": "TD-801",
-    "field": "answers",
-    "kind": "answers-unusable",
-    "text": "ℹ TD-801: the gate sweep cannot offer its own answers (answers-unusable): as a decide's answers they are refused: a decide offers two or more answers (the first fault found)",
-    "standing": true
-   },
-   {
-    "level": "error",
-    "id": "TD-802",
-    "field": "answers",
-    "kind": "answers-unusable",
-    "text": "⚠ TD-802: the gate sweep cannot offer its own answers (answers-unusable): an Answers or Lifts lead that starts no section (glued to the line above it, or indented) (the first fault found)",
-    "standing": false
-   },
-   {
-    "level": "error",
-    "id": "TD-802",
-    "field": "lifts",
-    "kind": "glued-lead",
-    "standing": false,
-    "text": "⚠ TD-802: the 1st `**lifts:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   }
-  ],
-  "answers_unusable_no_old": [
-   {
-    "level": "info",
-    "id": "TD-801",
-    "field": "answers",
-    "kind": "answers-unusable",
-    "text": "ℹ TD-801: the gate sweep cannot offer its own answers (answers-unusable): as a decide's answers they are refused: a decide offers two or more answers (the first fault found)",
-    "standing": false
-   },
-   {
-    "level": "info",
-    "id": "TD-802",
-    "field": "answers",
-    "kind": "answers-unusable",
-    "text": "ℹ TD-802: the gate sweep cannot offer its own answers (answers-unusable): an Answers or Lifts lead that starts no section (glued to the line above it, or indented) (the first fault found)",
-    "standing": false
-   },
-   {
-    "level": "info",
-    "id": "TD-802",
-    "field": "lifts",
-    "kind": "glued-lead",
-    "standing": false,
-    "text": "ℹ TD-802: the 1st `**lifts:**` lead is glued to the line above, so it opens no section (glued-lead): add a blank line above it to make it the section its writer meant (migrate-body does), or reword the line so it does not open with a lead"
-   }
   ]
  },
  "edit_entry": {
   "archive": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Resolved 2026-01-20\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Resolved:** 2026-01-20 (PR #12) — `src/thing.py` and its test\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: archived: Resolved — built\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Resolved 2026-01-20\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Resolved:** 2026-01-20 (PR #12) — `src/thing.py` and its test\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: archived: Resolved — built\n"
   },
   "archive_after_reopen": {
    "ok": "## TD-062: An archived entry\n\n**Priority:** Low\n**Status:** Resolved 2026-01-20\n\n**Why:** a reason.\n\n**Resolved:** 2026-01-20 (PR #17)\n\n**Log:**\n- 2026-01-05: built\n- 2026-01-20: reopened — it broke\n- 2026-01-20: archived: Resolved — fixed\n"
   },
   "archive_as_is": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Resolved 2026-01-20\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Resolved:** 2026-01-20 (PR #12)\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: archived: Resolved — built as it says\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Resolved 2026-01-20\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Resolved:** 2026-01-20 (PR #12)\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: archived: Resolved — built as it says\n"
+  },
+  "archive_copies_a_by_without_an_id_whole": {
+   "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved 2026-01-20\n\n**Why:** w\n\n**Resolved:** 2026-01-20\n\n**Log:**\n- 2026-01-02: was: Open. by design, held\n- 2026-01-20: archived: Resolved — done\n"
   },
   "archive_copies_an_unknown_status_whole": {
    "ok": "## TD-082: A Status no lift reads\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Resolved 2026-01-20\n\n**Why:** a reason.\n\n**Resolved:** 2026-01-20 (PR #9)\n\n**Log:**\n- 2026-01-02: was: **Live check held** until the next run\n- 2026-01-20: archived: Resolved — held long enough\n"
@@ -2138,6 +2469,9 @@
   "archive_dropped": {
    "ok": "## TD-400: The entry to archive\n\n**Priority:** Medium\n**Status:** Dropped 2026-01-20\n\n**Why:** w\n\n**Fix:** f\n\n**Log:**\n- 2026-01-20: archived: Dropped — no longer needed\n"
   },
+  "archive_dropped_after_reopen": {
+   "ok": "## TD-062: An archived entry\n\n**Priority:** Low\n**Status:** Dropped 2026-01-20\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-05: built\n- 2026-01-20: reopened — it broke\n- 2026-01-20: archived: Dropped — no longer needed\n"
+  },
   "archive_dropped_refused_with_pr": {
    "refused": "a dropped entry keeps its Why and Fix, and nothing replaces it: no pr, pointer, as_is or superseded_by"
   },
@@ -2147,14 +2481,20 @@
   "archive_inserts_its_resolved_line_before_the_log": {
    "ok": "## TD-081: Notes written into the Status before the Log\n\n**Priority:** Low\n**Added:** 2026-01-02 found while building TD-80\n**Status:** Resolved 2026-01-20\n\n**Why:** a reason.\n\n**Resolved:** 2026-01-20 (PR #12) — `src/thing.py`\n\n**Log:**\n- 2026-01-02: was: Open\n- 2026-01-03: an earlier line\n- 2026-01-03: was: Resolved 2026-01-03: done too soon\n- 2026-01-04: half built 2026-01-06: the rest built\n- 2026-01-05: a later line\n- 2026-01-20: archived: Resolved — all built\n"
   },
+  "archive_lifts_words_after_a_period": {
+   "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved 2026-01-20\n\n**Why:** w\n\n**Resolved:** 2026-01-20\n\n**Log:**\n- 2026-01-02: Half built\n- 2026-01-20: archived: Resolved — done\n"
+  },
   "archive_no_fix": {
-   "ok": "## TD-060: A decision with no Fix section\n\n**Priority:** Medium\n**Kind:** decision\n**Status:** Resolved 2026-01-20\n\n**Why:** a choice to make.\n\n**Ask:** which way?\n\n**Done when** it is decided.\n\n**Related:** TD-012.\n\n**Resolved:** 2026-01-20 (PR #14)\n\n**Log:**\n- 2026-01-20: archived: Resolved — decided\n"
+   "ok": "## TD-060: A decision with no Fix section\n\n**Priority:** Medium\n**Kind:** decision\n**Status:** Resolved 2026-01-20\n\n**Why:** a choice to make.\n\n**Ask:** which way?\n\n**Done when:** it is decided.\n\n**Related:** TD-012.\n\n**Resolved:** 2026-01-20 (PR #14)\n\n**Log:**\n- 2026-01-20: archived: Resolved — decided\n"
   },
   "archive_no_pr": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Resolved 2026-01-20\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Resolved:** 2026-01-20 — `docs/thing.md`\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: archived: Resolved — done by hand\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Resolved 2026-01-20\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Resolved:** 2026-01-20 — `docs/thing.md`\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: archived: Resolved — done by hand\n"
   },
   "archive_qualified_fix_only_no_status": {
    "ok": "## TD-061: No Status, and only a qualified Fix\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Resolved 2026-01-20\n\n**Why:** a reason.\n\n**Fix (to design):** the shape first.\n\n**Resolved:** 2026-01-20 (PR #15)\n\n**Log:**\n- 2026-01-20: archived: Resolved — designed\n"
+  },
+  "archive_refused_comment": {
+   "refused": "the archive's words hold an HTML comment, which the Log does not read, so its line would not read back as written — give the words without it"
   },
   "archive_refused_pointer_hash": {
    "refused": "with no PR, the pointer may not hold #<digits>: a reader would take it for the PR"
@@ -2166,7 +2506,10 @@
    "refused": "a superseded entry keeps its Why and Fix: no pr, pointer or as_is"
   },
   "archive_superseded": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Superseded 2026-01-20 by TD-070\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: archived: Superseded — TD-070 does it all\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Superseded 2026-01-20 by TD-070\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: archived: Superseded — TD-070 does it all\n"
+  },
+  "archive_superseded_after_reopen": {
+   "ok": "## TD-062: An archived entry\n\n**Priority:** Low\n**Status:** Superseded 2026-01-20 by TD-070\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-05: built\n- 2026-01-20: reopened — it broke\n- 2026-01-20: archived: Superseded — TD-070 does it\n"
   },
   "archive_superseded_by_another_repo": {
    "ok": "## TD-400: The entry to archive\n\n**Priority:** Medium\n**Status:** Superseded 2026-01-20 by acme/tools#TD-3\n\n**Why:** w\n\n**Fix:** f\n\n**Log:**\n- 2026-01-20: archived: Superseded — moved\n"
@@ -2187,28 +2530,70 @@
    "ok": "## TD-081: Notes written into the Status before the Log\n\n**Priority:** Low\n**Added:** 2026-01-02 found while building TD-80\n**Status:** Open 2026-01-04: half built 2026-01-06: the rest built — was: Resolved 2026-01-03: done too soon — was: Open\n\n**Why:** a reason.\n\n**Related:** TD-80.\n\n**Log:**\n- 2026-01-03: an earlier line\n- 2026-01-05: a later line\n"
   },
   "edit_adds_after_why": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order, waiting on a person\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012, decision (pat)\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Ask:** which way?\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order, waiting on a person\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012, decision (pat)\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Ask:** which way?\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n"
   },
   "edit_adds_after_why_beside_a_qualified_fix": {
    "ok": "## TD-061: No Status, and only a qualified Fix\n\n**Priority:** Low\n**Added:** 2026-01-03\n\n**Why:** a reason.\n\n**Fix:** choose, then build.\n\n**Fix (to design):** the shape first.\n"
   },
   "edit_adds_before_done_when_no_why": {
-   "ok": "## TD-066: No Why\n\n**Priority:** Low\n\n**Fix:** steps.\n\n**Done when** done.\n\n**Related:** TD-012.\n"
+   "ok": "## TD-066: No Why\n\n**Priority:** Low\n\n**Fix:** steps.\n\n**Done when:** done.\n\n**Related:** TD-012.\n"
   },
-  "edit_done_when_without_colon": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** all three are done.\n\n**Related:** TD-012.\n"
+  "edit_adds_beside_a_non_strict_lead": {
+   "ok": "## TD-067: Written before the strict form\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n**Done when:** all done.\n\n**Fix:** steps.\n\n**Done when** done.\n\n**Related**: TD-012.\n"
+  },
+  "edit_ask_gated": {
+   "ok": "## TD-806: No Ask yet, its decision carried\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** pat says which way.\n\n**Fix:** f\n"
+  },
+  "edit_ask_hold": {
+   "ok": "## TD-809: An Ask held by hold\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** hold\n\n**Why:** w\n\n**Ask:** someone says which way.\n"
+  },
+  "edit_ask_on_a_decision_behind_a_comment": {
+   "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- h --> decision (kim)\n\n**Why:** w\n\n**Ask:** Go?\n"
+  },
+  "edit_ask_refused_answered": {
+   "refused": "TD-807 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
+  },
+  "edit_ask_refused_decision_only_in_a_comment": {
+   "refused": "TD-121 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
+  },
+  "edit_ask_refused_ungated_add": {
+   "refused": "TD-805 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
+  },
+  "edit_ask_refused_ungated_reordered": {
+   "refused": "TD-040 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
+  },
+  "edit_ask_refused_ungated_replace": {
+   "refused": "TD-804 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
+  },
+  "edit_ask_role": {
+   "ok": "## TD-808: An Ask waiting on a role\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (designer)\n\n**Why:** w\n\n**Ask:** the designer says which way.\n"
+  },
+  "edit_bold_paragraph_is_prose": {
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** a.\n\n**Bold** opens no section\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n"
+  },
+  "edit_done_when": {
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** all three are done.\n\n**Related:** TD-012.\n"
   },
   "edit_entry_field_allowed": {
-   "ok": "## TD-077: A Tracker field\n\n**Priority:** Low\n**Tracker:** ABC-1\n\n**Why:** w\n\n**Tracker:** x\n"
+   "ok": "## TD-077: An Area field\n\n**Priority:** Low\n**Area:** parser\n\n**Why:** w\n\n**Area:** x\n"
   },
   "edit_fix_after_reopen": {
    "ok": "## TD-062: An archived entry\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** fix it again.\n\n**Resolved:** 2026-01-05 (PR #7) — `docs/thing.md`\n\n**Log:**\n- 2026-01-05: built\n- 2026-01-20: reopened — it broke\n"
+  },
+  "edit_host_log_change_behind_a_comment_is_a_new_wait": {
+   "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- h --> event (ships)\n\n**Why:** w\n\n**Event (ships):** It ships.\ncheck: host-log app \"b\"\n\n**Log:**\n- 2026-01-02: gate added: event (ships)\n- 2026-01-20: gate added: event (ships)\n"
+  },
+  "edit_host_log_change_of_a_gate_only_in_a_comment": {
+   "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3 <!-- was, event (ships), once -->\n\n**Why:** w\n\n**Event (ships):** It ships.\ncheck: host-log app \"b\"\n\n**Log:**\n- 2026-01-02: gate added: event (ships)\n"
   },
   "edit_location": {
    "ok": "## TD-061: No Status, and only a qualified Fix\n\n**Priority:** Low\n**Added:** 2026-01-03\n\n**Why:** a reason.\n\n**Location:** `src/x.py`\n\n**Fix (to design):** the shape first.\n"
   },
   "edit_location_beside_header": {
    "ok": "## TD-079: A header Location\n\n**Priority:** Low\n**Location:** `src/old.py`\n\n**Why:** w\n\n**Location:** `src/x.py`\n"
+  },
+  "edit_non_strict_leads_are_the_fix_s_prose": {
+   "ok": "## TD-067: Written before the strict form\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** other steps.\n"
   },
   "edit_owner_allowed": {
    "ok": "## TD-061: No Status, and only a qualified Fix\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Owner:** builder\n\n**Why:** a reason.\n\n**Owner:** a body section\n\n**Fix (to design):** the shape first.\n"
@@ -2219,17 +2604,20 @@
   "edit_redates_a_changed_host_log_check": {
    "ok": "## TD-122: An entry waiting on a host's log\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (apply)\n\n**Why:** w\n\n**Event (apply):** the next Apply.\ncheck: host-log team-events kind press times 2 \"Apply\"\n\n**Log:**\n- 2026-01-02: gate added: event (apply)\n- 2026-01-20: gate added: event (apply)\n"
   },
-  "edit_refused_bold_paragraph": {
-   "refused": "after the edit the entry would not read back as meant, with the rest unchanged — rephrase it, or edit by hand"
-  },
   "edit_refused_changed_host_log_check_without_today": {
    "refused": "edit makes event (apply)'s host-log check a new wait, which the Log dates — pass today (v2.5)"
   },
   "edit_refused_declared": {
-   "refused": "Tracker is a header field: use set"
+   "refused": "Area is a header field: use set"
+  },
+  "edit_refused_lead_paragraph": {
+   "refused": "after the edit the entry would not read back as meant, with the rest unchanged — rephrase it, or edit by hand"
   },
   "edit_refused_status": {
    "refused": "Status is a header field: use set"
+  },
+  "edit_refused_status_comment_runs_on": {
+   "refused": "after the edit the entry would not read back as meant, with the rest unchanged — rephrase it, or edit by hand"
   },
   "edit_refused_the_log": {
    "refused": "the Log is written by its writers (note, archive, reopen), never replaced by edit"
@@ -2237,20 +2625,35 @@
   "edit_refused_title": {
    "refused": "the title is the heading: use set --title"
   },
+  "edit_refused_tracker": {
+   "refused": "Tracker is a header field: use set"
+  },
   "edit_refused_two_named": {
    "refused": "the body has 2 sections named 'Note' — edit it by hand"
+  },
+  "edit_remove_ask_of_a_decision_only_in_a_comment": {
+   "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3 <!-- was, decision (kim), once -->\n\n**Why:** w\n"
+  },
+  "edit_remove_blank_header_blank_below": {
+   "ok": "## TD-048: A blank blocked-by in the header\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:**\n\n**Why:** w\n"
   },
   "edit_remove_refused_absent": {
    "refused": "the body has no section named 'Title' to remove"
   },
+  "edit_remove_refused_ask_of_a_decision_behind_a_comment": {
+   "refused": "TD-121's Blocked by names a decision (or a retired item standing for one): its Ask is what the decision waits on (ask-missing would follow) — lift or remove the decision first"
+  },
+  "edit_remove_refused_lifted_spelled": {
+   "refused": "its Blocked by line is below the header block, where the reader still lifts it — move it into the header block, by hand"
+  },
   "edit_remove_refused_location": {
-   "refused": "Location is not misplaced: only a section named Title or as a header field, or the Ask of an entry with no decision, is removed"
+   "refused": "Location is not misplaced: only a section named Title or as a header field, or the Ask, Answers, Lifts or Context of an entry with no decision, is removed"
   },
   "edit_remove_refused_no_header": {
    "refused": "set Status first: removing it would lose its only words"
   },
   "edit_remove_refused_why": {
-   "refused": "Why is not misplaced: only a section named Title or as a header field, or the Ask of an entry with no decision, is removed"
+   "refused": "Why is not misplaced: only a section named Title or as a header field, or the Ask, Answers, Lifts or Context of an entry with no decision, is removed"
   },
   "edit_remove_refused_words": {
    "refused": "remove takes no words"
@@ -2260,6 +2663,9 @@
   },
   "edit_remove_stray": {
    "ok": "## TD-072: A stray body Status\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n"
+  },
+  "edit_remove_stray_spelled": {
+   "ok": "## TD-047: A stray blocked-by under a header that has one\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** TD-012\n\n**Why:** w\n"
   },
   "edit_remove_title": {
    "ok": "## TD-078: A body Title\n\n**Priority:** Low\n\n**Why:** w\n"
@@ -2277,7 +2683,7 @@
    "ok": "## TD-061: No Status, and only a qualified Fix\n\n**Priority:** Low\n**Added:** 2026-01-03\n\n**Why:** a reason.\n\n**Waits:** x\n\n**Fix (to design):** the shape first.\n"
   },
   "edit_why": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** a new reason.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** a new reason.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n"
   },
   "edit_why_with_today": {
    "ok": "## TD-122: An entry waiting on a host's log\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (apply)\n\n**Why:** another reason\n\n**Event (apply):** the next Apply.\ncheck: host-log team-events kind press \"Apply\"\n\n**Log:**\n- 2026-01-02: gate added: event (apply)\n"
@@ -2286,7 +2692,22 @@
    "ok": "## TD-122: An entry waiting on a host's log\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (apply)\n\n**Why:** w\n\n**Event (apply):** the build team's next Apply.\ncheck: host-log team-events kind press \"Apply\"\n\n**Log:**\n- 2026-01-02: gate added: event (apply)\n"
   },
   "note": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: the second half built\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: the second half built\n"
+  },
+  "note_blocked_by_comment": {
+   "ok": "## TD-064: A field holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-4 <!-- x -->\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-20: looked again\n"
+  },
+  "note_comment_before_value": {
+   "ok": "## TD-064: A field holding a comment\n\n**Priority:** <!-- x --> Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-20: looked again\n"
+  },
+  "note_comment_end_alone": {
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: A --> B\n"
+  },
+  "note_comment_only_value": {
+   "ok": "## TD-064: A field holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** <!-- x -->\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-20: looked again\n"
+  },
+  "note_empty_title": {
+   "ok": "## TD-077:\n\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** go?\n\n**Log:**\n- 2026-01-20: the gate stays\n"
   },
   "note_leaves_an_unknown_status": {
    "ok": "## TD-082: A Status no lift reads\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** **Live check held** until the next run\n\n**Why:** a reason.\n\n**Fix:** the steps.\n\n**Log:**\n- 2026-01-20: looked\n"
@@ -2297,8 +2718,20 @@
   "note_lifts_the_status_notes": {
    "ok": "## TD-081: Notes written into the Status before the Log\n\n**Priority:** Low\n**Added:** 2026-01-02 found while building TD-80\n**Status:** Open 2026-01-04\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-02: was: Open\n- 2026-01-03: an earlier line\n- 2026-01-03: was: Resolved 2026-01-03: done too soon\n- 2026-01-04: half built 2026-01-06: the rest built\n- 2026-01-05: a later line\n- 2026-01-20: a new note\n"
   },
+  "note_lifts_words_after_a_period": {
+   "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Open.\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: Half built\n- 2026-01-20: looked again\n"
+  },
   "note_no_status": {
    "ok": "## TD-061: No Status, and only a qualified Fix\n\n**Priority:** Low\n**Added:** 2026-01-03\n\n**Why:** a reason.\n\n**Fix (to design):** the shape first.\n\n**Log:**\n- 2026-01-20: first words\n"
+  },
+  "note_priority_comment": {
+   "ok": "## TD-064: A field holding a comment\n\n**Priority:** Low <!-- x -->\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-20: looked again\n"
+  },
+  "note_refused_comment": {
+   "refused": "the note's words hold an HTML comment, which the Log does not read, so its line would not read back as written — give the words without it"
+  },
+  "note_refused_comment_only": {
+   "refused": "the note's words hold an HTML comment, which the Log does not read, so its line would not read back as written — give the words without it"
   },
   "note_refused_log_not_last": {
    "refused": "a section follows the entry's Log, which is the body's last — move it above the Log, by hand"
@@ -2311,6 +2744,18 @@
   },
   "note_refused_writer_prefix": {
    "refused": "a note may not begin with a Log writer's prefix ('filed by', 'gate added:', 'gate lifted:', 'gate reassigned:', 'kept waiting:', 'gate lift skipped:', 'was:', 'archived:', 'reopened —', 'retitled:') — say it in other words"
+  },
+  "note_repo_field_comment": {
+   "ok": "## TD-064: A field holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Tracker:** a <!-- x --> b\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-20: looked again\n"
+  },
+  "note_status_comma_comment": {
+   "ok": "## TD-064: A Status holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open, 2026-01-02: moved <!-- x --> on\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-20: looked again\n"
+  },
+  "note_status_comment": {
+   "ok": "## TD-064: A Status holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open <!-- x -->\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-20: looked again\n"
+  },
+  "note_status_dash_comment": {
+   "ok": "## TD-064: A Status holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open — moved <!-- x --> on\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-20: looked again\n"
   },
   "note_title_with_comment": {
    "ok": "## TD-069: A title <!-- with a comment -->\n\n**Priority:** Low\n**Status:** Open\n\n**Log:**\n- 2026-01-20: read past the comment\n"
@@ -2339,6 +2784,78 @@
   "refused_v1": {
    "refused": "not one entry: an entry's text opens with its one `## TD-n:` heading (found TD-046, TD-047) — a v1 ledger: split first"
   },
+  "remove_answers_qualified_refused": {
+   "refused": "Answers (old) is not misplaced: only a section named Title or as a header field, or the Ask, Answers, Lifts or Context of an entry with no decision, is removed"
+  },
+  "remove_answers_refused_absent": {
+   "refused": "the body has no section named 'Answers' to remove"
+  },
+  "remove_answers_refused_gated": {
+   "refused": "TD-820's Blocked by names a decision (or a retired item standing for one): its Answers belongs to the question the decision waits on — lift or remove the decision first"
+  },
+  "remove_answers_refused_retired": {
+   "refused": "TD-830's Blocked by names a decision (or a retired item standing for one): its Answers belongs to the question the decision waits on — lift or remove the decision first"
+  },
+  "remove_answers_ungated": {
+   "ok": "## TD-810: Answers with no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Lifts:** Go\n"
+  },
+  "remove_ask_declared_set_first": {
+   "refused": "set Ask first: removing it would lose its only words"
+  },
+  "remove_ask_declared_with_header": {
+   "ok": "## TD-810: A body Ask beside a header Ask, Ask declared\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n**Ask:** pat says which way.\n\n**Why:** w\n"
+  },
+  "remove_ask_qualified_refused": {
+   "refused": "Ask (old) is not misplaced: only a section named Title or as a header field, or the Ask, Answers, Lifts or Context of an entry with no decision, is removed"
+  },
+  "remove_ask_refused_gated": {
+   "refused": "TD-802's Blocked by names a decision (or a retired item standing for one): its Ask is what the decision waits on (ask-missing would follow) — lift or remove the decision first"
+  },
+  "remove_ask_ungated": {
+   "ok": "## TD-801: An Ask with no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n"
+  },
+  "remove_context_refused_absent": {
+   "refused": "the body has no section named 'Context' to remove"
+  },
+  "remove_context_refused_gated": {
+   "refused": "TD-822's Blocked by names a decision (or a retired item standing for one): its Context belongs to the question the decision waits on — lift or remove the decision first"
+  },
+  "remove_context_refused_retired": {
+   "refused": "TD-832's Blocked by names a decision (or a retired item standing for one): its Context belongs to the question the decision waits on — lift or remove the decision first"
+  },
+  "remove_context_ungated": {
+   "ok": "## TD-812: Context with no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Ask:** which way?\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n"
+  },
+  "remove_lifts_refused_absent": {
+   "refused": "the body has no section named 'Lifts' to remove"
+  },
+  "remove_lifts_refused_gated": {
+   "refused": "TD-821's Blocked by names a decision (or a retired item standing for one): its Lifts belongs to the question the decision waits on — lift or remove the decision first"
+  },
+  "remove_lifts_refused_retired": {
+   "refused": "TD-831's Blocked by names a decision (or a retired item standing for one): its Lifts belongs to the question the decision waits on — lift or remove the decision first"
+  },
+  "remove_lifts_ungated": {
+   "ok": "## TD-811: Lifts with no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n"
+  },
+  "remove_question_whole": {
+   "ok": "## TD-850: A whole question cleared\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n"
+  },
+  "rename_blocked_comment": {
+   "ok": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-2, TD-3 <!-- after TD-1 lands -->\n\n**Why:** a reason.\n"
+  },
+  "rename_blocked_comment_no_match": {
+   "ok": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-3 <!-- TD-1 -->\n\n**Why:** a reason.\n"
+  },
+  "rename_blocked_comment_runs_on_refused": {
+   "refused": "Blocked by holds an HTML comment that does not close on its line, so a rewrite of the field would cut it — close it on that line, or move it below the header, by hand"
+  },
+  "rename_blocked_comment_second_copy": {
+   "ok": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-2 <!-- x -->\n\n**Why:** a reason.\n"
+  },
+  "rename_part_of_comment": {
+   "ok": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Part of:** TD-2 <!-- once TD-1 -->\n\n**Why:** a reason.\n"
+  },
   "rename_ref_by_number": {
    "ok": "## TD-065: Two sections of one name\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** TD-107, other-repo#TD-007, decision (the owner)\n**Part of:** TD-030 (its build)\n\n**Note:** the first.\n\n**Note:** the second.\n"
   },
@@ -2358,7 +2875,7 @@
    "ok": "## TD-080: An entry whose Log holds every writer shape\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (Kim), until 2026-03-01, event (tool-v3)\n\n**Why:** a reason.\n\n**Ask:** go or not?\n\n**Log:**\n- 2026-01-02: filed by Kim, session plan-7, while other-repo#TD-40: \"file the \"tool\" entry\"\n- 2026-01-02: gate added: decision (Kim)\n- 2026-01-03: gate added: until 2026-03-01\n- 2026-01-04: gate added: event (tool-v3)\n- 2026-01-05: kept waiting: decision (Kim) — by Kim; answer \"Not yet\"\n- 2026-01-06: gate reassigned: decision (Kim) → decision (Lee) — by Kim; away a month\n- 2026-01-07: gate lifted: decision (Lee) — by Lee; answer \"Go\"; board other-repo\n- 2026-01-07: gate lifted: decision (Lee) — by Kim; override: Lee is away\n- 2026-01-08: gate lifted: event (tool-v3) — by box-1; pr-merged passed; tool#31\n- 2026-01-08: gate lifted: event (tool-v3) — by Kim; answer \"Drop it\"\n- 2026-01-09: gate lifted: until 2026-03-01 — by box-1; date reached\n- 2026-01-09: gate lift skipped: TD-81 no longer carries decision (Kim)\n- 2026-01-10: archived: Dropped — nothing needs it\n- 2026-01-11: reopened — it is needed after all\n- 2026-01-11: was: Built 2026-01-10: half of it\n- 2026-01-12: note: was: a lifted note that would read as a writer line\n- 2026-01-12: a tool of the future wrote this: unknown, kept byte for byte\n- 2026-01-13: gate lifted: by hand, in no shape\n- 2026-01-14: retitled: was \"An \"old\" title\"\n- 2026-01-14: retitled: the old one\n"
   },
   "renumber": {
-   "ok": "## TD-140: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n"
+   "ok": "## TD-140: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n"
   },
   "renumber_leaves_the_log": {
    "ok": "## TD-180: An entry whose Log holds every writer shape\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (Kim), until 2026-03-01, event (tool-v3)\n\n**Why:** a reason.\n\n**Ask:** go or not?\n\n**Log:**\n- 2026-01-02: filed by Kim, session plan-7, while other-repo#TD-4: \"file the \"tool\" entry\"\n- 2026-01-02: gate added: decision (Kim)\n- 2026-01-03: gate added: until 2026-03-01\n- 2026-01-04: gate added: event (tool-v3)\n- 2026-01-05: kept waiting: decision (Kim) — by Kim; answer \"Not yet\"\n- 2026-01-06: gate reassigned: decision (Kim) → decision (Lee) — by Kim; away a month\n- 2026-01-07: gate lifted: decision (Lee) — by Lee; answer \"Go\"; board other-repo\n- 2026-01-07: gate lifted: decision (Lee) — by Kim; override: Lee is away\n- 2026-01-08: gate lifted: event (tool-v3) — by box-1; pr-merged passed; tool#31\n- 2026-01-08: gate lifted: event (tool-v3) — by Kim; answer \"Drop it\"\n- 2026-01-09: gate lifted: until 2026-03-01 — by box-1; date reached\n- 2026-01-09: gate lift skipped: TD-81 no longer carries decision (Kim)\n- 2026-01-10: archived: Dropped — nothing needs it\n- 2026-01-11: reopened — it is needed after all\n- 2026-01-11: was: Built 2026-01-10: half of it\n- 2026-01-12: note: was: a lifted note that would read as a writer line\n- 2026-01-12: a tool of the future wrote this: unknown, kept byte for byte\n- 2026-01-13: gate lifted: by hand, in no shape\n- 2026-01-14: retitled: was \"An \"old\" title\"\n- 2026-01-14: retitled: the old one\n"
@@ -2381,11 +2898,32 @@
   "reopen_refused_both_resolved": {
    "ok": "## TD-064: A Resolved field and a Resolved section both\n\n**Priority:** Low\n**Status:** Open\n**Resolved:** 2026-01-07 (PR #9)\n\n**Why:** a reason.\n\n**Resolved:** 2026-01-07 (PR #9) — `src/new.py`\n\n**Log:**\n- 2026-01-07: built\n- 2026-01-20: reopened — it broke\n"
   },
+  "reopen_refused_comment": {
+   "refused": "the reopen's words hold an HTML comment, which the Log does not read, so its line would not read back as written — give the words without it"
+  },
   "reopen_undated_status_takes_the_resolved_date": {
    "ok": "## TD-083: An archived Status with no date of its own\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n\n**Why:** a reason.\n\n**Resolved:** 2026-01-09 (PR #5)\n\n**Log:**\n- 2026-01-09: built in the first pass\n- 2026-01-20: reopened — not done\n"
   },
+  "set_ask_field_emptied": {
+   "ok": "## TD-814: A header Ask, no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Fix:** f\n"
+  },
+  "set_ask_field_refused_ungated": {
+   "refused": "TD-812 names no decision (<person>): an Ask is what a decision waits on, so the gate comes first — set it beside the gate: set --blocked-by \"…, decision (<person>)\" --field 'Ask=…'"
+  },
+  "set_ask_field_with_gate": {
+   "ok": "## TD-813: No Ask, no decision\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n**Ask:** pat says which way.\n\n**Why:** w\n\n**Fix:** f\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n"
+  },
+  "set_ask_on_a_decision_behind_a_comment": {
+   "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- h --> decision (kim)\n**Ask:** Go?\n\n**Why:** w\n"
+  },
+  "set_ask_refused_decision_only_in_a_comment": {
+   "refused": "TD-121 names no decision (<person>): an Ask is what a decision waits on, so the gate comes first — set it beside the gate: set --blocked-by \"…, decision (<person>)\" --field 'Ask=…'"
+  },
+  "set_beside_status_comment": {
+   "ok": "## TD-064: A Status holding a comment\n\n**Priority:** High\n**Added:** 2026-01-03\n**Status:** Open — moved <!-- x --> on\n\n**Why:** a reason.\n"
+  },
   "set_blocked_by_canonical_order": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-4, decision (kim), until 2026-02-01\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-20: gate added: decision (kim)\n- 2026-01-20: gate added: until 2026-02-01\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-4, decision (kim), until 2026-02-01\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-20: gate added: decision (kim)\n- 2026-01-20: gate added: until 2026-02-01\n"
   },
   "set_drops_a_gate_logs_nothing": {
    "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: decision (kim)\n"
@@ -2394,10 +2932,16 @@
    "ok": "## TD-076: A header Title\n\n**Priority:** Low\n\n**Why:** w\n"
   },
   "set_fields": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** High\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Waits:** the next run\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** High\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Waits:** the next run\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n"
+  },
+  "set_keeps_a_gate_behind_a_comment": {
+   "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** until 2026-02-01\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: until 2026-02-01\n"
   },
   "set_keeps_a_gate_without_today": {
    "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (Kim)\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: decision (kim)\n"
+  },
+  "set_logs_a_gate_that_was_only_in_a_comment": {
+   "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3, until 2026-02-01\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: until 2026-02-01\n- 2026-01-20: gate added: until 2026-02-01\n"
   },
   "set_logs_a_repeated_gate_once": {
    "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3, decision (kim), decision (Lee), decision (LEE)\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: decision (kim)\n- 2026-01-20: gate added: decision (Lee)\n"
@@ -2405,8 +2949,11 @@
   "set_logs_each_gate_it_adds": {
    "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3, decision (Kim), until 2026-02-01, event (ships)\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: decision (kim)\n- 2026-01-20: gate added: until 2026-02-01\n- 2026-01-20: gate added: event (ships)\n"
   },
+  "set_logs_only_the_new_gate_beside_a_comment": {
+   "ok": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3, until 2026-02-01, event (ships)\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: until 2026-02-01\n- 2026-01-20: gate added: event (ships)\n"
+  },
   "set_makes_the_log_for_a_gate": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012, decision (kim)\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-20: gate added: decision (kim)\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012, decision (kim)\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-20: gate added: decision (kim)\n"
   },
   "set_migrates_old_form": {
    "ok": "## TD-120: An entry in the old form\n\n**Priority:** Medium\n**Blocked by:** TD-3, decision (pat), until 2026-02-01\n\n**Why:** w\n\n**Ask:** the board's 2026-01-03 item\n\n**Log:**\n- 2026-01-20: gate added: decision (pat)\n- 2026-01-20: gate added: until 2026-02-01\n"
@@ -2426,6 +2973,9 @@
   "set_refused_bad_today": {
    "refused": "set needs today's date as YYYY-MM-DD, not '2026-1-20'"
   },
+  "set_refused_blank_header_lifted": {
+   "refused": "its Blocked by line is below the header block, where the reader still lifts it — move it into the header block, by hand"
+  },
   "set_refused_declared_fields": {
    "refused": "set takes no declared_fields"
   },
@@ -2444,8 +2994,11 @@
   "set_refused_log_field": {
    "refused": "the Log is a section its writers write, never a header field"
   },
+  "set_refused_new_comment": {
+   "refused": "after the set the entry would not read back as meant, with the rest unchanged — rephrase it, or edit by hand"
+  },
   "set_refused_old_form": {
-   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** decision (kim) — after the review\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n"
+   "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** decision (kim) — after the review\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n"
   },
   "set_refused_title_field": {
    "refused": "the title is the heading: use set --title"
@@ -2471,11 +3024,14 @@
   "set_title_from_comment_only": {
    "ok": "## TD-074: A real title\n\n**Priority:** Low\n\n**Why:** w\n\n**Log:**\n- 2026-01-20: retitled: was \"\"\n"
   },
+  "set_title_from_empty": {
+   "ok": "## TD-077: A real title\n\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** go?\n\n**Log:**\n- 2026-01-20: retitled: was \"\"\n"
+  },
   "set_title_log_not_last": {
    "refused": "a section follows the entry's Log, which is the body's last — move it above the Log, by hand"
   },
   "set_title_no_log": {
-   "ok": "## TD-040: A narrower scope\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-20: retitled: was \"An entry written by hand, its fields out of order\"\n"
+   "ok": "## TD-040: A narrower scope\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-20: retitled: was \"An entry written by hand, its fields out of order\"\n"
   },
   "set_title_quotes": {
    "ok": "## TD-071: A plain title\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Log:**\n- 2026-01-20: retitled: was \"An \"old\" title\"\n"
@@ -2494,54 +3050,12 @@
   },
   "set_title_same": {
    "ok": "## TD-082: An entry whose gates were added, lifted and added again\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (Kim), until 2026-03-01, event (tool-v3), event (docs), event (late)\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-02: gate added: decision (kim)\n- 2026-01-04: gate added: until 2026-03-01\n- 2026-01-05: gate added: decision (Kim)\n- 2026-01-06: gate added: event (tool-v3)\n- 2026-01-07: gate lifted: event (tool-v3) — by box-1; pr-merged passed; tool#31\n- 2026-01-07: gate added: event (tool-v3)\n- 2026-01-08: gate added: event (docs)\n- 2026-01-09: gate lifted: event (docs) — by Kim; answer \"Go\"\n- 2026-01-09: kept waiting: until 2026-03-01 — by Kim; answer \"Keep waiting\"\n- 2026-01-12: gate added: event (late)\n- 2026-01-10: gate added: event (late)\n- 2026-01-11: kept waiting: event (none-added) — by Kim; answer \"Keep waiting\"\n"
-  },
-  "edit_ask_gated": {
-   "ok": "## TD-806: No Ask yet, its decision carried\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** pat says which way.\n\n**Fix:** f\n"
-  },
-  "edit_ask_hold": {
-   "ok": "## TD-809: An Ask held by hold\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** hold\n\n**Why:** w\n\n**Ask:** someone says which way.\n"
-  },
-  "edit_ask_refused_answered": {
-   "refused": "TD-807 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
-  },
-  "edit_ask_refused_ungated_add": {
-   "refused": "TD-805 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
-  },
-  "edit_ask_refused_ungated_reordered": {
-   "refused": "TD-040 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
-  },
-  "edit_ask_refused_ungated_replace": {
-   "refused": "TD-804 names no decision (<person>): an Ask is what a decision waits on — if it waits on a person, write them together with set --blocked-by \"…, decision (<person>)\" --ask FILE; if it waits on no one, remove the Ask with edit --section Ask --remove"
-  },
-  "edit_ask_role": {
-   "ok": "## TD-808: An Ask waiting on a role\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (designer)\n\n**Why:** w\n\n**Ask:** the designer says which way.\n"
-  },
-  "remove_ask_declared_set_first": {
-   "refused": "set Ask first: removing it would lose its only words"
-  },
-  "remove_ask_declared_with_header": {
-   "ok": "## TD-810: A body Ask beside a header Ask, Ask declared\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n**Ask:** pat says which way.\n\n**Why:** w\n"
-  },
-  "remove_ask_qualified_refused": {
-   "refused": "Ask (old) is not misplaced: only a section named Title or as a header field, or the Ask of an entry with no decision, is removed"
-  },
-  "remove_ask_refused_gated": {
-   "refused": "TD-802's Blocked by names a decision (or a retired item standing for one): its Ask is what the decision waits on (ask-missing would follow) — lift or remove the decision first"
-  },
-  "remove_ask_ungated": {
-   "ok": "## TD-801: An Ask with no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n"
-  },
-  "set_ask_field_emptied": {
-   "ok": "## TD-814: A header Ask, no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Fix:** f\n"
-  },
-  "set_ask_field_refused_ungated": {
-   "refused": "TD-812 names no decision (<person>): an Ask is what a decision waits on, so the gate comes first — set it beside the gate: set --blocked-by \"…, decision (<person>)\" --field 'Ask=…'"
-  },
-  "set_ask_field_with_gate": {
-   "ok": "## TD-813: No Ask, no decision\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n**Ask:** pat says which way.\n\n**Why:** w\n\n**Fix:** f\n\n**Log:**\n- 2026-01-15: gate added: decision (pat)\n"
   }
  },
  "entry_text": {
+  "bold_paragraph_is_prose": {
+   "ok": "## TD-055: x\n\n**Priority:** Low\n\n**Why:** a reason.\n\n**Bold** opens no section\n\n**Nor**: this\n"
+  },
   "filed": {
    "ok": "## TD-085: Filed with its Log\n\n**Priority:** Low\n**Added:** 2026-01-15\n**Status:** Open\n**Blocked by:** TD-80, decision (Kim)\n\n**Why:** the reason.\n\n**Ask:** go?\n\n**Log:**\n- 2026-01-15: filed by Kim, session plan-7, while TD-80: \"file it\"\n- 2026-01-15: gate added: decision (Kim)\n"
   },
@@ -2557,6 +3071,9 @@
   "filed_refused_who_with_a_space": {
    "refused": "filed: who is a token with no spaces, commas, colons or quotes, not 'Kim Lee'"
   },
+  "filed_refused_words_comment": {
+   "refused": "the filed entry's words hold an HTML comment, which the Log does not read, so its line would not read back as written — give the words without it"
+  },
   "mapping": {
    "ok": "## TD-051: Sections as a mapping\n\n**Priority:** Low\n\n**Why:** a reason.\n\n**Related:** TD-050.\n"
   },
@@ -2564,10 +3081,10 @@
    "ok": "## TD-050: A new entry\n\n**Priority:** Medium\n**Added:** 2026-01-15\n**Status:** Open\n**Id take:** 0123456789abcdef0123456789abcdef\n\nWords before the first lead.\n\n**Why:** the reason.\n\n**Fix:** the steps:\n- one\n- two\n\n**Done when:** both are done.\n"
   },
   "new_declared_section_undeclared": {
-   "ok": "## TD-090: t\n\n**Priority:** Low\n\n**Why:** w\n\n**Tracker:** x\n"
+   "ok": "## TD-090: t\n\n**Priority:** Low\n\n**Why:** w\n\n**Area:** x\n"
   },
   "new_refused_declared_section": {
-   "refused": "Tracker is a header field: use set"
+   "refused": "Area is a header field: use set"
   },
   "new_refused_log_field": {
    "refused": "the Log is a section its writers write, never a header field"
@@ -2581,8 +3098,11 @@
   "new_refused_title_section": {
    "refused": "the title is the heading: use set --title"
   },
-  "refused_bold_paragraph": {
-   "refused": "the entry would not read back with these fields and sections — a paragraph opening in bold starts a section of its own; rephrase it"
+  "new_refused_tracker_section": {
+   "refused": "Tracker is a header field: use set"
+  },
+  "old_form_written_as_given": {
+   "ok": "## TD-122: t\n\n**Priority:** Low\n**Blocked by:** TD-3, decision (pat) — once the layout is agreed\n\n**Why:** w\n"
   },
   "refused_field_lines": {
    "refused": "the Location field is one line (cadence.md §2.12)"
@@ -2593,11 +3113,11 @@
   "refused_id": {
    "refused": "an entry's id is TD-n, not '51'"
   },
+  "refused_lead_paragraph": {
+   "refused": "the entry would not read back with these fields and sections — a paragraph opening with **Name:** starts a section of its own; rephrase it"
+  },
   "refused_no_fields": {
    "refused": "an entry with sections needs at least one field: the paragraph after the heading is the header block"
-  },
-  "refused_old_form": {
-   "ok": "## TD-122: t\n\n**Priority:** Low\n**Blocked by:** TD-3, decision (pat) — once the layout is agreed\n\n**Why:** w\n"
   },
   "refused_title": {
    "refused": "an entry needs its title, on one line"
@@ -2610,6 +3130,40 @@
   }
  },
  "log": {
+  "by_without_an_id_is_prose": {
+   "gate_added": {},
+   "gate_age": {},
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved by hand\n\n**Why:** w\n"
+   }
+  },
+  "commented_lines": {
+   "gate_added": {
+    "event (x)": "2026-01-01"
+   },
+   "gate_age": {
+    "event (x)": "2026-01-01"
+   },
+   "log_lines": [
+    {
+     "date": "2026-01-01",
+     "gate": "event (x)",
+     "kind": "gate-added",
+     "text": "gate added: event (x)"
+    },
+    {
+     "date": "2026-02-01",
+     "kind": "note",
+     "text": "looked again"
+    }
+   ],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: An entry whose Log holds lines inside HTML comments\n\n**Priority:** Low\n**Added:** 2025-12-20\n**Status:** Open\n**Blocked by:** event (x)\n\n**Why:** a reason.\n\n**Event (x):** the thing happens.\ncheck: pr-merged tool#7\n\n**Log:**\n- 2026-01-01: gate added: event (x)\n<!--\n- 2026-06-01: gate added: event (x)\n-->\n- 2026-02-01: looked again<!-- an aside -->\n<!-- - 2026-07-01: gate lifted: event (x) — by box-1; pr-merged passed; tool#7 -->\n"
+   }
+  },
   "date_then_punctuation_is_prose": {
    "gate_added": {},
    "gate_age": {},
@@ -2617,6 +3171,75 @@
    "log_problems": [],
    "status_notes_to_log": {
     "ok": "## TD-088: x\n\n**Added:** 2026-01-02\n**Status:** Resolved 2026-01-05, PR #4\n\n**Why:** w\n"
+   }
+  },
+  "delegated": {
+   "gate_added": {
+    "decision (kim)": "2026-01-04",
+    "decision (pat)": null
+   },
+   "gate_age": {
+    "decision (kim)": "2026-01-05",
+    "decision (pat)": "2026-01-03"
+   },
+   "log_lines": [
+    {
+     "date": "2026-01-02",
+     "gate": "decision (pat)",
+     "kind": "gate-added",
+     "text": "gate added: decision (pat)"
+    },
+    {
+     "by": "pat",
+     "date": "2026-01-03",
+     "delegate": "director",
+     "gate": "decision (pat)",
+     "kind": "kept-waiting",
+     "label": "Not yet",
+     "scope": "merge-line",
+     "text": "kept waiting: decision (pat) — by director for pat (merge-line); answer \"Not yet\""
+    },
+    {
+     "by": "pat",
+     "date": "2026-01-04",
+     "delegate": "director",
+     "gate": "decision (pat)",
+     "kind": "gate-lifted",
+     "label": "Go",
+     "scope": "merge-line",
+     "text": "gate lifted: decision (pat) — by director for pat (merge-line); answer \"Go\"",
+     "via": "answer"
+    },
+    {
+     "date": "2026-01-04",
+     "gate": "decision (kim)",
+     "kind": "gate-added",
+     "text": "gate added: decision (kim)"
+    },
+    {
+     "by": "kim",
+     "date": "2026-01-05",
+     "delegate": null,
+     "gate": "decision (kim)",
+     "kind": "kept-waiting",
+     "label": "Not yet",
+     "scope": null,
+     "text": "kept waiting: decision (kim) — by kim; answer \"Not yet\""
+    },
+    {
+     "date": "2026-01-06",
+     "kind": "malformed",
+     "text": "kept waiting: decision (kim) — by director for kim; answer \"Not yet\""
+    }
+   ],
+   "log_problems": [
+    [
+     "log-line",
+     "its Log line '- 2026-01-06: kept waiting: decision (kim) — by director for kim; answer \"Not yet\"' begins with a writer's prefix but not in its shape"
+    ]
+   ],
+   "status_notes_to_log": {
+    "ok": "## TD-7: An entry a delegate answered for\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (kim)\n\n**Why:** invented.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-03: kept waiting: decision (pat) — by director for pat (merge-line); answer \"Not yet\"\n- 2026-01-04: gate lifted: decision (pat) — by director for pat (merge-line); answer \"Go\"\n- 2026-01-04: gate added: decision (kim)\n- 2026-01-05: kept waiting: decision (kim) — by kim; answer \"Not yet\"\n- 2026-01-06: kept waiting: decision (kim) — by director for kim; answer \"Not yet\"\n"
    }
   },
   "every_shape": {
@@ -2665,12 +3288,12 @@
     {
      "by": "Kim",
      "date": "2026-01-05",
+     "delegate": null,
      "gate": "decision (Kim)",
      "kind": "kept-waiting",
      "label": "Not yet",
-     "text": "kept waiting: decision (Kim) — by Kim; answer \"Not yet\"",
-     "delegate": null,
-     "scope": null
+     "scope": null,
+     "text": "kept waiting: decision (Kim) — by Kim; answer \"Not yet\""
     },
     {
      "by": "Kim",
@@ -2684,14 +3307,14 @@
     {
      "by": "Lee",
      "date": "2026-01-07",
+     "delegate": null,
      "gate": "decision (Lee)",
      "kind": "gate-lifted",
      "label": "Go",
+     "scope": null,
      "suffix": "; board other-repo",
      "text": "gate lifted: decision (Lee) — by Lee; answer \"Go\"; board other-repo",
-     "via": "answer",
-     "delegate": null,
-     "scope": null
+     "via": "answer"
     },
     {
      "by": "Kim",
@@ -2715,13 +3338,13 @@
     {
      "by": "Kim",
      "date": "2026-01-08",
+     "delegate": null,
      "gate": "event (tool-v3)",
      "kind": "gate-lifted",
      "label": "Drop it",
+     "scope": null,
      "text": "gate lifted: event (tool-v3) — by Kim; answer \"Drop it\"",
-     "via": "answer",
-     "delegate": null,
-     "scope": null
+     "via": "answer"
     },
     {
      "by": "box-1",
@@ -2867,23 +3490,23 @@
     {
      "by": "Kim",
      "date": "2026-01-09",
+     "delegate": null,
      "gate": "event (docs)",
      "kind": "gate-lifted",
      "label": "Go",
+     "scope": null,
      "text": "gate lifted: event (docs) — by Kim; answer \"Go\"",
-     "via": "answer",
-     "delegate": null,
-     "scope": null
+     "via": "answer"
     },
     {
      "by": "Kim",
      "date": "2026-01-09",
+     "delegate": null,
      "gate": "until 2026-03-01",
      "kind": "kept-waiting",
      "label": "Keep waiting",
-     "text": "kept waiting: until 2026-03-01 — by Kim; answer \"Keep waiting\"",
-     "delegate": null,
-     "scope": null
+     "scope": null,
+     "text": "kept waiting: until 2026-03-01 — by Kim; answer \"Keep waiting\""
     },
     {
      "date": "2026-01-12",
@@ -2900,12 +3523,12 @@
     {
      "by": "Kim",
      "date": "2026-01-11",
+     "delegate": null,
      "gate": "event (none-added)",
      "kind": "kept-waiting",
      "label": "Keep waiting",
-     "text": "kept waiting: event (none-added) — by Kim; answer \"Keep waiting\"",
-     "delegate": null,
-     "scope": null
+     "scope": null,
+     "text": "kept waiting: event (none-added) — by Kim; answer \"Keep waiting\""
     }
    ],
    "log_problems": [],
@@ -3020,6 +3643,224 @@
     "ok": "## TD-084: A section written below the Log\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n**Log:**\n- 2026-01-02: a note\n- 2026-01-03 a line with no colon\n\n**Done when:** it is done.\n"
    }
   },
+  "no_such_day": {
+   "gate_added": {
+    "event (ready)": null
+   },
+   "gate_age": {
+    "event (ready)": "2026-02-03"
+   },
+   "log_lines": [
+    {
+     "date": "2026-02-30",
+     "kind": "note",
+     "text": "looked"
+    },
+    {
+     "date": "2026-02-03",
+     "kind": "note",
+     "text": "looked again"
+    },
+    {
+     "date": "2026-02-31",
+     "gate": "event (ready)",
+     "kind": "gate-added",
+     "text": "gate added: event (ready)"
+    }
+   ],
+   "log_problems": [
+    [
+     "log-line",
+     "its Log line '- 2026-02-30: looked' is dated 2026-02-30, which is no day of the calendar"
+    ],
+    [
+     "log-line",
+     "its Log line '- 2026-02-31: gate added: event (ready)' is dated 2026-02-31, which is no day of the calendar"
+    ]
+   ],
+   "status_notes_to_log": {
+    "ok": "## TD-093: x\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n\n**Log:**\n- 2026-02-30: looked\n- 2026-02-03: looked again\n- 2026-02-31: gate added: event (ready)\n"
+   }
+  },
+  "no_such_day_added": {
+   "gate_added": {
+    "event (ready)": null
+   },
+   "gate_age": {
+    "event (ready)": null
+   },
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-093: x\n\n**Priority:** Low\n**Added:** 2026-02-30\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n"
+   }
+  },
+  "no_such_day_added_again": {
+   "gate_added": {
+    "event (ready)": null
+   },
+   "gate_age": {
+    "event (ready)": "2026-01-10"
+   },
+   "log_lines": [
+    {
+     "date": "2026-01-10",
+     "gate": "event (ready)",
+     "kind": "gate-added",
+     "text": "gate added: event (ready)"
+    },
+    {
+     "date": "2026-02-30",
+     "gate": "event (ready)",
+     "kind": "gate-added",
+     "text": "gate added: event (ready)"
+    }
+   ],
+   "log_problems": [
+    [
+     "log-line",
+     "its Log line '- 2026-02-30: gate added: event (ready)' is dated 2026-02-30, which is no day of the calendar"
+    ]
+   ],
+   "status_notes_to_log": {
+    "ok": "## TD-095: x\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n\n**Log:**\n- 2026-01-10: gate added: event (ready)\n- 2026-02-30: gate added: event (ready)\n"
+   }
+  },
+  "no_such_day_lifted": {
+   "gate_added": {
+    "event (ready)": null
+   },
+   "gate_age": {
+    "event (ready)": "2026-01-10"
+   },
+   "log_lines": [
+    {
+     "date": "2026-01-10",
+     "gate": "event (ready)",
+     "kind": "gate-added",
+     "text": "gate added: event (ready)"
+    },
+    {
+     "by": "box-1",
+     "check": "host-log",
+     "date": "2026-02-30",
+     "evidence": "team-events/rec-0042",
+     "gate": "event (ready)",
+     "kind": "gate-lifted",
+     "text": "gate lifted: event (ready) — by box-1; host-log passed; team-events/rec-0042",
+     "via": "check"
+    }
+   ],
+   "log_problems": [
+    [
+     "log-line",
+     "its Log line '- 2026-02-30: gate lifted: event (ready) — by box-1; host-log passed; team-events/rec-0042' is dated 2026-02-30, which is no day of the calendar"
+    ]
+   ],
+   "status_notes_to_log": {
+    "ok": "## TD-095: x\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n\n**Log:**\n- 2026-01-10: gate added: event (ready)\n- 2026-02-30: gate lifted: event (ready) — by box-1; host-log passed; team-events/rec-0042\n"
+   }
+  },
+  "no_such_day_then_a_day": {
+   "gate_added": {
+    "event (ready)": "2026-03-02"
+   },
+   "gate_age": {
+    "event (ready)": "2026-03-02"
+   },
+   "log_lines": [
+    {
+     "date": "2026-01-10",
+     "gate": "event (ready)",
+     "kind": "gate-added",
+     "text": "gate added: event (ready)"
+    },
+    {
+     "date": "2026-02-30",
+     "gate": "event (ready)",
+     "kind": "gate-added",
+     "text": "gate added: event (ready)"
+    },
+    {
+     "date": "2026-03-02",
+     "gate": "event (ready)",
+     "kind": "gate-added",
+     "text": "gate added: event (ready)"
+    }
+   ],
+   "log_problems": [
+    [
+     "log-line",
+     "its Log line '- 2026-02-30: gate added: event (ready)' is dated 2026-02-30, which is no day of the calendar"
+    ]
+   ],
+   "status_notes_to_log": {
+    "ok": "## TD-095: x\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n\n**Log:**\n- 2026-01-10: gate added: event (ready)\n- 2026-02-30: gate added: event (ready)\n- 2026-03-02: gate added: event (ready)\n"
+   }
+  },
+  "period_then_by_an_id_then_words": {
+   "gate_added": {},
+   "gate_age": {},
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Superseded. by TD-095\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: it moved\n"
+   }
+  },
+  "period_then_by_without_an_id_is_prose": {
+   "gate_added": {},
+   "gate_age": {},
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved. by hand\n\n**Why:** w\n"
+   }
+  },
+  "period_then_capital_by_is_a_tail": {
+   "gate_added": {},
+   "gate_age": {},
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Open.\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: By design, held\n"
+   }
+  },
+  "period_then_date_then_punctuation_is_prose": {
+   "gate_added": {},
+   "gate_age": {},
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved. 2026-01-05, shipped it\n\n**Why:** w\n"
+   }
+  },
+  "period_then_was": {
+   "gate_added": {},
+   "gate_age": {},
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Open.\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: was: Resolved 2026-01-05. Shipped it\n"
+   }
+  },
+  "period_then_words": {
+   "gate_added": {},
+   "gate_age": {},
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved.\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: Shipped it\n"
+   }
+  },
+  "period_then_words_unspaced_is_prose": {
+   "gate_added": {},
+   "gate_age": {},
+   "log_lines": [],
+   "log_problems": [],
+   "status_notes_to_log": {
+    "ok": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved.Shipped it\n\n**Why:** w\n"
+   }
+  },
   "retitled_quotes": {
    "gate_added": {},
    "gate_age": {},
@@ -3074,75 +3915,6 @@
    "log_problems": [],
    "status_notes_to_log": {
     "ok": "## TD-092: x\n\n**Added:** 2026-09-01\n**Status:** Open 2026-11-01\n\n**Why:** w\n\n**Resolved:** 2026-10-01 (PR #3)\n\n**Log:**\n- 2026-10-01: was: Resolved: built\n- 2026-11-01: looked again\n"
-   }
-  },
-  "delegated": {
-   "gate_added": {
-    "decision (kim)": "2026-01-04",
-    "decision (pat)": null
-   },
-   "gate_age": {
-    "decision (kim)": "2026-01-05",
-    "decision (pat)": "2026-01-03"
-   },
-   "log_lines": [
-    {
-     "date": "2026-01-02",
-     "gate": "decision (pat)",
-     "kind": "gate-added",
-     "text": "gate added: decision (pat)"
-    },
-    {
-     "by": "pat",
-     "date": "2026-01-03",
-     "delegate": "director",
-     "gate": "decision (pat)",
-     "kind": "kept-waiting",
-     "label": "Not yet",
-     "scope": "merge-line",
-     "text": "kept waiting: decision (pat) — by director for pat (merge-line); answer \"Not yet\""
-    },
-    {
-     "by": "pat",
-     "date": "2026-01-04",
-     "delegate": "director",
-     "gate": "decision (pat)",
-     "kind": "gate-lifted",
-     "label": "Go",
-     "scope": "merge-line",
-     "text": "gate lifted: decision (pat) — by director for pat (merge-line); answer \"Go\"",
-     "via": "answer"
-    },
-    {
-     "date": "2026-01-04",
-     "gate": "decision (kim)",
-     "kind": "gate-added",
-     "text": "gate added: decision (kim)"
-    },
-    {
-     "by": "kim",
-     "date": "2026-01-05",
-     "delegate": null,
-     "gate": "decision (kim)",
-     "kind": "kept-waiting",
-     "label": "Not yet",
-     "scope": null,
-     "text": "kept waiting: decision (kim) — by kim; answer \"Not yet\""
-    },
-    {
-     "date": "2026-01-06",
-     "kind": "malformed",
-     "text": "kept waiting: decision (kim) — by director for kim; answer \"Not yet\""
-    }
-   ],
-   "log_problems": [
-    [
-     "log-line",
-     "its Log line '- 2026-01-06: kept waiting: decision (kim) — by director for kim; answer \"Not yet\"' begins with a writer's prefix but not in its shape"
-    ]
-   ],
-   "status_notes_to_log": {
-    "ok": "## TD-7: An entry a delegate answered for\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** decision (kim)\n\n**Why:** invented.\n\n**Log:**\n- 2026-01-02: gate added: decision (pat)\n- 2026-01-03: kept waiting: decision (pat) — by director for pat (merge-line); answer \"Not yet\"\n- 2026-01-04: gate lifted: decision (pat) — by director for pat (merge-line); answer \"Go\"\n- 2026-01-04: gate added: decision (kim)\n- 2026-01-05: kept waiting: decision (kim) — by kim; answer \"Not yet\"\n- 2026-01-06: kept waiting: decision (kim) — by director for kim; answer \"Not yet\"\n"
    }
   }
  }

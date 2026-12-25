@@ -1,0 +1,19 @@
+{
+ "argv": [
+  "number",
+  "--give",
+  "2026-01-02-0a0a0a0a.md",
+  "TD-7",
+  "0123456789abcdef0123456789abcdef",
+  "--give",
+  "ledger/unnumbered/2026-01-03-0b0b0b0b.md",
+  "td-8",
+  "--also",
+  "notes.md",
+  "--ledger",
+  "ledger",
+  "--today",
+  "2026-01-15",
+  "--json"
+ ]
+}

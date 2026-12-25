@@ -1,0 +1,3 @@
+⚠ TD-001: the Location field is retired — write the **Location:** body section (SPEC *Retired words*); v3.0 reads no such form: on an open entry move its value with edit --section Location, then remove it with set; on an archived one by hand, then ledger.py fmt TD-n
+⚠ the archive lost TD-005: an archived entry is never removed, so restore it from the base
+ledger check: 2 error(s); 1 standing flag(s) on entries unchanged since the base, not shown

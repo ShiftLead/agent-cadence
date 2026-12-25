@@ -1,0 +1,16 @@
+{
+ "exit": 1,
+ "out": {
+  "action": "migrate-body",
+  "changes": [],
+  "entries": 1,
+  "migrated": [],
+  "refused": [
+   {
+    "path": "ledger/TD-003.md",
+    "why": "TD-003: the rewrite would not read back its sections under the declared rewrites alone — fix it by hand"
+   }
+  ],
+  "subject": null
+ }
+}

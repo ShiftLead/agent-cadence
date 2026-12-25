@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "done",
+  "TD-001",
+  "--by",
+  "pat",
+  "--ledger",
+  "ledger",
+  "--today",
+  "2026-01-15",
+  "--json"
+ ]
+}

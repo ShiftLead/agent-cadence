@@ -91,7 +91,7 @@
    "kind": "cross-superseded",
    "level": "info",
    "standing": false,
-   "text": "ℹ TD-328: Blocked by acme/tools#TD-7, superseded (acme/tools#TD-7 → acme/tools#TD-8) — the gate sweep rewires it to acme/tools#TD-8 instead"
+   "text": "ℹ TD-328: Blocked by acme/tools#TD-7, superseded (acme/tools#TD-7 → acme/tools#TD-8) — name acme/tools#TD-8 instead"
   },
   {
    "field": "blocked by",
@@ -373,7 +373,7 @@
    "kind": "cross-superseded",
    "level": "info",
    "standing": false,
-   "text": "ℹ TD-328: Blocked by acme/tools#TD-7, superseded (acme/tools#TD-7 → acme/tools#TD-8) — the gate sweep rewires it to acme/tools#TD-8 instead"
+   "text": "ℹ TD-328: Blocked by acme/tools#TD-7, superseded (acme/tools#TD-7 → acme/tools#TD-8) — name acme/tools#TD-8 instead"
   },
   {
    "field": "blocked by",
@@ -1001,7 +1001,7 @@
    "id": "TD-328",
    "kind": "cross-superseded",
    "level": "info",
-   "text": "ℹ TD-328: Blocked by acme/tools#TD-7, superseded (acme/tools#TD-7 → acme/tools#TD-8) — the gate sweep rewires it to acme/tools#TD-8 instead"
+   "text": "ℹ TD-328: Blocked by acme/tools#TD-7, superseded (acme/tools#TD-7 → acme/tools#TD-8) — name acme/tools#TD-8 instead"
   },
   {
    "field": "blocked by",

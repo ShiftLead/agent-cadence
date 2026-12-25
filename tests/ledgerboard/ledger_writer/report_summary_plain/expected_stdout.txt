@@ -1,0 +1,5 @@
+| ID | Title | Priority | Type | State |
+|----|-------|----------|------|-------|
+| TD-003 | The weekly totals / a chart of them | High | feature | pickable |
+| TD-001 | The parser drops a trailing comment | Medium | debt | pickable |
+| TD-002 | A report for the weekly totals | Low | feature | blocked by TD-001 |

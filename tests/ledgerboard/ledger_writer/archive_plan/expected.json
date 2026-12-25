@@ -25,7 +25,9 @@
    "from": "ledger/TD-001.md",
    "to": "ledger/archive/TD-001.md"
   },
-  "notes": [],
+  "notes": [
+   "ℹ TD-002: every blocker is archived (TD-001) — pickable; the Blocked by field can go"
+  ],
   "rewired": [],
   "subject": null,
   "successor": null

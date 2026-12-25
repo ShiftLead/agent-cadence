@@ -1,0 +1,274 @@
+{
+ "blocked": [
+  "SL-002",
+  "SHL-005",
+  "SHL-006"
+ ],
+ "check": [
+  {
+   "field": "rank",
+   "id": null,
+   "kind": "rank",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ rank line XY-1: XY is no prefix of this ledger, which has SHL, SL, TD — its line is not read"
+  },
+  {
+   "field": "rank",
+   "id": null,
+   "kind": "rank",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ rank line TD-006: the entry is SHL-006 — write it so"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "wrong-prefix",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ SHL-005: Blocked by TD-002, but the entry is SL-002 — write it so"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "blocked-unknown",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ SHL-005: Blocked by XY-1: XY is no prefix of this ledger, which has SHL, SL, TD; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "cross-repo",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ SHL-005: cannot resolve acme/tools#LB-9 — acme/tools#LB-9 is not in the fixture's resolver; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-006",
+   "kind": "blocker-superseded",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ SHL-006: Blocked by SL-004, superseded (SL-004 → SHL-005) — name SHL-005 instead"
+  },
+  {
+   "field": "prefix",
+   "id": "LB-007",
+   "kind": "prefix-unlisted",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ LB-007: LB is no prefix of this ledger, which has SHL, SL, TD"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "wrong-prefix",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ SHL-005: Blocked by TD-002, but the entry is SL-002 — write it so"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "blocked-unknown",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ SHL-005: Blocked by XY-1: XY is no prefix of this ledger, which has SHL, SL, TD; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "cross-repo",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ SHL-005: cannot resolve acme/tools#LB-9 — acme/tools#LB-9 is not in the fixture's resolver; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-006",
+   "kind": "blocker-superseded",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ SHL-006: Blocked by SL-004, superseded (SL-004 → SHL-005) — name SHL-005 instead"
+  },
+  {
+   "field": "prefix",
+   "id": "LB-007",
+   "kind": "prefix-unlisted",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ LB-007: LB is no prefix of this ledger, which has SHL, SL, TD"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "1",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-001",
+   "key": "2|0|000001",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "An old entry, spelled as it was taken",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-001"
+   ],
+   "card_key": "1",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "TD-001, TD-003",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "SL-002",
+   "key": "1",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A name the repo had before",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-002",
+    "XY-1",
+    "acme/tools#LB-9"
+   ],
+   "card_key": "1",
+   "cross_repo": [
+    {
+     "item": "acme/tools#LB-9",
+     "state": "unresolved",
+     "why": "acme/tools#LB-9 is not in the fixture's resolver"
+    }
+   ],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "TD-002, XY-1, acme/tools#LB-9",
+    "part of": "SHL-006",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "SHL-005",
+   "key": "2",
+   "part_of": "SHL-006",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "The current name",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "SL-004"
+   ],
+   "card_key": "1",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "SL-004",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "SHL-006",
+   "key": "3",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [
+    "SHL-005"
+   ],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Waits on one that was replaced",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000007",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "LB-007",
+   "key": "2|0|000007",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "A name the line does not list",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "rank",
+   "id": null,
+   "kind": "rank",
+   "level": "error",
+   "text": "⚠ rank line XY-1: XY is no prefix of this ledger, which has SHL, SL, TD — its line is not read"
+  },
+  {
+   "field": "rank",
+   "id": null,
+   "kind": "rank",
+   "level": "info",
+   "text": "ℹ rank line TD-006: the entry is SHL-006 — write it so"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "wrong-prefix",
+   "level": "info",
+   "text": "ℹ SHL-005: Blocked by TD-002, but the entry is SL-002 — write it so"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "blocked-unknown",
+   "level": "error",
+   "text": "⚠ SHL-005: Blocked by XY-1: XY is no prefix of this ledger, which has SHL, SL, TD; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-005",
+   "kind": "cross-repo",
+   "level": "error",
+   "text": "⚠ SHL-005: cannot resolve acme/tools#LB-9 — acme/tools#LB-9 is not in the fixture's resolver; the block stays"
+  },
+  {
+   "field": "blocked by",
+   "id": "SHL-006",
+   "kind": "blocker-superseded",
+   "level": "info",
+   "text": "ℹ SHL-006: Blocked by SL-004, superseded (SL-004 → SHL-005) — name SHL-005 instead"
+  }
+ ],
+ "pickable": [
+  "TD-001",
+  "LB-007"
+ ],
+ "rows": []
+}

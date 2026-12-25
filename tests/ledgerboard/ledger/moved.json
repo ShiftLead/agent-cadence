@@ -1,0 +1,757 @@
+{
+ "blocked": [
+  "TD-001",
+  "TD-002",
+  "TD-003",
+  "TD-004",
+  "TD-006",
+  "TD-007",
+  "TD-008",
+  "TD-005",
+  "TD-009",
+  "TD-010",
+  "TD-011",
+  "TD-012",
+  "TD-014",
+  "TD-015",
+  "TD-016",
+  "TD-017",
+  "TD-019",
+  "TD-022",
+  "TD-023"
+ ],
+ "check": [
+  {
+   "field": "blocked by",
+   "id": "TD-008",
+   "kind": "gate-no-sentence",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-008: decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-009",
+   "kind": "gate-no-sentence",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-009: step (pat) and the entry has no **Step:** and no **Last step:** — write one, the step in one sentence"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-010",
+   "kind": "gate-no-sentence",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-010: step (pat) and the entry has more than one **Step:** or **Last step:** — write one, the step in one sentence"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-011",
+   "kind": "two-person-gates",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-011: Blocked by names decision (pat), step (robin) — an entry carries one person's gate at a time: give what comes second an entry of its own"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-012",
+   "kind": "gate-person-unknown",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-012: decision (acme), and the ledger's `People:` does not list acme — a gate names a person who may be asked"
+  },
+  {
+   "field": "owner",
+   "id": "TD-013",
+   "kind": "owner-no-step",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-013: its Owner is a person and no gate holds it — say what the step is, with a step (<person>) gate and its **Step:**"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-021",
+   "kind": "decision-missing",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-021: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-021 --section Ask --remove"
+  },
+  {
+   "field": "answers",
+   "id": "TD-022",
+   "kind": "answers-unusable",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-022: a step offers Done, or is a look with the answers Works | Not right: <what> and Lifts: Works — these answers are neither (answers-unusable)"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "blocked by",
+   "id": "TD-008",
+   "kind": "gate-no-sentence",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-008: decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-009",
+   "kind": "gate-no-sentence",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-009: step (pat) and the entry has no **Step:** and no **Last step:** — write one, the step in one sentence"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-010",
+   "kind": "gate-no-sentence",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-010: step (pat) and the entry has more than one **Step:** or **Last step:** — write one, the step in one sentence"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-011",
+   "kind": "two-person-gates",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-011: Blocked by names decision (pat), step (robin) — an entry carries one person's gate at a time: give what comes second an entry of its own"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-012",
+   "kind": "gate-person-unknown",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-012: decision (acme), and the ledger's `People:` does not list acme — a gate names a person who may be asked"
+  },
+  {
+   "field": "owner",
+   "id": "TD-013",
+   "kind": "owner-no-step",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-013: its Owner is a person and no gate holds it — say what the step is, with a step (<person>) gate and its **Step:**"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-021",
+   "kind": "decision-missing",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-021: has an **Ask:** but its Blocked by names no decision (<person>), so nothing shows the person that it waits on them — add the gate with set --blocked-by (and the board item a gained decision is owed), or, if it waits on no one, remove the Ask with edit TD-021 --section Ask --remove"
+  },
+  {
+   "field": "answers",
+   "id": "TD-022",
+   "kind": "answers-unusable",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-022: a step offers Done, or is a look with the answers Works | Not right: <what> and Lifts: Works — these answers are neither (answers-unusable)"
+  }
+ ],
+ "declared": {
+  "owner": [
+   "person",
+   "pat"
+  ]
+ },
+ "entries": [
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000001",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "due": "2026-01-20",
+    "priority": "Medium",
+    "scope": "wording",
+    "status": "Open"
+   },
+   "id": "TD-001",
+   "key": "2|0|000001",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A decision with all that is written with it",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "step (robin)"
+   ],
+   "card_key": "2|0|000002",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "asks again": "2026-02-10",
+    "blocked by": "step (robin)",
+    "doer": "team reports",
+    "due": "2026-01-18",
+    "priority": "Medium",
+    "scope": "wording",
+    "status": "Open"
+   },
+   "id": "TD-002",
+   "key": "2|0|000002",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A step the entry goes on after",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "step (pat)"
+   ],
+   "card_key": "2|0|000003",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "step (pat)",
+    "doer": "acme/reports",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-003",
+   "key": "2|0|000003",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A last step",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "TD-003",
+    "step (pat)"
+   ],
+   "card_key": "2|0|000003",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "TD-003, step (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-004",
+   "key": "2|0|000004",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A look",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000005",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "part of": "TD-005",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-006",
+   "key": "2|0|000006",
+   "part_of": "TD-005",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A covered part with no question of its own",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000005",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "part of": "TD-005",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-007",
+   "key": "2|0|000007",
+   "part_of": "TD-005",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A covered part whose own question is not read",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000005",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "part of": "TD-005",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-008",
+   "key": "2|0|000008",
+   "part_of": "TD-005",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A part the question does not cover",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000005",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "part of": "TD-005",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-024",
+   "key": "2|0|000024",
+   "part_of": "TD-005",
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "A part of TD-005 that was let go",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000005",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-005",
+   "key": "2|0|000005",
+   "part_of": null,
+   "parts_gates": {
+    "decision (pat)": [
+     "TD-006",
+     "TD-007",
+     "TD-008"
+    ]
+   },
+   "parts_open": [
+    "TD-006",
+    "TD-007",
+    "TD-008",
+    "TD-024"
+   ],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A design's question that covers its builds",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "step (pat)"
+   ],
+   "card_key": "2|0|000009",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "step (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-009",
+   "key": "2|0|000009",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A step with no sentence",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "step (pat)"
+   ],
+   "card_key": "2|0|000010",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "step (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-010",
+   "key": "2|0|000010",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A step with both sentences",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)",
+    "step (robin)"
+   ],
+   "card_key": "2|0|000011",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat), step (robin)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-011",
+   "key": "2|0|000011",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Two people's gates on one entry",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (acme)"
+   ],
+   "card_key": "2|0|000012",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (acme)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-012",
+   "key": "2|0|000012",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A gate that names a repo, not a person",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000013",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "owner": "pat",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-013",
+   "key": "2|0|000013",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "An entry a person owns that nothing holds",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "until 2026-03-01"
+   ],
+   "card_key": "2|0|000014",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "until 2026-03-01",
+    "owner": "person",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-014",
+   "key": "2|0|000014",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "An entry the person owns that a date holds",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000015",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-015",
+   "key": "2|0|000015",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "An answer that stands",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000016",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "asks again": "2026-02-12",
+    "blocked by": "decision (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-016",
+   "key": "2|0|000016",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "Not clear and then Not yet",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000017",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "asks again": "2026-02-12",
+    "blocked by": "decision (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-017",
+   "key": "2|0|000017",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "An answer and then Not yet",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000018",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-018",
+   "key": "2|0|000018",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "A question left behind by gate applied",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "step (pat)"
+   ],
+   "card_key": "2|0|000019",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "step (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-019",
+   "key": "2|0|000019",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A question a step took the place of",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000020",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-020",
+   "key": "2|0|000020",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "A question left behind after that step was done",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000021",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-021",
+   "key": "2|0|000021",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "A question with no gate and nothing that took it",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "step (pat)"
+   ],
+   "card_key": "2|0|000022",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "step (pat)",
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-022",
+   "key": "2|0|000022",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A step with answers that are no look's",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [
+    "decision (pat)"
+   ],
+   "card_key": "2|0|000023",
+   "cross_repo": [],
+   "fields": {
+    "added": "2026-01-02",
+    "blocked by": "decision (pat)",
+    "priority": "Medium",
+    "scope": "wording",
+    "status": "Open"
+   },
+   "id": "TD-023",
+   "key": "2|0|000023",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": false,
+   "priority": "Medium",
+   "title": "A delegate's answer, then asked again",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "blocked by",
+   "id": "TD-008",
+   "kind": "gate-no-sentence",
+   "level": "info",
+   "text": "ℹ TD-008: decision (pat) and the entry has no **Ask:** — say what the person owes, a go included"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-009",
+   "kind": "gate-no-sentence",
+   "level": "info",
+   "text": "ℹ TD-009: step (pat) and the entry has no **Step:** and no **Last step:** — write one, the step in one sentence"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-010",
+   "kind": "gate-no-sentence",
+   "level": "info",
+   "text": "ℹ TD-010: step (pat) and the entry has more than one **Step:** or **Last step:** — write one, the step in one sentence"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-011",
+   "kind": "two-person-gates",
+   "level": "info",
+   "text": "ℹ TD-011: Blocked by names decision (pat), step (robin) — an entry carries one person's gate at a time: give what comes second an entry of its own"
+  },
+  {
+   "field": "blocked by",
+   "id": "TD-012",
+   "kind": "gate-person-unknown",
+   "level": "info",
+   "text": "ℹ TD-012: decision (acme), and the ledger's `People:` does not list acme — a gate names a person who may be asked"
+  },
+  {
+   "field": "owner",
+   "id": "TD-013",
+   "kind": "owner-no-step",
+   "level": "info",
+   "text": "ℹ TD-013: its Owner is a person and no gate holds it — say what the step is, with a step (<person>) gate and its **Step:**"
+  }
+ ],
+ "pickable": [
+  "TD-024",
+  "TD-013",
+  "TD-018",
+  "TD-020",
+  "TD-021"
+ ],
+ "rows": []
+}

@@ -33,6 +33,10 @@
    "file": "lifted.md"
   },
   {
+   "name": "refused_lifted_hyphen",
+   "text": "## TD-046: A blocked-by below the header block\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n**blocked-by:** TD-012\n"
+  },
+  {
    "name": "refused_two_entries",
    "file": "two_entries.md"
   },
@@ -43,6 +47,38 @@
   {
    "name": "refused_no_header",
    "text": "## TD-057: A body with no fields before it\n\nsome words\n"
+  },
+  {
+   "name": "refused_form_feed_after_status",
+   "text": "## TD-058: A form feed ends the Status line\n\n**Priority:** Low\n**Status:** Open\f\n**Why:** a reason.\n"
+  },
+  {
+   "name": "empty_title",
+   "text": "## TD-077:\n\n**Blocked by:** decision (pat)\n**Status:** Open\n\n**Why:** w\n\n**Ask:** go?\n"
+  },
+  {
+   "name": "comment_title",
+   "text": "## TD-077: <!-- x -->\n\n**Blocked by:** decision (pat)\n**Status:** Open\n\n**Why:** w\n\n**Ask:** go?\n"
+  },
+  {
+   "name": "title_below_heading",
+   "text": "## TD-077:\nAn old export\n\n**Status:** Open\n\n**Why:** w\n"
+  },
+  {
+   "name": "empty_title_status_below",
+   "text": "## TD-077:\n\n**Priority:** High\n\n**Status:** Open\n\n**Why:** w\n"
+  },
+  {
+   "name": "empty_title_fields_below",
+   "text": "## TD-077:\n\n**Status:** Open\n\n**Priority:** High\n**Owner:** builder\n\n**Why:** w\n"
+  },
+  {
+   "name": "empty_title_two_blockers",
+   "text": "## TD-077:\n\n**Status:** Open\n**Blocked by:** TD-012\n\n**Why:** w\n\n**Blocked by:** TD-013\n"
+  },
+  {
+   "name": "empty_title_crlf",
+   "text": "## TD-077: \r\n\r\n**Blocked by:** decision (pat)\r\n**Status:** Open\r\n\r\n**Why:** w\r\n\r\n**Ask:** go?\r\n"
   }
  ],
  "entry_text": [
@@ -122,7 +158,7 @@
    "sections": []
   },
   {
-   "name": "refused_bold_paragraph",
+   "name": "refused_lead_paragraph",
    "id": "TD-055",
    "title": "x",
    "fields": {
@@ -131,7 +167,21 @@
    "sections": [
     [
      "Why",
-     "a reason.\n\n**Bold** opens a paragraph"
+     "a reason.\n\n**Bold:** opens a section"
+    ]
+   ]
+  },
+  {
+   "name": "bold_paragraph_is_prose",
+   "id": "TD-055",
+   "title": "x",
+   "fields": {
+    "Priority": "Low"
+   },
+   "sections": [
+    [
+     "Why",
+     "a reason.\n\n**Bold** opens no section\n\n**Nor**: this"
     ]
    ]
   },
@@ -282,7 +332,7 @@
    }
   },
   {
-   "name": "refused_old_form",
+   "name": "old_form_written_as_given",
    "id": "TD-122",
    "title": "t",
    "fields": {
@@ -378,7 +428,7 @@
    ]
   },
   {
-   "name": "new_refused_declared_section",
+   "name": "new_refused_tracker_section",
    "id": "TD-090",
    "title": "t",
    "fields": {
@@ -391,11 +441,29 @@
     ],
     [
      "Tracker",
+     "ABC-123"
+    ]
+   ]
+  },
+  {
+   "name": "new_refused_declared_section",
+   "id": "TD-090",
+   "title": "t",
+   "fields": {
+    "Priority": "Low"
+   },
+   "sections": [
+    [
+     "Why",
+     "w"
+    ],
+    [
+     "Area",
      "x"
     ]
    ],
    "declared_fields": [
-    "tracker"
+    "area"
    ]
   },
   {
@@ -411,10 +479,38 @@
      "w"
     ],
     [
-     "Tracker",
+     "Area",
      "x"
     ]
    ]
+  },
+  {
+   "name": "filed_refused_words_comment",
+   "id": "TD-085",
+   "title": "Filed with its Log",
+   "fields": {
+    "Priority": "Low",
+    "Added": "2026-01-15",
+    "Status": "Open",
+    "Blocked by": "TD-80, decision (Kim)"
+   },
+   "sections": [
+    [
+     "Why",
+     "the reason."
+    ],
+    [
+     "Ask",
+     "go?"
+    ]
+   ],
+   "filed": {
+    "today": "2026-01-15",
+    "who": "Kim",
+    "session": "plan-7",
+    "words": "looked <!-- hm --> again",
+    "while": "TD-80"
+   }
   }
  ],
  "today": "2026-01-20",
@@ -474,6 +570,143 @@
    ]
   },
   {
+   "name": "note_status_comment",
+   "text": "## TD-064: A Status holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open <!-- x -->\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_status_comma_comment",
+   "text": "## TD-064: A Status holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open, 2026-01-02: moved <!-- x --> on\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_status_dash_comment",
+   "text": "## TD-064: A Status holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open — moved <!-- x --> on\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "set_beside_status_comment",
+   "text": "## TD-064: A Status holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open — moved <!-- x --> on\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "fields": {
+       "Priority": "High"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_priority_comment",
+   "text": "## TD-064: A field holding a comment\n\n**Priority:** Low <!-- x -->\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_repo_field_comment",
+   "text": "## TD-064: A field holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Tracker:** a <!-- x --> b\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_comment_before_value",
+   "text": "## TD-064: A field holding a comment\n\n**Priority:** <!-- x --> Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_comment_only_value",
+   "text": "## TD-064: A field holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** <!-- x -->\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_blocked_by_comment",
+   "text": "## TD-064: A field holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-4 <!-- x -->\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "set_refused_new_comment",
+   "text": "## TD-064: A field holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "fields": {
+       "Tracker": "a <!-- x -->"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_refused_status_comment_runs_on",
+   "text": "## TD-064: A field holding a comment\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open <!--\n\n**Why:** a reason.\n\n**Fix:** a fix -->\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Done when",
+      "words": "done"
+     }
+    }
+   ]
+  },
+  {
    "name": "note_refused_two_lines",
    "file": "reordered.md",
    "steps": [
@@ -499,7 +732,7 @@
    ]
   },
   {
-   "name": "edit_done_when_without_colon",
+   "name": "edit_done_when",
    "file": "reordered.md",
    "steps": [
     {
@@ -539,7 +772,7 @@
   },
   {
    "name": "edit_adds_before_done_when_no_why",
-   "text": "## TD-066: No Why\n\n**Priority:** Low\n\n**Done when** done.\n\n**Related:** TD-012.\n",
+   "text": "## TD-066: No Why\n\n**Priority:** Low\n\n**Done when:** done.\n\n**Related:** TD-012.\n",
    "steps": [
     {
      "action": "edit",
@@ -564,14 +797,53 @@
    ]
   },
   {
-   "name": "edit_refused_bold_paragraph",
+   "name": "edit_refused_lead_paragraph",
    "file": "reordered.md",
    "steps": [
     {
      "action": "edit",
      "args": {
       "section": "Why",
-      "words": "a.\n\n**Bold** opens a section"
+      "words": "a.\n\n**Bold:** opens a section"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_bold_paragraph_is_prose",
+   "file": "reordered.md",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Why",
+      "words": "a.\n\n**Bold** opens no section"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_non_strict_leads_are_the_fix_s_prose",
+   "text": "## TD-067: Written before the strict form\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** steps.\n\n**Done when** done.\n\n**Related**: TD-012.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Fix",
+      "words": "other steps."
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_adds_beside_a_non_strict_lead",
+   "text": "## TD-067: Written before the strict form\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** steps.\n\n**Done when** done.\n\n**Related**: TD-012.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Done when",
+      "words": "all done."
      }
     }
    ]
@@ -779,6 +1051,44 @@
      "args": {
       "why": "fixed",
       "pr": 17
+     }
+    }
+   ]
+  },
+  {
+   "name": "archive_dropped_after_reopen",
+   "file": "archived.md",
+   "steps": [
+    {
+     "action": "reopen",
+     "args": {
+      "why": "it broke"
+     }
+    },
+    {
+     "action": "archive",
+     "args": {
+      "why": "no longer needed",
+      "dropped": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "archive_superseded_after_reopen",
+   "file": "archived.md",
+   "steps": [
+    {
+     "action": "reopen",
+     "args": {
+      "why": "it broke"
+     }
+    },
+    {
+     "action": "archive",
+     "args": {
+      "why": "TD-070 does it",
+      "superseded_by": "TD-070"
      }
     }
    ]
@@ -1290,6 +1600,165 @@
    ]
   },
   {
+   "name": "set_keeps_a_gate_behind_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- h --> until 2026-02-01\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: until 2026-02-01\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "fields": {
+       "Blocked by": "until 2026-02-01"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "set_logs_only_the_new_gate_beside_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3, <!-- h --> until 2026-02-01\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: until 2026-02-01\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "fields": {
+       "Blocked by": "TD-3, until 2026-02-01, event (ships)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "set_logs_a_gate_that_was_only_in_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3 <!-- was, until 2026-02-01, once -->\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: until 2026-02-01\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "fields": {
+       "Blocked by": "TD-3, until 2026-02-01"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "set_ask_on_a_decision_behind_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- h --> decision (kim)\n\n**Why:** w\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "fields": {
+       "Ask": "Go?"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "set_ask_refused_decision_only_in_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3 <!-- was, decision (kim), once -->\n\n**Why:** w\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "fields": {
+       "Ask": "Go?"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_ask_on_a_decision_behind_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- h --> decision (kim)\n\n**Why:** w\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Ask",
+      "words": "Go?"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_ask_refused_decision_only_in_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3 <!-- was, decision (kim), once -->\n\n**Why:** w\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Ask",
+      "words": "Go?"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_remove_refused_ask_of_a_decision_behind_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- h --> decision (kim)\n\n**Why:** w\n\n**Ask:** Go?\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Ask",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_remove_ask_of_a_decision_only_in_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3 <!-- was, decision (kim), once -->\n\n**Why:** w\n\n**Ask:** Go?\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Ask",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_host_log_change_behind_a_comment_is_a_new_wait",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- h --> event (ships)\n\n**Why:** w\n\n**Event (ships):** It ships.\ncheck: host-log app \"a\"\n\n**Log:**\n- 2026-01-02: gate added: event (ships)\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Event (ships)",
+      "words": "It ships.\ncheck: host-log app \"b\""
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_host_log_change_of_a_gate_only_in_a_comment",
+   "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3 <!-- was, event (ships), once -->\n\n**Why:** w\n\n**Event (ships):** It ships.\ncheck: host-log app \"a\"\n\n**Log:**\n- 2026-01-02: gate added: event (ships)\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Event (ships)",
+      "words": "It ships.\ncheck: host-log app \"b\""
+     }
+    }
+   ]
+  },
+  {
    "name": "set_logs_each_gate_it_adds",
    "text": "## TD-121: An entry with a gate\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-3, Decision (kim)\n\n**Why:** w\n\n**Log:**\n- 2026-01-02: gate added: decision (kim)\n",
    "today": "2026-01-20",
@@ -1766,6 +2235,31 @@
    ]
   },
   {
+   "name": "set_title_from_empty",
+   "text": "## TD-077:\n\n**Blocked by:** decision (pat)\n**Status:** Open\n\n**Why:** w\n\n**Ask:** go?\n",
+   "today": "2026-01-20",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "title": "A real title"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_empty_title",
+   "text": "## TD-077:\n\n**Blocked by:** decision (pat)\n**Status:** Open\n\n**Why:** w\n\n**Ask:** go?\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "the gate stays"
+     }
+    }
+   ]
+  },
+  {
    "name": "set_title_comment_dropped",
    "text": "## TD-075: Old <!-- x --> title\n\n**Priority:** Low\n\n**Why:** w\n",
    "today": "2026-01-20",
@@ -1911,23 +2405,36 @@
     {
      "action": "edit",
      "args": {
-      "section": "Tracker",
+      "section": "Area",
       "words": "x",
       "declared_fields": [
-       "tracker"
+       "area"
       ]
      }
     }
    ]
   },
   {
-   "name": "edit_entry_field_allowed",
-   "text": "## TD-077: A Tracker field\n\n**Priority:** Low\n**Tracker:** ABC-1\n\n**Why:** w\n",
+   "name": "edit_refused_tracker",
+   "file": "no_status.md",
    "steps": [
     {
      "action": "edit",
      "args": {
       "section": "Tracker",
+      "words": "ABC-123"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_entry_field_allowed",
+   "text": "## TD-077: An Area field\n\n**Priority:** Low\n**Area:** parser\n\n**Why:** w\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Area",
       "words": "x"
      }
     }
@@ -1975,6 +2482,59 @@
      "action": "edit",
      "args": {
       "section": "Status",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_remove_stray_spelled",
+   "text": "## TD-047: A stray blocked-by under a header that has one\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** TD-012\n\n**Why:** w\n\n**blocked-by:** TD-013\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Blocked by",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_remove_refused_lifted_spelled",
+   "text": "## TD-046: A blocked-by below the header block\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** a reason.\n\n**blocked-by:** TD-012\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "blocked-by",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "set_refused_blank_header_lifted",
+   "text": "## TD-048: A blank blocked-by in the header\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:**\n\n**Why:** w\n\n**Blocked by:** TD-012\n",
+   "steps": [
+    {
+     "action": "set",
+     "args": {
+      "fields": {
+       "Priority": "High"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_remove_blank_header_blank_below",
+   "text": "## TD-048: A blank blocked-by in the header\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:**\n\n**Why:** w\n\n**Blocked by:**\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Blocked by",
       "remove": true
      }
     }
@@ -2130,7 +2690,7 @@
        "Priority": "Low"
       },
       "declared_fields": [
-       "tracker"
+       "area"
       ]
      }
     }
@@ -2195,6 +2755,209 @@
      "action": "edit",
      "args": {
       "section": "Ask (old)",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_answers_ungated",
+   "text": "## TD-810: Answers with no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Answers",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_answers_refused_gated",
+   "text": "## TD-820: Answers with a decision\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Answers",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_answers_refused_retired",
+   "text": "## TD-830: Answers under a retired hold\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** hold\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Answers",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_answers_refused_absent",
+   "text": "## TD-840: No Answers to remove\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Fix:** f\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Answers",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_lifts_ungated",
+   "text": "## TD-811: Lifts with no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Lifts",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_lifts_refused_gated",
+   "text": "## TD-821: Lifts with a decision\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Lifts",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_lifts_refused_retired",
+   "text": "## TD-831: Lifts under a retired hold\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** hold\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Lifts",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_lifts_refused_absent",
+   "text": "## TD-841: No Lifts to remove\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Fix:** f\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Lifts",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_context_ungated",
+   "text": "## TD-812: Context with no decision\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Context",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_context_refused_gated",
+   "text": "## TD-822: Context with a decision\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** decision (pat)\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Context",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_context_refused_retired",
+   "text": "## TD-832: Context under a retired hold\n\n**Priority:** Low\n**Status:** Open\n**Blocked by:** hold\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Context",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_context_refused_absent",
+   "text": "## TD-842: No Context to remove\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Fix:** f\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Context",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_question_whole",
+   "text": "## TD-850: A whole question cleared\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Ask:** which way?\n\n**Context:** the old question's context.\n\n**Answers:** Go — a session builds it | Not yet — nobody picks it\n\n**Lifts:** Go\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Lifts",
+      "remove": true
+     }
+    },
+    {
+     "action": "edit",
+     "args": {
+      "section": "Context",
+      "remove": true
+     }
+    },
+    {
+     "action": "edit",
+     "args": {
+      "section": "Answers",
+      "remove": true
+     }
+    },
+    {
+     "action": "edit",
+     "args": {
+      "section": "Ask",
+      "remove": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_answers_qualified_refused",
+   "text": "## TD-851: A qualified Answers\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Answers (old):** Go | Not yet\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Answers (old)",
       "remove": true
      }
     }
@@ -2350,6 +3113,167 @@
       "fields": {
        "Ask": ""
       }
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_lifts_words_after_a_period",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Open. Half built\n\n**Why:** w\n",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "archive_lifts_words_after_a_period",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Open. Half built\n\n**Why:** w\n",
+   "steps": [
+    {
+     "action": "archive",
+     "args": {
+      "why": "done"
+     }
+    }
+   ]
+  },
+  {
+   "name": "archive_copies_a_by_without_an_id_whole",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Open. by design, held\n\n**Why:** w\n",
+   "steps": [
+    {
+     "action": "archive",
+     "args": {
+      "why": "done"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_refused_comment",
+   "file": "reordered.md",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "looked <!-- hm --> again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_refused_comment_only",
+   "file": "reordered.md",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "<!-- hm -->"
+     }
+    }
+   ]
+  },
+  {
+   "name": "archive_refused_comment",
+   "file": "reordered.md",
+   "steps": [
+    {
+     "action": "archive",
+     "args": {
+      "why": "looked <!-- hm --> again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "reopen_refused_comment",
+   "file": "reordered.md",
+   "steps": [
+    {
+     "action": "reopen",
+     "args": {
+      "why": "looked <!-- hm --> again"
+     }
+    }
+   ]
+  },
+  {
+   "name": "note_comment_end_alone",
+   "file": "reordered.md",
+   "steps": [
+    {
+     "action": "note",
+     "args": {
+      "words": "A --> B"
+     }
+    }
+   ]
+  },
+  {
+   "name": "rename_blocked_comment",
+   "text": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-1, TD-3 <!-- after TD-1 lands -->\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "rename_ref",
+     "args": {
+      "old": "TD-1",
+      "new": "TD-2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "rename_part_of_comment",
+   "text": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Part of:** TD-1 <!-- once TD-1 -->\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "rename_ref",
+     "args": {
+      "old": "TD-1",
+      "new": "TD-2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "rename_blocked_comment_second_copy",
+   "text": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-1 <!-- x -->, TD-2\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "rename_ref",
+     "args": {
+      "old": "TD-1",
+      "new": "TD-2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "rename_blocked_comment_no_match",
+   "text": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-3 <!-- TD-1 -->\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "rename_ref",
+     "args": {
+      "old": "TD-1",
+      "new": "TD-2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "rename_blocked_comment_runs_on_refused",
+   "text": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-1 <!-- x\n\nhidden -->\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "rename_ref",
+     "args": {
+      "old": "TD-1",
+      "new": "TD-2"
      }
     }
    ]
@@ -2516,6 +3440,36 @@
    "name": "answers_unusable_no_old",
    "ledger": "check/answers_after.md",
    "archive": ""
+  },
+  {
+   "name": "repadded_ids_stay_standing",
+   "ledger": "check/repad_after.md",
+   "archive": "",
+   "old": "check/repad_before.md"
+  },
+  {
+   "name": "cycle_body_edit_stays_standing",
+   "ledger": "check/cycle_body_after.md",
+   "archive": "",
+   "old": "check/cycle_before.md"
+  },
+  {
+   "name": "cycle_header_edit_is_an_error",
+   "ledger": "check/cycle_header_after.md",
+   "archive": "",
+   "old": "check/cycle_before.md"
+  },
+  {
+   "name": "cycle_closed_below_the_header_is_an_error",
+   "ledger": "check/cycle_below_after.md",
+   "archive": "",
+   "old": "check/cycle_below_before.md"
+  },
+  {
+   "name": "legacy_edge_made_from_the_part_is_an_error",
+   "ledger": "check/legacy_part_after.md",
+   "archive": "",
+   "old": "check/legacy_part_before.md"
   }
  ],
  "log": [
@@ -2597,6 +3551,13 @@
    ]
   },
   {
+   "name": "commented_lines",
+   "file": "log_commented.md",
+   "gates": [
+    "event (x)"
+   ]
+  },
+  {
    "name": "retitled_quotes",
    "text": "## TD-071: A plain title\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** w\n\n**Log:**\n- 2026-01-20: retitled: was \"An \"old\" title\"\n",
    "gates": []
@@ -2608,6 +3569,81 @@
     "decision (pat)",
     "decision (kim)"
    ]
+  },
+  {
+   "name": "no_such_day",
+   "text": "## TD-093: x\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n\n**Log:**\n- 2026-02-30: looked\n- 2026-02-03: looked again\n- 2026-02-31: gate added: event (ready)\n",
+   "gates": [
+    "event (ready)"
+   ]
+  },
+  {
+   "name": "no_such_day_added",
+   "text": "## TD-093: x\n\n**Priority:** Low\n**Added:** 2026-02-30\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n",
+   "gates": [
+    "event (ready)"
+   ]
+  },
+  {
+   "name": "no_such_day_added_again",
+   "text": "## TD-095: x\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n\n**Log:**\n- 2026-01-10: gate added: event (ready)\n- 2026-02-30: gate added: event (ready)\n",
+   "gates": [
+    "event (ready)"
+   ]
+  },
+  {
+   "name": "no_such_day_then_a_day",
+   "text": "## TD-095: x\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n\n**Log:**\n- 2026-01-10: gate added: event (ready)\n- 2026-02-30: gate added: event (ready)\n- 2026-03-02: gate added: event (ready)\n",
+   "gates": [
+    "event (ready)"
+   ]
+  },
+  {
+   "name": "no_such_day_lifted",
+   "text": "## TD-095: x\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (ready)\n\n**Why:** w\n\n**Log:**\n- 2026-01-10: gate added: event (ready)\n- 2026-02-30: gate lifted: event (ready) — by box-1; host-log passed; team-events/rec-0042\n",
+   "gates": [
+    "event (ready)"
+   ]
+  },
+  {
+   "name": "period_then_words",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved. Shipped it\n\n**Why:** w\n",
+   "gates": []
+  },
+  {
+   "name": "period_then_was",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Open. — was: Resolved 2026-01-05. Shipped it\n\n**Why:** w\n",
+   "gates": []
+  },
+  {
+   "name": "period_then_words_unspaced_is_prose",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved.Shipped it\n\n**Why:** w\n",
+   "gates": []
+  },
+  {
+   "name": "period_then_date_then_punctuation_is_prose",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved. 2026-01-05, shipped it\n\n**Why:** w\n",
+   "gates": []
+  },
+  {
+   "name": "period_then_by_without_an_id_is_prose",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved. by hand\n\n**Why:** w\n",
+   "gates": []
+  },
+  {
+   "name": "by_without_an_id_is_prose",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Resolved by hand\n\n**Why:** w\n",
+   "gates": []
+  },
+  {
+   "name": "period_then_capital_by_is_a_tail",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Open. By design, held\n\n**Why:** w\n",
+   "gates": []
+  },
+  {
+   "name": "period_then_by_an_id_then_words",
+   "text": "## TD-094: x\n\n**Added:** 2026-01-02\n**Status:** Superseded. by TD-095 it moved\n\n**Why:** w\n",
+   "gates": []
   }
  ],
  "archive_plan": [
