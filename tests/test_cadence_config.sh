@@ -170,8 +170,10 @@ lint_bad "14k an unknown key" "$S
 colour = 1" "[lint] unknown key 'colour'"
 lint_bad "14k an unknown tier" "$S
 tiers = \"bug, bugs\"" '[lint] tiers must be "all" or'
-lint_bad "14k the type checker, before it is built" "$S
-type-checker = \"on\"" "no type checker is run yet"
+lint_bad "14k the type checker, with a set that holds none (TD-333)" "$S
+type-checker = \"on\"" 'the set 2026-12 holds no type checker; the first that does is 2027-01'
+lint_out 'set = "2027-01"
+type-checker = "on"'; [ "$rc" = 0 ] && ok "14k2 and with one that holds it" || bad "14k2 rc=$rc $out"
 lint_bad "14k a skip that is no list" "$S
 skip = \"a/**\"" "skip must be a list of glob strings"
 lint_bad "14k a drop of a code the set does not hold" "$S

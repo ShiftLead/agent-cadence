@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# What a pull request may not do to the type checker's record, its config and its excuses (TD-333; see test_lint_types.sh). Offline.
+. "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
+. "$DC/tests/fixtures/lint_types.sh"
+
+# 1. the first record needs the trailer, and so does one that grows
+repo 'exempt = []'; python; two; sed -i 's/"on"/"off"/' "$R/docs/cadence.toml"; main; sed -i 's/"off"/"on"/' "$R/docs/cadence.toml"; run --baseline; save on
+fails "1 a first record with no trailer" "reportOptionalMemberAccess: 1 recorded here, and 0 at the merge-base; among src/a.py" "reportReturnType: 1 recorded"
+g commit -q --amend -m "on" -m "Lint-change: the type checker is turned on"; passes "1a with it, it passes"; says "lint-change +2 -0 fn 0" && ok "1b and the mark counts the errors" || bad "1b"
+typed; printf '\n\ndef h(x: int) -> str:\n    return x\n' >> "$R/src/a.py"; run --baseline
+fails "1c one more of a rule, recorded" "reportReturnType: 2 recorded here, and 1 at the merge-base"
+
+# 2. the config
+typed; cfg ', "reportCallIssue": false'; fails "2 a rule turned off in the config needs the trailer" "pyrightconfig.json: the type checker's config is not the merge-base's" "Say why this pull request lets more pass"
+save x -m "Lint-change: a try"; passes "2a and passes with it"
+typed; cfg ', "extraPaths": ["lib"]'; fails "2b so does any other change of it" "is not the merge-base's"
+typed; { echo '[project]'; echo 'name = "x"'; echo 'requires-python = ">=3.9"'; echo '[tool.basedpyright]'; tr -d '"' <<< "$G" | sed 's/, /\n/g; s/: \([a-z]*\)/ = "\1"/g'; } | put pyproject.toml; rm "$R/pyrightconfig.json"
+passes "2c the same settings in another file are no change"
+
+# 3. excuses over a whole file, and on a line
+typed; for c in '# type: ignore' '#!/usr/bin/env python3
+# a header
+# type: ignore[x] why' '# pyright: basic' '# pyright: reportReturnType=false'; do
+  printf '%s\nX: int = 1\n' "$c" | put src/w.py; fails "3 over a file: $(tail -1 <<< "$c")" "src/w.py: \`# " "over the whole file, one more than the merge-base has" "Excuse a fault on its own line"
+done
+save x -m "Lint-change: made by a tool"; passes "3a which the trailer lets through"
+typed; put src/w.py <<'P'
+import typing
+from typing import no_type_check as quiet
+
+
+@quiet
+def f() -> int:
+    return "a"
+
+
+@typing.no_type_check
+def g() -> int:
+    return "a"
+P
+fails "3g no_type_check over a function, by whatever name, needs the trailer too" "src/w.py: \`@no_type_check\` over the whole function, one more than the merge-base has"
+save x -m "Lint-change: made by a tool"; passes "3h which lets it through"
+g update-ref refs/remotes/origin/main HEAD; echo '# more' >> "$R/src/w.py"; passes "3i one that was there is not asked"
+python3 - "$DC/files/scripts" <<'P' && ok "3j in a file whose syntax this Python cannot read, every excuse is still seen" || bad "3j"
+import sys
+sys.path.insert(0, sys.argv[1])
+import lint
+newer = "from typing import (no_type_check as q,\n    cast)\nX = 1  # type: ignore[x] why\n@q\ndef f(): pass\nif 1: import re; q(f)\nmatch 1 2:\n    pass\n"
+lines, whole = lint.Basedpyright.excuses_of(newer.encode())
+torn = lint.Basedpyright.excuses_of(b"no_type_check = (")   # no Python at all: a run names that by itself
+uses = {"if 1: from typing import no_type_check as q\n@q\ndef f(): pass\n@q\ndef g(): pass\n": 2, "from typing import no_type_check as q\nx.q(q=1)\n": 0,
+        "import typing\ny = typing.no_type_check\nz = typing.no_type_check\n": 2, "if 1: from typing import no_type_check\n": 0}
+if [lint.unchecked_uses(text) for text in uses] != list(uses.values()):
+    sys.exit(1)
+sys.exit(not (len(lines) == 1 and whole["@no_type_check", ""] == 2 and not torn[0] and not torn[1]))
+P
+typed; printf '# pyright: strict, reportReturnType=true, reportCallIssue=error\nX: int = 1\n' | put src/w.py; passes "3b one that only asks for more is none"
+typed; printf 'Y = 1\nX: int = "a"  # type: ignore\nZ: int = "a"  # type: ignore[assignment] why\n' | put src/w.py; save x -m "Lint-change: a try"
+fails "3c # type: ignore on a line fails in every form, whatever the trailer" 'src/w.py:2: `# type: ignore`' 'src/w.py:3: `# type: ignore[assignment] why`' "Excuse a type error by its rule"
+typed; printf 'X: int = "a"  # pyright: ignore[reportAssignmentType]\nY: int = "a"  # noqa: F401 z  # pyright: ignore[reportAssignmentType]\n' | put src/w.py
+run; says 'src/w.py:1: `# pyright: ignore[reportAssignmentType]` gives no reason (reportAssignmentType)' && says "src/w.py:2:" && ok "3d a rule excused with no reason fails" || bad "3d"
+put src/w.py <<< 'X: int = "a"  # pyright: ignore[reportAssignmentType] a trial'; passes "3e and with one it passes"
+put src/w.py <<< 'X: int = 1  # pyright: ignore[reportAssignmentType] a trial'; fails "3f one that excuses nothing fails" "reportUnnecessaryTypeIgnoreComment — Take away"
+
+# 4. what was there is not asked, until its line changes
+repo; python; printf 'X: int = "a"  # type: ignore[assignment]\nY: int = "a"  # pyright: ignore[reportAssignmentType]\n' | put src/o.py; run --baseline; main
+sed -i '1i Z = 1' "$R/src/o.py"; passes "4 an old excuse that moves is not asked"
+sed -i 's/^X: int = "a"/X: int = "b"/' "$R/src/o.py"; fails "4a and is once its line changes" 'src/o.py:2: `# type: ignore[assignment]`'
+g mv src/o.py src/p.py; swap src/p.py '"b"' '"a"'; passes "4b nor in a renamed file"
+finish

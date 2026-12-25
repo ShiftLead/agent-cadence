@@ -973,7 +973,7 @@ def lint_warnings(root: str | None, precheck: str | None) -> list[str]:
             return [f"{rel} cannot be read ({e.strerror}), so whether `precheck` runs the [lint] set is not known"]
     where = ", ".join(["`precheck`" if precheck else "`precheck` (not set)", *dict.fromkeys(looked)])
     return [f"[lint] takes the set {lint['set']} and nothing seems to run it: no `lint.py` in {where} — put "
-            "`agent-cadence run lint.py &&` first in `precheck` (cadence.md §4.12.13)"]
+            "`agent-cadence run lint.py &&` first in `precheck`, after the install where `type-checker` is on (cadence.md §4.12.13)"]
 
 
 # TD-163: the events whose runs cannot post a check run on a PR's head unless someone points
