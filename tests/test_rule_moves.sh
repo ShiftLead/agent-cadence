@@ -352,7 +352,8 @@ PY
 # Only its placeholders are filled. An `add` may leave options out where it shows a bare `…`: §3.3.7 prints it whole
 python3 - "$DC" "$R" > "$TMP/cmds.out" 2>&1 <<'PY'
 import datetime, pathlib, re, subprocess, sys
-dc, repo = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+dc, repo = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]); sys.path.insert(0, str(dc / "files/scripts"))
+from ledgerboard import board as LBB
 def git(*a):
     return subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
 today = datetime.date.today()
@@ -366,8 +367,7 @@ subprocess.run(["scripts/board_edit.py", "add", "--board", "docs/user_attention"
 git("add", "docs"); git("commit", "-qm", "an open item"); base = git("rev-parse", "HEAD")
 FILL = {"board": "docs/user_attention", "id": item, "date": later, "why": "it is handled", "label": "Yes",
         "person": "alex", "delegate": "sam", "words": "I will look on Monday", "note": "The share moved to the new disk"}
-usage = subprocess.run(["scripts/board_edit.py", "--help"], cwd=repo, check=True, capture_output=True, text=True).stdout
-options = set(re.findall(r"--[a-z][a-z-]*", usage.split("positional arguments:")[0]))
+options = {"--" + o.replace("_", "-") for o in LBB.TAKES["add"]}
 FENCE = r"(?ms)^\s*(```|~~~).*?^\s*\1[^\n]*$"
 faults, ran = [], {}
 for f in [dc / "files/docs/cadence.md", *sorted((dc / "files/docs/procedures").glob("*.md"))]:
@@ -383,8 +383,8 @@ for f in [dc / "files/docs/cadence.md", *sorted((dc / "files/docs/procedures").g
         if "--" not in cmd or words[1] == "--help":
             continue
         where = f"{name}:{prose.count(chr(10), 0, m.start()) + 1}: {cmd}"
-        if words[1] == "add" and "…" in words:  # not run, but each option it names is one the tool has
-            faults += [f"{where}\n    no option {w}" for w in words if w.startswith("--") and w not in options]
+        if words[1] == "add" and "…" in words:  # not run, but each option it names is one `add` takes
+            faults += [f"{where}\n    add takes no {w}" for w in words if w.startswith("--") and w not in options]
             continue
         filled = re.sub(r"<(\w+)>", lambda p: FILL.get(p[1], p[0]), cmd)
         git("reset", "-q", "--hard", base)
