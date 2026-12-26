@@ -58,7 +58,7 @@ match the first word case-insensitively, and ``FIELD=`` keeps an entry without t
 What to *do* with a field (lanes, routing) is the orchestrator's, never this script's.
 
 ``--check`` prints only the flags and exits 1 when an error stands (TD-073) — every ⚠: an unknown
-Type, a value outside a declared vocabulary, a Blocked by item it cannot read or resolve, a
+Type, a value outside a declared vocabulary (a declared Ask takes any words), a Blocked by item it cannot read or resolve, a
 ``Fields:`` line it cannot read. ℹ lines stay information. ``--check --since REF`` judges an edit,
 not the ledger: an entry counts only when its header block differs from the one at REF (or is new),
 and a ``Fields:`` flag only when the declaration changed, so a ledger that was never clean passes

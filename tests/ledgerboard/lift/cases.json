@@ -32,7 +32,8 @@
   "tail_part_carries": "## Go on the widget?\n\n**Kind:** decide\n**Added:** 2026-01-06\n**Session:** w-1\n**Context:** TD-520 decision (pat) — design ready\n**Parts:** TD-521\n**Due:** 2026-01-20\n**Answers:** Go (default) | Not yet | One more round\n",
   "tail_part_archived": "## Go on the widget?\n\n**Kind:** decide\n**Added:** 2026-01-06\n**Session:** w-1\n**Context:** TD-520 decision (pat) — design ready\n**Parts:** TD-506\n**Due:** 2026-01-20\n**Answers:** Go (default) | Not yet | One more round\n",
   "event_go": "## Go on the widget?\n\n**Kind:** decide\n**Added:** 2026-01-06\n**Session:** w-1\n**Context:** TD-530 event (vendor-ships)\n**Due:** 2026-01-20\n**Answers:** Go (default) | Rewrite the check\n",
-  "commented_gate": "## Go?\n\n**Kind:** decide\n**Added:** 2026-01-06\n**Session:** w-1\n**Context:** TD-583 decision (pat)\n**Due:** 2026-01-20\n**Answers:** Go | Not yet\n"
+  "commented_gate": "## Go?\n\n**Kind:** decide\n**Added:** 2026-01-06\n**Session:** w-1\n**Context:** TD-583 decision (pat)\n**Due:** 2026-01-20\n**Answers:** Go | Not yet\n",
+  "comment_first": "## Go?\n\n**Kind:** decide\n**Added:** 2026-01-06\n**Session:** w-1\n**Context:** TD-586 decision (pat)\n**Due:** 2026-01-20\n**Answers:** Go | Not yet\n"
  },
  "decide_lift": [
   {
@@ -69,6 +70,19 @@
     "TD-530",
     "TD-550",
     "TD-505"
+   ],
+   "label": "Not yet",
+   "by": "pat",
+   "people": [
+    "pat"
+   ],
+   "answered_by": null
+  },
+  {
+   "name": "kept_waiting_comment_stays",
+   "line": "comment_first",
+   "entries": [
+    "TD-586"
    ],
    "label": "Not yet",
    "by": "pat",

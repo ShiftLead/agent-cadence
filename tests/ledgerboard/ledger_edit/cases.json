@@ -3266,6 +3266,32 @@
    ]
   },
   {
+   "name": "rename_blocked_comment_then_id",
+   "text": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** <!-- was TD-1 --> TD-1\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "rename_ref",
+     "args": {
+      "old": "TD-1",
+      "new": "TD-9"
+     }
+    }
+   ]
+  },
+  {
+   "name": "rename_blocked_comment_stays_put",
+   "text": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** <!-- first --> TD-1, TD-2\n\n**Why:** a reason.\n",
+   "steps": [
+    {
+     "action": "rename_ref",
+     "args": {
+      "old": "TD-1",
+      "new": "TD-9"
+     }
+    }
+   ]
+  },
+  {
    "name": "rename_blocked_comment_runs_on_refused",
    "text": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-1 <!-- x\n\nhidden -->\n\n**Why:** a reason.\n",
    "steps": [

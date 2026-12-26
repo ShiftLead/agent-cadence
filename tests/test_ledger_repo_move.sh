@@ -89,6 +89,8 @@ DET='{"context": "c", "question": "q?", "recommended": "only you know"}'
 item 1 --kind fyi --text "a note"
 item 2 --kind act --text "**Turn the key.** Now." --due "$DUE" --context TD-003
 item 3 --kind decide --text "Is it ready to go out?" --due "$DUE" --context "TD-002 decision (Robin)" --answer "Yes — I will go" --answer "No — a session stops" --lift Yes --detail "$DET"
+sed -i 's/^\*\*Kind:\*\* act$/&\n**Colour:** red/' "$B/$TODAY-00000002.md"   # a header line no reader takes anything from
+grep -q '^\*\*Colour' "$B/$TODAY-00000002.md" || bad "fixture: no header line added"
 (cd "$W" && python3 "$S/ledger.py" fmt >/dev/null); push "$W"; BASE=$(git -C "$W" rev-parse HEAD)
 git -C "$W" checkout -qb move
 led migrate-body --moved-from; rc=$?
@@ -117,6 +119,11 @@ led take-board --person Robin; rc=$?
 [ $rc -eq 1 ] && grep -qx "People: Robin, Sam" "$L/README.md" && grep -q "^Swept: $TODAY" "$L/README.md" && ! grep -q "^People:" "$B/README.md" \
   && grep -qx '\*\*Last step:\*\* .*Turn the key.*' "$L/TD-005.md" && [ -f "$B/$TODAY-00000003.md" ] && [ -f "$B/$TODAY-00000001.md" ] && [ ! -e "$B/$TODAY-00000002.md" ] \
   && grep -q "$TODAY-00000003: left on the board" "$TMP/err" && ok "take-board moves the lines and the step, leaves the note, and fails while an item is listed" || bad "take-board (rc=$rc): $(said)"
+grep -q "The board item's header line, not read: \*\*Colour:\*\* red" "$L/TD-005.md" && ok "  ... and keeps a header line it does not read on the entry (ledgerboard v4.2)" || bad "header line: $(cat "$L/TD-005.md")"
+cp "$B/$TODAY-00000003.md" "$TMP/item3"; sed -i 's/^\*\*Kind:\*\* decide$/&\n**Closed:** some day/' "$B/$TODAY-00000003.md"; led take-board; rc=$?
+[ $rc -eq 1 ] && grep -q "$TODAY-00000003: left on the board.*its Closed does not read as a close" "$TMP/err" && grep -q "Closed:.* some day" "$B/$TODAY-00000003.md" \
+  && ok "take-board lists an item whose Closed does not read, and writes nothing over it (ledgerboard v4.2)" || bad "unread Closed (rc=$rc): $(said)"
+cp "$TMP/item3" "$B/$TODAY-00000003.md"
 rm -rf "$TMP/once"; cp -r "$W/docs" "$TMP/once"; refs=$(git -C "$TMP/v.git" for-each-ref | sha256sum); led take-board; rc=$?
 [ $rc -eq 1 ] && diff -r "$W/docs" "$TMP/once" && [ "$refs" = "$(git -C "$TMP/v.git" for-each-ref | sha256sum)" ] && ok "run again it gives the same tree, takes no id, and still fails" || bad "take-board twice (rc=$rc): $(said)"
 if [ "$(id -u)" != 0 ]; then

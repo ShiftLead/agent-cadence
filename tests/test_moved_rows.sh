@@ -218,6 +218,7 @@ BASE = {
     at("TD-023"): entry("TD-023", "TD-007").replace("**Kind:** build", "**Kind:** live-check"),
     at("TD-024"): entry("TD-024", D, Q, log=said("No")),
     at("TD-025"): entry("TD-025", EVENT, "**Event (landed):** the PR lands.\ncheck: pr-merged o/oth#3", log=[f"{OLD}: gate added: {EVENT}"]),
+    at("TD-026"): entry("TD-026", "decision (Kim)", title="A gate with no sentence"),
     f"docs/ledger/unnumbered/{AGO}-0123abcd.md": entry("X").replace("## X: ", "## "),
     "docs/user_attention/README.md": BOARD_README,
     "docs/note.md": "a note\n",
@@ -302,6 +303,11 @@ expect("a question ledger.py ask writes passes", "gates", pr(ask("TD-001", FILE,
 expect("a second person's gate on one entry is refused", "gates",
        pr(edited("TD-002", (f"**Blocked by:** {D}", f"**Blocked by:** {D}, decision (Robin)"))), "fail", "one person's gate at a time")
 
+renumbered = entry("TD-031", "decision (Kim)", title="A gate with no sentence", log=[f"{TODAY}: gate added: decision (Kim)"])
+expect("an entry renumbered with a new line of a gate it held gains no gate (ledgerboard v4.2)", "gates",
+       pr({at("TD-026"): None, at("TD-031"): renumbered}), "pass")
+expect("a new entry with that text gains one", "gates", pr({at("TD-031"): renumbered}), "fail", "TD-031 gains decision (Kim)")
+
 # --- 4. the person's own road, in a pull request with other files
 yes = LBL.plan_answer(led(), "TD-002", "Yes", "Pat")
 expect("the person's answer takes its gate off, other files beside it", "gates", pr(yes, OTHER), "pass")
@@ -343,6 +349,8 @@ writes = {
     "answer TD-007": LBL.plan_answer(led(), "TD-007", "Done", "Pat"),
     "ask TD-001": ask("TD-001", FILE),
     "ask TD-002": cover,
+    "ask TD-020": ask("TD-020", FILE, mark="n-1"),   # a question for a stage, with the home's mark (TD-429)
+    "ask TD-004": ask("TD-004", FILE, mark="n-2"),   # and one asked again after Not clear
     "step TD-001": LBL.plan_step(led(), "TD-001", "Turn the key.", person="Pat", last=True),
     "done TD-001": LBL.plan_done(led(), "TD-001", by="Pat", words="no longer wanted"),
     "design TD-001": LBL.plan_design(led(), "TD-001", by="Pat", words="think again"),
@@ -352,6 +360,9 @@ writes = {
                               take="abc123", step={"sentence": "Turn the key.", "last": True}, person="Pat"),
 }
 check("a last step's Done writes the live check that waited too", len(writes["answer TD-007"].changes) == 3, sorted(writes["answer TD-007"].changes))
+for tid, nonce in (("TD-020", "n-1"), ("TD-004", "n-2")):
+    made = writes[f"ask {tid}"].changes[at(tid)]
+    check(f"{tid}'s marked question ends in its mark", made.endswith(f"- {TODAY}: asked by the stage record: {nonce}\n"), made)
 for act, made in writes.items():
     got = rowed("review", pr(made, title=P(act)))
     check(f"person {act}: the review row passes with no comment, as person-write", got["status"] == "pass" and got.get("carve_out") == "person-write", got)
@@ -376,6 +387,14 @@ expect("two commits: review", "review", commit(P("answer TD-002")), "fail", "not
 expect("an answer dated days before the opening: review", "review",
        pr(LBL.plan_answer(led(), "TD-002", "Yes", "Pat", today=AGO), title=P("answer TD-002")), "fail", "outside")
 expect("a step found done: review", "review", pr(LBL.plan_found(led(), "TD-005", "read in the log", "s"), title=P("answer TD-005")), "fail")
+marked = ask("TD-001", FILE, mark="n-1")
+expect("a marked question passes the gates row, other files beside it", "gates", pr(marked, OTHER), "pass")
+text, line = marked.changes[at("TD-001")], f"- {TODAY}: asked by the stage record: n-1\n"
+for what, other in (("a mark that is not the Log's last line", text + f"- {TODAY}: a word more\n"),
+                    ("a mark in other words", text.replace("asked by the stage record:", "asked by a stage:")),
+                    ("a mark before the question's own line", text.replace(line, "").replace("**Log:**\n", "**Log:**\n" + line))):
+    assert other != text, what
+    expect(f"{what}: review", "review", pr({at("TD-001"): other}, title=P("ask TD-001")), "fail", "does not pass as one")
 release = ask("TD-010", covers("TD-011") + "\n", session="s", release=["TD-012"])
 expect("a question that lets a part go: review", "review", pr(release, title=P("ask TD-010")), "fail", "TD-012")
 expect("which the gates row passes", "gates", pr(release), "pass")
@@ -638,6 +657,9 @@ expect("a move that drops a person's gate fails", "gates", moved_but({at("TD-004
        "TD-002 held decision (Robin) at the base and holds it no longer")
 expect("even under the migrate commit's subject", "gates",
        moved_but({at("TD-004"): None}, title="ledger: migrate v4.1 (3 entries)"), "fail", "TD-002 held decision (Robin)")
+second = part_text.replace("TD-004", "TD-007").replace("**Ask:**", "**Was asked:**")
+expect("a second part holding the same parted gate is a gate added (ledgerboard v4.2)", "gates", moved_but({at("TD-007"): second}), "fail",
+       "TD-007 gains decision (Robin)")
 grants = moved_files["docs/ledger/README.md"]
 expect("a move whose grant differs from the board's fails the person row", "person",
        moved_but({"docs/ledger/README.md": grants.replace("(wording)", "(wording, spending)")}), "fail", "the ledger's Delegates: grants (not as the board had it)")

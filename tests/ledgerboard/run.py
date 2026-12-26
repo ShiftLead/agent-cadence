@@ -120,7 +120,8 @@ Fixtures, each an invented input and its expected JSON:
   ``moved_behind()`` over a case's ``behind`` trees.
 - ``person_verdict/cases.json`` → ``person_verdict/expected.json`` (v4.0, TD-415): ``person_pr_verdict()`` of each
   case's base tree and head (the base with the case's ``head`` files written, a null one removed): each press and
-  sweep write as the writers make it, and the heads that take review. For each case that passes, the head is judged
+  sweep write as the writers make it, and the heads that take review, a question with a stage's mark (v4.2, TD-491)
+  among both. For each case that passes, the head is judged
   again with a byte of each file changed (of an entry newly filed, a byte its writer writes), a file beside them, each live check it gates left out or gated on another
   ref, and a ``Live ref:`` line only the head has; each must give a review's kind.
 - ``moved/cases.json`` → ``moved/expected.json`` (v4.0, TD-407): ``person_gate()`` and ``answer_standing()`` of
@@ -249,18 +250,28 @@ Fixtures, each an invented input and its expected JSON:
   none): an empty board is ``tests/``'.
 - ``asking/cases.json`` → ``asking/expected.json`` (v4.0, TD-408), *Asking, stepping and answering*: ``answer_*``
   (each row of the answer table, who may answer, a delegate's answer and its refusals, a last step's answer
-  archiving the entry), ``ask_moved_*``, ``step_*``, ``applied_*``, ``new_last_step*``, ``new_step*``,
+  archiving the entry), ``ask_moved*``, ``step_*``, ``applied_*``, ``new_last_step*``, ``new_step*``,
   ``new_question*``, ``left_answer_*``, ``set_moved_drop_step_refused``, ``lift_moved_board_flag_refused`` and the
   board's ``add_moved_*``. ``delegates/``'s ``delegate_problem`` cases over a ledger and an entry go with it.
   ``done_*`` and ``design_*`` (TD-410), *Closing by hand and sending back to design*: each press, who may make it
-  and what it is refused on. ``set_moved_lift_*`` and ``lift_moved_*_gate_fields`` (TD-419): the gate's header
-  fields, off once no person's gate is left.
+  and what it is refused on. ``set_moved_lift_*`` and ``lift_moved_*gate_fields`` (TD-419): the gate's header
+  fields, off once no person's gate is left. ``found_*``, a step found done: each state of the gate it takes off,
+  a last step's archiving the entry and its refusals. ``cover_*``, a covered part's gate going with the question:
+  ``**Covers:**`` asked, asked again and released, each write on the covering entry carried to its parts, and the
+  writes refused on a covered part, the ones that would leave a part behind and the ones that would cover one
+  without ``ask``. ``archive_moved_*``: ``archive`` of an entry under a person's gate, refused with no answer
+  standing. ``check_moved_*``: ``--check`` passes an earlier override's and reassignment's Log lines.
+  ``set_moved_due`` and ``set_moved_due_refused``, ``set --due`` on a gated entry and a value that is no date;
+  ``set_moved_override_refused`` and ``set_moved_reassign_refused``, the override and the reassignment of a
+  decision that ``set`` no longer makes.
 - ``move/cases.json`` → ``move/expected.json`` (v4.0, TD-416), *Moving a repo*: ``take-board``'s table row by row and
   by each of the board's kinds, and what ``migrate-body`` does in a ledger at 4; (TD-445) the preamble's lines, the
   ``Moved from:`` line and ``take-board --put-back``, a case's ``then/`` and ``now/`` its two other trees; two
   people's gates parted with ``People:`` on the board alone, a gate read as none in ``then/``, a put-back whose
   board is missing or not given, one over an entry whose Log named the item before the move, and one over a question
-  changed in the header; cases as ``asking/``'s.
+  changed in the header; (TD-444) each kind of header line the reader does not read, kept on the entry by each road an item
+  takes to one, and an unread ``Closed`` listed; (TD-481) each header value a road has no place for, kept on the entry;
+  cases as ``asking/``'s.
 - ``ledger_writer/<case>/`` (v2.4): the ledger writer, ``ledger.py`` — laid out as ``board_writer/``'s cases, each
   ``argv`` carrying ``--json`` so what it prints is one object: a report, the paths written, the plan, why it
   refused, or the ids it ``needs`` — except ``report_*_plain*``, each report's plain text in
