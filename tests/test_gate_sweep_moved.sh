@@ -175,10 +175,10 @@ import sys
 sys.path.insert(0, sys.argv[1])
 import gate_sweep as G
 for text, want in (("a/b: /tmp/gate-sweep-x1/docs/ledger/TD-001.md is bad", "a/b: docs/ledger/TD-001.md is bad"),
-                   ("/home/pat/x.log: cannot be read: no", "(a path on the sweep's machine): cannot be read: no"),
+                   ("/srv/pat/x.log: cannot be read: no", "(a path on the sweep's machine): cannot be read: no"),
                    ("see ~/a b/c.log, then", "see (a path on the sweep's machine), then"),
-                   ("fatal: file:///home/pat/r.git: no", "fatal: (a path on the sweep's machine) no"),
-                   ("git@host:/home/pat/r.git, /usr/bin:/home/pat/bin, ~pat/x/y", "git@host:P, P:P, P".replace("P", "(a path on the sweep's machine)")),
+                   ("fatal: file:///srv/pat/r.git: no", "fatal: (a path on the sweep's machine) no"),
+                   ("git@host:/srv/pat/r.git, /usr/bin:/srv/pat/bin, ~pat/x/y", "git@host:P, P:P, P".replace("P", "(a path on the sweep's machine)")),
                    ("https://github.com/o/r/pull/3 and o/r#4 / x", "https://github.com/o/r/pull/3 and o/r#4 / x"), (None, None)):
     if G._public(text) != want: print(repr(G._public(text)))
 PY
