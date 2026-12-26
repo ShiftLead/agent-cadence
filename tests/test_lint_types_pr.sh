@@ -21,8 +21,11 @@ for v in '' ', "pythonVersion": "3.9"'; do   # no .py file, so the checker is gi
   repo; python; printf 'target-version = "py39"\nlint.ignore = ["RUF100"]\nextend-include = ["*.script"]\n[extension]\nscript = "python"\n' | put ruff.toml
   cfg "$v"; put src/a.script <<< 'X = 1'; put docs/lint-baseline.json <<< "{\"tools\": {\"ruff\": \"$VER\"}}"; main; lower
   if [ -n "$v" ]; then passes "2e and moves nothing where the checker's config names its version"
-  else fails "2d an older requires-python is the checker's version too, whatever ruff's config names (TD-400)" 'goes from ">=3.9" to ">=3.8": the type checker then checks for Python 3.8 and not 3.9' "Say why this pull request lets more pass"; fi
+  else fails "2d an older requires-python is the checker's version too, whatever ruff's config names (TD-400)" 'the type checker checks for Python 3.8 here and 3.9 at the merge-base: `requires-python` goes from ">=3.9" to ">=3.8"' "Say why this pull request lets more pass"; fi
 done
+cfg ''; fails "2f a pythonVersion taken out is the config's line, and requires-python is not blamed" "the type checker's config is not the merge-base's"; says "checks for Python" && bad "2g" || ok "2g and that is all it says"
+cfg ''; sed -i 's/"on"/"off"/' "$R/docs/cadence.toml"; sed -i 's/>=3.8/>=3.9/' "$R/pyproject.toml"; save x; g update-ref refs/remotes/origin/main HEAD; sed -i 's/"off"/"on"/' "$R/docs/cadence.toml"; lower
+passes "2h nor is anything lowered where the merge-base had the type checker off"
 
 # 3. excuses over a whole file, and on a line
 typed; for c in '# type: ignore' '#!/usr/bin/env python3

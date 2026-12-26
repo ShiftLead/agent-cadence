@@ -604,6 +604,7 @@ class Ruff:
         self.asked = {c for c, t in self.rules.items() if t in lint["tiers"]} - self.dropped | {cadence_config.LINT_ALWAYS}
 
         self.version = ""
+        self.python = (0, 0)                                  # the Python version ruff checks for, once start() has asked
         self.twins: set[str] = set()                          # links to a file ruff reads under its own name too
         self.files: list[str] = []                            # the files run() read
         self.held: list[Fault] = []                           # the faults on record, each where its marker is
@@ -620,8 +621,7 @@ class Ruff:
         self.version = self.check_version()
         self.check_codes()
         config = self.read_config()
-        if config.name is None:
-            self.target(config)
+        self.python = self.target(config)
         on, extended = self.codes_on(config)
         self.check_ignores(config, on, report)
         self.check_one_config(config, report)
@@ -1616,6 +1616,10 @@ class Basedpyright:
         name = self.ruff.requires_python()
         return f"3.{name[3:]}" if name else None
 
+    def given_python(self, table: dict) -> str | None:
+        """The version it is given; None where its config names one, or nothing does."""
+        return None if "pythonVersion" in table else self.oldest()
+
     def fresh_config(self) -> dict:
         """What --baseline writes where the repo has no config."""
         return {**self.spec["config"], **({} if self.oldest() else {"pythonVersion": self.python_version()})}
@@ -1649,9 +1653,9 @@ class Basedpyright:
 
     def config_args(self, table: dict) -> list[str]:
         out = ["--threads", str(min(4, os.cpu_count() or 1))]
-        oldest = self.oldest()
-        if "pythonVersion" not in table and oldest:
-            out += ["--pythonversion", oldest]
+        python = self.given_python(table)
+        if python:
+            out += ["--pythonversion", python]
         if "pythonPlatform" not in table:
             out += ["--pythonplatform", "Linux"]
         if not self.trusted or not any(k in table for k in OWN_INTERPRETER):
@@ -2498,25 +2502,34 @@ def check_record(root: str, ran: dict[str, str], report: Report) -> None:
 
 
 def older_target(was: Ruff, then: RuffConfig, tool: Ruff, now: RuffConfig) -> list[str]:
-    """Whether ruff checks for an older Python than at the merge-base by `requires-python`, in a line. A `target-version` that
-    moved shows as another config."""
-    old, new, specs = was.target(then), tool.target(now), [was.python_spec(), tool.python_spec()]
-    if new >= old or specs[0] == specs[1] and then.rest != now.rest:
+    """Whether ruff checks for an older Python than at the merge-base, and why, in a line; nothing where the root ruff config's own
+    settings moved, which asks for the trailer by itself."""
+    old, new = was.target(then), tool.python
+    if new >= old or then.rest != now.rest:
         return []
+    specs = [was.python_spec(), tool.python_spec()]
     shown = [f'"{s}"' if s else "none" for s in specs]
-    what = f"goes from {shown[0]} to {shown[1]}" if specs[0] != specs[1] else f"is {shown[1]}, and the root ruff config is not the merge-base's"
-    named = tool.requires_python() == f"py{new[0]}{new[1]}" or any("target-version" in t for t in now.rest)
-    return [f"pyproject.toml: `requires-python` {what}: ruff then checks for Python {new[0]}.{new[1]}"
-            f"{'' if named else ', its default where it knows none there,'} and not {old[0]}.{old[1]}, and some rules ask less of an older one"]
+    if specs[0] != specs[1]:
+        why = f"`requires-python` goes from {shown[0]} to {shown[1]}"
+        if tool.requires_python() != f"py{new[0]}{new[1]}":
+            why += " (ruff takes its default where that names no version it knows)"
+    elif (then.name is None) != (now.name is None):
+        why = f"the root ruff config {'is new' if then.name is None else 'is gone'}, and `requires-python` is {shown[1]}"
+    else:
+        why = "a `requires-python` that the root ruff config takes by its `extend` moved"
+    return [f"ruff checks for Python {new[0]}.{new[1]} here and {old[0]}.{old[1]} at the merge-base, and some rules ask less of an older one: {why}"]
 
 
-def older_checked(was: Ruff, checker: Basedpyright) -> list[str]:
-    """The same of the type checker, which is given the version `requires-python` names where its config has none."""
-    old, new, config = was.requires_python(), checker.ruff.requires_python(), checker.read_config()
-    if not old or not new or int(new[3:]) >= int(old[3:]) or not config or "pythonVersion" in config[1]:
+def older_checked(was: Ruff, checker: Basedpyright, base: Base) -> list[str]:
+    """The same of the type checker; nothing where its config moved, which asks for the trailer by itself."""
+    config = checker.read_config()
+    if config is None or checker.config_moved(base):
         return []
-    return [f"pyproject.toml: `requires-python` goes from \"{was.python_spec()}\" to \"{checker.ruff.python_spec()}\": the type checker then checks for "
-            f"Python 3.{new[3:]} and not 3.{old[3:]}"]
+    old, new = Basedpyright(was).given_python(config[1]), checker.given_python(config[1])
+    if not old or not new or int(new[2:]) >= int(old[2:]):
+        return []
+    return [f"the type checker checks for Python {new} here and {old} at the merge-base: "
+            f"`requires-python` goes from \"{was.python_spec()}\" to \"{checker.ruff.python_spec()}\""]
 
 
 def lets_more_pass(old: dict | None, new: dict) -> list[str]:
@@ -2592,7 +2605,7 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, js: Eslint | N
                 if tool:
                     then, now = was.read_config(), tool.read_config()
                     weaker += older_target(was, then, tool, now)
-                    weaker += older_checked(was, checker) if checker and old["type-checker"] == "on" else []
+                    weaker += older_checked(was, checker, base) if checker and old["type-checker"] == "on" else []
                     lost = [c for c in then.extend_select if c not in now.extend_select]
                     if then.rest != now.rest or lost:
                         weaker.append(f"{now.name or then.name}: the root ruff config is not the merge-base's"
