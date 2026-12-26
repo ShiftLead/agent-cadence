@@ -16,6 +16,13 @@ save x -m "Lint-change: a try"; passes "2a and passes with it"
 typed; cfg ', "extraPaths": ["lib"]'; fails "2b so does any other change of it" "is not the merge-base's"
 typed; { echo '[project]'; echo 'name = "x"'; echo 'requires-python = ">=3.9"'; echo '[tool.basedpyright]'; tr -d '"' <<< "$G" | sed 's/, /\n/g; s/: \([a-z]*\)/ = "\1"/g'; } | put pyproject.toml; rm "$R/pyrightconfig.json"
 passes "2c the same settings in another file are no change"
+lower() { sed -i 's/>=3.9/>=3.8/' "$R/pyproject.toml"; }
+for v in '' ', "pythonVersion": "3.9"'; do   # no .py file, so the checker is given nothing to read: only the settings are compared
+  repo; python; printf 'target-version = "py39"\nlint.ignore = ["RUF100"]\nextend-include = ["*.script"]\n[extension]\nscript = "python"\n' | put ruff.toml
+  cfg "$v"; put src/a.script <<< 'X = 1'; put docs/lint-baseline.json <<< "{\"tools\": {\"ruff\": \"$VER\"}}"; main; lower
+  if [ -n "$v" ]; then passes "2e and moves nothing where the checker's config names its version"
+  else fails "2d an older requires-python is the checker's version too, whatever ruff's config names (TD-400)" 'goes from ">=3.9" to ">=3.8": the type checker then checks for Python 3.8 and not 3.9' "Say why this pull request lets more pass"; fi
+done
 
 # 3. excuses over a whole file, and on a line
 typed; for c in '# type: ignore' '#!/usr/bin/env python3

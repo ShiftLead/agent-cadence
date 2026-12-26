@@ -33,13 +33,30 @@ recorded; put ruff.toml <<< 'line-length = '; save x; g update-ref refs/remotes/
 fails "4f a merge-base whose ruff config is broken counts as empty" "the merge-base cannot be read as this set reads it" "BLE001: 1 recorded here, and 0"
 save x -m "Lint-change: a config that could not be read"; passes "4g and its cure passes with the trailer"
 recorded; printf '[project]\nname = "x"\nversion = "1"\nrequires-python = ">=3.12"\n' | put pyproject.toml; save x; g update-ref refs/remotes/origin/main HEAD
-swap pyproject.toml '3.12' '3.8'; weaker "an older requires-python" "goes back from py312 to py38"
-sed -i /requires/d "$R/pyproject.toml"; weaker "no requires-python any more" "goes back from py312 to none"
+swap pyproject.toml '3.12' '3.8'; weaker "an older requires-python" 'goes from ">=3.12" to ">=3.8": ruff then checks for Python 3.8 and not 3.12'
+sed -i /requires/d "$R/pyproject.toml"; weaker "no requires-python any more" 'goes from ">=3.12" to none: ruff then checks for Python 3.10, its default where it knows none there, and not 3.12'
 swap pyproject.toml '3.12' '3.13'; passes "4h a newer one needs no trailer"
 for b in '>3.12' '> 3.12.1' '~=3.12' '===3.12' '>=3, >3.12' '<4, >3.12'; do back; swap pyproject.toml '>=3.12' "$b"; passes "4i nor does $b, another way to write it (TD-383)"; done
-for b in '>3.11 to py311' '>=3.12, >3.8 to py38' '>2.7 to py37' '<3.13 to none' '!=3.12.1 to none' '>=3 to none'; do
-  back; swap pyproject.toml '>=3.12' "${b% to *}"; weaker "${b% to *}" "goes back from py312 to ${b##* }"
+for b in '>3.11 to 3.11' '>=3.12, >3.8 to 3.8' '>2.7 to 3.10' '<3.13 to 3.10' '!=3.12.1 to 3.10' '>=3 to 3.10'; do
+  back; swap pyproject.toml '>=3.12' "${b% to *}"; weaker "${b% to *}" "to \"${b% to *}\": ruff then checks for Python ${b##* }"
 done
+
+# 4j. with a root ruff config, a version ruff does not know gives way to its default, 3.10, in silence (TD-400)
+python() { printf '[project]\nname = "x"\nversion = "1"\n%s\n' "${1:+requires-python = \"$1\"}" | put pyproject.toml; }   # python [SPEC]
+from() { python "$1"; g add -A; g commit -q --allow-empty -m "main has $1"; g update-ref refs/remotes/origin/main HEAD; }                   # from [SPEC]: main has it
+from '>=3.6'; python '>=3.8'; weaker "a version ruff does not know, moved to an older one than its default" 'goes from ">=3.6" to ">=3.8": ruff then checks for Python 3.8 and not 3.10'
+python '>=3.11'; passes "4k moved to a newer one than its default, it needs no trailer"
+from ''; python '>=3.8'; weaker "nor may one older than the default come where there was none" 'goes from none to ">=3.8": ruff then checks for Python 3.8 and not 3.10'
+from '>=3.8'; python '>=3.9'; passes "4m from >=3.8 to >=3.9 needs none"
+python '>=3.6'; passes "4n nor from >=3.8 to >=3.6, which ruff checks for as 3.10"
+from '>=3.14'; python '>=3.99'; weaker "one newer than ruff knows is held to the default" 'goes from ">=3.14" to ">=3.99": ruff then checks for Python 3.10, its default where it knows none there, and not 3.14'
+own 'target-version = "py312"' 'force-exclude = true' 'exclude = ["ruff.toml"]' | put ruff.toml; from '>=3.12'; python '>=3.8'; passes "4p where the ruff config names the version, requires-python moves nothing"
+
+# 4q. with no root ruff config lint.py passes the version itself, and ruff refuses one it does not know
+recorded 'tiers = "bug"'; rm "$R/ruff.toml"; from '>=3.12'; python '>=3.8'; weaker "an older one with no ruff config" 'ruff then checks for Python 3.8 and not 3.12'
+python '>=3.99'; run; [ "$rc" = 2 ] && says "\`requires-python\` is \">=3.99\", and ruff $VER does not know Python 3.99: take a ruff that does" && ok "4r one newer than ruff knows stops the run by name" || bad "4r"
+from '>=3.6'; own | put ruff.toml; passes "4s a ruff config added, and 3.6 is then read as 3.10, not 3.7"; save x; g update-ref refs/remotes/origin/main HEAD
+rm "$R/ruff.toml"; weaker "one taken away, and it is read as 3.7 again" 'is ">=3.6", and the root ruff config is not the merge-base'"'"'s: ruff then checks for Python 3.7'
 
 # 5. a comment that excuses more than its line
 recorded; for c in '# ruff: noqa' '# flake8: noqa' '# ruff: noqa: F401' '# ruff: file-ignore[F401]' '# ruff: disable[F401]' '# ruff: ignore[F401]'; do
