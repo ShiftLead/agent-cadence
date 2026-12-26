@@ -33,10 +33,7 @@ import ledgerboard as LB
 N = L.N   # nudge_user_attention as ledger.py loaded it: the FormatTooNew it raises is this one's
 
 MINE = ("now", "early", "returned")   # the states in which the move is the person's (`returned`: a session's still)
-# An archived entry that can bear on what an open one waits for: one superseded, whose successor may be open, or one
-# whose Status is no archived word and still names a gate. The rest are left out: on a ledger with 3,000 archived
-# entries they are nine tenths of the time a session start would take.
-BEARS_RE = re.compile(r"superseded|^\*\*blocked by:\*\*.*\b(?:decision|step)\s*\(", re.IGNORECASE | re.MULTILINE)
+STATUS_RE = re.compile(r"^\*\*Status:\*\*[ \t]*(\w+)", re.IGNORECASE | re.MULTILINE)
 
 BoardRead = tuple[str, str, LB.Board]   # (origin URL, the repo's basename, its board), as covers() takes one
 
@@ -90,6 +87,15 @@ def asking(url: str, name: str, board: LB.Board) -> BoardRead:
     return url, name, dataclasses.replace(board, items=items, closed=[])
 
 
+def _bears(archived: str) -> bool:
+    """Whether an archived entry can bear on what an open one waits for: one superseded, whose successor may be open,
+    or one whose Status is no plain archived word, which ledgerboard reads as open. The rest are left out: on a ledger
+    with 3,000 archived entries they are nine tenths of the time the reading takes."""
+    m = STATUS_RE.search(archived)
+    word = LB.first_word(m[1]) if m else ""
+    return word == "superseded" or word not in LB.ARCHIVED_WORDS
+
+
 def _open_alone(io: tuple[LB.Ls, LB.Read]) -> tuple[LB.Ls, LB.Read]:
     """``io`` with a ledger directory's archive left out: its open entries, and nothing else, are read."""
     return (lambda path: None if path == f"{L.LEDGER_DIR_REL}/{LB.LEDGER_ARCHIVE}" else io[0](path)), io[1]
@@ -126,13 +132,13 @@ def _read(out: Needs, root: Path, boards: Sequence[BoardRead], resolve: LB.Resol
         out.readme = io[1](f"{rel}/{LB.LEDGER_README}") or ""
         out.unnumbered = _unnumbered(f"{rel}/{LB.UNNUMBERED_DIR}", io)
     with LB.prefixed(names), LB.one_run():   # one run: each text is parsed once for all of what follows
-        bears = "\n\n".join(part for _, part in LB._sections(archive) if BEARS_RE.search(part))
+        bears = "\n\n".join(part for _, part in LB._sections(archive) if _bears(part))
         found = LB.person_needs([text, bears], today, resolve)
         if not found:
             return True
         held, files = LB._placeheld(text)   # an entry with no number yet has fields too
-        heads = {files.get(e["id"], e["id"]): e for e in LB.entries(held)}
-        bodies = {} if out.moved else dict(LB._sections(text))
+        heads = {files.get(e["id"], e["id"]): e for t in (bears, held) for e in LB.entries(t)}
+        bodies = {} if out.moved else dict([*LB._sections(bears), *LB._sections(text)])
         repo = LB.origin_path(G.origin_url(root)) or root.name
         for r in found:
             e = heads[r["id"]]

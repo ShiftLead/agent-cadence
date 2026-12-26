@@ -1682,7 +1682,8 @@ class LedgerRows:
                  board_of: Callable[[int], Board | None]) -> None:
         self.rows, self.board_of, self.got = rows, board_of, {}
         self.boards: list | None = None
-        self.left: float | None = None   # at session start: the time the other repos' ledgers, only counted, still have
+        self.left: float | None = None   # at session start: the time the ledgers but this repo's own still have
+        self.count = False               # the rows read from here on are only counted
         self.error = ""
         try:
             import ledger_needs as K  # sibling SYNC script, loaded here alone: it reads boards through this one
@@ -1715,7 +1716,7 @@ class LedgerRows:
                 return self.got[i]
             t0 = time.monotonic()
             self.got[i] = self.K.read(label, root, self._boards(), self.roster, self.today,
-                                      count=self.left is not None)
+                                      count=self.count)
             if self.left is not None:
                 self.left -= time.monotonic() - t0
         return self.got[i]
@@ -1741,10 +1742,10 @@ def ledger_unread_line(unread: list[tuple[str, str]]) -> str | None:
             + "; ".join(f"{label} ({_clip(why)})" for label, why in unread))
 
 
-def _capped(lines: list[str], what: str = "more") -> list[str]:
+def _capped(lines: list[str]) -> list[str]:
     """The session-start cap (TD-039): the first DUE_ONLY_LIST_CAP lines, then how many more."""
     extra = len(lines) - DUE_ONLY_LIST_CAP
-    return lines[:DUE_ONLY_LIST_CAP] + ([f"  … and {extra} {what} — run /attention"] if extra > 0 else [])
+    return lines[:DUE_ONLY_LIST_CAP] + ([f"  … and {extra} more — run /attention"] if extra > 0 else [])
 
 
 def start_needs(led: LedgerRows, mine: list[int], where: str) -> list[str]:
@@ -2121,10 +2122,8 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
             print(f"⚠ {' and '.join(parts)} {where} — "
                   "run /attention for the full report (cadence.md §3):")
             listed = newer_lines + decided_lines + due_lines + bad_lines + watch_lines
-            for ln in listed[:DUE_ONLY_LIST_CAP]:
+            for ln in _capped(listed):
                 print(ln)
-            if len(listed) > DUE_ONLY_LIST_CAP:
-                print(f"  … and {len(listed) - DUE_ONLY_LIST_CAP} more — run /attention")
             if n_escalate and not unattended:
                 # Counts every surfacing item, listed or past the cap — so never "of them".
                 print(f"⚠ {n_escalate} item(s) overdue past their repo's escalate-overdue-days across these boards — "
@@ -2132,6 +2131,8 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
         # TD-393: the ledgers. `mine` is what the lines above are about: this repo's, or in the machine-wide line all.
         mine = [own_idx] if own_idx is not None else list(range(len(rows)))
         where = f"in {rows[own_idx][0]}" if own_idx is not None else "across this machine's repos"
+        if own_idx is None:   # the machine-wide line lists every repo's: the budget holds there too
+            led.left = DUE_LEDGER_BUDGET
         unread = [(rows[i][0], why) for i in mine if (why := led.unread(i))]
         if unattended:
             for ln in start_answers(led, mine, where, unattended=True):
@@ -2153,7 +2154,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
             print(f"⚠ board(s) over their repo's board-size-warn — triage them (`board_edit.py done`; durable debt "
                   f"`ledger.py new` first): {', '.join(oversized)}")
         led_elsewhere: dict[str, int] = {}
-        led.left = DUE_LEDGER_BUDGET
+        led.left, led.count = DUE_LEDGER_BUDGET, True
         for i in range(len(rows)):
             if i in mine:
                 continue

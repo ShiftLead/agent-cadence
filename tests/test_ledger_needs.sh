@@ -133,7 +133,7 @@ ledger here 4; printf '%s\n%s\n%s\n' "$TMP/here" "$TMP/old" "$TMP/new" > "$REG"
 out=$(start here --unattended)
 grep -qxF "ℹ 1 due and 17 on the ledger waiting on the person in 2 other repo(s) (most overdue: new 3d) — /attention all for every repo (cadence.md §3.9)" <<< "$out" \
   && [ "$(wc -l <<< "$out")" = 1 ] && ok "another repo's are one count, a covered one counted once" || bad "elsewhere: $out"
-grep -q "1 open.*2 on the ledger waiting on the person — /attention old" <<< "$(full here)$(full here | sed 's/2 open/1 open/')" && ok "/attention folds another repo's to its count" || bad "folded: $(full here)"
+out=$(full here); grep -qxF "  2 open, 1 due, 2 on the ledger waiting on the person — /attention old for its items" <<< "$out" && ok "/attention folds another repo's to its count" || bad "folded: $out"
 out=$(ATTENTION_DUE_LEDGER_BUDGET=0 start here)
 grep -q "ledger not read.*old (no time left at session start); new (no time left" <<< "$out" && ok "a ledger there was no time for is named, never counted as empty" || bad "budget: $out"
 ledger newer 9; printf '%s\n%s\n' "$TMP/here" "$TMP/newer" > "$REG"
@@ -163,6 +163,46 @@ grep -q "^ℹ 1 on the ledger waiting on the person in 1 other repo(s) (none ove
 git -C "$TMP/old" add -A; git -C "$TMP/old" commit -qm x; git init -q --bare -b main "$TMP/old.git"; git -C "$TMP/old" remote add origin "$TMP/old.git"; git -C "$TMP/old" push -q origin main 2>/dev/null
 entry old TD-006 High "$G" "$(ask unmerged-question)\n"; echo "$TMP/old" > "$REG"
 out=$(start old); grep -q "bare-question" <<< "$out" && ! grep -q "unmerged-question" <<< "$out" && ok "the ledger is origin's default branch, so a branch's question is not asked yet" || bad "origin: $out"
+
+# --- 5) the review of PR #509: each break it made that no case above caught ------------------------------
+ledger fam 2 "Prefix: FM\n"; board fam
+entry fam FM-007 High "$G" "$(ask parent-question)\n"
+entry fam FM-008 High "$G**Part of:** FM-007\n" "$(ask part-question)\n"
+entry fam FM-009 High "$G" "$(ask decided-question)\n"
+add fam --kind decide --text "parent-question?" --due "$(d today)" --context "FM-007 decision (Alex)" --part FM-008 --answer "Go — I will go" --answer "No — I will stop" --lift Go --detail "$DET"
+add fam --kind decide --text "decided-question?" --due "$(d today)" --context "FM-009 decision (Alex)" --answer "Go — I will go" --answer "No — I will stop" --lift Go --detail "$DET"
+f=$(grep -l "decided-question" "$TMP/fam/docs/user_attention/"2*.md)
+(cd "$DC/files/scripts" && python3 -m ledgerboard.board decide --id "$(basename "$f" .md)" --answer No --by Alex --board "$TMP/fam/docs/user_attention.md") >/dev/null
+echo "$TMP/fam" > "$REG"; out=$(start fam)
+grep -q "decided: No.*decided-question" <<< "$out" && grep -q "parent-question" <<< "$out" && ! grep -q "on the ledger" <<< "$out" \
+  && ok "a part its parent's item lists, a decided item, and a repo's own prefix: each covered" || bad "fam: $out"
+due=$(cd "$TMP/fam" && python3 "$N" --report --json --due-only | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["boards"][0]["ledger"]["needs"]))')
+[ "$due" = 0 ] && ok "--json --due-only leaves a covered one to its item" || bad "json due-only: $due"
+git clone -q "$TMP/old.git" "$TMP/old2" 2>/dev/null; printf '%s\n%s\n' "$TMP/old" "$TMP/old2" > "$REG"
+[ "$(python3 "$N" --report --json 2>/dev/null | python3 -c 'import json,sys; print([sum(r["covered_by"] is not None for r in b["ledger"]["needs"]) for b in json.load(sys.stdin)["boards"]])')" = "[2, 2]" ] \
+  && ok "two clones of one repo: each gate covered by its board, once" || bad "two clones"
+out=$(cd "$TMP" && ATTENTION_DUE_LEDGER_BUDGET=0 python3 "$N" --report --due-only 2>&1)
+grep -q "ledger not read.*no time left" <<< "$out" && ok "the machine-wide line keeps to the budget too" || bad "machine budget: $out"
+mkdir -p "$TMP/part"; cp -R "$DC/files/scripts/nudge_user_attention.py" "$DC/files/scripts/entry_id.py" "$DC/files/scripts/ledgerboard" "$TMP/part/"
+out=$(cd "$TMP/old" && python3 "$TMP/part/nudge_user_attention.py" --report --due-only --own-board "$TMP/old/docs/user_attention.md" 2>/dev/null)
+grep -q "ledger not read.*old (ModuleNotFoundError" <<< "$out" && ok "an install without the reader says the ledger was not read" || bad "no module: $out"
+printf '## TD-005: odd\n\n**Priority:** Low\n**Status:** Open\n**Blocked-by:** decision (Alex)\n\n**Why:** x.\n' > "$TMP/wait/docs/ledger/archive/TD-005.md"
+echo "$TMP/wait" > "$REG"; grep -q "TD-005 (question" <<< "$(start wait)" && ok "a file in the archive whose Status is still Open is read as ledgerboard reads it" || bad "odd archive: $(start wait)"
+ledger many 4; mkdir -p "$TMP/many/docs/ledger/unnumbered"
+for i in $(seq 10 23); do printf '## t%s\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** x.\n' "$i" > "$TMP/many/docs/ledger/unnumbered/$(d today)-000000$i.md"; done
+printf '%s\n' "$TMP/many" > "$REG"; out=$(start many --unattended)
+[ "$(grep -c '^  • ' <<< "$out")" = 12 ] && grep -q "… and 2 more" <<< "$out" && ok "the answers and files are twelve at most too" || bad "file cap: $out"
+entry many TD-001 High "$G" "$(ask long-one)\n\n**Context:** a\n$(seq -f '- line %g' 1 30)\n\n"
+printf '%s\n%s\n' "$TMP/here" "$TMP/many" > "$REG"
+grep -q "more line(s) — --json has them all" <<< "$(full many)" && ok "a long context is cut in the text" || bad "detail cap: $(full many)"
+grep -qxF "  1 on the ledger waiting on the person — /attention many for its items" <<< "$(full here)" && ok "a moved repo with no board keeps its count when folded" || bad "folded moved: $(full here)"
+F="$TMP/many/docs/ledger/unnumbered/$(d today)-00000010.md"; chmod 000 "$F"
+if [ -r "$F" ]; then ok "an unreadable unnumbered file (skipped: this user reads everything)"; else
+  grep -q "ledger not read.*00000010.md is there and could not be read" <<< "$(start many)" && ok "an unnumbered file that cannot be read is named" || bad "unnumbered chmod: $(start many)"; fi
+chmod 644 "$F"
+touch "$TMP/many/docs/cadence-sync.lock"; git -C "$TMP/many" add -A; git -C "$TMP/many" commit -qm x; git init -q --bare -b main "$TMP/many.git"
+git -C "$TMP/many" remote add origin "$TMP/many.git"; git -C "$TMP/many" push -q origin main 2>/dev/null
+grep -q "still carries synced cadence copies" <<< "$(full many --fetch)" && ok "a moved repo with no board still has its pin judged" || bad "pin: $(full many --fetch)"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
