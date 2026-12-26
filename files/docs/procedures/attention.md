@@ -1,7 +1,7 @@
 <!-- SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/docs/procedures/attention.md
      Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR. -->
 
-# Attention — machine-wide board report
+# Attention — machine-wide report
 
 Answer "what needs the user's attention across all repos on this machine?" in one shot.
 Thin wrapper around the report mode of the synced nudge script — never reimplement its
@@ -18,13 +18,13 @@ python3 scripts/nudge_user_attention.py --report --repo <name>      # /attention
 python3 scripts/check_tmp.py --report                               # every form: this machine's temp filesystem (TD-154)
 ```
 
-**Which repos are shown in full (TD-146):** with no argument, this repo's board — the one under
+**Which repos are shown in full (TD-146):** with no argument, this repo's ledger and board — the one under
 the session's checkout; in a constellation's sibling (§9.12), name the home's board instead — in
-full, and every other roster repo folded to one line: its open and due counts and its most
-overdue item's age, plus any line saying the row could not be read (a missing roster path, an
+full, and every other roster repo folded to one line: its open and due counts, its most
+overdue item's age and how many on its ledger wait on the person, plus any line saying the row could not be read (a missing roster path, an
 unreadable board or setting, a failed fetch), so nothing elsewhere is hidden, only folded; its
-sweep, size and archive warnings wait for its own view. A repo with no board and not on the
-roster gets every board in full. *all* is every board in full; a repo's name (as the report's
+sweep, size and archive warnings wait for its own view. A repo with no board, no ledger and not on
+the roster gets every board in full. *all* is every board in full; a repo's name (as the report's
 `==` headings print it, or its path where two roster repos share a name) shows that repo in full
 and folds the rest, and a name that matches none, or more than one, exits 2 saying which. The
 header line counts every board either way. `--json` refuses `--own-board` and `--repo`: a tool
@@ -51,6 +51,17 @@ repos are skipped; discovery scans the authenticated user + orgs unless
 empty/missing = scan all of GitHub). Every failure mode (gh or glab missing,
 unauthenticated, per-repo 403/5xx, truncated listing, budget exhaustion) degrades to a
 ⚠ note in the tier — surface those notes; absence of a note is the coverage claim.
+
+**What waits on the person on the ledger (TD-393, cadence.md §3.9.1):** under each repo's board, its open
+entries' questions and steps, read by `ledger_needs.py` through ledgerboard's `person_needs()` from the
+ledger at origin's default branch as last fetched. In a moved repo (`Ledgerboard: 4`) that is the whole of it:
+what has a due day first, then by priority, each with its answers and context; how many the person put off
+with *Not yet*, and the next day one asks again; the answers waiting for a session; the files waiting for a
+number. Its board holds notes, a repo with none is not warned of, and its sweep stamps are the ledger's. In any
+other repo only a question that no open board item asks is listed, since the item is the one place to answer it.
+`--json` has all of it per repo, as `ledger`: `needs` (each record, with `covered_by` naming the item that asks
+it), `unnumbered`, `moved`, `source` and `problem`. A *ledger not read* line means what waits there is not known:
+say so, and never read it as nothing waiting.
 
 ## Present
 

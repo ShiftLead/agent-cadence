@@ -53,9 +53,11 @@
 # (71 items, ~4,200 tokens on one machine), so it gets its own repo's board only, with no
 # fetch: `--report --due-only --unattended --own-board <project>/docs/user_attention.md` — since
 # TD-146 with the one line counting other repos' due items, read from disk (no gh call); nothing of its own
-# when that repo has no board. Since TD-351 `--unattended` lists only the items a session can act on
+# when that repo has no board and its ledger asks nothing. Since TD-351 `--unattended` lists only the items a session can act on
 # (decided, replied to, a due watch, an unreadable date, a newer-format board) and gives the rest, which
-# wait on the person, as one line of counts, with no advice to file or triage them. No fetch also
+# wait on the person, as one line of counts, with no advice to file or triage them. Since TD-393 both
+# lines read the repo's ledger beside its board: the person's questions and steps (counts alone for an
+# unattended session), their answers waiting for a session and the files waiting for a number. No fetch also
 # means no open-PR line (TD-052 rides the fetch): such a session's brief has it list PRs itself. Unattended is CADENCE_ATTENTION_SCOPE=own
 # and nothing else (=machine forces the full line; any launcher can set either — ShiftLead
 # sets it on every launch, `own` for an unattended session, since its PR #1306). Unset or

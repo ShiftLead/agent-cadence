@@ -169,6 +169,23 @@ def board_of(root: Path) -> tuple[tuple | None, str]:
     return (origin_url(root), root.name, board), source
 
 
+def ledger_texts(root: Path, io: tuple[LB.Ls, LB.Read]) -> tuple[str, str | None, str]:
+    """(where, the ledger's text or None for no ledger, its archive's) of the repo ``io`` reads. Unreadable when a
+    file of either is there and cannot be read: an entry file that failed is never a missing entry."""
+    rel = L.ledger_at(root, io)
+    if rel == L.LEDGER_REL:
+        read(io, rel, root.name)
+        read(io, L.ARCHIVE_REL, root.name)
+        text, arch = L.read_pair(rel, L.ARCHIVE_REL, io)
+        return rel, text, arch
+    for d in (rel, f"{rel}/{LB.LEDGER_ARCHIVE}", f"{rel}/{LB.UNNUMBERED_DIR}"):
+        for name in io[0](d) or []:
+            if not name.endswith("/"):   # an ls lists a subdirectory with `/` (v3.0)
+                read(io, f"{d}/{name}", root.name)
+    text, arch = L.read_pair(rel, None, io)
+    return rel, text, arch
+
+
 def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, today_local: date,  # noqa: C901  [cadence-baseline: C901]
          reask_days: int = LB.SWEEP_REASK_DAYS, event_age_days: int = LB.SWEEP_EVENT_AGE_DAYS) -> dict:
     """The sweep's plan for the repo at ``top``: sweep()'s ``{to_file, to_close, lifts}``, with ``repo``,
@@ -178,17 +195,7 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
     repo = LB.origin_path(url) or top.name
     try:
         io, source = tree_io(top)
-        rel = L.ledger_at(top, io)
-        arel = L.ARCHIVE_REL if rel == L.LEDGER_REL else None
-        if rel == L.LEDGER_REL:
-            read(io, rel, top.name)
-            read(io, arel, top.name)
-        else:   # every entry file and archived one: a failed read is no plan, never a missing entry
-            for d in (rel, f"{rel}/{LB.LEDGER_ARCHIVE}"):
-                for name in io[0](d) or []:
-                    if not name.endswith("/"):   # an ls lists a subdirectory with `/` (v3.0)
-                        read(io, f"{d}/{name}", top.name)
-        text, arch = L.read_pair(rel, arel, io)
+        rel, text, arch = ledger_texts(top, io)
         # host-log (TD-230): the repo's sources from the same tree as the ledger, never the checkout's
         runner.log_sources = read(io, E.LOG_SOURCES, top.name) or ""
         own, _ = board_of(top)
