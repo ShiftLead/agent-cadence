@@ -174,6 +174,9 @@ out=$(PATH="$NOLAUNCH" git -C "$TMP/pin-w" push origin HEAD:refs/heads/topic4 2>
 [ $rc -eq 0 ] && [ -n "$(remote "$C" topic4)" ] && grep -q "no agent-cadence launcher is on PATH .*install -m 755 launcher/agent_cadence.py" <<< "$out" \
   && ! grep -q COPY-RAN "$TMP/launched" && ok "pinned, no launcher: the install line, fail open, never the copy" || bad "no launcher rc=$rc: $out"
 PATH="$NOLAUNCH" blocked "pinned, no launcher: main is still guarded" "$C" "$TMP/pin-w" origin HEAD:main
+# the shim's own guard, with nothing behind it: a source typed with spaces is read from the line's end (TD-406)
+PATH="$NOLAUNCH" git -C "$TMP/pin-w" commit -q --allow-empty -m 'some words here' 2>/dev/null
+PATH="$NOLAUNCH" blocked "pinned, no launcher: a source typed with spaces does not reach main" "$C" "$TMP/pin-w" origin 'HEAD^{/some words here}:refs/heads/main'
 out=$(PATH="$NOLAUNCH" ALLOW_MAIN_PUSH=1 git -C "$TMP/pin-w" push origin HEAD:main 2>&1); rc=$?
 [ $rc -eq 0 ] && [ "$(remote "$C" main)" = "$(git -C "$TMP/pin-w" rev-parse HEAD)" ] && ok "pinned, no launcher: ALLOW_MAIN_PUSH=1 still overrides the inline guard" || bad "override rc=$rc: $out"
 # no pin, the copy gone: the inline guard still holds main (it used to fail open entirely)

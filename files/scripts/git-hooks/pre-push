@@ -39,7 +39,11 @@ default_branch() {
 DEFAULT="$(default_branch .)"
 input="$(cat)"   # git's ref lines, read once: the guard reads them, then the scan
 
-while read -r _local_ref _local_sha remote_ref _remote_sha; do
+# Each line is `<local ref> <local sha> <remote ref> <remote sha>`, and the local ref is as the person typed it, spaces
+# and all (`HEAD^{/fix the bug}`), so a line is read from its end, here, in the shim's guard and in check_secrets.py's
+# pushed_refs() (TD-406).
+while read -r line; do
+    rest="${line% *}"; remote_ref="${rest##* }"
     if { [ "$remote_ref" = "refs/heads/main" ] || [ "$remote_ref" = "refs/heads/$DEFAULT" ]; } \
         && [ "${ALLOW_MAIN_PUSH:-0}" != "1" ]; then
         echo "pre-push: BLOCKED — direct push to ${remote_ref#refs/heads/} (the default branch; cadence.md §4.1: use a PR)." >&2
@@ -71,7 +75,8 @@ case "$rc" in
     3) exit 1 ;;
 esac
 commits=""
-while read -r _local_ref local_sha _remote_ref _remote_sha; do
+while read -r line; do
+    rest="${line% * *}"; local_sha="${rest##* }"   # from its end, as above
     case "$local_sha" in *[!0]*) commits="$commits $local_sha" ;; esac
 done <<< "$input"
 [ -n "$commits" ] || exit 0   # deletions alone: nothing to scan

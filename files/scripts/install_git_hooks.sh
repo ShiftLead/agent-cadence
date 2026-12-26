@@ -114,11 +114,13 @@ for src in "$here"/git-hooks/*; do
             echo "  WARN  $here/git-hooks/pre-push has no default_branch() — the shim's inline guard holds main only" >&2
             guard_fn='default_branch() { echo main; }'
         fi
-        # the refs git sends on stdin are read once, by the guard, and handed on to the hook
+        # the refs git sends on stdin are read once, by the guard, and handed on to the hook; each line is read
+        # from its end, as pre-push reads it, since a typed local ref may hold spaces (TD-406)
         guard="input=\$(cat)
 $guard_fn
 DEFAULT=\"\$(default_branch .)\"
-while read -r _local_ref _local_sha remote_ref _remote_sha; do
+while read -r line; do
+    rest=\"\${line% *}\"; remote_ref=\"\${rest##* }\"
     if { [ \"\$remote_ref\" = \"refs/heads/main\" ] || [ \"\$remote_ref\" = \"refs/heads/\$DEFAULT\" ]; } \\
         && [ \"\${ALLOW_MAIN_PUSH:-0}\" != \"1\" ]; then
         echo \"pre-push: BLOCKED — direct push to \${remote_ref#refs/heads/} (the default branch; cadence.md §4.1: use a PR).\" >&2
