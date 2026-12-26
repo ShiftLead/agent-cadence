@@ -52,7 +52,7 @@ echo "tester/thing" > "$FAKE/slug"
 
 # 1) clean repo: --check exits 0, no PATCH
 reset_fixture true false false true
-out=$(bash "$S" --check tester/thing 2>&1); rc=$?
+out=$(bash "$S" --check --no-required-precheck tester/thing 2>&1); rc=$?
 if [ "$rc" = 0 ] && echo "$out" | grep -q "clean: nothing to change" && ! grep -q PATCH "$FAKE/calls.log"; then
   ok "--check on a clean repo exits 0 and writes nothing"; else bad "clean --check (rc=$rc): $out"; fi
 
@@ -123,7 +123,7 @@ out=$(bash "$S" --check tester/thing 2>&1); rc=$?
 
 # 5c) --no-auto-delete leaves auto-delete out of the check and the apply
 reset_fixture true false false false
-out=$(bash "$S" --apply --yes --no-auto-delete tester/thing 2>&1); rc=$?
+out=$(bash "$S" --apply --yes --no-auto-delete --no-required-precheck tester/thing 2>&1); rc=$?
 if [ "$rc" = 0 ] && echo "$out" | grep -q "clean: nothing to change" && ! grep -q PATCH "$FAKE/calls.log" && ! echo "$out" | grep -q delete_branch_on_merge; then
   ok "--no-auto-delete: auto-delete neither checked nor applied"; else bad "--no-auto-delete (rc=$rc): $out"; fi
 
@@ -189,7 +189,7 @@ out=$(cd "$W" && bash "$S" 2>&1); rc=$?
   && echo "$out" | grep -q "no precheck set: what a session can run" \
   && ok "PR workflows named from on: (block and inline, _target too), not from a job's if: or a comment; exit unchanged" || bad "pr workflows (rc=$rc): $out"
 printf 'precheck = "make check"\n' > "$W/docs/cadence.toml"
-out=$(cd "$W" && bash "$S" 2>&1)
+out=$(cd "$W" && bash "$S" --no-required-precheck 2>&1)
 echo "$out" | grep -q "precheck is set: keep in CI only what a session cannot easily run" && ok "…with precheck set, CI keeps what a session cannot run" || bad "pr workflows precheck: $out"
 rm "$W/.github/workflows/ci.yml" "$W/.github/workflows/inline.yaml"
 out=$(cd "$W" && bash "$S" 2>&1)
