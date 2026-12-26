@@ -31,9 +31,10 @@ copy() {
   (cd "$DC" && git ls-files -z -- README.md ruff.toml 'files/scripts/*.py' 'launcher/*.py' | xargs -0 cp --parents -t "$R") \
     && sed -i -E 's/Python 3\.[0-9]+ or later/Python 3.11 or later/' "$R/README.md" && git init -q "$R" && git -C "$R" add -A
 }
-caught() {   # caught NAME FILE TEXT — with TEXT at FILE's end, the check fails and names the file
-  copy; printf '%s\n' "$3" >> "$R/$2"; parses "$R"
-  [ "$rc" = 1 ] && says "$2:" && says "invalid-syntax" && ok "$1" || bad "$1"
+caught() {   # caught NAME FILE TEXT [SETTING] — with TEXT at FILE's end, the check fails and names that line, whatever SETTING ruff.toml opens with
+  copy; [ -z "${4:-}" ] || sed -i "1i $4" "$R/ruff.toml"
+  printf '%s\n' "$3" >> "$R/$2"; parses "$R"
+  [ "$rc" = 1 ] && grep -qE "^$2:$(wc -l < "$R/$2"):[0-9]+: invalid-syntax" <<< "$out" && ok "$1" || bad "$1"
 }
 QUOTES="X = f\"{'a' + f\"{1}\"}\""   # the fault lint.py held: only 3.12 reads it
 caught "2 an f-string that reuses its quotes is caught in a script" files/scripts/forge.py "$QUOTES"
@@ -41,6 +42,7 @@ caught "2a and in the launcher" launcher/words.py "$QUOTES"
 caught "2b and in the vendored package, which the linter skips" files/scripts/ledgerboard/board.py "$QUOTES"
 caught "2c so is a type parameter, 3.12's too" files/scripts/lint.py 'def g[T](x: T) -> T: return x'
 caught "2d a noqa does not excuse it" files/scripts/forge.py "$QUOTES  # noqa"
+caught "2e nor does a ruff.toml that leaves the file out even where it is named" files/scripts/ledgerboard/board.py "$QUOTES" "force-exclude = true"
 
 copy; printf '%s\n' "$QUOTES" >> "$R/launcher/words.py"; sed -i 's/Python 3\.11 or later/Python 3.12 or later/' "$R/README.md"; parses "$R"
 [ "$rc" = 0 ] && says "Python 3.12" && ok "3 the version is the README's: with 3.12 there, the same line passes" || bad "3 the README's version"
