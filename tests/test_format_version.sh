@@ -8,6 +8,7 @@
 # --json, --due-only, nudge mode), check_cadence.py's ledger row; and that `Ledgerboard: 1`,
 # declared or not, reads as before.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

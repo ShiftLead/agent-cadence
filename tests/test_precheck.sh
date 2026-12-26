@@ -4,6 +4,7 @@
 # `pr view` from a fixture and logging status POSTs; origin is a bare repo serving the PR's
 # head under refs/pull/<n>/head, as GitHub does. HOME and git's global config are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/precheck.py"
 TMP=$(mktemp -d)

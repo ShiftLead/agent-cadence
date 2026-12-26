@@ -26,6 +26,7 @@
 # Lives at the repo root, not in tests/, so the suite loop never runs it. Tooling; never
 # synced.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo, and a suite would write there (TD-409)
 # The suites that take longest, longest first (seconds in TD-352's Log). A name DIR lacks is passed over.
 LONGEST=(test_check_cadence.sh)
 

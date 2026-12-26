@@ -5,6 +5,7 @@
 # Offline: real pushes into bare remotes in a temp dir, with a stand-in scanner on PATH that answers with reports captured
 # from the real one (tests/fixtures/betterleaks/). A planted "secret" is the word PLANTED-<word>.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 . "$DC/tests/fixtures/secrets_repo.sh"
 R="$TMP/r"; mkrepo "$R"

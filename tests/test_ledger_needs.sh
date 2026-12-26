@@ -3,6 +3,7 @@
 # that has not moved (its board may ask an entry's question) and one that has (Ledgerboard: 4: the entry is the one
 # place, the board holds notes or is not there). Offline: fixture repos with no origin, so each ledger is read from its tree.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 N="$DC/files/scripts/nudge_user_attention.py"

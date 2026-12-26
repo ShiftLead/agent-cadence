@@ -5,6 +5,7 @@
 #                                        after a change of the cases, of what lint.py asks of ESLint, or of the set
 # ESLINT_INSTALLS names a folder to keep the installs in, or to find them.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 command -v npm >/dev/null || { echo "SKIP: npm not installed"; echo; echo "0 passed, 0 failed (1 skipped)"; exit "$([ -n "${CI:-}" ] && echo 1 || echo 0)"; }
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT

@@ -9,6 +9,7 @@
 # refs/remotes/origin/main is set by hand); the fallback's ls-remote is intercepted in
 # process. HOME, XDG_CONFIG_HOME, AGENT_CADENCE_REG_DIR and git's global config are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

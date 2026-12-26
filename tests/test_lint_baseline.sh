@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # lint.py --baseline and --fix-stale (TD-331): what they write on a line and in docs/lint-baseline.json, what they
 # refuse, and that what they leave passes. The design is docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §3.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
 # 1. each fault is excused on its line and marked; an author's reason stays; RUF100 is never recorded

@@ -8,6 +8,7 @@
 # --by picks among two people's decisions; the usage errors write nothing.
 # Offline: the origin is a local bare repo, `ao` a PATH shim, HOME/XDG and the roster temp dirs.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC   # the board's and the ledger's dates agree
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"

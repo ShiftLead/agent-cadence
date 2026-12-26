@@ -12,6 +12,7 @@
 # unknown repo, memory, verdict or a bad --where, and runs nowhere without an own layer; from a
 # roster repo's checkout, clone names the layer clone and refuses one off its default branch or dirty.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/memory_harvest.py"
 TMP=$(mktemp -d)

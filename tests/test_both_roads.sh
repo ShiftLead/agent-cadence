@@ -14,6 +14,7 @@
 #
 # Offline: reads this repo's files, writes a scratch repo; HOME is a temp dir.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -21,7 +22,7 @@ export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/r
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 mkdir -p "$HOME" "$AGENT_CADENCE_REG_DIR"
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE SHIFTLEAD_SESSION AGENT_NAME CADENCE_REPO_ROOT
+unset SHIFTLEAD_SESSION AGENT_NAME CADENCE_REPO_ROOT
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }

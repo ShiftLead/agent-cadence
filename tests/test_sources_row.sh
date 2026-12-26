@@ -5,6 +5,7 @@
 # person: a PR changing log-sources.toml (PERSON_PATHS) fails while open — the person merges it, never a session.
 # Offline: temp git repos with a bare origin; HOME/XDG_CONFIG_HOME are temp; no dates are judged (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

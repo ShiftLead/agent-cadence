@@ -5,6 +5,7 @@
 # (git's own lockfile handlers do the same; SIGKILL runs no handler). HOME and
 # XDG_CONFIG_HOME are temp dirs, so the real roster is never read.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NUDGE="$DC/files/scripts/nudge_user_attention.py"
 CHANGES="$DC/files/scripts/cadence_changes.py"

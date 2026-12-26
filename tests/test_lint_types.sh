@@ -3,6 +3,7 @@
 # test_lint_types_config.sh, _pr.sh and _measure.sh hold the rest. The design is
 # docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §3, §4 and §7. Offline: basedpyright's answers are the real one's, captured
 # (tests/fixtures/checker); tests/tools/test_lint_types_real.sh runs these same cases on the real one.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 . "$DC/tests/fixtures/lint_types.sh"
 

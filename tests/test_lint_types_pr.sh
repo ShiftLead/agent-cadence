@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # What a pull request may not do to the type checker's record, its config and its excuses (TD-333; see test_lint_types.sh). Offline.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 . "$DC/tests/fixtures/lint_types.sh"
 

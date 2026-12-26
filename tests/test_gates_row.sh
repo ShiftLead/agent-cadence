@@ -6,6 +6,7 @@
 # Offline: temp git repos with a bare origin; HOME/XDG_CONFIG_HOME are temp. The fixtures' dates are
 # ledgerboard's own and are not judged by these two verdicts (no date window), so they do not rot (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"

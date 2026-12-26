@@ -3,6 +3,7 @@
 # with its [lint] table live and an empty record; one with code has the table commented out, the measured tiers in it, and
 # is told the counts and the next step; a docs/cadence.toml that exists gets none, and is told the table. Offline, with
 # the real ruff: the "agent-cadence clone" is a clone of a bare origin built from this checkout, as in test_adopt.sh.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT   # the launcher's cached trees are read-only
 export XDG_CACHE_HOME="$TMP/cache"

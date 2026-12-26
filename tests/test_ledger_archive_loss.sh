@@ -6,6 +6,7 @@
 # but never failed. (tests/test_ledger_archive.sh is this repo's own archive; this is the check every
 # repo runs.) Offline, fixture-driven: temp repos, no origin, HOME/XDG and the roster in a temp dir.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEDGER_PY="$DC/files/scripts/ledger.py"
 TMP=$(mktemp -d)

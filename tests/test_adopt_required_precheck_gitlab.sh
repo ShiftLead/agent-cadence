@@ -2,6 +2,7 @@
 # adopt_repo_settings.sh's last row, required_precheck (TD-427), on GitLab (*Pipelines must succeed*) and on a host no
 # backend reads. GitHub's is tests/test_adopt_required_precheck.sh. Offline: tests/fixtures/scanning_forge.sh.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/files/scripts/adopt_repo_settings.sh"
 . "$ROOT/tests/fixtures/scanning_forge.sh"

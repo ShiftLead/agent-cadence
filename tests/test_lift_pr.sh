@@ -9,6 +9,7 @@
 # Offline: temp git repos with a bare origin and a stub forge; HOME/XDG_CONFIG_HOME are temp. The fixtures'
 # dates are ledgerboard's own, and created_at is given to match them, so nothing reads the run date (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"

@@ -6,6 +6,7 @@
 # Offline: origin/main is a ref made with update-ref, never fetched; `gh` is a PATH shim answering
 # `gh api <path>` from fixture files. HOME, XDG_CONFIG_HOME, AGENT_CADENCE_REG_DIR and git config are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

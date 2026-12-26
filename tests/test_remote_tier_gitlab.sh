@@ -9,6 +9,7 @@
 # GIT_ALLOW_PROTOCOL=file stops a fetch of a fixture's https origin before it leaves; the default
 # board is a fixture's, never this checkout's (TD-369).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

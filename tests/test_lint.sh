@@ -2,6 +2,7 @@
 # This repo's own code passes the lint set it takes (TD-336, cadence.md §4.12.13): lint.py over this checkout, compared
 # with its merge-base with origin's default branch (the precheck itself takes the base the pull request names). Then what docs/cadence.toml's [lint] and ruff.toml ask for, tried on a
 # fixture that holds the same two files. With no ruff it is a SKIP, which fails under CI (lint_repo.sh).
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
 out=$(python3 "$LINT" --repo "$DC" 2>&1); rc=$?

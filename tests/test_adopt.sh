@@ -6,6 +6,7 @@
 # Offline and fixture-driven: the "agent-cadence clone" is a clone of a temp bare origin built from
 # this checkout's launcher/, files/ and sync.sh; HOME, XDG and the roster are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT   # the launcher's cached trees are read-only

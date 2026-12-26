@@ -4,12 +4,13 @@
 # launcher's cache, never the repo. Offline: the source, the consumer and its origin are local
 # repos; the cache is a scratch XDG_CACHE_HOME. Dates derive from the run date (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/config" XDG_CACHE_HOME="$TMP/cache"; mkdir -p "$HOME"
-unset SHIFTLEAD_SESSION CADENCE_ATTENTION_SCOPE GIT_DIR GIT_WORK_TREE
+unset SHIFTLEAD_SESSION CADENCE_ATTENTION_SCOPE
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }

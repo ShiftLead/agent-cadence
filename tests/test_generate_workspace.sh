@@ -10,6 +10,7 @@
 # Fully offline: real git repos in a tmpdir, no origins needed (this script only
 # reads `git worktree list` and the filesystem).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/generate_workspace.sh"
 TMP=$(mktemp -d)

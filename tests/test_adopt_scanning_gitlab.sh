@@ -2,6 +2,7 @@
 # adopt_repo_settings.sh's scanning table on GitLab (TD-372; TD-327's design, *On GitLab*): push protection with Ultimate
 # alone, the pipeline's jobs, Auto DevOps, and what --apply writes. Offline: tests/fixtures/scanning_forge.sh.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/files/scripts/adopt_repo_settings.sh"
 . "$ROOT/tests/fixtures/scanning_forge.sh"

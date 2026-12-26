@@ -3,6 +3,7 @@
 # read and by what, test_lint_js_pr.sh what a pull request may not do, test_lint_js_measure.sh the measure and the clean-up, and
 # test_lint_globs.sh the globs. The design is docs/plans/2026-12-24-javascript-and-typescript-lint.md, §1 to §3. Offline: ESLint's
 # answers are the real one's, captured (tests/fixtures/eslint); tests/tools/test_lint_eslint_real.sh runs these cases on the real 9 and 10.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 . "$DC/tests/fixtures/lint_eslint.sh"
 

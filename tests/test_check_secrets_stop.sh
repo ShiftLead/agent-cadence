@@ -3,6 +3,7 @@
 # the hook at 10 seconds, by hand never. The four cases run side by side. tests/test_check_secrets.sh's head says how the
 # stand-in scanner works. Offline.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 . "$DC/tests/fixtures/secrets_repo.sh"
 

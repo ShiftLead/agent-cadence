@@ -7,6 +7,7 @@
 # Not held: a pattern built from pieces in several strings; the Python inside a shell script, but for the same patterns.
 # Offline: reads this repo's files.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

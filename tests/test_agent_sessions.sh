@@ -4,6 +4,7 @@
 # row — gets "cannot see <tool>" when a tool the repo lists (the `agents` setting) cannot be
 # looked at, never "nobody here". Offline: HOME is a temp dir; no real registry is read.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

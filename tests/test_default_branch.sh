@@ -8,6 +8,7 @@
 # Offline: bare repos under a temp dir. HOME, XDG_CONFIG_HOME and git's global/system
 # config point away, so this machine's own init.defaultBranch cannot leak in.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

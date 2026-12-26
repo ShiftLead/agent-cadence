@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The type checker's config, as lint.py reads and judges it, an import it does not find, and the files it leaves out (TD-333; see
 # test_lint_types.sh). Offline.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 . "$DC/tests/fixtures/lint_types.sh"
 

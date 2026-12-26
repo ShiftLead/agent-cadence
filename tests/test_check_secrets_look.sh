@@ -3,6 +3,7 @@
 # nothing the remote had, the exits and texts, the settings file, and the hook through a pin. tests/test_check_secrets.sh's
 # head says how the stand-in scanner works. Offline.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 . "$DC/tests/fixtures/secrets_repo.sh"
 R="$TMP/r"; mkrepo "$R"

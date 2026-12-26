@@ -2,6 +2,7 @@
 # lint.py in a repo whose own ruff runs RUF100 (TD-335): ruff has it on by default, and would call unused the excuse of
 # each rule it does not run itself, so its `ruff check --fix` would delete the record. The design is
 # docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §2. Offline, with the real ruff.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 theirs() { (cd "$R" && ruff check --no-cache --fix . >/dev/null 2>&1); }   # the repo's own `ruff check --fix`
 marks()  { grep -rhoF -- "cadence-baseline" "$R/src" | wc -l; }

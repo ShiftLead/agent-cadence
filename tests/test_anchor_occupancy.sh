@@ -19,6 +19,7 @@
 # Self-contained and machine-agnostic: HOME is overridden so the real registry
 # is never read or written, and the live process is spawned here.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$DC/files/scripts/check_anchor.py"
 [ -f "$GUARD" ] || GUARD="$DC/scripts/check_anchor.py"   # consumer layout

@@ -6,6 +6,7 @@
 # holds back is test_gate_sweep_apply.sh's.
 # Offline: temp git repos, a `gh` shim, a temp HOME, roster and host file; dates derive from the run date (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"

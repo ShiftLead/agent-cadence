@@ -4,6 +4,7 @@
 # what that Python cannot read, so none so old is needed here; with no ruff it is a SKIP, which fails under CI (lint_repo.sh).
 #
 # Not held: the Python inside a shell script; and a name the standard library or a module gained later, which parses.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
 # parses ROOT: sets out and rc; rc 0 only when every file was read and parses, and out then ends in how many there were

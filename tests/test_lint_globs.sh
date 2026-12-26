@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The globs of `[lint]` as lint.py reads them for ESLint, over a table run against the real ruff (TD-334): in `skip`, and in `exempt` or a
 # drop. The design is docs/plans/2026-12-24-javascript-and-typescript-lint.md, §1. Offline.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 cat > "$TMP/table.py" <<'P'
 import json, os, subprocess, sys

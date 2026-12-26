@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # The type checker in lint.py --measure, --next and --args (TD-333; see test_lint_types.sh). Offline.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 . "$DC/tests/fixtures/lint_types.sh"
 

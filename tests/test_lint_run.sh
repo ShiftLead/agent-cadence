@@ -4,6 +4,7 @@
 # drop, `exempt` and `skip` pass, and how far a repo's own ruff config decides. Offline.
 # SKIPs loudly-but-green when ruff is absent, red wherever CI is set, as tests/test_lint.sh does.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LINT="$DC/files/scripts/lint.py"
 TMP=$(mktemp -d)

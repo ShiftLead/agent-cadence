@@ -10,6 +10,7 @@
 # test names, since the gate's own rows are tests/test_check_cadence.sh's.
 # Offline: HOME, XDG_CONFIG_HOME, AGENT_CADENCE_REG_DIR and git config are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 PROC="$DC/files/docs/procedures/cadence.md"

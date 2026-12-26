@@ -9,6 +9,7 @@
 # point into the tmpdir, so nothing here touches the machine roster and a
 # machine's own core.hooksPath cannot leak in.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # lint.py over JavaScript and TypeScript (TD-334): which files, rules and options count, one ESLint config or none, and what cannot be
 # checked. The design is docs/plans/2026-12-24-javascript-and-typescript-lint.md, §1 and §2. Offline, as test_lint_js.sh is.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 . "$DC/tests/fixtures/lint_eslint.sh"
 

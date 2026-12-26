@@ -9,6 +9,7 @@
 # launcher) exits 2 with its reason; a stale temp tree is cleared; two first runs at once both
 # succeed; agent-cadence's own repo runs from its own tree; cadence_config.py --check reads the pin.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"   # real: the launcher answers with a real path (TD-405)
 L="$DC/launcher/agent_cadence.py"
 TMP=$(mktemp -d)

@@ -3,6 +3,7 @@
 # (cadence/ledger-ids, its tip's LAST the last id given). Offline: origin is a local bare repo per
 # case; HOME/XDG_CONFIG_HOME are temp dirs, and `gh` is a PATH shim, so nothing real is touched.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NEXT="$DC/files/scripts/ledger_next_id.py"
 TMP=$(mktemp -d)

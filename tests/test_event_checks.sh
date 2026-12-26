@@ -8,6 +8,7 @@
 # fixture files ($FIX/<path with / ? = turned to _>, or <that>.404 / .422 for the forge's "no such").
 # HOME, XDG_CONFIG_HOME, AGENT_CADENCE_REG_DIR and git config are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)
