@@ -569,5 +569,118 @@ grep -q "wt/other" <<< "$out" \
     && ok "TD-101: without the setting's reader the default is pruned, and wt/ shows (the test above is not vacuous)" \
     || bad "control: wt/other not reported without cadence_config.py: $out"
 
+# --- 28+. TD-424: work a merged PR holds is saved, whatever became of its files since ----------
+# A fake `gh` answers the two questions forge.py asks: the PRs that hold a commit ($GH_FAKE/pulls-<sha>;
+# none there is GitHub's 422, a commit never pushed), and how a commit stands to a PR's head (from the
+# real repo, by git). $GH_FAKE/down makes every call fail, $GH_FAKE/hang makes it hang.
+BIN="$TMP/bin"; mkdir -p "$BIN"
+cat > "$BIN/gh" <<'SHIM'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_FAKE/log"
+[ -e "$GH_FAKE/hang" ] && exec sleep 60
+[ -e "$GH_FAKE/slow" ] && sleep 2
+[ -e "$GH_FAKE/commit" ] && { rm "$GH_FAKE/commit"; echo raced >> base.txt; git commit -qam raced; }
+[ -e "$GH_FAKE/down" ] && { echo "error connecting to api.github.com" >&2; exit 1; }
+case "$1 $2" in
+  "api repos/"*/commits/*/pulls*)
+    sha="${2#*/commits/}"; sha="${sha%%/*}"
+    [ -f "$GH_FAKE/pulls-$sha" ] && { cat "$GH_FAKE/pulls-$sha"; exit 0; }
+    echo "gh: No commit found for SHA: $sha (HTTP 422)" >&2; exit 1 ;;
+  "api repos/"*/compare/*)
+    r="${2#*/compare/}"
+    if git merge-base --is-ancestor "${r%...*}" "${r#*...}"; then echo ahead; else echo diverged; fi; exit 0 ;;
+esac
+echo "gh-shim: unhandled: $*" >&2; exit 64
+SHIM
+chmod +x "$BIN/gh"
+frun() { PATH="$BIN:$PATH" run "$@"; }
+# $1 = commit asked about, $2 = PR number, $3 = open|closed|merged, $4 = base, $5 = the PR's head
+pull() {
+    local at=null st=closed
+    [ "$3" = merged ] && at='"2026-01-01T00:00:00Z"'; [ "$3" = open ] && st=open
+    printf '[{"number": %s, "state": "%s", "merged_at": %s, "base": {"ref": "%s", "repo": {"full_name": "o/docs"}}, "head": {"sha": "%s"}}]\n' \
+        "$2" "$st" "$at" "$4" "$5" > "$GH_FAKE/pulls-$1"
+}
+# $1 = home, $2 = topic: two commits on the nested branch, squash-merged, then the same file edited on the base
+mklanded() {
+    export GH_FAKE="$TMP/gh-$1"; mkdir -p "$GH_FAKE"
+    mkconstellation "$1"; cp "$DC/files/scripts/forge.py" "$TMP/$1/scripts/"; mkwt "$1" "$2"
+    run "$1" "$(wt "$1" "$2")" >/dev/null
+    N="$(wt "$1" "$2")/docs-repo"
+    ( cd "$N" && echo one >> base.txt && git commit -qam one && echo two >> base.txt && git commit -qam two )
+    ( cd "$TMP/$1/docs-repo" && git merge -q --squash "$2" && git commit -qm "$2 (#7)" \
+      && echo later > base.txt && git commit -qam later && git push -q origin main ) >/dev/null
+    TIP=$(git -C "$N" rev-parse HEAD); FIRST=$(git -C "$N" rev-parse HEAD~1)
+}
+# refused <label> <words of the reason>: --check and --dehydrate both exit 1 saying so, and the work is still there
+refused() {
+    local o1 o2 r1 r2
+    o1=$(frun "$H" --check "$W"); r1=$?; o2=$(frun "$H" --dehydrate "$W"); r2=$?
+    if [ $r1 -eq 1 ] && [ $r2 -eq 1 ] && grep -q "REFUSE.*$2" <<< "$o1" && grep -q "REFUSE.*$2" <<< "$o2" && [ -d "$N" ]; then
+        ok "TD-424: refused — $1"
+    else
+        bad "TD-424: $1 (check rc=$r1, dehydrate rc=$r2, want '$2'): $o1 / $o2"
+    fi
+}
+
+H=h28; mklanded h28 t28; W="$(wt h28 t28)"
+pull "$TIP" 7 open main "$TIP";      refused "its pull request is open" "content is not on origin/main; no pull request merged into main.*#7 is open"
+pull "$TIP" 7 closed main "$TIP";    refused "its pull request was closed unmerged" "#7 is closed"
+pull "$TIP" 7 merged stack "$TIP";   refused "merged into a branch other than the default" "#7 merged into stack"
+pull "$TIP" 7 merged main "$FIRST";  refused "listed, but the merged head does not hold the commit" "#7 merged without it"
+echo '[]' > "$GH_FAKE/pulls-$TIP";   refused "no pull request at all" "no pull request merged into main holds"
+echo '{"x": 1}' > "$GH_FAKE/pulls-$TIP"; refused "an answer of another shape is not read as an answer" "could not be asked: gh gave no list"
+pull "$TIP" 7 merged main "$TIP"
+touch "$GH_FAKE/down"; refused "the forge does not answer" "could not be asked: error connecting"; rm "$GH_FAKE/down"
+touch "$GH_FAKE/hang"; t0=$SECONDS
+export HYDRATE_FORGE_WITHIN=3; refused "the forge hangs" "could not be asked"
+# one bound for the run, not one for each sibling: the second is not asked at all
+git -C "$TMP/h28/docs-repo" worktree add -q -b second "$W/second" t28
+out=$(frun h28 --check "$W"); [ "$(grep -c "could not be asked" <<< "$out")" -eq 1 ] && [ "$(grep -c "not asked (out of time)" <<< "$out")" -eq 1 ] \
+    && ok "TD-424: one bound for the whole run: with the first sibling's forge hung, the second's is not asked" || bad "TD-424: two siblings: $out"
+git -C "$TMP/h28/docs-repo" worktree remove "$W/second"; unset HYDRATE_FORGE_WITHIN
+[ $((SECONDS - t0)) -lt 40 ] && ok "TD-424: a forge that hangs is given up on (two runs, a 3 s bound, a 60 s hang)" || bad "TD-424: hung for $((SECONDS - t0)) s"
+rm "$GH_FAKE/hang"
+export HYDRATE_FORGE_WITHIN=soon; refused "a bound that is no number is said, not guessed" "not whole seconds"; unset HYDRATE_FORGE_WITHIN
+: > "$GH_FAKE/log"; out=$(frun h28 --check --no-forge "$W"); rc=$?
+[ $rc -eq 1 ] && grep -q "not asked (--no-forge)" <<< "$out" && [ ! -s "$GH_FAKE/log" ] \
+    && ok "TD-424: --no-forge asks nothing and refuses" || bad "TD-424: --no-forge (rc=$rc): $out / $(cat "$GH_FAKE/log")"
+git -C "$TMP/h28/docs-repo" remote set-url origin https://github.com/O/Other.git
+refused "merged into another repo's main" "#7 merged into o/docs:main"
+git -C "$TMP/h28/docs-repo" remote set-url origin https://github.com/O/Docs.git
+echo scratch > "$N/scratch.txt"; : > "$GH_FAKE/log"
+refused "uncommitted changes, though its pull request merged" "uncommitted changes"
+[ ! -s "$GH_FAKE/log" ] && ok "TD-424: uncommitted changes are refused before the forge is asked" || bad "TD-424: the forge was asked over a dirty tree"
+rm "$N/scratch.txt"
+: > "$GH_FAKE/log"; out=$(cd "$TMP/h28" && frun h28 --all --check --no-forge)
+grep -q "not asked (--no-forge)" <<< "$out" && [ ! -s "$GH_FAKE/log" ] && ok "TD-424: --all hands --no-forge on" || bad "TD-424: --all --no-forge: $out"
+printf '' > "$TMP/h28/scripts/forge.py"; refused "a yes that names no pull request" "could not be asked"
+rm "$TMP/h28/scripts/forge.py"; refused "no forge.py beside the script" "no forge.py"
+cp "$DC/files/scripts/forge.py" "$TMP/h28/scripts/"
+# the forge says yes to the commit it was asked about, and a session commits meanwhile
+touch "$GH_FAKE/commit"; out=$(frun h28 --dehydrate "$W"); rc=$?
+[ $rc -eq 1 ] && grep -q "REFUSE.*a commit was made here" <<< "$out" && [ "$(git -C "$N" log -1 --format=%s)" = raced ] \
+    && ok "TD-424: a commit made while the forge answers is refused and survives" || bad "TD-424: raced commit (rc=$rc): $out"
+git -C "$N" reset -q --hard "$TIP"
+
+out=$(frun h28 --check "$W"); rc=$?
+[ $rc -eq 0 ] && grep -q "would remove  docs-repo — landed by #7, merged into main" <<< "$out" && [ -d "$N" ] \
+    && ok "TD-424: --check passes work squash-merged and edited since, naming the pull request" || bad "TD-424: --check (rc=$rc): $out"
+out=$(frun h28 --dehydrate "$W"); rc=$?
+[ $rc -eq 0 ] && grep -q "removed   docs-repo.*landed by #7, merged into main" <<< "$out" && [ ! -e "$N" ] \
+    && ok "TD-424: --dehydrate removes it, naming the pull request" || bad "TD-424: --dehydrate (rc=$rc): $out"
+
+H=h29; mklanded h29 t29; W="$(wt h29 t29)"
+pull "$TIP" 7 merged main "$TIP"; ( cd "$N" && echo more >> base.txt && git commit -qam more )
+refused "a commit made after the merge" "forge does not know its last commit"
+echo '[]' > "$GH_FAKE/pulls-$(git -C "$N" rev-parse HEAD)"
+refused "a commit made and pushed after the merge" "no pull request merged into main holds"
+git -C "$N" reset -q --hard "$FIRST"; pull "$FIRST" 7 merged main "$TIP"
+touch "$GH_FAKE/slow"; export HYDRATE_FORGE_WITHIN=3
+refused "two calls that together pass the bound" "could not be asked"; unset HYDRATE_FORGE_WITHIN; rm "$GH_FAKE/slow"
+out=$(frun h29 --dehydrate "$W"); rc=$?
+[ $rc -eq 0 ] && grep -q "landed by #7" <<< "$out" && [ ! -e "$N" ] \
+    && ok "TD-424: a HEAD that is an ancestor of the merged head is removed" || bad "TD-424: ancestor (rc=$rc): $out"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

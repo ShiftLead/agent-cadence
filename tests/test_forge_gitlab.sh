@@ -50,6 +50,7 @@ name = {  # endpoint → fixture file
     r"projects/[^/]+/merge_requests/(\d+)/commits$": r"mrcommits_\1.json",
     r"projects/[^/]+/members/all$": "members.json",
     r"projects/[^/]+/repository/commits/([\w%.-]+)$": r"commit_\1.json",
+    r"projects/[^/]+/repository/commits/(\w+)/merge_requests$": r"commitmrs_\1.json",
     r"projects/[^/]+/repository/tree$": "tree_" + ep.partition("?")[2].replace("%2F", "-") + ".json",
     r"projects/[^/]+/pipelines$": "pipelines.json",
     r"projects/[^/]+/pipelines/(\d+)$": r"pipeline_\1.json",
@@ -417,6 +418,16 @@ PY
 [ "$out" = "2 1 3 None unreadable" ] && grep -q "merge_requests/21/commits?per_page=100 --paginate" "$GLAB_LOG" \
   && ! grep -q "merge_requests/24/commits" "$GLAB_LOG" \
   && ok "13 pr_commits: an MR's commits counted from its paginated list; a known count is not asked again" || bad "13: $out | $(cat "$GLAB_LOG")"
+
+# --- 14) TD-424: the merged MR that holds a commit (the shape read from gitlab-org/gitlab-test, 2026-12-26)
+H1=$(printf '1%.0s' {1..40}); H2=$(printf '2%.0s' {1..40}); H3=$(printf '3%.0s' {1..40}); H4=$(printf '4%.0s' {1..40}); H5=$(printf '5%.0s' {1..40})
+m1() { echo "[{\"iid\": 31, \"state\": \"$1\", \"target_branch\": \"$2\", \"sha\": \"$H1\", \"merged_at\": null}]"; }
+m1 merged main > "$FAKE/commitmrs_$H1.json"; m1 merged main > "$FAKE/commitmrs_$H2.json"; m1 opened main > "$FAKE/commitmrs_$H3.json"
+echo "{\"id\": \"$H2\"}" > "$FAKE/merge_base_${H2}_$H1.json"
+echo 'glab: 401 Unauthorized (HTTP 401)' > "$FAKE/commitmrs_$H5.json.err"
+got=""; for h in $H1 $H2 $H3 $H4 $H5; do got+="$(cd "$R" && CADENCE_FORGE=gitlab python3 "$S/forge.py" merged-pr "$h" --into main 2>&1); rc=$?|"; done
+[ "$got" = "!31, merged into main; rc=0|!31, merged into main; rc=0|no pull request merged into main holds its last commit (!31 is open); rc=1|the forge does not know its last commit; rc=1|the forge could not be asked: glab: 401 Unauthorized (HTTP 401); rc=2|" ] \
+  && ok "14 merged-pr: an MR's head and an ancestor of it landed; an open MR, an unknown commit and a refusal did not" || bad "14: $got"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

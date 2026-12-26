@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — A nested repo's work that a merged pull request holds is saved, whatever became of its files since
+Do: expect `hydrate_worktree.sh --check` and `--dehydrate` to pass a sibling whose last commit is in a pull request merged into its default branch, naming it. Before you remove by hand one they still refuse, read the reason: a commit made after the merge, a pull request not merged there, or a forge that did not answer (run it again). `--no-forge` asks none; `HYDRATE_FORGE_WITHIN` bounds the question, 10 seconds by default.
+See: cadence.md §9.15; `hydrate_worktree.sh --help`; `forge.py merged-pr`; TD-424.
+
 ## 2026-12-26 — The check on temp space reads `/tmp` as well as the session's own temp directory
 Do: expect up to two lines at session start and in `/attention`, one for each filesystem past 80%, and tell the person of each: a line may name `/tmp` though your own directory is elsewhere. A test that runs `check_tmp.py` sets `AGENT_CADENCE_SHARED_TMP` to a directory of its own, besides `CLAUDE_CODE_TMPDIR`, or it reads and reaps the live `/tmp`.
 See: cadence.md §3.9.5, §3.9.6; `check_tmp.py --help`; TD-423.

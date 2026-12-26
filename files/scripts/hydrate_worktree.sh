@@ -145,6 +145,7 @@
 #   scripts/hydrate_worktree.sh [<worktree>]              # complete it (default: cwd's)
 #   scripts/hydrate_worktree.sh --dehydrate [<worktree>]  # undo, refusing on unsaved work
 #   scripts/hydrate_worktree.sh --check [<worktree>]      # dry run of --dehydrate; mutates nothing
+#   scripts/hydrate_worktree.sh --no-forge ...            # with --check or --dehydrate: ask no forge (below)
 #   scripts/hydrate_worktree.sh --quiet ...               # print only problems
 #   scripts/hydrate_worktree.sh --settings-disposable [<worktree>]
 #                                  # exit 0 when removing the worktree's settings.local.json
@@ -154,6 +155,20 @@
 # hydrated?" report, because that is the question with a caller: reap_worktrees.sh
 # needs to know whether a worktree can be removed without destroying anything,
 # and needs to know it without mutating the worktree it is only reporting on.
+#
+# WHAT COUNTS AS SAVED in a nested repo (TD-424). Uncommitted changes never do.
+# Committed work does when its files read the same on the sibling's default branch
+# today; and, where they do not, when the sibling's forge says its last commit
+# landed: that commit is the head of a pull request merged into the default branch,
+# or an ancestor of such a head. The line printed names the pull request. Anything
+# else is refused: a commit made after the merge, a pull request open, closed or
+# merged into another branch, a forge that does not answer. A later revert on the
+# default branch does not matter: the merged pull request keeps the commits. (The
+# reaper is stricter with the home repo's own work, which it keeps after a revert,
+# since it asks git and names no pull request.) The forge is asked only
+# after the files differ, and never past 10 seconds into the run
+# (HYDRATE_FORGE_WITHIN, whole seconds, is another bound), since callers run this
+# under a deadline of their own.
 #
 # Idempotent in both directions: re-running --hydrate adds only what is missing
 # and never replaces something already there — with one exception, the
@@ -168,8 +183,10 @@
 
 set -uo pipefail
 
+SECONDS=0
 MODE=hydrate
 QUIET=0
+NO_FORGE=0
 ALL=0
 TARGET=""
 for a in "$@"; do
@@ -181,6 +198,7 @@ for a in "$@"; do
         --hook)      MODE=hook; QUIET=1 ;;
         --all)       ALL=1 ;;
         --quiet)     QUIET=1 ;;
+        --no-forge)  NO_FORGE=1 ;;
         # Same awk as reap_worktrees.sh: stop at the first non-comment line rather
         # than a fixed count, which here was printing eight lines PAST the block
         # (set -uo pipefail and the variable defaults) into the help text.
@@ -211,6 +229,7 @@ if [[ $ALL -eq 1 ]]; then
         args=()
         [[ "$MODE" != hydrate ]] && args+=("--$MODE")
         [[ $QUIET -eq 1 ]] && args+=(--quiet)
+        [[ $NO_FORGE -eq 1 ]] && args+=(--no-forge)
         "$0" "${args[@]}" "$p" || allrc=1
     done < <(git -C "$root" worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')
     exit $allrc
@@ -609,9 +628,39 @@ find_nested_worktrees() {
         -name .git -type f -print 2>/dev/null | sed 's:/\.git$::' | sort
 }
 
+# The time, in seconds of this run ($SECONDS), past which no forge is asked. One
+# bound for the whole run and not one for each sibling, so that a forge that hangs
+# costs a caller with a deadline this much and no more.
+FORGE_UNTIL="${HYDRATE_FORGE_WITHIN:-10}"
+
+# Did the last commit of nested worktree $1 land by a pull request merged into $2
+# (its default branch's name)? Exit 0 and the pull request on stdout; anything else
+# is "no", or "could not ask", with the reason on stdout.
+landed_by_pr() {
+    local w="$1" into="$2" here sha out left
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    [[ $NO_FORGE -eq 0 ]] || { echo "its forge was not asked (--no-forge)"; return 1; }
+    [[ -f "$here/forge.py" ]] || { echo "its forge was not asked (no forge.py beside this script)"; return 1; }
+    [[ "$FORGE_UNTIL" =~ ^[0-9]{1,4}$ ]] || { echo "its forge was not asked (HYDRATE_FORGE_WITHIN is not whole seconds: '$FORGE_UNTIL')"; return 1; }
+    left=$(( 10#$FORGE_UNTIL - SECONDS ))
+    [[ $left -gt 0 ]] || { echo "its forge was not asked (out of time)"; return 1; }
+    sha="$(git -C "$w" rev-parse --verify -q HEAD)" || { echo "its last commit cannot be read"; return 1; }
+    # </dev/null: the caller's loop reads its list of worktrees on stdin
+    if out="$(cd "$w" && python3 "$here/forge.py" merged-pr "$sha" --into "$into" --within "$left" 2>&1 </dev/null)" \
+        && [[ -n "$out" ]]; then
+        echo "$out"; return 0
+    fi
+    out="${out##*$'\n'}"
+    echo "${out:-the forge could not be asked}"
+    return 1
+}
+
+# Exit 0 = unsaved, the reason on stdout. Exit 1 = saved, with the pull request
+# that says so on stdout where the files alone did not.
+#
 # Unsaved = anything a removal would destroy that is not recoverable elsewhere:
 # a dirty tree (tracked or untracked), or committed work whose CONTENT is not
-# on the sibling default branch. Both are checked because they strand
+# on the sibling default branch and which no merged pull request holds. Both are checked because they strand
 # differently — the first is gone forever, the second survives on a branch
 # nobody will think to look for.
 #
@@ -631,8 +680,13 @@ find_nested_worktrees() {
 # without comparing anything. That exact bug reached production in the reaper;
 # it is not going to be reintroduced here, in the function guarding the same
 # deletion.
+#
+# The content test alone keeps landed work for good once another merge edits the
+# same file, or when the base had moved in it before the squash (TD-424: 70 of 75
+# nested worktrees in one busy umbrella). No commit of the base need ever hold the
+# branch's exact files, so git cannot answer it; the forge can, and is asked last.
 nested_unsaved() {
-    local w="$1" out base mb files
+    local w="$1" out base mb files landed
     out="$(git -C "$w" status --porcelain --untracked-files=all 2>/dev/null)"
     if [[ -n "$out" ]]; then
         echo "uncommitted changes ($(grep -c '' <<< "$out") paths)"; return 0
@@ -662,26 +716,36 @@ nested_unsaved() {
     mapfile -d '' -t files < <(git -C "$w" diff --name-only -z "$mb" HEAD 2>/dev/null)
     # No files touched: a worktree opened and never written in. Nothing to lose.
     [[ ${#files[@]} -eq 0 ]] && return 1
-    if ! git -C "$w" diff --quiet "$base" HEAD -- "${files[@]}" 2>/dev/null; then
-        echo "${#files[@]} file(s) whose content is not on $base"; return 0
+    git -C "$w" diff --quiet "$base" HEAD -- "${files[@]}" 2>/dev/null && return 1
+    if landed="$(landed_by_pr "$w" "${base#origin/}")"; then
+        echo "$landed"; return 1
     fi
-    return 1
+    echo "${#files[@]} file(s) whose content is not on $base; $landed"
+    return 0
 }
 
 dehydrate_nested() {
-    local any=0 w src br base reason
+    local any=0 w src br base reason at unsaved
     while read -r w; do
         [[ -z "$w" ]] && continue
         any=1
-        if reason="$(nested_unsaved "$w")"; then
+        # The verdict is about the commit seen here. Asking a forge takes seconds, in which a
+        # session can commit: a HEAD that has moved since is a commit nothing has judged.
+        at="$(git -C "$w" rev-parse --verify -q HEAD)"
+        unsaved=0; reason="$(nested_unsaved "$w")" && unsaved=1
+        if [[ $unsaved -eq 0 && "$(git -C "$w" rev-parse --verify -q HEAD)" != "$at" ]]; then
+            unsaved=1; reason="a commit was made here while it was being judged (run this again)"
+        fi
+        if [[ $unsaved -eq 1 ]]; then
             warn "  REFUSE    ${w#"$WT"/} — $reason"
             warn "            land it on the base (merge its PR) — pushing is not enough, removal needs"
-            warn "            its content on the base — or remove it by hand once you are sure"
+            warn "            its content on the base or in a merged PR — or remove it by hand once you are sure"
             rc=1
             continue
         fi
+        [[ -n "$reason" ]] && reason=" — landed by $reason"
         if [[ "$MODE" == check ]]; then
-            say "  would remove  ${w#"$WT"/}"
+            say "  would remove  ${w#"$WT"/}$reason"
             continue
         fi
         # Remove through the OWNING repo so the registration goes with the
@@ -692,10 +756,10 @@ dehydrate_nested() {
         br="$(git -C "$w" rev-parse --abbrev-ref HEAD 2>/dev/null)"
         base="$(nested_base "$src" || true)"
         if git -C "$src" worktree remove "$w" >/dev/null 2>&1; then
-            say "  removed   ${w#"$WT"/} (worktree of $(basename "$src"))"
+            say "  removed   ${w#"$WT"/} (worktree of $(basename "$src"))$reason"
             # Squash merges sever ancestry, so -d refuses on branches that did
-            # land; nested_unsaved() above already proved this branch holds
-            # nothing that is not upstream, which is what makes -D safe. Never
+            # land; nested_unsaved() above already proved this branch's work is
+            # upstream or in a merged PR, which is what makes -D safe. Never
             # the sibling's default branch, though — a nested worktree left on
             # `main` is not a topic branch, and -D would delete the repo's main.
             if [[ -n "$br" && "$br" != HEAD && "$br" != "${base#origin/}" ]]; then

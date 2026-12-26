@@ -815,6 +815,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 - **§9.15** **Bring a constellation's siblings into a worktree with `scripts/hydrate_worktree.sh`, and run its `--dehydrate` before you remove the worktree by hand.**
   - `docs/nested-repos.txt` in the home says what to bring: a line for each nested repo, its path and then a mode, chosen per repo. `worktree` gives it a worktree of its own; `link` is a symlink to the home checkout's clone, with no isolation; `skip` leaves it out.
   - Dehydrate before `git worktree remove`, always: that command deletes a sibling's unsaved work without a word. `reap_worktrees.sh` dehydrates for you.
+  - It refuses a sibling with uncommitted changes, or whose committed work has not landed. Work has landed when its files read the same on the sibling's default branch, or when its last commit is the head of a pull request merged into that branch, or an ancestor of one. Only the sibling's forge can say the second, so a forge that does not answer leaves the refusal standing.
   - Write a sibling's ignore rule without a trailing slash, or a linked sibling shows as untracked for ever.
 - **§9.16** **You may keep a constellation's memory in whichever of its repos owns the durable project knowledge; it need not be the home.** `autoMemoryDirectory` decides where memory goes, and the memory check follows it.
 - **§9.17** **Keep constellations a convention: build no pointer files or resolution logic until a second one adopts and it chafes in the same place twice.**

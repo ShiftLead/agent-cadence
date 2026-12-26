@@ -396,6 +396,21 @@ else
     bad "reap left the sibling with a prunable registration: $(git -C "$TMP/r15/nested" worktree list)"
 fi
 
+# --- 15b. TD-424: a nested sibling's forge may be asked only for a worktree whose own work landed
+# (the answer decides nothing for any other, and the post-merge hook's report has 20 seconds for them all)
+mkrepo r15b
+printf '#!/usr/bin/env bash\necho "$*" >> "%s"\n' "$TMP/hydrate.log" > "$TMP/r15b/scripts/hydrate_worktree.sh"
+chmod +x "$TMP/r15b/scripts/hydrate_worktree.sh"
+mkwt r15b donework 'echo work > f.txt; git add f.txt; git commit -qm work'
+mkwt r15b openwork 'echo open > g.txt; git add g.txt; git commit -qm open'
+squash r15b donework
+report r15b >/dev/null
+if grep -q '^--check --quiet /.*donework$' "$TMP/hydrate.log" && grep -q '^--check --quiet --no-forge /.*openwork$' "$TMP/hydrate.log"; then
+    ok "the nested check may ask the forge for a landed worktree, and is told not to for any other"
+else
+    bad "--no-forge is on the wrong worktree: $(cat "$TMP/hydrate.log")"
+fi
+
 # --- 16. ignored scratch blocks the reap (TD-054) ---------------------------
 # `git status --untracked-files=all` never lists IGNORED paths and `git worktree
 # remove` deletes them without --force: reproduced, a worktree whose only
@@ -685,7 +700,9 @@ git -C "$R" branch --no-track orph-since origin/main
   && git checkout -q --detach && cd "$R" && git worktree remove "$TMP/r25-o" )
 squash r25 orph-since
 main_edit r25 'echo later >> o.txt' "main edits o again"
-out=$(report r25)
+printf '#!/usr/bin/env bash\necho "$*" >> "%s"\n' "$TMP/hydrate25.log" > "$R/scripts/hydrate_worktree.sh"; chmod +x "$R/scripts/hydrate_worktree.sh"
+out=$(report r25); rm "$R/scripts/hydrate_worktree.sh"
+grep -q '^--check --quiet /.*/since$' "$TMP/hydrate25.log" && ok "TD-424: a landed=since worktree's nested check may ask the forge" || bad "since: $(cat "$TMP/hydrate25.log")"
 grep -q "landed=since .*REAPABLE" <<< "$(verdict_for "$out" since)" && ok "landed, then edited on main: landed=since, REAPABLE" || bad "since: $(verdict_for "$out" since) / $out"
 grep -q "landed=no .*keep" <<< "$(verdict_for "$out" rev)" && ok "landed, then reverted on main: landed=no, kept" || bad "rev: $(verdict_for "$out" rev)"
 grep -q "landed=since clean=no" <<< "$(verdict_for "$out" sincescratch)" && grep -qF "ignored, would be destroyed: scratch/n.txt" <<< "$out" \

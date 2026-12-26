@@ -616,12 +616,20 @@ announces itself instead of being quietly absent from every worktree. Detection 
 not choose the mode; nothing on disk distinguishes a sibling worth branching from a vendored
 dependency.
 
-Two edges worth knowing before they bite:
+Three edges worth knowing before they bite:
 
 - **Teardown order is load-bearing.** Dehydrate before `git worktree remove`, always. A nested
   sibling worktree is invisible to the home's `git status` and does not make `remove` refuse;
   measured, `remove` deletes it and its uncommitted work without a word. `reap_worktrees.sh` does
   this correctly on its own — the rule is for removing a worktree by hand.
+- **What reads as landed (TD-424, 2026-12-26).** Comparing the files with the default branch as it is
+  now survives a squash, but not a later edit to the same file, nor a base that had moved in it before
+  the squash. In one umbrella whose team edits the same few docs all day, 74 of 77 finished worktrees
+  were kept for this, 70 of them with their commit in a merged pull request. Comparing with every commit
+  the base has had since needs no forge and cleared 5, since no commit ever held those exact files. So
+  the forge is asked last, about the commit and not the branch's name: a commit made after the merge is
+  in no merged pull request. A merge reverted since still counts, since the pull request keeps the
+  commits. The question is bounded, because ShiftLead gives `--check` 20 seconds.
 - **Write the sibling's ignore rule without a trailing slash.** `/project-docs/` is
   directory-only and does not match a `link` mode symlink, which is a file, so the link shows as
   untracked forever and the worktree can never satisfy reap's `clean` check. Hydration warns and
