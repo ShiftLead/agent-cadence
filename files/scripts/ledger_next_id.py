@@ -35,6 +35,10 @@ the format than the ``ledgerboard`` package reads (``Ledgerboard: N``) is not re
 an open PR whose ledger does is named in ``unread`` — its ids are not seen. What it cannot see (an id given and not pushed, a PR opened
 after the read) is left to the cadence check's ``ledger`` row, the backstop for every unreserved id.
 
+``TD-n`` in this help is an id whatever its prefix (cadence.md §2.2, TD-358): the ids given are spelled with the current
+prefix of ``origin/<default>``'s ledger, ``SL-043`` where its README says ``Prefix: SL``, and ``--claim`` and ``--show``
+take either form.
+
 The commit's subject is the id or the range (``TD-967..TD-968``) then ``[skip ci]``; its body says
 ``by`` (``--by``, verbatim; else the first 12 hex digits of the sha256 of the Claude Code session's own id,
 ``CLAUDE_CODE_SESSION_ID``, the id its transcript carries as ``sessionId``, else of ``git config user.email`` —
@@ -79,7 +83,6 @@ import hashlib
 import json
 import os
 import random
-import re
 import socket
 import subprocess
 import sys
@@ -89,6 +92,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cadence_config as C  # sibling SYNC script: the one settings reader (§9.18)
+import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
 import forge as F  # sibling SYNC script: the forge's open PRs and their head refs
 import ledger as L  # sibling SYNC script: the ledger paths and the format's readers
 
@@ -146,9 +150,24 @@ def ids_at(root: Path, ref: str, ledger: str, archive: str) -> set[int]:
     return L.LB.ids_held(files)
 
 
-def tid(n: int) -> str:
+def ledger_at(root: Path, ref: str, ledger: str, archive: str) -> tuple[str, str]:
+    """The ledger's and the archive's text at ``ref``, in whichever layout it has them; ("", "") when it has none."""
+    under = os.path.commonpath([PurePosixPath(p).parent.as_posix() for p in (ledger, archive)])
+    io = L.git_io(root, ref, "" if under in (".", "") else under)
+    if io is None:
+        return "", ""
+    text, arch = L.read_pair(*L.layout_at(ledger, archive, io), io)
+    return text or "", arch or ""
+
+
+def tid(n: int, prefix: str = I.TD) -> str:
     """§2.2's width: three digits, more past 999."""
-    return f"TD-{n:03d}"
+    return I.spell(n, prefix)
+
+
+def take_prefix(t: dict | None, current: str) -> str:
+    """The prefix an entry under ``t``'s ids is written with: its take's own, and with no take the ledger's current one."""
+    return current if t is None else t.get("prefix", I.TD)
 
 
 # -- the open PRs: one read, shared with check_cadence.py's ledger row -------------------------
@@ -336,14 +355,14 @@ def judge(new: set[int], takes: dict[int, dict], texts: list[str], branch: str, 
     return [(k, t + here.get(k, "")) for k, t in fails], [(k, t) for k, t in warns if k != "id-branch"]
 
 
-def without_take(root: Path, ledger: str, archive: str) -> tuple[dict[int, list[int]], list[str], list[str]]:
+def without_take(root: Path, ledger: str, archive: str) -> tuple[dict[int, list[str]], list[str], list[str]]:
     """TD-188 step 4: the open PRs whose new entries carry no ``**Id take:**``, which the gate now fails —
     ``({pr: [ids]}, unread, notes)``. A PR's new ids are its head's less its merge-base's (``read_prs``);
     an entry is read from the head's ledger and archive. ``agent-cadence bump`` prints it on the bump
     that crosses this step, so the person sees which PRs need the line before they fail."""
     notes: list[str] = []
     prs, unread = read_prs(root, ledger, archive, base=True, notes=notes)
-    out: dict[int, list[int]] = {}
+    out: dict[int, list[str]] = {}
     for n, rec in sorted(prs.items()):
         new = rec["head"] - (rec["base"] or set())
         if rec["base"] is None or not new:
@@ -354,11 +373,12 @@ def without_take(root: Path, ledger: str, archive: str) -> tuple[dict[int, list[
             unread.append(f"#{n}")
             continue
         text, arch = L.read_pair(*L.layout_at(ledger, archive, io), io)
+        spelled = I.spelled(text, arch)
         fields = {}
         for t in (text or "", arch or ""):
             for e in L.LB.entries(t):
-                fields.setdefault(int(re.sub(r"\D", "", e["id"]) or 0), e["fields"])
-        bare = sorted(i for i in new if i in fields and not (fields[i].get("id take") or "").strip())
+                fields.setdefault(I.number(e["id"]), e["fields"])
+        bare = [spelled[i] for i in sorted(new) if i in fields and not (fields[i].get("id take") or "").strip()]
         if bare:
             out[n] = bare
     return out, unread, notes
@@ -398,8 +418,8 @@ def host_line(root: Path, warnings: list) -> str | None:
     return socket.gethostname() or None
 
 
-def message(ids: list[int], by: str, branch: str | None, host: str | None, nonce: str) -> str:
-    subject = tid(ids[0]) if len(ids) == 1 else f"{tid(ids[0])}..{tid(ids[-1])}"
+def message(ids: list[int], by: str, branch: str | None, host: str | None, nonce: str, prefix: str = I.TD) -> str:
+    subject = tid(ids[0], prefix) if len(ids) == 1 else f"{tid(ids[0], prefix)}..{tid(ids[-1], prefix)}"
     # take: a nonce, so two takes from the same tip in the same second (fixed identity, same by,
     # branch and host) are never one commit — the second push would read "[up to date]" and exit 0
     body = ([f"by: {by}"] + ([f"branch: {branch}"] if branch else []) + ([f"host: {host}"] if host else [])
@@ -435,7 +455,8 @@ def porcelain_line(out: str, err: str) -> str:
 
 
 def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:  # noqa: C901  [cadence-baseline: C901]
-    res: dict = {"ids": [], "reserved": False, "taken_by": None, "id_take": None, "why": "", "unread": [], "warnings": []}
+    res: dict = {"ids": [], "reserved": False, "taken_by": None, "id_take": None, "why": "", "unread": [], "warnings": [],
+                 "prefix": I.TD}   # of the ids: main() spells them with it, and prints no such field
     warnings = res["warnings"]
     default = L.N.default_branch(root)
     main_ref = f"refs/remotes/origin/{default}"
@@ -446,6 +467,7 @@ def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:  # noqa: C901  
 
     def fallback(why: str, counter_fetched: bool) -> tuple[int, dict]:
         known = ids_at(root, main_ref, a.ledger, a.archive)
+        res["prefix"] = I.names(ledger_at(root, main_ref, a.ledger, a.archive)[0])[0]
         last = read_last(root, TRACKING_REF) if counter_fetched else "0"   # not fetched: no LAST, no warning
         prs, unread = read_prs(root, a.ledger, a.archive, notes=warnings)
         for rec in prs.values():
@@ -472,6 +494,9 @@ def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:  # noqa: C901  
             return 2, res
         parent = None
         known = ids_at(root, main_ref, a.ledger, a.archive)
+        text, arch = ledger_at(root, main_ref, a.ledger, a.archive)
+        listed = I.names(text)
+        res["prefix"] = listed[0]   # what the default branch's ledger names its entries now (cadence.md §2.2)
         last_text = "0"   # no counter yet: the ledger, archive and --floor decide, with no warning
         if tip:
             parent = git(root, "rev-parse", "--verify", "-q", TRACKING_REF).stdout.strip() or None
@@ -486,22 +511,26 @@ def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:  # noqa: C901  
         last = ids[-1]
         claim = getattr(a, "claim", None)
         if claim:
+            if why := I.unlisted(a.claimed, listed):
+                res["why"] = f"{a.claimed}: {why}"
+                return 2, res
             given = read_takes(root, parent) if parent else {}
             if given is None:
-                res["why"] = "the counter's log could not be read, so TD-N cannot be judged free"
+                res["why"] = f"the counter's log could not be read, so {a.claimed} cannot be judged free"
                 return 2, res
             if claim in given and given[claim]["sha"] in written:
-                res.update(ids=[claim], reserved=True, taken_by=by, id_take=given[claim].get("take"), why="")
+                res.update(ids=[claim], reserved=True, taken_by=by, id_take=given[claim].get("take"), why="",
+                           prefix=take_prefix(given[claim], listed[0]))
                 return 0, res
             if claim in given:   # named by its by, date and short sha, never its nonce (TD-188)
-                res["why"] = f"{tid(claim)} was already handed out to {L.LB._take_named(given[claim])}"
+                res["why"] = f"{tid(claim, take_prefix(given[claim], listed[0]))} was already handed out to {L.LB._take_named(given[claim])}"
                 return 2, res
             if claim in ids_at(root, main_ref, a.ledger, a.archive):
-                res["why"] = f"{tid(claim)} is already on origin/{default}"
+                res["why"] = f"{I.spelled(text, arch).get(claim, tid(claim, listed[0]))} is already on origin/{default}"
                 return 2, res
             ids, last = [claim], max(claim, next_number(read_last(root, parent), set(), None) - 1 if parent else 0)
         nonce = uuid.uuid4().hex   # the take's nonce: the entry's **Id take:** (TD-188)
-        sha = commit(root, last, parent, message(ids, by, branch, host_line(root, warnings), nonce))
+        sha = commit(root, last, parent, message(ids, by, branch, host_line(root, warnings), nonce, listed[0]))
         if sha is not None:
             written.add(sha)
         if sha is None:
@@ -543,14 +572,20 @@ def asks_outcomes(root: Path) -> bool:
     return v == "on"
 
 
-def show(root: Path, n: int, by: str | None, as_json: bool) -> int:
+def show(root: Path, typed: str, by: str | None, as_json: bool, listed: tuple[str, ...] = (I.TD,)) -> int:
     """``--show TD-N`` (TD-188): the ``**Id take:**`` line for the caller's own take of TD-N — a session that lost
     it recovers it. Another's take is refused, naming its by, date and short sha, never its nonce (``--by``
-    names a deliberate hand-off). Exit 0 printed; 2 refused: no counter, no take gave TD-N, or not yours."""
+    names a deliberate hand-off). Exit 0 printed; 2 refused: no counter, no take gave TD-N, or not yours. ``typed`` is
+    found by its number, and said as its take spells it; ``listed`` are the ledger's prefixes, and no other is taken."""
+    n = I.number(typed)
     me = (by or "").strip() or default_by(root)
     takes, why = counter_takes(root)
-    res: dict = {"id": tid(n), "id_take": None, "by": me, "why": ""}
-    if takes is None or not takes:
+    first = takes.get(n) if takes else None
+    me_id = tid(n, take_prefix(first, listed[0]))
+    res: dict = {"id": me_id, "id_take": None, "by": me, "why": ""}
+    if bad := "" if first is not None and I.prefix(typed) == take_prefix(first, "") else I.unlisted(typed, listed):
+        res["why"] = f"{typed}: {bad}"
+    elif takes is None or not takes:
         res["why"] = why or "origin has no ledger-id counter"
     else:
         gave = [t for t in takes.all if n in t.get("ids", [])]
@@ -559,11 +594,11 @@ def show(root: Path, n: int, by: str | None, as_json: bool) -> int:
         if mine:
             res["id_take"] = mine[0]["take"]
         elif not gave:
-            res["why"] = f"no take gave {tid(n)}"
+            res["why"] = f"no take gave {me_id}"
         elif own:
-            res["why"] = f"your take of {tid(n)} ({L.LB._take_named(own[0])}) carries no nonce, so it has no Id take"
+            res["why"] = f"your take of {me_id} ({L.LB._take_named(own[0])}) carries no nonce, so it has no Id take"
         else:
-            res["why"] = (f"{tid(n)} was handed out to {'; '.join(map(L.LB._take_named, gave))}, not to {me}"
+            res["why"] = (f"{me_id} was handed out to {'; '.join(map(L.LB._take_named, gave))}, not to {me}"
                           " — pass its by with --by to take a hand-off")
     if as_json:
         print(json.dumps(res, indent=1))
@@ -602,17 +637,16 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             return 2
         prs, unread, notes = without_take(Path(top.stdout.strip()), a.ledger, a.archive)
         if a.json:
-            print(json.dumps({"prs": {f"#{n}": [tid(i) for i in ids] for n, ids in prs.items()},
+            print(json.dumps({"prs": {f"#{n}": ids for n, ids in prs.items()},
                               "unread": unread, "notes": notes}, indent=1))
         else:
             for n, ids in prs.items():
-                print(f"#{n}: {', '.join(map(tid, ids))}")
+                print(f"#{n}: {', '.join(ids)}")
             for m in notes + ([f"open PRs not read: {', '.join(unread)}"] if unread else []):
                 print(f"ledger_next_id: {m}", file=sys.stderr)
         return 0
     if a.show is not None:
-        m = re.fullmatch(r"(?:TD-)?(\d+)", a.show.strip())
-        if not m or int(m.group(1)) < 1:
+        if (typed := I.shaped(a.show, bare=True)) is None:
             ap.error("--show is an id: TD-N")
         if a.claim is not None or a.count != 1 or a.floor is not None or a.prs or a.branch:
             ap.error("--show reads one take; --claim, --count, --floor, --prs and --branch do not apply")
@@ -620,14 +654,15 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         if top.returncode != 0 or not top.stdout.strip():
             print("ledger_next_id: not inside a git work tree", file=sys.stderr)
             return 2
-        return show(Path(top.stdout.strip()), int(m.group(1)), a.by, a.json)
+        root = Path(top.stdout.strip())
+        text, _ = ledger_at(root, f"refs/remotes/origin/{L.N.default_branch(root)}", a.ledger, a.archive)
+        return show(root, typed, a.by, a.json, I.names(text))
     if a.claim is not None:
-        m = re.fullmatch(r"(?:TD-)?(\d+)", a.claim.strip())
-        if not m or int(m.group(1)) < 1:
+        if (typed := I.shaped(a.claim, bare=True)) is None:
             ap.error("--claim is an id: TD-N")
         if a.count != 1 or a.floor is not None or a.prs:
             ap.error("--claim takes one id; --count, --floor and --prs do not apply")
-        a.claim = int(m.group(1))
+        a.claimed, a.claim = typed, I.number(typed)
     if not 1 <= a.count <= MAX_COUNT:
         ap.error(f"--count is 1 to {MAX_COUNT}")
     if a.floor is not None and a.floor < 0:
@@ -640,14 +675,15 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         rc, res = take(Path(top.stdout.strip()), a)
     except L.N.FormatTooNew as e:   # main's ledger: no id can be judged free (TD-133)
         rc, res = 2, {"ids": [], "reserved": False, "taken_by": None, "id_take": None, "why": f"not read — {e}", "unread": [], "warnings": []}
+    prefix = res.pop("prefix", I.TD)
     if rc == 2:
         res["ids"] = []
     res["warnings"] = list(dict.fromkeys(res["warnings"]))   # a retried pass repeats its warnings
     if a.json:
-        print(json.dumps({**res, "ids": [tid(n) for n in res["ids"]]}, indent=1))
+        print(json.dumps({**res, "ids": [tid(n, prefix) for n in res["ids"]]}, indent=1))
     else:
         for n in res["ids"]:
-            print(tid(n))
+            print(tid(n, prefix))
         if res.get("id_take"):
             print(f"ledger_next_id: write `**Id take:** {res['id_take']}` in each entry's header "
                   "(cadence.md §2.10.3)", file=sys.stderr)

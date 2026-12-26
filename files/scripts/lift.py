@@ -26,6 +26,7 @@ import argparse
 import sys
 
 import agent_sessions
+import entry_id as I
 import ledger as L
 import ledgerboard as LB
 from ledgerboard import ledger as LBL
@@ -38,6 +39,17 @@ def say(text: str, code: int) -> int:
     return code
 
 
+def whose(tid: str, people: list[str], given: str | None) -> tuple[str | None, str]:
+    """(the person whose decision is lifted, "") among those the entry waits on, or (None, why not)."""
+    if not people:
+        return None, f"{tid} waits on no decision — there is nothing to lift"
+    if given is None and len(people) > 1:
+        return None, f"{tid} waits on {len(people)} decisions ({', '.join(people)}): give --by, whose this is"
+    by = " ".join((given if given is not None else people[0]).split())
+    person = next((p for p in people if p.lower() == by.lower()), None)
+    return person, "" if person else f"{tid} waits on no decision ({by}), only on {', '.join(people)}'s"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="agent-cadence lift", allow_abbrev=False,
                                  description="lift your decision gate on an entry, from your own session")
@@ -46,8 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--by", help="whose decision, when the entry waits on more than one person's")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
-    if not L.ID_ITEM_RE.match(a.id):
-        ap.error(f"an entry's id is TD-n, not {a.id!r}")
+    if I.shaped(a.id) is None:
+        ap.error(I.not_an_id(a.id))
     if not a.answer.strip():
         ap.error("--answer is empty: say which answer lifts the gate")
     # asked here as well as in set's lift, which lets a refused session apply a recorded answer (TD-260): not here
@@ -58,21 +70,18 @@ def main(argv: list[str] | None = None) -> int:
     w = L._Writer.open("lift", a.ledger)
     if isinstance(w, int):
         return w
+    if (tid := w.entry_id(a.id)) is None:
+        return 2
+    a.id = tid
     try:
         led = LBL.Ledger.open(str(w.ledger))
-        path, _ = led.entry_file(LBL.tid_of(a.id))
+        path, _ = led.entry_file(a.id)
     except LBL.Unusable as e:
         return say(str(e), 2)
     text = led.files[path]
-    people = LB.parse_gates(LB.entries(text)[0]["blocked_raw"])["decisions"]
-    if not people:
-        return say(f"{a.id} waits on no decision — there is nothing to lift", 2)
-    if a.by is None and len(people) > 1:
-        return say(f"{a.id} waits on {len(people)} decisions ({', '.join(people)}): give --by, whose this is", 2)
-    by = " ".join((a.by if a.by is not None else people[0]).split())
-    person = next((p for p in people if p.lower() == by.lower()), None)
+    person, why = whose(a.id, LB.parse_gates(LB.entries(text)[0]["blocked_raw"])["decisions"], a.by)
     if person is None:
-        return say(f"{a.id} waits on no decision ({by}), only on {', '.join(people)}'s", 2)
+        return say(why, 2)
     try:
         _, rest = LB._without(text, f"decision ({person})")
     except LB.Refused as e:

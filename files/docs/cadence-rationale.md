@@ -98,6 +98,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 ### §2.2 TD IDs
 
 - **IDs are `TD-` plus a zero-padded three-digit number** (`TD-007`, `TD-142`), assigned in order and never reused. **Never encode priority in the ID** (`M24`, `L21`): priority is a field and changes over an entry's life, the ID must not — the day an item is re-prioritized, every reference to it is either wrong or a lie about its urgency.
+- **Why a repo may have a name of its own (TD-358, 2026-12-25; ledgerboard v4.0; ShiftLead design §4.4):** a person with several repos reads `TD-112` in a chat, a branch or a list with no repo beside it, and cannot say whose it is. A name says it. An entry keeps the ID it was filed under, since commits and pull requests hold it for good, so both forms stay readable and an ID is matched by its number alone. A bare ID in prose is read only with a prefix the ledger lists, because the same shape is a word everywhere else (`UTF-8`, `SHA-256`).
 
 ### §2.3 Entry shape
 

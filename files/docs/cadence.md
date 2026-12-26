@@ -51,7 +51,14 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 *Why and how: [cadence-rationale.md §2](cadence-rationale.md#2-work-tracking--the-technical-debt-ledger).*
 
 - **§2.1** **File a ledger entry, with `ledger.py new` where the ledger is a directory, for every problem you find and do not fix here.** However small, with no exceptions. The ledger, `docs/ledger/` with one file for each entry, is the single list of known issues, compromises and deferred work. Every later edit is a `ledger.py` command too (§2.12). An older repo's one-file `docs/technical_debt.md` and its archive are still read (§2.12.8).
-- **§2.2** **Write an ID as `TD-` and a zero-padded three-digit number, and another repo's entry as `<repo>#TD-NNN`, never bare.** IDs are assigned in order and never reused (`TD-007`, `TD-142`). **Never encode priority in the ID** (`M24`, `L21`): priority is a field. Every repo numbers from TD-001, so two repos' `TD-112` are different entries and a bare ID is this repo's. Write another repo's entry as `<repo>#TD-NNN` wherever you name it: a Status, a Why, a board line, a PR body, a commit subject.
+- **§2.2** **Write an ID as `TD-`, or the repo's own name, and a zero-padded three-digit number, and another repo's entry as `<repo>#TD-NNN`, never bare.** IDs are assigned in order and never reused (`TD-007`, `TD-142`). **Never encode priority in the ID** (`M24`, `L21`): priority is a field. Every repo numbers from 001, so two repos' `TD-112` are different entries and a bare ID is this repo's. Write another repo's entry as `<repo>#TD-NNN` wherever you name it: a Status, a Why, a board line, a PR body, a commit subject.
+
+  **A repo may have a name of its own in place of `TD`:** two to six capital letters, on the `Prefix:` line of its `docs/ledger/README.md`. With `Prefix: SL` its new entries are `SL-043`, and the ones it had keep `TD-`. In these rules `TD-n` and `TD-NNN` mean an entry's ID whatever its prefix; `TD` is the form of a repo with no name.
+  - **The person chooses the name, and no repo has to take one.** Never propose a name as a fix for something else.
+  - **`ledger.py prefix SL` writes the line**, in a pull request of its own. It refuses until the ledger here and on origin's default branch declares `Ledgerboard: 4`, a move that is a pull request of its own, merged first. It warns where another repo on the roster has the name, or waits on this one from a pin too old to read it. A new repo gives its name to `agent-cadence adopt --prefix SL`.
+  - **Either form finds an entry, by its number:** typed, `TD-43` and `sl-43` are both `SL-043`. In a title, a branch, a file or a board line write the ID as its entry's heading spells it. A prefix the ledger never had is refused.
+  - **A new entry is spelled as its take is** (§2.10): an ID taken as `TD-042` before the repo had a name stays `TD-042`.
+  - In a title or other prose a bare ID counts only with `TD` or a prefix of that repo's own, so `UTF-8` is no entry. A branch names an entry by its own prefix only where a ledger holds that entry.
 - **§2.3** **Write an entry as its heading, its header fields, its Why, Location and Fix, and last the Log, which the commands write.** In this order:
   - `## TD-NNN: title`;
   - the header fields, **Priority**, **Added** and **Status** among them (§2.12.1);
@@ -176,6 +183,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - `edit TD-n --section NAME --from FILE` replaces a section or adds one; `--remove` drops a misplaced one, or the Ask, Answers, Lifts or Context of an entry with no decision.
   - `renumber TD-old [TD-new]` gives an entry another ID (§2.10) and rewrites every `Blocked by` and `Part of` that names it, and its rank line. It lists what names it in prose, here and in the roster's other repos, for you to judge.
   - `fmt [TD-n …]` writes entries in the canonical form (§2.12.3); `--check` only lists them. It leaves alone an entry it refuses and names its hand fix.
+  - `prefix NAME` gives the repo's entries a name of their own (§2.2). It changes no entry, and only the person asks for it.
 
   `new`, `set`, `note`, `edit` and `renumber` refuse what the cadence check would fail, a wait written in prose (§2.4) among it. `archive` and `reopen` are §2.6's.
 - **§2.12.7** **When a script says a ledger or board has a newer major version than it reads, take a bump; never edit the file.** A ledger or board may say `Ledgerboard: <N>` in its preamble (none reads as 1). On a major newer than its ledgerboard, a script reads nothing and says so, and a blocker in such a ledger of another repo stays blocked. The cure is a bump (§9.19), which brings a newer ledgerboard. A minor release needs nothing.
@@ -843,7 +851,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - It is the target's own `bump` that runs, so a change to what a bump writes applies at once. A pin older than that hand-off runs its old code. From one, in place of `agent-cadence bump`: `CADENCE_REPO_ROOT=<repo> python3 <an agent-cadence checkout at the target>/launcher/words.py bump <commit>`.
 - **§9.19.4** **Adopt a new repo with `agent-cadence -C <an agent-cadence clone> adopt <repo>`, which seeds, pins and registers it and commits nothing.**
   - The clone is clean, with its HEAD on origin's default branch: that commit is the pin.
-  - `adopt` seeds what is missing, appends the pin, installs the git hook shims and registers the repo (§9.3). The seeds include the skill pointers (`.claude/skills/`, `.agents/skills/`), which name each procedure by `agent-cadence path procedures/<x>.md` and are the repo's own from then on.
+  - `adopt` seeds what is missing, appends the pin, installs the git hook shims and registers the repo (§9.3). `--prefix SL` starts its ledger with a name of its own (§2.2), and is refused where the repo has a ledger. The seeds include the skill pointers (`.claude/skills/`, `.agents/skills/`), which name each procedure by `agent-cadence path procedures/<x>.md` and are the repo's own from then on.
   - It refuses a repo that already carries synced copies: that repo's move is §9.19.5.
 
   What comes before and after is the [Adoption checklist](#adoption-checklist-for-a-new-repo).
