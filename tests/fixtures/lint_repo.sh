@@ -11,7 +11,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 unset CADENCE_PR_BASE CADENCE_PR_HEAD CADENCE_PRECHECK_NOTE   # the precheck that runs this suite names its own
 mkdir -p "$HOME"
 if ! command -v ruff >/dev/null 2>&1; then
-  echo "SKIP: ruff not installed — lint.py was not run (TD-331)."; echo; echo "0 passed, 0 failed (1 skipped)"
+  echo "SKIP: ruff not installed — nothing here was checked (TD-331)."; echo; echo "0 passed, 0 failed (1 skipped)"
   [ -n "${CI:-}" ] && exit 1
   exit 0
 fi

@@ -51,6 +51,7 @@ test_parity.sh
 # root: test_lint_types_config.sh 1 sources tests/fixtures/lint_types.sh, whose basedpyright is tests/fixtures/checker/
 # root: test_lint_types_measure.sh 1 sources tests/fixtures/lint_types.sh, whose basedpyright is tests/fixtures/checker/
 # root: test_lint_types_pr.sh 1 sources tests/fixtures/lint_types.sh, whose basedpyright is tests/fixtures/checker/
+# root: test_oldest_python.sh 1 sources tests/fixtures/lint_repo.sh, reads README.md and git ls-files on the *.py of files/scripts and launcher, and copies those
 # root: test_readme_sync_table.sh 1 sync.sh, README.md and files/
 # root: test_roster_readers.sh 1 git grep over files/scripts, launcher and sync.sh
 # root: test_rule_moves.sh 2 files/ and docs/plans/rule-moves/

@@ -3038,7 +3038,8 @@ def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:  # 
     if advice["entries"]:
         print("the clean-up, in order:")
     for e in advice["entries"]:
-        print(f"  {e['priority']}: {e['title']}{f" ({e['paths'][0]})" if len(e['paths']) == 1 else ''}")
+        where = f" ({e['paths'][0]})" if len(e["paths"]) == 1 else ""
+        print(f"  {e['priority']}: {e['title']}{where}")
     if remarks:
         print("\n" + "\n".join(remarks))
 
@@ -3123,7 +3124,8 @@ def clean_up_entry(spec: dict, lint: dict, held: list[Fault], tier: str, piece: 
     cures = []
     for code in sorted({f.code for f in piece}):
         text = text_for(code, spec) or {}
-        cures.append(f"- {code}: {' '.join(filter(None, [text.get('lead'), 'cure' in text and f"Cure: {text['cure']}"])) or f'`ruff rule {code}` explains it.'}")
+        said = " ".join(filter(None, [text.get("lead"), "cure" in text and f"Cure: {text['cure']}"]))
+        cures.append(f"- {code}: {said or f'`ruff rule {code}` explains it.'}")
     named = not CODE_RE.fullmatch(piece[0].code)   # a rule of ESLint's; a piece holds one tool's faults
     typed = tier == "checker"
     place = f"in {TYPES_RECORD}" if typed else f"in {SUPPRESSIONS}, a count for each file and rule," if named else "on its line"
