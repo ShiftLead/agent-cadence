@@ -273,7 +273,20 @@ def use_limits(root: Path | None) -> list[str]:
         _limits_cache[key] = (vals, problems)
     vals, problems = _limits_cache[key]
     LIMITS.update(vals)
+    BOARD["moved"] = root is not None and declares_moved(root / "docs" / "ledger")
     return problems
+
+
+def declares_moved(ledger: Path) -> bool:
+    """Whether the ledger directory's README.md declares ``Ledgerboard: 4``: what needs the person is on its entries there, and the board
+    takes notes alone (TD-394). False with no ledger to read."""
+    try:
+        return LB.format_major((ledger / LB.LEDGER_README).read_text(encoding="utf-8")) >= LB.MOVED_MAJOR
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+BOARD = {"moved": False}   # of the board being read, set with LIMITS
 # TD-039: the SessionStart line lists at most this many items, then says how many more.
 DUE_ONLY_LIST_CAP = 12
 
@@ -399,8 +412,9 @@ def item_tag(item: BoardItem, today: date, escalate: bool = True) -> str:
     the advice to file a long-overdue item and close it; the days overdue are in the tag either way."""
     if item.decided is None:
         if item.bad_due is not None:
-            return (f"⚠ unparseable due date {_clip(item.bad_due)} — `board_edit.py done` it and "
-                    "`board_edit.py add` it again with --due YYYY-MM-DD")
+            again = ("write it on its ledger entry, `ledger.py ask` or `ledger.py step`, with --due YYYY-MM-DD" if BOARD["moved"]
+                     else "`board_edit.py add` it again with --due YYYY-MM-DD")
+            return f"⚠ unparseable due date {_clip(item.bad_due)} — `board_edit.py done` it and {again}"
         rec = f" · default: {_clip(item.default)}" if item.default else ""
         if item.kind == "fyi":
             base = "fyi" + (" · ⚠ an fyi carries no Due: — `board_edit.py done` it and `board_edit.py add` "

@@ -5,10 +5,11 @@
 
     ledger.py --pickable [--ledger PATH] [--archive PATH] [--json]
     ledger.py --summary | --split
-    ledger.py fmt [TD-n …] [--check]  |  migrate-body [TD-n …] [--check]
+    ledger.py fmt [TD-n …] [--check]  |  migrate-body [TD-n …] [--check] [--moved-from [COMMIT]]
     ledger.py new --title T --priority P --why FILE|- [--ask FILE|- [--context FILE|-]] [--answers A] [--lifts L] [--fix FILE|-] [--done-when FILE|-] [--type …] [--id TD-n] …
     ledger.py set TD-n --FIELD VALUE … [--title T] [--ask FILE|-] [--context FILE|-] [--answers A] [--lifts L]  |  note TD-n "words"  |  edit TD-n --section NAME --from FILE|- | --remove
     ledger.py lift TD-n --gate "event (<name>)"|"until D" --by HOST [--evidence E]   (a host's lift, TD-219)
+    ledger.py ask | step | answer | applied | found TD-n …  |  take-board …   (a repo at Ledgerboard: 4, TD-394)
     ledger.py prefix NAME   (SL: the repo's own name for its entries, SL-042 in place of TD-042, cadence.md §2.2)
 
 ``TD-n`` in this help is an entry's id whatever its prefix: in a repo with a name of its own an id is typed in either
@@ -145,6 +146,16 @@ and as ``<repo>#TD-old`` in the roster's other repos — for the session to judg
 renumbered (exit 2), and a file ``canonical()`` refuses stops it before any take. Each refuses as ``new`` does, and
 commits nothing.
 
+**A moved repo** (TD-394) is one whose ledger declares ``Ledgerboard: 4``: what needs the person is on one ledger entry,
+and the board holds notes alone. ``ask``, ``step``, ``answer``, ``applied`` and ``found`` write it, answer it and end it, and
+``take-board`` moves a board's items over; each is ``ledger_person.py``'s, whose docstring says more, and each is refused,
+naming the move, in a repo that has not moved. ``new`` there takes ``--question``, ``--step`` or ``--last-step`` with the entry,
+and ``--unnumbered``. A question and an answer have one writer each there, so these are refused and name it: ``new`` with
+``--ask``, ``--answers``, ``--lifts`` or a gate in ``--blocked-by``; ``set`` with those, with ``--context``, ``--by``, ``--answer``,
+``--why`` or ``--override``, or a ``--blocked-by`` that adds or drops a person's gate; and ``edit`` on a section of what the
+person is asked. ``set --due`` gives such a gate its day. ``archive`` is refused there over a person's gate whose answer
+nobody has given, and gates the live checks that waited on the entry until the build is live (its ``Live ref:`` line).
+
 ``prefix NAME`` (TD-358) writes the ``Prefix:`` line of the ledger's README, and nothing else. It is refused (exit 1)
 while the ledger here or at ``origin/<default>`` declares less than ``Ledgerboard: 4``, and it never changes that
 version: the move is a pull request of its own, merged first. It warns, and writes, when another repo on the roster has
@@ -225,7 +236,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path, PurePosixPath
@@ -671,6 +682,18 @@ ASK_RE = re.compile(r"^\*\*Ask:\*\*", re.M)
 ANSWERS_RE = re.compile(r"^\*\*Answers:\*\*", re.M)
 
 
+def declares_moved(arg: str | None) -> bool:
+    """``is_moved()`` of the ledger a command is run on (``--ledger``, else the work tree's own), read from its README.md
+    alone, before anything of it is judged; False where there is none to read, which the command then says itself."""
+    return N.declares_moved(Path(arg) if arg else _toplevel() / LEDGER_DIR_REL)
+
+
+def is_moved(ledger: str | None) -> bool:
+    """Whether ``ledger`` is a moved repo's: it declares ``Ledgerboard: 4``, so what needs the person is on its entries
+    alone (TD-394)."""
+    return LB.format_major(ledger or "") >= LB.MOVED_MAJOR
+
+
 def _bodies(text: str) -> dict[str, str]:
     """id -> the entry's text below its heading, comments dropped (ledgerboard's entries() bounds)."""
     text = LB.COMMENT_RE.sub("", text or "")
@@ -708,6 +731,8 @@ def ask_missing(ledger: str, archive: str = "") -> dict[str, str]:
 def ask_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     """ℹ per entry waiting on the person with no Ask: line (kind no-ask); with ``old``, one whose text is
     unchanged since REF is standing — the cadence check's ``ledger`` row warns on the rest, never fails."""
+    if is_moved(ledger):   # ledgerboard's gate-no-sentence says it there (TD-394)
+        return []
     then = _bodies(old) if old is not None else {}
     base = _base_ids(ledger, old)
     now = _bodies(ledger)
@@ -746,6 +771,8 @@ def ungated_flags(ledger: str, archive: str, old: str | None = None) -> list[dic
     standing and ℹ where the ledger at REF flagged the entry too, or where the entry carried a decision gate
     there: only its person can drop one (TD-218), so a lift that leaves the wait is their answer, never the
     writer's slip. An edit is judged on the waits it makes unseen."""
+    if is_moved(ledger):   # an Owner holds nothing there, a step does: ledgerboard's owner-no-step says it (TD-394)
+        return []
     then = ungated_waits(old, archive) if old is not None else {}
     base = _base_ids(ledger, old)
     decided = {e["id"] for e in LB.entries(old)
@@ -1130,6 +1157,8 @@ def fmt(argv: list[str], cmd: str = "fmt") -> int:
     ap.add_argument("ids", nargs="*", metavar="TD-n", help="the entries to rewrite; default: every entry, open and archived")
     ap.add_argument("--check", action="store_true", help="print the entries that would change and exit 1; write nothing")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
+    import ledger_person as P  # sibling SYNC script: a repo's move (it imports this one)
+    P.rewrite_flags(ap, cmd)
     a = ap.parse_args(argv)
     a.ids = [_shaped(ap, t) for t in a.ids]
     ledger = Path(a.ledger) if a.ledger else _toplevel() / LEDGER_DIR_REL
@@ -1142,10 +1171,15 @@ def fmt(argv: list[str], cmd: str = "fmt") -> int:
         print(f"ledger: {cmd}: not read — {ledger}: {why}", file=sys.stderr)
         return 2
     try:
-        plan = getattr(LBL, plan_fn)(LBL.Ledger.open(str(ledger)), a.ids)
+        plan = P.migrate_plan(str(ledger), a) if cmd == "migrate-body" else getattr(LBL, plan_fn)(LBL.Ledger.open(str(ledger)), a.ids)
     except LBL.Unusable as e:
         print(f"ledger: {cmd}: {e}", file=sys.stderr)
         return 2
+    except LB.Refused as e:
+        print(f"ledger: {cmd}: refused, nothing was written — {e}", file=sys.stderr)
+        return 1
+    except P.Said as e:
+        return e.code
     for r in plan.info["refused"]:
         print(f"ledger: {cmd}: {r['path']}: refused, left alone — {r['why']}", file=sys.stderr)
     if not a.check:
@@ -1153,12 +1187,14 @@ def fmt(argv: list[str], cmd: str = "fmt") -> int:
             LBL.apply(plan)
         except OSError as e:
             print(f"ledger: {cmd}: the write failed, every file restored: {e}", file=sys.stderr)
+            P.name_taken(cmd, plan.info.get("taken", []))
             return 4
     n, changed, refused = plan.info["entries"], plan.info[key], len(plan.info["refused"])
     for p in changed:
         print(f"{'would change' if a.check else done}: {p}")
     print(f"ledger {cmd}: {n} entr{'y' if n == 1 else 'ies'}, {len(changed)} "
           f"{'would change' if a.check else done}, {refused} refused")
+    P.say_migrated(plan, a.check)
     return 1 if refused or (a.check and changed) else 0
 
 
@@ -1219,6 +1255,11 @@ def adding_pr(root: Path, rel: str, tid: str, names: Sequence[str] = ()) -> tupl
     return None, "no open PR there adds it"
 
 
+NEXT_IN_MOVE = ("declare `Ledgerboard: 4` in the ledger's README.md, run `ledger.py migrate-body` again, then `ledger.py "
+                "take-board`")
+HOW_TO_MOVE = f"A repo moves in one pull request of its own: `ledger.py migrate-body --moved-from`, then {NEXT_IN_MOVE}"
+
+
 class _Writer:
     """One write command's ledger (TD-198, TD-199): the v2 directory, read as ``--check --since
     origin/<default>`` reads it, and the refusals every writer shares."""
@@ -1256,6 +1297,36 @@ class _Writer:
         print(f"ledger: {cmd}: {text}", file=sys.stderr)
         return code
 
+    def moved(self) -> bool:
+        return is_moved(self.text)
+
+    def not_moved(self, what: str) -> int:
+        """1, said: ``what`` is a moved repo's, and this one has not moved."""
+        return self.say(self.cmd, f"refused — {what} is for a repo that keeps what needs the person on its ledger, one whose "
+                                  f"{self.ledger / LB.LEDGER_README} declares `Ledgerboard: {LB.MOVED_MAJOR}`; nothing was "
+                                  f"written. {HOW_TO_MOVE}", 1)
+
+    def unanswered(self, tid: str) -> str | None:
+        """Why the entry may not be archived, a person's gate standing on it unanswered (ledgerboard's own rule), or None."""
+        return self._why(LB._held_by_person, tid)
+
+    def covered_by(self, tid: str) -> str | None:
+        """Why the entry takes no write to its gate, another's question covering it (ledgerboard's own rule), or None."""
+        return self._why(LB._covered_held, tid)
+
+    def _why(self, rule: Callable[[str, str], None], tid: str) -> str | None:
+        try:
+            rule(self.text, tid)
+        except LB.Refused as e:
+            return str(e)
+        return None
+
+    def gate_person(self, tid: str) -> str | None:
+        """Whom the entry's one person's gate names, or None where it has none, or two."""
+        g = LB.parse_gates(_blocked_raw(self, tid), moved=True)
+        who = [*g["decisions"], *g["steps"]]
+        return who[0] if len(who) == 1 else None
+
     def entry_id(self, tid: str) -> str | None:
         """The typed id ``tid`` as this ledger's entry spells it (TD-358), or None, said, for a prefix it never had."""
         try:
@@ -1272,7 +1343,9 @@ class _Writer:
         if io is None or io[0](self.rel) is None:
             return led, None
         files = {}
-        for d in ("", LB.LEDGER_ARCHIVE):
+        for d in ("", LB.LEDGER_ARCHIVE, LB.UNNUMBERED_DIR):
+            if d == LB.UNNUMBERED_DIR and not is_moved(files.get(os.path.join(str(self.ledger), LB.LEDGER_README))):
+                continue   # below 4 it is nothing of the ledger's, as the package's open() has it
             sub = f"{self.rel}/{d}".rstrip("/")
             for n in io[0](sub) or []:
                 t = io[1](f"{sub}/{n}")
@@ -1387,6 +1460,52 @@ BOLD_HELP = ("no paragraph after its first may open in bold: `**Name:**` starts 
              "opening is refused as a section's lead misspelled")
 
 
+def question_refused(w: "_Writer", text: str) -> dict[str, str] | None:
+    """The sections of a question file (TD-394), or None, said, where ledgerboard cannot read it or the rules for text a
+    person reads refuse it. Its caveats and its Recommended are read as its context is."""
+    try:
+        got = LB.question_sections(text)
+    except LB.Refused as e:
+        w.say(w.cmd, f"refused, nothing was written — {e}", 1)
+        return None
+    context = "\n\n".join(got[k] for k in ("context", "recommended", "caveats") if got.get(k)) or None
+    return None if _person_text(w, w.cmd, ask=got["ask"], context=context, answers=got.get("answers")) else got
+
+
+def _given_take(w: "_Writer", typed: str) -> tuple[str, str | None] | int:
+    """(an id taken from the counter already, at §2.2's width and with the prefix its take has; that take's nonce),
+    or the exit code, said."""
+    import ledger_next_id as X  # sibling SYNC script: the counter (it imports this one)
+    n = I.number(typed)
+    takes, why = X.counter_takes(w.root)
+    if takes is None:
+        return w.say(w.cmd, f"refused — {why}, so {I.spell(n, I.prefix(typed))}'s take cannot be named", 2)
+    gave = takes.get(n)
+    return X.tid(n, X.take_prefix(gave, w.names[0])), (gave or {}).get("take")
+
+
+def _take_ids(w: "_Writer", count: int = 1, by: str | None = None) -> list[tuple[str, str | None]] | int:
+    """``count`` new ids from the counter, each with its take's nonce, or 2, said: an id printed but not reserved is
+    named with the command that reserves it."""
+    cmd = [sys.executable, str(Path(__file__).with_name("ledger_next_id.py")), "--json", "--ledger", w.rel]
+    r = subprocess.run(cmd + (["--count", str(count)] if count != 1 else []) + (["--by", by] if by else []), cwd=w.root,
+                       capture_output=True, text=True, timeout=120, check=False)
+    try:
+        res = json.loads(r.stdout)
+    except ValueError:
+        res = {"ids": [], "why": (r.stderr.strip() or f"exit {r.returncode}")}
+    if r.returncode == 3 and res.get("ids"):
+        ids = res["ids"]
+        one = len(ids) == 1
+        claim = " and ".join(f"`ledger_next_id.py --claim {t}`" for t in ids)
+        return w.say(w.cmd, f"{', '.join(ids)} {'was' if one else 'were'} printed but not reserved ({res.get('why')}) — nothing "
+                            f"was written; reserve {'it' if one else 'them'} with {claim}, then run again with "
+                            f"{' '.join(f'--id {t}' for t in ids)} (cadence.md §2.10.1)", 2)
+    if r.returncode != 0 or not res.get("ids"):
+        return w.say(w.cmd, f"no id was taken — {res.get('why')}", 2)
+    return [(t, res.get("id_take")) for t in res["ids"]]
+
+
 def _judged_text(tid: str, title: str, fields: list[tuple[str, str]], sections: list[tuple[str, str]]) -> str | None:
     """A new entry ``plan_new()`` refused, as text this script's own flags can still be read from (TD-313): a
     section that would not read back as given holds a stand-in, and Location, a section no flag reads, is left
@@ -1403,6 +1522,89 @@ def _judged_text(tid: str, title: str, fields: list[tuple[str, str]], sections: 
         return None
 
 
+def _new_person_flags(ap: argparse.ArgumentParser) -> None:
+    """``new``'s flags for a moved repo (TD-394): the entry filed with its question or its step, or with no number."""
+    kinds = ap.add_mutually_exclusive_group()
+    kinds.add_argument("--question", metavar="FILE", help="a repo at Ledgerboard: 4: file it with a question for the person, "
+                       "read as `ledger.py ask --file` reads one; it needs its Fix and Done when, written for the answer")
+    kinds.add_argument("--step", help="a repo at Ledgerboard: 4: file it with a step of the person's, one plain sentence, and "
+                       "work left after it; it needs its Fix and Done when")
+    kinds.add_argument("--last-step", help="a repo at Ledgerboard: 4: file work that is the person's alone, one plain sentence; it needs a "
+                       "--title and a --why and no more, and their Done archives it")
+    ap.add_argument("--look", action="store_true", help="with a step: a look, answered Works or Not right: <what>")
+    ap.add_argument("--person", help="with a question or a step: who it is for; default: the one name the ledger's People: line lists")
+    ap.add_argument("--due", metavar="YYYY-MM-DD", help="with a question or a step: the day it is wanted by")
+    ap.add_argument("--doer", help="with a step: who could do it in the person's place, a repo or `team <team>`")
+    ap.add_argument("--scope", help="with a question: the scope a delegate may answer it under")
+    ap.add_argument("--unnumbered", action="store_true", help="a repo at Ledgerboard: 4: file it with no number, under unnumbered/, "
+                    "where no id can be taken (a cloud session, a fork, a bot); it is given one later")
+
+
+def _new_person_refused(ap: argparse.ArgumentParser, a: argparse.Namespace, stepped: bool) -> int | None:
+    """The exit code where ``new``'s flags do not go together, or do not go with the format of this repo's ledger
+    (TD-394); None where they do."""
+    given = [f for f, v in (("--question", a.question), ("--step", a.step), ("--last-step", a.last_step), ("--look", a.look or None),
+                            ("--person", a.person), ("--due", a.due), ("--doer", a.doer), ("--scope", a.scope),
+                            ("--unnumbered", a.unnumbered or None)) if v is not None]
+    old = [f for f, v in (("--ask", a.ask), ("--answers", a.answers), ("--lifts", a.lifts),
+                          ("--context", None if stepped else a.context)) if v is not None]
+    if declares_moved(a.ledger):
+        if old:
+            return _Writer.say("new", f"refused — {', '.join(old)}: here a question is written whole by one writer, `ledger.py new "
+                                      "--question FILE`, the file holding its **Ask:**, **Answers:**, **Lifts:** and "
+                                      "**Context:**; nothing was written", 1)
+    elif given and (w := _Writer.open("new", a.ledger)):
+        return w if isinstance(w, int) else w.not_moved(", ".join(given))
+    if (a.look or a.doer is not None) and not stepped:
+        ap.error("--look and --doer are a step's: give --step or --last-step")
+    if a.scope is not None and a.question is None:
+        ap.error("--scope is a question's: give --question")
+    if (a.due is not None or a.person is not None) and not stepped and a.question is None:
+        ap.error("--due and --person go with --question, --step or --last-step")
+    if a.unnumbered and (a.id or a.by):
+        ap.error("--unnumbered takes no id, so no --id or --by goes with it")
+    return None
+
+
+def _gate_by_hand(w: _Writer, fields: Sequence[tuple[str, str]], asks: str, steps: str, was: str = "") -> int:
+    """In a moved repo, 1, said, where header fields would write what a person's gate is made of, past its one writer
+    (TD-394): a gate that Blocked by did not hold in ``was``, one of the gate's own fields, or a header Ask. 0 else."""
+    said = []
+    then = LB.parse_gates(was, moved=True)
+    now = LB.parse_gates(_field_value(list(fields), "blocked by") or "", moved=True)
+    for kind, key, cmd in (("decision", "decisions", asks), ("step", "steps", steps)):
+        had = {p.lower() for p in then[key]}
+        said += [f"Blocked by gains {kind} ({p}): `ledger.py {cmd}` writes the gate and its words together" for p in now[key]
+                 if p.lower() not in had]
+    for name, _value in fields:
+        key = field_key(name)
+        if key == "ask":
+            said.append(f"the Ask is `ledger.py {asks}`'s")
+        elif key in dict(LB.GATE_SECTIONS):
+            said.append(f"{name.strip()} is a section, not a header field: `ledger.py {steps if 'step' in key else asks}` writes it")
+        elif key == "asks again":
+            said.append("Asks again is the person's own Not yet: `ledger.py answer`")
+        elif key in LB.GATE_FIELDS:
+            said.append(f"{name.strip()} is a flag, --{key}, of `ledger.py {asks if key == 'scope' else steps}`"
+                        + (f", `ledger.py {asks}` and `ledger.py set`" if key == "due" else ""))
+    for s in said:
+        w.say(w.cmd, f"refused — {s}; nothing was written", 1)
+    return 1 if said else 0
+
+
+def _write_unnumbered(w: _Writer, plan: "LBL.Plan") -> int:
+    """An entry with no number, already judged, written (TD-394): 0, or 4."""
+    for n in plan.info.get("notes", []):
+        w.say("new", f"note — {n}", 0)
+    try:
+        written = LBL.apply(plan)
+    except OSError as e:
+        return w.say("new", f"the write failed: {e}", 4)
+    print(*written, sep="\n")
+    w.say("new", "it has no number yet, so nothing may name it and no session is offered it until it is given one", 0)
+    return 0
+
+
 def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     """``ledger.py new``: file one entry from flags, its id from the counter (TD-198). Every check that needs no
     id runs before any refusal ends the run, so one run names every problem it can read (TD-313)."""
@@ -1416,25 +1618,31 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap.add_argument("--ask", metavar="FILE", help="the Ask from a file, or - for stdin: one line, the question, written "
                     "with the entry beside its decision (<person>) gate, which --blocked-by gives (ledgerboard v3.2, TD-272)")
     ap.add_argument("--context", metavar="FILE", help="the Ask's context from a file, or - for stdin: its **Context:** "
-                    "section, written right after the Ask (ledgerboard v3.3, TD-284); only with --ask")
+                    "section, written right after the Ask (ledgerboard v3.3, TD-284); only with --ask, or a step")
+    _new_person_flags(ap)
     _answer_flags(ap)
     ap.add_argument("--id", metavar="TD-n", help="file under an id already taken from the counter, instead of taking "
                     "one; the Id take line is written from that take, so never give it with --field")
     ap.add_argument("--by", help="the take's by (ledger_next_id.py --by), for a front end filing for its caller")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
-    if not a.priority:
+    stepped = a.step is not None or a.last_step is not None
+    if (code := _new_person_refused(ap, a, stepped)) is not None:
+        return code
+    if not a.priority and a.last_step is None:
         ap.error(f"--priority is required ({FIELD_VALUES['priority']})")
     if not a.why:
         ap.error("--why is required: the Why is the point of an entry (cadence.md §2.3)")
-    if [a.why, a.ask, a.context, a.fix, a.done_when].count("-") > 1:
+    if [a.why, a.ask, a.context, a.fix, a.done_when, a.question].count("-") > 1:
         ap.error("only one section can come from stdin")
-    if a.context is not None and a.ask is None:
+    if a.context is not None and a.ask is None and not stepped:
         ap.error("--context is an Ask's context: give it with --ask")
     if a.id:
         a.id = _shaped(ap, a.id)
     sections = []
+    step_context = None
     answer_secs = _answer_sections(ap, a)
+    question_text = _read_body(ap, "--question", a.question) if a.question is not None else None
     for name, src in (("Why", a.why), ("Ask", a.ask), ("Context", a.context), ("Answers", None), ("Lifts", None),
                       ("Fix", a.fix), ("Done when", a.done_when)):
         if name in answer_secs:
@@ -1445,6 +1653,9 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             ap.error("--ask is empty: an Ask with no words asks nothing")
         if name == "Context" and src is not None and not body.strip():
             ap.error("--context is empty: give the Ask's context, or leave --context out")
+        if name == "Context" and stepped:   # the step's writer places it, beside its step
+            step_context = body.strip() or None
+            continue
         if body.strip():
             sections.append((name, body.strip()))
     if not sections or sections[0][0] != "Why":
@@ -1456,20 +1667,30 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     w = _Writer.open("new", a.ledger)
     if isinstance(w, int):
         return w
+    if w.moved() and (code := _gate_by_hand(w, fields, "new --question FILE", "new --step or --last-step")):
+        return code
     known = LB.heading_nums(w.text) | LB.heading_nums(w.arch)
     try:
         led, base = w.lb_ledgers()
     except LBL.Unusable as e:
         return w.say("new", str(e), 2)
-    if (a.id and w.entry_id(a.id) is None) or not _gives_ours(w, "new"):
+    if (a.id and w.entry_id(a.id) is None) or (not a.unnumbered and not _gives_ours(w, "new")):
         return 2
+    step = question = None
+    if stepped:
+        step = {"sentence": a.step if a.last_step is None else a.last_step, "last": a.last_step is not None, "look": a.look,
+                "context": step_context, "due": a.due, "doer": a.doer}
+    if question_text is not None:
+        got = question_refused(w, question_text)
+        if got is not None:   # else said, and the rest of the entry is judged without it, so one run names every problem
+            question = {"sections": got, "scope": a.scope, "due": a.due}
 
-    def planned(tid: str, take: str | None) -> "LBL.Plan":
+    def planned(tid: str | None, take: str | None) -> "LBL.Plan":
         """The package writer's plan for the entry (TD-188): ``plan_new()`` writes the take's nonce as ``Id
         take``, and never ``Taken by`` (retired, step 4)."""
         plan = LBL.plan_new(led, tid, a.title, fields, sections, take=take, base=base, resolve=w.roster.resolver,
-                            today=w.today)
-        if LB.canonical(text_of(plan)) != text_of(plan):
+                            today=w.today, step=step, question=question, person=a.person)
+        if tid is not None and LB.canonical(text_of(plan)) != text_of(plan):
             raise LB.Refused("the entry would not be in canonical form")
         return plan
 
@@ -1478,7 +1699,7 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
 
     # Everything but the take is judged first, under --id's id where it is free, else a provisional one, so a refusal spends no take; and every
     # check runs before any of them ends the run, so one run names every problem (TD-313).
-    codes = []
+    codes = [1] if question_text is not None and question is None else []
     if a.id and _num(a.id) in known:
         codes.append(w.say("new", f"{w.held[_num(a.id)]} is in the ledger or its archive already", 2))
     if _field_value(fields, "id take") is not None:
@@ -1486,51 +1707,37 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
                                   "that gave the id; leave it out (cadence.md §2.10.3)", 1))
         fields = [(n, v) for n, v in fields if field_key(n) != "id take"]
     if _person_text(w, "new", title=a.title, ask=next((b for n, b in sections if n == "Ask"), None),
-                    context=next((b for n, b in sections if n == "Context"), None), answers=answer_secs.get("Answers")):
+                    context=step_context or next((b for n, b in sections if n == "Context"), None),
+                    answers=answer_secs.get("Answers"), step=step["sentence"] if step else None):
         codes.append(1)
     if w.xrepo_refused(_field_value(fields, "blocked by")):
         codes.append(1)
     given = bool(a.id) and _num(a.id) not in known   # an id the ledger holds is another entry's: judge under a free one
     judge_id = I.spell(_num(a.id), I.prefix(a.id)) if given else I.spell(max(known, default=0) + 1, w.names[0])
     said, text, judged = "", None, len(codes)
+    plan = None
     try:
-        text = text_of(planned(judge_id, None))
+        plan = planned(None if a.unnumbered else judge_id, None)
+        text = text_of(plan)
     except LBL.Unusable as e:
         codes.append(w.say("new", str(e), 2))
     except LB.Refused as e:
         said = str(e)
         codes.append(w.say("new", f"refused — {said}", 1))
         text = _judged_text(judge_id, a.title, fields, sections)
-    if text is not None and w.refused_changes(judge_id, {w.ledger / f"{judge_id}.md": text}, with_ids=False,
-                                              notes=False, said=said):  # notes once, below
+    at = {w.ledger / f"{judge_id}.md": text} if plan is None or not a.unnumbered else {Path(p): t for p, t in plan.changes.items()}
+    if text is not None and w.refused_changes(judge_id, at, with_ids=False, notes=False, said=said):  # notes once, below
         codes.append(1)
     if codes:
-        under = f" ({judge_id} above is provisional)" if len(codes) > judged and not given else ""
-        return w.say("new", f"{'' if a.id else 'no id was taken and '}nothing was written{under}", max(codes))
+        under = f" ({judge_id} above is provisional)" if len(codes) > judged and not given and not a.unnumbered else ""
+        return w.say("new", f"{'' if a.id or a.unnumbered else 'no id was taken and '}nothing was written{under}", max(codes))
+    if a.unnumbered:
+        return _write_unnumbered(w, plan)
 
-    import ledger_next_id as X  # sibling SYNC script: the counter (it imports this one)
-    if a.id:
-        takes, why = X.counter_takes(w.root)
-        if takes is None:
-            return w.say("new", f"refused — {why}, so {I.spell(_num(a.id), I.prefix(a.id))}'s take cannot be named", 2)
-        gave = takes.get(_num(a.id))
-        tid = X.tid(_num(a.id), X.take_prefix(gave, w.names[0]))  # §2.2's width, and the prefix its take has
-        take = (gave or {}).get("take")
-    else:
-        cmd = [sys.executable, str(Path(__file__).with_name("ledger_next_id.py")), "--json", "--ledger", w.rel]
-        r = subprocess.run(cmd + (["--by", a.by] if a.by else []), cwd=w.root, capture_output=True, text=True,
-                           timeout=120, check=False)
-        try:
-            res = json.loads(r.stdout)
-        except ValueError:
-            res = {"ids": [], "why": (r.stderr.strip() or f"exit {r.returncode}")}
-        if r.returncode == 3 and res.get("ids"):
-            t = res["ids"][0]
-            return w.say("new", f"{t} was printed but not reserved ({res.get('why')}) — nothing was written; reserve it "
-                                f"with `ledger_next_id.py --claim {t}`, then run again with --id {t} (cadence.md §2.10.1)", 2)
-        if r.returncode != 0 or not res.get("ids"):
-            return w.say("new", f"no id was taken — {res.get('why')}", 2)
-        tid, take = res["ids"][0], res.get("id_take")
+    got = _given_take(w, a.id) if a.id else _take_ids(w, by=a.by)
+    if isinstance(got, int):
+        return got
+    tid, take = got if a.id else got[0]
     plan = None
     try:
         plan = planned(tid, take)
@@ -1546,6 +1753,60 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     except OSError as e:
         return w.say("new", f"the write failed: {e}", 4)
     print(path)
+    return 0
+
+
+def _edit_refused_moved(cmd: str, a: argparse.Namespace) -> int:
+    """In a moved repo (TD-394), 1, said, where ``set`` or ``edit`` is asked to write a question, a step or an answer,
+    each of which has one writer there; 0 else."""
+    ask, answer = f"`ledger.py ask {a.id} --file FILE`", f"`ledger.py answer {a.id} \"<label>\"`"
+    if cmd == "set":
+        words = [f for f, v in (("--ask", a.ask), ("--answers", a.answers), ("--lifts", a.lifts), ("--context", a.context))
+                 if v is not None]
+        roads = [f for f, v in (("--by", a.by), ("--answer", a.answer), ("--why", a.why), ("--override", a.override)) if v is not None]
+        if words:
+            return _Writer.say(cmd, f"refused — {', '.join(words)}: here a question is written whole by {ask}, the file holding "
+                                    "its **Ask:**, **Answers:**, **Lifts:** and **Context:**, and a step by `ledger.py step`; "
+                                    "nothing was written", 1)
+        if a.override is not None or a.why is not None:
+            return _Writer.say(cmd, f"refused — {', '.join(roads)}: no gate is overridden or handed to another person here. The "
+                                    f"person answers it, or lifts the hold (`ledger.py answer {a.id} \"Lift the hold\"`), or says in their own words "
+                                    "who should be asked, and the session that takes those words asks that person; nothing "
+                                    "was written", 1)
+        if roads:
+            return _Writer.say(cmd, f"refused — {', '.join(roads)}: the person's answer is {answer}, from a session of their own; "
+                                    "nothing was written", 1)
+    elif cmd == "edit" and not a.remove and (key := LB._section_key(a.section)) != "covers" and key in dict(LB.GATE_SECTIONS):
+        by = f"`ledger.py step {a.id}`" if "step" in key else f"{ask}, or a step's by `ledger.py step {a.id}`" if key == "context" else ask
+        return _Writer.say(cmd, f"refused — {dict(LB.GATE_SECTIONS)[key]} is part of what the person is asked, which is written whole "
+                                f"by {by}; nothing was written", 1)
+    return 0
+
+
+def _set_refused_moved(w: "_Writer", a: argparse.Namespace, given: list[tuple[str, str]]) -> int:
+    """In a moved repo (TD-394), 1, said, where a ``set`` would put a person's gate on the entry or take one off, or
+    give a day to an entry with none; 0 else."""
+    was = _blocked_raw(w, a.id)
+    if code := _gate_by_hand(w, given, f"ask {a.id} --file FILE", f"step {a.id}", was):
+        return code
+    then = LB.parse_gates(was, moved=True)
+    if _field_value(given, "blocked by") is not None:
+        now = LB.parse_gates(_field_value(given, "blocked by") or "", moved=True)
+        gone = [f"{kind} ({p})" for kind, key in (("decision", "decisions"), ("step", "steps")) for p in then[key]
+                if p.lower() not in {x.lower() for x in now[key]}]
+        if gone:
+            return w.say("set", f"refused — this Blocked by drops {', '.join(gone)}, which goes by the person's own `ledger.py "
+                                f"answer {a.id} …`, by `ledger.py applied {a.id} --why …` once you have acted on their answer, or, a "
+                                f"step you found done, by `ledger.py found {a.id} --why …`; keep it in --blocked-by. Nothing was written", 1)
+    if a.due is None:
+        return 0
+    if not (then["decisions"] or then["steps"]):
+        return w.say("set", f"refused — --due is the day an answer or a step is wanted by, and {a.id} waits on no person; nothing "
+                            "was written", 1)
+    if why := w.covered_by(a.id):
+        return w.say("set", f"refused — {why}; nothing was written", 1)
+    if a.due.strip() and not LB._real_day(a.due.strip()):
+        return w.say("set", f"refused — --due is a date, YYYY-MM-DD, or empty, not {a.due!r}; nothing was written", 1)
     return 0
 
 
@@ -1574,6 +1835,8 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
                         "section, right after the Ask (ledgerboard v3.3, TD-284); with --ask, or alone on an entry "
                         "that has an Ask")
         _answer_flags(ap)
+        ap.add_argument("--due", metavar="YYYY-MM-DD", help="a repo at Ledgerboard: 4: the day the entry's question or step is "
+                        "wanted by; an empty value takes it off")
     elif cmd == "note":
         ap.add_argument("words", help="the note, one line")
     else:
@@ -1585,10 +1848,14 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
     a.id = _shaped(ap, a.id)
+    if declares_moved(a.ledger) and (code := _edit_refused_moved(cmd, a)):
+        return code
     kw: dict = {}
     answer_secs: dict[str, str] = {}  # the Answers and Lifts a set gives, or the one section an edit gives
     if cmd == "set":
         kw["fields"] = dict(given := _fields_given(ap, a))
+        if a.due is not None:
+            kw["fields"]["Due"] = a.due.strip()
         at = f" --ledger {shlex.quote(a.ledger)}" if a.ledger else ""  # for a command an error names
         if (_field_value(given, "location") or "").strip():  # the writer would rewrite a header Location in place
             ap.error(f"Location is a section, not a header field: write it with `ledger.py edit {a.id} --section "
@@ -1648,9 +1915,17 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     w = _Writer.open(cmd, a.ledger)
     if isinstance(w, int):
         return w
+    if cmd == "set" and a.due is not None and not w.moved():
+        return w.not_moved("--due")
     if (tid := w.entry_id(a.id)) is None:
         return 2
     a.id = tid
+    if cmd == "set" and w.moved() and (code := _set_refused_moved(w, a, given)):
+        return code
+    if cmd == "edit" and w.moved() and a.remove and w.gate_person(a.id) and (key := LB._section_key(a.section)) != "covers" \
+            and key in dict(LB.GATE_SECTIONS):
+        return w.say(cmd, f"refused — {dict(LB.GATE_SECTIONS)[key]} is part of what {w.gate_person(a.id)} is asked: `ledger.py ask` or "
+                          f"`ledger.py step` writes {a.id}'s question or step again without it; nothing was written", 1)
     kw["today"] = w.today  # v2.5 dates a gate a set adds
     sec = (kw.get("section") or "").strip().lower() if cmd == "edit" and "words" in kw else ""
     ask = kw.get("ask") if cmd == "set" else kw["words"] if sec == "ask" else None
@@ -1686,7 +1961,8 @@ def lift(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     a.id = _shaped(ap, a.id)
     if a.gate.strip().lower().startswith("decision"):
-        ap.error("a decision is lifted by its person: ledger.py set --by, or the board's decide")
+        ap.error("a decision is lifted by its person: " + ("ledger.py answer" if declares_moved(a.ledger) else
+                                                           "ledger.py set --by, or the board's decide"))
     w = _Writer.open("lift", a.ledger)
     if isinstance(w, int):
         return w
@@ -1880,13 +2156,15 @@ def _lb_edit(w: _Writer, cmd: str, tid: str, kw: dict, judge: bool = False) -> i
 
 
 def _person_text(w: "_Writer", cmd: str, *, title: str | None = None, ask: str | None = None,
-                 context: str | None = None, answers: str | None = None) -> bool:
+                 context: str | None = None, answers: str | None = None, step: str | None = None) -> bool:
     """TD-268: the person-text rules on what this write gives a person to read (``person_text.py``): a title
-    (rule 3), an Ask (rule 1, its context rule 4 — the ``**Context:**`` section too, TD-284) and an Answers
-    (rule 2), the people the board's ``People:`` names. Every problem is printed; True when one refuses the write."""
+    (rule 3), an Ask or a step (rule 1, its context rule 4 — the ``**Context:**`` section too, TD-284) and an Answers
+    (rule 2), the people the board's ``People:`` names, or a moved repo's ledger's (TD-394). Every problem is printed;
+    True when one refuses the write."""
     try:
         fls, fread = fs_io()
-        people = LB.board_people(_board_in(((lambda p: fls(str(w.root / p))), (lambda p: fread(str(w.root / p))))))
+        people = LB.ledger_people(w.text) if w.moved() else \
+            LB.board_people(_board_in(((lambda p: fls(str(w.root / p))), (lambda p: fread(str(w.root / p))))))
     except (OSError, ValueError, LB.Refused) as e:  # a board the reader refuses: no names, the rules still run
         print(f"ledger: {cmd}: note — the board's People: names were not read ({e}); a person's name does not "
               "count as who acts", file=sys.stderr)
@@ -1894,7 +2172,9 @@ def _person_text(w: "_Writer", cmd: str, *, title: str | None = None, ask: str |
     people = [n for n in people or [] if n.strip()]  # a People: line with an empty name is the board's problem
     probs = [("the title", PT.title_problems(title)) if title is not None else None,
              ("the Ask", PT.ask_problems(ask, people, context)) if ask is not None else None,
-             ("the Ask's context", PT.context_problems(context, people)) if ask is None and context is not None else None,
+             ("the step", PT.step_problems(step, people)) if step is not None else None,
+             (f"the {'step' if step is not None else 'Ask'}'s context", PT.context_problems(context, people))
+             if ask is None and context is not None else None,
              ("the Answers", PT.answers_problems(answers, people)) if answers is not None else None]
     refused = False
     for what, got in filter(None, probs):
@@ -2402,11 +2682,14 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         return w.say(cmd, f"needs: {e} — nothing was written", 3)
     except LB.Refused as e:
         w.say(cmd, f"refused — {e}", 1)
+        if cmd == "archive" and w.moved() and w.unanswered(a.id) and not w.covered_by(a.id):
+            w.say(cmd, f"end the gate first: `ledger.py found {a.id} --why …` for a step you found done, else the person's "
+                       f"answer, which they give with `ledger.py answer {a.id} …` from a session of their own", 1)
         return w.say(cmd, f"nothing was written to {LB.entry_path(str(w.ledger), a.id, w.io[0])}", 1)
     src, dst = Path(plan.info["moved"]["from"]), Path(plan.info["moved"]["to"])
     tid = plan.info["id"]
-    for n in plan.info.get("notes", []):
-        w.say(cmd, f"note — {n}", 0)
+    import ledger_person as P  # sibling SYNC script (it imports this one)
+    P.say_plan(w, plan)
     tracked = [Path(p) for p in plan.changes if _git(w.root, "ls-files", "--error-unmatch", "--", p) is not None]
     try:
         LBL.apply(plan)
@@ -2592,6 +2875,7 @@ def _name_warnings(w: _Writer, name: str) -> list[str]:
     return out
 
 
+PERSON_COMMANDS = (["ask"], ["step"], ["answer"], ["applied"], ["found"], ["take-board"])   # ledger_person.COMMANDS' keys
 NAMED_MAJOR = 4   # the ledger format that has a `Prefix:` line (ledgerboard SPEC *An entry's id*)
 
 
@@ -2665,6 +2949,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         return lift(argv[1:])
     if argv[:1] == ["prefix"]:
         return prefix(argv[1:])
+    if argv[:1] in PERSON_COMMANDS:
+        import ledger_person as P  # sibling SYNC script: what needs the person, on its entry (it imports this one)
+        return P.COMMANDS[argv[0]](argv[1:])
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pickable", nargs="?", const=True, default=None, metavar="yes|no",
                     help="alone: print the pick order, the blocked entries and the flags; "

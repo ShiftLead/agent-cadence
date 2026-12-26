@@ -125,7 +125,7 @@ def _read(out: Needs, root: Path, boards: Sequence[BoardRead], resolve: LB.Resol
     if text is None:
         return False
     N.checked(text, f"{rel} ({out.source})")
-    out.moved = LB.format_major(text) >= LB.MOVED_MAJOR
+    out.moved = L.is_moved(text)
     out.problem = L.v2_unread(rel, io) or None   # said beside what could be read
     names = I.names(text)
     if out.moved:

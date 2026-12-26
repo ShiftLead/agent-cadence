@@ -18,6 +18,9 @@ stay, in the writer's order), the Log gains ``gate lifted: … — by <person>; 
 is answered and closed in the same write, so the record reads as a button press's does. Nothing is committed.
 The gate names who lifts; ``--by`` picks one when the entry waits on more than one person.
 
+In a repo whose ledger declares ``Ledgerboard: 4`` this is another name for ``ledger.py answer`` (TD-394): there is no
+board item, and an answer that does not lift is written on the entry, for a session to act on.
+
 Exit: ``ledger.py set``'s (0 written, its paths printed; 1 refused; 2 usage or an unknown or archived id; 4 a
 write failed)."""
 from __future__ import annotations
@@ -54,7 +57,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="agent-cadence lift", allow_abbrev=False,
                                  description="lift your decision gate on an entry, from your own session")
     ap.add_argument("id", metavar="TD-n")
-    ap.add_argument("--answer", required=True, help="your answer: one of the covering board item's Lifts: (Go when it has none)")
+    ap.add_argument("--answer", required=True, help="your answer: one of the covering board item's Lifts: (Go when "
+                    "it has none); in a repo at Ledgerboard: 4, any answer, as ledger.py answer takes it")
     ap.add_argument("--by", help="whose decision, when the entry waits on more than one person's")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
@@ -73,6 +77,9 @@ def main(argv: list[str] | None = None) -> int:
     if (tid := w.entry_id(a.id)) is None:
         return 2
     a.id = tid
+    if w.moved():   # the entry holds the question and takes the answer: `answer` is the one writer of it (TD-394)
+        return L.main(["answer", a.id, *([f"--by={a.by}"] if a.by is not None else []),
+                       *([f"--ledger={a.ledger}"] if a.ledger else []), "--", a.answer])
     try:
         led = LBL.Ledger.open(str(w.ledger))
         path, _ = led.entry_file(a.id)

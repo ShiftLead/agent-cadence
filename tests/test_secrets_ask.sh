@@ -180,5 +180,10 @@ fresh; full; a=$fl; PATH="$WITH:$BARE" full; b=$fl; echo 'secret-scan = "off"' >
 [ "$a$b$c$d" = 1010 ] && ok "10 the full report: one line, none with the program there or with every repo off" || bad "10 $a$b$c$d"
 fresh; full --json; j=$fl; full --due-only; [ "$j$fl" = 10 ] && ok "10b in --json too, and never in --due-only" || bad "10b $j$fl"
 
+# --- 11) a repo whose ledger holds what needs the person: its board takes notes alone, so nothing is filed there (TD-394)
+fresh; mkdir -p "$A/docs/ledger"; printf '# Ledger\n\nLedgerboard: 4\nPeople: Pat\n' > "$A/docs/ledger/README.md"; land "$A" moved
+state "11 a moved repo's board" "$A" none
+grep -q "nothing to ask.*takes notes alone.*ledger.py new --question" <<< "$out" && ok "11b ... and --ask names the ledger's road" || bad "11b $out"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

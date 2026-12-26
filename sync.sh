@@ -78,6 +78,7 @@ SYNC_FILES=(
     "scripts/board_edit.py"
     "scripts/entry_id.py"
     "scripts/ledger.py"
+    "scripts/ledger_person.py"
     "scripts/person_text.py"
     "scripts/person_text.json"
     "scripts/ledger_next_id.py"
