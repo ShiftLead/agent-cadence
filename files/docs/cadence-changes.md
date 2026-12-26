@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-25 — A board declares the texts that answer nothing, so an answer after Not clear needs no review
-Do: on a board whose items ShiftLead's **Not clear** can mark, add to its `README.md`, beside `People:`, the line `Not answers: Not clear: rewrite this line — the person could not follow it. | Not clear: rewrite it — the person could not follow it.` The person's real answer then passes the review row as a first answer. Without the line it still takes review.
+Do: on a board whose items ShiftLead's **Not clear** can mark, add to its `README.md`, beside `People:`, the line `Not answers: Not clear: rewrite this line — the person could not follow it. | Not clear: rewrite it — the person could not follow it.` The person's real answer then passes the review row as a first answer. Without the line it still takes review. The gate sweep then also reads such an item as not answered.
 See: cadence.md §4.6.2, §3.3; TD-337.
 
 ## 2026-12-25 — A gate sweep's lifts are one pull request, merged on the cadence check with no review
