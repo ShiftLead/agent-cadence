@@ -1391,7 +1391,9 @@ def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadenc
     if kind not in ("github", "gitlab") or slug is None or forge is None:
         return None
     want = dict(forge.settings_wanted)
-    if slug.lower() in _no_auto_delete():
+    # a GitHub under a name of its own is listed with its host: `o/r` alone is github.com's (TD-403)
+    listed = f"{forge.host}/{slug}" if kind == "github" and forge.host else slug
+    if listed.lower() in _no_auto_delete():
         want.pop(forge.auto_delete)   # a repo that stacks PRs, by choice (§4)
     rc, out, _err = forge.repo_settings(slug)
     if rc != 0:

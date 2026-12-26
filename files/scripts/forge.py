@@ -160,15 +160,20 @@ def setting(root: "Path | str | None") -> str:
     return str(raw).strip().lower() or "auto"
 
 
-def _origin(root: Path) -> tuple[str | None, str]:
-    """(host, path) of origin's URL; host None when origin names none (no origin, a local
-    path, file://)."""
+def _origin_url(root: "Path | str") -> str:
+    """Origin's URL as git gives it; "" when there is none, or git cannot say."""
     try:
         r = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"],
                            check=False, capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
-        return None, ""
-    raw = r.stdout.strip() if r.returncode == 0 else ""
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def _origin(root: Path) -> tuple[str | None, str]:
+    """(host, path) of origin's URL; host None when origin names none (no origin, a local
+    path, file://)."""
+    raw = _origin_url(root)
     # The host is read from the URL's own shape, not through a normalizer, so any scheme
     # (ssh://, git://, HTTPS://) and any user (deploy@host:a/b) names its forge.
     m = re.fullmatch(r"([A-Za-z][A-Za-z0-9+.-]*)://(?:[^@/]*@)?([^/:]*)(?::\d*)?(/.*)?", raw)
@@ -225,6 +230,28 @@ def origin_forge(root: Path) -> tuple[str, str | None]:
     return "other", host
 
 
+def github_host(root: "Path | str") -> str | None:
+    """The host `gh` is to ask for a repo that is read as GitHub (TD-403): origin's own, or None for github.com
+    and for an origin that names no host, where `gh` picks as it always has. An ssh origin may name an alias of
+    the person's ssh config (`git@github-work:o/r`), so ssh says what it stands for, as gh asks it."""
+    host, _ = _origin(Path(root))
+    if host is None or host == "github.com":
+        return None
+    # the alias in the case origin writes it, which ssh's `Host` lines match by
+    m = re.match(r"(?:(?:git\+)?ssh://(?:[^@/]*@)?|[^/@:]+@)([^/:]+)", _origin_url(root), re.IGNORECASE)
+    try:
+        said = subprocess.run(["ssh", "-G", "--", m.group(1)], check=False, capture_output=True,
+                              text=True, timeout=10).stdout if m else ""
+    except (OSError, subprocess.SubprocessError):
+        said = ""   # no ssh to ask: the host as origin writes it
+    real = next((ln.split(None, 1)[1].strip().lower() for ln in said.splitlines()
+                 if ln.lower().startswith("hostname ")), host)
+    if real in ("github.com", "ssh.github.com") or host == "ssh.github.com":
+        return None
+    # a name with a dot is the host itself, whatever address ssh reaches it at
+    return host if "." in host else real
+
+
 def forge_unread_line(host: str) -> str:
     """The one wording every detector uses for an origin it cannot read (TD-098)."""
     if host.startswith("!"):
@@ -240,7 +267,7 @@ GITLAB_NO_PROJECT = ('PRs not checked: the forge is GitLab, but origin names no 
                      "about (forge = \"gitlab\" needs an origin like gitlab.example/group/repo)")
 
 
-def backend(root: "Path | str | None" = None, **kw) -> "GitHub | GitLab":  # noqa: ANN003  [cadence-baseline: ANN003]
+def backend(root: "Path | str | None" = None, **kw: "Path | str | dict | float | None") -> "GitHub | GitLab":
     """The backend for the repo at root (default: the current directory's). Raises
     ForgeUnreadable with the "PRs not checked" line for a forge with no backend."""
     kind, host = origin_forge(Path(root or "."))
@@ -250,7 +277,7 @@ def backend(root: "Path | str | None" = None, **kw) -> "GitHub | GitLab":  # noq
         if not host:
             raise ForgeUnreadable(GITLAB_NO_PROJECT)
         return GitLab(slug=host, **kw)
-    return GitHub(slug=host, **kw)
+    return GitHub(slug=host, host=github_host(root or "."), **kw)
 
 
 class NoForge:
@@ -510,11 +537,15 @@ class GitHub(_CLI):
     def ref(n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return f"#{n}"
 
-    @staticmethod
-    def retarget_hint(n, base: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def auth_scope(self) -> list[str]:
+        return ["--hostname", self.host] if self.host else []
+
+    def retarget_hint(self, n: int, base: str) -> str:
         # Not `gh pr edit --base` (TD-143): on gh 2.46 it fails on the retired Projects
-        # (classic) GraphQL field and leaves the base as it was. gh fills {owner}/{repo}.
-        return f"`gh api -X PATCH repos/{{owner}}/{{repo}}/pulls/{n} -f base={base}`, before deleting the old base"
+        # (classic) GraphQL field and leaves the base as it was. gh fills {owner}/{repo},
+        # and asks github.com unless told the host.
+        at = f"--hostname {self.host} " if self.host else ""
+        return f"`gh api {at}-X PATCH repos/{{owner}}/{{repo}}/pulls/{n} -f base={base}`, before deleting the old base"
 
     @staticmethod
     def landed_pr_hint(branch: str) -> str:
@@ -2185,7 +2216,7 @@ def _for_slug(slug: str) -> "GitHub | GitLab":
     kind, here = origin_forge(Path("."))
     if is_gitlab_host(key[0]) or (kind == "gitlab" and here and here.lower() == f"{key[0]}/{key[1]}"):
         return GitLab(slug=f"{key[0]}/{key[1]}")
-    if kind == "github" and here and here.lower() == key[1] and _origin(Path("."))[0] == key[0] != "github.com":
+    if kind == "github" and here and here.lower() == key[1] and github_host(".") == key[0]:
         return GitHub(slug=key[1], host=key[0])   # forge = "github": a GitHub under a name of its own
     if key[0] != "github.com" or key[1].count("/") != 1:
         raise ForgeUnreadable(forge_unread_line(key[0]))
@@ -2302,11 +2333,12 @@ def _merged_pr_cli(sha: str, into: str, within: float) -> int:
 
 def origin_slug(root: "Path | str") -> str:
     """The SLUG of the repo at root, from origin (never `gh repo view`, which prefers an
-    upstream remote, TD-058): owner/repo on github.com, host/path on GitLab."""
+    upstream remote, TD-058): owner/repo on github.com, host/owner/repo on a GitHub under
+    another name, host/path on GitLab."""
     kind, slug = origin_forge(Path(root))
     if kind == "github" and slug:
-        host, _ = _origin(Path(root))
-        return slug if host in (None, "github.com") else f"{host}/{slug}"
+        host = github_host(root)
+        return f"{host}/{slug}" if host else slug
     if kind == "gitlab" and slug:
         return slug
     if kind == "other":
