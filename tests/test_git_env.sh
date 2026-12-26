@@ -26,9 +26,11 @@ uncleared() {
     done
 }
 
-out=$(uncleared "$DC"/tests/*.sh "$DC"/tests/tools/*.sh)
-[ -z "$out" ] && ok "1 every suite's first command clears a git hook's variables" \
-    || bad "1 put this line first, after \`set -u\`: $CLEAR — it is not first in:" $out
+# every script below tests/ but the fixtures, which a suite sources or runs
+mapfile -t suites < <(find "$DC/tests" -name '*.sh' -not -path '*/fixtures/*' -not -path '*/ledgerboard/*' | sort)
+out=$(uncleared "${suites[@]}" | paste -sd' ' -)
+[ "${#suites[@]}" -gt 100 ] && [ -z "$out" ] && ok "1 every suite's first command clears a git hook's variables" \
+    || bad "1 put this line first, after \`set -u\`: $CLEAR — it is not first in (of ${#suites[@]} suites): $out"
 
 # the search: the line missing, in a comment, late, or shortened is found; with or without `set -u` it passes
 S="$TMP/search"; mkdir -p "$S"
@@ -60,6 +62,12 @@ out=$(hooked bash "$TMP/clears/s.sh" 2>&1); rc=$?
 [ "$rc" = 0 ] && [ "$(state)" = "$before" ] && ok "3 a suite with the line, run by itself, leaves the caller's repo as it was" || bad "3 rc=$rc $out: $(state)"
 out=$(hooked bash "$RUN" "$TMP/plain" 2>&1); rc=$?
 [ "$rc" = 0 ] && [ "$(state)" = "$before" ] && ok "4 run_tests.sh clears them for a suite without it" || bad "4 rc=$rc $out: $(state)"
+# and all of git's list, not only the two that a commit's hook gets
+mkdir -p "$TMP/all"
+printf '%s\n' 'n=0; for v in $(git rev-parse --local-env-vars); do [ -z "${!v+x}" ] || { echo "FAIL: $v is set"; n=$((n+1)); }; done' \
+    'echo "1 passed, $n failed"' > "$TMP/all/s.sh"
+out=$(for v in $(git rev-parse --local-env-vars); do export "$v=x"; done; bash "$RUN" "$TMP/all" 2>&1); rc=$?
+[ "$rc" = 0 ] && ok "4a and every other variable that git lists" || bad "4a rc=$rc $out"
 # last, since it writes there: without either the same suite does the harm, so 3 and 4 can fail
 out=$(hooked bash "$TMP/plain/s.sh" 2>&1); rc=$?
 [ "$rc" = 0 ] && [ "$(git -C "$C" log -1 --format='%an %s')" = "fixture fixture" ] \
