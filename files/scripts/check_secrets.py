@@ -586,8 +586,14 @@ def _closing(top: Path, ids: list[str], p: Plan) -> Plan:
 
 
 def _filing(top: Path, p: Plan) -> Plan:
-    """``p``, once this checkout's board is one the writer can write."""
+    """``p``, once this checkout's board is one the writer can write. In a repo whose ledger declares ``Ledgerboard: 4``
+    the board takes notes alone, and this files nothing there: the plan says so, with the ledger's road (TD-394)."""
     import board_edit as B  # sibling SYNC script: the board's writer
+    if B.board_takes_notes_alone(str(top / STUB)):
+        p.file = False
+        p.why += ("; this repo's board takes notes alone, so --ask files no question here: `ledger.py new --question FILE` "
+                  "asks the person on an entry")
+        return p
     try:
         B.LBB.load_v3(str(top / STUB))
     except (B.Refused, OSError) as e:

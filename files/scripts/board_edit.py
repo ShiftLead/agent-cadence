@@ -30,7 +30,9 @@ add     a new item file, as ledgerboard's ``item_file()`` writes it, its id draw
         ``--default`` its 0-based index, ``--lift``, ``--parts``, ``--detail`` a JSON object of the detail
         block's parts, ``--doer`` an act's ``Doer:``, ``--scope`` a decide's ``Scope:``
         (the kind of decision a delegate may answer, v3.4), ``--hide-until``, ``--session``, ``--host``,
-        ``--said``/``--decided`` with ``--by``, ``--today``). Prints the id it wrote. Committed under
+        ``--said``/``--decided`` with ``--by``, ``--today``). In a repo whose ledger declares ``Ledgerboard: 4``
+        the board holds notes alone: any kind but ``fyi`` is refused, naming ``ledger.py ask``, ``step`` and
+        ``new``, which put it on an entry (TD-394). Prints the id it wrote. Committed under
         ``<tool>: append <id> <head> (session <name>)``; it rides the session's own reviewed PR (cadence.md §3.4).
 snooze  hides the item until the date (``Hide until:``) and leaves ``Due:``, the real deadline, as it is.
 due     moves the item's ``Due:`` date (adds one when it has none).
@@ -188,6 +190,9 @@ def _decide_help() -> str:
   --answer    two or more, each saying who acts (I'll…, you…, a session…) and none
               carrying ' (default)'; write each as '<label> — <consequence>'
   --detail    a JSON object with at least {', '.join(parts)} and {last}
+In a repo whose ledger declares Ledgerboard: 4, add takes --kind fyi alone, with no --due: a question
+or a step for the person is on its ledger entry, by ledger.py ask, step or new.
+
 --default N is optional: the 0-based index of the answer you recommend; it writes the
 ' (default)' mark. The rules for the text are cadence.md §3.3 and §3.5.
 
@@ -234,6 +239,16 @@ def _parse(argv: list[str]):  # noqa: ANN202  [cadence-baseline: ANN202]
     return a
 
 
+def board_takes_notes_alone(board: str) -> bool:
+    """Whether ``board`` is a moved repo's, its ledger declaring ``Ledgerboard: 4``: what needs the person is on an
+    entry there (TD-394). Ledgerboard's own refusal, asked."""
+    try:
+        LBB._notes_alone(LBB._ledger_beside(board), None, None, None, None)
+    except Refused:
+        return True
+    return False
+
+
 def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] in RETIRED:
@@ -271,6 +286,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
                 a.action, a.answer, a.text = "decide", [filled], None
                 print(f"board_edit: the reply fills the form {filled.split(':', 1)[0]}: — decided, not replied",
                       file=sys.stderr)
+        if a.action == "add":   # a moved repo's board holds notes alone (TD-394): said before the words are judged
+            LBB._notes_alone(a.ledger or LBB._ledger_beside(a.board), a.kind, a.due, a.said, a.decided)
         if person_text_refused(a):
             raise Refused("text a person reads breaks the rules above, so nothing was written — a decide's opening "
                           "is one plain question, an act opens with its task in bold, an answer says who acts "

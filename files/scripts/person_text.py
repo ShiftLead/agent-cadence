@@ -8,7 +8,7 @@ The rules are ledgerboard's (``person_text_problems``, ``title_problems``, ``sen
 the process's, ``person_text.json`` beside this file — the role nouns a consequence may name as who acts
 (``actors``), and the coined words and label patterns a title may not hold (``coined``, ``labels``). Rules 1–3
 refuse a write and list every problem at once; rule 4 warns. This repo's command-line writers call it
-(``ledger.py``: a title, an Ask, an Answers; ``board_edit.py add``: a ``decide`` or ``act`` line); ledgerboard's
+(``ledger.py``: a title, an Ask, an Answers, a step; ``board_edit.py add``: a ``decide`` or ``act`` line); ledgerboard's
 own writers never do (the plan's D3).
 """
 from __future__ import annotations
@@ -41,6 +41,11 @@ def ask_problems(text: str, people: Sequence[str] = (), context: str | None = No
     rest = "\n\n".join(x for x in (rest, (context or "").strip()) if x)
     return LB.person_text_problems(first, (), rest or None, question=True, people=people,
                                    actors=vocabulary()["actors"])
+
+
+def step_problems(text: str, people: Sequence[str] = ()) -> list[LB.PersonTextProblem]:
+    """A step of the person's on an entry (TD-394): one plain sentence (rule 1, a statement)."""
+    return LB.person_text_problems(text.strip(), (), None, question=False, people=people, actors=vocabulary()["actors"])
 
 
 def context_problems(text: str, people: Sequence[str] = ()) -> list[LB.PersonTextProblem]:
