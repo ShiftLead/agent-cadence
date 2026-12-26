@@ -50,7 +50,10 @@
 # So the single most destructive path in this repo ran, unattended from the
 # post-merge hook, straight through the one thing that would have stopped it.
 # The `nested` column closes that: `hydrate_worktree.sh --check` reports whether
-# every nested worktree is committed and pushed, and the reap loop runs
+# every nested worktree's work has landed (its files read the same on the sibling's
+# default branch, or its last commit is in a pull request merged there: TD-424; that
+# question goes to the sibling's forge, and only for a worktree whose own work has
+# landed, so on any other `nested=no` may mean *not asked*), and the reap loop runs
 # `--dehydrate` — which removes them through their OWN repos, so registrations
 # go with the directories — and proceeds only if that exits 0.
 #
@@ -483,7 +486,7 @@ at_of() { git -C "$1" rev-parse HEAD --abbrev-ref HEAD 2>/dev/null | tr '\n' ' '
 # judge <n>: every check but landed on the n-th worktree, and its row and verdict.
 wt_path=(); wt_real=(); wt_branch=(); wt_landed=(); wt_at=(); rows=()
 judge() {
-    local i="$1" n b c row="" blockers subblockers clean idle unlocked nested nested_pid verdict dirt
+    local i="$1" n b c row="" blockers subblockers clean idle unlocked nested nested_pid verdict dirt ask
     path="${wt_path[$i]}"; path_real="${wt_real[$i]}"; branch="${wt_branch[$i]}"; landed="${wt_landed[$i]}"
 
     # clean: untracked scratch counts, because reaping it destroys it.
@@ -497,7 +500,9 @@ judge() {
     # the nested check (below) runs beside `git status`: the two are most of a worktree's time
     nested_pid=""
     if [[ -x "$HYDRATE" ]]; then
-        within "$HYDRATE" --check --quiet "$path" >/dev/null 2>&1 </dev/null &
+        # a nested sibling's forge is asked (TD-424) only where the answer can decide the verdict
+        ask=(); [[ "$landed" == "yes" || "$landed" == "since" ]] || ask=(--no-forge)
+        within "$HYDRATE" --check --quiet ${ask[@]+"${ask[@]}"} "$path" >/dev/null 2>&1 </dev/null &
         nested_pid=$!
     fi
     if git -C "$path" rev-parse --git-dir >/dev/null 2>&1; then

@@ -396,6 +396,21 @@ else
     bad "reap left the sibling with a prunable registration: $(git -C "$TMP/r15/nested" worktree list)"
 fi
 
+# --- 15b. TD-424: a nested sibling's forge may be asked only for a worktree whose own work landed
+# (the answer decides nothing for any other, and the post-merge hook's report has 20 seconds for them all)
+mkrepo r15b
+printf '#!/usr/bin/env bash\necho "$*" >> "%s"\n' "$TMP/hydrate.log" > "$TMP/r15b/scripts/hydrate_worktree.sh"
+chmod +x "$TMP/r15b/scripts/hydrate_worktree.sh"
+mkwt r15b donework 'echo work > f.txt; git add f.txt; git commit -qm work'
+mkwt r15b openwork 'echo open > g.txt; git add g.txt; git commit -qm open'
+squash r15b donework
+report r15b >/dev/null
+if grep -q '^--check --quiet /.*donework$' "$TMP/hydrate.log" && grep -q '^--check --quiet --no-forge /.*openwork$' "$TMP/hydrate.log"; then
+    ok "the nested check may ask the forge for a landed worktree, and is told not to for any other"
+else
+    bad "--no-forge is on the wrong worktree: $(cat "$TMP/hydrate.log")"
+fi
+
 # --- 16. ignored scratch blocks the reap (TD-054) ---------------------------
 # `git status --untracked-files=all` never lists IGNORED paths and `git worktree
 # remove` deletes them without --force: reproduced, a worktree whose only

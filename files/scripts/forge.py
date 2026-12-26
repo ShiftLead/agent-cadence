@@ -7,7 +7,7 @@ never a branch in each caller.
 
 Callers: check_cadence.py (the rows), nudge_user_attention.py (the open-PR line, the settings
 line, the remote tier), adopt_repo_settings.sh (through the CLI below), the
-stranded-work sweep (`nothing-left`), a session picking a TD (`in-flight`, cadence.md §2.9). No
+stranded-work sweep (`nothing-left`), hydrate_worktree.sh (`merged-pr`), a session picking a TD (`in-flight`, cadence.md §2.9). No
 other script runs the forge's CLI (`gh`, `glab`): a new question is an operation here first.
 
 Which forge (cadence.md §9.18, the `forge` key): `auto` (the default) reads origin's host —
@@ -56,6 +56,14 @@ read*).
                                        landed by another PR — TD-114), 1 when it has or is not
                                        open (merged, closed), 2 when git
                                        here cannot tell (its head not fetched, no origin/<base>)
+
+    forge.py merged-pr SHA --into BRANCH [--within S]
+                                       exit 0 when a PR merged into BRANCH held commit SHA — its head, or
+                                       an ancestor of its head — and which PR (TD-424): the work landed,
+                                       whatever became of the files since. 1 when none did, saying what
+                                       was found instead (an open PR, one closed, one merged elsewhere);
+                                       2 when the forge could not be asked, or not within S seconds.
+                                       The commit is asked about, never a branch's name
 
     forge.py squash-message N --gate FILE --out DIR [--unverified WHY]
                                        compose PR N's squash message (TD-177's design 2, TD-232):
@@ -444,6 +452,9 @@ class _CLI:
 
     def includes(self, slug: str, sha: str, commit: str) -> bool | None:
         raise ForgeUnreadable(self._no_events())
+
+    def prs_with_commit(self, sha: str) -> list[dict] | None:
+        raise ForgeUnreadable(f"a commit's PRs on {self.name or 'this forge'} are not built yet (TD-424)")
 
     # -- the gate sweep's PRs (TD-219): this repo's own, from its checkout --------------------
 
@@ -1043,6 +1054,20 @@ class GitHub(_CLI):
             raise ForgeUnreadable(f"{slug}: compare gave status {status!r}")
         return status in ("ahead", "identical")
 
+    # Read from ShiftLead/agent-cadence with gh 2.46, 2026-12-26: a merged PR is listed for its head and for
+    # its earlier commits, which no branch holds any more; a sha GitHub does not know answers 422.
+    def prs_with_commit(self, sha: str) -> list[dict] | None:
+        """The PRs, in any state, that hold commit ``sha`` in the repo here, each {number, ref, state, base,
+        base_repo, head_sha}; None when the forge knows no such commit (it was never pushed)."""
+        out = self._absent(["api", f"repos/{self.slug or '{owner}/{repo}'}/commits/{sha}/pulls?per_page=100"], (422,))
+        if out is None:
+            return None
+        return [{"number": p.get("number"), "ref": self.ref(p.get("number")),
+                 "state": "merged" if p.get("merged_at") else str(p.get("state") or "").lower(),
+                 "base": (p.get("base") or {}).get("ref"),
+                 "base_repo": ((p.get("base") or {}).get("repo") or {}).get("full_name"),
+                 "head_sha": (p.get("head") or {}).get("sha")} for p in _objects(out, self.cli)]
+
     def open_prs_files(self, limit: int = 100) -> list[dict]:
         """Open PRs of the repo here, each ``{number, head, files, body, author, cross_repo}`` (the gate sweep's
         idempotency, TD-219): ``author`` a login, ``cross_repo`` whether the head is a fork's."""
@@ -1274,6 +1299,17 @@ class GitLab(_CLI):
         if not re.fullmatch(r"[0-9a-f]{40}", base):
             raise ForgeUnreadable(f"{slug}: merge_base gave no commit ({base[:60]!r})")
         return base.startswith(commit.lower())
+
+    # Read from gitlab-org/gitlab-test with glab 1.123.0, 2026-12-26: a merged MR is listed for its head and
+    # for its earlier commits; a sha GitLab does not know answers 404 (*404 Commit Not Found*).
+    def prs_with_commit(self, sha: str) -> list[dict] | None:
+        """The MRs, in any state, that hold commit ``sha`` in the project here, as GitHub's. ``base_repo`` is
+        None: GitLab lists only the MRs into this project."""
+        out = self._absent(f"{self.project}/repository/commits/{sha}/merge_requests?per_page=100")
+        if out is None:
+            return None
+        return [{**{k: r[k] for k in ("number", "ref", "state", "base", "head_sha")}, "base_repo": None}
+                for r in map(self.record, _objects(out, self.cli))]
 
     def open_prs_files(self, limit: int = 100) -> list[dict]:
         """Open MRs of this project, each ``{number, head, files, body, author, cross_repo}`` (the gate sweep's
@@ -1788,6 +1824,32 @@ def nothing_left(root: "Path | str", base: str | None, head_sha: str | None,
     return not ({f for f in mine.split("\0") if f} & {f for f in differ.split("\0") if f})
 
 
+def merged_pr(f: "GitHub | GitLab", sha: str, into: str) -> tuple[bool, str]:
+    """Did commit ``sha`` land by a PR merged into branch ``into`` of the repo here (TD-424)? (True, the PR) when it
+    is the head of one, or an ancestor of its head; (False, what was found instead) otherwise. It asks about the
+    commit, never a branch's name: one made after the merge is in no merged PR. A forge that cannot be read raises
+    ForgeUnreadable, which is never a no."""
+    prs = f.prs_with_commit(sha)
+    if prs is None:
+        return False, "the forge does not know its last commit"
+    here = (f.slug or "").lower()
+    landed, other = [], []
+    for p in prs:
+        elsewhere = p["base_repo"] and here and p["base_repo"].lower() != here
+        if p["state"] == "merged" and p["base"] == into and not elsewhere:
+            landed.append(p)
+        elif p["state"] == "merged":
+            other.append(f"{p['ref']} merged into {p['base_repo'] + ':' if elsewhere else ''}{p['base']}")
+        else:
+            other.append(f"{p['ref']} is {p['state']}")
+    for p in sorted(landed, key=lambda p: p["head_sha"] != sha):   # its own head first: no second call
+        # the list is the forge's word that the PR held the commit; a head pushed over it since is not
+        if p["head_sha"] == sha or (p["head_sha"] and f.includes(f.slug or "{owner}/{repo}", p["head_sha"], sha)):
+            return True, f"{p['ref']}, merged into {into}"
+        other.append(f"{p['ref']} merged without it")
+    return False, f"no pull request merged into {into} holds its last commit" + (f" ({', '.join(other)})" if other else "")
+
+
 def unseen_push(root: "Path | str", branch: str | None, head_sha: str | None,
                 timeout: float = 5.0) -> str | None:
     """TD-186: this checkout's tip (full sha) when it has a PR's head ``branch`` checked out and
@@ -2050,6 +2112,17 @@ def _names(listed: list, dir_type: str) -> list[str]:
                   for e in listed if isinstance(e, dict) and e.get("name"))
 
 
+def _objects(text: str, cli: str) -> list[dict]:
+    """A forge's JSON answer as a list of objects; ForgeUnreadable for any other shape, never an empty list."""
+    try:
+        got = json.loads(text)
+    except ValueError as e:
+        raise ForgeUnreadable(f"{cli} gave unparseable JSON ({e})") from None
+    if not isinstance(got, list) or not all(isinstance(x, dict) for x in got):
+        raise ForgeUnreadable(f"{cli} gave no list of objects")
+    return got
+
+
 def _pages(text: str) -> list:
     """`glab api --paginate` output as one list. How glab 1.123 joins pages was not read
     (TD-104's facts came from one-page answers); gh writes them back to back (`[..][..]`),
@@ -2210,6 +2283,19 @@ def _gate_cli(slug: str | None, *, write: bool, refuses: bool) -> int:
     why = f.set_gate(path, held)
     print(f"applied\t{GATE}" if why is None else f"refused\t{GATE}\t{why}")
     return 0 if why is None else 1
+
+
+def _merged_pr_cli(sha: str, into: str, within: float) -> int:
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha):
+        print(f"merged-pr: {sha!r} is not a full commit sha", file=sys.stderr)
+        return 2
+    try:
+        yes, said = merged_pr(backend(".", spent={"t": 0.0, "hit": False}, per_call=within, total=within), sha, into)
+    except ForgeUnreadable as e:
+        print(f"the forge could not be asked: {e}", file=sys.stderr)
+        return 2
+    print(said)
+    return 0 if yes else 1
 
 
 def origin_slug(root: "Path | str") -> str:
@@ -2521,6 +2607,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     sub.add_parser("require-precheck")
     n = sub.add_parser("nothing-left")
     n.add_argument("number", type=int)
+    m = sub.add_parser("merged-pr")
+    m.add_argument("sha")
+    m.add_argument("--into", required=True, metavar="BRANCH")
+    m.add_argument("--within", type=float, default=60.0, metavar="S", help="seconds all its forge calls may take together (default 60)")
     i = sub.add_parser("in-flight", description=IN_FLIGHT_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     i.add_argument("id")
     q = sub.add_parser("squash-message", description=SQUASH_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -2544,6 +2634,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             return 2
         print("\n".join(out))
         return rc
+    if a.cmd == "merged-pr":
+        return _merged_pr_cli(a.sha, a.into, a.within)
     if a.cmd in ("scanning", "set-scanning"):
         return _scanning_cli(a.slug, a.names if a.cmd == "set-scanning" else None)
     if a.cmd in ("required-precheck", "require-precheck"):
