@@ -46,6 +46,13 @@ recorded; for c in '# ruff: noqa' '# flake8: noqa' '# ruff: noqa: F401' '# ruff:
   printf '%s\nimport os\n' "$c" | put src/b.py; [ "$c" = '# ruff: disable[F401]' ] && echo '# ruff: enable[F401]' >> "$R/src/b.py"
   fails "5 an added $c fails" "src/b.py:1: \`# " "Excuse a fault on its own line"
 done
+for c in '# a word  # ruff: ignore[F401] why' '# a word# ruff: ignore[T201, F401] why' '# noqa: F811 why  # ruff: ignore[F401] why'; do   # ruff obeys each (TD-399)
+  put src/b.py <<< "import os  $c"; fails "5 an added $c fails" "src/b.py:1: \`# ruff: ignore\`" "Excuse a fault on its own line"
+done
+for c in file-ignore disable; do
+  printf 'import os  # noqa: F401 why  # ruff: %s[F401]\n' "$c" | put src/b.py; passes "5 a $c after another comment, which ruff does not obey, is none"
+done
+printf '# ruff: noqa: F401\nimport os\n' | put src/b.py
 save x -m "Lint-change: a made file"; passes "5b with the trailer it passes"; g update-ref refs/remotes/origin/main HEAD
 g mv src/b.py src/c.py; passes "5c one that was there may move"
 printf '# ruff: noqa: T201\nprint(1)\n' | put src/d.py; passes "5d one of a code that is not on is the repo's own"
