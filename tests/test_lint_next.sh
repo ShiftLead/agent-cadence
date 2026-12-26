@@ -102,6 +102,33 @@ repo; ledger; put foo_bar/a.py < "$TMP/bug.py"; run --baseline; run --next; says
 
 repo; ledger; put '<!--c/a.py' < "$TMP/bug.py"; run --baseline; run --next; [ "$rc" = 2 ] && says "cannot be written as a ledger entry" && ok "6b a path no entry can hold is refused in words" || bad "6b"
 
+# 6c. a piece goes on into the nearest folders until it holds 40, and --next cuts what --measure lists (TD-392)
+repo; ledger; faults src/a/one.py 12; faults src/a/two.py 3; faults src/b/x.py 4; faults src/c/x.py 9; faults src/x.py 2; faults lib/x.py 11; faults top.py 5
+for i in $(seq 1 45); do faults "many/d$i/x.py" 1; done
+run --baseline; j --no-checker   # 91 faults in 51 folders: three pieces
+got "6c the pieces of a tier are its faults by 40, rounded up" '[e["count"] for e in rec["entries"]]' '[40, 40, 11]'
+got "6d the folder with the most, then the nearest, and of those the one with the most" 'rec["entries"][0]["paths"]' '["src/a/one.py", "src/a/two.py", "src/x.py", "src/c/x.py", "top.py", "src/b/x.py", "lib/x.py"]'
+got "6e several folders are counted in the title, with the one that holds them all" '[e["title"] for e in rec["entries"]]' '["Cure 40 dead or stale lines in 7 files of 6 folders", "Cure 40 dead or stale lines in 35 files of 35 folders", "Cure 11 dead or stale lines in 11 files of 11 folders in many"]'
+cp "$TMP/out" "$TMP/listed"
+for i in 0 1 2; do   # cure each piece as --next prints it, and the next is the next listed
+  run --next; printf '%s\n' "$out" > "$TMP/said"
+  same=$(python3 - "$TMP/listed" "$i" "$R" "$TMP/said" <<'P'
+import json, os, re, sys
+e = json.load(open(sys.argv[1]))["recommend"]["entries"][int(sys.argv[2])]
+said = open(sys.argv[4]).read()
+at = {p: [int(n) for n in rows.split(", ")] for p, rows in re.findall(r"^- `(.+)`: F401 on lines? ([\d, ]+)$", said, re.M)}
+print(f"the next piece, {e['tier']}: {e['title']}\n" in said and list(at) == e["paths"] and sum(map(len, at.values())) == e["count"])
+for p, rows in at.items():
+    p = os.path.join(sys.argv[3], p); lines = open(p).readlines()
+    open(p, "w").writelines(x for n, x in enumerate(lines, 1) if n not in rows)
+P
+)
+  [ "$rc" = 0 ] && [ "$same" = True ] && ok "6f --next cuts piece $((i+1)) as --measure listed it" || bad "6f piece $((i+1)) ($same)"
+done
+run --next; line "6g and then nothing is left" 0 "the clean-up is finished"
+repo; ledger; faults foo_bar/a/x.py 2; faults foo_bar/b/x.py 1; run --baseline; run --next
+says "Cure 3 dead or stale lines in 2 files of 2 folders" && ! says "folders in foo_bar" && ok "6h a folder a title may not hold is left out of it" || bad "6h"
+
 # 7. more of who owns it
 repo; ledger 'Fields: Kind = build; Clean-up = lint'; put a.py < "$TMP/bug.py"; run --baseline; td 001 "$(day 1)" '**Owner:** ann' '**Kind:** build'
 run --next; says 'First put `Owner = ann` on' && ok "7 an Owner the ledger does not declare is named" || bad "7"
