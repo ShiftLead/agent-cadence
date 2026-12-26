@@ -366,20 +366,26 @@ subprocess.run(["scripts/board_edit.py", "add", "--board", "docs/user_attention"
 git("add", "docs"); git("commit", "-qm", "an open item"); base = git("rev-parse", "HEAD")
 FILL = {"board": "docs/user_attention", "id": item, "date": later, "why": "it is handled", "label": "Yes",
         "person": "alex", "delegate": "sam", "words": "I will look on Monday", "note": "The share moved to the new disk"}
+usage = subprocess.run(["scripts/board_edit.py", "--help"], cwd=repo, check=True, capture_output=True, text=True).stdout
+options = set(re.findall(r"--[a-z][a-z-]*", usage.split("positional arguments:")[0]))
+FENCE = r"(?ms)^\s*(```|~~~).*?^\s*\1[^\n]*$"
 faults, ran = [], {}
 for f in [dc / "files/docs/cadence.md", *sorted((dc / "files/docs/procedures").glob("*.md"))]:
     text, name = f.read_text(encoding="utf-8"), f.relative_to(dc / "files/docs").as_posix()  # two are a cadence.md
     # a fence is blanked, its lines kept: §3.3.7's is run above, and its backticks would pair with the prose's
-    fenced = [m[0] for m in re.finditer(r"(?ms)^\s*```.*?^\s*```[^\n]*$", text) if "board_edit.py" in m[0]]
+    fenced = [m[0] for m in re.finditer(FENCE, text) if "board_edit.py" in m[0]]
     if len(fenced) != (name == "cadence.md"):
         faults.append(f"{name}: a fenced board_edit.py command other than §3.3.7's, which nothing here runs")
-    prose = re.sub(r"(?ms)^\s*```.*?^\s*```[^\n]*$", lambda m: "\n" * m[0].count("\n"), text)
-    for m in re.finditer(r"`((?:scripts/)?board_edit\.py\s[^`]*)`", prose):
+    prose = re.sub(FENCE, lambda m: "\n" * m[0].count("\n"), text)
+    for m in re.finditer(r"`((?:python3 )?(?:\./)?(?:scripts/)?board_edit\.py\s[^`]*)`", prose):
         cmd = " ".join(m[1].split())
-        words = cmd.split()
-        if "--" not in cmd or (words[1] == "add" and "…" in words) or words[1] == "--help":
+        words = cmd.split()[cmd.startswith("python3 "):]
+        if "--" not in cmd or words[1] == "--help":
             continue
         where = f"{name}:{prose.count(chr(10), 0, m.start()) + 1}: {cmd}"
+        if words[1] == "add" and "…" in words:  # not run, but each option it names is one the tool has
+            faults += [f"{where}\n    no option {w}" for w in words if w.startswith("--") and w not in options]
+            continue
         filled = re.sub(r"<(\w+)>", lambda p: FILL.get(p[1], p[0]), cmd)
         git("reset", "-q", "--hard", base)
         r = subprocess.run(["bash", "-c", filled], cwd=repo, check=False, capture_output=True, text=True)
