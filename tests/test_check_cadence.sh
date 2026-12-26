@@ -439,6 +439,10 @@ for how in prot rules; do
     [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep -q "hhh2222 carries no cadence/precheck status — run" \
       && ok "ci (TD-426, $how): no precheck status, \`precheck\` set, another check $c: unknown" || bad "ci precheck alone missing, set, $c ($how): $(cirow "$out")"
   done
+  printf 'precheck = [\n' > "$R/docs/cadence.toml"; out=$(run --pr 31)
+  [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep -q "cannot tell whether a precheck is required" \
+    && ok "ci (TD-426, $how): no precheck status and an unreadable docs/cadence.toml: unknown, naming the file's fault" || bad "ci precheck alone, unreadable cfg ($how): $(cirow "$out")"
+  rm -f "$R/docs/cadence.toml"
   if [ $how = prot ]; then rules test; else rules cadence/precheck test; fi   # beside another name, TD-178 as it was
   st cadence/precheck success; out=$(run --pr 31)
   [ "$(rowstat "$out" ci)" = PASS ] && cirow "$out" | grep -q "judged on what main requires (cadence/precheck, test); not required, not green: lint" \
