@@ -415,6 +415,36 @@ out=$(run --pr 31); [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep 
   && ok "ci (TD-178): a required set that cannot be read is unknown, never a pass" || bad "ci required unreadable: $(cirow "$out")"
 rm -f "$FAKE/rules_unreadable"
 out=$(run --pr 1); [ "$(rowstat "$out" ci)" = FAIL ] && ok "ci (TD-178): a MERGED PR is judged on every run, as before" || bad "ci merged required: $(cirow "$out")"
+# TD-426: the precheck as the ONE required name says only that it must have passed: every run is
+# judged, and a head without its status is unknown. Read from branch protection and from a ruleset.
+rules() { printf '[{"type":"required_status_checks","parameters":{"required_status_checks":[%s]}}]' "$(printf '{"context":"%s"},' "$@" | sed 's/,$//')" > "$FAKE/rules.json"; }
+runs2() { printf '{"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"%s","conclusion":%s}]}' "$1" "$2" > "$FAKE/checks_hhh2222.json"; }
+for how in prot rules; do
+  rm -f "$FAKE/branch.json" "$FAKE/rules.json" "$R/docs/cadence.toml"; $how cadence/precheck; st cadence/precheck success
+  runs2 completed '"failure"'; out=$(run --pr 31); rc=$?
+  [ "$(rowstat "$out" ci)" = FAIL ] && [ $rc -eq 1 ] && cirow "$out" | grep -q "not green on hhh2222: lint" && ! cirow "$out" | grep -q "judged on what\|not required" \
+    && ok "ci (TD-426, $how): the precheck alone required and green, another check red: fail" || bad "ci precheck alone red ($how): rc=$rc $(cirow "$out")"
+  runs2 in_progress null; out=$(run --pr 31)
+  [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep -q "still running on hhh2222: lint" \
+    && ok "ci (TD-426, $how): another check still running: unknown" || bad "ci precheck alone running ($how): $(cirow "$out")"
+  runs2 completed '"success"'; out=$(run --pr 31)
+  [ "$(rowstat "$out" ci)" = PASS ] && cirow "$out" | grep -q "3 check run(s) green" && ! cirow "$out" | grep -q "judged on what" \
+    && ok "ci (TD-426, $how): all green: pass, with no word of a required set" || bad "ci precheck alone green ($how): $(cirow "$out")"
+  rm -f "$FAKE/statuses_hhh2222.json"
+  for c in '"success"' '"failure"'; do
+    runs2 completed "$c"; rm -f "$R/docs/cadence.toml"; out=$(run --pr 31)
+    [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep -q "main requires cadence/precheck and hhh2222 carries no such status" \
+      && ok "ci (TD-426, $how): no precheck status, \`precheck\` not set, another check $c: unknown" || bad "ci precheck alone missing, unset, $c ($how): $(cirow "$out")"
+    printf 'precheck = "make check"\n' > "$R/docs/cadence.toml"; out=$(run --pr 31)
+    [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep -q "hhh2222 carries no cadence/precheck status — run" \
+      && ok "ci (TD-426, $how): no precheck status, \`precheck\` set, another check $c: unknown" || bad "ci precheck alone missing, set, $c ($how): $(cirow "$out")"
+  done
+  if [ $how = prot ]; then rules test; else rules cadence/precheck test; fi   # beside another name, TD-178 as it was
+  st cadence/precheck success; out=$(run --pr 31)
+  [ "$(rowstat "$out" ci)" = PASS ] && cirow "$out" | grep -q "judged on what main requires (cadence/precheck, test); not required, not green: lint" \
+    && ok "ci (TD-426, $how): another check required too, both green: a red one nothing requires is still a note" || bad "ci precheck and another ($how): $(cirow "$out")"
+done
+rm -f "$FAKE/branch.json" "$FAKE/rules.json" "$FAKE/statuses_hhh2222.json" "$R/docs/cadence.toml"
 echo '{"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}' > "$FAKE/checks_hhh2222.json"
 out=$(run --pr 31)   # the open PR with no precheck, as the next case reads it
 
@@ -525,7 +555,15 @@ sth cadence/precheck failure; out=$(run --pr 31); rc=$?
 sth cadence/precheck success; prot test; out=$(run --pr 31)
 [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep -q "main requires test, not reported on ${H:0:7} — among the commit statuses; its check runs are unreadable (the token lacks Checks)" \
   && ok "ci (TD-178): 403 on check-runs and a required check run: unknown, saying the runs were unreadable" || bad "ci 403 required: $(cirow "$out")"
-rm -f "$FAKE/branch.json"
+for how in prot rules; do   # TD-426: the precheck alone required: every status is judged
+  rm -f "$FAKE/branch.json" "$FAKE/rules.json"; $how cadence/precheck
+  for s in failure:FAIL:"not green" pending:UNKNOWN:"still running"; do IFS=: read -r state want says <<< "$s"
+    printf '{"statuses":[{"context":"cadence/precheck","state":"success"},{"context":"other/ci","state":"%s"}]}' "$state" > "$FAKE/statuses_$H.json"
+    out=$(run --pr 31); [ "$(rowstat "$out" ci)" = "$want" ] && cirow "$out" | grep -q "$says on ${H:0:7}: other/ci.*judged on commit statuses" \
+      && ok "ci (TD-426, $how): 403 on check-runs, the precheck green, another status $state: $want" || bad "ci 403 precheck alone, $state ($how): $(cirow "$out")"
+  done
+done
+rm -f "$FAKE/branch.json" "$FAKE/rules.json"
 sth other/ci success; out=$(run --pr 31); [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep -q "carries no cadence/precheck status" \
   && ok "ci: 403 on check-runs, no precheck status on the head: unknown" || bad "ci 403 no status: $(cirow "$out")"
 at "$(mkhead 'on:

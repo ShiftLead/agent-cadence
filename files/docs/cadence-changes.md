@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — Where the base branch requires `cadence/precheck` alone, the `ci` row judges every check
+Do: there, cure any red check before you merge and wait for one still running: neither is a note any more. A head with no `cadence/precheck` status is *unknown* there even where the repo sets no `precheck`. A base that requires another check too is judged as before.
+See: cadence.md §4.12, procedures/cadence.md (*Where `cadence/precheck` is the only check required*); TD-426.
+
 ## 2026-12-26 — In a repo moved to `Ledgerboard: 4`, an entry may be filed with no number, and the gate sweep files entries, not board items
 Do: there, a script or service account that can take no ID commits `ledger.py new --unnumbered`'s file alone, straight to main or by its own pull request; a board append fails the audit. Write `Swept:` stamps in the ledger's `README.md`. Give no number by hand: merge the sweep's `cadence/numbers` pull request on the check alone, as its old notes'. Review the one on `checks/<time>`, which files work about a stuck check. Elsewhere nothing changes.
 See: `gate_sweep.py --help`, `check_cadence.py --help` (`unnumbered`); TD-396.
