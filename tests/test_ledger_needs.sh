@@ -204,5 +204,58 @@ touch "$TMP/many/docs/cadence-sync.lock"; git -C "$TMP/many" add -A; git -C "$TM
 git -C "$TMP/many" remote add origin "$TMP/many.git"; git -C "$TMP/many" push -q origin main 2>/dev/null
 grep -q "still carries synced cadence copies" <<< "$(full many --fetch)" && ok "a moved repo with no board still has its pin judged" || bad "pin: $(full many --fetch)"
 
+# --- 6) the pushed message (TD-434) ----------------------------------------------------------------------
+push() { local r=$1; shift; (cd "$TMP" && python3 "$N" --board "$TMP/$r/docs/user_attention.md" --dry-run "$@" 2>&1); }
+ledger sent 4; entry sent TD-001 High "$G**Due:** $(d '2 days ago')\n" "$(ask past-question)\n"
+out=$(push sent); rc=$?
+[ $rc = 0 ] && [ "$(grep -c "TD-001 (question for Alex · 2d overdue · High) past-question?" <<< "$out")" = 1 ] && ! grep -qi "no attention board\|snooze" <<< "$out" && grep -q "ledger.py answer" <<< "$out" \
+  && ok "push: a moved repo with no board names a question past its due day, and exits 0" || bad "push moved (rc=$rc): $out"
+printf '#!/bin/sh\ncat > "%s"\n' "$TMP/got" > "$TMP/bin/send"; chmod +x "$TMP/bin/send"
+(cd "$TMP" && NUDGE_COMMAND=send python3 "$N" --board "$TMP/sent/docs/user_attention.md" 2>/dev/null); rc=$?
+[ $rc = 0 ] && grep -q "past-question" "$TMP/got" && ok "push: it is delivered" || bad "push deliver rc=$rc"
+entry sent TD-002 High "$G**Due:** $(d today)\n" "$(ask today-question)\n"
+entry sent TD-003 High "$G**Due:** $(d '4 days')\n" "$(ask later-question)\n"
+entry sent TD-004 High "$G" "$(ask dayless-question)\n"
+entry sent TD-005 High "$G**Asks again:** $(d '6 days')\n" "$(ask put-off-question)\n"
+out=$(push sent --force-weekly)
+for w in past today later dayless; do [ "$(grep -c "$w-question" <<< "$out")" = 1 ] || bad "push weekly $w: $out"; done
+grep -q "On the ledger, 4 need you (question 4; 1 past its due day)" <<< "$out" && ! grep -q "put-off-question" <<< "$out" && grep -q "1 more on the ledger put off with Not yet" <<< "$out" \
+  && ok "push, Mondays: all that waits, each once, and the count put off" || bad "push weekly: $out"
+# the ordinary day, whatever day this runs on: the script's own weekday is held off Monday, the ledger's day is the real one
+weekday() { (cd "$TMP" && python3 - "$DC/files/scripts" --board "$TMP/$1/docs/user_attention.md" --dry-run 2>&1 <<'P'
+import datetime, sys
+sys.path.insert(0, sys.argv.pop(1))
+import nudge_user_attention as N
+class D(datetime.date):
+    @classmethod
+    def today(cls):
+        t = datetime.date.today()
+        return t + datetime.timedelta(days=t.weekday() == 0)
+N.date = D
+sys.exit(N.main())
+P
+); }
+out=$(weekday sent); grep -q "today-question" <<< "$out" && ! grep -qE "later-question|dayless-question|put-off|put off" <<< "$out" \
+  && ok "push, other days: only what is on or past its due day" || bad "push daily: $out"
+ledger calm 4; entry calm TD-001 High "$G" "$(ask dayless-question)\n"
+out=$(weekday calm); rc=$?; [ $rc = 0 ] && ! grep -q "dayless-question\|📌" <<< "$out" && ok "push, other days: nothing due, nothing sent" || bad "push calm (rc=$rc): $out"
+printf '## not closed <!-- x\n' > "$TMP/calm/docs/ledger/TD-002.md"; out=$(weekday calm)
+grep -q "ledger not read, or not all of it.*TD-002" <<< "$out" && ! grep -q "ledger.py answer" <<< "$out" && ok "push: a ledger read in part is said on any day, with nothing to answer" || bad "push partial: $out"
+out=$(CADENCE_REPO_ROOT="$TMP/none" python3 "$N" --board "$TMP/sent/docs/user_atention.md" --dry-run 2>&1); rc=$?
+[ $rc = 1 ] && grep -q "No attention board found" <<< "$out" && ok "push: a mistyped board path is an error, not a repo with no board" || bad "push typo (rc=$rc): $out"
+board sent; sed -i 's/^Ledgerboard: 3/Ledgerboard: 9/' "$TMP/sent/docs/user_attention/README.md"; out=$(push sent); rc=$?
+[ $rc = 0 ] && grep -q "past-question" <<< "$out" && grep -q "^⚠ board not read: .*Ledgerboard: 9" <<< "$out" && ok "push: a moved repo's board in a newer format is said, and its questions are still sent" || bad "push new board (rc=$rc): $out"
+ledger ahead 4; entry ahead TD-001 High "$G**Due:** $(d '2 days ago')\n" "$(ask upstream-question)\n"
+git -C "$TMP/ahead" add -A; git -C "$TMP/ahead" commit -qm x; git init -q --bare -b main "$TMP/ahead.git"; git -C "$TMP/ahead" remote add origin "$TMP/ahead.git"; git -C "$TMP/ahead" push -q origin main 2>/dev/null
+sed -i 's/^Ledgerboard: 4/Ledgerboard: 2/' "$TMP/ahead/docs/ledger/README.md"; out=$(CADENCE_REPO_ROOT="$TMP/none" push ahead); rc=$?
+[ $rc = 0 ] && grep -q "upstream-question" <<< "$out" && ok "push: a repo moved at origin and not yet on disk needs no board" || bad "push ahead (rc=$rc): $out"
+out=$(push old --force-weekly); wk=$(sed -n '/On the ledger/,$p' <<< "$out")
+[ "$(sed '/Weekly board review/,$d' <<< "$out" | grep -c "covered-question")" = 1 ] && ! grep -q "covered-question\|undue-question" <<< "$wk" && grep -q "TD-001 .*bare-question" <<< "$wk" \
+  && ! grep -q "ledger.py answer" <<< "$out" && ok "push, not moved: a covered question is sent as its item alone; a bare one is there on Mondays" || bad "push old: $out"
+ledger badpush 9; out=$(push badpush); rc=$?
+[ $rc = 0 ] && grep -q "ledger not read.*badpush (.*newer than this" <<< "$out" && ok "push: a ledger that cannot be read is said in the message" || bad "push unread (rc=$rc): $out"
+ledger bare 2; out=$(CADENCE_REPO_ROOT="$TMP/bare" push bare); rc=$?
+[ $rc = 1 ] && grep -q "No attention board found" <<< "$out" && ok "push: a repo that has not moved still needs its board" || bad "push no board (rc=$rc): $out"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

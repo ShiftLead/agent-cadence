@@ -76,7 +76,9 @@ if m:
     key = m[1].replace("%2F", "_")
     sub = parse_qs(ep.split("?", 1)[1])["path"][0]
     d = f"{F}/dir_{key}/" + sub.removeprefix("docs/user_attention").lstrip("/")
-    if sub.startswith("docs/user_attention") and os.path.isdir(d):
+    if sub.startswith("docs/ledger"):
+        d = f"{F}/ledger_{key}/" + sub.removeprefix("docs/ledger").lstrip("/")
+    if os.path.isdir(d):
         import json
         sys.stdout.write(json.dumps([{"name": n, "type": "tree" if os.path.isdir(f"{d}/{n}") else "blob",
                                       "path": f"{sub}/{n}"} for n in sorted(os.listdir(d))]))
@@ -85,6 +87,13 @@ if m:
 m = re.fullmatch(r"projects/([^/]+)/repository/files/docs%2Fuser_attention%2F(.+)/raw", path)
 if m:
     f = f"{F}/dir_{m[1].replace('%2F', '_')}/{unquote(m[2])}"
+    if os.path.isfile(f):
+        sys.stdout.write(open(f).read()); sys.exit(0)
+    http404("File")
+# TD-434: a ledger, from $FAKE/ledger_<key>/ (the repo's docs/ledger/)
+m = re.fullmatch(r"projects/([^/]+)/repository/files/docs%2Fledger%2F(.+)/raw", path)
+if m:
+    f = f"{F}/ledger_{m[1].replace('%2F', '_')}/{unquote(m[2])}"
     if os.path.isfile(f):
         sys.stdout.write(open(f).read()); sys.exit(0)
     http404("File")
@@ -116,6 +125,14 @@ from pathlib import Path
 print("\n".join(N.remote_tier([Path(p) for p in sys.argv[2:]], datetime.date.today())))
 PY
 }
+
+# TD-434: a moved project's ledger, from the repository API, and no board beside it
+reset; printf 'gitlab.com/grp/sub/moved\n' > "$FILTER"; touch "$FAKE/noboard_grp_sub_moved"; mkdir -p "$FAKE/ledger_grp_sub_moved/archive"
+printf '# L\n\nLedgerboard: 4\nPeople: Alex\n' > "$FAKE/ledger_grp_sub_moved/README.md"
+printf '## TD-001: t\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** step (Alex)\n\n**Why:** x.\n\n**Last step:** the-gitlab-step.\n' > "$FAKE/ledger_grp_sub_moved/TD-001.md"
+out=$(tier)
+grep -A3 "== gitlab.com/grp/sub/moved (remote-only, pushed state)" <<< "$out" | grep -q "TD-001 (step for Alex · High) the-gitlab-step" && ! grep -q "not read" <<< "$out" \
+  && ok "0 a moved project's ledger is read through GitLab" || bad "0: $out"
 
 # 1. a group line: its projects, subgroups' included, probed on gitlab.com — and GitHub untouched
 reset

@@ -69,6 +69,22 @@ if [ "$1" = "api" ] && [[ "$2" == repos/*/contents/docs/user_attention/* || "$2"
   [ -f "$d" ] && { cat "$d"; exit 0; }
   echo "gh: Not Found (HTTP 404)" >&2; exit 1
 fi
+# TD-434: a ledger, served the same way from $FAKE/ledger_<owner>_<repo>/ (the repo's docs/ledger/); a file named in
+# $FAKE/fail_ledger is a 500, and each call sleeps $FAKE/sleep_ledger seconds
+if [ "$1" = "api" ] && [[ "$2" == repos/*/contents/docs/ledger || "$2" == repos/*/contents/docs/ledger/* ]]; then
+  [ -f "$FAKE/sleep_ledger" ] && [[ "$2" == */TD-* ]] && sleep "$(cat "$FAKE/sleep_ledger")"
+  rest="${2#repos/}"; owner="${rest%%/*}"; rest="${rest#*/}"; repo="${rest%%/*}"; path="${rest#*/contents/docs/ledger}"
+  d="$FAKE/ledger_${owner}_${repo}${path}"
+  [ -f "$FAKE/fail_ledger" ] && [ "${path#/}" = "$(cat "$FAKE/fail_ledger")" ] && { echo "gh: server exploded (HTTP 500)" >&2; exit 1; }
+  [ -f "$FAKE/fail_list" ] && [ "$path" = "$(cat "$FAKE/fail_list")" ] && { echo "gh: no listing (HTTP 500)" >&2; exit 1; }
+  if [ -d "$d" ]; then
+    printf '['; sep=""
+    for f in "$d"/*; do [ -e "$f" ] || continue; t=file; [ -d "$f" ] && t=dir; printf '%s{"name":"%s","type":"%s"}' "$sep" "$(basename "$f")" "$t"; sep=,; done
+    printf ']\n'; exit 0
+  fi
+  [ -f "$d" ] && { cat "$d"; exit 0; }
+  echo "gh: Not Found (HTTP 404)" >&2; exit 1
+fi
 echo "gh-shim: unhandled: $*" >&2; exit 64
 SHIM
 chmod +x "$BIN/gh"
@@ -76,7 +92,7 @@ export FAKE
 export PATH="$BIN:$PATH"
 
 reset_fake() {
-  rm -f "$FAKE"/*
+  rm -rf "$FAKE"; mkdir -p "$FAKE"
   echo tester > "$FAKE/login"
   : > "$FAKE/orgs"
   : > "$FAKE/calls.log"
@@ -233,6 +249,63 @@ rm -rf "$VD"; mkdir -p "$TMP/emptyv3"   # a forge that lists no directory: the s
 out=$(run)
 echo "$out" | grep -A2 "tester/remotev3" | grep -q "not read: stub" && ok "remote v3 board whose directory cannot be listed: said" \
   || bad "remote v3 unlisted: $(echo "$out" | grep -A2 remotev3)"
+
+# --- TD-434: a moved repo's ledger (Ledgerboard: 4), read through the forge
+mkled() { # $1 key, $2 the format: a ledger with a question 3 days late, a step with no day, one put off, one archived
+  local d="$FAKE/ledger_$1"; mkdir -p "$d/archive" "$d/unnumbered"
+  printf '# Ledger\n\nLedgerboard: %s\nPeople: Alex\n' "$2" > "$d/README.md"
+  local q='**Ask:** %s?\n\n**Answers:** Go (default) — I will go | No — I will stop\n\n**Lifts:** Go\n\n'
+  local h='## %s: t\n\n**Priority:** High\n**Type:** debt\n**Added:** 2026-01-01\n**Status:** Open\n**Blocked by:** %s (Alex)\n%s\n**Why:** x.\n\n'
+  { printf "$h" TD-001 decision "**Due:** $LATE"$'\n'; printf "$q" "late-question"; } > "$d/TD-001.md"
+  { printf "$h" TD-002 step ""; printf '**Last step:** the-step.\n'; } > "$d/TD-002.md"
+  { printf "$h" TD-003 decision "**Asks again:** $(date -d '9 days' +%F)"$'\n'; printf "$q" "put-off"; } > "$d/TD-003.md"
+  { printf "$h" X decision ""; printf "$q" "no-number-yet"; } | sed '1s/X: //' > "$d/unnumbered/$LATE-0a1b2c3d.md"
+  echo gone > "$d/archive/TD-009.md"
+}
+list() { local s="" r; printf '['; for r in "$@"; do printf '%s{"nameWithOwner":"tester/%s","isArchived":false}' "$s" "$r"; s=,; done; printf ']\n'; }
+reset_fake; list gone moved plain > "$FAKE/list_tester.json"
+mkled tester_moved 4; mkled tester_plain 3
+out=$(run)
+grep -q "== tester/moved (remote-only, pushed state)" <<< "$out" && grep -q "TD-001 (question for Alex · 3d overdue · High) late-question?" <<< "$out" \
+  && grep -q "TD-002 (step for Alex · High) the-step" <<< "$out" && grep -q "no-number-yet" <<< "$out" && grep -q "1 more on the ledger put off" <<< "$out" \
+  && ! grep -q "ledger not read" <<< "$out" && ok "a moved remote repo with no board: named, with what waits there" || bad "remote moved: $out"
+grep -q "0 remote-only board(s) and 1 moved ledger(s) across 3 repo(s) probed" <<< "$out" && ok "the tier's header counts it" || bad "remote header: $out"
+! grep -q "tester/plain" <<< "$out" && ! grep -qE "tester/plain/contents/docs/ledger($|/TD)|ledger/archive" "$FAKE/calls.log" \
+  && ok "a repo that has not moved costs the README's call alone, and no archive is read" || bad "remote calls: $(cat "$FAKE/calls.log")"
+printf '# b\n\n- [ ] 2026-08-10 (n/a) — a-note.\n' > "$FAKE/board_tester_moved.md"; out=$(run)
+grep -q "a-note" <<< "$out" && grep -q "late-question" <<< "$out" && [ "$(grep -c '== tester/moved' <<< "$out")" = 1 ] && ok "...with a board of notes: one section, both" || bad "remote both: $out"
+rm "$FAKE/board_tester_moved.md"; echo TD-002.md > "$FAKE/fail_ledger"; out=$(run)
+grep -q "ledger not read, or not all of it.*1 of 4 entries not read (first: docs/ledger/TD-002.md: .*HTTP 500" <<< "$out" && grep -q "late-question" <<< "$out" \
+  && ok "an entry that cannot be read is said, and the rest is shown" || bad "remote partial: $out"
+echo README.md > "$FAKE/fail_ledger"; out=$(run)
+grep -q "⚠ ledger not read in 3 repo(s).*tester/gone, tester/moved, tester/plain (gh: server exploded (HTTP 500))" <<< "$out" && ok "a README that cannot be read: each repo is named, never passed by" || bad "remote readme: $out"
+rm "$FAKE/fail_ledger"; printf '\377\376' > "$FAKE/ledger_tester_moved/TD-002.md"; out=$(run)
+grep -q "TD-002.md: not UTF-8 text" <<< "$out" && grep -q "late-question" <<< "$out" && ok "a file that is not text is named, and ends nothing" || bad "remote bytes: $out"
+mkled tester_moved 4
+: > "$FAKE/fail_list"; out=$(run); grep -A1 "== tester/moved" <<< "$out" | grep -q "ledger not read.*no listing (HTTP 500)" && ok "a ledger whose entries cannot be listed is named" || bad "remote list: $out"
+echo /unnumbered > "$FAKE/fail_list"; out=$(run); grep -q "ledger not read.*docs/ledger/unnumbered/ not listed: .*no listing" <<< "$out" && grep -q "late-question" <<< "$out" \
+  && ok "...and so are files with no number that cannot be" || bad "remote unnumbered list: $out"
+rm "$FAKE/fail_list"; printf '## not closed <!-- x\n' > "$FAKE/ledger_tester_moved/TD-004.md"; out=$(run)
+grep -q "ledger not read.*TD-004.md: an HTML comment is not closed" <<< "$out" && grep -q "late-question" <<< "$out" && ok "a malformed entry is named" || bad "remote malformed: $out"
+rm "$FAKE/ledger_tester_moved/TD-004.md"; mkdir -p "$TMP/part"
+cp -R "$ROOT/files/scripts/nudge_user_attention.py" "$ROOT/files/scripts/entry_id.py" "$ROOT/files/scripts/forge.py" "$ROOT/files/scripts/ledgerboard" "$TMP/part/"
+out=$(python3 "$TMP/part/nudge_user_attention.py" --report --remote 2>/dev/null)
+grep -A1 "== tester/moved" <<< "$out" | grep -q "ledger not read.*ModuleNotFoundError" && ok "an install without the reader names the ledger as not read" || bad "remote no module: $out"
+touch "$FAKE/http403_tester_moved"; out=$(run)
+grep -q "⚠ ledger not read in 1 repo(s).*tester/moved (gh: Must have push access" <<< "$out" && ok "a repo that did not answer for its board is named too" || bad "remote 403: $out"
+rm "$FAKE/http403_tester_moved"; mkled tester_moved 9; out=$(run)
+grep -A1 "== tester/moved" <<< "$out" | grep -q "ledger not read.*newer than this" && ok "a ledger in a newer format is named as not read" || bad "remote newer: $out"
+printf '# L\n\nLedgerboard: 4\nPeople: Alex\n' > "$FAKE/ledger_tester_moved/README.md"; rm "$FAKE"/ledger_tester_moved/TD-*.md "$FAKE"/ledger_tester_moved/unnumbered/*
+out=$(run); grep -A1 "== tester/moved" <<< "$out" | grep -qxF "  (nothing on its ledger waits on the person)" && ok "a moved ledger with nothing waiting says so" || bad "remote empty: $out"
+# the budget: the smallest ledger is read first, and what it does not reach is named
+reset_fake; list aa-large zz-small > "$FAKE/list_tester.json"; mkled tester_aa-large 4; mkled tester_zz-small 4; rm "$FAKE"/ledger_tester_zz-small/TD-00[23].md
+for i in $(seq 100 160); do sed "s/TD-001/TD-$i/" "$FAKE/ledger_tester_aa-large/TD-001.md" > "$FAKE/ledger_tester_aa-large/TD-$i.md"; done
+echo 0.4 > "$FAKE/sleep_ledger"; out=$(ATTENTION_GH_BUDGET=10 run)
+grep -A3 "== tester/zz-small" <<< "$out" | grep -q "late-question" && grep -A1 "== tester/aa-large" <<< "$out" | grep -q "ledger not read, or not all of it.* of 65 entries not read (first: " \
+  && ok "the budget: the smallest ledger first, and the large one says how much was not read" || bad "remote budget: $(cut -c1-300 <<< "$out" | head -40)"
+out=$(ATTENTION_GH_BUDGET=0 run); grep -q "remote tier unavailable" <<< "$out" && ok "no budget at all: the tier says it is unavailable" || bad "remote no budget: $out"
+printf 'tester/aa-large\ntester/zz-small\n' > "$FILTER"; out=$(ATTENTION_GH_BUDGET=0 run)
+grep -q "⚠ ledger not read in 2 repo(s).*tester/aa-large, tester/zz-small (budget exhausted)" <<< "$out" && ok "a repo the budget did not reach is named as not read" || bad "remote unreached: $out"
 
 echo; echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

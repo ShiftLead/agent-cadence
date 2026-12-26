@@ -499,6 +499,7 @@ reads it instead of keeping a private list:
 ### §9.5 The remote tier's filter
 
 - **Cut (TD-326, 2026-12-23):** the remote tier is TD-6 (plan 2026-08-13), its GitLab forms TD-110, and the line for a host with no backend TD-103.
+- **Ledgers (TD-434, 2026-12-26):** the tier passed by a moved repo with no board in silence, which reads as nothing waiting. Reading a ledger costs a call for each entry, so the boards go first, only a ledger that declares 4 is read past its `README.md`, and the smallest goes first: one large ledger would else take the budget from all the rest.
 
 ### §9.6 Branches kept on purpose
 
