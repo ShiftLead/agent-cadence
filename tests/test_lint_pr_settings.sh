@@ -112,7 +112,7 @@ put src/n.py <<< 'import os  # noqa: why'; fails "6k one ruff cannot read that i
 put src/n.py <<< 'X = 1  # as in `# noqa: F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
 put src/n.py <<< 'X = 1  # noqa'; fails "6l a quote that excused nothing at the merge-base spares no excuse on its line" "src/n.py:1: \`# noqa\` gives no reason (it names no rule)"
 put src/n.py <<< 'X = 1  # as in `# noqa F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
-printf '"""Doc."""\n\nX = 1  # as in `# noqa F401` here\n' | put src/n.py; run; says "quotes an excuse" && bad "6m" || ok "6m one ruff obeys that was there is not asked"
+printf '"""Doc."""\n\nX = 1  # as in `# noqa F401` here\n' | put src/n.py; run; says "PGH004" && says "lint.py: failed: 2 to cure" && ok "6m one ruff obeys that was there is not asked: ruff's own PGH004 and RUF100 are all there is" || bad "6m"
 
 # an `enable` ends a wide excuse, and so is none itself (TD-391)
 recorded; printf '# ruff: disable[F401]\nimport os\n' | put src/b.py; save b; g update-ref refs/remotes/origin/main HEAD
