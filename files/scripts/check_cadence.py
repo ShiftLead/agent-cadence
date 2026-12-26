@@ -332,7 +332,7 @@ suffix, not the root — classified as
                   never an answer to a gate item (its Context names a gate), which lands by PR only (TD-218, (d))
     unnumbered    in a moved repo (its ledger declares `Ledgerboard: 4`; TD-396), in place of board-append, which
                   fails there: new files in docs/ledger/unnumbered/ and nothing else, each byte for byte what
-                  `ledger.py new --unnumbered` writes, with no Scope:. There a stamp is one in the ledger's
+                  `ledger.py new --unnumbered` writes, with no Scope: and no HTML comment (either takes a reviewed PR). There a stamp is one in the ledger's
                   README.md too
     board-v2      a write to a board still a v2 file (docs/user_attention.md), before its split: not replayed,
                   a ⚠, never a fail

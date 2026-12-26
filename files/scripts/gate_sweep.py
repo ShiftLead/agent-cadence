@@ -105,7 +105,8 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   for the next pass. The first and the last fetch ``origin/<default>`` themselves.
 - The PRs but the lifts', a moved repo's notes and its numbers are reviewed and merged like any (cadence.md §4). Findings reach the person as every board item
   does, through the session-start report. A push is never forced, but for the numbers' branch above: a branch left on origin with no PR is
-  named, to delete; a PR the forge would not open has its pushed branch deleted again. **What runs the sweep is the person's choice** (cadence.md §2.14.4): by hand,
+  named, to delete; a PR the forge would not open has its pushed branch deleted again (the numbers' is left where that PR may have
+  opened unheard, and the line says so). **What runs the sweep is the person's choice** (cadence.md §2.14.4): by hand,
   a session, or daily from the timer ``gate_sweep_timer.sh`` writes, which fetches first. The plan reads what is fetched: fetch first.
 
 The re-ask window and the event age
@@ -882,8 +883,9 @@ NUMBERS_BRANCH = "cadence/numbers"   # the lock and the PR of numbers given: one
 NUMBERS_HELD = 600               # seconds a branch with no open PR holds the lock, from its commit
 TITLE_MAX = 240                  # a forge refuses a longer PR title (GitHub 256, GitLab 255): the rest wait for the next pass
 _SCRATCH_PATH_RE = re.compile(r"\S*/gate-sweep-[^/\s]+/")   # the temporary worktree's own path, in a refusal's words
-# any path of this machine: absolute, or under ~. One with a space in a folder's name is taken to its last slash
-_MACHINE_PATH_RE = re.compile(r"""(?<![\w/.:~])~?/(?=[^\s/])(?:[^\n:;,"'`()]*/)?[^\s:;,"'`()]*""")
+# any path of this machine: absolute, under a ~, or in a file:// address. One with a space in a folder's name is taken to
+# its last slash, and so are words between a path and a later slash: a lost word costs less than a path on origin
+_MACHINE_PATH_RE = re.compile(r"""file://[^\s;,"'`()]*|(?<![\w/.~])(?:~[\w.-]*)?/(?=[^\s/])(?:[^\n:;,"'`()]*/)?[^\s:;,"'`()]*""")
 EVIDENCE_MAX = 600   # characters of what was read that an entry quotes
 
 
@@ -1138,7 +1140,7 @@ def _number_all(top: Path, be: F.GitHub | F.GitLab, default: str, files: list[st
             if now and now != lease:
                 return f"numbers: another giver took {NUMBERS_BRANCH} first — nothing to do"
             raise RuntimeError(f"git push {NUMBERS_BRANCH}: {_said(r)}")
-        url = None
+        url, left = None, False
         try:
             _fetch(top, default)
             gone = sorted(set(stems) - {n.removesuffix(".md") for n in _unnumbered_at(top, f"origin/{default}")})
@@ -1148,8 +1150,13 @@ def _number_all(top: Path, be: F.GitHub | F.GitLab, default: str, files: list[st
                 ["The gate sweep (agent-cadence#TD-396) gives each entry filed with no number its own, from the counter.", "",
                  *(f"- number: {LB.UNNUMBERED_DIR}/{s}.md is {t}" for s, (t, _) in zip(stems, takes, strict=True)), "",
                  "The merge check passes it with no review where it is exactly that write."]))
+        except (RuntimeError, F.ForgeUnreadable, OSError, subprocess.SubprocessError) as e:
+            left = _opened_unheard(be)
+            if left:
+                raise RuntimeError(f"{e} — {NUMBERS_BRANCH} is left on origin, since its PR may be open") from e
+            raise
         finally:
-            if url is None and not _opened_unheard(be):   # the lock is let go, naming the commit it was taken with
+            if url is None and not left:   # the lock is let go, naming the commit it was taken with
                 _git(wt, "push", "-q", f"--force-with-lease={ref}:{sha}", "origin", f":{ref}")
     rest = f"; {len(files) - len(stems)} more at the next sweep" if len(stems) < len(files) else ""
     return (f"numbers: opened {url} — {', '.join(t for t, _ in takes)} given{rest}; merge it by the merge check: it needs no "

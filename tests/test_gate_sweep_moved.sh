@@ -177,6 +177,8 @@ import gate_sweep as G
 for text, want in (("a/b: /tmp/gate-sweep-x1/docs/ledger/TD-001.md is bad", "a/b: docs/ledger/TD-001.md is bad"),
                    ("/home/pat/x.log: cannot be read: no", "(a path on the sweep's machine): cannot be read: no"),
                    ("see ~/a b/c.log, then", "see (a path on the sweep's machine), then"),
+                   ("fatal: file:///home/pat/r.git: no", "fatal: (a path on the sweep's machine) no"),
+                   ("git@host:/home/pat/r.git, /usr/bin:/home/pat/bin, ~pat/x/y", "git@host:P, P:P, P".replace("P", "(a path on the sweep's machine)")),
                    ("https://github.com/o/r/pull/3 and o/r#4 / x", "https://github.com/o/r/pull/3 and o/r#4 / x"), (None, None)):
     if G._public(text) != want: print(repr(G._public(text)))
 PY
@@ -233,7 +235,7 @@ git -C "$BARE" update-ref refs/heads/main "$main"; git -C "$BARE" branch -q -D g
 : > "$FIX/create_fail"; sweep; rm "$FIX/create_fail"
 [ "$rc" = 1 ] && has "numbers: not done — " && [ -z "$(heads $NB)" ] && clean && ok "4k a PR the forge will not open: the lock is let go, exit 1" || bad "4k rc=$rc: $out"
 wipe; opened $NB; mv "$FIX/open.json" "$FIX/create_lost"; sweep; rm "$FIX/open.json"
-[ "$rc" = 1 ] && [ -n "$(heads $NB)" ] && ok "4m a PR that opened though its answer was lost keeps its branch" || bad "4m rc=$rc: $out"
+[ "$rc" = 1 ] && [ -n "$(heads $NB)" ] && has "$NB is left on origin" && ok "4m a PR that opened though its answer was lost keeps its branch, and the line says so" || bad "4m rc=$rc: $out"
 for i in 1 2 3 4 5 6 7 8 9 10 11; do file "Job $i fails" >/dev/null; done; publish; wipe; sweep
 t=$(git -C "$BARE" log -1 --format=%s $NB); k=$(git -C "$BARE" diff --name-only --no-renames --diff-filter=D main $NB | wc -l)
 [ ${#t} -le 250 ] && [ "$k" -ge 5 ] && [ "$k" -lt 12 ] && has "$((12 - k)) more at the next sweep" && ok "4l no more in one PR than its title can name; the rest wait" || bad "4l: ${#t} $k $out"
