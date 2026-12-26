@@ -75,6 +75,18 @@ out=$(adopt "$T"); rc=$?
     && grep -q "keep  docs/ledger/README.md" <<< "$out" && [ "$(cat "$T/docs/ledger/README.md")" = "$(printf '# Technical Debt\n\nLedgerboard: 2')" ] \
     && ok "a v2 ledger: its README kept, no v1 ledger or archive beside it, the rest as usual" || bad "v2 adopt rc=$rc: $out"
 
+# --- 3b1) TD-358: --prefix gives a new repo's ledger its short name; a repo that has a ledger is sent to ledger.py prefix
+T="$TMP/t358"; newrepo "$T"
+out=$(adopt --prefix SL "$T"); rc=$?; R358="$T/docs/ledger/README.md"
+[ $rc -eq 0 ] && grep -qx 'Ledgerboard: 4' "$R358" && grep -qx 'Prefix: SL' "$R358" && out=$(cd "$T" && python3 "$DC/files/scripts/ledger.py" --check 2>&1) && grep -q "0 error(s)" <<< "$out" \
+    && ok "--prefix SL seeds the ledger at Ledgerboard: 4 with its Prefix: line, and ledger.py --check passes it" || bad "--prefix rc=$rc: $out / $(head -8 "$R358")"
+git init -q --bare -b main "$TMP/t358.git"; git -C "$T" remote add origin "$TMP/t358.git"; git -C "$T" add -A; git -C "$T" commit -qm adopt; git -C "$T" push -q --no-verify origin main 2>/dev/null
+out=$(cd "$T" && python3 "$DC/files/scripts/ledger_next_id.py" 2>/dev/null); [ "$out" = SL-001 ] && ok "its first entry is SL-001" || bad "first id: $out"
+before=$(cat "$R358"); out=$(adopt --prefix SX "$T"); rc=$?
+[ $rc -ne 0 ] && grep -q "ledger.py prefix" <<< "$out" && [ "$(cat "$R358")" = "$before" ] && ok "--prefix on a repo that has a ledger is refused, naming ledger.py prefix" || bad "--prefix again rc=$rc: $out"
+T="$TMP/t358b"; newrepo "$T"; out=$(adopt --prefix utf "$T"); rc=$?
+[ $rc -ne 0 ] && [ -z "$(git -C "$T" status --porcelain)" ] && ok "a name that cannot be one is refused, nothing written" || bad "--prefix utf rc=$rc: $out"
+
 # --- 3b2) TD-299: a new repo's ledger is seeded split — docs/ledger/README.md, no one-file ledger, so it passes
 # ledger.py --check with no --split step; its board README names the person on a People: line
 T="$TMP/t1"; lc() { (cd "$1" && python3 "$DC/files/scripts/ledger.py" "${@:2}" 2>&1); }
