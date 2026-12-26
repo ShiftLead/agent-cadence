@@ -32,7 +32,7 @@
   - **`eslint-suppressions.json` breaks the repo's own ESLint**: its own run, which does not ask for the set's rules, then exits 2 for suppressions *that do not occur anymore*.
   - **ESLint's rules misfire on TypeScript.** Over a repo of 133 TypeScript files the set reported 484 `no-undef` and 38 `no-unused-vars`, nearly all of them types; without those two and what the compiler checks itself, 80 real ones, 74 of them `complexity`. That repo's config, `tsconfig.json` and `node_modules` are in a folder below its root.
   - **`tsc -p` passes a root that only names `references`, having checked nothing**, and `tsc -b --noEmit` cannot check such a repo without writing its output.
-  - **The clean-up's pieces are smaller than they need be**: 105 for the 1,838 faults, where 46 would hold them if tiers did not matter (TD-392, which fills each piece but the last of a tier).
+  - **The clean-up's pieces are smaller than they need be**: 105 for the 1,838 faults, where 46 would hold them if tiers did not matter (TD-392, which fills each piece but the last of each tool's in a tier).
 - **Paul, 2026-12-17**, in short: default linter settings, and a way for an existing code base to take them; enforce with tools and put the guidance in the failure messages; yes to type checking beside the linter; yes to type hints on new and changed Python functions.
 
 ## Options
