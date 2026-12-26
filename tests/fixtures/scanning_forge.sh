@@ -1,5 +1,5 @@
 # Sourced by tests/test_adopt_scanning.sh, tests/test_adopt_scanning_gitlab.sh (TD-372) and
-# tests/test_adopt_required_precheck.sh (TD-427), which set ROOT and S: `gh`
+# tests/test_adopt_required_precheck.sh and its _gitlab.sh (TD-427), which set ROOT and S: `gh`
 # and `glab` as one stand-in on PATH that answers from a JSON state, changes it on a write, and logs every write with its
 # whole body; and the helpers that set that state, run the settings script and read what it said. Offline.
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
@@ -169,3 +169,10 @@ unreadable() {  # NAME ROW STATE [WORDS]
     run --apply --yes
     check "$BASE: …and --apply writes nothing ($1)" 2 <<< 'nowrites'
 }
+
+# a checkout of the repo, which alone the required precheck is judged in (TD-427)
+G="$TMP/clone"; git init -q "$G"; mkdir -p "$G/docs"
+origin() { git -C "$G" remote remove origin 2>/dev/null; git -C "$G" remote add origin "$1"; }
+sets() { printf 'precheck = "make check"\n' > "$G/docs/cadence.toml"; }
+here() { out=$(cd "$G" && bash "$S" "$@" 2>&1 </dev/null); rc=$?; }   # the checkout's own repo
+PC=cadence/precheck

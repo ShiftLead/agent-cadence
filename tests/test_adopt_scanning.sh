@@ -116,7 +116,7 @@ state 'd["alerts"] = 404; repo["allow_merge_commit"] = True'; run --apply --yes 
 check "github: …and writes none, the merge settings still applied" 0 <<< '[ "$(writes)" = "PATCH $R {\"allow_merge_commit\": false}" ] && ! grep -q vulnerability "$CALLS"'
 
 # --- any other host ----------------------------------------------------------------------
-G="$TMP/clone"; git init -q "$G"; git -C "$G" remote add origin https://example.org/a/b.git
+git -C "$G" remote add origin https://example.org/a/b.git   # the fixture's checkout
 other() {  # HOST WORDS, by name and from origin
     export WORDS="$2" H="$1"; : > "$CALLS"
     SLUG="$1/a/b"; run --check
