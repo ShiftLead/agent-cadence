@@ -8,6 +8,7 @@
 # Asserts:
 #   - each tool's --help exits 0 and holds each condition that docs/plans/rule-moves/'s tables send there
 #   - each refusal the cut leans on names its rule by the number a session can look up
+#   - each board_edit.py command that the rulebook or a procedure prints with its options runs as printed (TD-408)
 #   - every table of moves is whole: two filled cells a row, and each `###` a rule, once
 #
 # Offline: reads this repo's files; HOME is a temp dir.
@@ -346,6 +347,60 @@ diff = list(difflib.unified_diff(block("3.3.6").strip().splitlines(), items[0].r
 sys.exit("\n".join(diff) if diff else 0)
 PY
 [ $? = 0 ] && ok "§3.3.7's command, run as the page prints it, writes §3.3.6's item" || bad "§3.3.7's command as printed: $(cat "$TMP/add.out")"
+
+# Each board_edit.py command the rulebook or a procedure prints in a line with its options runs as printed (TD-408).
+# Only its placeholders are filled. An `add` may leave options out where it shows a bare `…`: §3.3.7 prints it whole
+python3 - "$DC" "$R" > "$TMP/cmds.out" 2>&1 <<'PY'
+import datetime, pathlib, re, subprocess, sys
+dc, repo = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]); sys.path.insert(0, str(dc / "files/scripts"))
+from ledgerboard import board as LBB
+def git(*a):
+    return subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+today = datetime.date.today()
+later, item = str(today + datetime.timedelta(days=7)), f"{today}-0a1b2c3d"
+readme = repo / "docs/user_attention/README.md"
+readme.write_text(readme.read_text(encoding="utf-8") + "Delegates: sam for alex (small)\n", encoding="utf-8")
+detail = '{"context": "x", "question": "x", "caveats": "x", "recommended": "Yes — x"}'
+subprocess.run(["scripts/board_edit.py", "add", "--board", "docs/user_attention", "--kind", "decide", "--id", item, "--no-commit",
+                "--text", "Keep the notices share?", "--due", str(today + datetime.timedelta(days=9)), "--answer", "Yes — I'll keep it", "--answer", "No — I'll drop it",
+                "--scope", "small", "--detail", detail], cwd=repo, check=True, stdout=subprocess.DEVNULL)
+git("add", "docs"); git("commit", "-qm", "an open item"); base = git("rev-parse", "HEAD")
+FILL = {"board": "docs/user_attention", "id": item, "date": later, "why": "it is handled", "label": "Yes",
+        "person": "alex", "delegate": "sam", "words": "I will look on Monday", "note": "The share moved to the new disk"}
+options = {"--" + o.replace("_", "-") for o in LBB.TAKES["add"]} | {"--json", "--plan", "--no-commit"}  # TAKES leaves these out
+FENCE = r"(?ms)^\s*(```|~~~).*?^\s*\1[^\n]*$"
+faults, ran = [], {}
+for f in [dc / "files/docs/cadence.md", *sorted((dc / "files/docs/procedures").glob("*.md"))]:
+    text, name = f.read_text(encoding="utf-8"), f.relative_to(dc / "files/docs").as_posix()  # two are a cadence.md
+    # a fence is blanked, its lines kept: §3.3.7's is run above, and its backticks would pair with the prose's
+    fenced = [m[0] for m in re.finditer(FENCE, text) if "board_edit.py" in m[0]]
+    if len(fenced) != (name == "cadence.md"):
+        faults.append(f"{name}: a fenced board_edit.py command other than §3.3.7's, which nothing here runs")
+    prose = re.sub(FENCE, lambda m: "\n" * m[0].count("\n"), text)
+    for m in re.finditer(r"`((?:python3 )?(?:\./)?(?:scripts/)?board_edit\.py\s[^`]*)`", prose):
+        cmd = " ".join(m[1].split())
+        words = cmd.split()[cmd.startswith("python3 "):]
+        if "--" not in cmd or words[1] == "--help":
+            continue
+        where = f"{name}:{prose.count(chr(10), 0, m.start()) + 1}: {cmd}"
+        if words[1] == "add" and "…" in words:  # not run, but each option it names is one `add` takes
+            faults += [f"{where}\n    add takes no {w}" for w in words if w.startswith("--") and w not in options]
+            continue
+        filled = re.sub(r"<(\w+)>", lambda p: FILL.get(p[1], p[0]), cmd)
+        git("reset", "-q", "--hard", base)
+        r = subprocess.run(["bash", "-c", filled], cwd=repo, check=False, capture_output=True, text=True)
+        if r.returncode or "<" in filled or "…" in filled:
+            faults.append(f"{where}\n    exit {r.returncode}: {r.stderr.strip()[-200:] or 'a placeholder this test does not fill'}")
+        elif words[1] != "list" and git("rev-parse", "HEAD") == base:
+            faults.append(f"{where}\n    wrote nothing")
+        ran[words[1]] = ran.get(words[1], 0) + 1
+print("\n".join(faults))
+missing = {"add", "snooze", "due", "done", "decide", "reply", "list"} - set(ran)
+if missing:
+    print(f"no command found for {sorted(missing)}: the search is broken, or the pages no longer print one")
+sys.exit(bool(faults or missing))
+PY
+[ $? = 0 ] && ok "each board_edit.py command printed with its options runs as printed" || bad "commands refused as printed: $(cat "$TMP/cmds.out")"
 
 # the refusals the cut rules lean on, each with its rule's number (decision 7)
 refusal() { grep -qF -- "$2" "$S/$1" && ok "$1 names the rule: $2" || bad "$1 lacks: $2"; }
