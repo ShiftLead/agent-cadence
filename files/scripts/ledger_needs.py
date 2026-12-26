@@ -182,7 +182,7 @@ def _shown(r: dict) -> str:
 
 
 def _tag(r: dict, today: date) -> str:
-    """``question for Paul · 3d overdue · High``."""
+    """``question for Alex · 3d overdue · High``."""
     tags = [f"{'question' if r['kind'] == 'decision' else 'step'} for {r['person']}"]
     if r["due"]:
         late = (today - date.fromisoformat(r["due"])).days
