@@ -178,7 +178,8 @@ never a fake pass):
               a caller that merges on exit 0 would merge ahead of CI. Re-run.
               With `precheck` set (docs/cadence.toml, TD-117), an OPEN PR whose head
               carries no `cadence/precheck` status is unknown, whatever else ran: run
-              scripts/precheck.py --pr N (cadence §4.12).
+              scripts/precheck.py --pr N (cadence §4.12). So is one whose base branch
+              requires that status alone, `precheck` set or not (TD-426).
               A precheck status that carries `[lint-change +<a> -<r> fn <m>]` has it
               repeated here: a commit's `Lint-change:` trailer let more pass the lint
               (codes recorded and no longer recorded, changed functions with a
@@ -1161,13 +1162,24 @@ def _row_ci(pr, root=None):  # noqa: ANN001, ANN202, C901  [cadence-baseline: AN
 OK_CONCLUSIONS = ("success", "skipped", "neutral", "not_run")
 
 
-def _judge_runs(pr, sha, runs, required=None, runs_unread=False):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _judge_runs(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]], required: list[str] | None = None,
+                runs_unread: bool = False) -> dict[str, Any]:
     """The ci verdict on `runs`. With a base branch that requires checks (TD-178), only those
     and the precheck's status are judged: a required one missing is unknown (the forge holds
     the merge for it), and a run nothing requires that failed or still runs is a note, never
-    the verdict. With nothing required, or no such read, every run is judged, as before."""
+    the verdict. With nothing required, or no such read, every run is judged, as before.
+    So is every run where the precheck is the one name required (TD-426): that says the
+    precheck must have passed, not that no other check matters. There a head with no precheck
+    status is unknown, `precheck` set or not, whatever else is red."""
     if not required:
         return _judge(pr, sha, runs)
+    if set(required) == {PRECHECK}:
+        want, unread = _precheck()
+        if want or unread or any(r.get("name") == PRECHECK for r in runs):
+            return _judge(pr, sha, runs)   # with `precheck` set it asks for the status itself
+        return row("ci", "unknown", f"{pr.get('base') or 'the base branch'} requires {PRECHECK} and {sha[:7]} "
+                   "carries no such status — set `precheck` in docs/cadence.toml, then run "
+                   f"{RUN_PRECHECK} --pr {pr.get('number')} (cadence.md §4.12)")
     gate = set(required) | {PRECHECK}
     other = [r for r in runs if r.get("name") not in gate]
     notes = []

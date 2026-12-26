@@ -81,7 +81,8 @@
 # head (install what it needs — the worktree is fresh), its verdict recorded as a
 # cadence/precheck commit status the cadence check's ci row requires. Every repo sets it: it is
 # the merge gate, and a PR workflow spends the account's shared Actions minutes (agent-cadence#TD-148) — unset,
-# nothing is required and the ci row warns on an open PR.
+# nothing is required and the ci row warns on an open PR, unless the forge itself requires that status on the
+# base branch: the row is then unknown without it (agent-cadence#TD-426).
 #
 #   precheck = "pdm install && pdm run agent-cadence run lint.py && pdm run test"
 #
