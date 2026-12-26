@@ -39,7 +39,8 @@ Each rule ships with the tool that enforces it, or the check that notices when i
   validates entries and `--pickable` prints what is ready to work, in order; `ledger_next_id.py` takes ids from a
   counter branch on origin so two sessions never take the same number; `forge.py in-flight TD-NNN` says whether
   a PR or branch already has an entry.
-- **Never strand work** (§3). Anything that needs the person goes on a board, `docs/user_attention/` (one file per item), as an
+- **Never strand work** (§3). Anything that needs the person goes on its ledger entry in a repo whose ledger declares
+  `Ledgerboard: 4`, and in any other on a board, `docs/user_attention/` (one file per item), as an
   item with a due date. The SessionStart hook prints what is due; `/attention` is the full report; the
   `/stranded-work` sweep hunts for work left in worktrees, branches, stashes and closed sessions' transcripts.
   Convention changes are announced in an append-only `cadence-changes.md`, which the hook prints once per

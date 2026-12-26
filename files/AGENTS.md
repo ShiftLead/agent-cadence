@@ -13,7 +13,7 @@ Run this from the repo's root before anything else, and act on what it prints:
 scripts/cadence_hooks.sh --session-start
 ```
 
-It names what is due on this repo's attention board (in an unattended session, what a session can act
+It names what waits on the person in this repo, from its ledger and, until the ledger declares `Ledgerboard: 4`, its attention board (in an unattended session, what a session can act
 on, and a count of the rest), with one line counting what is due in this
 machine's other repos (the `attention-scope` setting, cadence.md §3.9), this repo's pull requests that have
 sat open too long (cadence.md §3), the checkout's memory and worktree warnings, and the cadence
@@ -43,24 +43,27 @@ pinned repo, `agent-cadence path guides/builder.md` prints a guide's path (with 
 
 The rules themselves are `docs/cadence.md` (in a pinned repo, the file `agent-cadence path cadence.md`
 prints; with no launcher, `files/docs/cadence.md` in the `[agent-cadence]` `source` at its `ref`) — worktrees (§1), the ledger `docs/ledger/`
-(one file per entry, written only through `scripts/ledger.py`; an older repo's one-file `docs/technical_debt.md` until `--split`; §2, §2.12), the attention board `docs/user_attention.md` (§3), and the review and merge loop (§4).
+(one file per entry, written only through `scripts/ledger.py`; an older repo's one-file `docs/technical_debt.md` until `--split`; §2, §2.12), what needs the person (§3.3: on its
+ledger entry where `docs/ledger/README.md` declares `Ledgerboard: 4`, elsewhere on the attention board, `docs/user_attention/`), and the review and merge loop (§4).
 In a pinned repo the procedures below are in the pinned tree too
 (`agent-cadence path procedures/cadence.md`).
 Four procedures run on top of them, each a doc any agent follows (Claude Code, Codex and
 Gemini CLI also have each as a skill of the same name — `/cadence` in Claude Code, `$cadence`
 in Codex): `docs/procedures/stranded-work.md` (the periodic sweep, §3.11),
 `docs/procedures/cadence.md` (check a PR before merging, §4.9),
-`docs/procedures/attention.md` (every board on this machine, due first) and
+`docs/procedures/attention.md` (what waits on the person in every repo on this machine, due first) and
 `docs/procedures/memory-harvest.md` (process rules in memories, to your own layer, §7.13 — you start it).
 Durable knowledge goes in `docs/claude-memory/`, whatever tool you run in: one fact per file,
 indexed by its `MEMORY.md`, committed on your branch (§7.1–§7.2).
 
 **Lifting a person's gate is the person's act** (§2.4). A ledger entry whose `**Blocked by:**` holds
 `decision (<person>)` waits on that person's answer. Only the person's own session, one they started
-and drive, runs `agent-cadence lift TD-n --answer <label>`, when they have given that answer. The
+and drive, runs `agent-cadence lift TD-n --answer <label>`, when they have given that answer (where the ledger
+declares `Ledgerboard: 4`, `ledger.py answer` is the same, and answers a `step (<person>)` too). The
 helper decides, and its refusal is never worked around; but it can refuse only a session ShiftLead
 started, so in any other the rule is yours to keep. An unattended session never runs it: all it may
-do is apply an answer the person has already recorded on the board, with `ledger.py set` (§2.4).
+do is act on an answer the person has already recorded, on the entry, ending it with `ledger.py applied` (§3.5.8), or in a
+repo that keeps its questions on the board, with `ledger.py set` (§2.4.8).
 
 <!-- The repo's map goes below: quick-reference commands, a documentation table, and the few
      sections used constantly; everything else links out (cadence.md §7.6). A repo whose map is

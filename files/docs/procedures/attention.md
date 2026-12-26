@@ -18,6 +18,8 @@ python3 scripts/nudge_user_attention.py --report --repo <name>      # /attention
 python3 scripts/check_tmp.py --report                               # every form: this machine's temp filesystem (TD-154)
 ```
 
+**Where what needs the person is** depends on the repo (cadence.md §3.3): in a moved one, whose ledger declares `Ledgerboard: 4`, on its ledger's entries alone, its board holding notes; in any other on its board, and on the ledger where no item asks it. The report reads both kinds, and so does what follows.
+
 **Which repos are shown in full (TD-146):** with no argument, this repo's ledger and board — the one under
 the session's checkout; in a constellation's sibling (§9.12), name the home's board instead — in
 full, and every other roster repo folded to one line: its open and due counts, its most
@@ -70,16 +72,22 @@ The **temp filesystem** line from `check_tmp.py --report` goes after the boards.
 A **your cadence layers** section at the end names one of your own layers (cadence.md §9.18) whose layer file has an uncommitted edit, or whose clone has a commit not pushed. That edit is on this machine alone, so say to commit and push it in that repo. The same section says when the last memory harvest (its `Harvested:` stamp in the layer file, cadence.md §7.13) is over a month old: offer `/memory-harvest`, which the person starts in any cadence repo.
 
 Lead with the report's own header line (N boards, M open items, K due/overdue) as the
-TL;DR, then the per-repo sections; a folded repo's line is offered as `/attention <repo>`. The report is already ordered (decided items first —
+TL;DR (with the count waiting *on the ledger*, all there is for a moved repo), then the per-repo sections; a folded repo's line is offered as `/attention <repo>`. The report is already ordered (decided items first —
 they wait on a session, not the user — then overdue-most-first, dated soonest-first,
 undated; then `watch` items, then `fyi` last — TD-039) — do not re-sort or re-derive tags.
-An item tagged *ledger it* is overdue `escalate-overdue-days` or more (cadence.md §9.18, default 14): offer to ledger it and close it here.
-An item's detail block (the indented lines the report prints under it, `detail` in `--json` —
-TD-084) is what the person decides from: when they turn to an item, show its Context, Question,
+In a moved repo the order is due day, then priority, and nothing there is tagged *ledger it*. On a board, an item tagged *ledger it* is overdue `escalate-overdue-days` or more (cadence.md §9.18, default 14): offer to ledger it and close it here.
+What the person decides from is, for a question on the ledger, its Answers, Context, Recommended and Caveats, printed under it: show them as written. For a board item it is the detail block (the indented lines the report prints under it, `detail` in `--json` —
+TD-084): when they turn to an item, show its Context, Question,
 Caveats and Recommended as written rather than summarising them away. An item that asks for a
 decision without one is worth offering to have its session fill in (cadence.md §3.3).
 
-When the user answers, replies to, snoozes, re-dates or closes an item here, make the edit with
+**When the user answers a question or a step in a moved repo**, and they started and drive this session, write their answer
+in that repo with `scripts/ledger.py answer TD-n "<label>"`: one of its answers, `Done` for a step, `Works` or `Not right: <what>`
+for a look, or their own words. `"Not yet"` puts it off, `--until <date>` to a day they name; there is no snooze and no
+reply. An answer that does not lift waits on the entry for a session (cadence.md §3.5.8). It is a change to that repo's ledger, so it
+takes a branch and a pull request. The command is refused in any session but the person's own: never work around that.
+
+**In any other repo**, when the user answers, replies to, snoozes, re-dates or closes an item here, make the edit with
 `scripts/board_edit.py decide|reply|snooze|due|done --board <board> --id <id>`
 (the item's id from `--report --json`; a `decide` or a `reply` on a board whose `People:` line names more
 than one person, or none, also takes `--by <who answered>`; a new item is `board_edit.py add`; `snooze --to <date>` hides the item
@@ -92,7 +100,7 @@ them over.
 
 ## No registry on this machine
 
-The report degrades to the current repo's board by itself; say that's what happened.
+The report degrades to the current repo's ledger and board by itself; say that's what happened.
 Offer — never do unasked — to create `repos.txt` in the machine-scope directory: `$AGENT_CADENCE_REG_DIR` when it is set (an isolated run — never the real one then), else `${XDG_CONFIG_HOME:-~/.config}/agent-cadence` (cadence.md §9).
 The registry is append-only and nothing auto-cleans it, so the seed algorithm is pinned
 and conservative:
@@ -110,14 +118,14 @@ and conservative:
 ## Cross-machine questions
 
 Offer `--report --fetch`, with the machine-scope caveat (same as [stranded-work.md](stranded-work.md)): a
-behind clone's row already shows origin's board, but **un-pushed board edits on another
-machine are invisible** to every view. A "board DIFFERS from origin" line is the cue to
+behind clone's row already shows origin's board, and a ledger is always read at origin's default branch as last fetched, but **un-pushed edits on another
+machine are invisible** to every view. `--remote` reads boards alone, so a moved repo found only there shows nothing of its ledger (TD-434): say so. A "board DIFFERS from origin" line is the cue to
 pull (or push) before trusting that row; "showing origin/<default>" means the row is
 ahead of the local file, and a pull will make the file match what was reported.
 
 ## Bounds
 
 Read-only by default — the report path makes no writes. The only writes this procedure may
-ever make are registry creation/append under the explicit opt-in above. Checking items
+ever make are registry creation/append under the explicit opt-in above. Answering a question, checking items
 off, snoozing (`Hide until:`), re-dating (`Due:`), and any other board edits are user-directed
 follow-ups, not part of the report.

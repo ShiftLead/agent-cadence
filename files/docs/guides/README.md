@@ -26,9 +26,9 @@ Whoever changes a rule does this in the same pull request:
 One rule a line, with why no role needs it.
 
 - §4.4: what a service account may push by itself; no session does it.
-- §4.5: how a tool lands a person's own edit of the board; the tool applies it.
+- §4.5: how a tool lands the person's own act, on an entry or on a board; the tool applies it.
 - §4.6: the audit `check_cadence.py --since` makes; the tool applies it.
-- §4.6.1: which of a tool's board pull requests pass with no review; the tool applies it.
+- §4.6.1: which of a tool's pull requests for the person pass with no review; the tool applies it.
 - §4.6.3: when a tool's lift of a gate passes with no review; the tool applies it.
 - §4.6.4: when the gate sweep's lifts pass with no review; the tool applies it.
 - §9.7: how a script spells a roster entry; the scripts apply it.
