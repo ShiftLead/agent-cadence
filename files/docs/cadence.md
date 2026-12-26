@@ -230,7 +230,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
   A gate that an open PR of the repo's own login already lifts is left alone, and the rest are lifted. A lifts PR closed unmerged holds nothing: the next pass lifts its gates again, so to keep a gate, change the gate.
 
-  A lift the writer refuses, or after which `ledger.py --check --since` gives a new error, is left out while the others land. The board asks about it once, in an `act` item (none in a ledger that declares `Ledgerboard: 4`), and each later pass tries it again: mend the entry.
+  A lift the writer refuses, or after which `ledger.py --check --since` gives a new error, is left out while the others land. The board asks about it once, in an `act` item (in a ledger that declares `Ledgerboard: 4`, an entry of its own instead), and each later pass tries it again: mend the entry.
 - **§2.14.6** **Use a `host-log` check for an event only a host's own logs show, and only where a host that declares its source sweeps the ledger.** The check passes once the source holds N records with the text (`times <N>`, one if not given), counted from 00:00 UTC the day after the gate's `gate added` Log line.
   - The repo declares its sources in `docs/ledger/log-sources.toml`. A change to that file is the person's to merge.
   - The host says what it reads in `host-log.toml`, in its machine-scope directory (§9): which repos and profiles, and the `[[allow]]` roots any source may read under.

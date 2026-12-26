@@ -1537,7 +1537,7 @@ def _new_person_flags(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--doer", help="with a step: who could do it in the person's place, a repo or `team <team>`")
     ap.add_argument("--scope", help="with a question: the scope a delegate may answer it under")
     ap.add_argument("--unnumbered", action="store_true", help="a repo at Ledgerboard: 4: file it with no number, under unnumbered/, "
-                    "where no id can be taken (a cloud session, a fork, a bot); it is given one later")
+                    "where no id can be taken (a cloud session, a fork, a bot); ShiftLead's home or `gate_sweep.py --apply` gives it one")
 
 
 def _new_person_refused(ap: argparse.ArgumentParser, a: argparse.Namespace, stepped: bool) -> int | None:

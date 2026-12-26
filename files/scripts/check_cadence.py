@@ -50,7 +50,7 @@ first empties FILE, then writes it whole (a temporary name, then renamed):
 
 The lines are attested, not verified, like the review row they come from (cadence §4.9). A
 review row passed by a tool carve-out lists no comments and carries "carve_out" (board-edit, board-append, lift,
-decide-lift, gate-sweep-lifts, queue-edit or person-write) in --json. The check stays a reader: it merges nothing.
+decide-lift, gate-sweep-lifts, queue-edit, person-write or unnumbered) in --json. The check stays a reader: it merges nothing.
 
 The person's cadence layers on this machine (cadence_layer.py, cadence.md §9.18) are reported
 after the rows — one line, which layers and what each changes by § — and never move a verdict:

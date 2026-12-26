@@ -441,6 +441,78 @@ fyi = item("fyi", text="The cache is warm")
 expect("a new note passes the board row", "board", pr(fyi), "pass")
 expect("a step put on the board fails it", "board", pr(item("act", text="**Turn the key.** Now.", due=TODAY)), "fail", "holds notes alone")
 
+# --- 7b. entries with no number yet, and the stamps, as the direct audit and a service account's own PR read them (TD-396)
+UN = "docs/ledger/unnumbered/"
+
+
+def filed(title="The nightly job fails", *, day=TODAY, person=None, **kw):
+    fields = [("Priority", "Low"), ("Type", "debt"), ("Added", day), ("Location", "a.py")]
+    if person:
+        kw["person"] = person
+        fields = fields[:2]
+    return LBL.plan_new(led(), None, title, fields, [("Why", "It fails."), ("Fix", "Mend it."), ("Done when", "It passes.")], today=day, **kw).changes
+
+
+def direct(changes, subject="bot: file"):
+    p = pr(changes, title=subject)
+    return C.classify_direct(os.getcwd(), p["head_sha"], subject, git("diff", "--name-only", "HEAD^", "HEAD").splitlines())
+
+
+def audited(what, changes, cls, *words):
+    got = direct(changes)
+    check(f"direct: {what}", got[0] == cls and all(w in got[1] for w in words), got)
+
+
+STEP = {"sentence": "Turn the key.", "last": True}
+QUESTION = {"sections": LB.question_sections(FILE), "due": TODAY}
+two = {**filed(), **filed("Another", question=QUESTION, person="Pat")}
+one = filed()
+((up, ut),) = one.items()
+waits = LBL.plan_new(led(), None, "It waits", [("Priority", "Low"), ("Type", "debt"), ("Blocked by", "TD-001")], [("Why", "w")], today=TODAY).changes
+audited("one new entry with no number", one, "unnumbered", "1 new")
+audited("two, a question among them", two, "unnumbered", "2 new")
+audited("one with a last step", filed(step=STEP, person="Robin"), "unnumbered")
+audited("one that waits on another entry", waits, "unnumbered")
+audited("with a file of code beside it", {**one, **OTHER}, "fail", "src.txt")
+audited("with an entry beside it", {**one, at("TD-001"): read(at("TD-001")) + "\n"}, "fail", "TD-001.md")
+audited("under a name the writer does not give", {UN + "note.md": ut}, "fail", "note.md")
+audited("a standing one edited", {f"{UN}{STEM}.md": read(f"{UN}{STEM}.md") + "\nMore.\n"}, "fail", "edits or removes")
+audited("a standing one removed", {f"{UN}{STEM}.md": None}, "fail", "edits or removes")
+audited("headed with an id", {up: ut.replace("## The", "## TD-099: The")}, "fail", "is not as")
+audited("fields out of the writer's order", {up: ut.replace("**Priority:** Low\n**Type:** debt\n", "**Type:** debt\n**Priority:** Low\n")}, "fail", "is not as")
+audited("a section the writer has no flag for", {up: ut.replace("**Fix:**", "**Notes:** n\n\n**Fix:**")}, "fail", "is not as")
+audited("an id take of its own", {up: ut.replace("**Status:** Open\n", "**Status:** Open\n**Id take:** abc123\n")}, "fail", "is not as")
+audited("a Blocked by that names one with no number", {up: ut.replace("**Status:** Open\n", f"**Status:** Open\n**Blocked by:** unnumbered/{STEM}.md\n")}, "fail", "is not as")
+audited("carriage returns", {up: ut.replace("\n", "\r\n")}, "fail", "carriage return")
+audited("a question under a Scope:", filed(question={**QUESTION, "scope": "wording"}, person="Pat"), "fail", "Scope:")
+answered = filed(question=QUESTION, person="Pat")
+((qp, qt),) = answered.items()
+audited("an answer of the person's written into it", {qp: qt.rstrip("\n") + f'\n- {TODAY}: answered: decision (Pat) — by Pat; "Yes"\n'}, "fail", "is not as")
+audited("a board append", fyi, "fail", "--unnumbered")
+README_NOW = read("docs/ledger/README.md")
+stamped = README_NOW.replace("\nWords.", f"\nSwept: {TODAY} (h, quick)\nSwept-deep: {TODAY} (h, deep)\nWords.")
+assert stamped != README_NOW
+audited("the stamps alone in the ledger's README.md", {"docs/ledger/README.md": stamped}, "stamp", "ledger's README.md")
+audited("a stamp with another line", {"docs/ledger/README.md": stamped + "More.\n"}, "fail", "beyond")
+audited("a stamp with an entry", {"docs/ledger/README.md": stamped, **one}, "fail", "README.md")
+
+got = rowed("review", pr(two, title="bot: file two"))
+check("by a PR of its own it passes the review row as unnumbered", got["status"] == "pass" and got.get("carve_out") == "unnumbered", got)
+expect("with another file it takes review", "review", pr({**two, **OTHER}, title="bot: file two"), "fail")
+fresh(); put(one); commit("one"); put(waits)
+expect("in two commits it takes review", "review", commit("bot: file two"), "fail")
+filing = pr(two, title="x")
+got = C.row_ledger(filing, os.getcwd())
+check("the ledger row asks no id take of it, and reads no id in its name", got["status"] == "na" and "ledger fields checked" in got["detail"] and "⚠" not in got["detail"], got)
+expect("its question passes the gates row", "gates", filing, "pass")
+for field, value in (("Blocked by", f"unnumbered/{STEM}.md"), ("Part of", f"unnumbered/{STEM}.md")):
+    named = pr({at("TD-001"): read(at("TD-001")).replace("**Status:** Open\n", f"**Status:** Open\n**{field}:** {value}\n")}, title="x")
+    got = C.row_ledger(named, os.getcwd())
+    check(f"a {field} that names one fails the ledger row", got["status"] == "fail" and STEM in got["detail"], got)
+    named = pr({up: ut.replace("**Status:** Open\n", f"**Status:** Open\n**{field}:** {value}\n")}, title="x")
+    got = C.row_ledger(named, os.getcwd())
+    check(f"so does the {field} of another with no number", got["status"] == "fail" and STEM in got["detail"], got)
+
 # a far-reaching build's Go is checked against the ledger's People:
 fresh()
 put({"docs/cadence.toml": '[far-reaching]\npaths = ["src.txt"]\n', "docs/reviews/TD-002.md": "# r\n\n**Reach:** far\n**Go by:** Robin\n",

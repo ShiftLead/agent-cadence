@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — In a repo moved to `Ledgerboard: 4`, an entry may be filed with no number, and the gate sweep files entries, not board items
+Do: there, a script or service account that can take no ID commits `ledger.py new --unnumbered`'s file alone, straight to main or by its own pull request; a board append fails the audit. Write `Swept:` stamps in the ledger's `README.md`. Give no number by hand: merge the sweep's `cadence/numbers` pull request on the check alone, as its old notes'. Review the one on `checks/<time>`, which files work about a stuck check. Elsewhere nothing changes.
+See: `gate_sweep.py --help`, `check_cadence.py --help` (`unnumbered`); TD-396.
+
 ## 2026-12-25 — In a repo moved to `Ledgerboard: 4`, the merge check reads the person's questions and answers on the entry
 Do: there, file no board item for a gate you add: the `gates` row asks for its sentence, an answer that lifts and a person the ledger's `People:` lists, one gate to an entry. Take a gate off only with `ledger.py applied`, `found` or the person's own answer. The pull request that moves a repo keeps every gate, and its ledger's `People:` and `Delegates:` say what the board's said; a later change to either is the person's to merge. A tool's `person …` pull request passes review as `person-write`. A repo that has not moved is judged as before.
 See: `check_cadence.py --help`, the `review`, `gates` and `person` rows; ledgerboard's SPEC, *The merge check of a moved ledger*; TD-395.

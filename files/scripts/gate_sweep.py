@@ -17,7 +17,7 @@ a pure function; this script is the I/O around it:
   each read from its clone's ``origin/<default>`` where that ref exists (what is merged, never a session's
   edit in progress), else its working tree. Nothing is fetched: a stale clone reads stale, and a board
   missing from a clone counts as not covering (§3.2). This repo's own board must be there: event items go
-  on it. A clone whose origin is this repo's (another worktree) is read once, as this repo.
+  on it (a moved repo, below, may have none). A clone whose origin is this repo's (another worktree) is read once, as this repo.
 - **What it files, and when not** (cadence.md §2.14.4). An event check's error is an ``act`` item, never read as
   not yet; an event that can no longer happen (its PR closed unmerged) or still waits past the event age is a
   ``decide``; a decision whose person no board lists, and a lift that could not be written, are ``act`` items. A decision is
@@ -35,10 +35,22 @@ a pure function; this script is the I/O around it:
 - **A person's Go a design's review record lacks** (TD-344; ``unrecorded_gos()``): a Go pressed in a tool lifts
   the gates and writes nothing to ``docs/reviews/TD-n.md``, whose ``Go by:`` the cadence check's ``reach`` row
   reads. The answered end-of-rounds item on a board read says who gave it and when.
+- **A moved repo**, one whose ledger declares ``Ledgerboard: 4`` (TD-396): what needs the person is on its entries and
+  its board holds notes, so the sweep reads no other board, files no item, copies no question and closes none. It
+  lifts as above, and finds besides:
+
+  - **a gate a session has to see to**: an event whose check is broken, can no longer pass or has not passed in the
+    event age (a ``host-log`` one no host answers among them), and a lift that could not be written. Each is one ``Kind:
+    build`` entry that names the waiting entry and what was read; none while one filed about that gate is open, or
+    while the entry waits on the person;
+  - **a note 30 days old** on this repo's board, for its archive;
+  - **an entry filed with no number yet** (``docs/ledger/unnumbered/``), to be given one;
+  - **a person's Go** the review record lacks, read from the design entry's Log (``logged_gos()``).
 - **What it prints.** The plan: each item to file (on which board, its kind, text and ``Context:``), each
   item to close (by board and item id), and each host lift (``until`` reached, an event passed, with its
   evidence), and each Go to record. ``--json``: ``{repo, source, boards: [{board, source}], unread, checks, to_file,
-  to_close, lifts, records, records_unread, moved}``, ``moved`` whether the ledger declares ``Ledgerboard: 4``.
+  to_close, lifts, records, records_unread, moved}``, ``moved`` whether the ledger declares ``Ledgerboard: 4``; there
+  with ``builds`` (each entry to file: ``id`` the waiting one, ``gate``, ``wrong``, ``evidence``) and ``unnumbered`` (files).
   A board that is there and cannot be read (a git call failed or timed out) is left out and named under
   ``unread``, never read as absent; this repo's own ledger or board unreadable is no plan at all.
 
@@ -57,7 +69,7 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   (a ``cross-repo`` one aside) or cannot run, is taken back out. An ``act`` item (``Context: TD-n <gate> lift``) asks
   about it with the refusal or the error, once: not when an item with that Context is on the board, open or closed, or
   in a sweep PR open or merged since (origin not fetched yet). Every later pass tries the lift again. In a
-  ledger that declares ``Ledgerboard: 4`` no item is filed, and a line says so (agent-cadence#TD-396). (ledgerboard's
+  moved repo an entry asks instead (below). (ledgerboard's
   Context reader names no ``until`` gate, so its sweep never closes such an item for an ``until``.)
 - **A gate that an open PR already lifts is left alone**: a ``lifts/`` one's by the lines of its body, those since taken
   out of its commit among them, another's by its diff. Only this repo's own login's PRs count; where the forge does not
@@ -77,7 +89,20 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   repo's entries' words; each repo's visibility is read on its own forge, github.com or GitLab, as the event
   checks read it); each is said. That clone is not fetched either: its PR is built on its ``origin/<default>``
   as last fetched, and a stale one shows as a conflict on that PR.
-- The PRs but the lifts' are reviewed and merged like any (cadence.md §4). Findings reach the person as every board item
+- **In a moved repo** three more, none of them on another repo's board:
+
+  - **the entries it files**, one PR on ``checks/<YYYY-MM-DDTHHMMZ>``, each id from the counter and each logged on the
+    waiting entry (``check filed: …``). A waiting entry that no writer can write, or that has a fault the merge check
+    would then fail, is left as it is and the new entry filed alone. Nothing while an earlier such PR is open;
+  - **the old notes**, one PR on ``sweep/<UTC date>``;
+  - **the numbers**, one PR on ``cadence/numbers``, the same branch for every giver, ShiftLead's home among them: it is
+    the lock that keeps one file to one number. It is pushed only where origin has no such branch, or over the one
+    commit read there when that is ten minutes old and has no open PR. A file gone from ``origin/<default>`` by then
+    ends the pass, the branch deleted. Nothing while that PR is open.
+
+  The merge check passes the last two with no review (``person-write``); one PR's title names each note or file, so those past its length wait
+  for the next pass. The first and the last fetch ``origin/<default>`` themselves.
+- The PRs but the lifts', a moved repo's notes and its numbers are reviewed and merged like any (cadence.md §4). Findings reach the person as every board item
   does, through the session-start report. A push is never forced: a branch left on origin with no PR is
   named, to delete; a PR the forge would not open has its pushed branch deleted again. **What runs the sweep is the person's choice** (cadence.md §2.14.4): by hand,
   a session, or daily from the timer ``gate_sweep_timer.sh`` writes, which fetches first. The plan reads what is fetched: fetch first.
@@ -88,7 +113,7 @@ UTC date for the ledger and this machine's local date for the boards (§3.1).
 
 Exit 0 when the plan was made (whatever it holds) and every write asked for was made or rightly skipped;
 1 when a write was not done (each says why: ``not done — …``); 2 when there is no plan (no ledger, no own
-board, a format ``sweep()`` refuses) or ``--apply`` cannot ask the forge. ``--json`` adds ``applied``, the
+board in a repo that has not moved, a format ``sweep()`` refuses) or ``--apply`` cannot ask the forge. ``--json`` adds ``applied``, the
 lines. Stdlib only.
 """
 
@@ -421,7 +446,7 @@ def logged_gos(texts: list[str | None], repo: str, read_at: Callable[[str], str 
     for body in {LB._num(tid): body for t in reversed(texts) if t for tid, body in LB._entry_texts(t).items()}.values():
         entry = LB.entries(body)[0]
         try:
-            answers = (LB.entry_answers(body) or {}).get("answers") or []
+            answers = LB._labels((LB.entry_answers(body) or {}).get("answers") or [])
             logged = [ln for ln in LB.log_lines(body, moved=True) if ln["kind"] != "gate-lift-skipped"
                       and LB._gate_key(ln.get("gate") or "").startswith("decision (")]
             last = logged[-1] if logged else {}
@@ -532,7 +557,7 @@ def _commit(wt: Path, subject: str) -> None:
             raise RuntimeError(f"git {args[0]}: {(r.stderr or r.stdout).strip()}")
 
 
-def _ship(top: Path, wt: Path, be, branch: str, base: str, subject: str, body: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _ship(top: Path, wt: Path, be: F.GitHub | F.GitLab, branch: str, base: str, subject: str, body: str) -> str:
     """Commit everything in ``wt``, push ``branch``, open its PR; the PR's URL."""
     _commit(wt, subject)
     r = _git(wt, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
@@ -934,7 +959,7 @@ def _seen_to(led: LBL.Ledger, x: dict) -> str | None:
         return "it waits on the person"
     if standing := LB.open_check_entry((text, arch), entry, x["gate"]):
         return f"{standing} was filed about it and is open"
-    # one whose waiting entry could not be given the line that names it (_check_entry())
+    # one filed alone, with no line on the waiting entry that names it (_check_entry())
     title, why = LB.CHECK_WRONG[x["wrong"]][0], re.compile(rf"\*\*Why:\*\* {re.escape(x['id'])}\b.* waits on `{re.escape(x['gate'])}`, and ")
     alone = next((e["id"] for body in LB._entry_texts(text).values() for e in LB.entries(body)
                   if e["title"] == title and why.search(body)), None)
@@ -942,22 +967,25 @@ def _seen_to(led: LBL.Ledger, x: dict) -> str | None:
 
 
 def _check_entry(led: LBL.Ledger, x: dict, tid: str, take: str | None, by: str, w: L._Writer) -> dict[str, str | None]:
-    """The files that file entry ``tid`` about the gate of ``x`` and log it on the waiting entry. An entry no writer can
-    write (two Logs, say, which is why its lift was refused) gets no line: the new entry is written alone."""
+    """The files that file entry ``tid`` about the gate of ``x`` and log it on the waiting entry. Where that line cannot
+    be written (two Logs, say, which is why the lift was refused), or the merge check would then fail the waiting entry
+    for a fault it has already (a check line that reads as none is one), the new entry is written alone."""
     kw = {"take": take, "resolve": w.roster.resolver, "today": w.today}
+    entry = LBL._open_entry(led, x["id"])[1]
     try:
-        return LBL.plan_check_build(led, x["id"], x["gate"], x["wrong"], by, tid, evidence=x["evidence"], **kw).changes
+        LB.log_check_filed(entry, x["gate"], tid, by, w.today)
     except LB.Refused:
-        entry = LBL._open_entry(led, x["id"])[1]
-        try:
-            LB.log_check_filed(entry, x["gate"], tid, by, w.today)
-        except LB.Refused:
-            spec = LB.check_build(entry, x["gate"], x["wrong"], evidence=x["evidence"])
-            owner = LBL._build_owner(led)
-            return LBL.plan_new(led, tid, spec["title"], [("Priority", "Medium"), ("Type", "debt"), ("Kind", "build"),
-                                                          *([("Owner", owner)] if owner else [])],
-                                [("Why", spec["why"]), ("Fix", spec["fix"]), ("Done when", spec["done_when"])], **kw).changes
-        raise
+        pass
+    else:
+        changes = LBL.plan_check_build(led, x["id"], x["gate"], x["wrong"], by, tid, evidence=x["evidence"], **kw).changes
+        flags = L._gate_flags(w.ledger, L._overlay(w.io, {Path(p): t for p, t in changes.items()}), w.ref, w.then, w.roster, False, w.today)
+        if not any(f["id"] == x["id"] and f["level"] == "error" and f["kind"] != "cross-repo" for f in flags):
+            return changes
+    spec = LB.check_build(entry, x["gate"], x["wrong"], evidence=x["evidence"])
+    owner = LBL._build_owner(led)
+    return LBL.plan_new(led, tid, spec["title"], [("Priority", "Medium"), ("Type", "debt"), ("Kind", "build"),
+                                                  *([("Owner", owner)] if owner else [])],
+                        [("Why", spec["why"]), ("Fix", spec["fix"]), ("Done when", spec["done_when"])], **kw).changes
 
 
 def _check_entries(w: L._Writer, todo: list[dict], ids: P.Takes, by: str) -> tuple[dict, list[tuple[str, dict]], list[tuple[dict, str]]]:
@@ -1076,13 +1104,13 @@ def _number_all(top: Path, be: F.GitHub | F.GitLab, default: str, files: list[st
         w = _open_ledger(wt)
         led = LBL.Ledger.open(str(w.ledger))
         stems = [n.removesuffix(".md") for n in files]
-        some = _fit("number", [f"{t}={s}" for (t, _), s in zip(P.provisional(w, len(stems)), stems)])
+        some = _fit("number", [f"{t}={s}" for (t, _), s in zip(P.provisional(w, len(stems)), stems, strict=True)])
         stems = [a.partition("=")[2] for a in some]
         takes = _ids(w, len(stems))
-        plan = LBL.plan_number(led, [(f"{s}.md", t, nonce) for s, (t, nonce) in zip(stems, takes)],
+        plan = LBL.plan_number(led, [(f"{s}.md", t, nonce) for s, (t, nonce) in zip(stems, takes, strict=True)],
                                also=_naming(wt, stems), resolve=w.roster.resolver, today=w.today)
         LBL.apply(plan)
-        args = [f"{t}={s}" for s, (t, _) in zip(stems, takes)]
+        args = [f"{t}={s}" for s, (t, _) in zip(stems, takes, strict=True)]
         subject = LB.person_subject(TOOL, "number", args)
         _commit(wt, subject)
         sha = _git(wt, "rev-parse", "HEAD").stdout.strip()
@@ -1099,7 +1127,7 @@ def _number_all(top: Path, be: F.GitHub | F.GitLab, default: str, files: list[st
                 return f"numbers: {', '.join(gone)} got a number meanwhile — nothing to do, the next sweep starts afresh"
             url = be.create_pr(NUMBERS_BRANCH, default, subject, "\n".join(
                 ["The gate sweep (agent-cadence#TD-396) gives each entry filed with no number its own, from the counter.", "",
-                 *(f"- number: {LB.UNNUMBERED_DIR}/{s}.md is {t}" for s, (t, _) in zip(stems, takes)), "",
+                 *(f"- number: {LB.UNNUMBERED_DIR}/{s}.md is {t}" for s, (t, _) in zip(stems, takes, strict=True)), "",
                  "The merge check passes it with no review where it is exactly that write."]))
         finally:
             if url is None:   # the lock is let go, naming the commit it was taken with
@@ -1218,7 +1246,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     ap.add_argument("--reask-days", type=int, default=LB.SWEEP_REASK_DAYS)
     ap.add_argument("--event-age-days", type=int, default=LB.SWEEP_EVENT_AGE_DAYS)
     ap.add_argument("--apply", action="store_true", help="make the writes: one PR for all the lifts, one sweep "
-                                                         "PR for this repo's own board")
+                                                         "PR for this repo's own board; in a moved repo, one for the "
+                                                         "entries it files and one for the numbers too")
     a = ap.parse_args(argv)
     top = L._toplevel()
     now = datetime.now(timezone.utc)
