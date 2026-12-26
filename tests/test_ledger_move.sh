@@ -11,7 +11,8 @@
 # from the counter, moves the file, rewrites its dependents' Blocked by and Part of (in ledger/ and
 # archive/) and the rank file,
 # writes the take's nonce as Id take (TD-188), and names a reference in prose; an entry canonical() refuses stops it
-# before any take, writing nothing; an archived entry is not renumbered; none of the three commits.
+# before any take, writing nothing; an archived entry is not renumbered, and an id of number 0
+# is a usage error (TD-389); none of the three commits.
 # Offline: origin is a local bare repo, the roster a temp dir; HOME/XDG are temp dirs.
 set -u
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -144,6 +145,13 @@ lp renumber TD-001 >/dev/null 2>"$TMP/err"; rc=$?
   && ok "an archived entry is not renumbered: the package's writer refuses it, before any take" || bad "archived renumber (rc=$rc): $(cat "$TMP/err")"
 lp renumber TD-005 TD-002 >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 2 ] && grep -q 'already' "$TMP/err" && ok "renumbering onto an id the ledger holds is refused" || bad "onto held (rc=$rc): $(cat "$TMP/err")"
+# An id of number 0, new or old, is a usage error that names it, before any take (TD-389).
+for args in "TD-005 TD-000" "TD-000" "TD-000 TD-900"; do
+  # shellcheck disable=SC2086
+  lp renumber $args >/dev/null 2>"$TMP/err"; rc=$?
+  [ $rc -eq 2 ] && grep -q "id is TD-n, n from 1, not 'TD-000'" "$TMP/err" && ! grep -q Traceback "$TMP/err" && [ "$before" = "$(ctr)" ] \
+    && ok "renumber $args is a usage error naming TD-000, not a traceback" || bad "renumber $args (rc=$rc): $(cat "$TMP/err")"
+done
 
 # --- 6) A ledger with nothing archived has no archive/ in git: archive makes it.
 rm -rf "$TMP/o3" "$TMP/w3" "$TMP/seed"; git init -q --bare -b main "$TMP/o3"; git init -q -b main "$TMP/seed"
