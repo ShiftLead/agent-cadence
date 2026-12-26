@@ -3,24 +3,79 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-405",
+ "holder": null,
  "branch": "build-td-405",
  "pr": 532,
  "entered_at": "2026-12-26T21:13:43Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-405",
+   "to": "merge",
+   "head": "aa604145c0a5feec010b887e75df2b89ec372ee8",
+   "run": {
+    "session": "ao-agent-cadence-build-td-405",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T21:13:42Z",
+    "ended": "2026-12-26T21:57:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1247092,
+      "cache_write": 82393,
+      "input": 34,
+      "output": 6243,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0336
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 268007,
+      "cache_write": 71876,
+      "input": 12,
+      "output": 5483,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3692
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-26T21:57:00Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-405": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null,
+ "merging": {
+  "head": "aa604145c0a5feec010b887e75df2b89ec372ee8",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
