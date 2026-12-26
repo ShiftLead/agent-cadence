@@ -99,6 +99,20 @@ def title_problems(title: str) -> list[LB.PersonTextProblem]:
     return LB.title_problems(title, coined=v["coined"], labels=v["labels"])
 
 
+def problems(people: Sequence[str] | None, *, title: str | None = None, ask: str | None = None, context: str | None = None,
+             answers: str | None = None, step: str | None = None) -> list[tuple[str, Sequence[LB.PersonTextProblem]]]:
+    """(what, its problems) for each text one write gives a person to read: a title (rule 3), an Ask or a step (rule 1, its
+    context rule 4) and an Answers (rule 2). ``ledger.py``'s writers and the direct audit's reading of what they wrote
+    (``check_cadence.py``, TD-396) ask it alike."""
+    out = [("the title", title_problems(title)) if title is not None else None,
+           ("the Ask", ask_problems(ask, people, context)) if ask is not None else None,
+           ("the step", step_problems(step, people)) if step is not None else None,
+           (f"the {'step' if step is not None else 'Ask'}'s context", context_problems(context, people))
+           if ask is None and context is not None else None,
+           ("the Answers", answers_problems(answers, people)) if answers is not None else None]
+    return [x for x in out if x is not None]
+
+
 def report(prog: str, what: str, problems: Sequence[LB.PersonTextProblem]) -> bool:
     """Print each problem to stderr under ``prog``; True when one refuses the write."""
     for p in problems:

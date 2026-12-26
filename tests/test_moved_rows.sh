@@ -484,7 +484,27 @@ audited("a section the writer has no flag for", {up: ut.replace("**Fix:**", "**N
 audited("an id take of its own", {up: ut.replace("**Status:** Open\n", "**Status:** Open\n**Id take:** abc123\n")}, "fail", "is not as")
 audited("a Blocked by that names one with no number", {up: ut.replace("**Status:** Open\n", f"**Status:** Open\n**Blocked by:** unnumbered/{STEM}.md\n")}, "fail", "is not as")
 audited("carriage returns", {up: ut.replace("\n", "\r\n")}, "fail", "carriage return")
-audited("a question under a Scope:", filed(question={**QUESTION, "scope": "wording"}, person="Pat"), "fail", "Scope:")
+audited("a question under a Scope:", filed(question={**QUESTION, "scope": "wording"}, person="Pat"), "fail", "Scope")
+for line in ("**Scope:** wording", f"**Due:** {TODAY}", f"**Asks again:** {TODAY}", "**Doer:** person"):
+    audited(f"a hand-made {line} with no gate", {up: ut.replace("**Status:** Open\n", f"**Status:** Open\n{line}\n")}, "fail", "is not as")
+audited("a title its writer refuses", {up: ut.replace("## The nightly job fails", "## `gate_sweep.py` fails in files/scripts/x.py")}, "fail", "the title")
+bad_q = LB.question_sections(FILE)
+bad_q["answers"] = "Yes — it happens | No — nothing"
+audited("answers its writer refuses", filed(question={**QUESTION, "sections": bad_q}, person="Pat"), "fail", "Answers")
+# what ledger.py itself writes, each flag's way
+for what, flags in (("a question given another Added", ["--question", "q", "--person", "Pat", "--due", TODAY, "--fix", "w", "--done-when", "w", "--added", AGO]),
+                    ("a last step given another Added", ["--last-step", "Turn the key.", "--person", "Pat", "--added", AGO]),
+                    ("fields, a Fix and a Done when", ["--field", "Kind=build", "--field", "Owner=grinder", "--location", "a.py", "--blocked-by", "TD-001",
+                                                       "--fix", "w", "--done-when", "w", "--added", AGO])):
+    fresh()
+    with open("../q", "w") as fh: fh.write(FILE)
+    with open("../w", "w") as fh: fh.write("It fails.\n\nEach night.\n")
+    r = subprocess.run([sys.executable, f"{C.__file__.rsplit('/', 1)[0]}/ledger.py", "new", "--unnumbered", "--title", "The nightly job fails", "--priority", "Low",
+                        "--type", "debt", "--why", "../w", *(f"../{x}" if x in "qw" else x for x in flags)], capture_output=True, text=True)
+    commit("bot: file")
+    names = git("diff", "--name-only", "HEAD^", "HEAD").splitlines()
+    got = C.classify_direct(os.getcwd(), git("rev-parse", "HEAD"), "x", names)
+    check(f"direct: ledger.py's own file with {what}", r.returncode == 0 and got[0] == "unnumbered", (r.stderr, got))
 answered = filed(question=QUESTION, person="Pat")
 ((qp, qt),) = answered.items()
 audited("an answer of the person's written into it", {qp: qt.rstrip("\n") + f'\n- {TODAY}: answered: decision (Pat) — by Pat; "Yes"\n'}, "fail", "is not as")
@@ -495,6 +515,24 @@ assert stamped != README_NOW
 audited("the stamps alone in the ledger's README.md", {"docs/ledger/README.md": stamped}, "stamp", "ledger's README.md")
 audited("a stamp with another line", {"docs/ledger/README.md": stamped + "More.\n"}, "fail", "beyond")
 audited("a stamp with an entry", {"docs/ledger/README.md": stamped, **one}, "fail", "README.md")
+
+# a submodule moved beside it, which .gitmodules says to ignore, is seen
+main = git("rev-parse", "origin/main")
+git("checkout", "-q", "--detach", main)
+put({".gitmodules": '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n'})
+git("add", ".gitmodules")
+git("update-index", "--add", "--cacheinfo", f"160000,{main},sub")
+git("commit", "-q", "-m", "base")
+put(one)
+git("add", up)
+git("update-index", "--cacheinfo", f"160000,{git('rev-parse', 'HEAD')},sub")
+git("commit", "-q", "-m", "bot: file")
+git("update-ref", "refs/remotes/origin/main", "HEAD")
+forge, C.FORGE = C.FORGE, None
+got = C.direct_commits(os.getcwd(), C.since_date("1d"))["commits"][0]
+C.FORGE = forge
+git("update-ref", "refs/remotes/origin/main", main)
+check("direct: a submodule moved beside a new entry fails", got["class"] == "fail" and "sub" in got["detail"], got)
 
 got = rowed("review", pr(two, title="bot: file two"))
 check("by a PR of its own it passes the review row as unnumbered", got["status"] == "pass" and got.get("carve_out") == "unnumbered", got)

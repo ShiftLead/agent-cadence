@@ -33,8 +33,9 @@ echo "$*" >> "$GH_LOG"
 k() { printf %s "$1" | tr '/?=' '___'; }
 case "$1 $2" in
   "api "*) [ -e "$FIX/$(k "$2")" ] && { cat "$FIX/$(k "$2")"; exit 0; } ;;
-  "pr list") if [ "$3" = --head ]; then echo '[]'; else cat "$FIX/open.json" 2>/dev/null || echo '[]'; fi; exit 0 ;;
-  "pr create") [ -e "$FIX/create_fail" ] && { echo "GraphQL: boom" >&2; exit 1; }
+  "pr list") if [ "$3" = --head ] && ! grep -qs "\"$4\"" "$FIX/open.json"; then echo '[]'; else cat "$FIX/open.json" 2>/dev/null || echo '[]'; fi; exit 0 ;;
+  "pr create") [ -e "$FIX/create_lost" ] && { mv "$FIX/create_lost" "$FIX/open.json"; echo "timeout" >&2; exit 1; }
+    [ -e "$FIX/create_fail" ] && { echo "GraphQL: boom" >&2; exit 1; }
     echo "https://github.com/o/own/pull/$(( $(grep -c '^pr create' "$GH_LOG") + 100 ))"; exit 0 ;;
 esac
 echo "gh-shim: unhandled: $*" >&2; exit 64
@@ -78,7 +79,7 @@ has() { grep -qF -- "$1" <<< "$out"; }
 changed() { git -C "$BARE" diff --no-renames --name-status main "$1" | tr '\t\n' '  '; }
 at() { git -C "$BARE" show "$1:$2" 2>/dev/null; }
 land() { reset; git -C "$OWN" fetch -q origin "$1"; git -C "$OWN" merge -q --squash FETCH_HEAD >/dev/null 2>&1; publish landed; }
-opened() { python3 -c 'import json,sys; print(json.dumps([{"number":7,"headRefName":sys.argv[1],"author":{"login":"me"},"isCrossRepository":sys.argv[2]=="fork","body":"","files":[]}]))' "$1" "${2:-own}" > "$FIX/open.json"; }
+opened() { python3 -c 'import json,sys; print(json.dumps([{"number":7,"state":"OPEN","headRefName":sys.argv[1],"author":{"login":"me"},"isCrossRepository":sys.argv[2]=="fork","body":"","files":[]}]))' "$1" "${2:-own}" > "$FIX/open.json"; }
 clean() { [ "$(git -C "$OWN" worktree list | wc -l)" = 1 ] && [ "$(git -C "$OWN" branch --format='%(refname:short)')" = main ] && [ -z "$(ls "$TMP" | grep gate-sweep-)" ]; }
 # rows <branch> <row>: the cadence check's row over the branch as an open PR under its commit's subject
 rows() {
@@ -156,13 +157,37 @@ git -C "$OWN" fetch -q origin; git -C "$OWN" update-ref refs/remotes/origin/main
 has "file an entry about TD-003" && has "check TD-003 event (gone): no entry filed — $A3 was filed" && [ -z "$(heads 'checks/*')" ] && [ "$(git -C "$OWN" rev-parse origin/main)" = "$filed" ] \
   && ok "2e one merged that this clone had not fetched is not filed again" || bad "2e: $out"
 
+# one filed alone (two Logs), whose check is wrong in another way since: still one. And what a check says names no path
+two=$'\n\n**Log:**\n- 2026-01-02: one\n\n**Log:**\n- 2026-01-03: two'
+entry 11 "event (odd)" $'**Event (odd):** it lands.\ncheck: pr-merged'"$two"
+entry 10 "event (lost)" "$(printf '**Event (lost):** it is logged.\ncheck: host-log lost "done"\n\n**Log:**\n- %s: gate added: event (lost)' "$(day 5)")"
+printf '[sources.lost]\nshape = "file"\npath = "%s/secret logs/app.log"\nrecords = "lines"\nat = ["%%Y-%%m-%%dT%%H:%%M:%%SZ"]\n' "$TMP" > "$L/log-sources.toml"
+printf '[repos."*"]\n[[allow]]\nroot = "%s"\nvisibility = "private"\n' "$TMP" > "$AGENT_CADENCE_REG_DIR/host-log.toml"
+publish; wipe; sweep; C=$(heads 'checks/*')
+body=$(at "$C" "docs/ledger/$(git -C "$BARE" grep -l 'Why:\*\* TD-010 ' "$C" -- docs/ledger | sed 's|.*/||')")
+grep -q "What the sweep read: .*(a path on the sweep's machine)" <<< "$body" && has "$TMP/secret logs" && ! git -C "$BARE" grep -qF "$TMP" "$C" -- 'docs/ledger/*.md' \
+  && ok "2f a check's words that hold a path of this machine are filed without it" || bad "2f: $body / $out"
+land "$C"; wipe; rm "$AGENT_CADENCE_REG_DIR/host-log.toml" "$L/log-sources.toml"; entry 11 "event (odd)" $'**Event (odd):** it lands.\ncheck: pr-merged o/oth#9'"$two"; publish; sweep
+has "file an entry about TD-011 event (odd): impossible" && has "check TD-011 event (odd): no entry filed — " && [ -z "$(heads 'checks/*')" ] && ok "2g nor a second when the same gate is wrong in another way" || bad "2g: $out"
+got=$(python3 - "$S" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import gate_sweep as G
+for text, want in (("a/b: /tmp/gate-sweep-x1/docs/ledger/TD-001.md is bad", "a/b: docs/ledger/TD-001.md is bad"),
+                   ("/home/pat/x.log: cannot be read: no", "(a path on the sweep's machine): cannot be read: no"),
+                   ("see ~/a b/c.log, then", "see (a path on the sweep's machine), then"),
+                   ("https://github.com/o/r/pull/3 and o/r#4 / x", "https://github.com/o/r/pull/3 and o/r#4 / x"), (None, None)):
+    if G._public(text) != want: print(repr(G._public(text)))
+PY
+); [ -z "$got" ] && ok "2h the scrub takes paths, and no address or repo name" || bad "2h: $got"
+
 # --- 3. a lifts PR closed unmerged holds nothing, and files nothing
 entry 9 "until $PAST"; publish; wipe; sweep; one=$(changed "$(heads 'lifts/*')")
 wipe; sweep   # its PR closed, its branch gone
 grep -q TD-009 <<< "$one" && grep -q TD-009 <<< "$(changed "$(heads 'lifts/*')")" && ! has "check TD-009" && [ -z "$(heads 'checks/*')" ] && ok "3a lifted again, with no entry filed" || bad "3a: $out"
 
 # --- 4. numbers
-rm "$L"/TD-00[2-9].md; F1=$(file "The nightly job fails" --blocked-by TD-001); F2=$(file "Another job fails")
+rm "$L"/TD-00[2-9].md "$L"/TD-01[01].md; F1=$(file "The nightly job fails" --blocked-by TD-001); F2=$(file "Another job fails")
 printf 'See [it](ledger/unnumbered/%s).\n' "$F1" > "$OWN/docs/note.md"; publish; wipe; sweep
 NB=cadence/numbers
 [ "$rc" = 0 ] && [ -n "$F2" ] && [ "$(grep -c "^pr create --head $NB " "$GH_LOG")" = 1 ] && [ "$(git -C "$BARE" diff --name-only --no-renames --diff-filter=D main $NB | wc -l)" = 2 ] \
@@ -206,6 +231,8 @@ sweep; rm "$FIX/before-git-upload-pack"
 git -C "$BARE" update-ref refs/heads/main "$main"; git -C "$BARE" branch -q -D gone; reset
 : > "$FIX/create_fail"; sweep; rm "$FIX/create_fail"
 [ "$rc" = 1 ] && has "numbers: not done — " && [ -z "$(heads $NB)" ] && clean && ok "4k a PR the forge will not open: the lock is let go, exit 1" || bad "4k rc=$rc: $out"
+wipe; opened $NB; mv "$FIX/open.json" "$FIX/create_lost"; sweep; rm "$FIX/open.json"
+[ "$rc" = 1 ] && [ -n "$(heads $NB)" ] && ok "4m a PR that opened though its answer was lost keeps its branch" || bad "4m rc=$rc: $out"
 for i in 1 2 3 4 5 6 7 8 9 10 11; do file "Job $i fails" >/dev/null; done; publish; wipe; sweep
 t=$(git -C "$BARE" log -1 --format=%s $NB); k=$(git -C "$BARE" diff --name-only --no-renames --diff-filter=D main $NB | wc -l)
 [ ${#t} -le 250 ] && [ "$k" -ge 5 ] && [ "$k" -lt 12 ] && has "$((12 - k)) more at the next sweep" && ok "4l no more in one PR than its title can name; the rest wait" || bad "4l: ${#t} $k $out"
@@ -229,7 +256,7 @@ design() {   # design <n> <answers> <the review's day> <Log line>…: with its r
 }
 design 20 "$ROUNDS" "$(day 6)" "$ADD" "$GO"
 design 21 "$START" "$(day 6)" "$ADD" "$GO"
-design 22 "$ROUNDS" "$(day 6)" "$ADD" "- $G: gate lifted: decision (alex) — by alex (delegate: lead); answer \"Go\""
+design 22 "$ROUNDS" "$(day 6)" "$ADD" "- $G: gate lifted: decision (alex) — by lead for alex (tech); answer \"Go\""
 design 23 "$ROUNDS" "$(day 2)" "$ADD" "$GO"
 design 24 "$ROUNDS" "$(day 6)" "$ADD" "$GO" "- $(day 3): gate added: decision (alex)"
 design 25 "$ROUNDS" "$(day 6)" "$ADD" "- $G: gate lifted: decision (alex) — by alex; answer \"One more round\""

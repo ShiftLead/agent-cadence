@@ -93,7 +93,8 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
 
   - **the entries it files**, one PR on ``checks/<YYYY-MM-DDTHHMMZ>``, each id from the counter and each logged on the
     waiting entry (``check filed: …``). A waiting entry that no writer can write, or that has a fault the merge check
-    would then fail, is left as it is and the new entry filed alone. Nothing while an earlier such PR is open;
+    would then fail, is left as it is and the new entry filed alone. What was read is quoted with
+    no path of this machine in it. Nothing while an earlier such PR is open;
   - **the old notes**, one PR on ``sweep/<UTC date>``;
   - **the numbers**, one PR on ``cadence/numbers``, the same branch for every giver, ShiftLead's home among them: it is
     the lock that keeps one file to one number. It is pushed only where origin has no such branch, or over the one
@@ -103,7 +104,7 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   The merge check passes the last two with no review (``person-write``); one PR's title names each note or file, so those past its length wait
   for the next pass. The first and the last fetch ``origin/<default>`` themselves.
 - The PRs but the lifts', a moved repo's notes and its numbers are reviewed and merged like any (cadence.md §4). Findings reach the person as every board item
-  does, through the session-start report. A push is never forced: a branch left on origin with no PR is
+  does, through the session-start report. A push is never forced, but for the numbers' branch above: a branch left on origin with no PR is
   named, to delete; a PR the forge would not open has its pushed branch deleted again. **What runs the sweep is the person's choice** (cadence.md §2.14.4): by hand,
   a session, or daily from the timer ``gate_sweep_timer.sh`` writes, which fetches first. The plan reads what is fetched: fetch first.
 
@@ -881,6 +882,9 @@ NUMBERS_BRANCH = "cadence/numbers"   # the lock and the PR of numbers given: one
 NUMBERS_HELD = 600               # seconds a branch with no open PR holds the lock, from its commit
 TITLE_MAX = 240                  # a forge refuses a longer PR title (GitHub 256, GitLab 255): the rest wait for the next pass
 _SCRATCH_PATH_RE = re.compile(r"\S*/gate-sweep-[^/\s]+/")   # the temporary worktree's own path, in a refusal's words
+# any path of this machine: absolute, or under ~. One with a space in a folder's name is taken to its last slash
+_MACHINE_PATH_RE = re.compile(r"""(?<![\w/.:~])~?/(?=[^\s/])(?:[^\n:;,"'`()]*/)?[^\s:;,"'`()]*""")
+EVIDENCE_MAX = 600   # characters of what was read that an entry quotes
 
 
 def _fetch(top: Path, default: str) -> None:
@@ -959,10 +963,11 @@ def _seen_to(led: LBL.Ledger, x: dict) -> str | None:
         return "it waits on the person"
     if standing := LB.open_check_entry((text, arch), entry, x["gate"]):
         return f"{standing} was filed about it and is open"
-    # one filed alone, with no line on the waiting entry that names it (_check_entry())
-    title, why = LB.CHECK_WRONG[x["wrong"]][0], re.compile(rf"\*\*Why:\*\* {re.escape(x['id'])}\b.* waits on `{re.escape(x['gate'])}`, and ")
+    # one filed alone, with no line on the waiting entry that names it (_check_entry()), whatever was wrong then
+    titles = {w[0] for w in LB.CHECK_WRONG.values()}
+    why = re.compile(rf"\*\*Why:\*\* {re.escape(x['id'])}\b.* waits on `{re.escape(x['gate'])}`, and ")
     alone = next((e["id"] for body in LB._entry_texts(text).values() for e in LB.entries(body)
-                  if e["title"] == title and why.search(body)), None)
+                  if e["title"] in titles and why.search(body)), None)
     return f"{alone} was filed about it and is open" if alone else None
 
 
@@ -1070,6 +1075,20 @@ def _unnumbered_at(top: Path, ref: str) -> list[str]:
     return sorted(n for x in r.stdout.splitlines() if LB.UNNUMBERED_FILE_RE.fullmatch(n := Path(x).name))
 
 
+def _numbers_pr(be: F.GitHub | F.GitLab) -> dict | None:
+    """The open PR from this repo's own NUMBERS_BRANCH, or None; asked by the branch, so no other PRs crowd it out."""
+    return next((q for q in be.prs_for_branch(NUMBERS_BRANCH, limit=50) if q["state"] == "open" and not q["cross_repo"]), None)
+
+
+def _opened_unheard(be: F.GitHub | F.GitLab) -> bool:
+    """Whether the PR may have been opened although its answer was lost: its branch is then left, to be the PR's, or to
+    be taken over once it is NUMBERS_HELD old."""
+    try:
+        return _numbers_pr(be) is not None
+    except (F.ForgeUnreadable, OSError, subprocess.SubprocessError):
+        return True
+
+
 def _give_numbers(top: Path, be: F.GitHub | F.GitLab, default: str) -> list[str]:
     """Give each file of ``unnumbered/`` its number, all in one PR (ShiftLead's design 4.4b, *Giving the number*). Every
     giver, ShiftLead's home among them, takes one lock on origin, the PR's own branch: pushed only where it is not
@@ -1080,7 +1099,7 @@ def _give_numbers(top: Path, be: F.GitHub | F.GitLab, default: str) -> list[str]
         files = _unnumbered_at(top, f"origin/{default}")
         if not files:
             return []
-        held = next((q for q in be.open_prs_files() if q["head"] == NUMBERS_BRANCH and not q["cross_repo"]), None)
+        held = _numbers_pr(be)
         if held:
             return [f"numbers: PR #{held['number']} gives numbers already — merge or close it, then sweep ({len(files)} file(s) wait)"]
         tip = _numbers_tip(top)
@@ -1130,7 +1149,7 @@ def _number_all(top: Path, be: F.GitHub | F.GitLab, default: str, files: list[st
                  *(f"- number: {LB.UNNUMBERED_DIR}/{s}.md is {t}" for s, (t, _) in zip(stems, takes, strict=True)), "",
                  "The merge check passes it with no review where it is exactly that write."]))
         finally:
-            if url is None:   # the lock is let go, naming the commit it was taken with
+            if url is None and not _opened_unheard(be):   # the lock is let go, naming the commit it was taken with
                 _git(wt, "push", "-q", f"--force-with-lease={ref}:{sha}", "origin", f":{ref}")
     rest = f"; {len(files) - len(stems)} more at the next sweep" if len(stems) < len(files) else ""
     return (f"numbers: opened {url} — {', '.join(t for t, _ in takes)} given{rest}; merge it by the merge check: it needs no "
@@ -1146,14 +1165,21 @@ def _naming(wt: Path, stems: list[str]) -> dict[str, str]:
     return {str(wt / f): LBL._read_raw(str(wt / f)) for f in r.stdout.split("\0") if f}
 
 
+def _public(evidence: str | None) -> str | None:
+    """What a check or a refusal said, as an entry on origin may quote it: no path of this machine in it."""
+    if not evidence:
+        return evidence
+    return _MACHINE_PATH_RE.sub("(a path on the sweep's machine)", _SCRATCH_PATH_RE.sub("", evidence))[:EVIDENCE_MAX]
+
+
 def _moved_writes(top: Path, p: dict, refused: list[tuple[dict, str]], be: F.GitHub | F.GitLab, opened: list[dict],
                   default: str, *, today_local: date, now: datetime, by: str) -> list[str]:
     """What a moved repo's sweep writes beside its lifts and its records: the old notes, the entries about the gates a
     session has to see to, each lift in ``refused`` among them, and the numbers. The notes go first, since the other two
     fetch. What was done, one line each."""
     todo = [{k: b[k] for k in ("id", "gate", "wrong", "evidence")} for b in p["builds"]]
-    todo += [{"id": x["id"], "gate": x["gate"], "wrong": "unwritten", "evidence": _SCRATCH_PATH_RE.sub("", why)[:600]}
-             for x, why in refused]
+    todo += [{"id": x["id"], "gate": x["gate"], "wrong": "unwritten", "evidence": why} for x, why in refused]
+    todo = [{**x, "evidence": _public(x["evidence"])} for x in todo]
     return (_close_notes(top, p, be, opened, default, today_local=today_local, now=now)
             + _file_checks(top, todo, be, opened, default, now=now, by=by)
             + (_give_numbers(top, be, default) if p["unnumbered"] else []))
@@ -1289,7 +1315,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     for x in p["lifts"]:
         print(f"  lift {x['id']} {x['gate']} — {x['evidence']}")
     for x in p["records"]:
-        print(f"  record {x['id']} Go by {x['person']}, {x['date']} — in {x['path']}, from {f"board item {x['item']}" if x['item'] else "its entry's Log"}")
+        print(f"  record {x['id']} Go by {x['person']}, {x['date']} — in {x['path']}, from " + (f"board item {x['item']}" if x["item"] else "its entry's Log"))
     for x in p.get("builds", []):
         print(f"  file an entry about {x['id']} {x['gate']}: {x['wrong']}" + (f" — {x['evidence']}" if x["evidence"] else ""))
     for f in p.get("unnumbered", []):

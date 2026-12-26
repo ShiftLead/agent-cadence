@@ -1468,8 +1468,13 @@ def question_refused(w: "_Writer", text: str) -> dict[str, str] | None:
     except LB.Refused as e:
         w.say(w.cmd, f"refused, nothing was written — {e}", 1)
         return None
-    context = "\n\n".join(got[k] for k in ("context", "recommended", "caveats") if got.get(k)) or None
-    return None if _person_text(w, w.cmd, ask=got["ask"], context=context, answers=got.get("answers")) else got
+    return None if _person_text(w, w.cmd, **question_words(got)) else got
+
+
+def question_words(got: dict[str, str]) -> dict[str, str | None]:
+    """What ``person_text.problems()`` reads of a question file's sections."""
+    return {"ask": got["ask"], "answers": got.get("answers"),
+            "context": "\n\n".join(got[k] for k in ("context", "recommended", "caveats") if got.get(k)) or None}
 
 
 def _given_take(w: "_Writer", typed: str) -> tuple[str, str | None] | int:
@@ -1566,9 +1571,10 @@ def _new_person_refused(ap: argparse.ArgumentParser, a: argparse.Namespace, step
     return None
 
 
-def _gate_by_hand(w: _Writer, fields: Sequence[tuple[str, str]], asks: str, steps: str, was: str = "") -> int:
-    """In a moved repo, 1, said, where header fields would write what a person's gate is made of, past its one writer
-    (TD-394): a gate that Blocked by did not hold in ``was``, one of the gate's own fields, or a header Ask. 0 else."""
+def gate_by_hand(fields: Sequence[tuple[str, str]], asks: str, steps: str, was: str = "") -> list[str]:
+    """What in header fields would write, in a moved repo, what a person's gate is made of, past its one writer (TD-394):
+    a gate that Blocked by did not hold in ``was``, one of the gate's own fields, or a header Ask. The direct audit asks
+    it of an entry with no number yet (``check_cadence.py``, TD-396)."""
     said = []
     then = LB.parse_gates(was, moved=True)
     now = LB.parse_gates(_field_value(list(fields), "blocked by") or "", moved=True)
@@ -1587,6 +1593,12 @@ def _gate_by_hand(w: _Writer, fields: Sequence[tuple[str, str]], asks: str, step
         elif key in LB.GATE_FIELDS:
             said.append(f"{name.strip()} is a flag, --{key}, of `ledger.py {asks if key == 'scope' else steps}`"
                         + (f", `ledger.py {asks}` and `ledger.py set`" if key == "due" else ""))
+    return said
+
+
+def _gate_by_hand(w: _Writer, fields: Sequence[tuple[str, str]], asks: str, steps: str, was: str = "") -> int:
+    """1, said, where ``gate_by_hand()`` finds something; 0 else."""
+    said = gate_by_hand(fields, asks, steps, was)
     for s in said:
         w.say(w.cmd, f"refused — {s}; nothing was written", 1)
     return 1 if said else 0
@@ -2170,14 +2182,8 @@ def _person_text(w: "_Writer", cmd: str, *, title: str | None = None, ask: str |
               "count as who acts", file=sys.stderr)
         people = None
     people = [n for n in people or [] if n.strip()]  # a People: line with an empty name is the board's problem
-    probs = [("the title", PT.title_problems(title)) if title is not None else None,
-             ("the Ask", PT.ask_problems(ask, people, context)) if ask is not None else None,
-             ("the step", PT.step_problems(step, people)) if step is not None else None,
-             (f"the {'step' if step is not None else 'Ask'}'s context", PT.context_problems(context, people))
-             if ask is None and context is not None else None,
-             ("the Answers", PT.answers_problems(answers, people)) if answers is not None else None]
     refused = False
-    for what, got in filter(None, probs):
+    for what, got in PT.problems(people, title=title, ask=ask, context=context, answers=answers, step=step):
         refused = PT.report(f"ledger: {cmd}", what, got) or refused
     if refused:
         print(f"ledger: {cmd}: nothing was written — text a person reads is one plain sentence, an answer says who "

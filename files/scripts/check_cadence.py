@@ -2500,12 +2500,37 @@ def unnumbered_problem(root: str, old: str, new: str, files: list[str]) -> str |
         for f in files:
             try:
                 why = lb.unnumbered_problem(head[f])
+                why = why or _by_hand(LBL, led, f, head[f])
                 same = not why and _filed_again(LBL, led, f, head[f]) == head[f]
             except (lb.Refused, LBL.Unusable, LBL._Review, ValueError, LookupError) as e:
                 why, same = str(e), False
             if not same:
                 return f"{f} is not as `ledger.py new --unnumbered` writes it" + (f": {why}" if why else "")
     return None
+
+
+def _by_hand(LBL: Any, led: Any, path: str, text: str) -> str | None:
+    """What `ledger.py new --unnumbered` refuses before the package's writer sees it, in the entry at ``path``, or None: a
+    field that a person's gate is made of, where the gate's own writer did not put it, and words for a person that its
+    rules refuse. The rules are ledger.py's and person_text.py's own functions."""
+    import ledger as L  # sibling SYNC scripts
+    import person_text as PT
+    lb = _lb()
+    entry = LBL._as_entry(path.rsplit("/", 1)[-1], text)
+    fields, sections = LBL._head_parts(entry)
+    gate = lb.person_gate(entry)
+    header = LBL._entry_parts(lb.canonical(entry))[1]
+    words: dict[str, str | None] = {"title": lb.entries(entry)[0]["title"]}
+    if gate is not None:   # the gate, its Due: and its Doer: are the gate's writer's, which makes them again below
+        header = [(n, v) for n, v in header if lb.field_key(n) not in ("blocked by", "due", "doer")]
+        if "ask" in sections:
+            words.update(L.question_words(lb.question_sections(LBL._question_file(fields, sections))))
+        else:
+            words.update(step=LBL._words(sections.get("last step", sections.get("step"))), context=LBL._words(sections.get("context")))
+    if said := L.gate_by_hand(header, "new --question FILE", "new --step or --last-step"):
+        return said[0]
+    people = [n for n in lb.ledger_people(led.texts()[0]) or [] if n.strip()]
+    return next((f"{what}: {p.line}" for what, got in PT.problems(people, **words) for p in got if p.refuse), None)
 
 
 def _filed_again(LBL: Any, led: Any, path: str, text: str) -> str:   # the package's ledger module, and its Ledger
@@ -2518,7 +2543,12 @@ def _filed_again(LBL: Any, led: Any, path: str, text: str) -> str:   # the packa
     stand_in = lb.entries(entry)[0]["id"]
     if lb.person_gate(entry) is not None:   # its Scope: is refused there
         whole = LBL._remake_new(led, LBL.Ledger(led.path, {f"{led.path}/{stand_in}.md": entry}, True), stand_in, day, {}, None)
-        return LBL._as_file(name, next(iter(whole.changes.values())))
+        made = LBL._as_file(name, next(iter(whole.changes.values())))
+        # that one dates Added by the day it is filed; `new --added` may give another
+        added = LBL._head_parts(entry)[0].get("added") or ""
+        if lb._real_day(added[:10]) and added != day:
+            made = made.replace(f"**Added:** {day}\n", f"**Added:** {added}\n", 1)
+        return made
     header = [(n, v) for n, v in LBL._entry_parts(lb.canonical(entry))[1]]
     _, sections = LBL._head_parts(entry)
     words = {k: LBL._words(t) for k, t in sections.items()}
@@ -3667,7 +3697,7 @@ def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]
     return out
 
 
-def direct_commits(root, when):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def direct_commits(root: str | None, when: str) -> list[dict[str, Any]] | None:  # noqa: C901  [cadence-baseline: C901]
     """Every first-parent commit on the default branch since `when` that no PR made,
     classified. None when there is no clone to read (the section is then n/a)."""
     if not root:
@@ -3699,7 +3729,8 @@ def direct_commits(root, when):  # noqa: ANN001, ANN201, C901  [cadence-baseline
             else:
                 cls, detail = "reviewed", f"cadence-review: {verdict_}{rest} in the commit body (no forge, §4.9)"
         else:
-            names = git(["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha], cwd=root)
+            # a submodule moved is a change too, whatever .gitmodules says to ignore
+            names = git(["diff-tree", "--no-commit-id", "--name-only", "--ignore-submodules=none", "-r", "-z", sha], cwd=root)
             if names is None:
                 cls, detail = "fail", "files unreadable"
             else:
