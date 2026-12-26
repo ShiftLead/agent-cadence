@@ -147,7 +147,8 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         `--blocked-by` replaces the field), the person one the board's `People:` line holds; file
         the builds held the first time (on a later item, bring the filed ones into line instead);
         then raise the end-of-rounds item (§4.8.19, §4.8.20) through `board_edit.py add --kind decide`, its
-        detail's context opening with the synopsis's path, the review record's beside it.
+        detail's context opening with the synopsis's path, the review record's beside it. **In either**, a
+        recommended `Hold: <note>` stands first with no default, and Recommended opens `Hold — <why>` (§4.8.19).
       - `revise` — revise the design as the findings show: write `Decided: pending` and the last
         round the Reviews table holds in `Holds:`; the revision's first round opens with its
         fact-check, and step 1 follows its rounds.
