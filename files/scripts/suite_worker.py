@@ -62,6 +62,7 @@ ENV_OFF = "CADENCE_SUITE_WORKERS"
 SSH = ("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4",
        "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes")
 PROBE_S = 12.0    # the longest a look at a worker may take; the wait for a slot stands still meanwhile
+REST_S = 120.0    # how long a worker passed over is left before the same run asks it again (TD-407)
 SEND_S = 300.0    # the longest a push of the commit may take
 STOP_S = 30.0
 MARK = b"cadence-suite-worker"
@@ -209,20 +210,26 @@ class Held:
 class Pool:
     """The workers one run may use. `take()` never waits: it is asked at each look of suite_slot.take()."""
 
-    def hosts(self) -> list[str]:
-        """Those it still asks: what its wait file tells the runs behind it."""
-        return [w["host"] for w in self.left]
-
     def __init__(self, repo: str) -> None:
-        self.repo, self.left = repo, workers(repo)
+        self.repo, self.all = repo, workers(repo)
+        self.rests: dict[str, float] = {}   # by host: when one passed over is asked again, on the monotonic clock
+        self.said: dict[str, str] = {}      # by host: the reason last printed
 
     def __bool__(self) -> bool:
-        return bool(self.left)
+        return bool(self.all)
+
+    def _asked(self) -> list[dict]:
+        now = time.monotonic()
+        return [w for w in self.all if self.rests.get(w["host"], now) <= now]
+
+    def hosts(self) -> list[str]:
+        """Those it asks now: what its wait file tells the runs behind it, which may have one that rests."""
+        return [w["host"] for w in self._asked()]
 
     def take(self, d: Path, rec: dict, wanted: set[str], seen: Callable[[], object]) -> Held | None:
         """A free slot of the first worker that can take the run, of those no earlier run waits for (`wanted`).
         `seen` marks the caller as waiting still: a look at a worker takes seconds."""
-        for w in [w for w in self.left if w["host"] not in wanted]:
+        for w in [w for w in self._asked() if w["host"] not in wanted]:
             held = self._lock(d, w)
             if held is None:
                 continue
@@ -237,8 +244,11 @@ class Pool:
                 held.release()
                 raise
             held.release()
-            self.left.remove(w)   # not asked again by this run
-            print(f"precheck: worker {w['host']} is passed over: {why}", file=sys.stderr, flush=True)
+            self.rests[w["host"]] = time.monotonic() + REST_S
+            reason = re.sub(r"\d+ MB free", "MB free", why)   # another figure is not another reason
+            if self.said.get(w["host"]) != reason:
+                self.said[w["host"]] = reason
+                print(f"precheck: worker {w['host']} is passed over: {why}", file=sys.stderr, flush=True)
         return None
 
     def _lock(self, d: Path, w: dict) -> Held | None:

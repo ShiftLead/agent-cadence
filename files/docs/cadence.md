@@ -637,6 +637,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - **Not recommended as a gate:** copy-paste detection (a reader finds the copy that matters, §4.8.4); a check of declared dependencies, until its settings know the repo's packages; mutation testing.
 - **§4.12.16** **Name another machine in `suite-workers` to run suites there when this one is busy, and give it every tool the suite uses.** `precheck.py` then takes a free slot there before one of its own (§4.12.4), sends the commit over ssh, runs the same command under a memory and CPU cap, and records the verdict from here. A tool a test skips without goes in the worker's `needs`: missing there, a pass would prove less.
   - Only a run that says how the command exited gives a verdict. A worker that cannot be reached, is short of memory or a tool, or loses the link gives none, and the run starts again on this machine.
+  - A run that waits asks a worker it passed over again about every two minutes, and says why only when the reason changes.
   - A red from a worker is a red. When only that worker gives it, run it here with `CADENCE_SUITE_WORKERS=off`, then mend the worker.
   - A fork's PR never runs on one (§4.12.3).
   - The checkout there has the tags, `origin/HEAD`, origin's default branch and the PR's base, and no other branch. Leave a repo whose full `precheck` reads more of the clone, or this machine's roster, off the worker's `repos`. A `[precheck-paths]` command never goes there.

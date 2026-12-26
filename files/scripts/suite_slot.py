@@ -667,7 +667,7 @@ def _try(d: Path, n: int) -> int | None:
 
 
 class Elsewhere(Protocol):
-    """A caller's other machines (suite_worker.Pool): false once none is left to ask."""
+    """A caller's other machines (suite_worker.Pool): false when it has none."""
 
     def __bool__(self) -> bool: ...
     def hosts(self) -> list[str]: ...
