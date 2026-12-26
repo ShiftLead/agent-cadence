@@ -278,8 +278,8 @@ PY
 )
 [ "$said" = all ] && ok "8f whatever the refusal says, the item can be written, so no other item waits on it" || bad "8f: $said"
 printf '# Ledger\n\nLedgerboard: 4\nPeople: alex, sam\n' > "$OWN/docs/ledger/README.md"; entry "$OWN" 3 "until $PAST" '**Ask:** Should it wait?'; publish "$OWN"; wipe; sweep
-has "no item for 1 lift(s) not written — this ledger declares Ledgerboard: 4" && ! grep -q "Lift of until" <<< "$(bshow "$BARE" "sweep/$TODAY")" && grep -q 'gate lifted' <<< "$(at 004)" \
-  && ok "8g a ledger at 4, whose board holds notes: no item, said, the rest lifted" || bad "8g: $out"
+has "lift TD-003 until $PAST: not done — " && ! grep -q "Lift of until" <<< "$(bshow "$BARE" "sweep/$TODAY")" && grep -q 'gate lifted' <<< "$(at 004)" \
+  && ok "8g a ledger at 4, whose board holds notes: no item, the rest lifted (its entry instead: test_gate_sweep_moved.sh)" || bad "8g: $out"
 git -C "$OWN" reset -q --hard "$before"; git -C "$OWN" update-ref refs/remotes/origin/main HEAD; git -C "$OWN" push -q -f "$BARE" HEAD:refs/heads/main
 
 # 9. a PR the forge will not open, and a branch left on origin with no PR

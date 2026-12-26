@@ -17,7 +17,7 @@ a pure function; this script is the I/O around it:
   each read from its clone's ``origin/<default>`` where that ref exists (what is merged, never a session's
   edit in progress), else its working tree. Nothing is fetched: a stale clone reads stale, and a board
   missing from a clone counts as not covering (§3.2). This repo's own board must be there: event items go
-  on it. A clone whose origin is this repo's (another worktree) is read once, as this repo.
+  on it (a moved repo, below, may have none). A clone whose origin is this repo's (another worktree) is read once, as this repo.
 - **What it files, and when not** (cadence.md §2.14.4). An event check's error is an ``act`` item, never read as
   not yet; an event that can no longer happen (its PR closed unmerged) or still waits past the event age is a
   ``decide``; a decision whose person no board lists, and a lift that could not be written, are ``act`` items. A decision is
@@ -35,10 +35,22 @@ a pure function; this script is the I/O around it:
 - **A person's Go a design's review record lacks** (TD-344; ``unrecorded_gos()``): a Go pressed in a tool lifts
   the gates and writes nothing to ``docs/reviews/TD-n.md``, whose ``Go by:`` the cadence check's ``reach`` row
   reads. The answered end-of-rounds item on a board read says who gave it and when.
+- **A moved repo**, one whose ledger declares ``Ledgerboard: 4`` (TD-396): what needs the person is on its entries and
+  its board holds notes, so the sweep reads no other board, files no item, copies no question and closes none. It
+  lifts as above, and finds besides:
+
+  - **a gate a session has to see to**: an event whose check is broken, can no longer pass or has not passed in the
+    event age (a ``host-log`` one no host answers among them), and a lift that could not be written. Each is one ``Kind:
+    build`` entry that names the waiting entry and what was read; none while one filed about that gate is open, or
+    while the entry waits on the person;
+  - **a note 30 days old** on this repo's board, for its archive;
+  - **an entry filed with no number yet** (``docs/ledger/unnumbered/``), to be given one;
+  - **a person's Go** the review record lacks, read from the design entry's Log (``logged_gos()``).
 - **What it prints.** The plan: each item to file (on which board, its kind, text and ``Context:``), each
   item to close (by board and item id), and each host lift (``until`` reached, an event passed, with its
   evidence), and each Go to record. ``--json``: ``{repo, source, boards: [{board, source}], unread, checks, to_file,
-  to_close, lifts, records, records_unread, moved}``, ``moved`` whether the ledger declares ``Ledgerboard: 4``.
+  to_close, lifts, records, records_unread, moved}``, ``moved`` whether the ledger declares ``Ledgerboard: 4``; there
+  with ``builds`` (each entry to file: ``id`` the waiting one, ``gate``, ``wrong``, ``evidence``) and ``unnumbered`` (files).
   A board that is there and cannot be read (a git call failed or timed out) is left out and named under
   ``unread``, never read as absent; this repo's own ledger or board unreadable is no plan at all.
 
@@ -57,7 +69,7 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   (a ``cross-repo`` one aside) or cannot run, is taken back out. An ``act`` item (``Context: TD-n <gate> lift``) asks
   about it with the refusal or the error, once: not when an item with that Context is on the board, open or closed, or
   in a sweep PR open or merged since (origin not fetched yet). Every later pass tries the lift again. In a
-  ledger that declares ``Ledgerboard: 4`` no item is filed, and a line says so (agent-cadence#TD-396). (ledgerboard's
+  moved repo an entry asks instead (below). (ledgerboard's
   Context reader names no ``until`` gate, so its sweep never closes such an item for an ``until``.)
 - **A gate that an open PR already lifts is left alone**: a ``lifts/`` one's by the lines of its body, those since taken
   out of its commit among them, another's by its diff. Only this repo's own login's PRs count; where the forge does not
@@ -77,9 +89,24 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   repo's entries' words; each repo's visibility is read on its own forge, github.com or GitLab, as the event
   checks read it); each is said. That clone is not fetched either: its PR is built on its ``origin/<default>``
   as last fetched, and a stale one shows as a conflict on that PR.
-- The PRs but the lifts' are reviewed and merged like any (cadence.md §4). Findings reach the person as every board item
-  does, through the session-start report. A push is never forced: a branch left on origin with no PR is
-  named, to delete; a PR the forge would not open has its pushed branch deleted again. **What runs the sweep is the person's choice** (cadence.md §2.14.4): by hand,
+- **In a moved repo** three more, none of them on another repo's board:
+
+  - **the entries it files**, one PR on ``checks/<YYYY-MM-DDTHHMMZ>``, each id from the counter and each logged on the
+    waiting entry (``check filed: …``). A waiting entry that no writer can write, or that has a fault the merge check
+    would then fail, is left as it is and the new entry filed alone. What was read is quoted with
+    no path of this machine in it. Nothing while an earlier such PR is open;
+  - **the old notes**, one PR on ``sweep/<UTC date>``;
+  - **the numbers**, one PR on ``cadence/numbers``, the same branch for every giver, ShiftLead's home among them: it is
+    the lock that keeps one file to one number. It is pushed only where origin has no such branch, or over the one
+    commit read there when that is ten minutes old and has no open PR. A file gone from ``origin/<default>`` by then
+    ends the pass, the branch deleted. Nothing while that PR is open.
+
+  The merge check passes the last two with no review (``person-write``); one PR's title names each note or file, so those past its length wait
+  for the next pass. The first and the last fetch ``origin/<default>`` themselves.
+- The PRs but the lifts', a moved repo's notes and its numbers are reviewed and merged like any (cadence.md §4). Findings reach the person as every board item
+  does, through the session-start report. A push is never forced, but for the numbers' branch above: a branch left on origin with no PR is
+  named, to delete; a PR the forge would not open has its pushed branch deleted again (the numbers' is left where that PR may have
+  opened unheard, and the line says so). **What runs the sweep is the person's choice** (cadence.md §2.14.4): by hand,
   a session, or daily from the timer ``gate_sweep_timer.sh`` writes, which fetches first. The plan reads what is fetched: fetch first.
 
 The re-ask window and the event age
@@ -88,13 +115,15 @@ UTC date for the ledger and this machine's local date for the boards (§3.1).
 
 Exit 0 when the plan was made (whatever it holds) and every write asked for was made or rightly skipped;
 1 when a write was not done (each says why: ``not done — …``); 2 when there is no plan (no ledger, no own
-board, a format ``sweep()`` refuses) or ``--apply`` cannot ask the forge. ``--json`` adds ``applied``, the
+board in a repo that has not moved, a format ``sweep()`` refuses) or ``--apply`` cannot ask the forge. ``--json`` adds ``applied``, the
 lines. Stdlib only.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io as textio
 import json
 import os
 import re
@@ -102,7 +131,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -114,10 +144,12 @@ import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
 import event_checks as E  # sibling SYNC script: the event runner
 import forge as F  # sibling SYNC script: the one place a forge's CLI runs
 import ledger as L  # sibling SYNC script: the ledger's readers and the roster
+import ledger_person as P  # sibling SYNC script: the ids a write takes from the counter
 import ledgerboard as LB  # sibling SYNC file: the formats and sweep(), defined once
 import nudge_user_attention as N  # sibling SYNC script: the roster and default-branch readers
 import review_stats as RS  # sibling SYNC script: the review record's reader
 from ledgerboard import board as LBB  # the package's board writer
+from ledgerboard import ledger as LBL  # and its ledger writer
 
 
 class Unreadable(Exception):
@@ -188,7 +220,8 @@ def ledger_texts(root: Path, io: tuple[LB.Ls, LB.Read]) -> tuple[str, str | None
 
 def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, today_local: date,  # noqa: C901  [cadence-baseline: C901]
          reask_days: int = LB.SWEEP_REASK_DAYS, event_age_days: int = LB.SWEEP_EVENT_AGE_DAYS) -> dict:
-    """The sweep's plan for the repo at ``top``: sweep()'s ``{to_file, to_close, lifts}``, with ``repo``,
+    """The sweep's plan for the repo at ``top``: sweep()'s ``{to_file, to_close, lifts}`` (a moved ledger's with its
+    ``builds`` and ``unnumbered``), with ``repo``,
     ``source``, ``boards`` (each board read, by its sweep name) and ``checks`` (each event gate's outcome).
     Raises LB.Refused when it cannot be made."""
     url = origin_url(top)
@@ -203,15 +236,16 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
         raise LB.Refused(str(e)) from None
     if text is None:
         raise LB.Refused(f"no ledger at {rel} ({source})")
-    if own is None:
+    moved = L.is_moved(text)
+    if own is None and not moved:   # a moved repo files nothing on one, and may keep none
         raise LB.Refused(f"no board at {LB.BOARD_DIR}/ or {LB.BOARD_V2_PATH} ({source}): the sweep's event items go "
                          "on this repo's own board")
     names = I.names(text)
     I.speak(names)   # the boards' words may name an entry by this repo's own prefix: open until main() ends
-    boards, seen = [own], {LB.origin_key(url) or str(top.resolve())}
-    read_from = [{"board": LB.origin_key(url) or top.name, "source": source}]
+    boards, seen = [own] if own else [], {LB.origin_key(url) or str(top.resolve())}
+    read_from = [{"board": LB.origin_key(url) or top.name, "source": source}] if own else []
     unread: list[str] = []
-    for root in roster:
+    for root in [] if moved else roster:   # a moved ledger's questions are on its entries: no other board is asked
         key = LB.origin_key(origin_url(root)) or str(root.resolve())
         if key in seen:
             continue   # this repo's other worktrees, and a second clone of one repo, are read once
@@ -226,24 +260,31 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
         boards.append(b)
         read_from.append({"board": LB.origin_key(b[0]) or b[1], "source": src})
     checks = [{**g, **runner.run(g)} for g in E.gates(text)]
-    results = {(c["id"], c["name"]): (c["outcome"], c["evidence"]) for c in checks
-               if c["outcome"] is not None}   # no outcome (a host-log check this host does not answer): left out
+    # no outcome (a host-log check this host does not answer): left out. In a moved repo what a check that did not pass
+    # said goes on with it, for the entry that asks a session to see to it
+    results = {(c["id"], c["name"]): (c["outcome"], c["evidence"] or (c["why"] if moved else None)) for c in checks
+               if c["outcome"] is not None}
     # v3.5 (TD-295, ledgerboard TD-150): a decision whose entry names a blocker in flight is deferred, never
     # asked; another repo's id is read through the roster, as ledger.py's pickable() reads it
     out = LB.sweep([text, arch], boards, results, today_utc, today_local, reask_days=reask_days,
                    event_age_days=event_age_days, repo=repo, resolve=L.Roster().resolve)
-    filing, closing = unanswered(text, checks, boards, repo, today_utc, event_age_days)
-    name = LB._board_name(own)
-    for it in filing:
-        out["to_file"].setdefault(name, []).append(it)
-    for k in closing:
-        if k not in out["to_close"].setdefault(name, []):
-            out["to_close"][name].append(k)
     records_unread: list[str] = []
-    out["records"] = unrecorded_gos([text, arch], boards, repo, lambda path: read(io, path, top.name), records_unread,
-                                   names)
+
+    def read_at(path: str) -> str | None:
+        return read(io, path, top.name)
+    if moved:
+        out["records"] = logged_gos([text, arch], repo, read_at, records_unread, names)
+    else:
+        filing, closing = unanswered(text, checks, boards, repo, today_utc, event_age_days)
+        name = LB._board_name(own)
+        for it in filing:
+            out["to_file"].setdefault(name, []).append(it)
+        for k in closing:
+            if k not in out["to_close"].setdefault(name, []):
+                out["to_close"][name].append(k)
+        out["records"] = unrecorded_gos([text, arch], boards, repo, read_at, records_unread, names)
     return {"repo": repo, "source": source, "boards": read_from, "unread": unread, "records_unread": records_unread,
-            "moved": LB.format_major(text) >= LB.MOVED_MAJOR,
+            "moved": moved,
             "checks": [{k: c[k] for k in ("id", "name", "outcome", "evidence", "why")} for c in checks], **out}
 
 
@@ -342,17 +383,10 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str,  # noqa: C9
         entry = LB.entries(body)[0]
         if re.search(r"\bdecision\s*\(", entry["blocked_raw"] or "", re.I):
             continue
-        try:
-            path, text = next(((p, t) for p in (f"{RS.REVIEWS_DIR}/{x}" for x in I.file_names(num, names))
-                               if (t := read_at(p)) is not None), (None, None))
-        except Unreadable as e:
-            unread.append(str(e))   # this record alone is left for the next sweep, and said
+        found = _pending_record(num, person, day, repo, read_at, unread, names)
+        if found is None:
             continue
-        if text is None or recorded(text, person, day) is None:
-            continue
-        rec, probs = RS.parse_record(text, path, repo, num)
-        if rec is not None and rec["source"] != "rounds":
-            continue
+        path, rec, probs = found
         try:
             # a `gate lift skipped` line, which decide_lift() writes after the lift, is about a part's gate, not this one
             gates = [ln for ln in LB.log_lines(body) if ln["kind"] != "gate-lift-skipped"
@@ -371,13 +405,72 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str,  # noqa: C9
             fresh = all(A._answers_gate_added(day, date.fromisoformat(d), []) for d in since)
         except (LB.Refused, ValueError):
             continue   # a Log or a date that cannot be read: not known to be this Go's
-        if fresh and rec is None:
-            unread.append("; ".join(probs))
-        elif fresh and rec["dropped_reviews"]:   # a review not read may be later than the Go (TD-349)
-            unread.append("; ".join(rec["dropped_reviews"]))
-        elif fresh:
+        if fresh and _read_whole(rec, probs, unread):
             out.append({"id": entry["id"], "path": path, "person": person, "date": day.isoformat(), "item": r["item"].id})
     return out
+
+
+def _pending_record(num: int, person: str, day: date, repo: str, read_at: Callable[[str], str | None],
+                    unread: list[str], names: Sequence[str]) -> tuple[str, dict | None, list[str]] | None:
+    """(its path, the record as ``review_stats`` reads it or None, why not) of entry ``num``'s review record, where
+    ``person``'s Go of ``day`` can still be written into it: a ``rounds`` one with a line ``pending``. Else None."""
+    try:
+        path, text = next(((p, t) for p in (f"{RS.REVIEWS_DIR}/{x}" for x in I.file_names(num, names))
+                           if (t := read_at(p)) is not None), (None, None))
+    except Unreadable as e:
+        unread.append(str(e))   # this record alone is left for the next sweep, and said
+        return None
+    if path is None or text is None or recorded(text, person, day) is None:
+        return None
+    rec, probs = RS.parse_record(text, path, repo, num)
+    return None if rec is not None and rec["source"] != "rounds" else (path, rec, probs)
+
+
+def _read_whole(rec: dict | None, probs: list[str], unread: list[str]) -> bool:
+    """Whether a review record was read with all its reviews; one that was not is named in ``unread``, since a review
+    not read may be later than the Go (TD-349, TD-371)."""
+    lost = probs if rec is None else rec["dropped_reviews"]
+    if rec is None or lost:
+        unread.append("; ".join(lost))
+        return False
+    return True
+
+
+def logged_gos(texts: list[str | None], repo: str, read_at: Callable[[str], str | None], unread: list[str],
+               names: tuple[str, ...] = (I.TD,)) -> list[dict]:
+    """``unrecorded_gos()`` in a moved repo (TD-396), where no board item holds an answer: the Go is the last line the
+    entry's Log has about a decision, ``gate lifted: decision (<person>) — by <person>; answer "Go"``, never a
+    delegate's, by a name the ledger's ``People:`` lists. The question that ended the rounds is known by the *One more
+    round* among its answers, which stay on the entry, so a Go that let the design start is not one. A decision the
+    entry still carries, or a review later than the Go, is a new question. ``item`` is None."""
+    people = {p.lower(): p for p in LB.ledger_people(texts[0] or "") or []}
+    out = []
+    for body in {LB._num(tid): body for t in reversed(texts) if t for tid, body in LB._entry_texts(t).items()}.values():
+        entry = LB.entries(body)[0]
+        try:
+            answers = LB._labels((LB.entry_answers(body) or {}).get("answers") or [])
+            logged = [ln for ln in LB.log_lines(body, moved=True) if ln["kind"] != "gate-lift-skipped"
+                      and LB._gate_key(ln.get("gate") or "").startswith("decision (")]
+            last = logged[-1] if logged else {}
+            person = people.get((last.get("by") or "").lower())
+            if (ROUNDS_ANSWER not in (a.lower() for a in answers) or re.search(r"\bdecision\s*\(", entry["blocked_raw"] or "", re.I)
+                    or person is None or last["kind"] != "gate-lifted" or last.get("delegate")
+                    or LB._gate_key(last["gate"]) != LB._gate_key(f"decision ({person})")
+                    or (last.get("label") or "").strip().lower() != "go"):
+                continue
+            day = date.fromisoformat(last["date"])
+        except (LB.Refused, ValueError):
+            continue   # answers, a Log or a date that cannot be read: not known to be this Go's
+        found = _pending_record(LB._num(entry["id"]), person, day, repo, read_at, unread, names)
+        if found is None:
+            continue
+        path, rec, probs = found
+        # both dates are UTC days, and the lift is the Log's last word on the gate: only a review can be later
+        if any(RS.DATE_RE.fullmatch(v["date"]) and v["date"] > last["date"] for v in (rec["reviews"] if rec else [])):
+            continue
+        if _read_whole(rec, probs, unread):
+            out.append({"id": entry["id"], "path": path, "person": person, "date": day.isoformat(), "item": None})
+    return sorted(out, key=lambda x: I.number(x["id"]))
 
 
 def recorded(text: str, person: str, day: date) -> str | None:
@@ -459,12 +552,16 @@ class Scratch:
             quiet("branch", "-D", self.branch)
 
 
-def _ship(top: Path, wt: Path, be, branch: str, base: str, subject: str, body: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
-    """Commit everything in ``wt``, push ``branch``, open its PR; the PR's URL."""
+def _commit(wt: Path, subject: str) -> None:
     for args in (("add", "-A"), ("commit", "-q", "-m", subject)):
         r = _git(wt, *args)
         if r.returncode != 0:
             raise RuntimeError(f"git {args[0]}: {(r.stderr or r.stdout).strip()}")
+
+
+def _ship(top: Path, wt: Path, be: F.GitHub | F.GitLab, branch: str, base: str, subject: str, body: str) -> str:
+    """Commit everything in ``wt``, push ``branch``, open its PR; the PR's URL."""
+    _commit(wt, subject)
     r = _git(wt, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
     if r.returncode != 0:   # most often a branch left on origin with no PR: this never forces over it
         raise RuntimeError(f"git push {branch}: {(r.stderr or r.stdout).strip()} — if origin holds {branch} with no "
@@ -583,13 +680,15 @@ def _record_go(top: Path, x: dict, opened: list[dict], be: F.GitHub | F.GitLab, 
             if new is None:
                 raise RuntimeError(f"{x['path']} has no pending line to write")
             f.write_text(new, encoding="utf-8")
+            held, on = ("the board holds", f"board item {x['item']}") if x["item"] else ("its entry's Log holds", "its entry's Log")
             # no TD-n in the subject, as the sweep PR's (TD-276): this PR touches no ledger file
             url = _ship(top, wt, be, branch, default,
-                        f"review record: {x['person']}'s Go of {x['date']}, as the board holds it (gate sweep)",
-                        f"{x['person']} answered Go on {x['id']}'s design on {x['date']} (board item {x['item']}), and "
+                        f"review record: {x['person']}'s Go of {x['date']}, as {held} it (gate sweep)",
+                        f"{x['person']} answered Go on {x['id']}'s design on {x['date']} ({on}), and "
                         f"`{x['path']}` still said `pending`. This writes `Go by:` and `Decided:` there and nothing "
                         "else (agent-cadence#TD-344), so the `reach` row of the cadence check reads the Go; a build's open PR "
-                        "needs a rebase onto it.\n\nA reviewer checks both lines against the board item.")
+                        "needs a rebase onto it.\n\nA reviewer checks both lines against "
+                        f"{'the board item' if x['item'] else on}.")
         return f"{who}: opened {url}"
     except (RuntimeError, F.ForgeUnreadable, OSError, ValueError, subprocess.SubprocessError) as e:
         return f"{who}: not done — {e}"
@@ -749,15 +848,11 @@ def _apply_lifts(top: Path, lifts: list[dict], held: Held, *, rel: str, default:
 
 
 def _ask_about(refused: list[tuple[dict, str]], io: tuple[LB.Ls, LB.Read], name: str, be: F.GitHub | F.GitLab, *,
-               moved: bool, said: list[str]) -> list[dict]:
+               said: list[str]) -> list[dict]:
     """The items to file about the lifts that could not be written, one each and once: none while an item with that
     Context is on this repo's board, open or closed, or in a sweep PR open or merged since (origin not fetched yet).
-    ``sweep()`` does not know of a refusal, so it cannot do this. In a ``moved`` repo (``Ledgerboard: 4``) the board takes
-    notes alone, and its build entry is agent-cadence#TD-396's to file."""
+    ``sweep()`` does not know of a refusal, so it cannot do this. A moved repo's are entries (``_file_checks()``)."""
     if not refused:
-        return []
-    if moved:
-        said.append(f"board: no item for {len(refused)} lift(s) not written — this ledger declares Ledgerboard: 4, whose board holds notes")
         return []
     board = board_at(io, name)
     asked = {" ".join(it.context.split()).rstrip(".").lower()
@@ -780,17 +875,333 @@ def _ask_about(refused: list[tuple[dict, str]], io: tuple[LB.Ls, LB.Read], name:
     return out
 
 
+# -- a moved repo's writes (TD-396; ledgerboard's SPEC *A moved ledger's sweep*) -------------------------------------
+
+TOOL = "gate-sweep"
+CHECKS_BRANCH = "checks/"        # the PR of the entries about checks a session has to see to: checks/<UTC time>
+NUMBERS_BRANCH = "cadence/numbers"   # the lock and the PR of numbers given: one name in every repo, ShiftLead's home's too
+NUMBERS_HELD = 600               # seconds a branch with no open PR holds the lock, from its commit
+TITLE_MAX = 240                  # a forge refuses a longer PR title (GitHub 256, GitLab 255): the rest wait for the next pass
+_SCRATCH_PATH_RE = re.compile(r"\S*/gate-sweep-[^/\s]+/")   # the temporary worktree's own path, in a refusal's words
+# any path of this machine: absolute, under a ~, or in a file:// address. One with a space in a folder's name is taken to
+# its last slash, and so are words between a path and a later slash: a lost word costs less than a path on origin
+_MACHINE_PATH_RE = re.compile(r"""file://[^\s;,"'`()]*|(?<![\w/.~])(?:~[\w.-]*)?/(?=[^\s/])(?:[^\n:;,"'`()]*/)?[^\s:;,"'`()]*""")
+EVIDENCE_MAX = 600   # characters of what was read that an entry quotes
+
+
+def _fetch(top: Path, default: str) -> None:
+    r = _git(top, "fetch", "-q", "--no-tags", "origin", f"+refs/heads/{default}:refs/remotes/origin/{default}")
+    if r.returncode != 0:
+        raise RuntimeError(f"could not fetch origin/{default}: {_said(r)}")
+
+
+def _fit(action: str, args: Sequence[str]) -> list[str]:
+    """As many of ``args``, from the first, as one PR title holds; one at the least."""
+    n = len(args)
+    while n > 1 and len(LB.person_subject(TOOL, action, args[:n])) > TITLE_MAX:
+        n -= 1
+    return list(args[:n])
+
+
+def _open_ledger(wt: Path) -> L._Writer:
+    """The moved ledger of the worktree ``wt``, to write; RuntimeError with what its reader said."""
+    err = textio.StringIO()
+    with contextlib.redirect_stderr(err):
+        w = L._Writer.open("gate sweep", str(wt / L.LEDGER_DIR_REL))
+    if isinstance(w, int):
+        raise RuntimeError(" ".join(err.getvalue().split()))
+    return w
+
+
+def _ids(w: L._Writer, n: int) -> P.Takes:
+    """``n`` ids taken from the counter, each with its take's nonce; RuntimeError where they were not."""
+    err = textio.StringIO()
+    with contextlib.redirect_stderr(err):
+        got = P.real_ids(w, [], n)
+    if isinstance(got, int):
+        raise RuntimeError(" ".join(err.getvalue().split()))
+    return got
+
+
+def _close_notes(top: Path, p: dict, be: F.GitHub | F.GitLab, opened: list[dict], default: str, *, today_local: date,
+                 now: datetime) -> list[str]:
+    """Move the notes ``sweep()`` lists, 30 days old, to the board's archive, in one PR the merge check passes as the
+    writer's own (``person_subject()``'s ``notes``)."""
+    ids = [i for ks in p["to_close"].values() for i in ks]
+    if not ids:
+        return []
+    earlier = next((q for q in opened if str(q["head"] or "").startswith(SWEEP_BRANCH) and not q["cross_repo"]), None)
+    if earlier:
+        return [f"board: an earlier sweep PR #{earlier['number']} is open — merge or close it, then sweep ({len(ids)} old note(s) wait)"]
+    branch = f"{SWEEP_BRANCH}{now.date().isoformat()}"
+    try:
+        with Scratch(top, f"origin/{default}", branch) as wt:
+            board = str(wt / LB.BOARD_V2_PATH)
+            _writable(board, top.name)
+            some = _fit("notes", _closes(board, ids))
+            for i in some:
+                LBB.apply(LBB.plan_edit(board, "done", i, why=f"the gate sweep: a note is archived after {LB.NOTE_DAYS} days",
+                                        today=today_local, tool=TOOL))
+            url = _ship(top, wt, be, branch, default, LB.person_subject(TOOL, "notes", some),
+                        "\n".join([f"The gate sweep (agent-cadence#TD-396) moves each note added {LB.NOTE_DAYS} days ago or more to the "
+                                   "board's archive.", "", *(f"- close: {i}" for i in some)]))
+        rest = f"; {len(ids) - len(some)} more at the next sweep" if len(some) < len(ids) else ""
+        return [f"board: opened {url} — {len(some)} old note(s) archived{rest}"]
+    except (RuntimeError, LB.Refused, F.ForgeUnreadable, OSError, subprocess.SubprocessError) as e:
+        return [f"board: not done — {e}"]
+
+
+def _seen_to(led: LBL.Ledger, x: dict) -> str | None:
+    """Why nothing is filed about the gate of ``x`` ({id, gate, wrong, evidence}) in ``led``, or None: the entry waits on
+    it no more, or on the person, or an entry filed about it is open."""
+    text, arch = led.texts()
+    entry = LB._entry_texts(text).get(x["id"])
+    if entry is None:
+        return "it is open no longer"
+    g = LB.parse_gates(LB.entries(entry)[0]["blocked_raw"], moved=True)
+    if LB._gate_key(x["gate"]) not in map(LB._gate_key, LB.gate_items(g)):
+        return "it no longer waits on it"
+    if g["decisions"] or g["steps"]:
+        return "it waits on the person"
+    if standing := LB.open_check_entry((text, arch), entry, x["gate"]):
+        return f"{standing} was filed about it and is open"
+    # one filed alone, with no line on the waiting entry that names it (_check_entry()), whatever was wrong then
+    titles = {w[0] for w in LB.CHECK_WRONG.values()}
+    why = re.compile(rf"\*\*Why:\*\* {re.escape(x['id'])}\b.* waits on `{re.escape(x['gate'])}`, and ")
+    alone = next((e["id"] for body in LB._entry_texts(text).values() for e in LB.entries(body)
+                  if e["title"] in titles and why.search(body)), None)
+    return f"{alone} was filed about it and is open" if alone else None
+
+
+def _check_entry(led: LBL.Ledger, x: dict, tid: str, take: str | None, by: str, w: L._Writer) -> dict[str, str | None]:
+    """The files that file entry ``tid`` about the gate of ``x`` and log it on the waiting entry. Where that line cannot
+    be written (two Logs, say, which is why the lift was refused), or the merge check would then fail the waiting entry
+    for a fault it has already (a check line that reads as none is one), the new entry is written alone."""
+    kw = {"take": take, "resolve": w.roster.resolver, "today": w.today}
+    entry = LBL._open_entry(led, x["id"])[1]
+    try:
+        LB.log_check_filed(entry, x["gate"], tid, by, w.today)
+    except LB.Refused:
+        pass
+    else:
+        changes = LBL.plan_check_build(led, x["id"], x["gate"], x["wrong"], by, tid, evidence=x["evidence"], **kw).changes
+        flags = L._gate_flags(w.ledger, L._overlay(w.io, {Path(p): t for p, t in changes.items()}), w.ref, w.then, w.roster, False, w.today)
+        if not any(f["id"] == x["id"] and f["level"] == "error" and f["kind"] != "cross-repo" for f in flags):
+            return changes
+    spec = LB.check_build(entry, x["gate"], x["wrong"], evidence=x["evidence"])
+    owner = LBL._build_owner(led)
+    return LBL.plan_new(led, tid, spec["title"], [("Priority", "Medium"), ("Type", "debt"), ("Kind", "build"),
+                                                  *([("Owner", owner)] if owner else [])],
+                        [("Why", spec["why"]), ("Fix", spec["fix"]), ("Done when", spec["done_when"])], **kw).changes
+
+
+def _check_entries(w: L._Writer, todo: list[dict], ids: P.Takes, by: str) -> tuple[dict, list[tuple[str, dict]], list[tuple[dict, str]]]:
+    """(the files that file an entry about each of ``todo`` under ``ids``, one after another; the ids used, each with
+    its record; the records that could not be written, each with why)."""
+    led = LBL.Ledger.open(str(w.ledger))
+    changes: dict[str, str | None] = {}
+    filed: list[tuple[str, dict]] = []
+    refused: list[tuple[dict, str]] = []
+    left = iter(ids)
+    for x in todo:
+        tid, take = next(left)
+        try:
+            got = _check_entry(led, x, tid, take, by, w)
+        except (LB.Refused, LBL.Unusable) as e:
+            refused.append((x, str(e)))
+            continue
+        led = led.overlay(got)
+        changes.update(got)
+        filed.append((tid, x))
+    return changes, filed, refused
+
+
+def _file_checks(top: Path, todo: list[dict], be: F.GitHub | F.GitLab, opened: list[dict], default: str, *, now: datetime,
+                 by: str) -> list[str]:
+    """File one ``Kind: build`` entry about each gate of ``todo`` ({id, gate, wrong, evidence}) that a session has to see
+    to, in one PR that takes review like any. Nothing while an earlier such PR of this repo is open."""
+    if not todo:
+        return []
+    earlier = next((q for q in opened if str(q["head"] or "").startswith(CHECKS_BRANCH) and not q["cross_repo"]), None)
+    if earlier:
+        return [f"checks: PR #{earlier['number']}, which files entries about them, is open — merge or close it, then sweep "
+                f"({len(todo)} to file wait)"]
+    said: list[str] = []
+    branch = CHECKS_BRANCH + now.strftime("%Y-%m-%dT%H%MZ")
+    try:
+        _fetch(top, default)   # one filed and merged since would be filed again
+        with Scratch(top, f"origin/{default}", branch) as wt:
+            w = _open_ledger(wt)
+            led, want = LBL.Ledger.open(str(w.ledger)), []
+            for x in todo:
+                why = _seen_to(led, x)
+                if why is None:
+                    want.append(x)
+                else:
+                    said.append(f"check {x['id']} {x['gate']}: no entry filed — {why}")
+            # judged first under ids nobody has taken, so that one that cannot be written spends none
+            _, filed, refused = _check_entries(w, want, P.provisional(w, len(want)), by)
+            said += [f"check {x['id']} {x['gate']}: not done — {why}" for x, why in refused]
+            if not filed:
+                return said
+            changes, filed, refused = _check_entries(w, [x for _, x in filed], _ids(w, len(filed)), by)
+            said += [f"check {x['id']} {x['gate']}: not done — {why}" for x, why in refused]
+            if not filed:
+                return said
+            LBL.write(changes)
+            url = _ship(top, wt, be, branch, default,
+                        f"ledger: {len(filed)} {'entry' if len(filed) == 1 else 'entries'} filed by the gate sweep of {now.date().isoformat()}",
+                        "\n".join(["The gate sweep (agent-cadence#TD-396; ledgerboard's SPEC *A moved ledger's sweep*) found gates that a "
+                                   "session has to see to, and files an entry about each.", "",
+                                   *(f"- file: {tid} about {x['id']} {x['gate']} — {x['wrong']}" for tid, x in filed),
+                                   "", "Review it like any PR (cadence.md §4)."]))
+        said.append(f"checks: opened {url} — {len(filed)} filed")
+    except (RuntimeError, LB.Refused, LBL.Unusable, F.ForgeUnreadable, OSError, subprocess.SubprocessError) as e:
+        said.append(f"checks: not done — {e}")
+    return said
+
+
+def _numbers_tip(top: Path) -> str | None:
+    """The commit origin's NUMBERS_BRANCH is at now, or None where there is no such branch."""
+    r = _git(top, "ls-remote", "origin", f"refs/heads/{NUMBERS_BRANCH}")
+    if r.returncode != 0:
+        raise RuntimeError(f"origin could not be asked about {NUMBERS_BRANCH}: {_said(r)}")
+    return r.stdout.split()[0] if r.stdout.strip() else None
+
+
+def _unnumbered_at(top: Path, ref: str) -> list[str]:
+    """The names of the files at ``ref`` that wait for a number, in name order; RuntimeError when it cannot be listed."""
+    r = _git(top, "ls-tree", "--name-only", ref, f"{L.LEDGER_DIR_REL}/{LB.UNNUMBERED_DIR}/")
+    if r.returncode != 0:
+        raise RuntimeError(f"{ref} could not be listed: {_said(r)}")
+    return sorted(n for x in r.stdout.splitlines() if LB.UNNUMBERED_FILE_RE.fullmatch(n := Path(x).name))
+
+
+def _numbers_pr(be: F.GitHub | F.GitLab) -> dict | None:
+    """The open PR from this repo's own NUMBERS_BRANCH, or None; asked by the branch, so no other PRs crowd it out."""
+    return next((q for q in be.prs_for_branch(NUMBERS_BRANCH, limit=50) if q["state"] == "open" and not q["cross_repo"]), None)
+
+
+def _opened_unheard(be: F.GitHub | F.GitLab) -> bool:
+    """Whether the PR may have been opened although its answer was lost: its branch is then left, to be the PR's, or to
+    be taken over once it is NUMBERS_HELD old."""
+    try:
+        return _numbers_pr(be) is not None
+    except (F.ForgeUnreadable, OSError, subprocess.SubprocessError):
+        return True
+
+
+def _give_numbers(top: Path, be: F.GitHub | F.GitLab, default: str) -> list[str]:
+    """Give each file of ``unnumbered/`` its number, all in one PR (ShiftLead's design 4.4b, *Giving the number*). Every
+    giver, ShiftLead's home among them, takes one lock on origin, the PR's own branch: pushed only where it is not
+    there, or in place of the one commit read there when that is NUMBERS_HELD old and has no open PR. So a file gets one
+    number, whoever else reads the repo."""
+    try:
+        _fetch(top, default)
+        files = _unnumbered_at(top, f"origin/{default}")
+        if not files:
+            return []
+        held = _numbers_pr(be)
+        if held:
+            return [f"numbers: PR #{held['number']} gives numbers already — merge or close it, then sweep ({len(files)} file(s) wait)"]
+        tip = _numbers_tip(top)
+        if tip:
+            r = _git(top, "fetch", "-q", "--no-tags", "--refmap=", "origin", f"refs/heads/{NUMBERS_BRANCH}")
+            made = _git(top, "show", "-s", "--format=%ct", tip) if r.returncode == 0 else r
+            if made.returncode != 0:
+                raise RuntimeError(f"{NUMBERS_BRANCH} is on origin and could not be read: {_said(made)}")
+            if time.time() - int(made.stdout) < NUMBERS_HELD:
+                return [f"numbers: another giver holds {NUMBERS_BRANCH} — nothing to do"]
+        return [_number_all(top, be, default, files, tip or "")]
+    except (RuntimeError, ValueError, LB.Refused, LBL.Unusable, F.ForgeUnreadable, OSError, subprocess.SubprocessError) as e:
+        return [f"numbers: not done — {e}"]
+
+
+def _number_all(top: Path, be: F.GitHub | F.GitLab, default: str, files: list[str], lease: str) -> str:
+    """Take the ids, write the numbers on ``origin/<default>`` as fetched, push them over ``lease`` ("": no branch) and
+    open their PR. One line: what was done."""
+    ref = f"refs/heads/{NUMBERS_BRANCH}"
+    with Scratch(top, f"origin/{default}", f"gate-sweep-numbers-{os.getpid()}") as wt:   # its own name: the lock is origin's
+        w = _open_ledger(wt)
+        led = LBL.Ledger.open(str(w.ledger))
+        stems = [n.removesuffix(".md") for n in files]
+        some = _fit("number", [f"{t}={s}" for (t, _), s in zip(P.provisional(w, len(stems)), stems, strict=True)])
+        stems = [a.partition("=")[2] for a in some]
+        takes = _ids(w, len(stems))
+        plan = LBL.plan_number(led, [(f"{s}.md", t, nonce) for s, (t, nonce) in zip(stems, takes, strict=True)],
+                               also=_naming(wt, stems), resolve=w.roster.resolver, today=w.today)
+        LBL.apply(plan)
+        args = [f"{t}={s}" for s, (t, _) in zip(stems, takes, strict=True)]
+        subject = LB.person_subject(TOOL, "number", args)
+        _commit(wt, subject)
+        sha = _git(wt, "rev-parse", "HEAD").stdout.strip()
+        r = _git(wt, "push", "-q", f"--force-with-lease={ref}:{lease}", "origin", f"HEAD:{ref}")
+        if r.returncode != 0 and (now := _numbers_tip(top)) != sha:   # refused, and not a push that landed unheard
+            if now and now != lease:
+                return f"numbers: another giver took {NUMBERS_BRANCH} first — nothing to do"
+            raise RuntimeError(f"git push {NUMBERS_BRANCH}: {_said(r)}")
+        url, left = None, False
+        try:
+            _fetch(top, default)
+            gone = sorted(set(stems) - {n.removesuffix(".md") for n in _unnumbered_at(top, f"origin/{default}")})
+            if gone:
+                return f"numbers: {', '.join(gone)} got a number meanwhile — nothing to do, the next sweep starts afresh"
+            url = be.create_pr(NUMBERS_BRANCH, default, subject, "\n".join(
+                ["The gate sweep (agent-cadence#TD-396) gives each entry filed with no number its own, from the counter.", "",
+                 *(f"- number: {LB.UNNUMBERED_DIR}/{s}.md is {t}" for s, (t, _) in zip(stems, takes, strict=True)), "",
+                 "The merge check passes it with no review where it is exactly that write."]))
+        except (RuntimeError, F.ForgeUnreadable, OSError, subprocess.SubprocessError) as e:
+            left = _opened_unheard(be)
+            if left:
+                raise RuntimeError(f"{e} — {NUMBERS_BRANCH} is left on origin, since its PR may be open") from e
+            raise
+        finally:
+            if url is None and not left:   # the lock is let go, naming the commit it was taken with
+                _git(wt, "push", "-q", f"--force-with-lease={ref}:{sha}", "origin", f":{ref}")
+    rest = f"; {len(files) - len(stems)} more at the next sweep" if len(stems) < len(files) else ""
+    return (f"numbers: opened {url} — {', '.join(t for t, _ in takes)} given{rest}; merge it by the merge check: it needs no "
+            "review where its review row passes")
+
+
+def _naming(wt: Path, stems: list[str]) -> dict[str, str]:
+    """The Markdown files outside the ledger that name one of the files about to move, each with its text: a link there
+    follows the file."""
+    r = _git(wt, "grep", "-lzF", *(x for s in stems for x in ("-e", f"{s}.md")), "--", "*.md", f":!{L.LEDGER_DIR_REL}")
+    if r.returncode not in (0, 1):   # 1: none does
+        raise RuntimeError(f"git grep: {_said(r)}")
+    return {str(wt / f): LBL._read_raw(str(wt / f)) for f in r.stdout.split("\0") if f}
+
+
+def _public(evidence: str | None) -> str | None:
+    """What a check or a refusal said, as an entry on origin may quote it: no path of this machine in it."""
+    if not evidence:
+        return evidence
+    return _MACHINE_PATH_RE.sub("(a path on the sweep's machine)", _SCRATCH_PATH_RE.sub("", evidence))[:EVIDENCE_MAX]
+
+
+def _moved_writes(top: Path, p: dict, refused: list[tuple[dict, str]], be: F.GitHub | F.GitLab, opened: list[dict],
+                  default: str, *, today_local: date, now: datetime, by: str) -> list[str]:
+    """What a moved repo's sweep writes beside its lifts and its records: the old notes, the entries about the gates a
+    session has to see to, each lift in ``refused`` among them, and the numbers. The notes go first, since the other two
+    fetch. What was done, one line each."""
+    todo = [{k: b[k] for k in ("id", "gate", "wrong", "evidence")} for b in p["builds"]]
+    todo += [{"id": x["id"], "gate": x["gate"], "wrong": "unwritten", "evidence": why} for x, why in refused]
+    todo = [{**x, "evidence": _public(x["evidence"])} for x in todo]
+    return (_close_notes(top, p, be, opened, default, today_local=today_local, now=now)
+            + _file_checks(top, todo, be, opened, default, now=now, by=by)
+            + (_give_numbers(top, be, default) if p["unnumbered"] else []))
+
+
 def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, now: datetime, by: str) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """Make the plan's writes on this repo's forge (§4.4), ``now`` the pass's UTC time: its lifts as one PR (TD-384), each recorded Go as
-    its own, and the items and closes on this repo's own board as one sweep PR. What was done or skipped, one line each; RuntimeError /
+    its own, and the items and closes on this repo's own board as one sweep PR; in a moved repo ``_moved_writes()`` in place of the last. What was done or skipped, one line each; RuntimeError /
     ForgeUnreadable stop only the PR they hit."""
     said: list[str] = []
     today_utc = now.date()
-    if not (p["lifts"] or p["records"] or any(p["to_file"].values()) or any(p["to_close"].values())):
+    if not (p["lifts"] or p["records"] or p.get("builds") or p.get("unnumbered") or any(p["to_file"].values()) or any(p["to_close"].values())):
         return said
     default = N.default_branch(top)
     base = f"origin/{default}"
-    own = p["boards"][0]["board"]
     opened = be.open_prs_files()
     io, _ = tree_io(top)
     rel = L.ledger_at(top, io)
@@ -798,9 +1209,12 @@ def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, now
     if p["lifts"]:
         did, refused = _apply_lifts(top, p["lifts"], Held(be, opened), rel=rel, default=default, by=by, now=now)
         said += did
-    extra = _ask_about(refused, io, top.name, be, moved=p["moved"], said=said)   # filed with the sweep's own items
+    extra = [] if p["moved"] else _ask_about(refused, io, top.name, be, said=said)   # filed with the sweep's own items
 
     said += [_record_go(top, x, opened, be, default) for x in p["records"]]
+    if p["moved"]:
+        return said + _moved_writes(top, p, refused, be, opened, default, today_local=today_local, now=now, by=by)
+    own = p["boards"][0]["board"]
 
     roots: dict[str, str] = {}   # each board's clone: the first on the roster of its origin with a board, as plan()
     for root in N.read_registry() or []:
@@ -865,7 +1279,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     ap.add_argument("--reask-days", type=int, default=LB.SWEEP_REASK_DAYS)
     ap.add_argument("--event-age-days", type=int, default=LB.SWEEP_EVENT_AGE_DAYS)
     ap.add_argument("--apply", action="store_true", help="make the writes: one PR for all the lifts, one sweep "
-                                                         "PR for this repo's own board")
+                                                         "PR for this repo's own board; in a moved repo, one for the "
+                                                         "entries it files and one for the numbers too")
     a = ap.parse_args(argv)
     top = L._toplevel()
     now = datetime.now(timezone.utc)
@@ -907,8 +1322,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     for x in p["lifts"]:
         print(f"  lift {x['id']} {x['gate']} — {x['evidence']}")
     for x in p["records"]:
-        print(f"  record {x['id']} Go by {x['person']}, {x['date']} — in {x['path']}, from board item {x['item']}")
-    if not (p["to_file"] or p["to_close"] or p["lifts"] or p["records"]):
+        print(f"  record {x['id']} Go by {x['person']}, {x['date']} — in {x['path']}, from " + (f"board item {x['item']}" if x["item"] else "its entry's Log"))
+    for x in p.get("builds", []):
+        print(f"  file an entry about {x['id']} {x['gate']}: {x['wrong']}" + (f" — {x['evidence']}" if x["evidence"] else ""))
+    for f in p.get("unnumbered", []):
+        print(f"  give a number to {f}")
+    if not (p["to_file"] or p["to_close"] or p["lifts"] or p["records"] or p.get("builds") or p.get("unnumbered")):
         print("  nothing to file, close, lift or record")
     for d in done or []:
         print(f"  → {d}")

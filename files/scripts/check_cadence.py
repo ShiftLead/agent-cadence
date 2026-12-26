@@ -50,7 +50,7 @@ first empties FILE, then writes it whole (a temporary name, then renamed):
 
 The lines are attested, not verified, like the review row they come from (cadence §4.9). A
 review row passed by a tool carve-out lists no comments and carries "carve_out" (board-edit, board-append, lift,
-decide-lift, gate-sweep-lifts, queue-edit or person-write) in --json. The check stays a reader: it merges nothing.
+decide-lift, gate-sweep-lifts, queue-edit, person-write or unnumbered) in --json. The check stays a reader: it merges nothing.
 
 The person's cadence layers on this machine (cadence_layer.py, cadence.md §9.18) are reported
 after the rows — one line, which layers and what each changes by § — and never move a verdict:
@@ -161,6 +161,8 @@ never a fake pass):
               other PR under that title takes review, the row naming why: a question that lets a
               covered part go or stands under a `Scope:`, and a delegate's answer the base's
               grants do not cover, among them. The rank file's and the sweep's lifts stay.
+              There too a PR of one commit that is an `unnumbered` one of the direct audit's
+              (below) passes, class `unnumbered`, whatever its title (TD-396).
     ci        every check run — and, on GitHub, every commit status (TD-117) — on the
               head commit either succeeded or was SKIPPED by
               the workflow, and at least one actually ran. A skip never fails the row
@@ -328,6 +330,10 @@ suffix, not the root — classified as
                   Due:, Hide until:, Decided:, Closed: or a reply — under board_edit.py's fixed message naming
                   its id (ledgerboard's subject() writes it, subject_kind() and subject_id() read it) — but
                   never an answer to a gate item (its Context names a gate), which lands by PR only (TD-218, (d))
+    unnumbered    in a moved repo (its ledger declares `Ledgerboard: 4`; TD-396), in place of board-append, which
+                  fails there: new files in docs/ledger/unnumbered/ and nothing else, each byte for byte what
+                  `ledger.py new --unnumbered` writes, with no Scope: and no HTML comment (either takes a reviewed PR). There a stamp is one in the ledger's
+                  README.md too
     board-v2      a write to a board still a v2 file (docs/user_attention.md), before its split: not replayed,
                   a ⚠, never a fail
     reviewed      forge = "none" only (TD-105): the commit's body carries a cadence-review:
@@ -399,12 +405,14 @@ STACK_RE = re.compile(r"^\s*cadence-stack:(.*)$", re.IGNORECASE | re.MULTILINE)
 LEDGER_FILES = ("docs/technical_debt.md", "docs/technical_debt_archive.md")
 # A v2 ledger (TD-160): one docs/ledger/TD-NNN.md per entry, archive/ for the archived, README.md the
 # preamble. Its rank file (docs/ledger/rank.yml) is not ledger text, as v1's is not.
-LEDGER_V2_RE = r"docs/ledger/(?:README\.md|(?:archive/)?{}\.md)"   # with the id's shape, which entry_id.py holds
+# with the id's shape, which entry_id.py holds; a file with no number yet is a moved repo's (TD-396)
+LEDGER_V2_RE = r"docs/ledger/(?:README\.md|(?:archive/)?{}\.md|unnumbered/[^/]+)"
 ARCHIVE_LOST = "⚠ the archive lost "   # ledger.archive_loss_flags()'s error, which the row names first (TD-179)
 
 
 def ledger_touched(files: list[str] | None) -> list[str]:
-    """The ledger paths among a PR's files: v1's two files, or a v2 ledger's README and entry files."""
+    """The ledger paths among a PR's files: v1's two files, or a v2 ledger's README and entry files, those with
+    no number yet among them."""
     v2 = LEDGER_V2_RE.format(_ids().ID)
     return [p for p in files or [] if p in LEDGER_FILES or re.fullmatch(v2, p)]
 
@@ -1919,6 +1927,7 @@ BOARD_V2_ARCHIVE = "docs/user_attention_archive.md"  # a v2 board's archive; no 
 LEDGER = "docs/technical_debt.md"  # its rank file, the pick order (TD-119), is named from it by ledgerboard's rank_path()
 LEDGER_DIR = "docs/ledger"  # a split ledger (TD-160): rank_path() names its rank file inside it
 LEDGER_README = f"{LEDGER_DIR}/README.md"  # its preamble: the version it declares and, in a moved repo, who may be asked
+UNNUMBERED = f"{LEDGER_DIR}/unnumbered/"  # a moved repo's entries with no number yet, one file each (TD-396)
 SWEEP_STAMPS = ("Swept", "Swept-deep")  # the stamp lines a sweep writes (cadence §3); their shape is ledgerboard's
 
 
@@ -2470,9 +2479,101 @@ def _board_rel_problem(rel):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001,
     return f"{BOARD_DIR}/{rel} is no file a board reader reads (README.md, <id>.md, archive/<YYYY-MM>/<id>.md)"
 
 
+def unnumbered_problem(root: str, old: str, new: str, files: list[str]) -> str | None:
+    """Why the change from ``old`` to ``new``, over ``files``, is not new entries with no number yet and nothing else, or
+    None (TD-396). Each is made again by ledgerboard's writer from what it says, on the ledger at ``old``, and compared
+    byte for byte, so one that is hand-made, that the writer refuses, or that carries an answer of the person's is none.
+    A question under a `Scope:`, which a delegate may answer, is a reviewed PR's to file, as on a board (TD-292)."""
+    from ledgerboard import ledger as LBL
+    lb = _lb()
+    if other := [f for f in files if not (f.startswith(UNNUMBERED) and lb.UNNUMBERED_FILE_RE.fullmatch(f[len(UNNUMBERED):]))]:
+        return f"touches {other[0]}, which is no new entry with no number yet ({UNNUMBERED}<YYYY-MM-DD>-<8 hex>.md)"
+    base, head = _DocsTree(root, old), _DocsTree(root, new)
+    if not (base.ok and head.ok):
+        return "the ledger cannot be read"
+    if standing := [f for f in files if f in base or f not in head]:
+        return f"edits or removes {standing[0]}: an entry with no number yet is only added here"
+    if unseen := _unseen_change(root, old, new, head, files, base):
+        return unseen
+    led = LBL._tree_files({f: t for f in base if f.startswith(LEDGER_DIR + "/") and (t := base.get(f)) is not None})
+    with lb.prefixed(LBL._names(led)):
+        for f in files:
+            try:
+                why = lb.unnumbered_problem(head[f])
+                why = why or _by_hand(LBL, led, f, head[f])
+                same = not why and _filed_again(LBL, led, f, head[f]) == head[f]
+            except (lb.Refused, LBL.Unusable, LBL._Review, ValueError, LookupError) as e:
+                why, same = str(e), False
+            if not same:
+                return f"{f} is not as `ledger.py new --unnumbered` writes it" + (f": {why}" if why else "")
+    return None
+
+
+def _by_hand(LBL: Any, led: Any, path: str, text: str) -> str | None:
+    """What `ledger.py new --unnumbered` refuses before the package's writer sees it, in the entry at ``path``, or None: a
+    field that a person's gate is made of, where the gate's own writer did not put it, and words for a person that its
+    rules refuse. The rules are ledger.py's and person_text.py's own functions."""
+    import ledger as L  # sibling SYNC scripts
+    import person_text as PT
+    lb = _lb()
+    entry = LBL._as_entry(path.rsplit("/", 1)[-1], text)
+    fields, sections = LBL._head_parts(entry)
+    gate = lb.person_gate(entry)
+    header = LBL._entry_parts(lb.canonical(entry))[1]
+    words: dict[str, str | None] = {"title": lb.entries(entry)[0]["title"]}
+    if gate is not None:   # the gate, its Due: and its Doer: are the gate's writer's, which makes them again below
+        header = [(n, v) for n, v in header if lb.field_key(n) not in ("blocked by", "due", "doer")]
+        if "ask" in sections:
+            words.update(L.question_words(lb.question_sections(LBL._question_file(fields, sections))))
+        else:
+            words.update(step=LBL._words(sections.get("last step", sections.get("step"))), context=LBL._words(sections.get("context")))
+    if said := L.gate_by_hand(header, "new --question FILE", "new --step or --last-step"):
+        return said[0]
+    people = [n for n in lb.ledger_people(led.texts()[0]) or [] if n.strip()]
+    return next((f"{what}: {p.line}" for what, got in PT.problems(people, **words) for p in got if p.refuse), None)
+
+
+def _filed_again(LBL: Any, led: Any, path: str, text: str) -> str:   # the package's ledger module, and its Ledger
+    """The entry with no number at ``path``, whose text is ``text``, made again by plan_new() from its own words: with its
+    question or its step as person_pr_verdict() makes a filed one, else from its fields and its sections."""
+    lb = _lb()
+    name = path.rsplit("/", 1)[-1]
+    day, nonce = lb.UNNUMBERED_FILE_RE.fullmatch(name).group("day", "nonce")
+    entry = LBL._as_entry(name, text)
+    stand_in = lb.entries(entry)[0]["id"]
+    if lb.person_gate(entry) is not None:   # its Scope: is refused there
+        whole = LBL._remake_new(led, LBL.Ledger(led.path, {f"{led.path}/{stand_in}.md": entry}, True), stand_in, day, {}, None)
+        made = LBL._as_file(name, next(iter(whole.changes.values())))
+        # that one dates Added by the day it is filed; `new --added` may give another
+        added = LBL._head_parts(entry)[0].get("added") or ""
+        if lb._real_day(added[:10]) and added != day:
+            made = made.replace(f"**Added:** {day}\n", f"**Added:** {added}\n", 1)
+        return made
+    header = [(n, v) for n, v in LBL._entry_parts(lb.canonical(entry))[1]]
+    _, sections = LBL._head_parts(entry)
+    words = {k: LBL._words(t) for k, t in sections.items()}
+    if "location" in words:
+        header.append(("Location", words["location"]))
+    plan = LBL.plan_new(led, None, lb.entries(entry)[0]["title"], header, [(n, words[k]) for n, k in (
+        ("Why", "why"), ("Fix", "fix"), ("Done when", "done when")) if k in words], nonce=nonce, today=day)
+    return next(iter(plan.changes.values()))
+
+
 def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) -> tuple[str, str]:  # noqa: C901  [cadence-baseline: C901]
-    """(class, detail) for one direct commit; class is stamp | board-append | board-edit | board-v2 | fail
-    (ledgerboard v3.0: the board is a directory, TD-263)."""
+    """(class, detail) for one direct commit; class is stamp | board-append | board-edit | board-v2 | unnumbered | fail
+    (ledgerboard v3.0: the board is a directory, TD-263). In a moved repo (TD-396) the stamps are the ledger's README.md's
+    too, and a service account files an entry with no number in place of a board item."""
+    moved = bool(files) and moved_at(root, f"{sha}^")
+    if moved and files == [LEDGER_README]:
+        diff = _board_diff(root, sha, LEDGER_README)
+        changed = [x for x in (diff[0] + [a for _, a in diff[1]] if diff else []) if x.strip()]
+        if changed and all(_lb().is_stamp(x, SWEEP_STAMPS) for x in changed):
+            return "stamp", "only the Swept:/Swept-deep: stamp lines in the ledger's README.md"
+        return "fail", "the ledger's README.md changed beyond its Swept:/Swept-deep: stamp lines"
+    if moved and any(f.startswith(UNNUMBERED) for f in files):
+        why = unnumbered_problem(root, f"{sha}^", sha, files)
+        return ("fail", why) if why else ("unnumbered", f"{len(files)} new entry file(s) with no number yet, each as the "
+                                          "ledger's writer makes it")
     if not files or not all(board_path(f) for f in files):
         return "fail", "touches " + (", ".join(files[:6]) + (" …" if len(files) > 6 else "") or "nothing")
     base_t, head_t = _board_tree(root, f"{sha}^", files), _board_tree(root, sha, files)
@@ -2513,6 +2614,9 @@ def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) 
     found = board_change_problems(base, head)
     bad = "; ".join(m for st, m in found if st == "fail")
     added = [r for r in rels if f"{pre}{r}" not in base_t]
+    if moved and added and any("/" not in r for r in added):
+        return "fail", ("a new item on a moved repo's board: work or a question goes in an entry with no number yet, "
+                        f"`ledger.py new --unnumbered`, in {UNNUMBERED}")
     if added == rels and all("/" not in r and r.endswith(".md") and lb.is_item_id(r[:-3]) for r in rels):
         new = {it.path: it for it in head.items}
         if any(r in new and _scoped(new[r]) is not None for r in rels):
@@ -3515,6 +3619,22 @@ def row_board_edit_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | 
     return out
 
 
+def row_unnumbered_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
+    """TD-396, cadence §4.4, §4.6.1: in a moved repo that refuses direct pushes, a service account's entries with no
+    number yet land by a PR of their own, which passes the review row where its one commit is what the direct audit
+    accepts (`unnumbered`), whatever its title. None otherwise: the ordinary review row decides."""
+    files = pr.get("files") or []
+    if not root or not files or not all(f.startswith(UNNUMBERED) for f in files):
+        return None
+    found = _tool_pr_commit(pr, root)
+    if not found or classify_direct(root, found[0], pr["title"], found[1])[0] != "unnumbered":
+        return None
+    out = row("review", "pass", f"{len(found[1])} new entry file(s) with no number yet, each as the ledger's writer makes it, "
+              "and nothing else (cadence §4.4 carve-out, by a PR of its own) — no comment needed")
+    out["carve_out"] = "unnumbered"
+    return out
+
+
 def row_queue_edit_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
     """TD-119, cadence §2.4: a tool (ShiftLead's Queue) lands a rank edit — the person moved a card —
     by a PR of its own, under ledgerboard's `queue: rank|join|prune TD-… (<tool>)` subject. The
@@ -3560,7 +3680,7 @@ def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]
     carve_outs = (row_lift_pr, row_ledger_lift_pr, row_sweep_lifts_pr, row_board_edit_pr, row_queue_edit_pr)
     try:
         if root and (old := pr_ends(pr, root)[0]) and moved_at(root, old):
-            carve_outs = (row_person_write_pr, row_sweep_lifts_pr, row_queue_edit_pr)
+            carve_outs = (row_person_write_pr, row_sweep_lifts_pr, row_unnumbered_pr, row_queue_edit_pr)
     except Exception as e:  # noqa: BLE001 — which kind of repo it is cannot be read, so no carve-out may pass it
         carve_outs, unread = (), [f"the ledger's version: {type(e).__name__}: {e}"]
     for carve_out in carve_outs:
@@ -3577,7 +3697,7 @@ def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]
     return out
 
 
-def direct_commits(root, when):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def direct_commits(root: str | None, when: str) -> list[dict[str, Any]] | None:  # noqa: C901  [cadence-baseline: C901]
     """Every first-parent commit on the default branch since `when` that no PR made,
     classified. None when there is no clone to read (the section is then n/a)."""
     if not root:
@@ -3609,7 +3729,8 @@ def direct_commits(root, when):  # noqa: ANN001, ANN201, C901  [cadence-baseline
             else:
                 cls, detail = "reviewed", f"cadence-review: {verdict_}{rest} in the commit body (no forge, §4.9)"
         else:
-            names = git(["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha], cwd=root)
+            # a submodule moved is a change too, whatever .gitmodules says to ignore
+            names = git(["diff-tree", "--no-commit-id", "--name-only", "--ignore-submodules=none", "-r", "-z", sha], cwd=root)
             if names is None:
                 cls, detail = "fail", "files unreadable"
             else:
