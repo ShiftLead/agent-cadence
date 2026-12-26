@@ -50,7 +50,7 @@ first empties FILE, then writes it whole (a temporary name, then renamed):
 
 The lines are attested, not verified, like the review row they come from (cadence §4.9). A
 review row passed by a tool carve-out lists no comments and carries "carve_out" (board-edit, board-append, lift,
-decide-lift, gate-sweep-lifts or queue-edit) in --json. The check stays a reader: it merges nothing.
+decide-lift, gate-sweep-lifts, queue-edit or person-write) in --json. The check stays a reader: it merges nothing.
 
 The person's cadence layers on this machine (cadence_layer.py, cadence.md §9.18) are reported
 after the rows — one line, which layers and what each changes by § — and never move a verdict:
@@ -149,6 +149,18 @@ never a fake pass):
               review. Merged, the verdict alone judges it.
               A board holding a line break other than a newline (`\\u2028`, a form feed)
               is never a carve-out's.
+              In a moved repo, one whose ledger declares `Ledgerboard: 4` at the PR's base
+              (TD-395), the board edit, append, decide lift and lift above pass nothing, and one
+              verdict stands in their place, class `person-write`: a PR titled `<tool>: person
+              <action> <args> (session n/a)` is judged by person_pr_verdict (v4.0), which makes
+              the write again from the base and compares every file. It passes with no comment
+              when it is one commit, its subject the title, that is an answer, a question, a
+              step, an entry filed with one, an answer whose asker is gone, a *Not yet*, a **Done…**, a **Back to design…**, the archive made for a person's
+              answer or a design's last part, a number given, or the sweep's own entry or its
+              closing of old notes, dated within a day of the opening, and nothing else. Any
+              other PR under that title takes review, the row naming why: a question that lets a
+              covered part go or stands under a `Scope:`, and a delegate's answer the base's
+              grants do not cover, among them. The rank file's and the sweep's lifts stay.
     ci        every check run — and, on GitHub, every commit status (TD-117) — on the
               head commit either succeeded or was SKIPPED by
               the workflow, and at least one actually ran. A skip never fails the row
@@ -246,7 +258,7 @@ never a fake pass):
               There a commit's day is read in UTC or in its own zone, the line's own Added and Due
               days are no evidence, an exact copy is dropped with no ⚠, and a copy that differs
               is a ⚠ showing both texts where they first part (one whose Decided: differs from the
-              kept one's too).
+              kept one's too). In a moved repo a new open item is a note: `Kind: fyi`, no Due:.
     gates     a PR that touches the ledger or the board: ledgerboard's tripwire() and
               uncovered_decisions() (SPEC *The merge gate's verdicts*, v2.4) over its
               merge-base (merged: its merge commit's parent) and head, this repo's own
@@ -261,6 +273,13 @@ never a fake pass):
               commit (`ledger: migrate v<release> (<n> entries)`, the head commit's
               subject) is exempt, and an entry deleted outright is not read here: only
               one open at both ends is. cadence §3.4.3.
+              In a moved repo (TD-395) both read the ledger alone and ask for no board item: a
+              decision or a step that goes needs `gate applied` on an answer the base held (not
+              *Not clear*), `gate found done` on a plain step, or the person's own write; one that
+              comes needs its sentence, an answer that lifts and a person the ledger's People:
+              lists, and is its entry's only one. A covered part is read through the entry that
+              covers it. The PR that moves a repo is held to that, keeps every gate its base had,
+              and leaves a board that holds notes alone.
     sources   a PR that touches the ledger or docs/ledger/log-sources.toml: `hostlog.py
               validate` over the head commit, never the working tree. A fault in the file, or
               an open entry's host-log gate whose source no default or profile declares, fails;
@@ -269,10 +288,13 @@ never a fake pass):
               grants or its People: names (their case and order aside), a README.md renamed away
               included, or that changes whether its Delegates: line has a fault, since a faulty
               line grants nothing. A Swept: stamp is neither. Merged: a ⚠. A preamble change
-              it cannot read: unknown (TD-230, TD-292). cadence §3.4.5.
+              it cannot read: unknown (TD-230, TD-292). In a moved repo the two lines are the
+              ledger's README.md's, and the PR that moves it fails where they differ from what the
+              board's said (TD-395). cadence §3.4.5.
     reach     an open PR fails whose title names a build, an entry `Part of:` a design whose
               review record has a Reach: line, when it changes a file a [far-reaching] glob
-              matches and the record's Go by: names nobody on the board's People:. The globs,
+              matches and the record's Go by: names nobody on the board's People: (a moved repo's
+              ledger's). The globs,
               the record, the board and the build's entry (where the base has it) are read at
               the merge-base. A record with no Reach: line is not checked; with no People: line
               the name cannot be checked: unknown while open. Merged: a ⚠ (TD-290). cadence §3.4.7.
@@ -362,7 +384,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -1896,6 +1918,7 @@ BOARD_STUB = "docs/user_attention.md"  # the stub beside it (a v2 board's file b
 BOARD_V2_ARCHIVE = "docs/user_attention_archive.md"  # a v2 board's archive; no writer writes it once split
 LEDGER = "docs/technical_debt.md"  # its rank file, the pick order (TD-119), is named from it by ledgerboard's rank_path()
 LEDGER_DIR = "docs/ledger"  # a split ledger (TD-160): rank_path() names its rank file inside it
+LEDGER_README = f"{LEDGER_DIR}/README.md"  # its preamble: the version it declares and, in a moved repo, who may be asked
 SWEEP_STAMPS = ("Swept", "Swept-deep")  # the stamp lines a sweep writes (cadence §3); their shape is ledgerboard's
 
 
@@ -2068,6 +2091,24 @@ def _board_tree(root, sha, files=()):  # noqa: ANN001, ANN202  [cadence-baseline
             return None
         tree[p] = text
     return tree
+
+
+def moved_at(root: str, sha: str) -> bool:
+    """Whether the repo at ``sha`` is a moved one, its ledger declaring ``Ledgerboard: 4``: what needs the person is on
+    its entries, and its board, if it has one, holds notes alone (TD-395). A PR is judged by its base's answer; the one
+    that moves the repo has a base that is not and a head that is."""
+    import ledger as L  # sibling SYNC script
+    return L.is_moved(_show(root, sha, LEDGER_README))
+
+
+def _asking_tree(root: str, sha: str, files: Iterable[str] = ()) -> dict[str, str] | None:
+    """The board tree whose README.md says at ``sha`` who may be asked and who may answer for them (`People:`,
+    `Delegates:`): the board's own, or in a moved repo one made of the ledger's lines, which board_of() then reads alike.
+    None when it cannot be read."""
+    if not moved_at(root, sha):
+        return _board_tree(root, sha, files)
+    lb = _lb()
+    return {f"{BOARD_DIR}/{lb.BOARD_README}": "\n".join(lb._ledger_lines(_show(root, sha, LEDGER_README) or ""))}
 
 
 def _as_v3(board, tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
@@ -2283,7 +2324,7 @@ def _added_and_closed(it, people, gated, where, board=None):  # noqa: ANN001, AN
     return None
 
 
-def board_change_problems(base: Any, head: Any) -> list[tuple[str, str]]:  # noqa: C901  [cadence-baseline: C901]
+def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tuple[str, str]]:  # noqa: C901  [cadence-baseline: C901]
     """[(status, message)] — `fail` or `info` — for a change of the board from the Board ``base`` to the Board
     ``head`` (design §3, ledgerboard v3.0): each item's net change, paired by id. An item the change leaves
     byte-equal is never judged; a changed open item is what the writers make of its base (writers_made), at the
@@ -2293,11 +2334,13 @@ def board_change_problems(base: Any, head: Any) -> list[tuple[str, str]]:  # noq
     names who answered (rule 3); an open item gone from the head was deleted (the board closes, never deletes);
     an archived item never changes, but for its links to an item the change closes. Each item is judged with the
     links that the change's closes rewrite (_closes(), TD-346). A closed item the head holds is one the change
-    names, so a base archive the change leaves alone is never read as deleted."""
+    names, so a base archive the change leaves alone is never read as deleted. ``asking`` is the Board of
+    _asking_tree() at the head, whose lines say who may answer; without one ``head`` says it."""
     lb = _lb()
     out = []
     moves = _closes(base, head)
-    people = lb.board_people(head) if head.form else None
+    asking = asking or head
+    people = lb.board_people(asking) if asking.form else None
     base_by = {it.id: it for it in [*base.items, *base.closed] if it.id is not None}
     gate = {}
     if head.form == "dir":
@@ -2333,19 +2376,19 @@ def board_change_problems(base: Any, head: Any) -> list[tuple[str, str]]:  # noq
                 out.append(("fail", f"{where}: the writers put this item at {want}"))
                 continue
             if _answered_anew(b, it, moves):
-                why = _decided_check(it, people, where, head)
+                why = _decided_check(it, people, where, asking)
                 if why:
                     out.append(("fail", why))
             continue
         if it.closed is not None:
-            why = _added_and_closed(it, people, head.form == "dir", where, head)
+            why = _added_and_closed(it, people, head.form == "dir", where, asking)
             if why:
                 out.append(("fail", why))
             continue
         if it.path != lb.item_path(it.id):
             out.append(("fail", f"{where}: an open item is <id>.md directly in the board — board_edit.py add"))
             continue
-        why = _new_item_problem(it, people, gate.get(where), where, head)
+        why = _new_item_problem(it, people, gate.get(where), where, asking)
         if why:
             out.append(("fail", why))
     old_problems = set(base.problems)
@@ -2666,7 +2709,7 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
     return "pass", msg
 
 
-def row_board(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
     """TD-206, cadence §3.4: the board row. On a PR that changes the board, each item's net change across it —
     an open PR's merge-base against its head, a merged PR's merge commit against its parent — by the writers'
     rules (board_change_problems), items paired by id (ledgerboard v3.0, TD-263). A change across the board's
@@ -2701,8 +2744,13 @@ def row_board(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN00
     base = _as_v3(base, base_t)
     if base is None:
         return row("board", "unknown", f"the v2 board at {old[:7]} does not split (ledgerboard split_board())")
-    found = board_change_problems(base, head)
+    moved = moved_at(root, new)
+    found = board_change_problems(base, head, board_of(_asking_tree(root, new)) if moved else None)
     fails = [m for st, m in found if st == "fail"]
+    if moved:   # add writes nothing else there
+        fails += [f"{it.path}: a moved repo's board holds notes alone (Kind: fyi) — put a question or a step on "
+                  "its entry: ledger.py ask or step, or ledger.py new --question or --last-step"
+                  for it in _new_items(base, head) if it.kind != "fyi"]
     infos = [m for st, m in found if st != "fail"]
     if fails:
         return row("board", "fail", "; ".join(fails[:4]) + (f" (+{len(fails) - 4} more)" if len(fails) > 4 else "")
@@ -2770,7 +2818,7 @@ def this_repo(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
 TRIPWIRE_REVIEW = ("tripwire-by",)
 
 
-def row_gates(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     """TD-218, ledgerboard v2.4 (SPEC *The merge gate's verdicts*): the gates row. On a PR that touches the
     ledger or the board, ledgerboard's tripwire() — each `decision (<p>)` an entry open at the base and at the
     head loses that the diff does not account for (an answer on this repo's board, a reassign or an override)
@@ -2787,8 +2835,13 @@ def row_gates(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN
     reads an entry open at the base and at the head); the ledger row and review see that. Forgeable: a
     well-formed hand edit passes, and review is the backstop.
 
+    In a moved repo (moved_at(); ledgerboard v4.0, SPEC *The merge check of a moved ledger*, TD-395) the same two read
+    the ledger alone and ask for no board item: a `decision` or a `step` that goes is accounted for by the entry's own
+    lines, and one that comes has its sentence, its answers and its person. The PR that moves a repo is held to that,
+    and to keeping each gate and leaving a board of notes. All of it is theirs; the row only prints it.
+
     The trees are lazy dicts (_DocsTree): ledgerboard reads them by iteration and .get(), which this serves;
-    .values() or .items() would see placeholders, so a ledgerboard that starts calling them needs this changed."""
+    .values() would see placeholders, so a ledgerboard that starts calling it needs this changed."""
     files = pr.get("files") or []
     if not (ledger_touched(files) or any(f.startswith(LEDGER_DIR + "/") for f in files)
             or any(board_path(f) for f in files)):
@@ -2811,6 +2864,7 @@ def row_gates(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN
         refusals, flags = lb.uncovered_decisions(base, head, [], repo)
     except lb.Refused as e:  # a repo name outside the grammar, or a tree the format refuses
         return row("gates", "unknown", f"gates not checked: {e}")
+    moved = moved_at(root, old) or moved_at(root, new)   # the PR that moves a repo is judged by the new rules too
     fails = [t for k, t in trip if k not in TRIPWIRE_REVIEW] + [gate_fix(k, t) for k, t in refusals]
     warns = [t for k, t in trip if k in TRIPWIRE_REVIEW] + [t for _, t in flags]
     if pr["state"] == "merged":  # as TD-201's form check: a sweep would fail every PR merged before the rule
@@ -2818,16 +2872,21 @@ def row_gates(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN
     tail = "".join(f"; ⚠ {w}" for w in warns)
     if fails:
         more = f" (+{len(fails) - 2} more)" if len(fails) > 2 else ""
+        spec = "The merge check of a moved ledger" if moved else "The merge gate's verdicts"
         return row("gates", "fail", "; ".join(fails[:2]) + more
-                   + " (ledgerboard SPEC *The merge gate's verdicts*: a gate is lifted by its person's answer; cadence.md §3.4.3)" + tail)
+                   + f" (ledgerboard SPEC *{spec}*: a gate is lifted by its person's answer; cadence.md §3.4.3)" + tail)
+    if moved:
+        return row("gates", "pass", "every person's gate removed is accounted for, and every one added has its sentence, "
+                   "an answer that lifts it (a decision) and a person the ledger's People: lists" + tail)
     return row("gates", "pass", "every decision gate removed is accounted for, and every one added has a board item"
                + tail)
 
 
 UNCOVERED_RE = re.compile(r"^(?P<tid>\S+) gains (?P<gate>decision \([^)]*\))")
+MOVED_GAIN_RE = r"^(?P<tid>{}) gains (?P<kind>decision|step) \("   # in a moved repo, with the id's shape (entry_id.py)
 
 
-def gate_fix(kind, text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def gate_fix(kind: str, text: str) -> str:
     """TD-244: an uncovered_decisions() refusal with the command that cures it, so a seat need not work it out."""
     m = UNCOVERED_RE.match(text) if kind == "decision-uncovered" else None
     if m:
@@ -2838,6 +2897,10 @@ def gate_fix(kind, text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, AN
                 "(cadence.md §3.4.3)")
     if kind == "decision-no-lift":
         return f"{text}: give it `--lift <the answer that ends the wait>` (cadence.md §3.4.3)"
+    m = re.match(MOVED_GAIN_RE.format(_ids().ID), text) if kind in ("gate-no-sentence", "gate-no-lift") else None
+    if m:
+        how = "ask {} --file <the question>" if m["kind"] == "decision" else 'step {} --step "<the step>"'
+        return f"{text}: `ledger.py {how.format(m['tid'])}`"
     return text
 
 
@@ -2848,62 +2911,77 @@ LOG_SOURCES = "docs/ledger/log-sources.toml"  # the repo's host-log sources (TD-
 PERSON_PATHS = (LOG_SOURCES,)
 
 
-def board_grants_changed(root, old, new, files):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def board_grants_changed(root: str, old: str, new: str, files: list[str]) -> list[str] | None:
     """TD-292 (ledgerboard v3.4, its plan D2/D4): what of the board's grants a change between two commits makes —
     ``["the board's Delegates: grants"]`` where ledgerboard's delegates_changed() reads the first `Delegates:`
     line's grants as differing, ``"the board's People:"`` where the `People:` names differ (case-folded, in any
     order: a grant is live only while its person is on it) — [] when it changes neither, and None when the
-    board at either end cannot be read. A `Swept:` stamp, or any other README.md line, is neither."""
-    base_t, head_t = _board_tree(root, old, files), _board_tree(root, new, files)
+    board at either end cannot be read. A `Swept:` stamp, or any other README.md line, is neither. In a moved repo the
+    lines are the ledger's, and the PR that moves it is held to what the board's said (_asking_tree(), TD-395)."""
+    base_t, head_t = _asking_tree(root, old, files), _asking_tree(root, new, files)
     if base_t is None or head_t is None or _odd_tree(base_t) or _odd_tree(head_t):
         return None
     lb = _lb()
     base, head = board_of(base_t), board_of(head_t)
 
-    def folded(board):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def folded(board: Any) -> list[str] | None:
         got = lb.board_people(board)
         return None if got is None else sorted(n.lower() for n in got)
+    was, now = moved_at(root, old), moved_at(root, new)
+    whose, moving = ("the ledger's" if was or now else "the board's"), (" (not as the board had it)" if now and not was else "")
     out = []
     # a grant is live only while the line is faultless (delegation_covers), so a change that clears a fault (a
     # second line dropped, a grant named twice merged) widens what a delegate may answer with the same grants
     if lb.delegates_changed(base, head) or bool(lb.delegates_problems(base)) != bool(lb.delegates_problems(head)):
-        out.append("the board's Delegates: grants")
+        out.append(f"{whose} Delegates: grants{moving}")
     if folded(base) != folded(head):
-        out.append("the board's People:")
+        out.append(f"{whose} People:{moving}")
     return out
 
 
-def row_person(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def _gone(root: str, old: str, new: str, paths: Iterable[str]) -> list[str]:
+    """Those of ``paths`` there at ``old`` and gone at ``new``: a rename shows the forge only its new name."""
+    return [p for p in paths if git(["cat-file", "-e", f"{old}:{p}"], cwd=root) is not None
+            and git(["cat-file", "-e", f"{new}:{p}"], cwd=root) is None]
+
+
+def _asking_touched(pr: dict[str, Any], root: str | None, old: str | None, new: str | None) -> set[str]:
+    """The files a PR changes, or takes away, whose preamble may say who may be asked: the board's README.md or its stub,
+    and the ledger's README.md, which says nothing of it before a repo moves (TD-395)."""
+    asks = (f"{BOARD_DIR}/{_lb().BOARD_README}", BOARD_STUB, LEDGER_README)
+    touched = {f for f in pr.get("files") or [] if f in asks}
+    if root and old and new:
+        touched |= set(_gone(root, old, new, asks))
+        if not (moved_at(root, old) or moved_at(root, new)):
+            touched.discard(LEDGER_README)
+    elif root and pr["state"] == "merged":
+        touched.discard(LEDGER_README)   # out of reach, and the row only warns: not checked, as the gates row's
+    return touched
+
+
+def row_person(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     """TD-230: the person row. An open PR that changes one of PERSON_PATHS fails it: the person reads and
     merges that PR, never a session. Merged, it is a ⚠ (a sweep never fails history). TD-292: so does one that
     changes the board's `Delegates:` grants or its `People:` (board_grants_changed()) — who may answer for the
-    person is the person's to change; a PR touching the board's preamble whose change cannot be read is unknown."""
+    person is the person's to change; a PR touching the board's preamble whose change cannot be read is unknown. In a
+    moved repo those lines are in the ledger's README.md, and are guarded there (TD-395)."""
     files = pr.get("files") or []
     hit = [p for p in PERSON_PATHS if p in files]
-    preamble = (f"{BOARD_DIR}/{_lb().BOARD_README}", BOARD_STUB)
-    touched = any(f in preamble for f in files)
-    if not touched and root and any(f.startswith("docs/") for f in files):
-        # a rename shows the forge only its new name: the preamble there at the base and gone at the head
-        old, new, why = pr_ends(pr, root)
-        touched = not why and any(git(["cat-file", "-e", f"{old}:{p}"], cwd=root) is not None
-                                  and git(["cat-file", "-e", f"{new}:{p}"], cwd=root) is None for p in preamble)
+    old, new, why = pr_ends(pr, root) if root and any(f.startswith("docs/") for f in files) else (None, None, None)
+    touched = _asking_touched(pr, root, old, new)
     if touched:
+        whose = "the ledger's or the board's" if LEDGER_README in touched else "the board's"
         if not root:
-            return row("person", "unknown", "the PR changes the board's preamble, and there is no clone to read "
+            return row("person", "unknown", f"the PR changes {whose} preamble, and there is no clone to read "
                        "whether it changes its Delegates: grants or People:")
-        old, new, why = pr_ends(pr, root)
-        got = None if why else board_grants_changed(root, old, new, files)
+        got = board_grants_changed(root, old, new, files) if old and new else None
         if got is None:
-            return row("person", "unknown", f"the PR changes the board's preamble, unreadable here "
+            return row("person", "unknown", f"the PR changes {whose} preamble, unreadable here "
                        f"({why or 'the board at either end'}), so a change to its Delegates: grants or People: "
                        "cannot be ruled out")
         hit += got
-    if not hit and root and any(f.startswith(LEDGER_DIR + "/") for f in files):
-        # a rename shows the forge only its new name: a person's path there at the base and gone at the head
-        old, new, why = pr_ends(pr, root)
-        if not why:
-            hit = [p for p in PERSON_PATHS if git(["cat-file", "-e", f"{old}:{p}"], cwd=root) is not None
-                   and git(["cat-file", "-e", f"{new}:{p}"], cwd=root) is None]
+    if not hit and root and old and new and any(f.startswith(LEDGER_DIR + "/") for f in files):
+        hit = _gone(root, old, new, PERSON_PATHS)
     if not hit:
         return row("person", "na", "the PR changes none of the person's paths")
     what = f"{', '.join(hit)} is the person's (TD-230)"
@@ -2955,8 +3033,8 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
     """TD-290 (TD-281 rule 7): a far-reaching build waits for the person at merge when its design's Go was not
     theirs. A PR whose title names a build — an entry `**Part of:**` a design with a review record holding a
     `Reach:` line — and which changes a file a base-tree `[far-reaching]` glob matches, fails while open
-    unless that record's `Go by:` names a person (on the board's `People:`, where the base board has one);
-    merged, a ⚠. The globs, the record and the board are all read from the base, never the PR."""
+    unless that record's `Go by:` names a person (on the board's `People:`, where the base board has one, or in a moved
+    repo the ledger's); merged, a ⚠. The globs, the record and that line are all read from the base, never the PR."""
     import fnmatch
     files = pr.get("files") or []
     named = title_entries(pr)
@@ -2979,7 +3057,7 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
     if not hit:
         return row("reach", "na", "the PR changes no far-reaching path")
     people, notes, bad, unverified = None, [], [], []
-    board = None
+    board, where = None, "board"
     for n in tds:
         entry = None
         for rev in (old, new):   # the build's entry at the base, else as the PR adds it (never the PR's edit of one)
@@ -3009,13 +3087,14 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
             bad.append(f"design {d}'s Go is by {go_by or 'nobody yet (no Go by: line)'}")
             continue
         if board is None:
-            tree = _board_tree(root, old)
+            tree = _asking_tree(root, old)
             board = board_of(tree) if tree is not None else False
+            where = "ledger" if moved_at(root, old) else "board"
             people = _lb().board_people(board) if board else None
         if people is None:
-            unverified.append(f"design {d}'s Go is by {who}, and the base has no board People: line to check the name against")
+            unverified.append(f"design {d}'s Go is by {who}, and the base has no {where} People: line to check the name against")
         elif who.lower() not in {p.lower() for p in people}:
-            bad.append(f"design {d}'s Go is by {who}, who is not on the board's People: ({', '.join(people)})")
+            bad.append(f"design {d}'s Go is by {who}, who is not on the {where}'s People: ({', '.join(people)})")
         else:
             notes.append(f"design {d}'s Go is by {who}")
     shown = ", ".join(hit[:3]) + (f" and {len(hit) - 3} more" if len(hit) > 3 else "")
@@ -3023,7 +3102,7 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
         what = f"{shown} far-reaching; " + "; ".join(unverified)
         if pr["state"] == "merged":
             return row("reach", "pass", f"⚠ {what}")
-        return row("reach", "unknown", f"{what} — add People: to the board, or the person merges this build (cadence.md §3.4.7)")
+        return row("reach", "unknown", f"{what} — add People: to the {where}, or the person merges this build (cadence.md §3.4.7)")
     if not bad:
         return row("reach", "na" if not any("Go is by" in x for x in notes) else "pass",
                    f"{shown} far-reaching; " + "; ".join(notes))
@@ -3085,7 +3164,7 @@ def _merged_pr_commits(pr):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, 
         return None
 
 
-def _tool_pr_commit(pr, root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _tool_pr_commit(pr: dict[str, Any], root: str) -> tuple[str, list[str]] | None:
     """(sha, files) of the one commit that is a tool-made PR's whole change, or None. That commit is
     the whole PR only when it is one commit: merged, a single-parent landed commit of a PR its forge
     says carried one commit (TD-224: not its subject, since a rebase merge leaves its last commit,
@@ -3104,7 +3183,8 @@ def _tool_pr_commit(pr, root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN00
             return None
     elif (git(["rev-list", "--count", f"{default_ref(root)}..{sha}"], cwd=root) or "").strip() != "1":
         return None
-    names = git(["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha], cwd=root)
+    # a submodule moved is a change too, whatever .gitmodules says to ignore
+    names = git(["diff-tree", "--no-commit-id", "--name-only", "--ignore-submodules=none", "-r", "-z", sha], cwd=root)
     return sha, [f for f in (names or "").split("\0") if f]
 
 
@@ -3270,16 +3350,25 @@ def _events_unproved(root: str, base: str, events: list[dict[str, str]]) -> list
     return out
 
 
-def _unseen_change(root: str, old: str, new: str, tree: _DocsTree, files: list[str]) -> str | None:
+def _unseen_change(root: str, old: str, new: str, tree: Mapping[str, str], files: list[str],
+                   base: Mapping[str, str] | None = None) -> str | None:
     """What a PR does to ``files`` that a verdict over the trees' text cannot see, or None: a file's mode, or bytes that
-    git_io's reading normalizes away (a carriage return, a byte that is no UTF-8)."""
+    git_io's reading normalizes away (a carriage return, a byte that is no UTF-8). With ``base``, the base's tree, a
+    file may also come, as a plain one, or go; without it each is changed in place."""
+    absent = "000000"
+
+    def as_read(sha: str, f: str, text: str | None) -> bool:
+        r = subprocess.run(["git", "-C", root, "cat-file", "blob", f"{sha}:{f}"], capture_output=True, check=False)
+        return r.returncode == 0 and text is not None and r.stdout == text.encode()
     for f in files:
         raw = git(["diff", "--raw", "--no-renames", old, new, "--", f], cwd=root)
         modes = (raw or "").lstrip(":").split()[:2]
-        if len(modes) != 2 or modes[0] != modes[1]:
+        comes_or_goes = base is not None and (modes == [absent, "100644"] or modes[1:] == [absent])
+        if len(modes) != 2 or modes[0] != modes[1] and not comes_or_goes:
             return f"{f} changes in its file mode, or its change cannot be read"
-        r = subprocess.run(["git", "-C", root, "cat-file", "blob", f"{new}:{f}"], capture_output=True, check=False)
-        if r.returncode != 0 or r.stdout != tree[f].encode():
+        # the base's bytes too: a file rewritten with other line ends alone reads as no change
+        if (base is not None and modes[0] != absent and not as_read(old, f, base.get(f))
+                or modes[1] != absent and not as_read(new, f, tree.get(f))):
             return f"{f} holds a carriage return or a byte that is no UTF-8, or cannot be read"
     return None
 
@@ -3322,6 +3411,58 @@ def row_sweep_lifts_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] |
     ordinary = row_review(pr)
     ordinary["detail"] += (f" — its title is a gate sweep's and it does not pass as its lifts ({reason}), so it takes "
                            "review (cadence.md §4.6.4)")
+    return ordinary
+
+
+def _not_the_write(pr: dict[str, Any], root: str, old: str, new: str) -> str | None:
+    """Why a PR titled as a person's write is not that write and nothing else, or None when it is."""
+    from ledgerboard import ledger as LBL
+    args = _verdict_args(pr, root, old, new)
+    if not args:
+        return NO_DATE
+    base, head, files, subject, commits, created, merged, _ = args
+    if commits != 1:
+        return "it is not one commit"
+    if pr["state"] != "merged" and pr["title"] != subject:   # the squash takes its subject from the title
+        return "the title is not its commit's subject"
+    if not (base.ok and head.ok):
+        return "its trees cannot be read"
+
+    def whole(tree: _DocsTree, sha: str) -> dict[str, str]:   # with the changed files outside docs/: the verdict takes no list of files
+        texts = {f: _show(root, sha, f) for f in files if f not in tree}
+        return {**dict(tree.items()), **{f: t for f, t in texts.items() if t is not None}}
+    was, now = whole(base, old), whole(head, new)
+    unseen = _unseen_change(root, old, new, now, files, was)
+    if unseen:
+        return unseen
+    got = LBL.person_pr_verdict(was, now, subject, created, merged)
+    return None if got["carve_out"] else got["review"][0][1]
+
+
+def row_person_write_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
+    """TD-395, ledgerboard v4.0 (SPEC *A person's write, judged*): in a moved repo, a tool's own PR titled
+    `<tool>: person <action> <args> (session n/a)`: the person's answer or press, a question or a step put to them, an
+    archive, a number given. person_pr_verdict() makes that write again from the base and compares every file, so
+    a PR that passes is the write and nothing else, and needs no comment: the `person-write` carve-out. Like the others
+    it proves the write's shape, never who pressed. Any other PR under that title takes ordinary review, its row
+    naming why. None in a repo that has not moved, under another title, or when its commits cannot be read."""
+    lb = _lb()
+    parts = lb.person_subject_parts(pr.get("title") or "") if root else None
+    if not root or parts is None:
+        return None
+    old, new, why = pr_ends(pr, root)
+    if why or not moved_at(root, old):
+        return None
+    reason = _not_the_write(pr, root, old, new)
+    if reason is None:
+        out = row("review", "pass", f"a person's write (ledgerboard SPEC *A person's write, judged*): {parts['action']} "
+                  f"{' '.join(parts['args'])}, one commit, every file as the writer makes it again from the base — no "
+                  "comment needed")
+        out["carve_out"] = "person-write"   # a tool merge, not a bypass, to --since's merged-outside list
+        return out
+    ordinary = row_review(pr)
+    ordinary["detail"] += (f" — its title is a person's write and it does not pass as one ({reason}), so it takes review "
+                           "(ledgerboard SPEC *A person's write, judged*)")
     return ordinary
 
 
@@ -3413,9 +3554,16 @@ def row_queue_edit_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | 
 
 def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     """The review row: the first a tool's carve-out gives, else the ordinary row. One that does not pass names
-    each carve-out that crashed before it."""
+    each carve-out that crashed before it. In a moved repo ledgerboard's one verdict (row_person_write_pr) stands in
+    place of the decide lift, the lift, the board edit and the append (TD-395)."""
     out, unread = None, []
-    for carve_out in (row_lift_pr, row_ledger_lift_pr, row_sweep_lifts_pr, row_board_edit_pr, row_queue_edit_pr):
+    carve_outs = (row_lift_pr, row_ledger_lift_pr, row_sweep_lifts_pr, row_board_edit_pr, row_queue_edit_pr)
+    try:
+        if root and (old := pr_ends(pr, root)[0]) and moved_at(root, old):
+            carve_outs = (row_person_write_pr, row_sweep_lifts_pr, row_queue_edit_pr)
+    except Exception as e:  # noqa: BLE001 — which kind of repo it is cannot be read, so no carve-out may pass it
+        carve_outs, unread = (), [f"the ledger's version: {type(e).__name__}: {e}"]
+    for carve_out in carve_outs:
         try:
             out = carve_out(pr, root)
         except Exception as e:  # noqa: BLE001 — whatever a carve-out trips on, the ordinary row still reads the comments

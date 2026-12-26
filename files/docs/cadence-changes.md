@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-25 — In a repo moved to `Ledgerboard: 4`, the merge check reads the person's questions and answers on the entry
+Do: there, file no board item for a gate you add: the `gates` row asks for its sentence, an answer that lifts and a person the ledger's `People:` lists, one gate to an entry. Take a gate off only with `ledger.py applied`, `found` or the person's own answer. The pull request that moves a repo keeps every gate, and its ledger's `People:` and `Delegates:` say what the board's said; a later change to either is the person's to merge. A tool's `person …` pull request passes review as `person-write`. A repo that has not moved is judged as before.
+See: `check_cadence.py --help`, the `review`, `gates` and `person` rows; ledgerboard's SPEC, *The merge check of a moved ledger*; TD-395.
+
 ## 2026-12-25 — The session start and /attention say what waits on the person from the ledger too
 Do: read the lines *on the ledger* as the board's: a question or step with no open board item now shows there, so file no item only to make it seen. In an unattended session take up the answers and unnumbered files it lists, and leave what it counts to the person. A line *ledger not read* means what waits there is not known: say so, and never read it as nothing waiting.
 See: cadence.md §3.9.1 to §3.9.3; TD-393.
