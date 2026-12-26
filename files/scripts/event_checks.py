@@ -107,12 +107,11 @@ class Runner:
         """(backend, slug) of the repo at ``root``, from its origin; ForgeUnreadable when the forge has
         no backend or is a host's this does not ask yet."""
         kind, slug = F.origin_forge(root)
-        host, _ = F._origin(root)
         if kind == "gitlab" and slug:
             return F.GitLab(slug=slug, per_call=self.timeout), slug
         if kind != "github" or not slug:
             raise F.ForgeUnreadable(f"{root.name}: origin names no repo a forge can be asked about")
-        if host not in (None, "github.com"):
+        if host := F.github_host(root):
             raise F.ForgeUnreadable(f"{root.name}: event checks read github.com repos only, not {host}")
         return F.GitHub(slug=slug, per_call=self.timeout), slug
 
