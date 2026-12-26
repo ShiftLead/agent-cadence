@@ -53,6 +53,19 @@ git commit -q --allow-empty -m topic-work
 blocked "push HEAD:main from a topic branch -> blocked" main origin HEAD:main
 blocked "push topic:refs/heads/main -> blocked" main origin topic:refs/heads/main
 
+# --- 2b) a source typed with spaces: git hands the hook the local ref as typed, so the line has more than four
+#      fields and is read from its end (TD-406)
+git commit -q --allow-empty -m 'some words here'
+blocked "push 'HEAD^{/some words}:refs/heads/main' -> blocked" main origin 'HEAD^{/some words}:refs/heads/main'
+blocked "push 'HEAD^{/some words here}:refs/heads/main' -> blocked" main origin 'HEAD^{/some words here}:refs/heads/main'
+git commit -q --allow-empty -m 'a b refs/heads/main c'
+out=$(git push origin 'HEAD^{/a b refs/heads/main c}:refs/heads/spaced' 2>&1); rc=$?
+[ $rc -eq 0 ] && [ "$(remote spaced)" = "$(git rev-parse HEAD)" ] \
+    && ok "a source whose words name main pushes to a topic branch" || bad "spaced topic: rc=$rc $out"
+# this clone's hook has no check_secrets.py beside it, so the hook itself names the commits that were not scanned
+grep -q "not scanned (cadence.md §7.20): $(git rev-parse HEAD)" <<< "$out" \
+    && ok "  ... and the not-scanned line names the pushed commit" || bad "spaced not-scanned line: $out"
+
 # --- 3) deleting main is a push to main too
 blocked "push --delete main -> blocked, main survives" main origin --delete main
 blocked "push :main -> blocked" main origin :main
