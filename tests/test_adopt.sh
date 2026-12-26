@@ -104,6 +104,9 @@ out=$(adopt --prefix SL "$T"); rc=$?
 [ $rc -eq 2 ] && [[ "$out" == *"the ledger it seeds"*"no person to name: give --person <name>"* ]] && [ ! -e "$T/AGENTS.md" ] && [ ! -e "$T/docs/ledger" ] \
     && out=$(adopt --prefix SL --person alex "$T") && grep -qx 'People: alex' "$T/docs/ledger/README.md" && ! grep -q WARN.*--person <<< "$out" \
     && ok "--prefix with nobody named is refused, nothing written, even with no board seeded; --person cures it" || bad "--prefix no person rc=$rc: $out"
+T="$TMP/t437d"; newrepo "$T"; out=$(adopt --prefix SL --person "bad name" "$T"); rc=$?; out2=$(adopt --prefix SL --person "sam, Sam" "$T"); rc2=$?
+[ $rc -eq 2 ] && [[ "$out" == *"--person gives 'bad name', not a name the ledger's People: line reads"* ]] && [ $rc2 -eq 2 ] && [[ "$out2" == *"names a person twice"* ]] && [ ! -e "$T/docs" ] \
+    && ok "--prefix: a name the ledger's line cannot read, or one given twice, is refused, nothing written" || bad "--prefix bad person rc=$rc/$rc2: $out / $out2"
 T="$TMP/t358b"; newrepo "$T"; out=$(adopt --prefix utf "$T"); rc=$?
 [ $rc -ne 0 ] && [ -z "$(git -C "$T" status --porcelain)" ] && ok "a name that cannot be one is refused, nothing written" || bad "--prefix utf rc=$rc: $out"
 
