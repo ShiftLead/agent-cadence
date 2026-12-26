@@ -1517,10 +1517,11 @@ def worktrees(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
 _FETCHED = set()
 
 
-def fetch_once(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def fetch_once(root: str) -> None:
     if root not in _FETCHED:  # once per run, not once per merged PR in a --since window
         _FETCHED.add(root)
-        git(["fetch", "-q", "origin"], cwd=root)
+        # never the clone's origin/HEAD, which git 2.48 and later would set here: row_base reads the default branch from it
+        git(["-c", "remote.origin.followRemoteHEAD=never", "fetch", "-q", "origin"], cwd=root)
 
 
 def landed(root, wt, branch, fetch=True):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
