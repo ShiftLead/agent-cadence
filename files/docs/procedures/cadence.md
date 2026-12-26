@@ -133,7 +133,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         (`ledger.py note TD-<n> "…"`).
       - `item` — **in a moved repo** (its ledger declares `Ledgerboard: 4`, cadence §3.3): if the design's entry
         already asks this question and no answer stands on it, nothing: it is up. Otherwise file the builds the first time, each
-        `Part of` the design (on a later question, bring the filed ones into line instead); drop a bought round's entry from its Blocked by
+        `Part of` the design (on a later question, bring the filed ones into line instead); drop a bought round's entry from its Blocked by and each covered build's
         (`ledger.py set TD-<n> --blocked-by "<what else is there>"`, the gate kept) and archive that entry; then ask on the design's entry,
         `ledger.py ask TD-<n> --file <file>` (cadence §3.3.9): the Ask, its Context opening with the synopsis's path,
         the review record's beside it, then what §4.8.19 lists, the three Answers, `**Lifts:** Go`, and `**Covers:**` with every held
@@ -163,7 +163,8 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    the revision (as `revise` does). A bought round (`One more round`) always runs under an entry
    of its own (`Kind: design-first`, Owner your own lane, claimed by you), never `Part of` the
    design: the PR that files it also adds it to the design's hold
-   (`ledger.py set TD-<n> --blocked-by "TD-<round>, decision (<person>)"`). At its end, a later
+   (`ledger.py set TD-<n> --blocked-by "TD-<round>, decision (<person>)"`), and in a moved repo to each covered
+   build's Blocked by the same way, so that a `Go` given meanwhile lets none of them start. At its end, a later
    PR runs `item`, which gives the design its new Ask, drops `TD-<round>` and archives the
    round's entry (cadence.md §4.8.22, TD-291).
 

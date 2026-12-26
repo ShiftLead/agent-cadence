@@ -6,7 +6,7 @@ Known issues, compromises, and deferred work. Add an entry any time a problem is
 
 **This directory holds the ledger:** one `TD-NNN.md` per open entry, and `archive/` (made by the first archive) for the resolved ones. When an entry is fully resolved, `scripts/ledger.py archive TD-n` moves it there and replaces **Fix** with the resolution date plus a pointer to whichever doc/code now carries the lasting content. An entry that is only *partly* resolved stays open, with what shipped and what remains spelled out in its **Status**.
 
-**What needs the person** (cadence.md §3.3) goes by the `Ledgerboard:` line above. With 4 it is here, on the entry it is about, written with `scripts/ledger.py ask` or `step`, and this file has the `People:` line that says who may be asked, and the sweep stamps. With a lower number it is on the board, `docs/user_attention/`, beside the entry's gate.
+**What needs the person** (cadence.md §3.3) goes by the `Ledgerboard:` line above. With 4 it is on its entry here; with a lower number, on the board, `docs/user_attention/`.
 
 The format is defined once in ShiftLead/ledgerboard's [`SPEC.md`](https://github.com/ShiftLead/ledgerboard/blob/main/SPEC.md); the `scripts/ledgerboard/` package reads it.
 

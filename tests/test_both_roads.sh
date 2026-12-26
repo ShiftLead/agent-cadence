@@ -5,7 +5,9 @@
 # Asserts, of the real files/docs/:
 #   - each rule of cadence.md that names the board, a board item or its kinds says the moved repo's road too, and
 #     first, but for the rules listed below, which send nobody to the board with what needs the person
-#   - so does each line of a guide, and each procedure, skill pointer and seed as a whole
+#   - so does each line of a guide, each skill pointer and seed as a whole, and each step of a procedure or of
+#     AGENTS.md that says where to write or read what needs the person
+#   - each `ledger.py <word>` the docs and AGENTS.md give is a command ledger.py has
 #   - the check fails for a rule, and for a guide's line, that loses its moved road
 #   - §3.3.9's question, given to `ledger.py ask` as the page prints it, is written in a moved ledger, passes the
 #     ledger's check, and is one the `gates` row takes; with no answers it is not, as the rule says
@@ -61,7 +63,7 @@ for n in sorted(set(NEITHER) - seen):
 for g in sorted((docs / "guides").glob("*.md")):
     for line in g.read_text(encoding="utf-8").splitlines():
         # a rule named only for reading, and the list of rules in no guide, say where to read and not where to write
-        if re.search(r"\bboard\b", line) and not MOVED.search(line) and not re.match(r"- (?:§[\d.]+: |you |it )", line):
+        if re.search(r"\bboard\b", line) and not MOVED.search(line) and not re.match(r"- [^§]*(?:: §|§[\d.]+: )", line):
             print(f"guides/{g.name} names the board and not a moved repo's road: {line}")
 whole = [docs / "procedures" / f"{n}.md" for n in ("attention", "cadence", "stranded-work")]
 whole += [files / "AGENTS.md", docs / "ledger/README.md", docs / "user_attention/README.md"]
@@ -70,12 +72,32 @@ for p in whole:
     text = p.read_text(encoding="utf-8")
     if not re.search(r"\bboard\b", text) or not MOVED.search(text):
         print(f"{p.relative_to(files)} does not say both roads")
+# (file, the words a passage opens with): the passage, up to the next blank line, says the moved road
+for name, opens in ((docs / "procedures/cadence.md", "      - `item` — "), (docs / "procedures/cadence.md", "   of its own (`Kind: design-first`"),
+                    (docs / "procedures/stranded-work.md", "1. **What waits on the person**"),
+                    (docs / "procedures/stranded-work.md", "After delivering the report, update"),
+                    (docs / "procedures/attention.md", "**Where what needs the person is**"),
+                    (docs / "procedures/attention.md", "**When the user answers"),
+                    (files / "AGENTS.md", "It names what waits on the person"), (files / "AGENTS.md", "The rules themselves are"),
+                    (files / "AGENTS.md", "**Lifting a person's gate")):
+    _, found, rest = name.read_text(encoding="utf-8").partition("\n" + opens)
+    if not found or not MOVED.search(rest.split("\n\n")[0].split("\n      - `revise`")[0]):
+        print(f"{name.relative_to(files)}: the passage {opens.strip()!r} is gone or lost a moved repo's road")
 if len(seen) < 60:
     print(f"only {len(seen)} rules that name the board were read")
 PY
 roads() { PYTHONPATH="$DC/files/scripts" python3 "$TMP/roads.py" "$1" 2>&1; }
 out=$(roads "$DC/files")
 [ -z "$out" ] && ok "every rule, guide, procedure, pointer and seed that names the board says the moved repo's road, first" || bad "one road: $out"
+
+words() {  # words FILES-DIR: the ledger.py commands the texts give that ledger.py does not have
+  grep -rhoE 'ledger\.py [a-z][a-z-]+' "$1/docs/cadence.md" "$1/docs/procedures" "$1/docs/guides" "$1/docs/ledger" "$1/AGENTS.md" | awk '{print $2}' | sort -u > "$TMP/words"
+  # an unknown word goes to the reader's own parser, whose --help exits 0 too: so its usage line is read
+  [ "$(wc -l < "$TMP/words")" -ge 12 ] || echo "only $(wc -l < "$TMP/words") commands were read"
+  # `migrate` was a command of an older release, which §2.12.4 names as such
+  while read -r w; do [ "$w" = migrate ] || python3 "$DC/files/scripts/ledger.py" "$w" --help 2>&1 | head -1 | grep -qE "^usage: ledger\.py $w( |$)" || echo "$w"; done < "$TMP/words"
+}
+out=$(words "$DC/files"); [ -z "$out" ] && ok "every ledger.py command the texts give is one it has" || bad "no such command: $out"
 
 broken() {  # broken LABEL WANT FILE SED-SCRIPT: the check names it, on a copy
   rm -rf "$TMP/b"; mkdir "$TMP/b"; cp -r "$DC/files/docs" "$DC/files/AGENTS.md" "$DC/files/.claude" "$DC/files/.agents" "$TMP/b/"
@@ -85,7 +107,14 @@ broken() {  # broken LABEL WANT FILE SED-SCRIPT: the check names it, on a copy
 broken "a rule that loses its moved road fails" "§3.4.4 names*" docs/cadence.md '/^- \*\*§3\.4\.4\*\*/s/$/ Else ask on the board./'
 broken "a rule that gives the board first fails" "§3.3.7 gives*" docs/cadence.md '/^- \*\*§3\.3\.7\*\*/s/In a moved repo/In any other repo, the board. In a moved repo/'
 broken "a guide's line that names the board alone fails" "guides/auditor.md*" docs/guides/auditor.md 's/^- \*\*§3\.6\*\* .*/&\n- Put it on the board./'
-broken "a seed that names the board alone fails" "AGENTS.md*" AGENTS.md 's/`Ledgerboard: 4`/it/g'
+broken "a seed that names the board alone fails" "docs/user_attention/README.md*" docs/user_attention/README.md 's/moved repo//;s/With 4/Now/'
+broken "AGENTS.md's first word on it that loses its moved road fails" "AGENTS.md*It names*" AGENTS.md '/^It names what waits/s/`Ledgerboard: 4`/it/'
+broken "a new guide line for a session that names the board alone fails" "guides/session.md*" docs/guides/session.md '$a- you put work on the board'
+broken "the end-of-rounds step that loses its moved road fails" "docs/procedures/cadence.md*item*" docs/procedures/cadence.md '/^      - `item` — /s/in a moved repo/here/;/^      - `item` — /s/`Ledgerboard: 4`/it/'
+broken "the sweep's first step that loses its moved road fails" "docs/procedures/stranded-work.md*What waits*" docs/procedures/stranded-work.md 's/\*\*In a moved repo (`Ledgerboard: 4`)\*\*/There/'
+broken "the answer's paragraph that loses its moved road fails" "docs/procedures/attention.md*answers*" docs/procedures/attention.md 's/^\*\*When the user answers a question or a step in a moved repo\*\*/**When the user answers**/'
+sed -i 's/`ledger\.py found/`ledger.py close/' "$TMP/b/docs/cadence.md"
+[ "$(words "$TMP/b")" = close ] && ok "a command ledger.py does not have fails" || bad "the unknown command: $(words "$TMP/b")"
 
 # §3.3.9's question, as the page prints it
 R="$TMP/r"; git init -q -b main "$R"; mkdir -p "$R/docs/ledger"
