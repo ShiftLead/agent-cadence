@@ -439,7 +439,7 @@ MARKER_RE = re.compile(r"\[cadence-baseline: ([A-Z]+[0-9]+(?:, [A-Z]+[0-9]+)*)\]
 OPENS_RE = re.compile(r"#\s*(?i:noqa)")    # the first of a line decides, even one ruff cannot read: it voids what follows
 MARKER_LIKE_RE = re.compile(r"\s*\[cadence-baseline\b[^\]]*\]?")
 # A comment that excuses more than its line, as ruff reads one, and the `enable` that ends a `disable`.
-# It obeys `ignore` after another comment too, and the other bracketed forms only where they open the comment.
+# It obeys `ignore` after another comment too, where that trails code, and the other bracketed forms only where they open the comment.
 WIDE_RE = re.compile(r"#\s*(?P<noqa>(?:ruff|flake8)\s*:\s*(?i:noqa))(?:\s*:\s*(?P<codes>[A-Z]+[0-9]+(?:[\s,]*[A-Z]+[0-9]+)*))?"
                      r"|(?:^#\s*ruff\s*:\s*(?=file-ignore|disable|enable)|#\s*ruff\s*:\s*(?=ignore))(?P<form>(?:file-)?ignore|disable|enable)\s*\[(?P<list>[^\]]*)\]")
 HAS_EXCUSE = r"noqa|cadence-baseline|ruff[[:space:]]*:"   # in git's regex: every file one of the above can be in
