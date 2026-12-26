@@ -1,26 +1,32 @@
 #!/usr/bin/env python3
 # SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/scripts/check_tmp.py
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
-"""Is the shared temp filesystem about to run out? (TD-154, cadence.md §3.9.5, §3.9.6)
+"""Is a temp filesystem this session uses about to run out? (TD-154, cadence.md §3.9.5, §3.9.6)
 
-    check_tmp.py --hook      SessionStart (cadence_hooks.sh): one line, only when the temp
-                             filesystem is WARN_PERCENT or more used — of its inodes or its space
-    check_tmp.py --report    /attention: the same line always, and past WARN_PERCENT the largest
+    check_tmp.py --hook      SessionStart (cadence_hooks.sh): one line for each temp filesystem
+                             that is WARN_PERCENT or more used — of its inodes or its space
+    check_tmp.py --report    /attention: a line for each always, and past WARN_PERCENT the largest
                              top-level directories by inode count, with the cleanups for the
                              person to run
 
-Every session on a machine shares one temp directory: Claude Code writes each command's output
+Every session on a machine shares its temp space: Claude Code writes each command's output
 file and each session's scratchpad there, and test runners their run directories. On 2026-10-26
 one machine's /tmp (a tmpfs) ran out of inodes with 7.8 GB of space free: `df -h` looked healthy,
 every session could no longer start a command, and the cause was found by hand. The fill took
 weeks, so a line at session start names it days early. Inodes and space are both read, because
 either one running out stops every session.
 
-The directory is the one Claude Code uses: $CLAUDE_CODE_TMPDIR, else $TMPDIR, else /tmp. Past
-CRITICAL_PERCENT the line says sessions are about to fail. --report's walk counts entries under
-each top-level directory, one pass, stopped at WALK_BUDGET seconds (a count cut short says so).
+Two directories are read (TD-423): /tmp, which every command on the machine shares, and the session's
+own, the one Claude Code uses: $CLAUDE_CODE_TMPDIR, else $TMPDIR, else /tmp. ShiftLead gives each
+session one of its own, under /tmp or on another disk. Where both are on one filesystem it has one
+line, which names /tmp. Past CRITICAL_PERCENT the line says sessions are about to fail. --report's
+walk counts entries under each top-level directory of each directory whose filesystem is past
+WARN_PERCENT, one pass, stopped at WALK_BUDGET seconds (a count cut short says so).
+$AGENT_CADENCE_SHARED_TMP names a directory to read in place of /tmp: the tests set it, so that none
+reads or reaps the live one.
 
-Past WARN_PERCENT both modes reap the running user's own known leftovers (TD-223): an entry directly
+Past WARN_PERCENT both modes reap the running user's own known leftovers (TD-223), in each directory
+whose filesystem is past it, once every line of figures is printed: an entry directly
 under the temp directory (never the directory itself) owned by this user, unchanged for REAP_AGE
 seconds (a day) — nothing in its tree newer, since a live tree is written at depth — and named as
 tempfile and mktemp name directories (``tmp`` + 8, ``tmp.`` + 10) or ``precheck-*`` (precheck.py's clean
@@ -29,8 +35,9 @@ writable first. Two more shapes are reaped where the inodes were found going (TD
 session folder, ``claude-<uid>/<project>/<session uuid>/`` (scratchpads and command output files),
 nothing in it changed for SESSION_AGE seconds (3 days: a resumed session expects its scratchpad), and,
 in each ShiftLead seat's own temp dir (``<name>-<uid>/<seat>/``, owned by this user), that seat's
-``pytest-of-<user>/pytest-*`` and Claude Code session folders, by the same rules. All of it within
-REAP_BUDGET seconds a run, listing and removing together, an entry in progress finished (--report,
+``pytest-of-<user>/pytest-*`` and Claude Code session folders, by the same rules. The session's own
+directory is never reaped from /tmp, however old, nor is one that holds it. All of it within
+REAP_BUDGET seconds a run, listing and removing together and both directories sharing it, an entry in progress finished (--report,
 which the person runs by hand, gets WALK_BUDGET; the rest next time). Nothing is reaped when the
 directory is ``/``, the home directory or above it, or inside ``~/.claude`` (transcripts are kept).
 It says what it removed and the entries it freed. Nothing else is removed: the directory is shared,
@@ -50,6 +57,10 @@ import shutil
 import stat
 import sys
 import time
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
 
 WARN_PERCENT = 80
 CRITICAL_PERCENT = 95
@@ -61,10 +72,17 @@ REAP_PATTERNS = ("tmp*", "precheck-*")   # top-level names reaped; and pytest-* 
 TMP_NAME_RE = re.compile(r"tmp(?:[a-z0-9_]{8}|\.[A-Za-z0-9]{10})")
 REAP_BUDGET = 2.0    # seconds of reaping a run spends (the hook runs under a bound); the rest is next time
 SESSION_AGE = 3 * 86400   # a Claude Code session folder's age before it is reaped: a resumed session expects it (TD-296)
+LEFT = " (left for next time)"   # said after an entry the budget ran out before
 SESSION_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")   # its name, a session id
 
 
+def shared_dir() -> str:
+    """The temp directory every command on the machine shares (TD-423). The variable is the tests' seam."""
+    return os.environ.get("AGENT_CADENCE_SHARED_TMP", "").strip() or "/tmp"
+
+
 def tmp_dir() -> str:
+    """The session's own temp directory: the one Claude Code uses."""
     for var in ("CLAUDE_CODE_TMPDIR", "TMPDIR"):
         v = os.environ.get(var, "").strip()
         if v:
@@ -86,6 +104,24 @@ def usage(path: str) -> dict | None:
     inodes = math.ceil(100 * used_i / st.f_files) if st.f_files else 0
     return {"inodes": inodes, "used_i": used_i, "files": st.f_files,
             "space": space, "used_b": used_b * st.f_frsize, "size_b": (used_b + st.f_bavail) * st.f_frsize}
+
+
+def device(path: str) -> int | None:
+    """Which filesystem holds ``path``, or None when it cannot be read."""
+    try:
+        return os.stat(path).st_dev
+    except OSError:
+        return None
+
+
+def filesystems(shared: str, own: str) -> list[tuple[list[str], dict | None]]:
+    """(its directories, its use) for each filesystem the two directories are on, ``shared``'s first and
+    named by it (TD-423). One directory under two names counts once; a use of None could not be read."""
+    if os.path.realpath(shared) == os.path.realpath(own):
+        return [([shared], usage(shared))]
+    if (dev := device(shared)) is not None and dev == device(own):
+        return [([shared, own], usage(shared))]
+    return [([shared], usage(shared)), ([own], usage(own))]
 
 
 def _gb(n: float) -> str:
@@ -233,7 +269,7 @@ def _subdirs(path: str, uid: int) -> list[str]:
 
 
 def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | None = None,  # noqa: C901  [cadence-baseline: C901]
-             budget: float = REAP_BUDGET, nested: bool | None = None) -> list[str]:
+             budget: float = REAP_BUDGET, nested: bool | None = None, keep: tuple[str, ...] = ()) -> list[str]:
     """The user's own known leftovers in the temp directory ``path`` (TD-223): entries directly under it
     named by ``patterns`` (``tmp*`` only as tempfile and mktemp name them), and ``pytest-*`` under this
     user's own ``pytest-of-<user>/``, owned by this user, nothing in them changed for REAP_AGE seconds.
@@ -241,20 +277,24 @@ def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | 
     gets no more), TD-296's shapes too: Claude Code session folders ``claude-<uid>/<project>/<uuid>/``
     idle SESSION_AGE seconds, and in each seat dir ``<name>-<uid>/<seat>/`` its ``pytest-of-<user>/pytest-*``
     and session folders. Never ``path`` itself, never another user's, never a symlink or anything under
-    one, and nothing when ``path`` is ``/`` or the home directory or above it."""
+    one, never a directory that is or holds one of ``keep``, and nothing when ``path`` is ``/`` or the home directory or above it."""
     now = time.time() if now is None else now
     deadline = time.monotonic() + budget
     uid, user = os.getuid(), os.environ.get("USER") or os.environ.get("LOGNAME") or ""
     nested = patterns == REAP_PATTERNS if nested is None else nested
     found: list[str] = []
+    kept = [os.path.realpath(k) + "/" for k in keep]
     if not _safe_root(path):
         return found
 
-    def scan(d: str, pats: tuple[str, ...], age: float = REAP_AGE, named=None) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def scan(d: str, pats: tuple[str, ...], age: float = REAP_AGE,
+             named: Callable[[str], object] | None = None) -> None:
         try:
             with os.scandir(d) as it:
                 for e in it:
                     if not (named(e.name) if named else _named(e.name, pats)) or e.is_symlink():
+                        continue
+                    if any(k.startswith(os.path.realpath(e.path) + "/") for k in kept):
                         continue
                     if e.stat(follow_symlinks=False).st_uid == uid and _idle(e.path, now - age, deadline):
                         found.append(e.path)
@@ -280,16 +320,16 @@ def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | 
 
 
 def reap(path: str, patterns: tuple[str, ...] = REAP_PATTERNS,
-         budget: float = REAP_BUDGET) -> tuple[list[str], int, list[str]]:
+         budget: float = REAP_BUDGET, keep: tuple[str, ...] = ()) -> tuple[list[str], int, list[str]]:
     """Remove ``reapable(path)`` within ``budget`` seconds, listing and removing together (the hook runs
     under a 3 s bound; an entry in progress is finished, so one large tree can run over): (removed, entries freed, not removed — each one that failed, then any left when
     the budget ran out)."""
     removed, freed, failed = [], 0, []
     deadline = time.monotonic() + budget
-    todo = reapable(path, patterns, budget=budget)
+    todo = reapable(path, patterns, budget=budget, keep=keep)
     for i, e in enumerate(todo):
         if time.monotonic() > deadline:
-            failed += [f"{x} (left for next time)" for x in todo[i:]]
+            failed += [x + LEFT for x in todo[i:]]
             break
         n = _entries(e) if os.path.isdir(e) else 1
         if force_rmtree(e):
@@ -298,6 +338,27 @@ def reap(path: str, patterns: tuple[str, ...] = REAP_PATTERNS,
         else:
             failed.append(e)
     return removed, freed, failed
+
+
+def shares(dirs: list[str], budget: float) -> Iterator[tuple[str, float]]:
+    """Each directory with the seconds it may take: an equal share of what is left of the one ``budget``, so
+    the first cannot starve the next, and the last gets all the others did not use."""
+    deadline = time.monotonic() + budget
+    for i, d in enumerate(dirs):
+        yield d, max(0.0, deadline - time.monotonic()) / (len(dirs) - i)
+
+
+def reap_all(dirs: list[str], budget: float, keep: tuple[str, ...]) -> tuple[list[str], int, list[str]]:
+    """``reap`` over each directory, inside one ``budget``. A leftover two walks find (one directory can be
+    under the other) is told once, as the later walk left it. ``keep`` goes to every walk."""
+    removed: list[str] = []
+    freed, failed = 0, {}   # failed: its real path, and how it is told
+    for d, share in shares(dirs, budget):
+        gone, n, left = reap(d, budget=share, keep=keep)
+        removed += gone
+        freed += n
+        failed |= {os.path.realpath(x.removesuffix(LEFT)): x for x in left}
+    return removed, freed, [x for real, x in failed.items() if os.path.lexists(real)]
 
 
 def reaped_line(removed: list[str], freed: int, failed: list[str]) -> str | None:
@@ -319,37 +380,47 @@ def cleanups(path: str) -> list[str]:
     ]
 
 
+def report_largest(dirs: list[str]) -> None:
+    """--report past the threshold: the largest directories in each of ``dirs``, then the cleanups for the person."""
+    for path, share in shares(dirs, WALK_BUDGET):
+        counts, done = largest(path, share)
+        if counts:
+            print(f"  the largest directories in {path}, by entries" + ("" if done else f" (the walk stopped at {share:.0f}s: counts are at least these, and later directories were not read)") + ":")
+            for n, name in counts[:TOP]:
+                print(f"    {n:>10,}  {path}/{name}")
+    print("  cleanups for the person to run (never run by a session — the files may be other sessions'; "
+          "the user's own aged tmp*, precheck-*, pytest-* and Claude Code session folders are reaped above):")
+    for path in dirs:
+        for c in cleanups(path):
+            print(f"    {c}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = ap.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--hook", action="store_true", help="SessionStart: a line only past the threshold")
-    mode.add_argument("--report", action="store_true", help="/attention: the line, and the largest directories")
+    mode.add_argument("--hook", action="store_true", help="SessionStart: a line for each temp filesystem past the threshold")
+    mode.add_argument("--report", action="store_true", help="/attention: a line for each always, and the largest directories past the threshold")
     a = ap.parse_args(argv)
-    path = tmp_dir()
-    u = usage(path)
-    if u is None:
-        if a.report:
-            print(f"{path}: cannot read its filesystem's use — not checked")
+    over: list[str] = []
+    both = (shared_dir(), tmp_dir())
+    for dirs, u in filesystems(*both):
+        if u is None:
+            if a.report:
+                print(f"{dirs[0]}: cannot read its filesystem's use — not checked")
+            continue
+        past = max(u["inodes"], u["space"]) >= WARN_PERCENT
+        if past:
+            over += dirs
+        if past or a.report:
+            print(line(dirs[0], u), flush=True)   # each before any reap, so a hook cut short by its bound still said it
+    if not over:
         return 0
-    over = max(u["inodes"], u["space"]) >= WARN_PERCENT
-    if a.hook and not over:
-        return 0
-    print(line(path, u), flush=True)   # before the reap, so a hook cut short by its bound still said it
-    said = reaped_line(*reap(path, budget=WALK_BUDGET if a.report else REAP_BUDGET)) if over else None
+    # the session's own directory first: it is the small one, and leaves the shared one the rest of the time
+    said = reaped_line(*reap_all(over[::-1], WALK_BUDGET if a.report else REAP_BUDGET, keep=both))
     if said:
         print(said)
-    if a.hook:
-        return 0
-    if over:
-        counts, done = largest(path)
-        if counts:
-            print(f"  the largest directories in {path}, by entries" + ("" if done else f" (the walk stopped at {WALK_BUDGET:.0f}s: counts are at least these, and later directories were not read)") + ":")
-            for n, name in counts[:TOP]:
-                print(f"    {n:>10,}  {path}/{name}")
-        print("  cleanups for the person to run (never run by a session — the files may be other sessions'; "
-              "the user's own aged tmp*, precheck-*, pytest-* and Claude Code session folders are reaped above):")
-        for c in cleanups(path):
-            print(f"    {c}")
+    if a.report:
+        report_largest(over)
     return 0
 
 

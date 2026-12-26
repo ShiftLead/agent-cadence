@@ -15,7 +15,7 @@ parsing, ordering, or roster reading (spec: cadence.md §Machine scope).
 python3 scripts/nudge_user_attention.py --report --own-board "$(git rev-parse --show-toplevel)/docs/user_attention.md"  # /attention
 python3 scripts/nudge_user_attention.py --report                    # /attention all
 python3 scripts/nudge_user_attention.py --report --repo <name>      # /attention <repo>
-python3 scripts/check_tmp.py --report                               # every form: this machine's temp filesystem (TD-154)
+python3 scripts/check_tmp.py --report                               # every form: this machine's temp filesystems (TD-154)
 ```
 
 **Where what needs the person is** depends on the repo (cadence.md §3.3): in a moved one, whose ledger declares `Ledgerboard: 4`, on its ledger's entries alone, its board holding notes; in any other on its board, and on the ledger where no item asks it. The report reads both kinds, and so does what follows.
@@ -71,7 +71,7 @@ say so, and never read it as nothing waiting.
 
 ## Present
 
-The **temp filesystem** line from `check_tmp.py --report` goes after the boards. It always gives one line of inode and space use for the temp directory every session on this machine shares. Past 80% it first reaps the user's own aged `tmp*`, `precheck-*` and `pytest-*` and says so (TD-223), then adds the largest directories and the cleanups. Show the reaped line as it is, and the cleanups as commands for the person to run, and never run one yourself: the directory is shared, and the files may be other sessions'.
+The **temp filesystem** lines from `check_tmp.py --report` go after the boards. It always gives a line of inode and space use for `/tmp`, which every session on this machine shares, and a second for the session's own temp directory where that is on another filesystem, as in ShiftLead (TD-423). For each past 80% it first reaps the user's own known leftovers (cadence.md §3.9.6) and says so, then adds the largest directories in each directory there and the cleanups. Show the reaped line as it is, and the cleanups as commands for the person to run, and never run one yourself: `/tmp` is shared, and the files may be other sessions'.
 
 A **your cadence layers** section at the end names one of your own layers (cadence.md §9.18) whose layer file has an uncommitted edit, or whose clone has a commit not pushed. That edit is on this machine alone, so say to commit and push it in that repo. The same section says when the last memory harvest (its `Harvested:` stamp in the layer file, cadence.md §7.13) is over a month old: offer `/memory-harvest`, which the person starts in any cadence repo.
 

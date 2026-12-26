@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — The check on temp space reads `/tmp` as well as the session's own temp directory
+Do: expect up to two lines at session start and in `/attention`, one for each filesystem past 80%, and tell the person of each: a line may name `/tmp` though your own directory is elsewhere. A test that runs `check_tmp.py` sets `AGENT_CADENCE_SHARED_TMP` to a directory of its own, besides `CLAUDE_CODE_TMPDIR`, or it reads and reaps the live `/tmp`.
+See: cadence.md §3.9.5, §3.9.6; `check_tmp.py --help`; TD-423.
+
 ## 2026-12-26 — The pushed message and `/attention remote` read the ledger of a moved repo
 Do: where a schedule runs `nudge_user_attention.py --board <path>` for a repo moved to `Ledgerboard: 4`, keep it, naming the path a board would have if there is none, and have it run `git fetch` there first. In `/attention remote`, a *ledger not read* line means what waits there is not known: say so, and never read it as nothing waiting.
 See: cadence.md §3.9.4, §9.5; `nudge_user_attention.py --help`; procedures/attention.md; TD-434.

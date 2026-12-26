@@ -2,6 +2,8 @@
 # check_tmp.py (TD-154): one line at session start when the shared temp filesystem is past 80% of
 # its inodes or space, and /attention's report naming the largest directories with the cleanups
 # for the person. Offline: os.statvfs is stubbed in-process; the walk runs over a temp directory.
+# No case may read or reap the live /tmp (TD-423): AGENT_CADENCE_SHARED_TMP is exported for every one, and
+# the guard below, loaded into every python3 here, refuses to read the live one and notes who tried.
 set -u
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/check_tmp.py"
@@ -13,11 +15,25 @@ PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
+mkdir -p "$TMP/site"; export PYTHONPATH="$TMP/site" LIVE_LOG="$TMP/live.log"; : > "$LIVE_LOG"
+cat > "$TMP/site/sitecustomize.py" <<'PY'
+import os, sys
+def refuse(what, path):
+    if isinstance(path, (str, bytes)) and os.path.realpath(os.fsdecode(path)) == os.path.realpath("/tmp"):
+        with open(os.environ["LIVE_LOG"], "a") as f:
+            f.write(f"{what} {sys.argv}\n")
+        raise RuntimeError(f"a test may not read the live /tmp: {what}")
+sys.addaudithook(lambda event, args: refuse(event, args[0]) if event in ("os.scandir", "os.listdir") else None)
+real = os.statvfs   # no audit event of its own
+os.statvfs = lambda p: (refuse("os.statvfs", p), real(p))[1]
+PY
+
 # run MODE FILES FFREE BLOCKS BFREE BAVAIL [budget]: check_tmp.py MODE with statvfs answering
 # those figures (4096-byte blocks) for the temp directory, which is $T
 T="$TMP/t"; mkdir -p "$T"
+export CLAUDE_CODE_TMPDIR="$T" AGENT_CADENCE_SHARED_TMP="$T"   # both directories read, never the live ones
 run() {
-  CLAUDE_CODE_TMPDIR="$T" python3 - "$@" <<'PY'
+  CLAUDE_CODE_TMPDIR="$T" AGENT_CADENCE_SHARED_TMP="$T" python3 - "$@" <<'PY'
 import os, sys
 sys.path.insert(0, os.path.dirname(os.environ["SCRIPT"]))
 import check_tmp as c
@@ -97,15 +113,15 @@ grep -q "the walk stopped at 0s: counts are at least these" <<< "$out" && ok "7 
 d=$(cd "$DC/files/scripts" && env -u CLAUDE_CODE_TMPDIR TMPDIR=/x python3 -c 'import check_tmp; print(check_tmp.tmp_dir())')
 e=$(cd "$DC/files/scripts" && env -u CLAUDE_CODE_TMPDIR -u TMPDIR python3 -c 'import check_tmp; print(check_tmp.tmp_dir())')
 [ "$d" = /x ] && [ "$e" = /tmp ] && ok "8 TMPDIR without CLAUDE_CODE_TMPDIR, else /tmp" || bad "8 '$d' '$e'"
-out=$(CLAUDE_CODE_TMPDIR="$TMP/nowhere" python3 "$SCRIPT" --hook); rc=$?
-out2=$(CLAUDE_CODE_TMPDIR="$TMP/nowhere" python3 "$SCRIPT" --report)
+out=$(CLAUDE_CODE_TMPDIR="$TMP/nowhere" AGENT_CADENCE_SHARED_TMP="$TMP/nowhere" python3 "$SCRIPT" --hook); rc=$?
+out2=$(CLAUDE_CODE_TMPDIR="$TMP/nowhere" AGENT_CADENCE_SHARED_TMP="$TMP/nowhere" python3 "$SCRIPT" --report)
 [ $rc -eq 0 ] && [ -z "$out" ] && grep -q "cannot read its filesystem's use — not checked" <<< "$out2" \
   && ok "8b a directory that cannot be read: --hook silent, exit 0; --report says not checked" || bad "8b rc=$rc '$out' '$out2'"
 
 # 9. the real filesystem, unstubbed: exit 0 and at most one line — in a directory of this run's own, so a
 # real temp dir past the threshold is never reaped by a test (TD-223)
 mkdir -p "$TMP/t9"
-out=$(CLAUDE_CODE_TMPDIR="$TMP/t9" python3 "$SCRIPT" --hook); rc=$?
+out=$(CLAUDE_CODE_TMPDIR="$TMP/t9" AGENT_CADENCE_SHARED_TMP="$TMP/t9" python3 "$SCRIPT" --hook); rc=$?
 [ $rc -eq 0 ] && [ "$(printf '%s' "$out" | grep -c '')" -le 1 ] && ok "9 the real temp filesystem: exit 0, at most one line" || bad "9 rc=$rc '$out'"
 
 # 10. TD-223: past the threshold the user's own leftovers a day old are reaped — top-level tmp* and
@@ -227,7 +243,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.environ["SCRIPT"]))
 import check_tmp as c
 got = []
-c.reap = lambda path, patterns=c.REAP_PATTERNS, budget=c.REAP_BUDGET: got.append(budget) or ([], 0, [])
+c.reap = lambda path, patterns=c.REAP_PATTERNS, budget=c.REAP_BUDGET, keep=(): got.append(round(budget, 1)) or ([], 0, [])
 c.largest = lambda path, budget=None: ([], True)
 class S:
     f_files, f_ffree, f_blocks, f_bfree, f_bavail, f_frsize = 1000, 100, 1000, 900, 900, 4096
@@ -235,6 +251,148 @@ os.statvfs = lambda p: S
 c.main(["--hook"]); c.main(["--report"])
 assert got == [c.REAP_BUDGET, c.WALK_BUDGET] and c.WALK_BUDGET > c.REAP_BUDGET, got
 PY2
+
+# 12. TD-423: the shared directory and the session's own. run2 MODE SHARED OWN SHARED% OWN% same|other: main() with each
+# directory's filesystem that full of inodes, the two on one filesystem or on two; $PRE is Python run before it
+run2() {
+  CLAUDE_CODE_TMPDIR="$3" AGENT_CADENCE_SHARED_TMP="$2" python3 - "$@" <<'PY2'
+import os, sys
+sys.path.insert(0, os.path.dirname(os.environ["SCRIPT"]))
+import check_tmp as c
+mode, shared, own, sp, op, where = sys.argv[1:7]
+class S:
+    f_files, f_blocks, f_bfree, f_bavail, f_frsize = 100, 1000, 900, 900, 4096
+    def __init__(self, pct): self.f_ffree = 100 - int(pct)
+os.statvfs = lambda p: S(op if p == own else sp)
+c.device = lambda p: 2 if p == own and where == "other" else 1
+exec(os.environ.get("PRE", ""))
+sys.exit(c.main([mode]))
+PY2
+}
+# fill DIR: a leftover two days old, and a fresh one. The shared directory is SH; the session's own is SEAT, under it, or OWN
+fill() { aged "$1/tmpaaaa1111" 2; aged "$1/tmpbbbb2222" 0; mkdir -p "$1/tmpaaaa1111/x"; age "$1/tmpaaaa1111"; }
+T="$TMP/t12"; SH="$T/shared"; SEAT="$SH/shiftlead-$U/seat"; OWN="$T/own"
+mkdir -p "$SEAT" "$OWN"; fill "$SH"; fill "$SEAT"; aged "$SEAT/pytest-of-tester/pytest-1" 2
+out=$(run2 --hook "$SH" "$SEAT" 50 50 same)
+[ -z "$out" ] && [ -d "$SH/tmpaaaa1111" ] && ok "12 a seat's directory under the shared one, under 80%: nothing said, nothing reaped" || bad "12 '$out'"
+out=$(run2 --hook "$SH" "$SEAT" 85 85 same); rc=$?
+[ $rc -eq 0 ] && [ "$(grep -c "is past 80%" <<< "$out")" = 1 ] && grep -q "^⚠ $SH is past 80%" <<< "$out" \
+  && [ ! -e "$SH/tmpaaaa1111" ] && [ ! -e "$SEAT/tmpaaaa1111" ] && [ ! -e "$SEAT/pytest-of-tester/pytest-1" ] \
+  && [ -d "$SH/tmpbbbb2222" ] && [ -d "$SEAT/tmpbbbb2222" ] && grep -q "reaped 3 of your own leftovers unchanged for a day (session folders: 3 days), 8 entries: " <<< "$out" \
+  && ok "12b past 80%: one line naming the shared directory, an aged leftover reaped in each, one both walks find counted once, a fresh one kept in each" || bad "12b rc=$rc '$out' $(find "$SH")"
+
+fill "$SH"; fill "$OWN"
+out=$(run2 --hook "$SH" "$OWN" 85 10 other)
+[ "$(grep -c "past 80%" <<< "$out")" = 1 ] && grep -q "^⚠ $SH is past 80%" <<< "$out" && [ ! -e "$SH/tmpaaaa1111" ] && [ -d "$OWN/tmpaaaa1111" ] \
+  && ok "12c two filesystems, the shared one past 80%: its line alone, and only it is reaped" || bad "12c '$out'"
+fill "$SH"
+out=$(run2 --hook "$SH" "$OWN" 10 85 other)
+[ "$(grep -c "past 80%" <<< "$out")" = 1 ] && grep -q "^⚠ $OWN is past 80%" <<< "$out" && [ -d "$SH/tmpaaaa1111" ] && [ ! -e "$OWN/tmpaaaa1111" ] \
+  && ok "12d the reverse: the session's own line alone, and only it is reaped" || bad "12d '$out'"
+fill "$OWN"
+out=$(PRE='os.getuid = lambda u=os.getuid(): u + 1' run2 --hook "$SH" "$OWN" 85 96 other)
+[ "$(wc -l <<< "$out")" = 2 ] && [ -d "$SH/tmpaaaa1111" ] && [ -d "$OWN/tmpaaaa1111" ] \
+  && ok "12e another user's leftovers stay, in both" || bad "12e '$out'"
+out=$(run2 --hook "$SH" "$OWN" 85 96 other)
+[ "$(sed -n 1p <<< "$out" | grep -c "^⚠ $SH is past 80%")" = 1 ] && [ "$(sed -n 2p <<< "$out" | grep -c "^✖ $OWN is past 95%")" = 1 ] \
+  && grep -q "^  reaped 2 of" <<< "$(sed -n 3p <<< "$out")" && [ "$(wc -l <<< "$out")" = 3 ] && [ ! -e "$SH/tmpaaaa1111" ] && [ ! -e "$OWN/tmpaaaa1111" ] \
+  && ok "12f both past 80%: a line each, the shared one first, then one line for what was reaped in both" || bad "12f '$out'"
+
+# one budget for both: a fake clock that only a reap moves. A directory that takes its whole share leaves the other half;
+# one that takes nothing leaves it all. Every line of figures is out before the first reap, in both modes
+CLOCK='
+now = [0.0]; c.time.monotonic = lambda: now[0]
+def reap(path, patterns=c.REAP_PATTERNS, budget=0.0, keep=()):
+    print(f"REAP {path} {budget:.1f}"); now[0] += budget * TAKES
+    return [], 0, []
+c.reap = reap
+'
+half=$(PRE="TAKES = 1$CLOCK" run2 --hook "$SH" "$OWN" 85 85 other); all=$(PRE="TAKES = 0$CLOCK" run2 --hook "$SH" "$OWN" 85 85 other)
+[ "$(grep REAP <<< "$half")" = "REAP $OWN 1.0
+REAP $SH 1.0" ] && [ "$(grep REAP <<< "$all")" = "REAP $OWN 1.0
+REAP $SH 2.0" ] && ok "12g both share one budget of 2 s: neither starves the other, and what one leaves the other gets" || bad "12g '$half' '$all'"
+rep=$(PRE="TAKES = 0$CLOCK" run2 --report "$SH" "$OWN" 85 85 other)
+[ "$(head -3 <<< "$half" | cut -c1-5 | tr '\n' ,)" = "$(printf '⚠ %s\n⚠ %s\nREAP \n' "$SH" "$OWN" | cut -c1-5 | tr '\n' ,)" ] \
+  && [ "$(sed -n 3p <<< "$rep" | cut -c1-4)" = REAP ] && [ "$(head -2 <<< "$rep" | grep -c "is past 80%")" = 2 ] \
+  && ok "12h every line of figures is printed before anything is reaped, in both modes" || bad "12h '$half' '$rep'"
+
+# --report: the largest of each directory whose filesystem is past 80%, and a line for each filesystem always
+out=$(run2 --report "$SH" "$OWN" 85 85 other)
+grep -q "the largest directories in $SH, by entries:" <<< "$out" && grep -q "the largest directories in $OWN, by entries:" <<< "$out" \
+  && grep -q "  $SH/shiftlead-$U$" <<< "$out" && grep -q "  $OWN/tmpbbbb2222$" <<< "$out" \
+  && grep -q "rm -rf $SH/pytest-of-tester" <<< "$out" && grep -q "rm -rf $OWN/pytest-of-tester" <<< "$out" \
+  && ok "12i --report, both past 80%: the largest directories of each, and the cleanups for each" || bad "12i '$out'"
+out=$(run2 --report "$SH" "$OWN" 10 85 other); out2=$(run2 --report "$SH" "$SEAT" 85 85 same)
+grep -q "^$SH: 10% of its inodes .* — fine" <<< "$out" && ! grep -q "largest directories in $SH" <<< "$out" && grep -q "largest directories in $OWN" <<< "$out" \
+  && grep -q "largest directories in $SH," <<< "$out2" && grep -q "largest directories in $SEAT," <<< "$out2" && [ "$(grep -c "of its inodes" <<< "$out2")" = 1 ] \
+  && ok "12j --report: a fine one has its line and no walk; two directories on one filesystem have one line and a walk each" || bad "12j '$out' '$out2'"
+
+# the session's own directory can itself be named as mktemp names one, and lie idle under the shared one
+aged "$SH/tmp.OwnOwnOwn1/sub" 4; age "$SH/tmp.OwnOwnOwn1"
+out=$(run2 --hook "$SH" "$SH/tmp.OwnOwnOwn1" 85 85 same); out2=$(run2 --hook "$SH" "$SH/tmp.OwnOwnOwn1/sub" 85 85 same)
+[ -d "$SH/tmp.OwnOwnOwn1/sub" ] && ok "12k the session's own directory, and one that holds it, are never reaped from the shared one" || bad "12k '$out' '$out2'"
+run2 --hook "$SH" "$OWN" 85 85 other > /dev/null
+[ ! -e "$SH/tmp.OwnOwnOwn1" ] && ok "12l ... and are a leftover like any other to the next session" || bad "12l"
+
+# a leftover that cannot be removed, found by both walks, is told once
+aged "$SEAT/pytest-of-tester/pytest-2" 2
+out=$(PRE='c.force_rmtree = lambda p: False' run2 --hook "$SH" "$SEAT" 85 85 same)
+[ "$(grep -o "pytest-of-tester/pytest-2" <<< "$out" | wc -l)" = 1 ] && grep -q "reaped nothing; could not remove" <<< "$out" \
+  && ok "12m one that both walks find and neither can remove is told once" || bad "12m '$out'"
+
+out=$(PRE='c.force_rmtree = lambda p, real=c.force_rmtree, n=[]: n.append(p) or (len(n) > 1 and real(p))' run2 --hook "$SH" "$SEAT" 85 85 same)
+[ ! -e "$SEAT/pytest-of-tester/pytest-2" ] && grep -q "  reaped 1 of" <<< "$out" && ! grep -q "could not remove" <<< "$out" \
+  && ok "12m2 one the first walk could not remove and the second did is told as reaped alone" || bad "12m2 '$out'"
+# the shared directory is a symlink, as macOS's /tmp is: the session's own directory is still known under it
+ln -s "$SH" "$T/ln"; aged "$SH/tmp.OwnOwnOwn2/sub" 4; age "$SH/tmp.OwnOwnOwn2"
+out=$(run2 --hook "$T/ln" "$SH/tmp.OwnOwnOwn2/sub" 85 85 same)
+[ -d "$SH/tmp.OwnOwnOwn2/sub" ] && ok "12k2 ... nor from a shared one that is a symlink" || bad "12k2 '$out'"
+
+# the session's own directory under the shared one, on another filesystem that is fine: still kept; and given through a symlink
+aged "$SH/tmp.OwnOwnOwn3/sub" 4; age "$SH/tmp.OwnOwnOwn3"; ln -s "$SH/tmp.OwnOwnOwn3/sub" "$T/own-ln"
+out=$(run2 --hook "$SH" "$SH/tmp.OwnOwnOwn3/sub" 85 10 other)
+[ -d "$SH/tmp.OwnOwnOwn3/sub" ] && ok "12k3 ... nor when its own filesystem is another one, and fine" || bad "12k3 '$out'"
+out=$(run2 --hook "$SH" "$T/own-ln" 85 85 same)
+[ -d "$SH/tmp.OwnOwnOwn3/sub" ] && ok "12k4 ... nor when it is given through a symlink" || bad "12k4 '$out'"
+# the first walk ran out before one entry, the second found it by another path and failed: told once, as the second left it
+out=$(X="$SEAT/pytest-of-tester" L="$T/ln/shiftlead-$U/seat/pytest-of-tester" PRE='
+import itertools; n = itertools.count(); X, L = os.environ["X"], os.environ["L"]
+c.reap = lambda path, patterns=(), budget=0, keep=(): ([], 0, [L + c.LEFT] if next(n) else [X])' run2 --hook "$SH" "$SEAT" 85 85 same)
+[ "$(grep -o "pytest-of-tester" <<< "$out" | wc -l)" = 1 ] && grep -q "$T/ln/.* (left for next time)" <<< "$out" \
+  && ok "12m3 one leftover under two paths is told once, as the later walk left it" || bad "12m3 '$out'"
+# a hook killed while it reaps has already said its figures
+out=$(PRE='c.reap = lambda *a, **k: os._exit(9)' run2 --hook "$SH" "$OWN" 85 85 other)
+[ "$(grep -c "is past 80%" <<< "$out")" = 2 ] && ok "12h2 a hook killed in its reap has printed every line of figures" || bad "12h2 '$out'"
+# --report's walks share WALK_BUDGET as the reaps do
+out=$(PRE="TAKES = 0$CLOCK"'
+def largest(path, budget=None):
+    print(f"WALK {path} {budget:.1f}"); now[0] += budget
+    return [], True
+c.largest = largest' run2 --report "$SH" "$OWN" 85 85 other)
+[ "$(grep WALK <<< "$out")" = "WALK $SH 5.0
+WALK $OWN 5.0" ] && ok "12i2 the walks for the largest directories share one budget of 10 s" || bad "12i2 '$out'"
+
+# which filesystem: the real device(), one directory under two names, and one that is not there
+ln -s "$SH" "$T/link"
+python3 - "$SH" "$SEAT" "$T/link" "$T/none" <<'PY2' && ok "12n one filesystem is one line named by the shared directory; a second name for it is no second directory; a missing one is apart" || bad "12n"
+import os, sys
+sys.path.insert(0, os.path.dirname(os.environ["SCRIPT"]))
+import check_tmp as c
+sh, seat, link, none = sys.argv[1:5]
+c.usage = lambda p: {"of": p} if os.path.exists(p) else None
+assert c.filesystems(sh, seat) == [([sh, seat], {"of": sh})]
+assert c.filesystems(sh, link) == [([sh], {"of": sh})]
+assert c.filesystems(sh, none) == [([sh], {"of": sh}), ([none], None)]
+assert c.filesystems(none, sh) == [([none], None), ([sh], {"of": sh})]
+c.device = lambda p: {sh: 1, seat: 2}[p]
+assert c.filesystems(sh, seat) == [([sh], {"of": sh}), ([seat], {"of": seat})]
+PY2
+
+# 13. no case above read the live /tmp; and the guard does stop one that would
+[ ! -s "$LIVE_LOG" ] && ok "13 no case read or reaped the live /tmp" || bad "13 $(cat "$LIVE_LOG")"
+d=$(cd "$DC/files/scripts" && env -u AGENT_CADENCE_SHARED_TMP python3 -c 'import check_tmp; print(check_tmp.shared_dir())')
+env -u AGENT_CADENCE_SHARED_TMP CLAUDE_CODE_TMPDIR="$OWN" python3 "$SCRIPT" --hook > /dev/null 2>&1; rc=$?
+[ "$d" = /tmp ] && [ $rc -ne 0 ] && grep -q "^os.statvfs" "$LIVE_LOG" && ok "13b with no seam the shared directory is /tmp, and the guard refuses it" || bad "13b '$d' rc=$rc"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
