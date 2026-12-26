@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-26 — The main-branch guard holds when a push's source is typed with spaces
-Do: rerun `agent-cadence run install_git_hooks.sh` once per clone (with no pin, `scripts/install_git_hooks.sh`), so the guard in the installed shim is the new one; until then the pinned hook alone catches such a push.
+Do: rerun `agent-cadence run install_git_hooks.sh` once per clone (with no pin, `scripts/install_git_hooks.sh`), so the guard in the installed shim is the new one; until then only the hook the shim runs catches such a push, and nothing does where that hook cannot run.
 See: cadence.md §4.7; TD-406.
 
 ## 2026-12-26 — A recommended `Hold: <note>` stands first with no default
