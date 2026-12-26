@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # TD-259/TD-254, on ledgerboard v3.0 (TD-263): through board_edit.py — `add --doer` writes an act's Doer:, `decide`
 # fills a form answer (`Hold: <note>`) and refuses an unfilled one, and a `reply` whose words begin with a form's
-# head on an open decide or look item is that form's press (ShiftLead TD-1557 §4.4).
+# head on an open decide or look item is that form's press (ShiftLead TD-1557 §4.4). A form that a rule recommends is
+# never the default: cadence.md §4.8.19's answers go through both writers (TD-398).
 # Offline: a throwaway git repo per case; HOME/XDG_CONFIG_HOME are temp dirs. Dates derive from the run date (TD-24).
 set -u
 export TZ=UTC
@@ -131,6 +132,87 @@ git -C "$R" add -A; git -C "$R" commit -qm gated; before=$(cat "$B/$D1.md" "$R/d
 out=$(PATH="$TMP/bin:$PATH" SHIFTLEAD_SESSION=s-me "$EDIT" reply --board "$B" --id "$D1" --text "Hold: later" --no-commit 2>&1); rc=$?
 [ $rc = 1 ] && grep -q "the answer lifts TD-001: " <<<"$out" && [ "$(cat "$B/$D1.md" "$R/docs/ledger/TD-001.md" | sha256sum)" = "$before" ] \
   && ok "a press on a gated item from an unattended session: decide's refusal, nothing written" || bad "gated press (rc=$rc): $out"
+
+# --- 6) TD-398: a design's end-of-rounds question as cadence.md §4.8.19 words it, for each verdict it may recommend,
+#        given to both writers: `board_edit.py add`, and `ledger.py ask` in a moved repo (Ledgerboard: 4)
+gated() {  # $1 = dir, $2 = the ledger's format, $3 = its entries' gate line: a design TD-001 and its held build TD-002
+  rm -rf "$1"; git init -q -b main "$1"; mkdir -p "$1/docs/ledger/archive" "$1/docs/user_attention"
+  printf '# ledger\n\nLedgerboard: %s\nPeople: Pat\n' "$2" > "$1/docs/ledger/README.md"
+  printf '# board\n\nLedgerboard: 3\n\nPeople: Pat\n' > "$1/docs/user_attention/README.md"
+  local n part
+  for n in 1 2; do
+    part=; [ $n = 1 ] || part=$'**Part of:** TD-001\n'
+    printf '## TD-00%s: The plan\n\n**Priority:** Low\n**Type:** debt\n**Added:** %s\n**Status:** Open\n%s%s\n**Why:** x.\n\n%s**Fix:** y.\n\n**Done when:** z.\n' \
+      $n "$PAST" "$part" "$3" "${3:+$'**Ask:** Shall the plan be built?\n\n'}" > "$1/docs/ledger/TD-00$n.md"
+  done
+  git -C "$1" add -A; git -C "$1" commit -qm gated
+}
+# rounds <verdict>: the rule's answers with the recommended first, one a line in $TMP/answers, and in $TMP/marked
+# `yes` where the rule marks it the default. Fails where the rule no longer says how that verdict is written.
+rounds() {
+  (cd "$DC/files/scripts" && python3 - "$1" "$TMP" <<'PY'
+import re, sys
+import cadence_rule as CR
+want, tmp = sys.argv[1:]
+rule = {r.number: r.page for r in CR.parse(open("../docs/cadence.md", encoding="utf-8").read())[1]}["4.8.19"]
+said = re.search(r"`Answers:` `([^`]+)`, the recommended first\.", rule)
+if not said:
+    sys.exit("§4.8.19 states no `Answers:` with the recommended first")
+answers = said.group(1).split(" | ")
+first = [a for a in answers if a.split(" — ")[0].split(":")[0] == want]
+if len(first) != 1:
+    sys.exit(f"§4.8.19 offers {len(first)} answers named {want}")
+marked = re.search(r"A recommended ([^.]*) is marked ` \(default\)`", rule)
+bare = re.search(r"A recommended ([^.]*?) stands first with no default", rule)
+why = re.search(r"\*\*Recommended:\*\* opens by naming it: `(Hold — )<why>`", rule)
+if want == "Hold" and not why:
+    sys.exit("§4.8.19 does not say how Recommended names a Hold")
+open(f"{tmp}/why", "w").write((why.group(1) if want == "Hold" else "") + "Two findings are open.")
+label = f"`{first[0].split(' — ')[0]}`"
+inn = [bool(m and label in m.group(1)) for m in (marked, bare)]
+if sum(inn) != 1:
+    sys.exit(f"§4.8.19 does not say once whether a recommended {label} is marked")
+open(f"{tmp}/answers", "w").write("\n".join(first + [a for a in answers if a not in first]) + "\n")
+open(f"{tmp}/marked", "w").write("yes" if inn[0] else "no")
+PY
+  )
+}
+# put <board|ledger> <mark the first: yes|no>: writes the question in $TMP/answers, by that writer
+put() {
+  local -a ans=() opt=(); local line
+  while IFS= read -r line; do ans+=("$line"); done < "$TMP/answers"
+  if [ "$1" = board ]; then
+    [ "$2" = no ] || opt=(--default 0)
+    for line in "${ans[@]}"; do opt+=(--answer "$line"); done
+    gated "$R" 2 $'**Blocked by:** decision (Pat)\n'
+    "$EDIT" add --board "$B" --kind decide --text "Shall the plan be built as it stands?" --context "TD-001 decision (Pat)" --parts TD-002 \
+      --due "$FUT" "${opt[@]}" --detail '{"context": "The rounds ended.", "question": "Shall it be built?", "recommended": "'"$(cat "$TMP/why")"'"}' --no-commit
+  else
+    gated "$R" 4 ""
+    [ "$2" = no ] || ans[0]=${ans[0]/ — / (default) — }
+    { printf '**Ask:** Shall the plan be built as it stands?\n\n**Context:** The rounds ended.\n\n**Recommended:** %s\n\n**Lifts:** Go\n\n**Covers:** TD-002\n\n**Answers:** ' "$(cat "$TMP/why")"
+      printf '%s | %s | %s\n' "${ans[@]}"; } > "$TMP/question.md"
+    (cd "$R" && "$DC/files/scripts/ledger.py" ask TD-001 --file "$TMP/question.md")
+  fi
+}
+for v in Go "One more round" Hold; do
+  if ! out=$(rounds "$v" 2>&1); then bad "§4.8.19, $v recommended: $out"; continue; fi
+  mark=$(cat "$TMP/marked"); first=$(head -n1 "$TMP/answers"); [ "$mark" = no ] || first=${first/ — / (default) — }
+  said=$(cat "$TMP/why")
+  for w in board ledger; do
+    rec=$said; [ "$w$mark" != boardyes ] || rec="$v — $said"   # the board's writer opens it with the default's label
+    out=$(put $w "$mark" 2>&1); rc=$?
+    [ $rc = 0 ] && grep -rqF -- "**Answers:** $first | " "$R/docs" && grep -rqF -- "**Recommended:** $rec" "$R/docs" \
+      && ok "§4.8.19, $v recommended: the $w's writer takes it as the rule writes it" || bad "§4.8.19, $v recommended, $w (rc=$rc): $out"
+  done
+done
+if rounds Hold >/dev/null 2>&1; then
+  for w in board ledger; do   # the reason for the rule: were a form ever taken as the default, §3.5 would be wrong
+    out=$(put $w yes 2>&1); rc=$?
+    [ $rc != 0 ] && grep -q "a form cannot be the default" <<<"$out" \
+      && ok "a recommended Hold marked as the default: the $w's writer refuses it" || bad "Hold marked, $w (rc=$rc): $out"
+  done
+fi
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

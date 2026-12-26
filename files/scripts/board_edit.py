@@ -194,7 +194,8 @@ In a repo whose ledger declares Ledgerboard: 4, add takes --kind fyi alone, with
 or a step for the person is on its ledger entry, by ledger.py ask, step or new.
 
 --default N is optional: the 0-based index of the answer you recommend; it writes the
-' (default)' mark. The rules for the text are cadence.md §3.3 and §3.5.
+' (default)' mark. A form (Hold: <note>) is refused as the default: put it first, leave --default out,
+and open the detail's recommended with its name. The rules for the text are cadence.md §3.3 and §3.5.
 
 add --kind act: --text opens with the task in bold, **<the task>**, one plain sentence, then the
 rest; it takes no --answer. --doer goes on an act alone.

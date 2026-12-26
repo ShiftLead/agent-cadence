@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — A recommended `Hold: <note>` stands first with no default
+Do: when you recommend an answer that is a form, put it first, mark no answer `(default)`, and open Recommended with its name (`Hold — <why>`); the ledger's and the board's writers refuse a form as the default.
+See: cadence.md §3.5, §4.8.19; `procedures/cadence.md` step 3; TD-398.
+
 ## 2026-12-26 — A piece of the lint clean-up goes on into the nearest folders until it holds 40 faults
 Do: expect the entry `lint.py --next` prints to name files of several folders, its title saying how many. Work an open clean-up entry as it was filed; the next one is cut the new way.
 See: cadence.md §4.12.14; `lint.py --help`; TD-392.
