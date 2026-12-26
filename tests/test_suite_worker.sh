@@ -218,12 +218,36 @@ me = {"pid": other.pid, "start": S.proc_start(other.pid), "repo": "x", "what": "
 (d / f"wait-{other.pid}").write_text(json.dumps(me))
 asked = []; W.probe = lambda w, r: asked.append(w["host"])
 def pool(*hosts):
-    p = W.Pool.__new__(W.Pool); p.repo = "y"; p.left = [{"host": h, "slots": 1} for h in hosts]; return p
+    W.workers = lambda repo: [{"host": h, "slots": 1} for h in hosts]; return W.Pool("y")
 h = S.take("PR 2", repo="y", pool=pool("a", "b")); print(h.w["host"], asked); h.release()
 h = S.take("PR 2", repo="y", pool=pool("a"), since=now - 90); print(h.w["host"], h.since == now - 90); h.release()
 other.kill()
 P
 ); [ "$out" = "$(printf "b ['b']\na True")" ] && ok "9d the line, worker by worker" || bad "9d $out"
+
+# 11. a worker passed over is asked again after a rest, not at each look; why is said when the reason changes; and while it
+# rests the runs behind may have it. The clock is the test's: each sleep of the line moves it.
+out=$(PYTHONPATH="$SCRIPTS" CADENCE_SUITE_DIR="$TMP/again" python3 - 2>"$TMP/again.err" <<'P'
+import json, os, time
+from types import SimpleNamespace
+import suite_slot as S, suite_worker as W
+d = S.slot_dir(); d.mkdir(); (d / "limit").write_text("1")
+here = S.take("PR 1", repo="x", say=lambda s: None)   # this machine's one slot is held throughout
+clock = [1000.0]; W.time = SimpleNamespace(monotonic=lambda: clock[0], time=time.time)
+says = ["short of memory, 5 MB free of 10", "short of memory, 7 MB free of 10", "no answer in 12s", "no answer in 12s", None]
+asked, told = [], []
+def probe(w, repo):
+    asked.append(clock[0] - 1000); return says[len(asked) - 1]
+def sleep(s):
+    told.append(json.loads((d / f"wait-{os.getpid()}").read_text())["workers"]); clock[0] += s
+    assert clock[0] < 3000, "the worker is not asked again"
+W.probe = probe; W.workers = lambda repo: [{"host": "a", "slots": 1}]
+h = S.take("PR 2", repo="y", pool=W.Pool("y"), say=lambda s: None, sleep=sleep)
+print(h.w["host"], asked == [i * W.REST_S for i in range(5)], W.REST_S >= 5 * W.PROBE_S, all(t == [] for t in told))
+P
+); [ "$out" = "a True True True" ] && ok "11 a worker passed over is asked again after a rest, and is the others' meanwhile" || bad "11 $out $(cat "$TMP/again.err")"
+[ "$(cat "$TMP/again.err")" = "$(printf 'precheck: worker a is passed over: %s\n' "short of memory, 5 MB free of 10" "no answer in 12s")" ] \
+  && ok "11b why is said once for each reason" || bad "11b $(cat "$TMP/again.err")"
 
 # 10. the setting: the person's file alone, each field checked
 chk() { python3 "$SCRIPTS/cadence_config.py" --repo "$R" --check 2>&1; }
