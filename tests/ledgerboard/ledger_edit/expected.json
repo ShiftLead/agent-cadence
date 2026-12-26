@@ -2853,6 +2853,12 @@
   "rename_blocked_comment_second_copy": {
    "ok": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-2 <!-- x -->\n\n**Why:** a reason.\n"
   },
+  "rename_blocked_comment_stays_put": {
+   "ok": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** <!-- first --> TD-9, TD-2\n\n**Why:** a reason.\n"
+  },
+  "rename_blocked_comment_then_id": {
+   "ok": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** <!-- was TD-1 --> TD-9\n\n**Why:** a reason.\n"
+  },
   "rename_part_of_comment": {
    "ok": "## TD-064: A comment on a reference\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n**Part of:** TD-2 <!-- once TD-1 -->\n\n**Why:** a reason.\n"
   },

@@ -268,6 +268,20 @@
   "refused": [],
   "tripwire": []
  },
+ "a move that copies a parted gate onto a second part": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-003 gains decision (robin) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-003 gains decision (robin) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
  "a move that drops a person's gate": {
   "flags": [],
   "refused": [],
@@ -442,6 +456,16 @@
    ]
   ]
  },
+ "a move that parts the same person's gate from two entries": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "a move that parts two people's gates of one entry, each onto a part of its own": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
  "a move that puts a new listed person's gate in place of a listed one's": {
   "flags": [],
   "refused": [],
@@ -478,6 +502,11 @@
     "TD-002 gains decision (robin) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
    ]
   ],
+  "tripwire": []
+ },
+ "a move that renumbers an entry, logs a line of its gate and keeps it with no sentence": {
+  "flags": [],
+  "refused": [],
   "tripwire": []
  },
  "a move that replaces a listed person's gate": {
@@ -900,6 +929,11 @@
     "TD-001 is archived with decision (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
    ]
   ]
+ },
+ "an entry renumbered with a new line of its gate, which had no sentence": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
  },
  "an entry with a question, its file deleted": {
   "flags": [],

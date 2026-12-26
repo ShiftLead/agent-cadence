@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — A question ShiftLead asks for a stage passes the merge check with its mark, and ledgerboard is v4.2
+Do: in a repo moved to `Ledgerboard: 4`, leave a Log line `asked by the stage record: …` as it is, the last of its question's pull request: with it there the review row passes as `person-write`. While you move a repo, mend an item `take-board` lists because its `Closed` does not read. A ledger whose `Fields:` line declares `Ask` may hold any words there.
+See: `check_cadence.py --help`, the `review` row; cadence.md §2.12.2; ledgerboard's SPEC, *A stage's mark*; TD-429.
+
 ## 2026-12-26 — `adopt_repo_settings.sh` checks that the forge refuses a merge with no passing `cadence/precheck`
 Do: once in each repo that sets `precheck`, run `agent-cadence run adopt_repo_settings.sh --check` in its checkout, and put any drift on *required_precheck* to the person before an `--apply`: it is the owner's to turn on, after every tool that lands a press writes the status. `--no-required-precheck` leaves it out. Where the forge refuses a sweep's stamp, land the same commit by a pull request of its own. A tool writes the status on its own commit before it opens its pull request, never beginning with *passed*.
 See: cadence.md §4.3, §4.4, §4.5, §4.7, §4.12; `adopt_repo_settings.sh --help`; TD-427.

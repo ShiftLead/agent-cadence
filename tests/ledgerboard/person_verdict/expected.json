@@ -165,6 +165,32 @@
    "review": []
   }
  },
+ "a closing of a note closed already": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-note",
+     "docs/user_attention/2025-12-01-0123abcd.md is no open note (Kind: fyi) at the base"
+    ]
+   ]
+  }
+ },
+ "a closing of an item that is no note": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-note",
+     "docs/user_attention/2025-12-01-0123abcd.md is no open note (Kind: fyi) at the base"
+    ]
+   ]
+  }
+ },
  "a delegate's answer under the base ledger's grant": {
   "a byte changed": {
    "docs/ledger/TD-001.md": "person-bytes"
@@ -293,6 +319,124 @@
    ]
   }
  },
+ "a mark ahead of the question's line": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-bytes",
+     "the head is not what the ask writes, byte for byte: docs/ledger/TD-001.md"
+    ]
+   ]
+  }
+ },
+ "a mark that is not the Log's last line": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-bytes",
+     "the head is not what the ask writes, byte for byte: docs/ledger/TD-001.md"
+    ]
+   ]
+  }
+ },
+ "a mark the base's entry already holds": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-refused",
+     "the writer refuses it: TD-001 already holds 'asked by the stage record: 11aa'"
+    ]
+   ]
+  }
+ },
+ "a mark whose nonce holds a space": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-bytes",
+     "the head is not what the ask writes, byte for byte: docs/ledger/TD-001.md"
+    ]
+   ]
+  }
+ },
+ "a marked question": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a marked question asked again after Not clear, the first mark held": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a marked question that covers a part": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes",
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
+ "a marked question that covers a part, the part left ungated": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-bytes",
+     "the head is not what the ask writes, byte for byte: docs/ledger/TD-002.md"
+    ]
+   ]
+  }
+ },
+ "a marked question with a list and an In full: bullet": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
  "a note closed a day short of 30": {
   "verdict": {
    "carve_out": false,
@@ -306,6 +450,19 @@
    ]
   }
  },
+ "a note closed that the base does not hold": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-note",
+     "docs/user_attention/2025-12-01-0123abcd.md is no open note (Kind: fyi) at the base"
+    ]
+   ]
+  }
+ },
  "a note closed the day after the merge": {
   "verdict": {
    "carve_out": false,
@@ -315,6 +472,58 @@
     [
      "person-date",
      "the Closed: date 2026-01-16 is outside 2026-01-14 .. 2026-01-15"
+    ]
+   ]
+  }
+ },
+ "a note held closed twice": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-note",
+     "the head does not hold the note 2025-12-01-0123abcd closed, once"
+    ]
+   ]
+  }
+ },
+ "a note in other words": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-bytes",
+     "the head is not what the ask writes, byte for byte: docs/ledger/TD-001.md"
+    ]
+   ]
+  }
+ },
+ "a note moved to the archive and not closed": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-note",
+     "the head does not hold the note 2025-12-01-0123abcd closed, once"
+    ]
+   ]
+  }
+ },
+ "a note removed and held closed nowhere": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-note",
+     "the head does not hold the note 2025-12-01-0123abcd closed, once"
     ]
    ]
   }
@@ -385,6 +594,19 @@
    "review": []
   }
  },
+ "a question asked again with no mark, the first mark held": {
+  "a byte changed": {
+   "docs/ledger/TD-001.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
+  }
+ },
  "a question in place of an answered one, of another person": {
   "a byte changed": {
    "docs/ledger/TD-001.md": "person-bytes"
@@ -434,6 +656,19 @@
     [
      "person-release",
      "the question leaves out TD-002, which TD-001's question covers: a release is a session's work, and takes ordinary review"
+    ]
+   ]
+  }
+ },
+ "a second new note ahead of the mark": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-bytes",
+     "the head is not what the ask writes, byte for byte: docs/ledger/TD-001.md"
     ]
    ]
   }
@@ -701,7 +936,137 @@
    "review": []
   }
  },
+ "an archive for a Not clear": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive for a decision answered beside a step that is answered too": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive for a decision lifted by an override": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive for a lifted step": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive for a step lifted after an answered decision": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
  "an archive for a step's words, which are no question's answer": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive for one answered decision of two": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive of a design with a part still open": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive of a design with no parts": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive of a design with no parts, another design's part being done": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-archive",
+     "TD-001 holds no answer of the person's and is no design whose last part is done — the home archives no other entry"
+    ]
+   ]
+  }
+ },
+ "an archive of an entry that is no design, its parts all done": {
   "verdict": {
    "carve_out": false,
    "events": [],
@@ -804,6 +1169,19 @@
      "TD-002's question stands under a Scope:, which a delegate may answer — only a reviewed pull request gives one"
     ]
    ]
+  }
+ },
+ "an entry filed with a step behind another gate": {
+  "a byte changed": {
+   "docs/ledger/TD-002.md": "person-bytes"
+  },
+  "a file beside them": "person-bytes",
+  "a file outside the ledger": "person-bytes",
+  "verdict": {
+   "carve_out": true,
+   "events": [],
+   "flags": [],
+   "review": []
   }
  },
  "an entry filed with no step and no question": {
@@ -917,6 +1295,19 @@
    "events": [],
    "flags": [],
    "review": []
+  }
+ },
+ "two marks": {
+  "verdict": {
+   "carve_out": false,
+   "events": [],
+   "flags": [],
+   "review": [
+    [
+     "person-bytes",
+     "the head is not what the ask writes, byte for byte: docs/ledger/TD-001.md"
+    ]
+   ]
   }
  }
 }

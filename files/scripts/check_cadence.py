@@ -154,8 +154,10 @@ never a fake pass):
               verdict stands in their place, class `person-write`: a PR titled `<tool>: person
               <action> <args> (session n/a)` is judged by person_pr_verdict (v4.0), which makes
               the write again from the base and compares every file. It passes with no comment
-              when it is one commit, its subject the title, that is an answer, a question, a
-              step, an entry filed with one, an answer whose asker is gone, a *Not yet*, a **Done…**, a **Back to design…**, the archive made for a person's
+              when it is one commit, its subject the title, that is an answer, a question (with
+              or without the mark a stage's ends in, v4.2, TD-429), a step, an entry filed
+              with one, an answer whose asker is gone, a *Not yet*, a **Done…**, a
+              **Back to design…**, the archive made for a person's
               answer or a design's last part, a number given, or the sweep's own entry or its
               closing of old notes, dated within a day of the opening, and nothing else. Any
               other PR under that title takes review, the row naming why: a question that lets a

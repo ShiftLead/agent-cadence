@@ -306,5 +306,13 @@ printf '## (n/a) — typo date.\n\n**Added:** %s\n**Due:** 2026-9-5\n' "$TODAY" 
 grep -q "unparseable due date.*ledger.py ask" "$TMP/out" && ok "the report sends an item with a bad date to the ledger" || bad "report: $(said)"
 reset
 
+# --- 8) a ledger that keeps its Ask in the header (ledgerboard v4.2): the question is free words
+for v in 2 4; do
+  mk "h$v" "$v" "People: Robin\nFields: Ask = text; Owner = grinder | person; Kind = build | live-check\n"; W="$TMP/h$v"; L="$W/docs/ledger"
+  entry "h$v" TD-001 "**Owner:** grinder\n**Kind:** build"; push "$W"
+  if [ "$v" = 4 ]; then led ask TD-001 --file "$TMP/q"; else led set TD-001 --blocked-by "decision (Robin)" --field "Ask=Shall we ship it?"; fi; rc=$?
+  [ $rc -eq 0 ] && grep -qx '\*\*Ask:\*\* Shall we ship it?' "$L/TD-001.md" && checks && ok "at $v, a declared Ask takes any question, and the check passes" || bad "declared Ask at $v (rc=$rc): $(said; cat "$TMP/chk")"
+done
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

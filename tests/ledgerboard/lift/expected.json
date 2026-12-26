@@ -258,6 +258,11 @@
     "TD-501": "## TD-501: The first part, waiting on the same go and an entry\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-03\n**Status:** Open\n**Blocked by:** TD-9, decision (pat)\n**Part of:** TD-500\n\n**Why:** the first half of the work.\n\n**Ask:** the parent's go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"\n"
    }
   },
+  "kept_waiting_comment_stays": {
+   "ok": {
+    "TD-586": "## TD-586: A comment before the gate\n\n**Priority:** Low\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** <!-- asked in review --> decision (pat)\n\n**Why:** a reason.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"\n"
+   }
+  },
   "kept_waiting_on_commented_gate": {
    "ok": {
     "TD-583": "## TD-583: A comment on the gates\n\n**Priority:** Low <!-- was High -->\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** TD-9, decision (pat) <!-- asked in review -->\n**Tracker:** a <!-- x --> b\n\n**Why:** a reason.\n\n**Ask:** say go.\n\n**Log:**\n- 2026-01-15: kept waiting: decision (pat) — by pat; answer \"Not yet\"\n"

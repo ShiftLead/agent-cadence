@@ -1961,6 +1961,10 @@
    ]
   },
   {
+   "name": "no board item, one item answered in the diff and another answered at the base",
+   "subject": "ledger: set TD-150 (session w-1)"
+  },
+  {
    "name": "no board item, one item closed with no answer and another answered at the base",
    "subject": "ledger: set TD-150 (session w-1)",
    "delete": [
