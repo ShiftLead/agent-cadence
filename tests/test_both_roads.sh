@@ -97,6 +97,10 @@ words() {  # words FILES-DIR: the ledger.py commands the texts give that ledger.
   # `migrate` was a command of an older release, which §2.12.4 names as such
   while read -r w; do [ "$w" = migrate ] || python3 "$DC/files/scripts/ledger.py" "$w" --help 2>&1 | head -1 | grep -qE "^usage: ledger\.py $w( |$)" || echo "$w"; done < "$TMP/words"
 }
+# A Go given during a bought round takes the gate off every covered build, so the round itself must hold them
+held() { python3 "$DC/files/scripts/cadence_rule.py" 4.8.22 | grep -q "adds \`TD-<round>\` to each covered build's Blocked by" \
+  && tr -s ' \n' ' ' < "$DC/files/docs/procedures/cadence.md" | grep -q "in a moved repo to each covered build's Blocked by"; }
+held && ok "the rule and the procedure hold a design's builds behind a bought round" || bad "a bought round does not hold the builds"
 out=$(words "$DC/files"); [ -z "$out" ] && ok "every ledger.py command the texts give is one it has" || bad "no such command: $out"
 
 broken() {  # broken LABEL WANT FILE SED-SCRIPT: the check names it, on a copy
