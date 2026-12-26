@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — `adopt_repo_settings.sh` checks that the forge refuses a merge with no passing `cadence/precheck`
+Do: once in each repo that sets `precheck`, run `agent-cadence run adopt_repo_settings.sh --check` in its checkout, and put any drift on *required_precheck* to the person before an `--apply`: it is the owner's to turn on, after every tool that lands a press writes the status. `--no-required-precheck` leaves it out. Where the forge refuses a sweep's stamp, land the same commit by a pull request of its own. A tool writes the status on its own commit before it opens its pull request, never beginning with *passed*.
+See: cadence.md §4.3, §4.4, §4.5, §4.7, §4.12; `adopt_repo_settings.sh --help`; TD-427.
+
 ## 2026-12-26 — The rules and guides say both roads for what needs the person: the entry in a moved repo, the board in any other
 Do: look at `Ledgerboard:` in the ledger's `README.md` first. With 4, write a question with `ledger.py ask`, a step with `step`, act on an answer and end it with `applied`, close a step you verified with `found`, record a deploy the person must make as the entry's last step, and put only an `fyi` on the board. With less, go on as before. To move a repo, in one pull request: `ledger.py migrate-body --moved-from`, declare 4, `migrate-body`, then `take-board` until it exits 0.
 See: cadence.md §3.3, §3.3.9, §3.3.10, §3.5.8, §3.5.9, §5.1; ShiftLead's design §4.4b, *What needs the person is on its entry*; TD-397.

@@ -42,6 +42,15 @@ read*).
                                        nothing, prints where to look there, and exits 2
     forge.py set-scanning SLUG name…   turn those on, each only where it reads as drift; for each not on already,
                                        a line, `applied` or `refused` with the forge's words; exit 1 on a refusal
+    forge.py required-precheck [SLUG]  one line in the same form: whether the forge refuses a merge into the
+                                       default branch whose head has no passing cadence/precheck, with
+                                       nobody let past (cadence.md §4.7, TD-427). With no SLUG, the repo of the
+                                       current directory; one given by name is not-checked, since whether a
+                                       repo sets `precheck` is read from its checkout. --refuses prints
+                                       instead what the forge will refuse once require-precheck has run
+    forge.py require-precheck          have the forge refuse it, for the repo of the current directory, only
+                                       where that reads as drift; `applied` or `refused` as above. On GitHub
+                                       a new ruleset of its own, the others left as they are; on GitLab two settings
     forge.py nothing-left N            exit 0 when PR N has nothing left to merge (every file it
                                        changes is already the same on origin/<base>: its changes
                                        landed by another PR — TD-114), 1 when it has or is not
@@ -82,7 +91,9 @@ import re
 import subprocess
 import sys
 import time
+from functools import partial
 from pathlib import Path
+from types import MappingProxyType
 from typing import NamedTuple
 from urllib.parse import quote, urlencode
 
@@ -101,8 +112,12 @@ class ForgeUnreadable(Exception):
     pass
 
 
+PRECHECK = "cadence/precheck"   # the commit status precheck.py records; parity (cadence.md §7.9): check_cadence.py's PRECHECK
+GATE = "required_precheck"      # the settings row that says whether the forge asks for it (TD-427)
+
+
 class Scan(NamedTuple):
-    """One setting of a forge's own scanning, judged (cadence.md §4.7, TD-372). A drift with a `cure` is
+    """One setting of a forge, judged: its own scanning (cadence.md §4.7, TD-372), or the merge gate (TD-427). A drift with a `cure` is
     one no API call can write: a line in the repo's own file."""
     name: str
     state: str   # ok | drift | n/a | not-checked | unreadable
@@ -376,6 +391,38 @@ class _CLI:
         done: dict[str, str | None] = self._write_scans(slug, write) if write else {}
         return [*done.items(), *why.items()]
 
+    # -- the forge holding the merge gate (cadence.md §4.7, TD-427) -----------------------------
+
+    gate_refuses = ""   # what the forge will refuse once _write_gate has written, said before it is asked for
+
+    def _gate(self, slug: str) -> Scan:
+        """Whether the forge refuses a merge with no passing precheck, on a repo that sets one."""
+        raise ForgeUnreadable(f"{GATE} on {self.name or 'this forge'} is not built")
+
+    def _write_gate(self, slug: str) -> str | None:
+        """Have the forge refuse it; its refusal in its own words, or None."""
+        raise ForgeUnreadable(f"{GATE} on {self.name or 'this forge'} is not built")
+
+    def gate(self, slug: str, sets_precheck: bool | None) -> Scan:
+        """The one row; ``sets_precheck`` None for a repo whose settings file is not the one here."""
+        if sets_precheck is None:
+            return Scan(GATE, "not-checked", "whether a repo given by name sets a precheck is not read: run this in its checkout")
+        if not sets_precheck:
+            return Scan(GATE, "n/a", "docs/cadence.toml sets no precheck")
+        try:
+            return self._gate(slug)
+        except ForgeUnreadable as e:
+            return Scan(GATE, "unreadable", str(e))
+
+    def set_gate(self, slug: str, sets_precheck: bool | None) -> str | None:
+        """Write it only where it reads as drift now; why it was refused, or None."""
+        row = self.gate(slug, sets_precheck)
+        if row.state == "ok":
+            return None
+        if row.state != "drift":
+            return f"reads {row.state}, so it is not written: {row.read}"
+        return self._write_gate(slug)
+
     # -- event checks (TD-219; ledgerboard's target design §4.2) -----------------------------
     # A backend that has not built them says so, and the check reads as an error, never as
     # "not yet" (§4.2: a check that could not run is broken).
@@ -616,31 +663,117 @@ class GitHub(_CLI):
         protection's required status checks, read from the branch itself (which needs no admin,
         where /protection does), and each ruleset's `required_status_checks` rule. [] is nothing
         required, and so is the plan's 403 (PLAN_LACKS); any other failure raises."""
-        b = quote(branch, safe="/")
-        names: set[str] = set()
+        names, _ = self._protection("{owner}/{repo}", branch)
+        for _, checks in self._check_rules("{owner}/{repo}", branch) or []:
+            names |= checks
+        return sorted(names)
+
+    def _protection(self, repo: str, branch: str) -> tuple[set[str], str | None]:
+        """What branch protection requires on `branch`, and on whom: `everyone`, or `non_admins` where
+        an admin may merge past it (read live on public repos, 2026-12-26). The plan's 403 is nothing required."""
         try:
-            br = self._json(["api", f"repos/{{owner}}/{{repo}}/branches/{b}"])
+            br = self._json(["api", f"repos/{repo}/branches/{quote(branch, safe='/')}"])
         except ForgeUnreadable as e:
             if self.PLAN_LACKS not in str(e):
                 raise
             br = {}
         prot = (br or {}).get("protection") or {}
-        if prot.get("enabled"):
-            rsc = prot.get("required_status_checks") or {}
-            names.update(c for c in rsc.get("contexts") or [] if c)
-            names.update(c.get("context") for c in rsc.get("checks") or [] if c.get("context"))
+        if not prot.get("enabled"):
+            return set(), None
+        rsc = prot.get("required_status_checks") or {}
+        return ({c for c in rsc.get("contexts") or [] if c}
+                | {c["context"] for c in rsc.get("checks") or [] if c.get("context")}), rsc.get("enforcement_level")
+
+    def _check_rules(self, repo: str, branch: str) -> list[tuple[int | None, set[str]]] | None:
+        """(its ruleset's id, the check names) for each active rule on `branch` that requires checks,
+        whichever ruleset holds it, an organization's included. None where the plan has no rulesets."""
         try:
-            rules = self._lines(["api", "--paginate", f"repos/{{owner}}/{{repo}}/rules/branches/{b}?per_page=100",
+            rules = self._lines(["api", "--paginate", f"repos/{repo}/rules/branches/{quote(branch, safe='/')}?per_page=100",
                                  "--jq", ".[]"])
         except ForgeUnreadable as e:
             if self.PLAN_LACKS not in str(e):
                 raise
-            rules = []
-        for r in rules:
-            if r.get("type") == "required_status_checks":
-                names.update(c.get("context") for c in (r.get("parameters") or {}).get("required_status_checks") or []
-                             if c.get("context"))
-        return sorted(names)
+            return None
+        return [(r.get("ruleset_id"),
+                 {c["context"] for c in (r.get("parameters") or {}).get("required_status_checks") or [] if c.get("context")})
+                for r in rules if r.get("type") == "required_status_checks"]
+
+    # -- the forge holding the merge gate (cadence.md §4.7, TD-427) -----------------------------
+
+    gate_refuses = (f"{GATE}: GitHub will refuse, from everyone, a direct push to the default branch of any commit without a passing "
+                    f"{PRECHECK} (a sweep's stamp, cadence.md §4.3; a service account's append, §4.4; a tool's direct edit, "
+                    "§4.5), and the merge of any pull request whose head has none, a tool's own included where it does not "
+                    "write the status before it merges.")
+    GATE_RULESET = {
+        "name": f"{PRECHECK} required", "target": "branch", "enforcement": "active", "bypass_actors": [],
+        "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+        "rules": [{"type": "required_status_checks",
+                   "parameters": {"strict_required_status_checks_policy": False,
+                                  "required_status_checks": [{"context": PRECHECK}]}}]}
+    # GitHub's ids for a repo's own roles, as a ruleset's bypass list gives them
+    ROLES = MappingProxyType({2: "maintain", 4: "write", 5: "admin"})
+
+    def _ruleset_past(self, repo: str, ruleset: int | None) -> list[str]:
+        """Who the ruleset lets past, in words; ForgeUnreadable where its answer does not say, which is
+        what a login that may not see the list gets, and is not an empty list."""
+        held = self._object(self._run(["api", f"repos/{repo}/rulesets/{ruleset}"], env=_QUIET))
+        actors = held.get("bypass_actors")
+        if not isinstance(actors, list):
+            raise ForgeUnreadable(f"ruleset {show(held.get('name') or ruleset)} does not say who may bypass it (an admin can see it)")
+        out = []
+        for a in actors:
+            kind, one = (a.get("actor_type"), a.get("actor_id")) if isinstance(a, dict) else (None, None)
+            who = (f"the repo's {self.ROLES[one]} role" if kind == "RepositoryRole" and one in self.ROLES
+                   else "the organization's admins" if kind == "OrganizationAdmin"
+                   else f"{kind or 'an actor of no type'}{f' {one}' if one is not None else ''}")
+            out.append(f"{who} (ruleset {show(held.get('name') or ruleset)})")
+        return out
+
+    def _protection_past(self, repo: str, branch: str) -> list[str] | None:
+        """Who branch protection's own requirement lets past; None where it does not require the status."""
+        try:
+            names, on = self._protection(repo, branch)
+        except ForgeUnreadable as e:
+            raise ForgeUnreadable(f"branch protection: {e}") from None
+        if PRECHECK not in names:
+            return None
+        if on not in ("everyone", "non_admins"):
+            raise ForgeUnreadable(f"branch protection requires it and does not say of whom ({show(on)})")
+        return [] if on == "everyone" else ["the repo's admins (branch protection)"]
+
+    def _gate(self, slug: str) -> Scan:
+        """ok on the first rule that requires the status and lets nobody past, whatever else cannot be read."""
+        past: list[str] = []
+        unread: list[str] = []
+        branch = self.repo_info(slug)["default_branch"]
+        rules: list[tuple[int | None, set[str]]] | None = []
+        try:
+            rules = self._check_rules(slug, branch)
+        except ForgeUnreadable as e:
+            unread.append(f"the rules on {branch}: {e}")
+        asks = [partial(self._protection_past, slug, branch),
+                *(partial(self._ruleset_past, slug, i) for i in dict.fromkeys(i for i, names in rules or [] if PRECHECK in names))]
+        for ask in asks:
+            try:
+                who = ask()
+            except ForgeUnreadable as e:
+                unread.append(str(e))
+                continue
+            if who == []:
+                return Scan(GATE, "ok", "required, and nobody may bypass it")
+            past += who or []
+        if unread:
+            return Scan(GATE, "unreadable", "; ".join(unread))
+        if rules is None:
+            return Scan(GATE, "n/a", "this repo's plan has no rulesets: the merge check alone holds the gate")
+        return Scan(GATE, "drift", f"required, but these may bypass it: {', '.join(past)}" if past
+                    else f"nothing on {branch} requires {PRECHECK}")
+
+    def _write_gate(self, slug: str) -> str | None:
+        """A ruleset of its own: GitHub applies every ruleset that matches, so those there stay as they are."""
+        rc, out, err = self.call(["api", "-X", "POST", f"repos/{slug}/rulesets", "--input", "-"],
+                                 env=_QUIET, stdin=json.dumps(self.GATE_RULESET))
+        return self._said(rc, out, err) if rc else None
 
     def named_status(self, sha: str, name: str) -> list[dict]:
         """The latest status called `name` on sha — on GitHub check_runs already lists every
@@ -1509,6 +1642,38 @@ class GitLab(_CLI):
                                      "-F", "secret_push_protection_enabled=true"), env=_QUIET_GLAB)
         return dict.fromkeys(names, g._said(rc, out, err) if rc else None)
 
+    # -- the forge holding the merge gate (cadence.md §4.7, TD-427) -----------------------------
+    # GitLab's *Pipelines must succeed* names no status. Tried on a project of ours, 2026-12-26: with no pipeline of
+    # its own, where the precheck's status opens an external one, a merge request with no status and one whose status
+    # failed were refused, and one whose status passed merged. With a pipeline of its own that pipeline alone may
+    # satisfy the setting, and none could be run there to try it: that kind is not checked.
+
+    gate_refuses = (f"{GATE}: GitLab will refuse to merge a merge request into any branch until its pipeline has "
+                    f"succeeded, which here is the one {PRECHECK} opens. That includes the merge requests of any tool that does "
+                    "not write the status before it merges.")
+    GATE_SETTINGS = MappingProxyType({"only_allow_merge_if_pipeline_succeeds": True, "allow_merge_on_skipped_pipeline": False})
+
+    def _gate(self, slug: str) -> Scan:
+        g = self._project_for(slug)
+        if g._pipeline_jobs() != []:
+            return Scan(GATE, "not-checked", f"this project has a pipeline of its own, and GitLab's *Pipelines must succeed* "
+                                             f"asks for that one: it does not require {PRECHECK}")
+        held = g._asked(g.project)
+        unseen = [k for k in self.GATE_SETTINGS if k not in held]
+        if unseen:
+            raise ForgeUnreadable(f"GitLab does not show {' or '.join(unseen)} to this token")
+        # null is GitLab's own unset, which is off
+        off = [f"{k} is {show(held[k])}" for k, want in self.GATE_SETTINGS.items() if (held[k] is True) is not want]
+        if off:
+            return Scan(GATE, "drift", f"{', '.join(off)} (cadence: a merge needs a pipeline that succeeded)")
+        return Scan(GATE, "ok", f"a merge needs a pipeline that succeeded, which {PRECHECK} opens here")
+
+    def _write_gate(self, slug: str) -> str | None:
+        g = self._project_for(slug)
+        rc, out, err = g.call(g._api(g.project, "-X", "PUT", *(x for k, v in self.GATE_SETTINGS.items()
+                                                              for x in ("-F", f"{k}={show(v)}"))), env=_QUIET_GLAB)
+        return g._said(rc, out, err) if rc else None
+
     # -- the remote tier (TD-110; read off gitlab.com with glab 1.123.0, 2026-10-14) ------------
     # Each returns (rc, out, err) as GitHub's do. Repos are `group/sub/repo` on this backend's
     # host; the tier puts the host in front.
@@ -1996,6 +2161,55 @@ def _scanning_cli(slug: str | None, names: list[str] | None) -> int:
     return 1 if any(why is not None for _, why in done) else 0
 
 
+def sets_precheck(root: "Path | str" = ".") -> bool:
+    """Whether the checkout's docs/cadence.toml sets `precheck`; ForgeUnreadable where the file cannot be read."""
+    try:
+        here = str(Path(__file__).resolve().parent)
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import cadence_config as C
+        top = C.repo_root(str(root))
+        if top is None:
+            raise ForgeUnreadable("this is no checkout, so its docs/cadence.toml cannot be read")
+        return bool(C.resolve("precheck", C.sources(top))[0])
+    except ForgeUnreadable:
+        raise
+    except Exception as e:   # noqa: BLE001 — no helper, or a file it rejects: said, never read as unset
+        raise ForgeUnreadable(f"docs/cadence.toml: {e}") from None
+
+
+def _gate_cli(slug: str | None, *, write: bool, refuses: bool) -> int:
+    """`required-precheck` and `require-precheck`: with no slug the checkout's own repo, whose settings file is here."""
+    try:
+        f = _for_slug(slug or origin_slug("."))
+    except ForgeUnreadable as e:
+        key = repo_key(slug) if slug else None
+        host = key[0] if key else None if slug else _origin(Path("."))[0]
+        if scanning_elsewhere(host):
+            print(f"{GATE}: not checked on {host}: look in the host's own settings for one that refuses a merge "
+                  f"without a passing {PRECHECK} status")
+        print(e, file=sys.stderr)
+        return 2
+    if refuses:
+        print(f.gate_refuses)
+        return 0
+    path = f"{f.host}/{f.path}" if isinstance(f, GitLab) else str(f.slug)
+    try:
+        held = None if slug else sets_precheck()
+    except ForgeUnreadable as e:
+        if not write:
+            print(f"{GATE}\tunreadable\t{e}")
+            return 0
+        print(f"refused\t{GATE}\t{e}")
+        return 1
+    if not write:
+        print("\t".join(" ".join(x.split()) for x in f.gate(path, held) if x))
+        return 0
+    why = f.set_gate(path, held)
+    print(f"applied\t{GATE}" if why is None else f"refused\t{GATE}\t{why}")
+    return 0 if why is None else 1
+
+
 def origin_slug(root: "Path | str") -> str:
     """The SLUG of the repo at root, from origin (never `gh repo view`, which prefers an
     upstream remote, TD-058): owner/repo on github.com, host/path on GitLab."""
@@ -2299,6 +2513,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     e = sub.add_parser("set-scanning")
     e.add_argument("slug")
     e.add_argument("names", nargs="+")
+    g = sub.add_parser("required-precheck")
+    g.add_argument("slug", nargs="?")
+    g.add_argument("--refuses", action="store_true", help="print instead what the forge will refuse once require-precheck has run")
+    sub.add_parser("require-precheck")
     n = sub.add_parser("nothing-left")
     n.add_argument("number", type=int)
     i = sub.add_parser("in-flight", description=IN_FLIGHT_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -2326,6 +2544,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         return rc
     if a.cmd in ("scanning", "set-scanning"):
         return _scanning_cli(a.slug, a.names if a.cmd == "set-scanning" else None)
+    if a.cmd in ("required-precheck", "require-precheck"):
+        return _gate_cli(getattr(a, "slug", None), write=a.cmd == "require-precheck", refuses=getattr(a, "refuses", False))
     if a.cmd == "origin-slug":
         try:
             print(origin_slug("."))

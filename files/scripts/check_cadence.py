@@ -738,7 +738,7 @@ def _ci_coming(pr, sha):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN
     )
 
 
-PRECHECK = "cadence/precheck"   # parity (cadence.md §7.9): precheck.py's CONTEXT writes it
+PRECHECK = "cadence/precheck"   # parity (cadence.md §7.9): forge.py's PRECHECK, which precheck.py writes
 # the command a hint names: a pinned repo has no scripts/ copy, so the launcher's word (TD-164)
 RUN_PRECHECK = "agent-cadence run precheck.py" if os.environ.get("CADENCE_REPO_ROOT", "").strip() else "scripts/precheck.py"
 

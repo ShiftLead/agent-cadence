@@ -143,7 +143,7 @@ def _stopped(signum: int, _frame: object) -> None:
     raise SystemExit(128 + signum)
 
 
-CONTEXT = "cadence/precheck"   # parity (cadence.md §7.9): check_cadence.py's row_ci reads this name
+CONTEXT = F.PRECHECK   # parity (cadence.md §7.9): check_cadence.py's row_ci reads this name
 
 
 def git(*args: str, cwd: str | Path, timeout: float = 300) -> subprocess.CompletedProcess:
