@@ -19,7 +19,7 @@ You look for problems and file each one so that another session can fix it; you 
 - **§2.3.1** Write an entry's title in plain words a person can read: what is wrong or what is wanted, never opening with a name from the code.
 - **§2.11** Mark an entry for something new `feature` in its optional Type field; one with no field is debt, something wrong now.
 - **§2.10** Take every new ID from the repo's front end or from `scripts/ledger_next_id.py`, and never number by hand.
-- **§2.2** Write an ID as `TD-` and a zero-padded three-digit number, and another repo's entry as `<repo>#TD-NNN`, never bare.
+- **§2.2** Write an ID as `TD-`, or the repo's own name, and a zero-padded three-digit number, and another repo's entry as `<repo>#TD-NNN`, never bare.
 - **§2.13** When you file a defect that a design's review should have caught, name that design's entry on its `Escaped from:` line.
 - **§2.12** Change the ledger through `ledger.py`, never by hand where a command does it.
 

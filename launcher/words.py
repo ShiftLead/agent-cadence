@@ -32,13 +32,16 @@ the launcher (docs/plans/2026-10-25-pinned-not-synced.md, *Decision* 3).
     agent-cadence bump [<tag|commit>]   the repo's pin: with no argument, the newer tags of its
                                       source; with one, move the pin there — the ref line and its
                                       tag comment alone — and print what the bump PR's body carries
-    agent-cadence -C <clone> adopt [--person <name>] <repo>
+    agent-cadence -C <clone> adopt [--person <name>] [--prefix <name>] <repo>
                                       adopt a NEW repo at this clone's HEAD: the missing SEED files and
                                       skill pointers, the [agent-cadence] pin, the git hook shims, the
                                       roster line — committed by nobody; <repo> is relative to <clone>
                                       like any -C (a synced repo moves by `sync.sh --pin <repo>`).
                                       The board it seeds names --person on its People: line, else the
-                                      repo's `git config user.name` (TD-299); with neither it refuses
+                                      repo's `git config user.name` (TD-299); with neither it refuses.
+                                      --prefix SL starts the ledger with a name of the repo's own, its
+                                      entries SL-001 on in place of TD-001 (cadence.md §2.2, TD-358);
+                                      refused where the repo has a ledger, which `ledger.py prefix` names
 
 A script `run` finds its repo from the directory it is run in (git, from the cwd), or — the two
 that found it from their own path — from CADENCE_REPO_ROOT. For `hook` the launcher reads the
@@ -109,9 +112,10 @@ agent-cadence hook session-start    the SessionStart runner
 agent-cadence hook <git-hook> [args…]  a shipped git hook (fails open)
 agent-cadence gc [--apply]          the cached trees nothing on the roster pins (--apply removes them)
 agent-cadence bump [<tag|commit>]   the newer tags; with one, move the repo's pin there
-agent-cadence -C <clone> adopt [--person <name>] <repo>
+agent-cadence -C <clone> adopt [--person <name>] [--prefix <name>] <repo>
                                     pin a NEW repo to the clone's HEAD: seeds, pin, hook shims, roster
-                                    (--person: the board's People:, else the repo's git config user.name)"""
+                                    (--person: the board's People:, else the repo's git config user.name;
+                                    --prefix: its entries' own name in place of TD, SL for SL-001)"""
 
 
 def w_words(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
@@ -1127,7 +1131,27 @@ def _board_people(dest, given, migrate=False):  # noqa: ANN001, ANN202  [cadence
     return ", ".join(names), None
 
 
-def _format_problems(dest, adopt, skip):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
+def _named_ledger(body: bytes, name: str) -> tuple[bytes, str | None]:
+    """TD-358: (the seeded ledger README for a repo whose entries have the name ``name``, why not). It declares the format
+    that has a ``Prefix:`` line, and the line is ledgerboard's own writer's, which refuses a name it does not take."""
+    scripts = os.path.join(PAYLOAD, "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    sys.dont_write_bytecode = True
+    import ledgerboard as LB
+    from ledgerboard import ledger as LBL
+    text, n = re.subn(r"(?m)^Ledgerboard:[ \t]*\d+[ \t]*$", "Ledgerboard: 4", body.decode("utf-8"), count=1)
+    path = f"docs/ledger/{LB.LEDGER_README}"
+    if not n:
+        return body, "the ledger README it seeds declares no `Ledgerboard:` version"
+    try:
+        plan = LBL.plan_prefix(LBL.Ledger("docs/ledger", {path: text}, True), name)
+    except (LB.Refused, LBL.Unusable) as e:
+        return body, f"--prefix {name}: {e}"
+    return next(t for t in plan.changes.values() if t is not None).encode("utf-8"), None
+
+
+def _format_problems(dest: str, adopt: bool, skip: dict[str, str]) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """TD-133, as the retired copy's first sync did (TD-168): what in the repo's own ledger and board the
     pinned readers cannot read — [problem], empty when nothing. Any one declaring a newer major of the
     formats (`Ledgerboard: N`); for a NEW repo (``adopt``) also a ledger failing `ledger.py --check`, a v1
@@ -1143,12 +1167,11 @@ def _format_problems(dest, adopt, skip):  # noqa: ANN001, ANN202, C901  [cadence
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     sys.dont_write_bytecode = True   # the clone adopt runs from stays as clean as it was (a pin names a commit)
+    import entry_id as I
     import ledgerboard as LB
     from ledgerboard import board as LBB
     LEDGER, ARCHIVE, BOARD = (*V1_LEDGER, BOARD_STUB)
     V2 = "docs/ledger"   # TD-160: its README.md carries the version; ledger.py --check reads the directory
-    SKIP_HEAD = re.compile(r"^(?!## TD-\d+:)#{1,6}[ \t]*[*_`]*TD-\d+", re.MULTILINE)
-    SKIP_ITEM = re.compile(r"^[ \t]*[-*+][ \t]+[*_`]*TD-\d+", re.MULTILINE)
     NO_ID_SHAPE = re.compile(r"^(?:[ \t]*[-*+][ \t]+\S|#{2,6}[ \t]+(?!Summary[ \t]*$)\S)", re.MULTILINE)  # a list line, a section
     SKIP_BOARD = re.compile(r"^[-*+][ \t]+(?!\[[ xX]\][ \t])(?!\(none\))", re.MULTILINE)
     kept = [f for f in (LEDGER, ARCHIVE) if os.path.lexists(os.path.join(dest, f)) and f not in skip]
@@ -1189,6 +1212,9 @@ def _format_problems(dest, adopt, skip):  # noqa: ANN001, ANN202, C901  [cadence
         except (ValueError, KeyError, TypeError):
             return [f"{label}: ledger.py --check did not run (exit {r.returncode}): {(r.stderr.strip() or r.stdout.strip())[:300]}"]
 
+    own = I.bare(I.names(texts.get(LEDGER)))   # an id in a heading or a list item the readers do not read is prose: by its name
+    SKIP_HEAD = re.compile(rf"^(?!## {I.ID}:)#{{1,6}}[ \t]*[*_`]*{own}", re.MULTILINE)
+    SKIP_ITEM = re.compile(rf"^[ \t]*[-*+][ \t]+[*_`]*{own}", re.MULTILINE)
     for f in (LEDGER, ARCHIVE):
         if f in texts:
             t = uncommented(texts[f])
@@ -1230,18 +1256,22 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     moved = migrate and "--siblings-moved" in args
     if moved:
         args = [a for a in args if a != "--siblings-moved"]
-    person, rest = None, []   # TD-299: the board's People:, given; else the repo's git config user.name
+    person, prefix, rest = None, None, []   # TD-299: the board's People:, given; else the repo's git config user.name
     it = iter(args)
     for a in it:
         if a == "--person" or a.startswith("--person="):
             person = a.split("=", 1)[1] if "=" in a else next(it, "")
             if not person.strip():
                 return fail("--person takes a name: agent-cadence -C <clone> adopt --person <name> <repo>")
+        elif a == "--prefix" or a.startswith("--prefix="):   # TD-358: the name a new ledger's entries have
+            prefix = a.split("=", 1)[1] if "=" in a else next(it, "")
+            if not prefix.strip():
+                return fail("--prefix takes the name of the repo's entries: agent-cadence -C <clone> adopt --prefix SL <repo>")
         else:
             rest.append(a)
     args = rest
     if len(args) != 1 or args[0].startswith("-"):
-        return fail("adopt takes the repo to adopt: agent-cadence -C <an agent-cadence clone> adopt [--person <name>] <repo>")
+        return fail("adopt takes the repo to adopt: agent-cadence -C <an agent-cadence clone> adopt [--person <name>] [--prefix <name>] <repo>")
     word = "sync.sh --pin" if migrate else "adopt"
     # the source: this tree, as a clean checkout whose HEAD is on origin's default branch — never a
     # commit that exists only here (a pin the source cannot serve resolves nowhere else)
@@ -1369,6 +1399,14 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
                     "a ledger or board it keeps declares a format the pinned scripts cannot read:")
                     + "".join(f"\n    {p}" for p in problems)
                     + "\n  convert or fix them (the list above is where to start), then run it again — nothing was written")
+    if prefix is not None:   # TD-358: only a ledger this run starts is named here
+        there = next((f for f in (os.path.dirname(LEDGER_README), *V1_LEDGER) if os.path.lexists(os.path.join(dest, f))), None)
+        if there or migrate:
+            return fail(f"{word} refuses {dest}: --prefix names the ledger adopt starts, and this repo has one ({there or 'it is synced'}): "
+                        f"run `agent-cadence run ledger.py prefix {prefix}` there once it is adopted — nothing was written")
+        if LEDGER_README in skip_seed:
+            return fail(f"{word} refuses {dest}: --prefix names the ledger adopt starts, and docs/cadence.toml skips that seed "
+                        f"({skip_seed[LEDGER_README]}) — nothing was written")
     # TD-299: the board README it seeds names a person on its People: line — checked before anything is written
     people = None
     if (BOARD_README in seed_files and BOARD_README not in skip_seed and BOARD_STUB not in skip_seed
@@ -1389,6 +1427,10 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         if rc != 0:
             return fail(f"files/{f} is not in {ref}: {body.decode(errors='replace').strip()}")
         bodies[f] = body
+    if prefix is not None:
+        bodies[LEDGER_README], why = _named_ledger(bodies[LEDGER_README], prefix)
+        if why:
+            return fail(f"{word} refuses {dest}: {why} — nothing was written")
     # the pin, built and read back before anything is removed: appended as the file's last table, the
     # header written exactly [agent-cadence] — the one form the shims and the SessionStart line detect
     if not pinned:
@@ -1494,6 +1536,9 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         if said:
             print(said)
     _register(root)   # the last mutating step
+    if prefix:   # the counter reads the name from origin's default branch (cadence.md §2.2)
+        print("  note  merge this adoption before the first entry is filed: until its ledger is on origin's default branch, "
+              "ids are still given as TD-n")
     if migrate:
         # Decision 11: the repo's own files that name a retired path move in this same change
         rc, files = _git_bytes("-C", dest, "ls-files", "-z")

@@ -3141,7 +3141,7 @@ def clean_up_entry(spec: dict, lint: dict, held: list[Fault], tier: str, piece: 
     sections = [("Why", why), ("Fix", fix), ("Done when", done)]
     fields = [("Priority", head["priority"]), *books.usual_fields(), CLEAN_UP, ("Location", "; ".join(head["paths"]))]
     try:
-        trial = ledger.LB.entry_text("TD-001", head["title"], fields, sections)
+        trial = ledger.LB.entry_text(ledger.I.spell(1), head["title"], fields, sections)
     except ledger.LB.Refused as e:   # a path an entry cannot hold
         raise CannotRun("", f"the next piece ({some(head['paths'])}) cannot be written as a ledger entry: {e}") from None
     if ledger.ungated_waits(trial, books.text + "\n" + books.archive):   # an Owner who is a person needs a gate, and this has none
@@ -3153,9 +3153,9 @@ def filing(books: Books, title: str, fields: list[tuple[str, str]], sections: li
     """The lines that file the entry: a command for a shell, or, with no ledger it can write, the text to add by hand."""
     import ledger
     if not books.path:
-        text = ledger.LB.entry_text("TD-001", title, [*fields, ("Added", str(ledger._today(None))), ("Status", "Open")], sections)
+        text = ledger.LB.entry_text(ledger.I.spell(1), title, [*fields, ("Added", str(ledger._today(None))), ("Status", "Open")], sections)
         return [f"{books.why}, so add this by hand, its id from `ledger_next_id.py` (cadence.md §2.10):", "",
-                text.replace("## TD-001:", "## TD-NNN:", 1).rstrip()]
+                text.replace(f"## {ledger.I.spell(1)}:", "## TD-NNN:", 1).rstrip()]
     out = []
     missing = [f"`{n} = {v}`" for n, v in fields if n in ("Owner", "Kind", CLEAN_UP[0])
                and books.declared and v not in books.declared.get(ledger.LB.field_key(n), [])]

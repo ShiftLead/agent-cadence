@@ -136,11 +136,14 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
+import ledgerboard as LB
 from ledgerboard import (  # noqa: F401 # sibling SYNC file: the board format, defined once (ShiftLead/ledgerboard); re-exported
     ANSWER_SPLIT_RE,
     ANSWERS_RE,
@@ -1509,6 +1512,26 @@ def _item_json(item: BoardItem, today: date) -> dict:
     return {**item_record(item, today), "escalate": escalation(item, today)}
 
 
+def _names_for(root: Path | None, items: Iterable[BoardItem], cache: dict) -> tuple[str, ...]:
+    """The prefixes to read ``items``' Contexts with (TD-358): those of the ledger of the board's own repo, in the checkout
+    and at origin's default branch. Asked only where a Context holds an id-shaped word that is not ``TD``'s, so a
+    session start in repos without a name of their own pays nothing."""
+    if root is None or not any(I.prefix(m[0]) != I.TD for it in items for m in re.finditer(I.ID, it.context or "")):
+        return ()
+    names = cache.setdefault("names", {})
+    if str(root) not in names:
+        def at_origin(path: str) -> str | None:
+            r = subprocess.run(["git", "-C", str(root), "show", f"origin/{default_branch(root)}:{path}"],
+                               capture_output=True, text=True, timeout=10, check=False)
+            return r.stdout if r.returncode == 0 else None
+        try:
+            there = I.names_in(at_origin)
+        except (OSError, subprocess.SubprocessError):
+            there = ()   # git did not answer: the checkout's alone
+        names[str(root)] = (*I.names_on_disk(root), *there)
+    return names[str(root)]
+
+
 def ref_states(refs: list[str], root: Path | None, fetch: bool, cache: dict) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
     """TD-152: the state of each TD and PR an item's ``Context:`` names — stated, never judged: a board
     item whose refs are all done is still the person's until it is closed (stranded-work step 1).
@@ -1811,8 +1834,9 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
                     row["archive"] = board_problems_note(content)   # v3.0: no archive prompt; the read's problems
                     all_items = content.items
                     row["size"] = size_note(all_items)  # TD-039
-                    row["items"] = [_item_json(it, today) for it in all_items
-                                    if not due_only or surfaces_at_start(it, today)]
+                    with LB.prefixed(_names_for(root, all_items, ref_cache)):
+                        row["items"] = [_item_json(it, today) for it in all_items
+                                        if not due_only or surfaces_at_start(it, today)]
                     for rec in row["items"]:   # TD-152: each ref's state, stated not judged
                         # no PR lookups for --due-only: a session start pays no forge call (TD-152)
                         rec["ref_states"] = ref_states(rec.get("refs") or [], root, fetch and not due_only, ref_cache)
@@ -1974,10 +1998,13 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
                                    and i.overdue_days(today) is not None)
                 total_decided += sum(1 for i in items if i.decided is not None)
                 if items:
+                    names = _names_for(root, items, ref_cache)
                     for item in sorted(items, key=lambda i: _report_sort_key(i, today)):
                         body.append(f"  • ({item_tag(item, today)}) {_clip(item_words(item))}")
                         body.extend(_detail_lines(item))  # TD-084
-                        refs_ln = ref_states_line(ref_states(item_context_refs(item), root, fetch, ref_cache))
+                        with LB.prefixed(names):
+                            refs = item_context_refs(item)
+                        refs_ln = ref_states_line(ref_states(refs, root, fetch, ref_cache))
                         if refs_ln:   # TD-152
                             body.append(refs_ln)
                 else:

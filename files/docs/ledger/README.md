@@ -8,7 +8,7 @@ Known issues, compromises, and deferred work. Add an entry any time a problem is
 
 The format is defined once in ShiftLead/ledgerboard's [`SPEC.md`](https://github.com/ShiftLead/ledgerboard/blob/main/SPEC.md); the `scripts/ledgerboard/` package reads it.
 
-IDs are `TD-` plus a zero-padded three-digit number, assigned in order and never reused. Priority is a field, never part of the ID.
+An ID is `TD-` plus a zero-padded three-digit number, assigned in order and never reused. Priority is a field, never part of the ID. A repo may give its entries a short name of its own in place of `TD` (`SL-<n>`): the person chooses it, and `scripts/ledger.py prefix SL` writes it into this file (cadence.md §2.2). `TD-n` here means an entry's ID whatever its prefix.
 
 An entry's fields are the `**Name:** value` lines right under its heading, up to the first blank line (cadence.md §2). To add this repo's own fields, declare their values on one line here, e.g. `Fields: Owner = grinder | designer; Kind = build | design-first` — `scripts/ledger.py --list --owner grinder` and `--fields` then read them.
 

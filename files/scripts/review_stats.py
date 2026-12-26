@@ -123,18 +123,15 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cadence_config as C  # sibling SYNC script: the one settings reader (§9.18)
+import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
 import ledger as L  # sibling SYNC script: the ledger reader and the Roster
 import ledgerboard as LB  # sibling SYNC file: the ledger format
 import nudge_user_attention as N  # sibling SYNC script: the roster and machine_dir (§9)
 
 REVIEWS_DIR = "docs/reviews"
 OUT_DIR = "review-stats"
-RECORD_RE = re.compile(r"^TD-(\d+)\.md$")
 HEADER_RE = re.compile(r"^\*\*(Design|Class|Decided|Source|Reach|Verdict|Go by|Holds|Bought):\*\*[ \t]*(.*?)[ \t]*$", re.M)
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-BARE_RE = re.compile(r"^TD-(\d+)$", re.I)
-XREPO_RE = re.compile(r"^([\w.-]+(?:/[\w.-]+)?)#TD-(\d+)$", re.I)
-CITE_RE = re.compile(r"(?<![\w#/.-])(?:([\w.-]+(?:/[\w.-]+)?)#)?TD-(\d+)\b")
 LABEL_RE = re.compile(r"^\*\*([A-Za-z][^*:\n]*?)(?::\*\*|\*\*)", re.M)  # **Why:** or **Done when**
 CLASSES = ("in-repo", "wide")
 FINDING_CLASSES = ("build-changing", "minor", "unlabelled")
@@ -286,6 +283,12 @@ def read_record(path: Path, repo: str, td: int) -> tuple[dict | None, list[str]]
     return parse_record(text, path, repo, td)
 
 
+def record_id(td: int, path: Path | str) -> str:
+    """The design's id as its record's file name spells it, at §2.2's width; ``TD``'s where the name is no id."""
+    stem = Path(path).stem
+    return I.spell(td, I.prefix(stem) if I.shaped(stem) == stem else I.TD)
+
+
 def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict | None, list[str]]:  # noqa: C901  [cadence-baseline: C901]
     """read_record() on a record's text, wherever it was read (the gate sweep reads origin's tree, TD-344);
     ``path`` names it in the problems."""
@@ -362,7 +365,7 @@ def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict 
         findings.append({"id": fid, "round": int(rnd) if rnd.isdigit() else None, "by": r["review"] if r else "person",
                          "topic": topic, "class": k, "status": status})
     order = sorted(reviews.values(), key=lambda r: int(r["review"][1:]))
-    return {"repo": repo, "td": td, "design": head.get("design") or "", "class": cls, "decided": decided,
+    return {"repo": repo, "td": td, "id": record_id(td, path), "design": head.get("design") or "", "class": cls, "decided": decided,
             "source": source, "reviews": order, "findings": findings,
             "reach": head.get("reach"), "verdict": head.get("verdict"), "go_by": head.get("go by"),
             "holds": head.get("holds"), "bought": head.get("bought"), "dropped": dropped,
@@ -375,14 +378,20 @@ def role_kind(cell: str) -> str:
     return w if w in ("fact-check", "closing-read", "judge") else "design"
 
 
-def ledger_entries(root: Path) -> list[dict]:
-    """Every live and archived entry of ``root``'s ledger, read from its working tree, each with ``archived``."""
+def ledger_texts(root: Path) -> tuple[str, str]:
+    """``root``'s ledger and its archive, read from its working tree."""
     io = L.fs_io()
     rio = (lambda p: io[0](str(root / p))), (lambda p: io[1](str(root / p)))
     rel = L.ledger_at(root, rio)
     led, arch = L.read_pair(rel, L.ARCHIVE_REL if rel == L.LEDGER_REL else None, rio)
+    return led or "", arch or ""
+
+
+def ledger_entries(root: Path) -> list[dict]:
+    """Every live and archived entry of ``root``'s ledger, read from its working tree, each with ``archived``."""
+    led, arch = ledger_texts(root)
     out = []
-    for text, archived in ((led or "", False), (arch or "", True)):
+    for text, archived in ((led, False), (arch, True)):
         for e in LB.entries(text):
             e["archived"] = archived
             out.append(e)
@@ -391,12 +400,8 @@ def ledger_entries(root: Path) -> list[dict]:
 
 def entry_bodies(root: Path) -> dict[str, str]:
     """Each entry's whole body text by id, live and archived, for the citation search."""
-    io = L.fs_io()
-    rio = (lambda p: io[0](str(root / p))), (lambda p: io[1](str(root / p)))
-    rel = L.ledger_at(root, rio)
-    led, arch = L.read_pair(rel, L.ARCHIVE_REL if rel == L.LEDGER_REL else None, rio)
     out: dict[str, str] = {}
-    for text in (led or "", arch or ""):
+    for text in ledger_texts(root):
         text = uncommented(text)
         for m in LB.HEADING_RE.finditer(text):
             nxt = LB.SECTION_RE.search(text, m.end())
@@ -418,35 +423,46 @@ class Scope:
         self.only = only
         self.roster = L.Roster()
         self.records: dict[tuple[str, int], Path] = {}
+        self.names: dict[str, tuple[str, ...]] = {}   # each repo's prefixes, and its ids as its headings spell them
+        self.spelled: dict[str, dict[int, str]] = {}
         for root in roots:
+            led, arch = ledger_texts(root)
+            self.names[str(root)], self.spelled[str(root)] = I.names(led), I.spelled(led, arch)
             d = root / REVIEWS_DIR
             for p in sorted(d.iterdir()) if d.is_dir() else []:
-                m = RECORD_RE.match(p.name)
+                m = I.FILE_RE.match(p.name)
                 if m and p.is_file():
                     self.records[(str(root), int(m.group(1)))] = p
 
+    def id_of(self, root: Path | str, n: int) -> str:
+        """Design ``n``'s id in the repo at ``root``: as its record's name spells it, else as its entry's heading does."""
+        path = self.records.get((str(root), n))
+        return record_id(n, path) if path else self.spelled.get(str(root), {}).get(n) or I.spell(n)
+
     def resolve(self, here: Path, value: str) -> tuple[str, Path | None, int | None, str]:
         """(state, design repo root, design TD number, why) of one design reference written in ``here``'s ledger."""
-        m = BARE_RE.match(value)
-        if m:
-            root, n = here, int(m.group(1))
+        repo, _, typed = value.rpartition("#")
+        tid = I.shaped(typed)
+        if tid is None or ("#" in value and not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)?", repo)):
+            return "unresolved", None, None, f"cannot read {value!r} — write TD-NNN or <repo>#TD-NNN"
+        n = I.number(tid)
+        if not repo:
+            root = here
         else:
-            x = XREPO_RE.match(value)
-            if not x:
-                return "unresolved", None, None, f"cannot read {value!r} — write TD-NNN or <repo>#TD-NNN"
-            norm = f"{x.group(1)}#TD-{x.group(2)}"
-            if not LB.XREPO_ITEM_RE.match(norm):
+            if not LB.XREPO_ITEM_RE.match(f"{repo}#{tid}"):
                 return "unresolved", None, None, f"cannot read {value!r}"
-            mine = [r for r in self.roots if r.name.lower() == x.group(1).lower()] if "/" not in x.group(1) else []
-            found, why = (mine[0], "") if len(mine) == 1 else self.roster._find(x.group(1))
+            mine = [r for r in self.roots if r.name.lower() == repo.lower()] if "/" not in repo else []
+            found, why = (mine[0], "") if len(mine) == 1 else self.roster._find(repo)
             if found is None:
-                return "out of scope", None, int(x.group(2)), why
-            root, n = found.resolve(), int(x.group(2))
+                return "out of scope", None, n, why
+            root = found.resolve()
         if str(root) not in {str(r) for r in self.roots}:
             return "out of scope", root, n, f"{root} is outside --repo {self.only}" if self.only else f"{root} is not read"
+        if why := I.unlisted(tid, self.names[str(root)]):
+            return "unresolved", root, None, f"{value}: {why}"
         if (str(root), n) in self.records:
             return "resolved", root, n, ""
-        return "unresolved", root, n, f"no {REVIEWS_DIR}/TD-{n:03d}.md in {root}"
+        return "unresolved", root, n, f"no {REVIEWS_DIR}/{self.id_of(root, n)}.md in {root}"
 
 
 # ---------------------------------------------------------------- the rows
@@ -473,7 +489,7 @@ def build_rows(scope: Scope, aged_days: int, today: dt.date) -> tuple[list[dict]
             if state == "resolved" and (str(droot), dn) not in rows:
                 state, why = "unresolved", f"its record {scope.records[(str(droot), dn)]} could not be read (see Not read as written)"
             esc = {"repo": root.name, "id": e["id"], "title": e["title"], "archived": e["archived"], "value": value,
-                   "state": state, "why": why, "design": f"{Path(droot).name}#TD-{dn:03d}" if droot and dn is not None else None}
+                   "state": state, "why": why, "design": f"{Path(droot).name}#{scope.id_of(droot, dn)}" if droot and dn is not None else None}
             escapes.append(esc)
             if state == "resolved" and (str(droot), dn) in rows:
                 rows[(str(droot), dn)]["post_build_defects"].append({"where": f"{root.name}#{e['id']}", "what": e["title"]})
@@ -511,7 +527,7 @@ def to_row(rec: dict, root: str, aged_days: int, today: dt.date) -> dict:
     age = None if rec["decided"] == "pending" else (today - dt.date.fromisoformat(rec["decided"])).days
     caps = repo_caps(root)
     return {
-        "repo": rec["repo"], "td": f"TD-{rec['td']:03d}", "plan": f"TD-{rec['td']:03d} {rec['design']}".strip(),
+        "repo": rec["repo"], "td": rec["id"], "plan": f"{rec['id']} {rec['design']}".strip(),
         "date": rec["decided"], "decided": rec["decided"], "class": rec["class"], "source": rec["source"],
         "mode": "rounds", "source_kind": "record", "batch": "review-stats", "stop": None,
         "models": models, "reviews": len(design), "rounds": len({r["round"] for r in design}),
@@ -838,9 +854,8 @@ def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:  #
                 continue
             body = bodies.get(eid, "")
             seen = set()
-            for m in CITE_RE.finditer(body):
-                repo, n = m.group(1), int(m.group(2))
-                ref = f"{repo}#TD-{m.group(2)}" if repo else f"TD-{m.group(2)}"
+            for m in I.prose(scope.names[str(root)]).finditer(body):
+                repo, n, ref = m["repo"], int(m["n"]), m[0]
                 if not repo and n == L._num(eid):
                     continue   # an entry naming itself
                 where = where_cited(body, m.start())
@@ -860,7 +875,7 @@ def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:  #
                     continue
                 seen.add(key)
                 cites.append({"repo": root.name, "id": eid, "title": e["title"], "archived": e["archived"],
-                              "added": am.group(0) if am else None, "design": f"{Path(droot).name}#TD-{dn:03d}",
+                              "added": am.group(0) if am else None, "design": f"{Path(droot).name}#{scope.id_of(droot, dn)}",
                               "where": where, "via": hop})
     missing = [e for e in escapes if e["state"] == "unresolved" and e["design"]]
     return {"cites": cites, "designs_without_record": missing}
@@ -997,13 +1012,11 @@ def reach_word(rec: dict, warn: list[str] | None = None) -> str:
 
 
 def record_path(root: Path, td: int) -> Path:
-    """TD-<td>'s record file in ``root``; raises Unresolvable when there is none."""
-    path = root / REVIEWS_DIR / f"TD-{td:03d}.md"
-    if not path.is_file():
-        alt = root / REVIEWS_DIR / f"TD-{td}.md"
-        path = alt if alt.is_file() else path
-    if not path.is_file():
-        raise Unresolvable(f"no {REVIEWS_DIR}/TD-{td:03d}.md in {root}")
+    """Entry ``td``'s record file in ``root``; raises Unresolvable when there is none."""
+    led, arch = ledger_texts(root)
+    path = next((p for x in I.file_names(td, I.names(led)) if (p := root / REVIEWS_DIR / x).is_file()), None)
+    if path is None:
+        raise Unresolvable(f"no {REVIEWS_DIR}/{I.spelled(led, arch).get(td) or I.spell(td)}.md in {root}")
     return path
 
 
@@ -1019,7 +1032,7 @@ def verdict(root: Path, td: int, after_round: bool) -> dict:
         raise Unresolvable("a row is not read, so the counts would be short: " + "; ".join(rec["dropped"]))
     entry = next((e for e in ledger_entries(root) if L._num(e["id"]) == td), None)
     if entry is None:
-        raise Unresolvable(f"TD-{td:03d} is in neither the ledger nor its archive in {root}")
+        raise Unresolvable(f"{rec['id']} is in neither the ledger nor its archive in {root}")
     files = C.sources(str(root))
     caps = repo_caps(str(root))
     try:
@@ -1036,7 +1049,7 @@ def verdict(root: Path, td: int, after_round: bool) -> dict:
     if stale := stale_tallies(path, rec):
         warn.append(stale)
     c["next"] = next_step(rec, c, entry, after_round, warn)
-    c.update({"td": f"TD-{td:03d}", "class": rec["class"], "decided": rec["decided"], "warnings": warn,
+    c.update({"td": rec["id"], "class": rec["class"], "decided": rec["decided"], "warnings": warn,
               "form": "after-round" if after_round else "verdict"})
     return c
 
@@ -1124,7 +1137,7 @@ def stale_tallies(path: Path, rec: dict) -> str:
             return ""
     except Unresolvable as e:
         return f"tallies: {e}"
-    return f"the tallies are not what the rows give: run review_stats.py --tally TD-{rec['td']:03d} --write"
+    return f"the tallies are not what the rows give: run review_stats.py --tally {rec['id']} --write"
 
 
 def bad_rows(rec: dict) -> list[str]:
@@ -1241,17 +1254,20 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     return 0
 
 
-def named_design(a, value: str, flag: str) -> tuple[int, Path | None]:  # noqa: ANN001  [cadence-baseline: ANN001]
+def named_design(a: argparse.Namespace, value: str, flag: str) -> tuple[int, Path | None]:
     """(the design's number, the repo) a --verdict or --tally names; the repo is None after a usage error is said."""
-    m = re.fullmatch(r"(?:TD-)?(\d+)", value.strip(), re.I)
-    if not m:
+    tid = I.shaped(value, bare=True)
+    if tid is None:
         print(f"review_stats.py: {flag} takes TD-n, not {value!r}", file=sys.stderr)
         return 0, None
     root = Path(a.repo).resolve() if a.repo else Path(C.repo_root(os.getcwd()) or os.getcwd())
     if not root.is_dir():
         print(f"review_stats.py: --repo {a.repo}: not a directory", file=sys.stderr)
         return 0, None
-    return int(m.group(1)), root
+    if why := I.unlisted(tid, I.names(ledger_texts(root)[0])):
+        print(f"review_stats.py: {flag} {value}: {why}", file=sys.stderr)
+        return 0, None
+    return I.number(tid), root
 
 
 def main_verdict(a) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]

@@ -9,6 +9,10 @@
     ledger.py new --title T --priority P --why FILE|- [--ask FILE|- [--context FILE|-]] [--answers A] [--lifts L] [--fix FILE|-] [--done-when FILE|-] [--type …] [--id TD-n] …
     ledger.py set TD-n --FIELD VALUE … [--title T] [--ask FILE|-] [--context FILE|-] [--answers A] [--lifts L]  |  note TD-n "words"  |  edit TD-n --section NAME --from FILE|- | --remove
     ledger.py lift TD-n --gate "event (<name>)"|"until D" --by HOST [--evidence E]   (a host's lift, TD-219)
+    ledger.py prefix NAME   (SL: the repo's own name for its entries, SL-042 in place of TD-042, cadence.md §2.2)
+
+``TD-n`` in this help is an entry's id whatever its prefix: in a repo with a name of its own an id is typed in either
+form and any case, found by its number, and written as its entry spells it (TD-358).
 
 An entry may carry one optional field after **Status:** (cadence.md §2.4):
 
@@ -141,6 +145,11 @@ and as ``<repo>#TD-old`` in the roster's other repos — for the session to judg
 renumbered (exit 2), and a file ``canonical()`` refuses stops it before any take. Each refuses as ``new`` does, and
 commits nothing.
 
+``prefix NAME`` (TD-358) writes the ``Prefix:`` line of the ledger's README, and nothing else. It is refused (exit 1)
+while the ledger here or at ``origin/<default>`` declares less than ``Ledgerboard: 4``, and it never changes that
+version: the move is a pull request of its own, merged first. It warns, and writes, when another repo on the roster has
+the name, and when one whose open entries wait on this repo's pins an agent-cadence that cannot read the new form.
+
 The ledger is a v1 file or a v2 directory (ledgerboard SPEC *The ledger as a directory*, TD-160), and
 every read goes through ledgerboard's ``load()``: here with the file system, at a revision (``--since``,
 a roster repo's ``origin/<default>``) with ``git_io()`` — one ``ls-tree``, one ``cat-file --batch`` per
@@ -208,6 +217,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import functools
+import hashlib
 import json
 import os
 import re
@@ -221,6 +231,7 @@ from io import StringIO
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
 import ledgerboard as LB  # sibling SYNC file: the ledger format, defined once (ShiftLead/ledgerboard)
 import nudge_user_attention as N  # sibling SYNC script: the roster, origin and default-branch readers (§9) — the resolver only
 import person_text as PT  # sibling SYNC script: text a person reads, checked at its writer (TD-268)
@@ -257,7 +268,7 @@ from ledgerboard import (
 LEDGER_REL, ARCHIVE_REL = "docs/technical_debt.md", "docs/technical_debt_archive.md"
 LEDGER_DIR_REL = "docs/ledger"  # a v2 ledger (TD-160): one TD-NNN.md per entry, read through LB.load()
 ALIASES = ("type", "owner", "kind")  # --type X is --where type=X, and so on
-NEEDS_ID_RE = re.compile(r"[\w.-]+(?:/[\w.-]+)*#TD-\d+")   # an id run_report names after needs: (TD-216)
+NEEDS_ID_RE = re.compile(rf"[\w.-]+(?:/[\w.-]+)*#{I.ID}")   # an id run_report names after needs: (TD-216)
 RESOLVED_RE = re.compile(r"^\*\*Resolved:\*\*\s*(\d{4}-\d{2}-\d{2})", re.M)   # an archived entry's date (TD-152)
 
 
@@ -487,6 +498,7 @@ class Roster:
             except N.FormatTooNew as e:
                 newer, led, arch = str(e), None, None
             self._read[root] = {"source": ref if has_ref else "working tree", "readable": led is not None, "rel": rel,
+                                "prefixes": I.names(led), "text": led or "",
                                 "newer": newer, "live": _heading_nums(led), "archived": _heading_nums(arch),
                                 "resolved": _resolved_dates(arch), "statuses": _archived_statuses(arch)}
         return self._read[root]
@@ -494,7 +506,8 @@ class Roster:
     def state(self, root: Path, tid: str, repo: str | None = None) -> dict:
         """{state: archived | open | unresolved, resolved: the archive's **Resolved:** date or None, and for an
         archived entry status (its Status as written) and successor (a Superseded one's id after ``by``, bare when
-        in its own repo, else None) as ledgerboard's ``Resolve`` reads them (TD-312), source,
+        in its own repo, else None) as ledgerboard's ``Resolve`` reads them (TD-312), source, prefixes: that ledger's
+        (an id with another is unresolved and missing, whatever its number, TD-358),
         why, missing: the ledger and archive were read and neither has it (TD-153)} for ``tid`` in the ledger and archive of ``root`` (origin/<default> where fetched, else its
         working tree) — a board's own repo for a bare ``TD-NNN`` (TD-152), a roster repo for ``<repo>#``."""
         info = self._repo(root)
@@ -504,6 +517,9 @@ class Roster:
             out["why"] = f"{root} ({info['source']}): {info['newer']}"
         elif not info["readable"]:
             out["why"] = f"no readable {info['rel']} in {root} ({info['source']})"
+        elif I.prefix(tid) not in info["prefixes"]:
+            out.update(missing=True, why=f"{I.prefix(tid)} is no prefix of {repo or root.resolve().name}, which has "
+                                         f"{', '.join(info['prefixes'])}")
         elif n in info["archived"]:   # its Status and successor, so a Dropped or unknown one holds (TD-312)
             out.update(state="archived", resolved=info["resolved"].get(n), **info["statuses"].get(n, {}))
         elif n in info["live"]:
@@ -569,7 +585,6 @@ def check(ledger: str, archive: str, old: str | None = None, roster: Roster | No
 # written in prose — a Status's "waits on TD-N", a Waits: line naming one — is read by nobody, so the
 # entry keeps waiting once that entry is archived. Read through ledgerboard's header block (§2.12).
 WAIT_PHRASE_RE = re.compile(r"\b(?:waits?|waiting)\s+(?:on|for)\b|\bblocked\s+by\b", re.I)
-WAIT_ID_RE = re.compile(r"(?<![\w#/.-])(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)#)?TD-0*(?P<n>\d+)\b")
 NO_WAIT_FIELDS = {"blocked by", "part of", "related", "location", "taken by", "added", "title"}
 
 
@@ -579,7 +594,7 @@ def _wait_key(repo: str | None, n: str) -> tuple[str, int]:
 
 def _ref_key(ref: str) -> tuple[str, int]:
     """An id as written (``TD-12``, ``repo#TD-012``) read by its number, so a padding rename is the same id (TD-302)."""
-    m = WAIT_ID_RE.fullmatch(ref)
+    m = I.prose([I.prefix(ref.rpartition("#")[2])]).fullmatch(ref)
     return _wait_key(m["repo"], m["n"]) if m else (ref, -1)
 
 
@@ -596,17 +611,18 @@ def prose_waits(ledger: str, archive: str = "") -> dict[str, list[tuple[str, str
     else's written without its repo (*shiftlead TD-1014*) and not read. Blocked by itself is never read here: TD-172's
     decision pointer (``decision (<who>) — …``) is gone at ledgerboard v3.0, an unreadable item ``--check`` faults."""
     known = _held(ledger) | _held(archive)
+    id_re = I.prose(I.names(ledger))
     out: dict[str, list[tuple[str, str]]] = {}
     for e in LB.entries(ledger):
         ids, _, _ = LB.parse_blocked(e["fields"].get("blocked by") or "")
-        named = {_wait_key(m["repo"], m["n"]) for i in ids if (m := WAIT_ID_RE.fullmatch(i.strip()))}
-        named.add(_wait_key(None, e["id"][3:]))
+        named = {_wait_key(m["repo"], m["n"]) for i in ids if (m := id_re.fullmatch(i.strip()))}
+        named.add(("", _num(e["id"])))
         for field, value in e["fields"].items():
             if field in NO_WAIT_FIELDS:
                 continue
             spans = [re.split(r"[.;:](?:\s|$)|\(|\)", value[m.end():], maxsplit=1)[0] for m in WAIT_PHRASE_RE.finditer(value)]
             for span in spans:
-                for m in WAIT_ID_RE.finditer(span):
+                for m in id_re.finditer(span):
                     if m["repo"] is None and int(m["n"]) not in known:
                         continue
                     if _wait_key(m["repo"], m["n"]) not in named and (field, m[0]) not in out.get(e["id"], []):
@@ -629,7 +645,6 @@ def prose_wait_flags(ledger: str, archive: str, old: str | None = None) -> list[
 # TD-302: an entry is matched to its text at REF by its number, never its spelling, as ledgerboard's
 # entry_path() finds TD-007.md for TD-7 — so a rename that only pads ids (TD-12 to TD-012) reads every entry as
 # standing. Ids inside a body are read the same way when two bodies are compared (_same_body()).
-_ID_IN_TEXT_RE = re.compile(r"\bTD-0*(\d+)\b")
 
 
 def _base_ids(ledger: str, old: str | None) -> dict[str, str]:
@@ -640,9 +655,11 @@ def _base_ids(ledger: str, old: str | None) -> dict[str, str]:
     return {t: t if t in was else gone[_num(t)] for t in now if t in was or _num(t) in gone}
 
 
-def _same_body(a: str | None, b: str | None) -> bool:
-    """Two entry bodies are the same once each id in them is read by its number."""
-    norm = lambda t: _ID_IN_TEXT_RE.sub(r"TD-\1", t)  # noqa: E731
+def _same_body(a: str | None, b: str | None, names: Sequence[str]) -> bool:
+    """Two entry bodies are the same once each id in them, with one of the ledger's prefixes, is read by its number."""
+    def norm(t: str) -> str:
+        return I.word(names).sub(r"\g<name>-\g<n>", t)
+
     return a is not None and b is not None and norm(a) == norm(b)
 
 
@@ -696,7 +713,7 @@ def ask_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     now = _bodies(ledger)
     gated = {e["id"] for e in LB.entries(ledger) if LB.parse_blocked(e["blocked_raw"] or "")[1]}
     return [{"level": "info", "id": tid, "field": "ask", "kind": "no-ask",
-             "standing": _same_body(then.get(base.get(tid)), now.get(tid)),
+             "standing": _same_body(then.get(base.get(tid)), now.get(tid), I.names(ledger)),
              "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one question a cold reader "
                      "can decide from; in a split ledger: " + (f"`ledger.py edit {tid} --section Ask --from FILE`" if tid in gated
                      else f"`ledger.py set {tid} --blocked-by \"<its blockers>, decision (<person>)\" --ask FILE`, with its gate")
@@ -782,7 +799,11 @@ def archive_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_ar
         return []
     arch, live = LB.heading_nums(archive), LB.heading_nums(ledger)
     lost, back = sorted(was - arch - live), sorted((was - arch) & live)
-    ids = lambda ns: ", ".join(f"TD-{n:03d}" for n in ns)  # noqa: E731
+    spelled = I.spelled(old_archive)
+
+    def ids(ns: list[int]) -> str:
+        return ", ".join(spelled[n] for n in ns)
+
     out = []
     if lost:
         out.append({"level": "error", "id": None, "field": None, "kind": "archive-loss", "standing": False,
@@ -879,7 +900,6 @@ def _code_spans(text: str) -> list[tuple[int, int]]:
     if opened is not None:
         spans.append((opened[0], len(text)))
     return spans
-ANCHOR_RE = re.compile(r"td-0*(\d+)(?:-|$)", re.IGNORECASE)   # an entry heading's GitHub slug: `## TD-21: x` → td-21-x
 FROZEN_SUMMARY = "summary-at-split.md"   # the archive's v1 `## Summary`, kept as it stood (TD-185)
 # TD-183: the old seed preamble's v1 sentences (tests/fixtures/v1_ledger_seed/technical_debt.md, the seed until TD-299,
 # whose own seed is files/docs/ledger/README.md), each with what --split writes in its place
@@ -935,6 +955,7 @@ def relink(text: str, src: Path, dst: Path, gone: dict[Path, Path], targets: dic
     spans = _code_spans(text)
     warns: list[str] = []
     targets = targets or {}
+    anchor = I.anchor({I.TD, *(I.prefix(p.stem) for p in targets.values())})
     for m in OTHER_LINK_RE.finditer(text):   # a reference definition or an HTML link into the v1 files: named, not rewritten
         t = m.group(1) or m.group(2)
         if not any(a <= m.start() < b for a, b in spans) and not re.match(r"[A-Za-z][A-Za-z0-9+.-]*:|/", t) \
@@ -954,9 +975,9 @@ def relink(text: str, src: Path, dst: Path, gone: dict[Path, Path], targets: dic
         if old is None or not old.exists():
             return m.group(0)
         if old in gone:
-            a = ANCHOR_RE.match(frag)
-            if a and int(a.group(1)) in targets:
-                return f"{m.group(1)}{rel(targets[int(a.group(1))], False)}{m.group(3)}"
+            a = anchor.match(frag)
+            if a and int(a["n"]) in targets:
+                return f"{m.group(1)}{rel(targets[int(a['n'])], False)}{m.group(3)}"
             if not hash_:
                 return f"{m.group(1)}{rel(gone[old], True)}{m.group(3)}"
             if path:
@@ -1090,6 +1111,14 @@ REWRITES = {   # a whole-ledger rewrite: (its ledgerboard plan, its info key, th
 }
 
 
+def _shaped(ap: argparse.ArgumentParser, value: str) -> str:
+    """A typed id in capitals; a usage error for one that is not of an id's shape."""
+    tid = I.shaped(value)
+    if tid is None:
+        ap.error(I.not_an_id(value))
+    return tid
+
+
 def fmt(argv: list[str], cmd: str = "fmt") -> int:
     """``ledger.py fmt``: put entries in canonical form (TD-197) through ledgerboard's ``plan_fmt()`` (TD-216);
     ``ledger.py migrate-body`` (TD-283): respell each entry's body leads through ``plan_migrate_body()`` (v3.3), so
@@ -1102,9 +1131,7 @@ def fmt(argv: list[str], cmd: str = "fmt") -> int:
     ap.add_argument("--check", action="store_true", help="print the entries that would change and exit 1; write nothing")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
-    for t in a.ids:
-        if not ID_ITEM_RE.match(t):
-            ap.error(f"an entry's id is TD-n, not {t!r}")
+    a.ids = [_shaped(ap, t) for t in a.ids]
     ledger = Path(a.ledger) if a.ledger else _toplevel() / LEDGER_DIR_REL
     io = fs_io()
     if io[0](str(ledger)) is None:
@@ -1168,14 +1195,15 @@ def _introduced(before: list[dict], after: list[dict], tid: str) -> tuple[list[d
 XREPO_FORGE_TIMEOUT = 30.0   # the forge read, in all, per missing cross-repo blocker a writer is given (TD-246)
 
 
-def adding_pr(root: Path, rel: str, tid: str) -> tuple[str | None, str]:
+def adding_pr(root: Path, rel: str, tid: str, names: Sequence[str] = ()) -> tuple[str | None, str]:
     """(the open PR of the repo at ``root`` that adds entry ``tid``'s file under its split ledger ``rel``, as
     its forge writes a PR's ref, or None; why none, in a few words) — TD-246: one bounded forge read, in that
-    clone, so ``gh`` asks that repo's forge. A v1 ledger (one file) or an unreadable forge finds none."""
+    clone, so ``gh`` asks that repo's forge. The file is known by its number, under ``tid``'s prefix or one of ``names``,
+    that ledger's. A v1 ledger (one file) or an unreadable forge finds none."""
     if not rel or rel.endswith(".md"):
         return None, f"its ledger is one file ({rel}), so no open PR is read for one entry"
     import forge as F  # sibling SYNC script, imported here: a writer reaches the forge only for this
-    want = re.compile(rf"{re.escape(rel.rstrip('/'))}/TD-0*{_num(tid)}\.md")
+    want = I.file_re(rel, _num(tid), {I.prefix(tid), *names})
     try:
         # one budget for the whole read: GitLab's open_prs_files() is a call per open MR
         be = F.backend(root, cwd=root, spent={"t": 0.0, "hit": False}, per_call=XREPO_FORGE_TIMEOUT,
@@ -1201,6 +1229,9 @@ class _Writer:
         self.ref = f"origin/{N.default_branch(root)}"
         self.then, _ = _at_ref(ledger, self.ref)  # None (no such ref): every entry counts as new, as in --check
         self.text, self.arch = texts
+        self.names = I.names(self.text)
+        self.held = I.spelled(self.text, self.arch)
+        I.speak(self.names)
         self.roster = Roster()
         # one day for each judgement, as text like the package's own: a run shares only what is asked the same (TD-353)
         self.today = str(_today(None))
@@ -1224,6 +1255,14 @@ class _Writer:
     def say(cmd: str, text: str, code: int) -> int:
         print(f"ledger: {cmd}: {text}", file=sys.stderr)
         return code
+
+    def entry_id(self, tid: str) -> str | None:
+        """The typed id ``tid`` as this ledger's entry spells it (TD-358), or None, said, for a prefix it never had."""
+        try:
+            return I.typed(tid, self.names, self.held)
+        except ValueError as e:
+            self.say(self.cmd, f"{tid}: {e}", 2)
+            return None
 
     def lb_ledgers(self) -> "tuple[LBL.Ledger, LBL.Ledger | None]":
         """(the ledger as the package's writer reads it, the same at origin/<default> — the gate's base — or
@@ -1254,7 +1293,7 @@ class _Writer:
             repo_root, _ = self.roster._find(m.group(1))
             st = self.roster.state(repo_root, m.group(2), m.group(1)) if repo_root else {"missing": False}
             if st["missing"]:
-                pr, why = adding_pr(repo_root, self.roster._repo(repo_root)["rel"], m.group(2))
+                pr, why = adding_pr(repo_root, (info := self.roster._repo(repo_root))["rel"], m.group(2), info["prefixes"])
                 if pr:
                     self.say(self.cmd, f"note — Blocked by {item}: {st['why']}, but {m.group(1)}'s open PR {pr} "
                                        f"adds it; written, and the block holds until that PR merges there and "
@@ -1284,6 +1323,17 @@ class _Writer:
         for r in refuse:
             self.say(self.cmd, f"refused — {r['text']}", 1)
         return bool(refuse)
+
+
+def _gives_ours(w: _Writer, cmd: str) -> bool:
+    """Whether the ids the counter gives now can be written here (TD-358): it spells them with the current prefix of
+    ``origin/<default>``, which a branch cut before the repo took that name does not list. Said before an id is taken."""
+    now = I.names(w.then[0])[0] if w.then else w.names[0]
+    if now in w.names:
+        return True
+    w.say(cmd, f"{w.ref}'s ledger gives its ids as {now}-n, and the `Prefix:` line of {w.ledger / LB.LEDGER_README} does not "
+               f"list {now}: merge {w.ref} into this branch first. No id was taken and nothing was written", 2)
+    return False
 
 
 def _one_of(values: Sequence[str]) -> str:
@@ -1382,10 +1432,7 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     if a.context is not None and a.ask is None:
         ap.error("--context is an Ask's context: give it with --ask")
     if a.id:
-        try:
-            LBL.tid_of(a.id)
-        except LBL.Unusable as e:
-            ap.error(str(e))
+        a.id = _shaped(ap, a.id)
     sections = []
     answer_secs = _answer_sections(ap, a)
     for name, src in (("Why", a.why), ("Ask", a.ask), ("Context", a.context), ("Answers", None), ("Lifts", None),
@@ -1414,6 +1461,8 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         led, base = w.lb_ledgers()
     except LBL.Unusable as e:
         return w.say("new", str(e), 2)
+    if (a.id and w.entry_id(a.id) is None) or not _gives_ours(w, "new"):
+        return 2
 
     def planned(tid: str, take: str | None) -> "LBL.Plan":
         """The package writer's plan for the entry (TD-188): ``plan_new()`` writes the take's nonce as ``Id
@@ -1431,7 +1480,7 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     # check runs before any of them ends the run, so one run names every problem (TD-313).
     codes = []
     if a.id and _num(a.id) in known:
-        codes.append(w.say("new", f"{LBL.tid_of(a.id)} is in the ledger or its archive already", 2))
+        codes.append(w.say("new", f"{w.held[_num(a.id)]} is in the ledger or its archive already", 2))
     if _field_value(fields, "id take") is not None:
         codes.append(w.say("new", "refused — --field \"Id take=…\": new writes the Id take line itself, from the take "
                                   "that gave the id; leave it out (cadence.md §2.10.3)", 1))
@@ -1442,7 +1491,7 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     if w.xrepo_refused(_field_value(fields, "blocked by")):
         codes.append(1)
     given = bool(a.id) and _num(a.id) not in known   # an id the ledger holds is another entry's: judge under a free one
-    judge_id = LBL.tid_of(a.id if given else f"TD-{max(known, default=0) + 1}")   # at §2.2's width, as plan_new() writes it
+    judge_id = I.spell(_num(a.id), I.prefix(a.id)) if given else I.spell(max(known, default=0) + 1, w.names[0])
     said, text, judged = "", None, len(codes)
     try:
         text = text_of(planned(judge_id, None))
@@ -1461,11 +1510,12 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
 
     import ledger_next_id as X  # sibling SYNC script: the counter (it imports this one)
     if a.id:
-        tid = X.tid(_num(a.id))  # §2.2's width, as the counter writes it: TD-3 is TD-003
         takes, why = X.counter_takes(w.root)
         if takes is None:
-            return w.say("new", f"refused — {why}, so {tid}'s take cannot be named", 2)
-        take = (takes.get(_num(tid)) or {}).get("take")
+            return w.say("new", f"refused — {why}, so {I.spell(_num(a.id), I.prefix(a.id))}'s take cannot be named", 2)
+        gave = takes.get(_num(a.id))
+        tid = X.tid(_num(a.id), X.take_prefix(gave, w.names[0]))  # §2.2's width, and the prefix its take has
+        take = (gave or {}).get("take")
     else:
         cmd = [sys.executable, str(Path(__file__).with_name("ledger_next_id.py")), "--json", "--ledger", w.rel]
         r = subprocess.run(cmd + (["--by", a.by] if a.by else []), cwd=w.root, capture_output=True, text=True,
@@ -1534,8 +1584,7 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
                         "Answers, Lifts or Context of an entry with no decision (v3.1, v3.6)")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
-    if not ID_ITEM_RE.match(a.id):
-        ap.error(f"an entry's id is TD-n, not {a.id!r}")
+    a.id = _shaped(ap, a.id)
     kw: dict = {}
     answer_secs: dict[str, str] = {}  # the Answers and Lifts a set gives, or the one section an edit gives
     if cmd == "set":
@@ -1599,6 +1648,9 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     w = _Writer.open(cmd, a.ledger)
     if isinstance(w, int):
         return w
+    if (tid := w.entry_id(a.id)) is None:
+        return 2
+    a.id = tid
     kw["today"] = w.today  # v2.5 dates a gate a set adds
     sec = (kw.get("section") or "").strip().lower() if cmd == "edit" and "words" in kw else ""
     ask = kw.get("ask") if cmd == "set" else kw["words"] if sec == "ask" else None
@@ -1632,13 +1684,15 @@ def lift(argv: list[str]) -> int:
     ap.add_argument("--evidence", help="an event's: <repo>#<n> (pr-merged) or <repo>@<sha>, where the check passed")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
-    if not ID_ITEM_RE.match(a.id):
-        ap.error(f"an entry's id is TD-n, not {a.id!r}")
+    a.id = _shaped(ap, a.id)
     if a.gate.strip().lower().startswith("decision"):
         ap.error("a decision is lifted by its person: ledger.py set --by, or the board's decide")
     w = _Writer.open("lift", a.ledger)
     if isinstance(w, int):
         return w
+    if (tid := w.entry_id(a.id)) is None:
+        return 2
+    a.id = tid
     try:
         led, base = w.lb_ledgers()
         plan = LBL.plan_lift(led, a.id, a.gate, a.by, evidence=a.evidence, base=base, resolve=w.roster.resolver,
@@ -1701,7 +1755,7 @@ def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bo
     out = path = None   # out: the whole edit, once made — what the gate and this script's own flags read
     try:
         led, base = w.lb_ledgers()
-        path, archived = led.entry_file(LBL.tid_of(tid))
+        path, archived = led.entry_file(tid)
         if archived:
             raise LBL.Unusable(f"{tid} is archived ({path}): it is edited only once reopened")
         text = new = led.files[path]
@@ -1769,7 +1823,7 @@ def _set_text(led: "LBL.Ledger", tid: str, kw: dict) -> dict[Path, str] | None:
     if kw.get("by") is not None:
         return None
     try:
-        path, _ = led.entry_file(LBL.tid_of(tid))
+        path, _ = led.entry_file(tid)
         out = led.files[path]
         value = _field_value(list((kw.get("fields") or {}).items()), "blocked by")
         if value is not None:
@@ -1924,7 +1978,7 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
     label = " ".join((answer or "Go").split())
     try:
         led, _ = w.lb_ledgers()
-        path, archived = led.entry_file(LBL.tid_of(tid))
+        path, archived = led.entry_file(tid)
     except LBL.Unusable as e:
         return w.say("set", str(e), 2)
     if archived:
@@ -1964,7 +2018,7 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
         recorded = agent_sessions.recorded_answer(w.root, text, gate, label, w.ref)
         if recorded is None:
             return w.say("set", f"refused — {refusal}, and the board at {w.ref} records no answer {label!r} by "
-                                f"{person} to {LBL.tid_of(tid)} {gate} (an open decide item whose Context names it, "
+                                f"{person} to {I.spell(_num(tid), I.prefix(tid))} {gate} (an open decide item whose Context names it, "
                                 "Decided: by them since the gate was added; one dated the day before it counts only west of "
                                 "UTC, and not where the Log ended an earlier round of the gate on that day or later); "
                                 "nothing was written. Leave the lift to them (cadence.md §2.4.7, §2.4.8)", 1)
@@ -1987,7 +2041,7 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
     if pick is not None and pick[0] == own and "#" in (LB._item_gate(pick[1])[0] or ""):
         return w.say("set", f"refused — the covering item names this entry as another repo's "
                             f"({LB._item_gate(pick[1])[0]}), which the board writer will not answer here: "
-                            f"write its Context as a bare {LBL.tid_of(tid)} first, "
+                            f"write its Context as a bare {I.spell(_num(tid), I.prefix(tid))} first, "
                             f"then lift — nothing was written: {pick[1].id} {pick[1].words[:80]!r}", 1)
     if pick is not None and not LB._lifting(label, pick[1].lifts, pick[1].answers):
         return w.say("set", f"refused — {label!r} does not lift the covering item (its Lifts: "
@@ -2098,7 +2152,7 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
     try:
         covered = [(index[bd], it) for bd, it, st in LB.covers(text, gate, boards, repo)
                    if st in ("open", "decided") and bd in index
-                   and not _still_asked(led, it, LBL.tid_of(tid), gate)]   # a shared item still asks about others
+                   and not _still_asked(led, it, I.spell(_num(tid), I.prefix(tid)), gate)]   # a shared item still asks about others
     except LB.Refused as e:
         return w.say("set", f"refused — the board items for {gate}: {e}", 1)
     items = [it for i, it in covered if i == 0]
@@ -2126,7 +2180,7 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
             if f not in undo:
                 undo[f] = LBB.fs_read(f) if os.path.exists(f) else None
         LBB.apply(bplan)
-    me = LBL.tid_of(tid)
+    me = I.spell(_num(tid), I.prefix(tid))
     said = " ".join((why if b else override).split())
     day = datetime.now().astimezone().date()   # a board date is the person's local day
     adds: dict[int, list[dict]] = {}   # board index -> the items to file there, in order
@@ -2217,7 +2271,7 @@ def _notices_pr(root: Path, specs: list[dict], closes: list, done_why: str, me: 
         filed: list[str] = []   # the PR body's lines, in the words the board got
         for spec in specs:
             s = dict(spec)
-            s["context"] = re.sub(r"^TD-\d+", xid, s["context"])
+            s["context"] = re.sub(rf"^{I.ID}", xid, s["context"])
             s["text"] = bare.sub(xid, s["text"])
             if s.get("detail"):
                 s["detail"] = {k: [bare.sub(xid, x) for x in v] if isinstance(v, list) else bare.sub(xid, v)
@@ -2255,7 +2309,7 @@ def _parts_after(led: "LBL.Ledger", item: "LB.BoardItem", changed: Mapping[str, 
         if "#" in x or not ID_ITEM_RE.match(x):
             continue
         try:
-            p, archived = led.entry_file(LBL.tid_of(x))
+            p, archived = led.entry_file(x)
         except LBL.Unusable:
             continue
         if not archived:
@@ -2327,11 +2381,13 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
                          help="archive as Dropped: not done, and refused while an entry is Blocked by it")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
-    if not ID_ITEM_RE.match(a.id):
-        ap.error(f"an entry's id is TD-n, not {a.id!r}")
+    a.id = _shaped(ap, a.id)
     w = _Writer.open(cmd, a.ledger)
     if isinstance(w, int):
         return w
+    if (tid := w.entry_id(a.id)) is None:
+        return 2
+    a.id = tid
     try:
         led, base = w.lb_ledgers()
         if cmd == "archive":
@@ -2372,14 +2428,6 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     return 0
 
 
-def _ref_rx(tid: str, repo: str | None = None) -> str:
-    """An extended regex (``git grep -E``) for ``tid`` in prose — ``TD-7`` is ``TD-007`` — or for ``<repo>#tid``."""
-    n = _num(tid)
-    if repo:
-        return rf"{re.escape(repo)}#TD-0*{n}([^0-9]|$)"
-    return rf"(^|[^A-Za-z0-9_#/.-])TD-0*{n}([^0-9]|$)"
-
-
 def _grep(root: Path, rx: str, icase: bool = False) -> list[str]:
     out = _git(root, "grep", "-n", "-I", "-E", *(["-i"] if icase else []), "-e", rx)
     return [ln for ln in (out or "").splitlines() if ln.strip()]
@@ -2396,12 +2444,13 @@ def renumber(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap.add_argument("--by", help="the take's by (ledger_next_id.py --by), for a front end renumbering for its caller")
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
-    for x in filter(None, (a.old, a.new)):
-        if not ID_ITEM_RE.match(x):
-            ap.error(f"an entry's id is TD-n, not {x!r}")
+    a.old, a.new = _shaped(ap, a.old), _shaped(ap, a.new) if a.new else None
     w = _Writer.open("renumber", a.ledger)
     if isinstance(w, int):
         return w
+    if (tid := w.entry_id(a.old)) is None or (a.new and w.entry_id(a.new) is None) or not _gives_ours(w, "renumber"):
+        return 2
+    a.old = tid
     path, _, text = _entry_file(w, "renumber", a.old)
     if path is None:
         return 2
@@ -2434,7 +2483,7 @@ def renumber(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         return {Path(f): t for f, t in p.changes.items()}
 
     # Everything but the take is judged first, under a provisional id, so a refusal spends no take.
-    provisional = LBL.tid_of(a.new or f"TD-{max(known, default=0) + 1}")   # at §2.2's width, as the package writes it
+    provisional = I.spell(_num(a.new), I.prefix(a.new)) if a.new else I.spell(max(known, default=0) + 1, w.names[0])
     if a.new and _num(a.new) in known:
         return w.say("renumber", f"{a.new} is in the ledger or its archive already", 2)
     p = plan(provisional, None)
@@ -2445,7 +2494,8 @@ def renumber(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
 
     takes, why = X.counter_takes(w.root)
     if a.new and takes and _num(a.new) in takes:
-        tid, take = X.tid(_num(a.new)), takes[_num(a.new)].get("take")
+        gave = takes[_num(a.new)]
+        tid, take = X.tid(_num(a.new), X.take_prefix(gave, w.names[0])), gave.get("take")
     else:
         cmd = [sys.executable, str(Path(__file__).with_name("ledger_next_id.py")), "--json", "--ledger", w.rel]
         cmd += (["--claim", a.new] if a.new else []) + (["--by", a.by] if a.by else [])
@@ -2474,17 +2524,131 @@ def renumber(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         if Path(f) not in (src, dst):
             print(f)
     # What no field holds is the session's to judge: prose here, and <repo>#old in the roster's other repos.
-    for ln in _grep(w.root, _ref_rx(old)):
+    for ln in _grep(w.root, I.grep(old, w.names)):
         w.say("renumber", f"check — names {old} in prose: {ln[:200]}", 0)
     me = w.root.resolve().name
     for other in N.read_registry() or []:
         if other.resolve() != w.root.resolve() and other.is_dir():
-            for ln in _grep(other, _ref_rx(old, me), icase=True):
+            for ln in _grep(other, I.grep(old, w.names, me), icase=True):
                 w.say("renumber", f"check — {other.name} names {me}#{old}: {ln[:200]}", 0)
     return 0
 
 
+def _reads_major(root: Path) -> int | None:
+    """The newest ledger format the agent-cadence that ``root`` runs can read, or None when this machine cannot tell:
+    the pinned commit's package, from the launcher's cache (cadence.md §9.19), and in a repo with no pin its own. The
+    pin and the package are read at ``origin/<default>``, as its ledger is."""
+    ref = f"origin/{N.default_branch(root)}"
+    at = ref if _git(root, "rev-parse", "--verify", "-q", ref) is not None else "HEAD"
+    try:
+        import tomllib
+        pin = tomllib.loads(_git(root, "show", f"{at}:docs/cadence.toml") or "").get("agent-cadence")
+    except (ImportError, ValueError):   # a Python before 3.11, or a file that is no TOML: the pin is not known
+        return None
+    if pin is None:
+        texts = [_git(root, "show", f"{at}:{d}scripts/ledgerboard/__init__.py") for d in ("files/", "")]
+    else:
+        source, commit = (pin.get("source"), pin.get("ref")) if isinstance(pin, dict) else (None, None)
+        if not (isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}", commit) and isinstance(source, str)):
+            return None
+        cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "agent-cadence"
+        package = "files/scripts/ledgerboard/__init__.py"
+        try:
+            texts = [(cache / "trees" / commit / package).read_text(encoding="utf-8")]
+        except OSError:   # no tree of it here: the source's own clone, where the cache has the commit
+            bare = cache / "sources" / f"{hashlib.sha256(source.encode()).hexdigest()[:16]}.git"
+            texts = [_git(bare, "show", f"{commit}:{package}")] if bare.is_dir() else []
+    m = next((m for t in texts if t and (m := re.search(r"^FORMAT_MAJOR = (\d+)", t, re.M))), None)
+    return int(m[1]) if m else None
+
+
+def _name_warnings(w: _Writer, name: str) -> list[str]:
+    """What the roster's other repos make of this repo taking the name ``name`` (cadence.md §2.2): each that has the
+    name too, and each whose open entries wait on this repo's while its pin cannot read a ledger that has a name."""
+    mine = LB.origin_key((_git(w.root, "remote", "get-url", "origin") or "").strip())
+    out = []
+    for root in N.read_registry() or []:
+        if not root.is_dir() or root.resolve() == w.root.resolve() or \
+                (mine and LB.origin_key((_git(root, "remote", "get-url", "origin") or "").strip()) == mine):
+            continue
+        info = w.roster._repo(root)
+        if name in info["prefixes"]:
+            out.append(f"{root.name} on this machine's roster has the name {name} too: a bare {name}-n does not say whose "
+                       "it is, and two repos of one name are told apart only by `<repo>#`")
+        waits = []
+        for e in LB.entries(info["text"]):
+            for item in parse_blocked(e["fields"].get("blocked by") or "")[0]:
+                m = XREPO_ITEM_RE.match(item.strip())
+                at, _ = w.roster._find(m.group(1)) if m else (None, "")
+                if at is not None and (at.resolve() == w.root.resolve() or (mine and LB.origin_key(
+                        (_git(at, "remote", "get-url", "origin") or "").strip()) == mine)):
+                    waits.append(f"{e['id']} ({item.strip()})")
+        reads = _reads_major(root) if waits else None
+        if waits and (reads is None or reads < NAMED_MAJOR):
+            why = "cannot be read on this machine, so whether it reads" if reads is None else "does not read"
+            out.append(f"{root.name}'s open {', '.join(waits)} wait{'s' if len(waits) == 1 else ''} on this repo, and the "
+                       f"agent-cadence it pins {why} a ledger with a name: until it is bumped the block holds, whatever "
+                       "is archived here")
+    return out
+
+
+NAMED_MAJOR = 4   # the ledger format that has a `Prefix:` line (ledgerboard SPEC *An entry's id*)
+
+
+def _origin_too_old(w: _Writer) -> str:
+    """Why ``origin/<default>``'s ledger, fetched now, cannot take a name yet, or "": with no origin, or no ledger there,
+    there is nothing to move first."""
+    if _git(w.root, "remote", "get-url", "origin") is None:
+        return ""
+    if _git(w.root, "fetch", "--quiet", "--no-tags", "origin", N.default_branch(w.root)) is None:
+        w.say("prefix", f"note — origin could not be fetched, so {w.ref} is judged as it was last read", 0)
+    w.then, why = _at_ref(w.ledger, w.ref)
+    if w.then is None:
+        return f"whether the ledger on origin's default branch declares `Ledgerboard: {NAMED_MAJOR}` cannot be read ({why})"
+    if w.then[0].strip() and LB.format_major(w.then[0]) < NAMED_MAJOR:
+        return (f"the ledger at {w.ref} does not declare `Ledgerboard: {NAMED_MAJOR}`: move it to {NAMED_MAJOR} by a pull "
+                "request of its own, merge that, then name it")
+    return ""
+
+
+def prefix(argv: list[str]) -> int:
+    """``ledger.py prefix NAME`` (TD-358, cadence.md §2.2): the ledger's ``Prefix:`` line through ledgerboard's
+    ``plan_prefix()``, which refuses a ledger that does not declare ``Ledgerboard: 4``. This refuses too where
+    ``origin/<default>``'s ledger declares less: the move to 4 is merged first, so that every branch and every reader
+    has it before an id is spelled the new way. Commits nothing."""
+    ap = argparse.ArgumentParser(prog="ledger.py prefix", description="give this repo's entries a short name in place of "
+                                 "TD (cadence.md §2.2): new ids take it, and the ones there are keep theirs")
+    ap.add_argument("name", metavar="NAME", help="two to six capital letters, SL for SL-042; the person chooses it")
+    ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
+    a = ap.parse_args(argv)
+    w = _Writer.open("prefix", a.ledger)
+    if isinstance(w, int):
+        return w
+    if why := _origin_too_old(w):
+        return w.say("prefix", f"refused — {why}; nothing was written", 1)
+    try:
+        led, base = w.lb_ledgers()
+        plan = LBL.plan_prefix(led, a.name, base=base, resolve=w.roster.resolver, today=w.today)
+    except LBL.Unusable as e:
+        return w.say("prefix", str(e), 2)
+    except LB.Refused as e:
+        return w.say("prefix", f"refused — {e}; nothing was written", 1)
+    for n in plan.info.get("notes", []):
+        w.say("prefix", f"note — {n}", 0)
+    for n in _name_warnings(w, a.name):
+        w.say("prefix", f"warning — {n}", 0)
+    if not plan.changes:
+        w.say("prefix", f"{a.name} is this ledger's name already; nothing to write", 0)
+    try:
+        LBL.apply(plan)
+    except OSError as e:
+        return w.say("prefix", f"the write failed, every file restored: {e}", 4)
+    print(w.ledger / LB.LEDGER_README)
+    return 0
+
+
 @LB.one_run()   # one command is one run: each text is parsed once, and each state of the ledger judged once (TD-353)
+@LB.prefixed(())   # what a command reads of its ledger's prefixes (I.speak()) ends with it
 def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] in (["fmt"], ["migrate-body"]):
@@ -2499,6 +2663,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         return renumber(argv[1:])
     if argv[:1] == ["lift"]:
         return lift(argv[1:])
+    if argv[:1] == ["prefix"]:
+        return prefix(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pickable", nargs="?", const=True, default=None, metavar="yes|no",
                     help="alone: print the pick order, the blocked entries and the flags; "
@@ -2577,6 +2743,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     except N.FormatTooNew as e:
         print(f"ledger: not read — {e}", file=sys.stderr)
         return 2
+    I.speak(I.names(text))
     rank_text = io[1](LB.rank_path(str(ledger)))  # None: no rank file, every entry's key is its implicit one
     if mode == "check":
         old = None

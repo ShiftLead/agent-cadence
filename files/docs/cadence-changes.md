@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-25 — A repo may give its entries a short name of its own in place of TD
+Do: read `SL-043` as an entry's ID where a ledger's README says `Prefix: SL`; type either form, any case, and write an ID as its entry's heading spells it. Take no name unless the person asks: then move the ledger to `Ledgerboard: 4` in one pull request and, once that is merged, run `ledger.py prefix SL` in another. In a repo with no name nothing changes.
+See: cadence.md §2.2, §9.19.4; TD-358.
+
 ## 2026-12-25 — A board declares the texts that answer nothing, so an answer after Not clear needs no review
 Do: on a board whose items ShiftLead's **Not clear** can mark, add to its `README.md`, beside `People:`, the line `Not answers: Not clear: rewrite this line — the person could not follow it. | Not clear: rewrite it — the person could not follow it.` The person's real answer then passes the review row as a first answer. Without the line it still takes review. The gate sweep then also reads such an item as not answered.
 See: cadence.md §4.6.2, §3.3; TD-337.

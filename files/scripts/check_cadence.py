@@ -362,7 +362,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -374,17 +374,17 @@ REVIEW_RE = re.compile(
 # two `CLEAN` comments).
 ODD_REVIEW_RE = re.compile(r"^\s*cadence-review:\s*(?P<word>[^\s·]*)", re.IGNORECASE)
 STACK_RE = re.compile(r"^\s*cadence-stack:(.*)$", re.IGNORECASE | re.MULTILINE)
-TD_RE = re.compile(r"\bTD-0*(\d+)\b")
 LEDGER_FILES = ("docs/technical_debt.md", "docs/technical_debt_archive.md")
 # A v2 ledger (TD-160): one docs/ledger/TD-NNN.md per entry, archive/ for the archived, README.md the
 # preamble. Its rank file (docs/ledger/rank.yml) is not ledger text, as v1's is not.
-LEDGER_V2_RE = re.compile(r"docs/ledger/(?:README\.md|(?:archive/)?TD-\d+\.md)")
+LEDGER_V2_RE = r"docs/ledger/(?:README\.md|(?:archive/)?{}\.md)"   # with the id's shape, which entry_id.py holds
 ARCHIVE_LOST = "⚠ the archive lost "   # ledger.archive_loss_flags()'s error, which the row names first (TD-179)
 
 
-def ledger_touched(files):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def ledger_touched(files: list[str] | None) -> list[str]:
     """The ledger paths among a PR's files: v1's two files, or a v2 ledger's README and entry files."""
-    return [p for p in files or [] if p in LEDGER_FILES or LEDGER_V2_RE.fullmatch(p)]
+    v2 = LEDGER_V2_RE.format(_ids().ID)
+    return [p for p in files or [] if p in LEDGER_FILES or re.fullmatch(v2, p)]
 
 
 def ledger_pair_at(L, root, ref):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
@@ -1374,7 +1374,7 @@ def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # n
     return errors, note
 
 
-def ledger_ids_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def ledger_ids_check(pr: dict[str, Any], root: str | None) -> tuple[list[str], list[str]]:  # noqa: C901  [cadence-baseline: C901]
     """TD-124, on an open PR only: (fails, warns) for the ids it adds — those in its head's ledger
     and archive and not in its merge-base's, so an archive move and main merged in are not new.
     A new id main already holds, or another open PR also adds as new, fails (named with that PR;
@@ -1405,9 +1405,15 @@ def ledger_ids_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline
     if not new:
         return [], []
     fails, warns = [], []
+    text, arch, _, _ = ledger_pair_at(X.L, root, head)
+    spelled = X.I.spelled(text, arch)
+
+    def said(ns: Iterable[int]) -> str:
+        return ", ".join(spelled.get(n) or X.tid(n) for n in sorted(ns))
+
     on_main = sorted(new & X.ids_at(r, default_ref(root), *LEDGER_FILES))
     if on_main:
-        fails.append(f"{', '.join(map(X.tid, on_main))} already on {default_ref(root)} — renumber it "
+        fails.append(f"{said(on_main)} already on {default_ref(root)} — renumber it "
                      "from `ledger_next_id.py` or the front end")
     prs, unread = X.read_prs(r, *LEDGER_FILES, base=True, be=FORGE)
     for n, rec in sorted(prs.items()):
@@ -1420,7 +1426,7 @@ def ledger_ids_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline
         if shared:
             both -= X.ids_at(r, shared.strip(), *LEDGER_FILES)
         if both:
-            fails.append(f"{', '.join(map(X.tid, sorted(both)))} also added by {FORGE.ref(n)} — renumber it "
+            fails.append(f"{said(both)} also added by {FORGE.ref(n)} — renumber it "
                          "from `ledger_next_id.py` or the front end")
     me = FORGE.ref(pr["number"])
     unread = [u for u in unread if u != me and not u.startswith(me + " ")]
@@ -1430,7 +1436,6 @@ def ledger_ids_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline
     if why:
         warns.append(why)
     elif takes:
-        text, arch, _, _ = ledger_pair_at(X.L, root, head)
         texts = [text or "", arch]
         f, w = X.judge(new, takes, texts, pr.get("head") or "", default_ref(root).removeprefix("origin/"))
         fails += [t for _, t in f]
@@ -1438,7 +1443,7 @@ def ledger_ids_check(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline
     return fails, warns
 
 
-def row_ledger(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     errors, note = ledger_edit_check(pr, root)
     try:
         fails, warns = ledger_ids_check(pr, root)
@@ -1475,7 +1480,7 @@ def row_ledger(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN00
             "`ledger.py --check --since origin/<default>` lists them (cadence.md §2.12.2)",
         )
     note = f"; {note}" if note else ""
-    tds = sorted({f"TD-{int(n):03d}" for n in TD_RE.findall(pr.get("title") or "")})
+    tds = sorted(title_entries(pr).values())
     if not tds:
         return row("ledger", "na", f"no TD named in the title{note}")
     if _lb().subject_kind(pr.get("title") or "") == "queue" \
@@ -1512,10 +1517,11 @@ def worktrees(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
 _FETCHED = set()
 
 
-def fetch_once(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def fetch_once(root: str) -> None:
     if root not in _FETCHED:  # once per run, not once per merged PR in a --since window
         _FETCHED.add(root)
-        git(["fetch", "-q", "origin"], cwd=root)
+        # never the clone's origin/HEAD, which git 2.48 and later would set here: row_base reads the default branch from it
+        git(["-c", "remote.origin.followRemoteHEAD=never", "fetch", "-q", "origin"], cwd=root)
 
 
 def landed(root, wt, branch, fetch=True):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
@@ -1903,6 +1909,43 @@ def _lb():  # noqa: ANN202  [cadence-baseline: ANN202]
     import ledgerboard  # sibling SYNC file
 
     return ledgerboard
+
+
+def _ids():  # noqa: ANN202 — a module, imported when it is asked for
+    """The form of an entry's id, defined once: the sibling SYNC script entry_id.py (TD-358), imported as _lb() is."""
+    _lb()
+    import entry_id
+    return entry_id
+
+
+def ledger_names(root: str | None, *refs: str | None) -> tuple[str, ...]:
+    """The prefixes the ledgers at ``refs`` name their entries with (cadence.md §2.2), ``TD`` among them."""
+    def at(ref: str) -> tuple[str, ...]:
+        return _ids().names_in(lambda path: git(["show", f"{ref}:{path}"], cwd=root))
+    return tuple(dict.fromkeys(x for ref in refs if root and ref for x in at(ref))) or (_ids().TD,)
+
+
+def pr_ids(pr: dict[str, Any], root: str | None) -> tuple[tuple[str, ...], dict[int, str]]:
+    """(the prefixes a PR's words may name an entry with, its entries' ids by number, as their headings spell them): the
+    default branch's ledger's and those of the commit the PR is judged at. A repo with no name of its own has no
+    spelling to look up, so its ledger is not read here."""
+    sha = pr.get("merge_sha") if pr.get("state") == "merged" else pr.get("head_sha")
+    if root and sha and git(["cat-file", "-e", f"{sha}^{{commit}}"], cwd=root) is None:
+        fetch_once(root)
+    refs = [r for r in (sha, default_ref(root) if root else None) if r]
+    names = ledger_names(root, *refs)
+    if set(names) == {_ids().TD}:
+        return names, {}
+    import ledger as L  # sibling SYNC script: the ledger in either layout, read at a ref
+    return names, _ids().spelled(*(t for r in refs for t in ledger_pair_at(L, root, r)[:2]))
+
+
+def title_entries(pr: dict[str, Any]) -> dict[int, str]:
+    """{number: id} of the entries a PR's title names: with ``TD`` or a prefix of the open scope (check_pr()), each
+    spelled as its entry is, else as the title has it."""
+    spelled = pr.get("spelled") or {}
+    return {n: spelled.get(n) or _ids().spell(n, m["name"])
+            for m in _ids().word(_ids().here()).finditer(pr.get("title") or "") for n in [int(m["n"])]}
 
 
 def rank_file(root, pr):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
@@ -2870,7 +2913,7 @@ def row_person(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN00
 
 
 REVIEWS_DIR = "docs/reviews"   # a design's review record, docs/reviews/TD-NNN.md (cadence §4.8)
-PART_OF_RE = re.compile(r"^\*\*Part of:\*\*\s*TD-0*(\d+)\b", re.M)
+PART_OF_RE = r"^\*\*Part of:\*\*\s*({})\b"   # with the id's shape, which entry_id.py holds
 RECORD_LINE_RE = re.compile(r"^\*\*(Reach|Go by):\*\*[ \t]*(.*?)[ \t]*$", re.M)
 
 
@@ -2908,7 +2951,7 @@ def _far_globs(root, sha):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, A
     return far["paths"], None
 
 
-def row_reach(pr, root=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
     """TD-290 (TD-281 rule 7): a far-reaching build waits for the person at merge when its design's Go was not
     theirs. A PR whose title names a build — an entry `**Part of:**` a design with a review record holding a
     `Reach:` line — and which changes a file a base-tree `[far-reaching]` glob matches, fails while open
@@ -2916,7 +2959,8 @@ def row_reach(pr, root=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: 
     merged, a ⚠. The globs, the record and the board are all read from the base, never the PR."""
     import fnmatch
     files = pr.get("files") or []
-    tds = sorted({int(n) for n in TD_RE.findall(pr.get("title") or "")})
+    named = title_entries(pr)
+    tds = sorted(named)
     if not files or not tds:
         return row("reach", "na", "the PR names no entry, or changes no file")
     if not root:
@@ -2939,40 +2983,41 @@ def row_reach(pr, root=None):  # noqa: ANN001, ANN201, C901  [cadence-baseline: 
     for n in tds:
         entry = None
         for rev in (old, new):   # the build's entry at the base, else as the PR adds it (never the PR's edit of one)
-            for p in (f"{LEDGER_DIR}/TD-{n:03d}.md", f"{LEDGER_DIR}/archive/TD-{n:03d}.md"):
+            for p in (f"{LEDGER_DIR}/{d}{x}" for d in ("", "archive/") for x in _ids().file_names(n, _ids().here())):
                 entry = _show(root, rev, p)
                 if entry is not None:
                     break
             if entry is not None:
                 break
-        m = PART_OF_RE.search(entry or "")
+        m = re.search(PART_OF_RE.format(_ids().ID), entry or "", re.M)
         if not m:
-            notes.append(f"TD-{n:03d} is part of no design")
+            notes.append(f"{named[n]} is part of no design")
             continue
-        d = int(m.group(1))
-        rec = _show(root, old, f"{REVIEWS_DIR}/TD-{d:03d}.md") or _show(root, old, f"{REVIEWS_DIR}/TD-{d}.md")
+        num = _ids().number(m[1])
+        d = _ids().spell(num, _ids().prefix(m[1]))
+        rec = next(filter(None, (_show(root, old, f"{REVIEWS_DIR}/{x}") for x in _ids().file_names(num, _ids().here()))), None)
         if rec is None:
-            notes.append(f"design TD-{d:03d} has no review record")
+            notes.append(f"design {d} has no review record")
             continue
         head = {k.lower(): v for k, v in RECORD_LINE_RE.findall(rec)}
         if "reach" not in head:
-            notes.append(f"design TD-{d:03d}'s record has no Reach: line (it predates TD-281)")
+            notes.append(f"design {d}'s record has no Reach: line (it predates TD-281)")
             continue
         go_by = (head.get("go by") or "").strip()
         who = (go_by.split() or [""])[0].strip("*_`.,;:")
         if not who or who.lower() in ("judge", "pending", "none"):
-            bad.append(f"design TD-{d:03d}'s Go is by {go_by or 'nobody yet (no Go by: line)'}")
+            bad.append(f"design {d}'s Go is by {go_by or 'nobody yet (no Go by: line)'}")
             continue
         if board is None:
             tree = _board_tree(root, old)
             board = board_of(tree) if tree is not None else False
             people = _lb().board_people(board) if board else None
         if people is None:
-            unverified.append(f"design TD-{d:03d}'s Go is by {who}, and the base has no board People: line to check the name against")
+            unverified.append(f"design {d}'s Go is by {who}, and the base has no board People: line to check the name against")
         elif who.lower() not in {p.lower() for p in people}:
-            bad.append(f"design TD-{d:03d}'s Go is by {who}, who is not on the board's People: ({', '.join(people)})")
+            bad.append(f"design {d}'s Go is by {who}, who is not on the board's People: ({', '.join(people)})")
         else:
-            notes.append(f"design TD-{d:03d}'s Go is by {who}")
+            notes.append(f"design {d}'s Go is by {who}")
     shown = ", ".join(hit[:3]) + (f" and {len(hit) - 3} more" if len(hit) > 3 else "")
     if unverified and not bad:
         what = f"{shown} far-reaching; " + "; ".join(unverified)
@@ -3329,7 +3374,7 @@ def row_board_edit_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | 
     return out
 
 
-def row_queue_edit_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_queue_edit_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
     """TD-119, cadence §2.4: a tool (ShiftLead's Queue) lands a rank edit — the person moved a card —
     by a PR of its own, under ledgerboard's `queue: rank|join|prune TD-… (<tool>)` subject. The
     review row passes it, as a tool edit (class `queue-edit`), when the title is that subject, the
@@ -3356,7 +3401,7 @@ def row_queue_edit_pr(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN
         m = _lb().RANK_LINE_RE.match(line)
         if not (m and _lb().KEY_RE.match(m.group(2)) or created and line.startswith("#")):
             return None
-    _, flags = _lb().rank(git(["show", f"{sha}:{rank}"], cwd=root) or "")
+    _, flags = _lb().rank(git(["show", f"{sha}:{rank}"], cwd=root) or "", _ids().here())
     if any(f.startswith("⚠") for f in flags):
         return None
     n = len({m.group(1) for m in map(_lb().RANK_LINE_RE.match, removed + [a for _, a in added]) if m})
@@ -3552,7 +3597,18 @@ def judged(res: dict[str, Any]) -> bool:
 def check_pr(number: int, root: str | None, only: tuple[str, ...] | None = None, expect: str | None = None,
              wait: float = 0.0) -> dict[str, Any]:
     pr, stale = pr_at(number, expect, wait)
-    rows = [stale] if stale else []
+    if stale:
+        return _pr_result(pr, [stale])
+    try:
+        names, pr["spelled"] = pr_ids(pr, root)
+    except Exception as e:  # noqa: BLE001 — as a row that trips: unknown, never a traceback
+        return _pr_result(pr, [row("ledger", "unknown", f"the repo's name for its entries was not read: {type(e).__name__}: {e}")])
+    with _lb().prefixed(names):   # an entry is named in the PR's words by these alone (cadence.md §2.2)
+        return _pr_result(pr, _pr_rows(pr, root, only))
+
+
+def _pr_rows(pr: dict[str, Any], root: str | None, only: tuple[str, ...] | None) -> list[dict[str, Any]]:
+    rows = []
     for rule, fn in (
         ("pr", lambda: row_pr(pr, root)),
         ("review", lambda: board_edit_or_review(pr, root)),
@@ -3568,12 +3624,16 @@ def check_pr(number: int, root: str | None, only: tuple[str, ...] | None = None,
         ("pushed", lambda: row_pushed(pr, root)),
         ("deploy", lambda: row_deploy(pr, root)),
     ):
-        if stale or (only is not None and rule not in only):
+        if only is not None and rule not in only:
             continue
         try:
             rows.append(fn())
         except Exception as e:  # noqa: BLE001 — a tool malfunction is `unknown`, never a verdict and never a traceback
             rows.append(row(rule, "unknown", f"{type(e).__name__}: {e}"))
+    return rows
+
+
+def _pr_result(pr: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "pr": pr["number"],
         "url": pr["url"],
@@ -3791,7 +3851,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     # let the verdict read as a clean week (it was not all checked).
     truncated = bool(args.since) and len(numbers) >= SINCE_LIMIT
     # TD-040: the window's commits that no PR made — the carve-outs' audit
-    direct = direct_commits(root, since_date(args.since)) if args.since else None
+    direct = None
+    if args.since:
+        with _lb().prefixed(ledger_names(root, default_ref(root) if root else None)):
+            direct = direct_commits(root, since_date(args.since))
     outside = merged_outside(root, results) if args.since else None   # TD-234: never moves the verdict
     dstat = direct["status"] if direct else None
     overall = "pass"

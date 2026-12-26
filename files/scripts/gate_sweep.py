@@ -102,6 +102,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -109,6 +110,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_sessions as A  # sibling SYNC script: whether an answer's day can be to a gate's (TD-338)
 import cadence_config as C  # sibling SYNC script: the settings, host-alias among them (TD-240)
+import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
 import event_checks as E  # sibling SYNC script: the event runner
 import forge as F  # sibling SYNC script: the one place a forge's CLI runs
 import ledger as L  # sibling SYNC script: the ledger's readers and the roster
@@ -197,6 +199,8 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
     if own is None:
         raise LB.Refused(f"no board at {LB.BOARD_DIR}/ or {LB.BOARD_V2_PATH} ({source}): the sweep's event items go "
                          "on this repo's own board")
+    names = I.names(text)
+    I.speak(names)   # the boards' words may name an entry by this repo's own prefix: open until main() ends
     boards, seen = [own], {LB.origin_key(url) or str(top.resolve())}
     read_from = [{"board": LB.origin_key(url) or top.name, "source": source}]
     unread: list[str] = []
@@ -229,7 +233,8 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
         if k not in out["to_close"].setdefault(name, []):
             out["to_close"][name].append(k)
     records_unread: list[str] = []
-    out["records"] = unrecorded_gos([text, arch], boards, repo, lambda path: read(io, path, top.name), records_unread)
+    out["records"] = unrecorded_gos([text, arch], boards, repo, lambda path: read(io, path, top.name), records_unread,
+                                   names)
     return {"repo": repo, "source": source, "boards": read_from, "unread": unread, "records_unread": records_unread,
             "moved": LB.format_major(text) >= LB.MOVED_MAJOR,
             "checks": [{k: c[k] for k in ("id", "name", "outcome", "evidence", "why")} for c in checks], **out}
@@ -291,8 +296,9 @@ def unanswered(text: str, checks: list[dict], boards: list, repo: str, today_utc
 ROUNDS_ANSWER = "one more round"   # the answer only a design's end-of-rounds item offers (cadence.md §4.8.19)
 
 
-def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
-                   unread: list[str]) -> list[dict]:
+def unrecorded_gos(texts: list[str | None], boards: list, repo: str,  # noqa: C901  [cadence-baseline: C901]
+                   read_at: Callable[[str], str | None],
+                   unread: list[str], names: tuple[str, ...] = (I.TD,)) -> list[dict]:
     """Each design whose person's Go is on a board and not in its review record (TD-344): ``{id, path, person,
     date, item}``. A Go pressed in a tool lifts the gates in a PR that may touch no other file (cadence.md
     §4.6.2, §4.6.3), so the record is left ``pending`` and the ``reach`` row holds every far-reaching build.
@@ -330,7 +336,7 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str, read_at,  #
         if re.search(r"\bdecision\s*\(", entry["blocked_raw"] or "", re.I):
             continue
         try:
-            path, text = next(((p, t) for p in (f"{RS.REVIEWS_DIR}/TD-{num:03d}.md", f"{RS.REVIEWS_DIR}/TD-{num}.md")
+            path, text = next(((p, t) for p in (f"{RS.REVIEWS_DIR}/{x}" for x in I.file_names(num, names))
                                if (t := read_at(p)) is not None), (None, None))
         except Unreadable as e:
             unread.append(str(e))   # this record alone is left for the next sweep, and said
@@ -524,7 +530,7 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
             filed: list[str] = []   # the PR body's lines, in the words the board got
             for it in items:
                 # sweep() writes the Context as <repo>#TD-n; a bare TD-n in the words would read as that repo's own
-                m = re.match(r"\S+#(TD-\d+)\b", it["context"])
+                m = re.match(rf"\S+#({I.ID})\b", it["context"])
                 bare = L.bare_id(m.group(1)) if m else None
                 fix = partial(bare.sub, f"{repo.lower()}#{m.group(1)}") if m and bare else (lambda x: x)
                 detail = ({k: [fix(x) for x in v] if isinstance(v, list) else fix(v)
@@ -844,6 +850,7 @@ def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, now
     return said
 
 
+@LB.prefixed(())   # what plan() reads of the ledger's prefixes ends with the run
 def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", action="store_true")

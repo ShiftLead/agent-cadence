@@ -1719,7 +1719,8 @@ def head_lag(root: "Path | str", pr: dict, timeout: float = 10.0) -> tuple[str, 
 PR_SEARCH_LIMIT = 100   # in_flight's page per search; a full one reads as "cannot see all"
 
 
-def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tuple[list[str], int]:  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
+def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C901]
+              f: "GitHub | GitLab | None" = None, timeout: float = 30.0) -> tuple[list[str], int]:
     """Is ledger entry `tid` (TD-NNN) already being worked — cadence.md §2.9's check before a TD,
     or one step of one, and again right before the work starts. Three lookups, one line each:
     the PRs naming the id in any state, origin's branches naming it (`td137-…`, `TD-137-…`), and
@@ -1731,12 +1732,12 @@ def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tu
     naming the id only in its since-deleted head branch is not found (the search reads titles
     and bodies)."""
     root = Path(root)
-    m = re.fullmatch(r"(?i)TD-?0*(\d+)", tid.strip())
-    if not m:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
+    typed = I.shaped(tid) or I.shaped(re.sub(rf"(?i)^\s*{I.TD}(?=\d)", f"{I.TD}-", tid))   # `td137` too, as branches write it
+    if typed is None:
         return [f"{tid!r} is not a ledger id (TD-NNN)"], 2
-    n = int(m.group(1))
-    tid = f"TD-{n:03d}"
-    names = re.compile(rf"(?i)(?<![A-Za-z0-9#])TD-?0*{n}(?!\d)")   # `<repo>#TD-NNN` is another repo's (§2.2)
+    n = I.number(typed)
     pr_lines, branch_lines, status_lines = [], [], []
     found, blind, filer = 0, False, None
 
@@ -1749,7 +1750,6 @@ def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tu
         return r.stdout if r.returncode == 0 else None
 
     # the entry's Status on origin/<default>, fetched first, and the commit that filed it
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import ledgerboard as LB  # sibling SYNC file: the ledger's format, read once
     import nudge_user_attention as N  # sibling SYNC script: the default-branch rule (§9)
     base = N.default_branch(root)
@@ -1760,6 +1760,33 @@ def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tu
     io = L.git_io(root, f"refs/remotes/origin/{base}", "docs")
     rel = L.ledger_at(root, io) if io else L.LEDGER_REL
     text, arch = L.read_pair(rel, None, io) if io else (None, "")
+    listed = I.names(text) if text is not None else tuple(dict.fromkeys((I.prefix(typed), I.TD)))
+    if why := I.unlisted(typed, listed):
+        return [f"{typed}: {why}"], 2
+    held = I.spelled(text, arch)
+    tid = held.get(n) or I.spell(n, I.prefix(typed))
+    names = I.named_in(n, listed)   # `<repo>#TD-NNN` is another repo's (§2.2)
+    heads = git("ls-remote", "--heads", "origin")   # origin's branches, asked live
+    live = [ln.split("\t", 1)[-1].removeprefix("refs/heads/") for ln in (heads or "").splitlines()]
+
+    def on_branch(ref: str) -> bool | None:
+        """Whether a branch's name names the entry; None when it may, and its tree could not be read. A prefix that is not
+        TD counts only where the default branch's ledger or the branch's own holds the entry so spelled (cadence.md §2.2)."""
+        as_td, others = I.on_branch(ref, n, listed)
+        if as_td or (others and n in held):
+            return as_td or I.prefix(held[n]) in others
+        if not others or ref not in live:
+            return False
+        at = f"refs/cadence/in-flight/{ref}"
+        if git("fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{ref}:{at}") is None:
+            return None
+        try:
+            bio = L.git_io(root, at, "docs")
+            theirs = I.spelled(*L.read_pair(L.ledger_at(root, bio), None, bio)) if bio else {}
+        finally:
+            git("update-ref", "-d", at)
+        return n in theirs and I.prefix(theirs[n]) in others
+
     ent = None
     why_not = text is not None and (LB.version_problem(text) or L.v2_unread(rel, io))
     if why_not:
@@ -1798,7 +1825,7 @@ def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tu
     try:
         f = f or backend(root)
         got, full = {}, False
-        for q in dict.fromkeys((f"TD-{n}", tid)):   # a ledger writes TD-24 or TD-024: ask for both
+        for q in dict.fromkeys(x for name in listed for x in (f"{name}-{n}", I.spell(n, name))):   # TD-24 or TD-024: both
             page = f.prs_naming(q, PR_SEARCH_LIMIT)
             full = full or len(page) >= PR_SEARCH_LIMIT
             for p in page:
@@ -1807,7 +1834,7 @@ def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tu
             pr_lines.append(f"PRs: cannot see all — the search filled its page of {PR_SEARCH_LIMIT}")
             blind = True
         prs = [p for p in got.values()
-               if any(names.search(p.get(k) or "") for k in ("title", "body", "head"))]
+               if any(names.search(p.get(k) or "") for k in ("title", "body")) or on_branch(p.get("head") or "")]
     except ForgeUnreadable as e:
         pr_lines.append(f"PRs: cannot see — {e}")
         blind, prs = True, []
@@ -1816,17 +1843,18 @@ def in_flight(root: "Path | str", tid: str, f=None, timeout: float = 30.0) -> tu
                else "" if p.get("state") in ("open", "merged") else "  (closed unmerged: not in flight)")
         found += not why
         pr_lines.append(f"PR {p.get('ref')} {p.get('state')}  {p.get('head') or '?'}  {p.get('title') or ''}{why}")
-    # origin's branches, asked live
-    heads = git("ls-remote", "--heads", "origin")
     if heads is None:
         branch_lines.append("branches: cannot see — `git ls-remote origin` failed")
         blind = True
     else:
-        for ln in heads.splitlines():
-            ref = ln.split("\t", 1)[-1].removeprefix("refs/heads/")
-            if names.search(ref):
+        for ref in live:
+            hit = on_branch(ref)
+            if hit:
                 found += 1
                 branch_lines.append(f"branch origin/{ref}")
+            elif hit is None:
+                blind = True
+                branch_lines.append(f"branch origin/{ref}: cannot see — its tree was not fetched, so whether it holds {tid} is not known")
     lines = pr_lines + branch_lines + status_lines
     if found:
         lines.append(f"{tid}: in flight — an open PR or a branch: reconcile with it; merged or archived: verify on {base}")
@@ -1992,7 +2020,11 @@ IN_FLIGHT_HELP = """Is ledger entry TD-NNN already being worked (cadence.md §2.
 Prints the PRs naming the id in any state, origin's branches naming it, and the entry's Status on origin's default
 branch (fetched first). Exit 1: an open or merged PR (not the one that filed the entry) or a branch names it, or it
 is archived. Exit 0: nothing does. Exit 2: a lookup could not be made, or the id is in neither the ledger nor the
-archive: unchecked, never nothing."""
+archive: unchecked, never nothing.
+
+The id is typed in either form a repo with its own name has (cadence.md §2.2), in any case, and is found by its number. A
+branch names an entry as `TD-137` or `td137`; with another prefix only by an id some ledger holds: `fix-sl-9` names nothing
+unless there is an SL-009, on the default branch or in that branch's own tree."""
 
 SQUASH_HELP = """Compose PR N's squash message (cadence.md §4.2) into OUT/subject, OUT/body and OUT/sha. Merges nothing.
 

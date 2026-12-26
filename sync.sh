@@ -75,6 +75,7 @@ SYNC_FILES=(
     "scripts/gate_sweep_timer.sh"
     "scripts/nudge_user_attention.py"
     "scripts/board_edit.py"
+    "scripts/entry_id.py"
     "scripts/ledger.py"
     "scripts/person_text.py"
     "scripts/person_text.json"

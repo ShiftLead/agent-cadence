@@ -28,7 +28,7 @@ TREES="$XDG_CACHE_HOME/agent-cadence/trees"
 SRC="$TMP/src"; git init -q -b main "$SRC"
 mkdir -p "$SRC/launcher" "$SRC/files/scripts" "$SRC/files/docs"
 cp "$DC/launcher/words.py" "$SRC/launcher/"; echo 1 > "$SRC/launcher/INTERFACE"
-cp -r "$DC/files/scripts/nudge_user_attention.py" "$DC/files/scripts/cadence_config.py" "$DC/files/scripts/ledgerboard" "$SRC/files/scripts/"   # gc reads the roster through the first (TD-366)
+cp -r "$DC/files/scripts/nudge_user_attention.py" "$DC/files/scripts/entry_id.py" "$DC/files/scripts/cadence_config.py" "$DC/files/scripts/ledgerboard" "$SRC/files/scripts/"   # gc reads the roster through the first (TD-366)
 rm -rf "$SRC/files/scripts/ledgerboard/__pycache__"
 cat > "$SRC/files/scripts/hello.py" <<'EOF'
 import os, sys
