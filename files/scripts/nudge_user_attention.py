@@ -5,8 +5,11 @@
 
 Reads the user-attention board, finds unchecked items whose optional
 ``Due: YYYY-MM-DD`` marker is today or past, and pushes ONE message listing
-them. On Mondays it additionally appends a full-board summary (including
-items with no due date). Silent exit when
+them, with what is on or past its due day on the ledger of the board's repo (TD-434). On Mondays
+it additionally appends a full-board summary (including
+items with no due date) and all that waits on the person on that ledger. An entry whose question an
+open board item asks is there as the item alone. A moved repo (``Ledgerboard: 4``) may have no board:
+name the path it would have. A ledger that cannot be read is said, on any day. Silent exit when
 there is nothing to say. Snoozing an item = `board_edit.py snooze`, which writes `Hide until:` (TD-213):
 the item is left out until then, and its Due: stays the deadline.
 
@@ -123,8 +126,11 @@ What waits on the person on each repo's ledger is in every report beside its boa
 the session-start line lists this repo's, twelve at most, and counts the others'; the full report has all of it;
 ``--json`` carries it per repo as ``ledger``, null where there is none. A repo whose ledger declares
 ``Ledgerboard: 4`` keeps its sweep stamps there and may keep no board. The other repos' ledgers get
-``ATTENTION_DUE_LEDGER_BUDGET`` seconds at session start (default 6); one there was no time for is named. The
-nudge that is delivered, and ``--remote``, read boards alone.
+``ATTENTION_DUE_LEDGER_BUDGET`` seconds at session start (default 6); one there was no time for is named.
+
+``--remote`` reads the ledger of a moved repo too (TD-434), a call for each entry, the smallest ledger first,
+inside the tier's one budget (``ATTENTION_GH_BUDGET``, default 60 s). A ledger it did not read, or not whole, is
+named. Of a repo that has not moved it reads the board alone.
 
 Usage:
     nudge_user_attention.py [--board PATH] [--dry-run] [--force-weekly]
@@ -150,6 +156,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from types import ModuleType
+
     from ledger_needs import Needs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -472,8 +480,10 @@ def for_a_session(item: BoardItem, today: date) -> bool:
                                                or item.kind == "watch" or bool(item.replies))
 
 
-def build_message(items: list[BoardItem], today: date, weekly: bool) -> str | None:
-    """The single Telegram message for this run, or None if nothing to send."""
+def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: list[str] | None = None,
+                  moved: bool = False) -> str | None:
+    """The single Telegram message for this run, or None if nothing to send. ``ledger``: the lines for the ledger of the
+    board's repo, which is ``moved`` or not."""
     # A decided item is a session's work order, not the person's (TD-036): not pushed as due.
     due_items = [(i, i.overdue_days(today)) for i in items if i.decided is None]
     due_items = [(i, d) for i, d in due_items if d is not None]
@@ -493,10 +503,16 @@ def build_message(items: list[BoardItem], today: date, weekly: bool) -> str | No
         # (The old "run /stranded-work" Monday reminder is retired — TD-7/TD-12:
         # the Swept:/Swept-deep: staleness warnings are its pull-side successor.)
 
+    on_board = bool(lines)
+    if ledger:
+        lines += [*([""] if lines else []), *ledger]
     if not lines:
         return None
     lines.append("")
-    lines.append("Snooze: `board_edit.py snooze --to <date>` hides an item until then; its Due: stays the deadline.")
+    if on_board:
+        lines.append("Snooze: `board_edit.py snooze --to <date>` hides an item until then; its Due: stays the deadline.")
+    if ledger and moved:
+        lines.append('Answer: `ledger.py answer TD-n "<answer>"`; "Not yet" with `--until <date>` puts one off.')
     return "\n".join(lines)
 
 
@@ -729,11 +745,18 @@ def deliver(text: str) -> bool:
     return False
 
 
-def resolve_board(explicit: str | None) -> Path | None:
+def root_of(board: Path) -> Path:
+    """The checkout a board's path is in: the directory above its ``docs/``."""
+    board = board.resolve()
+    return board.parent.parent if board.parent.name == "docs" else board.parent
+
+
+def resolve_board(explicit: str | None, boardless: Callable[[Path], bool] = lambda _path: False) -> Path | None:
+    """The first candidate with a board there, or whose repo needs none, as ``boardless`` says."""
     candidates = [Path(explicit)] if explicit else []
     candidates += _default_boards()
     for path in candidates:
-        if board_exists(path):
+        if board_exists(path) or boardless(path):
             return path
     logger.error("No attention board found (tried: %s)", ", ".join(str(p) for p in candidates))
     return None
@@ -1471,7 +1494,7 @@ def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None)
     def shown(h: str, name: str) -> str:
         return name if h == "github.com" else f"{h}/{name}"
 
-    boards: list[tuple[str, Board]] = []
+    boards: dict[str, Board] = {}
     unprobeable: list[tuple[str, str]] = []
     probed = 0
     for h, name in sorted(probes, key=lambda c: shown(*c)):
@@ -1481,7 +1504,7 @@ def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None)
             break
         probed += 1
         if rc == 0:
-            boards.append((shown(h, name), _remote_board(forge, name, out, today)))
+            boards[shown(h, name)] = _remote_board(forge, name, out, today)
         elif rc == F.NOT_FOUND:
             continue                                # no board — silent by design
         else:
@@ -1493,27 +1516,108 @@ def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None)
         n, (first, reason) = len(unprobeable), unprobeable[0]
         lines.append(f"⚠ {n} repo(s) unprobeable (first: {first}: {reason})")
 
+    # TD-434: the ledgers after every board, so that they cost no board its place in the budget
+    ledgers, unread = _remote_ledgers([(shown(h, name), forges[h], name) for h, name in
+                                       sorted(probes, key=lambda c: shown(*c))], dict(unprobeable), why)
+    if unread:
+        by_reason: dict[str, list[str]] = {}
+        for name, reason in unread:
+            by_reason.setdefault(reason, []).append(name)
+        lines.append(f"⚠ ledger not read in {len(unread)} repo(s), so what waits on the person there is not known: "
+                     + "; ".join(f"{', '.join(names)} ({_clip(reason)})" for reason, names in by_reason.items()))
+
     lines[0] = (f"-- Remote tier ({label}, pushed state only) — {len(boards)} remote-only "
-                f"board(s) across {probed} repo(s) probed --")
-    for name, content in boards:
-        lines.append("")
-        lines.append(f"== {name} (remote-only, pushed state)")
-        try:
-            checked(content, name)
-        except FormatTooNew as e:
-            lines.append(f"  ⚠ not read: {e}")
-            continue
-        if content.form is None and content.problems:
-            lines.append(f"  ⚠ not read: {content.problems[0][1]}")
-            continue
-        items = needing(content, today)
-        if items:
-            for item in sorted(items, key=lambda i: _report_sort_key(i, today)):
-                lines.append(f"  • ({due_tag(item, today)}) {_clip(item_words(item))}")
-                lines.extend(_detail_lines(item))  # TD-084
-        else:
-            lines.append("  (no open items)")
+                f"board(s){f' and {len(ledgers)} moved ledger(s)' if ledgers else ''} across {probed} repo(s) probed --")
+    for name in sorted({*boards, *ledgers}):
+        lines += ["", f"== {name} (remote-only, pushed state)"]
+        if name in boards:
+            lines += _remote_board_lines(name, boards[name], today)
+        lines += ledgers.get(name, [])
     return lines
+
+
+def _remote_board_lines(name: str, content: Board, today: date) -> list[str]:
+    """One remote board's section: its open items, or why it was not read."""
+    try:
+        checked(content, name)
+    except FormatTooNew as e:
+        return [f"  ⚠ not read: {e}"]
+    if content.form is None and content.problems:
+        return [f"  ⚠ not read: {content.problems[0][1]}"]
+    lines = []
+    for item in sorted(needing(content, today), key=lambda i: _report_sort_key(i, today)):
+        lines.append(f"  • ({due_tag(item, today)}) {_clip(item_words(item))}")
+        lines.extend(_detail_lines(item))  # TD-084
+    return lines or ["  (no open items)"]
+
+
+def _remote_ledgers(repos: list[tuple[str, "F.GitHub | F.GitLab", str]], failed: dict[str, str],
+                    why: Callable[..., str]) -> tuple[dict[str, list[str]], list[tuple[str, str]]]:
+    """What waits on the person on the ledgers of ``repos`` ((shown name, forge, the forge's name)) that moved (TD-434):
+    ({shown name: its section's lines}, [(shown name, why its ledger was not looked at)]). One call a repo reads its
+    ledger's ``README.md``, and only where that declares ``Ledgerboard: 4`` is each entry read, a call each: the
+    smallest ledger first, so that one large ledger does not take the budget from the rest. A repo in ``failed`` did
+    not answer for its board, and is not asked again."""
+    unread, moved = [], []
+    for shown, forge, name in repos:
+        if shown in failed:
+            unread.append((shown, failed[shown]))
+            continue
+        rc, readme, err = _remote_file(forge, name, f"docs/ledger/{LB.LEDGER_README}")
+        if rc == F.NOT_FOUND or (rc == 0 and LB.format_major(readme) < LB.MOVED_MAJOR):
+            continue
+        if rc != 0:
+            unread.append((shown, why(rc, err, forge, "read failed")))
+            continue
+        moved.append((shown, forge, name, readme))
+    return _remote_entries(moved, why) if moved else {}, unread
+
+
+def _remote_entries(moved: list[tuple[str, "F.GitHub | F.GitLab", str, str]], why: Callable[..., str]) -> dict[str, list[str]]:
+    """{shown name: its section's lines} of the ``moved`` repos ((shown name, forge, the forge's name, the ledger's
+    ``README.md``)), whose entries are read here."""
+    try:
+        import ledger_needs as K
+    except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7): each ledger is named as unread
+        return {m[0]: [_remote_unread(f"{type(e).__name__}: {e}")] for m in moved}
+    out, sized = {}, []
+    for shown, forge, name, readme in moved:
+        ls, get = _remote_reads(forge, name, why)
+        names, reason = ls("docs/ledger")
+        if names is None:
+            out[shown] = [_remote_unread(reason)]
+        else:
+            sized.append((len(K.remote_files(names)), shown, readme, names, ls, get))
+    today = K.utc_today()
+    for _size, shown, readme, names, ls, get in sorted(sized, key=lambda r: r[:2]):
+        n = K.read_remote(shown, readme, names, ls, get, today)
+        out[shown] = [*([_remote_unread(n.problem)] if n.problem else []), *needs_section(K, n, today)] \
+            or ["  (nothing on its ledger waits on the person)"]
+    return out
+
+
+def _remote_file(forge: "F.GitHub | F.GitLab", name: str, path: str) -> tuple[int, str, str]:
+    """The forge's ``read_file()``, a file that is not UTF-8 text a failure like any other, never the report's end."""
+    try:
+        return forge.read_file(name, path)
+    except UnicodeError as e:
+        return 1, "", f"not UTF-8 text ({e.reason})" if isinstance(e, UnicodeDecodeError) else str(e)
+
+
+def _remote_reads(forge: "F.GitHub | F.GitLab", name: str, why: Callable[..., str]) -> tuple[Callable, Callable]:
+    """(ls, get) over one remote repo: each gives what it read, or None and why not."""
+    def ls(path: str) -> tuple[list[str] | None, str]:
+        rc, got, err = forge.list_dir(name, path)
+        return (got, "") if rc == 0 else (None, why(rc, err, forge, "listing failed"))
+
+    def get(path: str) -> tuple[str | None, str]:
+        rc, got, err = _remote_file(forge, name, path)
+        return (got, "") if rc == 0 else (None, why(rc, err, forge, "read failed"))
+    return ls, get
+
+
+def _remote_unread(why: str) -> str:
+    return f"  ⚠ ledger not read, or not all of it, so what waits on the person there may be missing here: {_clip(why)}"
 
 
 def _remote_board(forge, name: str, stub: str, today: date) -> Board:  # noqa: ANN001  [cadence-baseline: ANN001]
@@ -1792,26 +1896,29 @@ def ledger_section(led: LedgerRows, i: int) -> list[str]:
     """Row ``i``'s ledger in the full report: every need with what it is decided from, the count of what was put
     off, every answer waiting for a session and every file waiting for a number."""
     n = led.row(i)
-    if n is None:
-        return []
+    return needs_section(led.K, n, led.today) if n is not None else []
+
+
+def needs_section(K: "ModuleType", n: "Needs", today: date) -> list[str]:  # noqa: N803 — the module's name everywhere here
+    """What ``ledger_section()`` prints of one reading; ``K`` is ledger_needs.py."""
     out, asked, answers = [], n.asked(), n.answers()
     if asked:
-        out.append(f"  On the ledger, {len(asked)} need the person ({led.K.kinds(asked)}):")
+        out.append(f"  On the ledger, {len(asked)} need the person ({K.kinds(asked)}):")
         for r in asked:
-            out.append(led.K.need_line("", r, led.today, _clip))
-            more = led.K.detail_lines(r)
+            out.append(K.need_line("", r, today, _clip))
+            more = K.detail_lines(r)
             out += [f"      {_clip(ln)}" for ln in more[:MAX_DETAIL_LINES]]
             if len(more) > MAX_DETAIL_LINES:
                 out.append(f"      … {len(more) - MAX_DETAIL_LINES} more line(s) — --json has them all")
-    put_off = led.K.waiting_line(n.waiting(), "on the ledger")
+    put_off = K.waiting_line(n.waiting(), "on the ledger")
     if put_off:
         out.append(f"  {put_off}")
     if answers:
         out.append(f"  {len(answers)} answer(s) of the person's waiting for a session:")
-        out += [led.K.answer_line("", r, _clip) for r in answers]
+        out += [K.answer_line("", r, _clip) for r in answers]
     if n.unnumbered:
         out.append(f"  {len(n.unnumbered)} ledger file(s) waiting for a number:")
-        out += [led.K.file_line("", f, title=True) for f in n.unnumbered]
+        out += [K.file_line("", f, title=True) for f in n.unnumbered]
     return out
 
 
@@ -1854,7 +1961,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
     if boards_cli:
         for b in boards_cli:
             board = Path(b).resolve()
-            root = board.parent.parent if board.parent.name == "docs" else board.parent
+            root = root_of(board)
             if not board_exists(board):
                 missing[len(rows)] = board
             rows.append((root.name, board if board_exists(board) else None, root,
@@ -1919,7 +2026,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
             if root is not None and own_main is not None and root.resolve() == own_main:
                 own_idx = i
                 break
-        ob_root = ob.parent.parent if ob.parent.name == "docs" else ob.parent
+        ob_root = root_of(ob)
         if own_idx is None and not board_exists(ob) and not due_only and not has_ledger(ob_root):
             pass   # a repo off the roster with no board and no ledger: nothing to show in full — every board is (more, never less)
         elif own_idx is None:   # not on the roster (or no roster): the board named is the row
@@ -2403,20 +2510,36 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     if args.board and len(args.board) > 1:
         ap.error("nudge mode takes at most one --board (use --report for a multi-board view)")
 
-    board = resolve_board(args.board[0] if args.board else None)
+    def ledger_of(path: Path, content: Board | None) -> LedgerRows:
+        root = root_of(path)
+        return LedgerRows([(root.name, path, root, None)], lambda _i: content)
+
+    def moved(path: Path) -> bool:
+        """Its ledger is where what needs the person is: at origin's default branch, or on disk where that is not readable."""
+        return declares_moved(root_of(path) / "docs" / "ledger") or (has_ledger(root_of(path)) and ledger_of(path, None).moved(0))
+
+    board = resolve_board(args.board[0] if args.board else None, moved)
     if board is None:
         return 1
     today = date.today()  # noqa: DTZ011  # local civil dates by design (TD-15: one-day skew tolerated at the sweep comparisons)
     weekly = args.force_weekly or today.weekday() == 0  # Monday
+    content = None
     try:
-        items = needing(checked(load_local(board), board), today)
+        if board_exists(board):
+            content = checked(load_local(board), board)
     except FormatTooNew as e:
         logger.error("not read: %s", e)
         return 1
-    message = build_message(items, today, weekly)
+    items = needing(content, today) if content is not None else []
+    led = ledger_of(board, content)
+    needs, unread = led.row(0), led.unread(0)
+    said = led.K.message_lines(needs, led.today, weekly, _clip) if needs is not None else []
+    if unread:   # said on any day: silence would read as nothing waiting
+        said += [ledger_unread_line([(led.rows[0][0], unread)]) or ""]
+    message = build_message(items, today, weekly, said, led.moved(0))
 
     if message is None:
-        logger.info("Board clean (%d open item(s), none due, not weekly) — no nudge.", len(items))
+        logger.info("Nothing due (%d open item(s) on the board, not weekly) — no nudge.", len(items))
         return 0
     stale = staleness_line(board)
     if stale:

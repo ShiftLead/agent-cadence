@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — The pushed message and `/attention remote` read the ledger of a moved repo
+Do: where a schedule runs `nudge_user_attention.py --board <path>` for a repo moved to `Ledgerboard: 4`, keep it, naming the path a board would have if there is none. In `/attention remote`, a *ledger not read* line means what waits there is not known: say so, and never read it as nothing waiting.
+See: cadence.md §3.9.4, §9.5; `nudge_user_attention.py --help`; procedures/attention.md; TD-434.
+
 ## 2026-12-26 — A question ShiftLead asks for a stage passes the merge check with its mark, and ledgerboard is v4.2
 Do: in a repo moved to `Ledgerboard: 4`, leave a Log line `asked by the stage record: …` as it is, the entry's last, right after its question's own line: there the review row passes as `person-write`. While you move a repo, mend an item `take-board` lists because its `Closed` does not read. A ledger whose `Fields:` line declares `Ask` may hold any words there.
 See: `check_cadence.py --help`, the `review` row; cadence.md §2.12.2; ledgerboard's SPEC, *A stage's mark*; TD-429.

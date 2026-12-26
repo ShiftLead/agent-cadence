@@ -3,8 +3,8 @@
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
 """What waits on the person, read from a repo's ledger (cadence.md §3.9.1 to §3.9.3, TD-393).
 
-``nudge_user_attention.py`` prints it: the line at session start, ``/attention`` and ``--json``. The reading is
-ledgerboard's ``person_needs()``, the one every surface shares; this module finds the ledger, asks it, and sorts,
+``nudge_user_attention.py`` prints it: the line at session start, ``/attention``, ``--json``, the pushed message, and
+``/attention remote``, for which ``read_remote()`` reads a repo that is on no disk here. The reading is ledgerboard's ``person_needs()``, the one every surface shares; this module finds the ledger, asks it, and sorts,
 counts and words what comes back. It parses no entry of its own.
 
 The ledger is the repo's ``origin/<default>`` as last fetched, else its working tree, as every other reader of a
@@ -15,7 +15,7 @@ its gate carries a due day, a *Not yet* with its day and the person's answer, th
 ``README.md``, and the board holds notes or is not there. In any other repo a board item may ask an entry's
 question, and the item is then the one printed: ``covers()``, ledgerboard's, says which.
 
-Read-only and offline. A ledger that cannot be read is a ``problem``, never an empty list (cadence.md §7.15).
+Read-only, and offline but for the calls ``read_remote()`` is handed. A ledger that cannot be read is a ``problem``, never an empty list (cadence.md §7.15).
 """
 
 import dataclasses
@@ -117,10 +117,56 @@ def read(label: str, root: Path, boards: Sequence[BoardRead], roster: L.Roster, 
     return out
 
 
+Got = tuple[str | None, str]   # what one read through the forge gave: the text or None, and why it is None
+
+
+def remote_files(names: Iterable[str]) -> list[str]:
+    """The entry files among a ledger directory's ``names``: each is one call to read."""
+    return [f"{L.LEDGER_DIR_REL}/{n}" for n in names if LB.ENTRY_FILE_RE.match(n)]
+
+
+def read_remote(label: str, readme: str, names: Sequence[str], ls: Callable[[str], tuple[list[str] | None, str]],
+                get: Callable[[str], Got], today: date) -> Needs:
+    """A moved repo's reading where no clone of it is here: ``readme`` and ``names`` are its ledger's ``README.md`` and
+    listing, ``ls`` and ``get`` list and read one more path through the forge. The archive is left out and no other
+    repo's ledger is asked, so an entry that waits on other work may be given as pressing. What was not read is the
+    ``problem``, with how much of the ledger that is; the rest is still read."""
+    out = Needs(label, source="as pushed")
+    files = {f"{L.LEDGER_DIR_REL}/{LB.LEDGER_README}": readme}
+    paths, missed = remote_files(names), []
+    if f"{LB.UNNUMBERED_DIR}/" in names:
+        where = f"{L.LEDGER_DIR_REL}/{LB.UNNUMBERED_DIR}"
+        more, why = ls(where)
+        if more is None:
+            missed.append(f"{where}/ not listed: {why}")
+        paths += [f"{where}/{n}" for n in more or [] if n.endswith(".md") and n != LB.LEDGER_README]
+    failed = []
+    for path in paths:
+        text, why = get(path)
+        if text is None:
+            failed.append(f"{path}: {why}")
+        else:
+            files[path] = text
+    if failed:
+        missed.append(f"{len(failed)} of {len(paths)} entries not read (first: {failed[0]})")
+    try:
+        _judge(out, Path(label), (LB._dict_ls(files), files.get), [], None, today, "")
+    except (G.Unreadable, N.FormatTooNew, LB.Refused) as e:
+        missed.append(str(e))
+    except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7): the row says why it is unread
+        missed.append(f"{type(e).__name__}: {e}")
+    out.problem = "; ".join([*missed, *([out.problem] if out.problem else [])]) or None
+    return out
+
+
 def _read(out: Needs, root: Path, boards: Sequence[BoardRead], resolve: LB.Resolve | None, today: date) -> bool:
     io, out.source = G.tree_io(root)
-    if resolve is None:
-        io = _open_alone(io)
+    return _judge(out, root, io if resolve is not None else _open_alone(io), boards, resolve, today, G.origin_url(root))
+
+
+def _judge(out: Needs, root: Path, io: tuple[LB.Ls, LB.Read], boards: Sequence[BoardRead],  # noqa: PLR0913, PLR0917 one reading, and each of these comes from its two callers
+           resolve: LB.Resolve | None, today: date, url: str) -> bool:
+    """Fill ``out`` from the tree ``io`` reads; False where that holds no ledger."""
     rel, text, archive = G.ledger_texts(root, io)
     if text is None:
         return False
@@ -139,7 +185,7 @@ def _read(out: Needs, root: Path, boards: Sequence[BoardRead], resolve: LB.Resol
         held, files = LB._placeheld(text)   # an entry with no number yet has fields too
         heads = {files.get(e["id"], e["id"]): e for t in (bears, held) for e in LB.entries(t)}
         bodies = {} if out.moved else dict([*LB._sections(bears), *LB._sections(text)])
-        repo = LB.origin_path(G.origin_url(root)) or root.name
+        repo = LB.origin_path(url) or root.name
         for r in found:
             e = heads[r["id"]]
             out.records.append({**r, "priority": e["fields"].get("priority") or None, "title": e["title"],
@@ -228,6 +274,19 @@ def detail_lines(r: dict) -> list[str]:
         if r[key]:
             out += f"{key.capitalize()}: {r[key]}".splitlines()
     return [ln for ln in out if ln.strip()]
+
+
+def message_lines(n: Needs, today: date, weekly: bool, clip: Callable[[str], str]) -> list[str]:
+    """The ledger's part of the pushed message (cadence.md §3.9.4): what is on or past its due day, or with ``weekly``
+    all that needs the person and the count of what they put off. Each is there once."""
+    asked = n.asked() if weekly else [r for r in n.asked() if r["due"] and date.fromisoformat(r["due"]) <= today]
+    out = []
+    if asked:
+        out.append(f"🗓 On the ledger, {len(asked)} need you ({kinds(asked)}):" if weekly else
+                   f"📌 On the ledger, {len(asked)} on or past the due day ({kinds(asked)}):")
+        out += [need_line("", r, today, clip).lstrip() for r in asked]
+    put_off = waiting_line(n.waiting(), "on the ledger") if weekly else None
+    return out + ([put_off] if put_off else [])
 
 
 def kinds(records: Iterable[dict]) -> str:

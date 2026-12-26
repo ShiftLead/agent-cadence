@@ -53,6 +53,10 @@ repos are skipped; discovery scans the authenticated user + orgs unless
 empty/missing = scan all of GitHub). Every failure mode (gh or glab missing,
 unauthenticated, per-repo 403/5xx, truncated listing, budget exhaustion) degrades to a
 ⚠ note in the tier — surface those notes; absence of a note is the coverage claim.
+A moved repo (`Ledgerboard: 4`) found there has what waits on the person on its ledger printed as in its own
+report, with or without a board (TD-434). Each entry is a call, so the ledgers come after every board, the smallest first,
+inside the same budget (`ATTENTION_GH_BUDGET`, default 60 s); a *ledger not read* line names each one the
+budget or a failure left out, and says how much of a ledger was not read.
 
 **What waits on the person on the ledger (TD-393, cadence.md §3.9.1):** under each repo's board, its open
 entries' questions and steps, read by `ledger_needs.py` through ledgerboard's `person_needs()` from the
@@ -119,7 +123,7 @@ and conservative:
 
 Offer `--report --fetch`, with the machine-scope caveat (same as [stranded-work.md](stranded-work.md)): a
 behind clone's row already shows origin's board, and a ledger is always read at origin's default branch as last fetched, but **un-pushed edits on another
-machine are invisible** to every view. `--remote` reads boards alone, so a moved repo found only there shows nothing of its ledger (TD-434): say so. A "board DIFFERS from origin" line is the cue to
+machine are invisible** to every view. `--remote` shows a repo found only there as pushed: a moved one's ledger, any other's board alone. A "board DIFFERS from origin" line is the cue to
 pull (or push) before trusting that row; "showing origin/<default>" means the row is
 ahead of the local file, and a pull will make the file match what was reported.
 
