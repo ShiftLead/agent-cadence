@@ -93,6 +93,7 @@ Stdlib only.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -246,10 +247,12 @@ def github_host(root: "Path | str") -> str | None:
         said = ""   # no ssh to ask: the host as origin writes it
     real = next((ln.split(None, 1)[1].strip().lower() for ln in said.splitlines()
                  if ln.lower().startswith("hostname ")), host)
-    if real in ("github.com", "ssh.github.com") or host == "ssh.github.com":
-        return None
-    # a name with a dot is the host itself, whatever address ssh reaches it at
-    return host if "." in host else real
+    try:   # an address is only where ssh reaches the host, which keeps its name
+        ipaddress.ip_address(real)
+        real = host
+    except ValueError:
+        pass
+    return None if real in ("github.com", "ssh.github.com") else real
 
 
 def forge_unread_line(host: str) -> str:
@@ -504,8 +507,9 @@ class _CLI:
         gone = self.missing()
         if gone:
             return gone
-        rc, _, _ = self.call(["auth", "status", *self.auth_scope()], timeout=30)
-        return None if rc == 0 else f"{self.cli} is not authenticated ({self.cli} auth login)"
+        scope = self.auth_scope()
+        rc, _, _ = self.call(["auth", "status", *scope], timeout=30)
+        return None if rc == 0 else f"{self.cli} is not authenticated ({' '.join([self.cli, 'auth', 'login', *scope])})"
 
 
 class GitHub(_CLI):
