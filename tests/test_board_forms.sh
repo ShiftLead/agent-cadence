@@ -164,6 +164,10 @@ if len(first) != 1:
     sys.exit(f"§4.8.19 offers {len(first)} answers named {want}")
 marked = re.search(r"A recommended ([^.]*) is marked ` \(default\)`", rule)
 bare = re.search(r"A recommended ([^.]*?) stands first with no default", rule)
+why = re.search(r"\*\*Recommended:\*\* opens by naming it: `(Hold — )<why>`", rule)
+if want == "Hold" and not why:
+    sys.exit("§4.8.19 does not say how Recommended names a Hold")
+open(f"{tmp}/why", "w").write((why.group(1) if want == "Hold" else "") + "Two findings are open.")
 label = f"`{first[0].split(' — ')[0]}`"
 inn = [bool(m and label in m.group(1)) for m in (marked, bare)]
 if sum(inn) != 1:
@@ -182,11 +186,11 @@ put() {
     for line in "${ans[@]}"; do opt+=(--answer "$line"); done
     gated "$R" 2 $'**Blocked by:** decision (Pat)\n'
     "$EDIT" add --board "$B" --kind decide --text "Shall the plan be built as it stands?" --context "TD-001 decision (Pat)" --parts TD-002 \
-      --due "$FUT" "${opt[@]}" --detail '{"context": "The rounds ended.", "question": "Shall it be built?", "recommended": "why"}' --no-commit
+      --due "$FUT" "${opt[@]}" --detail '{"context": "The rounds ended.", "question": "Shall it be built?", "recommended": "'"$(cat "$TMP/why")"'"}' --no-commit
   else
     gated "$R" 4 ""
     [ "$2" = no ] || ans[0]=${ans[0]/ — / (default) — }
-    { printf '**Ask:** Shall the plan be built as it stands?\n\n**Context:** The rounds ended.\n\n**Recommended:** Why.\n\n**Lifts:** Go\n\n**Covers:** TD-002\n\n**Answers:** '
+    { printf '**Ask:** Shall the plan be built as it stands?\n\n**Context:** The rounds ended.\n\n**Recommended:** %s\n\n**Lifts:** Go\n\n**Covers:** TD-002\n\n**Answers:** ' "$(cat "$TMP/why")"
       printf '%s | %s | %s\n' "${ans[@]}"; } > "$TMP/question.md"
     (cd "$R" && "$DC/files/scripts/ledger.py" ask TD-001 --file "$TMP/question.md")
   fi
@@ -194,9 +198,11 @@ put() {
 for v in Go "One more round" Hold; do
   if ! out=$(rounds "$v" 2>&1); then bad "§4.8.19, $v recommended: $out"; continue; fi
   mark=$(cat "$TMP/marked"); first=$(head -n1 "$TMP/answers"); [ "$mark" = no ] || first=${first/ — / (default) — }
+  said=$(cat "$TMP/why")
   for w in board ledger; do
+    rec=$said; [ "$w$mark" != boardyes ] || rec="$v — $said"   # the board's writer opens it with the default's label
     out=$(put $w "$mark" 2>&1); rc=$?
-    [ $rc = 0 ] && grep -rqF -- "**Answers:** $first | " "$R/docs" \
+    [ $rc = 0 ] && grep -rqF -- "**Answers:** $first | " "$R/docs" && grep -rqF -- "**Recommended:** $rec" "$R/docs" \
       && ok "§4.8.19, $v recommended: the $w's writer takes it as the rule writes it" || bad "§4.8.19, $v recommended, $w (rc=$rc): $out"
   done
 done

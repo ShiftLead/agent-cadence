@@ -306,7 +306,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - **Recommended:** Nightly — why, in one sentence. **Otherwise:** Weekly, if …; No backup, if ….
   ```
   Leave out **Caveats:** when there are none. `**Context:**` names an entry, a pull request (`PR #N`) or a branch. Where they apply, `**Doer:**`, `**Hide until:**`, `**Decided:**` and `**Closed:**` are fields too; each has its command (§3.5.1, §3.5.3, §3.9, §3.4).
-- **§3.3.7** **Give `board_edit.py add` the item's header as options and its detail block as JSON in `--detail`.** In a moved repo (§3.3) a question is a file for `ledger.py ask` instead (§3.3.9), and `add` refuses the command below. In any other, §3.3.6's example is written by the command below. The writer opens **Recommended:** with the default's label itself, so give only the words after it; with no `--default`, name there the answer you recommend.
+- **§3.3.7** **Give `board_edit.py add` the item's header as options and its detail block as JSON in `--detail`.** In a moved repo (§3.3) a question is a file for `ledger.py ask` instead (§3.3.9), and `add` refuses the command below. In any other, §3.3.6's example is written by the command below. The writer opens **Recommended:** with the default's label itself, so give only the words after it; with no `--default`, open it with the form you recommend, or say that only the person can know (§3.3.8).
   ```
   scripts/board_edit.py add --board docs/user_attention --kind decide \
     --text "Back up the notices share?" --context TD-NNN --due YYYY-MM-DD \
@@ -411,7 +411,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
   | Item | `Answers:` | `(default)` |
   |---|---|---|
-  | `decide` | always: a handful, each a short phrase that can stand as the decision, the recommended one first | on the one you recommend; none when only the person can know |
+  | `decide` | always: a handful, each a short phrase that can stand as the decision, the recommended one first | on the one you recommend; none when that is a form (§3.5), or when only the person can know |
   | `look`, a **live look** (*it merged: look at it and say whether it works*) | the fixed pair, in these words: `Answers: Works \| Not right: <what>.` | none, unless you have evidence beyond your own tests (a soak, a second session's check) and name it in the item: then `Works (default)` |
   | `watch`, `fyi` | none | none |
   | `act` | none: where there are real alternatives to doing it, it is a `decide` | none |
