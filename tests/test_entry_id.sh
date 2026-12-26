@@ -21,7 +21,7 @@ import ast, re, sys
 from pathlib import Path
 
 # `TD-` followed by what a regex, a format or a half-built id would put there; a shape for any prefix.
-ID_PATTERN = re.compile(r"(?:(?<![A-Za-z<])|(?<=\\b))[Tt][Dd](?:\\?-\??(?=\\[dw]|\(|\[|\{|%|\||[0-9][*+])|-(?=$|['\"])|(?=\\d))"
+ID_PATTERN = re.compile(r"(?:(?<![A-Za-z<])|(?<=\\b))[Tt][Dd](?:\\?-\??(?=\\[dw]|\(|\[|\{|%|\||\$|\*|\.[*+?]|[0-9][*+])|-(?=$|['\"])|(?=\\d)|\[[-_]|\|(?=[A-Z(]))|\|TD\)"
                         r"|\[[Tt]{2}\]\[[Dd]{2}\]|\[(?:A-Z|A-Za-z)\](?:\{2,6\}|\+)-|\[a-z\]\{2,6\}-")
 ENDS_IN_A_PREFIX = re.compile(r"[^A-Za-z][Tt][Dd]$")
 
@@ -54,10 +54,12 @@ def shell_faults(text):
             if ID_PATTERN.search(re.sub(r"(?:^|(?<=\s))#.*$", "", ln))]
 
 faults = [r're.compile(r"TD-\d+")', r're.fullmatch(r"(?i)TD-?(\d+)", t)', r're.compile(r"\bTD-0*(\d+)")', 'x.startswith("TD-")',
-          r're.compile(r"[A-Z]{2,6}-\d+")', 'f"TD-{n:03d}"', 'f"{d}/TD-{n}.md"', 'p == "TD"', "int(tid[3:])", 'f"live-{tid[3:]}"']
+          r're.compile(r"[A-Z]{2,6}-\d+")', 'f"TD-{n:03d}"', 'f"{d}/TD-{n}.md"', 'p == "TD"', "int(tid[3:])", 'glob("TD-*.md")', r're.compile(r"TD-.+")', r're.compile(r"TD[-_]?\d+")',
+          r're.compile(r"(?:TD|SL)-\d+")', r're.compile(r"(?:SL|TD)-\d+")', 'f"live-{tid[3:]}"']
 fine = [r'"""`TD-\\d+` in a docstring."""', '"file it as TD-n"', '"agent-cadence#TD-129"', '"TD-NNN"', "int(line[3:])"]
 missed = [f for f in faults if not python_faults(f)] + [f for f in fine if python_faults(f)] \
-    + [s for s in ("grep -oE 'TD-[0-9]+' x", 'id="TD-$(n)"; grep "TD-\\d"') if not shell_faults(s)] \
+    + [s for s in ("grep -oE 'TD-[0-9]+' x", 'id="TD-$(n)"; grep "TD-\\d"', 'id="TD-$n"', 'f=docs/ledger/TD-${n}.md', "ls docs/ledger/TD-*.md",
+                         "case $f in TD-*) ;; esac") if not shell_faults(s)] \
     + [s for s in ("# matches TD-[0-9]+", "echo done (TD-129)") if shell_faults(s)]
 if missed:
     sys.exit(f"this test does not judge these as it says: {missed}")

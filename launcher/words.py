@@ -1536,6 +1536,9 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         if said:
             print(said)
     _register(root)   # the last mutating step
+    if prefix:   # the counter reads the name from origin's default branch (cadence.md §2.2)
+        print("  note  merge this adoption before the first entry is filed: until its ledger is on origin's default branch, "
+              "ids are still given as TD-n")
     if migrate:
         # Decision 11: the repo's own files that name a retired path move in this same change
         rc, files = _git_bytes("-C", dest, "ls-files", "-z")

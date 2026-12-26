@@ -851,7 +851,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - It is the target's own `bump` that runs, so a change to what a bump writes applies at once. A pin older than that hand-off runs its old code. From one, in place of `agent-cadence bump`: `CADENCE_REPO_ROOT=<repo> python3 <an agent-cadence checkout at the target>/launcher/words.py bump <commit>`.
 - **§9.19.4** **Adopt a new repo with `agent-cadence -C <an agent-cadence clone> adopt <repo>`, which seeds, pins and registers it and commits nothing.**
   - The clone is clean, with its HEAD on origin's default branch: that commit is the pin.
-  - `adopt` seeds what is missing, appends the pin, installs the git hook shims and registers the repo (§9.3). `--prefix SL` starts its ledger with a name of its own (§2.2), and is refused where the repo has a ledger. The seeds include the skill pointers (`.claude/skills/`, `.agents/skills/`), which name each procedure by `agent-cadence path procedures/<x>.md` and are the repo's own from then on.
+  - `adopt` seeds what is missing, appends the pin, installs the git hook shims and registers the repo (§9.3). `--prefix SL` starts its ledger with a name of its own (§2.2), and is refused where the repo has a ledger; merge the adoption before the first entry is filed, since the counter reads the name from origin's default branch. The seeds include the skill pointers (`.claude/skills/`, `.agents/skills/`), which name each procedure by `agent-cadence path procedures/<x>.md` and are the repo's own from then on.
   - It refuses a repo that already carries synced copies: that repo's move is §9.19.5.
 
   What comes before and after is the [Adoption checklist](#adoption-checklist-for-a-new-repo).

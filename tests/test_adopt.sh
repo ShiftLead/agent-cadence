@@ -78,7 +78,7 @@ out=$(adopt "$T"); rc=$?
 # --- 3b1) TD-358: --prefix gives a new repo's ledger its short name; a repo that has a ledger is sent to ledger.py prefix
 T="$TMP/t358"; newrepo "$T"
 out=$(adopt --prefix SL "$T"); rc=$?; R358="$T/docs/ledger/README.md"
-[ $rc -eq 0 ] && grep -qx 'Ledgerboard: 4' "$R358" && grep -qx 'Prefix: SL' "$R358" && out=$(cd "$T" && python3 "$DC/files/scripts/ledger.py" --check 2>&1) && grep -q "0 error(s)" <<< "$out" \
+[ $rc -eq 0 ] && grep -q "merge this adoption before the first entry is filed" <<< "$out" && grep -qx 'Ledgerboard: 4' "$R358" && grep -qx 'Prefix: SL' "$R358" && out=$(cd "$T" && python3 "$DC/files/scripts/ledger.py" --check 2>&1) && grep -q "0 error(s)" <<< "$out" \
     && ok "--prefix SL seeds the ledger at Ledgerboard: 4 with its Prefix: line, and ledger.py --check passes it" || bad "--prefix rc=$rc: $out / $(head -8 "$R358")"
 git init -q --bare -b main "$TMP/t358.git"; git -C "$T" remote add origin "$TMP/t358.git"; git -C "$T" add -A; git -C "$T" commit -qm adopt; git -C "$T" push -q --no-verify origin main 2>/dev/null
 out=$(cd "$T" && python3 "$DC/files/scripts/ledger_next_id.py" 2>/dev/null); [ "$out" = SL-001 ] && ok "its first entry is SL-001" || bad "first id: $out"
