@@ -2,7 +2,7 @@
 # TD-358 (cadence.md §2.2): a repo gives its entries a short name of its own in place of TD, and every tool reads both.
 # Over a scratch repo with `Ledgerboard: 4` and `Prefix: SL`, holding TD-003 and SL-004 open and TD-001 and SL-002
 # archived: the counter's takes, `--show` and `--claim`; the ledger's own commands; the cadence check's `ledger` and
-# `reach` rows; the in-flight search; a gate's lift and the board line that names it; a review record's verdict; another
+# `reach` rows; the in-flight search; a gate's lift; a review record's verdict; another
 # repo's `<repo>#SL-004`; `ledger.py prefix`, its refusals and its two warnings. `adopt --prefix` is tests/test_adopt.sh's.
 # Offline: origins are local bare repos, `gh` a PATH shim, HOME/XDG and the roster temp dirs. Dates derive from today.
 set -u
@@ -47,7 +47,7 @@ push() { git -C "$1" add -A; git -C "$1" commit -qm "${2:-fixture}"; git -C "$1"
 py() { local r=$1 s=$2; shift 2; (cd "$r" && python3 "$S/$s" "$@" 2>"$TMP/err"); }
 reset() { git -C "$1" checkout -q main 2>/dev/null; git -C "$1" reset -q --hard origin/main; git -C "$1" clean -fdq; }
 
-mk sl 4 "Prefix: SL"; W="$TMP/sl"; L="$W/docs/ledger"
+mk sl 4 "Prefix: SL\nPeople: Robin"; W="$TMP/sl"; L="$W/docs/ledger"
 entry "$W" TD-003 ""; entry "$W" SL-004 "**Blocked by:** decision (Robin)"
 entry "$W" TD-001 "" archived; entry "$W" SL-002 "" archived
 mkdir -p "$W/docs/user_attention" "$W/docs/reviews"
@@ -112,11 +112,11 @@ py "$W" ledger.py renumber TD-011 SL-12 >/dev/null; rc=$?
 [ $rc = 0 ] && [ -e "$L/SL-012.md" ] && [ ! -e "$L/SL-011.md" ] && ok "renumber takes either form" || bad "renumber rc=$rc: $(cat "$TMP/err")"
 reset "$W"
 
-# --- 3. a lift, and the board line that names the entry by the repo's own prefix
+# --- 3. a lift: at `Ledgerboard: 4` it is written on the entry, and no board item is (TD-394)
 out=$(cd "$W" && python3 "$DC/launcher/words.py" lift td-4 --answer Go 2>"$TMP/err"); rc=$?
 [ $rc = 0 ] && ! grep -q "Blocked by" "$L/SL-004.md" && grep -q 'gate lifted: decision (Robin) — by Robin; answer "Go"$' "$L/SL-004.md" \
-  && grep -q "^\*\*Closed:\*\* $TODAY — lifted" "$W"/docs/user_attention/archive/*/"$TODAY-00000001.md" \
-  && ok "a lift typed as td-4 lifts SL-004's gate and answers the board item whose Context says SL-004" || bad "lift rc=$rc: $out $(cat "$TMP/err" "$L/SL-004.md")"
+  && [ -z "$(git -C "$W" status --porcelain docs/user_attention)" ] \
+  && ok "a lift typed as td-4 lifts SL-004's gate, and the board is not written" || bad "lift rc=$rc: $out $(cat "$TMP/err" "$L/SL-004.md")"
 reset "$W"
 out=$(cd "$W" && python3 "$S/gate_sweep.py" 2>&1); grep -q "nothing to file" <<< "$out" && ok "the gate sweep sees that item cover the gate" || bad "sweep: $out"
 out=$(cd "$W" && python3 "$S/nudge_user_attention.py" --report --board docs/user_attention.md 2>&1); grep -q "refs: SL-004 open" <<< "$out" && ok "the board report states the entry the item names" || bad "report: $out"
