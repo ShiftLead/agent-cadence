@@ -45,6 +45,8 @@ done
 python() { printf '[project]\nname = "x"\nversion = "1"\n%s\n' "${1:+requires-python = \"$1\"}" | put pyproject.toml; }   # python [SPEC]
 from() { python "$1"; g add -A; g commit -q --allow-empty -m "main has $1"; g update-ref refs/remotes/origin/main HEAD; }                   # from [SPEC]: main has it
 from '>=3.6'; python '>=3.8'; weaker "a version ruff does not know, moved to an older one than its default" 'ruff checks for Python 3.8 here and 3.10 at the merge-base'
+python '>=3.8'; own 'line-length = 200' | put ruff.toml; fails "4j1 it is said beside another change of the ruff config" "the root ruff config is not the merge-base's" 'ruff checks for Python 3.8 here and 3.10 at the merge-base'
+says "takes its default" && bad "4j2" || ok "4j2 and no default is named where ruff knows the version"; back
 python '>=3.11'; passes "4k moved to a newer one than its default, it needs no trailer"
 from ''; python '>=3.8'; weaker "nor may one older than the default come where there was none" 'goes from none to ">=3.8"'
 from '>=3.8'; python '>=3.9'; passes "4m from >=3.8 to >=3.9 needs none"
@@ -54,7 +56,7 @@ own 'target-version = "py312"' 'force-exclude = true' 'exclude = ["ruff.toml"]' 
 own 'target-version = "py39"' 'force-exclude = true' 'exclude = ["ruff.toml"]' | put ruff.toml; python '>=3.9'
 fails "4p1 a target-version that moves is the config's line, and requires-python is not blamed" "the root ruff config is not"; says "ruff checks for" && bad "4p2" || ok "4p2 and that is all it says"
 back; own 'extend = "base/pyproject.toml"' | put ruff.toml; printf '[project]\nrequires-python = ">=3.12"\n[tool.ruff]\n' | put base/pyproject.toml; conf 'skip = ["base/**"]'; from ''
-swap base/pyproject.toml '3.12' '3.8'; weaker "an older one in a pyproject.toml the config extends" 'ruff checks for Python 3.8 here and 3.12 at the merge-base, and some rules ask less of an older one: a `requires-python` that the root ruff config takes by its `extend` moved'
+swap base/pyproject.toml '3.12' '3.8'; weaker "an older one in a pyproject.toml the config extends" 'ruff checks for Python 3.8 here and 3.12 at the merge-base, and some rules ask less of an older one: what the root ruff config takes by its `extend` moved'
 
 # 4q. with no root ruff config lint.py passes the version itself, and ruff refuses one it does not know
 recorded 'tiers = "bug"'; rm "$R/ruff.toml"; from '>=3.12'; python '>=3.8'; weaker "an older one with no ruff config" 'ruff checks for Python 3.8 here and 3.12'
@@ -65,6 +67,8 @@ fake '[[ " $* " = *" --show-settings "* ]] && { '"$(command -v ruff)"' "$@" | gr
 g rm -q --cached ruff.toml; rm "$R/ruff.toml"
 from '>=3.6'; own | put ruff.toml; passes "4s a ruff config added, and 3.6 is then read as 3.10, not 3.7"; save x; g update-ref refs/remotes/origin/main HEAD
 rm "$R/ruff.toml"; weaker "one taken away, and it is read as 3.7 again" 'ruff checks for Python 3.7 here and 3.10 at the merge-base, and some rules ask less of an older one: the root ruff config is gone, and `requires-python` is ">=3.6"'
+rm "$R/ruff.toml"; python '>=3.8'; weaker "one taken away as requires-python rises" 'the root ruff config is gone, and `requires-python` goes from ">=3.6" to ">=3.8"'
+rm "$R/ruff.toml"; from '>=3.14'; own | put ruff.toml; python '>=3.99'; weaker "one added beside a version ruff does not know" 'the root ruff config is new, and `requires-python` goes from ">=3.14" to ">=3.99"'
 
 # 5. a comment that excuses more than its line
 recorded; for c in '# ruff: noqa' '# flake8: noqa' '# ruff: noqa: F401' '# ruff: file-ignore[F401]' '# ruff: disable[F401]' '# ruff: ignore[F401]'; do

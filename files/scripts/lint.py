@@ -2503,29 +2503,31 @@ def check_record(root: str, ran: dict[str, str], report: Report) -> None:
 
 def older_target(was: Ruff, then: RuffConfig, tool: Ruff, now: RuffConfig) -> list[str]:
     """Whether ruff checks for an older Python than at the merge-base, and why, in a line; nothing where the root ruff config's own
-    settings moved, which asks for the trailer by itself."""
+    `target-version` moved, which asks for the trailer by itself."""
     old, new = was.target(then), tool.python
-    if new >= old or then.rest != now.rest:
+    pins = [[t["target-version"] for t in config.rest if "target-version" in t] for config in (then, now)]
+    if new >= old or pins[0] != pins[1]:
         return []
     specs = [was.python_spec(), tool.python_spec()]
     shown = [f'"{s}"' if s else "none" for s in specs]
-    if specs[0] != specs[1]:
-        why = f"`requires-python` goes from {shown[0]} to {shown[1]}"
-        if tool.requires_python() != f"py{new[0]}{new[1]}":
-            why += " (ruff takes its default where that names no version it knows)"
-    elif (then.name is None) != (now.name is None):
-        why = f"the root ruff config {'is new' if then.name is None else 'is gone'}, and `requires-python` is {shown[1]}"
-    else:
-        why = "a `requires-python` that the root ruff config takes by its `extend` moved"
+    why = f"`requires-python` goes from {shown[0]} to {shown[1]}" if specs[0] != specs[1] else f"`requires-python` is {shown[1]}"
+    if (then.name is None) != (now.name is None):
+        why = f"the root ruff config {'is new' if then.name is None else 'is gone'}, and {why}"
+    elif specs[0] == specs[1]:
+        why = "what the root ruff config takes by its `extend` moved"
+    elif tool.requires_python() != f"py{new[0]}{new[1]}":
+        why += " (ruff takes its default where that names no version it knows)"
     return [f"ruff checks for Python {new[0]}.{new[1]} here and {old[0]}.{old[1]} at the merge-base, and some rules ask less of an older one: {why}"]
 
 
 def older_checked(was: Ruff, checker: Basedpyright, base: Base) -> list[str]:
-    """The same of the type checker; nothing where its config moved, which asks for the trailer by itself."""
-    config = checker.read_config()
-    if config is None or checker.config_moved(base):
+    """The same of the type checker; nothing where its config names the version on either side, since a move of that asks for the
+    trailer by itself."""
+    try:
+        then, now = checker_config(base.read), checker.read_config()
+    except CannotRun:   # config_moved() says so
         return []
-    old, new = Basedpyright(was).given_python(config[1]), checker.given_python(config[1])
+    old, new = Basedpyright(was).given_python(then[1] if then else {}), checker.given_python(now[1] if now else {})
     if not old or not new or int(new[2:]) >= int(old[2:]):
         return []
     return [f"the type checker checks for Python {new} here and {old} at the merge-base: "
