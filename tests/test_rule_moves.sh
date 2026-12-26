@@ -261,7 +261,10 @@ caps=$(PYTHONPATH="$S" python3 -c 'import nudge_user_attention as N; print(f"at 
 [ -n "$caps" ] || bad "the three limits could not be read from nudge_user_attention.py"
 holds "nudge_user_attention.py --help: its three limits are the script's" "$TMP/nudge" <<< "$caps"
 holds "check_tmp.py --help: which directory, and what is reaped (§3.9.5, §3.9.6)" "$TMP/tmp" <<'P'
+Two directories are read (TD-423): /tmp, which every command on the machine shares, and the session's own
 $CLAUDE_CODE_TMPDIR, else $TMPDIR, else /tmp
+Where both are on one filesystem it has one line, which names /tmp
+The session's own directory is never reaped from /tmp, however old
 stopped at WALK_BUDGET seconds
 nothing in its tree newer, since a live tree is written at depth
 (``tmp`` + 8, ``tmp.`` + 10) or ``precheck-*``

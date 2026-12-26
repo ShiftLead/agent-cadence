@@ -194,7 +194,8 @@ case "${1:-}" in
         fi
         bound=10 run_child scripts/check_base.py --hook
         run_child scripts/cadence_changes.py --hook
-        # bound 3: one statvfs, no walk (TD-154)
+        # bound 3: a statvfs for each of two directories, no walk (TD-154, TD-423); past 80% a reap that
+        # gives itself 2 s for both, its lines of figures already printed (TD-223)
         bound=3 run_child scripts/check_tmp.py --hook
         # bound 10: its whole run, fetches of one's own layers included, keeps to 8 s inside it (TD-126)
         bound=10 frame="the person's own cadence rules, from the layers their machine's cadence.toml names (cadence.md §9.18)" \
