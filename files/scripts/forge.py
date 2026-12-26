@@ -773,7 +773,8 @@ class GitHub(_CLI):
         """A ruleset of its own: GitHub applies every ruleset that matches, so those there stay as they are."""
         rc, out, err = self.call(["api", "-X", "POST", f"repos/{slug}/rulesets", "--input", "-"],
                                  env=_QUIET, stdin=json.dumps(self.GATE_RULESET))
-        return self._said(rc, out, err) if rc else None
+        return (f"{self._said(rc, out, err)} (if a ruleset named {show(self.GATE_RULESET['name'])} is there already, "
+                "changed since it was added, mend or delete that one)") if rc else None
 
     def named_status(self, sha: str, name: str) -> list[dict]:
         """The latest status called `name` on sha — on GitHub check_runs already lists every
@@ -1646,7 +1647,8 @@ class GitLab(_CLI):
     # GitLab's *Pipelines must succeed* names no status. Tried on a project of ours, 2026-12-26: with no pipeline of
     # its own, where the precheck's status opens an external one, a merge request with no status and one whose status
     # failed were refused, and one whose status passed merged. With a pipeline of its own that pipeline alone may
-    # satisfy the setting, and none could be run there to try it: that kind is not checked.
+    # satisfy the setting, and none could be run there to try it: that kind is not checked. Another tool that posts statuses
+    # to a project with no pipeline file would open the external pipeline too: no read tells that, so the row says it.
 
     gate_refuses = (f"{GATE}: GitLab will refuse to merge a merge request into any branch until its pipeline has "
                     f"succeeded, which here is the one {PRECHECK} opens. That includes the merge requests of any tool that does "
@@ -1666,7 +1668,7 @@ class GitLab(_CLI):
         off = [f"{k} is {show(held[k])}" for k, want in self.GATE_SETTINGS.items() if (held[k] is True) is not want]
         if off:
             return Scan(GATE, "drift", f"{', '.join(off)} (cadence: a merge needs a pipeline that succeeded)")
-        return Scan(GATE, "ok", f"a merge needs a pipeline that succeeded, which {PRECHECK} opens here")
+        return Scan(GATE, "ok", f"a merge needs a pipeline that succeeded, and {PRECHECK} opens it (another tool's status would too)")
 
     def _write_gate(self, slug: str) -> str | None:
         g = self._project_for(slug)

@@ -59,7 +59,9 @@ blind "a ruleset this login cannot read" "ruleset(1, 'cadence/precheck'); deny('
 blind "the rules refused" "deny('rules', 'gh: Server Error (HTTP 500)')" "the rules on main: gh: Server Error (HTTP 500)"
 blind "the branch refused" "deny('branches', 'gh: Server Error (HTTP 500)')" "branch protection: gh: Server Error (HTTP 500)"
 blind "the branch refused beside a rule with a bypass" "ruleset(1, 'cadence/precheck', $B); deny('branches', 'gh: Server Error (HTTP 500)')" "branch protection: "
-blind "branch protection that does not say whom it holds" "protect('some', 'cadence/precheck')" "does not say of whom (some)"
+for level in "'some'" "'off'" None; do
+    blind "branch protection that holds for $level" "protect($level, 'cadence/precheck')" "does not say of whom"
+done
 for also in "ruleset(1, 'cadence/precheck'); del d['rulesets']['1']['bypass_actors']" "deny('branches', 'gh: Server Error (HTTP 500)')"; do
     state "$also; ruleset(2, 'cadence/precheck')"; here --check
     check "github: …but another rule that qualifies makes it ok ($also)" 0 <<< 'row ok required_precheck'
@@ -84,7 +86,7 @@ check "github: beside other drift it is written last" 0 <<< '[ "$(wc -l < "$WRIT
 state 'd["alerts"] = 404'; run --apply --yes; out=$(cd "$G" && bash "$S" --check 2>&1); rc=$?
 check "github: --apply without the row leaves it as drift for a run that has it" 1 <<< 'row DRIFT required_precheck && ! grep -q rulesets "$WRITES"'
 state 'd["alerts"] = 404; deny("gate", "gh: Validation Failed: Name must be unique (HTTP 422)")'; here --apply --yes
-check "github: a refused ruleset is exit 2 in the forge's words, the rest still applied" 2 <<< 'said "Name must be unique" && said "refused required_precheck (" && said "applied: dependency_alerts"'
+check "github: a refused ruleset is exit 2 in the forge's words, the rest still applied" 2 <<< 'said "Name must be unique" && said "mend or delete that one" && said "refused required_precheck (" && said "applied: dependency_alerts"'
 state 'd["gate_sticks"] = False'; here --apply --yes
 check "github: a ruleset the read-back never shows did not stick" 1 <<< 'said "did not stick"'
 state 'd["garbage"] = ["gate"]'; here --apply --yes
@@ -96,6 +98,23 @@ rm "$G/docs/cadence.toml"; state ''
 out=$(cd "$G" && python3 "$ROOT/files/scripts/forge.py" require-precheck 2>&1); rc=$?
 check "github: …and refuses where the repo sets no precheck" 1 <<< 'said refused && said "n/a" && nowrites'
 sets
+
+# a forge.py that dies, or says nothing, is never read as a row that is well
+D="$TMP/dying"; cp -r "$ROOT/files/scripts" "$D"; mv "$D/forge.py" "$D/forge_real.py"
+cat > "$D/forge.py" <<'PY'
+import os, runpy, sys
+if sys.argv[1] == "required-precheck" and ("--refuses" in sys.argv) == (os.environ["DIES"] == "refuses"):
+    sys.exit(int(os.environ["DIES_RC"]))
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "forge_real.py"), run_name="__main__")
+PY
+for rc_ in 1 0; do
+    state 'ruleset(1, "cadence/precheck")'
+    out=$(cd "$G" && DIES=row DIES_RC=$rc_ bash "$D/adopt_repo_settings.sh" --check 2>&1); rc=$?
+    check "a row forge.py never gave (its exit $rc_) is unreadable, never clean" 2 <<< 'row unreadable required_precheck && ! said clean'
+    state ''
+    out=$(cd "$G" && DIES=refuses DIES_RC=$rc_ bash "$D/adopt_repo_settings.sh" --apply --yes 2>&1); rc=$?
+    check "…and --apply writes nothing when it cannot say what will be refused (exit $rc_)" 2 <<< 'nowrites && said "did not say what"'
+done
 
 # the flag
 state ''; here --check --no-required-precheck
