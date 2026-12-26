@@ -3,24 +3,79 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-406",
+ "holder": null,
  "branch": "build-td-406",
  "pr": 533,
  "entered_at": "2026-12-26T21:58:18Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-406",
+   "to": "merge",
+   "head": "7312a3deea57f0e958ac4709d14dabcb23d4bc57",
+   "run": {
+    "session": "ao-agent-cadence-build-td-406",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T21:58:18Z",
+    "ended": "2026-12-26T22:30:12Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1544966,
+      "cache_write": 113661,
+      "input": 36,
+      "output": 11551,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4494
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 673027,
+      "cache_write": 79372,
+      "input": 24,
+      "output": 12093,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5058
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-26T22:30:12Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-agent-cadence-build-td-406": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null,
+ "merging": {
+  "head": "7312a3deea57f0e958ac4709d14dabcb23d4bc57",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
