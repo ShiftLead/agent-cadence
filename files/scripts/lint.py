@@ -63,7 +63,8 @@ nothing is: --fix-stale takes both away. In an excuse of more than its line (`# 
 `# ruff: file-ignore[…]`, `disable[…]` with its `enable[…]`, `ignore[…]`) a stale code goes in the same way.
 What goes from an excuse with no marker is counted apart, and its lines are named as they stood. ruff reads an excuse
 that a comment only quotes (`# noqa F401` in backticks) as a real one: where either command would have to rewrite it,
-it writes nothing and names the lines.
+it writes nothing and names the lines. A pull request that adds one with no reason fails, with the cure for a quote; a
+quoted form that ruff cannot read (`# noqa: F401` in backticks) excuses nothing, and passes.
 
 What a pull request may not do, against the merge-base of its base branch and its head (the working tree, by hand):
     - record more faults of a rule than the merge-base does, counted over the whole repo;
@@ -188,6 +189,8 @@ TYPES_RECORD = "docs/lint-types.json"    # the type checker's record of the erro
 SUPPRESSIONS = "docs/lint-suppressions.json"   # ESLint's: how many faults of each rule each file had: a tool's file
 TRAILER = "Lint-change"
 ADD_TRAILER = f"`git commit --amend --no-edit --trailer \"{TRAILER}: <why>\"`"
+UNQUOTE = ("quote it without its `#` (`noqa: F401`), and a marker without its brackets; or, where the excuse is meant, "
+           "take the odd quote mark out of the comment")
 
 # What lint.py itself refuses, taught as a rule is.
 OWN = {
@@ -243,6 +246,10 @@ OWN = {
         "lead": "Name the rule an excuse is for, and say why after its codes.",
         "why": "the next reader cannot tell an excuse that is right from one that was quick.",
         "cure": "`# noqa: <code> <why>`, or `# pyright: ignore[<rule>] <why>` for a type error; or cure the fault and take the excuse away."},
+    "quoted-excuse": {
+        "lead": "Quote an excuse in a comment so that ruff does not read it as one.",
+        "why": "ruff obeys it although you only write about it, so it can hide a fault of its line.",
+        "cure": f"{UNQUOTE}, and give the excuse its rule and its reason."},
     "type-ignore": {
         "lead": "Excuse a type error by its rule, with `# pyright: ignore[<rule>] <why>`.",
         "why": "a `# type: ignore` hides every type error on its line, whatever rule it names.",
@@ -473,9 +480,18 @@ class Excuse:
             return MARKER_LIKE_RE.sub("", self.comment).rstrip(), ""
         return self.comment[:m.start()].rstrip(), MARKER_LIKE_RE.sub("", self.comment[m.end():]).strip(" \t,")
 
+    def quote(self) -> str:
+        """What becomes of an excuse the comment only quotes: "read" where ruff obeys it, "unread" where ruff cannot read
+        the quoted form, so that nothing on the line is excused; "" for an excuse that is no quote."""
+        first = OPENS_RE.search(self.comment)
+        if not first or not quoted(self.comment, first.start()):
+            return ""
+        m = NOQA_RE.match(self.comment, first.start())
+        return "read" if m and not m["broken"] else "unread"
+
     def unexplained(self) -> set[str]:
         """The codes that give no reason; {""} for an excuse that names no code."""
-        if not self.named or (self.codes and re.search(r"\w", self.parts()[1])):
+        if not self.named or (self.codes and re.search(r"\w", self.parts()[1])) or self.quote() == "unread":
             return set()
         return set(self.codes) - set(self.marked) if self.codes else {""}
 
@@ -1131,8 +1147,7 @@ class Ruff:
         places = sorted({at for at, start in starts if quoted(self.said[at][1], start)})
         if places:
             raise CannotRun("", f"{', '.join(f'{path}:{row}' for path, row in places)}: the comment quotes an excuse, which is read as a real one, "
-                                "and to settle it would cut the comment's words: quote it without its `#` (`noqa: F401`), and a marker without "
-                                "its brackets; or, where the excuse is meant, take the odd quote mark out of the comment. Then run this again")
+                                f"and to settle it would cut the comment's words: {UNQUOTE}. Then run this again")
 
     def note_taken(self, stale: dict[tuple[str, int], set[str]], emptied: set[tuple[str, int]]) -> None:
         """Keep what goes from the excuses no marker counts, for update() to say. `emptied`: the bare ones that go whole."""
@@ -1218,8 +1233,8 @@ class Ruff:
         self.scan(self.files_read(self.read_config()))
         return self.wide
 
-    def unexplained(self, base: Base) -> list[str]:
-        """The excuses a pull request adds with no reason. One whose line was there, excusing as much, is not asked."""
+    def unexplained(self, base: Base) -> list[tuple[str, str]]:
+        """The excuses a pull request adds with no reason, as refusals. One whose line was there, excusing as much, is not asked."""
         out = []
         for path in sorted({p for p, _ in self.excuses} & set(base.came_from)):
             was: Counter[tuple[str, str]] = Counter()
@@ -1232,7 +1247,8 @@ class Ruff:
                 was.subtract((key, c) for c in bare - fresh if was[key, c])
                 if fresh:
                     what = ", ".join(sorted(fresh)) if "" not in fresh else "it names no rule"
-                    out.append(f"{path}:{row}: `{excuse.comment}` gives no reason ({what})")
+                    out.append(("quoted-excuse", f"{path}:{row}: `{excuse.comment}` quotes an excuse, which is read as a real one") if excuse.quote()
+                               else ("no-reason", f"{path}:{row}: `{excuse.comment}` gives no reason ({what})"))
         return out
 
     @staticmethod
@@ -2646,7 +2662,7 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, js: Eslint | N
         report.refused += refused
         wide += whole
     grew, changed = now_held - before, tool.changed_functions(base) if tool else []
-    report.refused += [("no-reason", line) for line in (tool.unexplained(base) if tool else [])]
+    report.refused += tool.unexplained(base) if tool else []
     if base.why:
         line = f"lint-change +{grew.total()} -{(before - now_held).total()} fn {len(changed)}"
         report.notes += [f"{TRAILER}: {base.why}", line, *(f"  {w}" for w in [*weaker, *wide])]

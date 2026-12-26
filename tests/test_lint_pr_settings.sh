@@ -98,6 +98,18 @@ put src/n.py <<< 'import os  # noqa'; fails "6g one that names no rule fails" "i
 printf 'import sys  # noqa: T201\n' | put src/old.py; save x; g update-ref refs/remotes/origin/main HEAD; run --baseline; save x -m "Lint-change: a test"
 passes "6h a line --baseline wrote on is not asked for the reason it never had"
 
+# 6i. a comment that only quotes an excuse: left alone where ruff cannot read it, else its cure is a quote's (TD-402)
+recorded 'tiers = "bug, dead, types"'
+for c in '`# noqa: F401` here' '"# noqa: F401"' '`# noqa` and then `# noqa F401`' '`noqa F401` here'; do
+  put src/n.py <<< "X = 1  # as in $c"; passes "6i a comment that quotes $c, which excuses nothing, passes"
+done
+put src/n.py <<< 'import os  # as in `# noqa: F401` here'; fails "6i1 and the fault beside one is reported" "F401"; says "names no rule" && bad "6i2" || ok "6i2 with no word of a reason"
+for c in '`# noqa F401` here' '"# noqa: F401 "'; do
+  put src/n.py <<< "import os  # as in $c"; fails "6j one that quotes $c, which ruff obeys, fails with the cure that fits" "src/n.py:1: \`# as in $c\` quotes an excuse" "quote it without its \`#\`"
+  says "say why after its codes" && bad "6j1 $c" || ok "6j1 and not with the cure of an excuse that is meant"
+done
+put src/n.py <<< 'import os  # noqa: why'; fails "6k one ruff cannot read that is no quote is still asked for its rule" "it names no rule" "say why after its codes"
+
 # an `enable` ends a wide excuse, and so is none itself (TD-391)
 recorded; printf '# ruff: disable[F401]\nimport os\n' | put src/b.py; save b; g update-ref refs/remotes/origin/main HEAD
 echo '# ruff: enable[F401]' >> "$R/src/b.py"; passes "an added enable lets nothing more pass"
