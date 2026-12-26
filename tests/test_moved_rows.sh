@@ -21,6 +21,7 @@ import datetime as dt
 import itertools
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -528,9 +529,8 @@ git("add", up)
 git("update-index", "--cacheinfo", f"160000,{git('rev-parse', 'HEAD')},sub")
 git("commit", "-q", "-m", "bot: file")
 git("update-ref", "refs/remotes/origin/main", "HEAD")
-forge, C.FORGE = C.FORGE, None
+C.FORGE.subject_re = re.compile(r"\(#\d+\)$")
 got = C.direct_commits(os.getcwd(), C.since_date("1d"))["commits"][0]
-C.FORGE = forge
 git("update-ref", "refs/remotes/origin/main", main)
 check("direct: a submodule moved beside a new entry fails", got["class"] == "fail" and "sub" in got["detail"], got)
 
