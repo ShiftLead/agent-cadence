@@ -348,13 +348,13 @@ def shares(dirs: list[str], budget: float) -> Iterator[tuple[str, float]]:
         yield d, max(0.0, deadline - time.monotonic()) / (len(dirs) - i)
 
 
-def reap_all(dirs: list[str], budget: float) -> tuple[list[str], int, list[str]]:
+def reap_all(dirs: list[str], budget: float, keep: tuple[str, ...]) -> tuple[list[str], int, list[str]]:
     """``reap`` over each directory, inside one ``budget``. A leftover two walks find (one directory can be
-    under the other) is told once, as the later walk left it."""
+    under the other) is told once, as the later walk left it. ``keep`` goes to every walk."""
     removed: list[str] = []
     freed, failed = 0, {}   # failed: its real path, and how it is told
     for d, share in shares(dirs, budget):
-        gone, n, left = reap(d, budget=share, keep=tuple(dirs))
+        gone, n, left = reap(d, budget=share, keep=keep)
         removed += gone
         freed += n
         failed |= {os.path.realpath(x.removesuffix(LEFT)): x for x in left}
@@ -398,11 +398,12 @@ def report_largest(dirs: list[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = ap.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--hook", action="store_true", help="SessionStart: a line only past the threshold")
-    mode.add_argument("--report", action="store_true", help="/attention: the line, and the largest directories")
+    mode.add_argument("--hook", action="store_true", help="SessionStart: a line for each temp filesystem past the threshold")
+    mode.add_argument("--report", action="store_true", help="/attention: a line for each always, and the largest directories past the threshold")
     a = ap.parse_args(argv)
     over: list[str] = []
-    for dirs, u in filesystems(shared_dir(), tmp_dir()):
+    both = (shared_dir(), tmp_dir())
+    for dirs, u in filesystems(*both):
         if u is None:
             if a.report:
                 print(f"{dirs[0]}: cannot read its filesystem's use — not checked")
@@ -415,7 +416,7 @@ def main(argv: list[str] | None = None) -> int:
     if not over:
         return 0
     # the session's own directory first: it is the small one, and leaves the shared one the rest of the time
-    said = reaped_line(*reap_all(over[::-1], WALK_BUDGET if a.report else REAP_BUDGET))
+    said = reaped_line(*reap_all(over[::-1], WALK_BUDGET if a.report else REAP_BUDGET, keep=both))
     if said:
         print(said)
     if a.report:

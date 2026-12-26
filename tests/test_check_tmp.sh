@@ -348,6 +348,30 @@ ln -s "$SH" "$T/ln"; aged "$SH/tmp.OwnOwnOwn2/sub" 4; age "$SH/tmp.OwnOwnOwn2"
 out=$(run2 --hook "$T/ln" "$SH/tmp.OwnOwnOwn2/sub" 85 85 same)
 [ -d "$SH/tmp.OwnOwnOwn2/sub" ] && ok "12k2 ... nor from a shared one that is a symlink" || bad "12k2 '$out'"
 
+# the session's own directory under the shared one, on another filesystem that is fine: still kept; and given through a symlink
+aged "$SH/tmp.OwnOwnOwn3/sub" 4; age "$SH/tmp.OwnOwnOwn3"; ln -s "$SH/tmp.OwnOwnOwn3/sub" "$T/own-ln"
+out=$(run2 --hook "$SH" "$SH/tmp.OwnOwnOwn3/sub" 85 10 other)
+[ -d "$SH/tmp.OwnOwnOwn3/sub" ] && ok "12k3 ... nor when its own filesystem is another one, and fine" || bad "12k3 '$out'"
+out=$(run2 --hook "$SH" "$T/own-ln" 85 85 same)
+[ -d "$SH/tmp.OwnOwnOwn3/sub" ] && ok "12k4 ... nor when it is given through a symlink" || bad "12k4 '$out'"
+# the first walk ran out before one entry, the second found it by another path and failed: told once, as the second left it
+out=$(X="$SEAT/pytest-of-tester" L="$T/ln/shiftlead-$U/seat/pytest-of-tester" PRE='
+import itertools; n = itertools.count(); X, L = os.environ["X"], os.environ["L"]
+c.reap = lambda path, patterns=(), budget=0, keep=(): ([], 0, [L + c.LEFT] if next(n) else [X])' run2 --hook "$SH" "$SEAT" 85 85 same)
+[ "$(grep -o "pytest-of-tester" <<< "$out" | wc -l)" = 1 ] && grep -q "$T/ln/.* (left for next time)" <<< "$out" \
+  && ok "12m3 one leftover under two paths is told once, as the later walk left it" || bad "12m3 '$out'"
+# a hook killed while it reaps has already said its figures
+out=$(PRE='c.reap = lambda *a, **k: os._exit(9)' run2 --hook "$SH" "$OWN" 85 85 other)
+[ "$(grep -c "is past 80%" <<< "$out")" = 2 ] && ok "12h2 a hook killed in its reap has printed every line of figures" || bad "12h2 '$out'"
+# --report's walks share WALK_BUDGET as the reaps do
+out=$(PRE="TAKES = 0$CLOCK"'
+def largest(path, budget=None):
+    print(f"WALK {path} {budget:.1f}"); now[0] += budget
+    return [], True
+c.largest = largest' run2 --report "$SH" "$OWN" 85 85 other)
+[ "$(grep WALK <<< "$out")" = "WALK $SH 5.0
+WALK $OWN 5.0" ] && ok "12i2 the walks for the largest directories share one budget of 10 s" || bad "12i2 '$out'"
+
 # which filesystem: the real device(), one directory under two names, and one that is not there
 ln -s "$SH" "$T/link"
 python3 - "$SH" "$SEAT" "$T/link" "$T/none" <<'PY2' && ok "12n one filesystem is one line named by the shared directory; a second name for it is no second directory; a missing one is apart" || bad "12n"
