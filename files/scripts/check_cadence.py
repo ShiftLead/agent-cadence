@@ -3164,7 +3164,7 @@ def _merged_pr_commits(pr):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, 
         return None
 
 
-def _tool_pr_commit(pr, root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _tool_pr_commit(pr: dict[str, Any], root: str) -> tuple[str, list[str]] | None:
     """(sha, files) of the one commit that is a tool-made PR's whole change, or None. That commit is
     the whole PR only when it is one commit: merged, a single-parent landed commit of a PR its forge
     says carried one commit (TD-224: not its subject, since a rebase merge leaves its last commit,
@@ -3183,7 +3183,8 @@ def _tool_pr_commit(pr, root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN00
             return None
     elif (git(["rev-list", "--count", f"{default_ref(root)}..{sha}"], cwd=root) or "").strip() != "1":
         return None
-    names = git(["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha], cwd=root)
+    # a submodule moved is a change too, whatever .gitmodules says to ignore
+    names = git(["diff-tree", "--no-commit-id", "--name-only", "--ignore-submodules=none", "-r", "-z", sha], cwd=root)
     return sha, [f for f in (names or "").split("\0") if f]
 
 

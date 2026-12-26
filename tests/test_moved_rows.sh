@@ -540,6 +540,20 @@ expect("not moved: the ledger README's People: is nobody's", "person", pr({"docs
 expect("not moved: the board's still is the person's", "person", pr({f"{BOARD}/README.md": f"# Board\n\nLedgerboard: 3\n{LINES.replace('Robin', 'Lee')}"}), "fail", "the board's People: is the person's")
 expect("not moved: a person's write is no carve-out", "review", pr(edited("TD-001", ("Do the work.", "Do it.")), title=P("answer TD-001")), "fail")
 
+# --- 10. a submodule moved beside a person's write, where .gitmodules says to ignore it
+repo("subs", {**{k: v for k, v in BASE.items() if isinstance(v, str)}, ".gitmodules": '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n'})
+first_commit = git("rev-parse", "HEAD")
+git("update-index", "--add", "--cacheinfo", f"160000,{first_commit},sub")
+git("commit", "-qm", "sub")
+git("update-ref", "refs/remotes/origin/main", "HEAD")
+git("update-index", "--cacheinfo", f"160000,{git('rev-parse', 'HEAD')},sub")
+put(yes.changes)
+git("add", at("TD-002"))
+git("commit", "-qm", P("answer TD-002"))
+sha = git("rev-parse", "HEAD")
+both_ways = {"number": 5, "ref": "#5", "state": "open", "head_sha": sha, "files": [at("TD-002")], "title": P("answer TD-002"), "created_at": NOW.isoformat()}
+expect("a submodule moved beside it, ignored by .gitmodules: review", "review", both_ways, "fail", "sub ")
+
 print(f"test_moved_rows.sh: {passed} passed, {failed} failed")
 sys.exit(failed > 0)
 PY
