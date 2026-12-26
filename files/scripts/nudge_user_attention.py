@@ -1958,7 +1958,8 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
     Beside each board, what waits on the person on the repo's ledger (TD-393, LedgerRows). A moved repo's
     board holds notes, so there the ledger is the whole of it and a missing board is not said."""
     today = date.today()  # noqa: DTZ011  # local civil dates by design (TD-15: one-day skew tolerated at the sweep comparisons)
-    # (label, board_path or None, repo_root or None, note)  # noqa: ERA001  [cadence-baseline: ERA001]
+    # One row a repo: its label; its board's path, None where there is none to read; its root, None where the
+    # roster's path is no git repo; and a note about the row, or None.
     rows: list[tuple[str, Path | None, Path | None, str | None]] = []
     # Board paths that are absent on disk, by row index — still fetchable
     # (TD-030): a clone that predates the board's first commit, or a locally
