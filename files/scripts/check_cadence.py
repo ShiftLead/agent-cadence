@@ -2883,7 +2883,7 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
 
 
 UNCOVERED_RE = re.compile(r"^(?P<tid>\S+) gains (?P<gate>decision \([^)]*\))")
-MOVED_GAIN_RE = re.compile(r"^(?P<tid>[A-Z]+-\d+) gains (?P<kind>decision|step) \(")   # an entry with a number, in a moved repo
+MOVED_GAIN_RE = r"^(?P<tid>{}) gains (?P<kind>decision|step) \("   # in a moved repo, with the id's shape (entry_id.py)
 
 
 def gate_fix(kind: str, text: str) -> str:
@@ -2897,7 +2897,7 @@ def gate_fix(kind: str, text: str) -> str:
                 "(cadence.md §3.4.3)")
     if kind == "decision-no-lift":
         return f"{text}: give it `--lift <the answer that ends the wait>` (cadence.md §3.4.3)"
-    m = MOVED_GAIN_RE.match(text) if kind in ("gate-no-sentence", "gate-no-lift") else None
+    m = re.match(MOVED_GAIN_RE.format(_ids().ID), text) if kind in ("gate-no-sentence", "gate-no-lift") else None
     if m:
         how = "ask {} --file <the question>" if m["kind"] == "decision" else 'step {} --step "<the step>"'
         return f"{text}: `ledger.py {how.format(m['tid'])}`"
