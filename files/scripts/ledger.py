@@ -236,7 +236,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path, PurePosixPath
@@ -685,10 +685,7 @@ ANSWERS_RE = re.compile(r"^\*\*Answers:\*\*", re.M)
 def declares_moved(arg: str | None) -> bool:
     """``is_moved()`` of the ledger a command is run on (``--ledger``, else the work tree's own), read from its README.md
     alone, before anything of it is judged; False where there is none to read, which the command then says itself."""
-    try:
-        return is_moved(((Path(arg) if arg else _toplevel() / LEDGER_DIR_REL) / LB.LEDGER_README).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError):
-        return False
+    return N.declares_moved(Path(arg) if arg else _toplevel() / LEDGER_DIR_REL)
 
 
 def is_moved(ledger: str | None) -> bool:
@@ -1178,6 +1175,9 @@ def fmt(argv: list[str], cmd: str = "fmt") -> int:
     except LBL.Unusable as e:
         print(f"ledger: {cmd}: {e}", file=sys.stderr)
         return 2
+    except LB.Refused as e:
+        print(f"ledger: {cmd}: refused, nothing was written — {e}", file=sys.stderr)
+        return 1
     except P.Said as e:
         return e.code
     for r in plan.info["refused"]:
@@ -1187,6 +1187,7 @@ def fmt(argv: list[str], cmd: str = "fmt") -> int:
             LBL.apply(plan)
         except OSError as e:
             print(f"ledger: {cmd}: the write failed, every file restored: {e}", file=sys.stderr)
+            P.name_taken(cmd, plan.info.get("taken", []))
             return 4
     n, changed, refused = plan.info["entries"], plan.info[key], len(plan.info["refused"])
     for p in changed:
@@ -1304,6 +1305,21 @@ class _Writer:
         return self.say(self.cmd, f"refused — {what} is for a repo that keeps what needs the person on its ledger, one whose "
                                   f"{self.ledger / LB.LEDGER_README} declares `Ledgerboard: {LB.MOVED_MAJOR}`; nothing was "
                                   f"written. {HOW_TO_MOVE}", 1)
+
+    def unanswered(self, tid: str) -> str | None:
+        """Why the entry may not be archived, a person's gate standing on it unanswered (ledgerboard's own rule), or None."""
+        return self._why(LB._held_by_person, tid)
+
+    def covered_by(self, tid: str) -> str | None:
+        """Why the entry takes no write to its gate, another's question covering it (ledgerboard's own rule), or None."""
+        return self._why(LB._covered_held, tid)
+
+    def _why(self, rule: Callable[[str, str], None], tid: str) -> str | None:
+        try:
+            rule(self.text, tid)
+        except LB.Refused as e:
+            return str(e)
+        return None
 
     def gate_person(self, tid: str) -> str | None:
         """Whom the entry's one person's gate names, or None where it has none, or two."""
@@ -1564,6 +1580,8 @@ def _gate_by_hand(w: _Writer, fields: Sequence[tuple[str, str]], asks: str, step
         key = field_key(name)
         if key == "ask":
             said.append(f"the Ask is `ledger.py {asks}`'s")
+        elif key in dict(LB.GATE_SECTIONS):
+            said.append(f"{name.strip()} is a section, not a header field: `ledger.py {steps if 'step' in key else asks}` writes it")
         elif key == "asks again":
             said.append("Asks again is the person's own Not yet: `ledger.py answer`")
         elif key in LB.GATE_FIELDS:
@@ -1752,7 +1770,7 @@ def _edit_refused_moved(cmd: str, a: argparse.Namespace) -> int:
                                     "nothing was written", 1)
         if a.override is not None or a.why is not None:
             return _Writer.say(cmd, f"refused — {', '.join(roads)}: no gate is overridden or handed to another person here. The "
-                                    f"person answers it, or lifts the hold ({answer[:-9]}\"Lift the hold\"`), or says in their own words "
+                                    f"person answers it, or lifts the hold (`ledger.py answer {a.id} \"Lift the hold\"`), or says in their own words "
                                     "who should be asked, and the session that takes those words asks that person; nothing "
                                     "was written", 1)
         if roads:
@@ -1785,6 +1803,8 @@ def _set_refused_moved(w: "_Writer", a: argparse.Namespace, given: list[tuple[st
     if not (then["decisions"] or then["steps"]):
         return w.say("set", f"refused — --due is the day an answer or a step is wanted by, and {a.id} waits on no person; nothing "
                             "was written", 1)
+    if why := w.covered_by(a.id):
+        return w.say("set", f"refused — {why}; nothing was written", 1)
     if a.due.strip() and not LB._real_day(a.due.strip()):
         return w.say("set", f"refused — --due is a date, YYYY-MM-DD, or empty, not {a.due!r}; nothing was written", 1)
     return 0
@@ -1941,7 +1961,8 @@ def lift(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     a.id = _shaped(ap, a.id)
     if a.gate.strip().lower().startswith("decision"):
-        ap.error("a decision is lifted by its person: ledger.py set --by, or the board's decide")
+        ap.error("a decision is lifted by its person: " + ("ledger.py answer" if declares_moved(a.ledger) else
+                                                           "ledger.py set --by, or the board's decide"))
     w = _Writer.open("lift", a.ledger)
     if isinstance(w, int):
         return w
@@ -2661,7 +2682,7 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         return w.say(cmd, f"needs: {e} — nothing was written", 3)
     except LB.Refused as e:
         w.say(cmd, f"refused — {e}", 1)
-        if cmd == "archive" and w.moved() and w.gate_person(a.id):
+        if cmd == "archive" and w.moved() and w.unanswered(a.id) and not w.covered_by(a.id):
             w.say(cmd, f"end the gate first: `ledger.py found {a.id} --why …` for a step you found done, else the person's "
                        f"answer, which they give with `ledger.py answer {a.id} …` from a session of their own", 1)
         return w.say(cmd, f"nothing was written to {LB.entry_path(str(w.ledger), a.id, w.io[0])}", 1)

@@ -292,11 +292,16 @@ def real_ids(w: L._Writer, given: Sequence[str], need: int) -> Takes | int:
     while len(takes) < need:
         got = L._take_ids(w, min(need - len(takes), 10))
         if isinstance(got, int):
-            if takes:
-                w.say(w.cmd, "taken before that, for the next run: " + " ".join(f"--id {t}" for t, _ in takes), 0)
+            name_taken(w.cmd, takes)
             return got
         takes += got
     return takes
+
+
+def name_taken(cmd: str, takes: Takes) -> None:
+    """Name the ids a run took and could not use, so that the next run files under them."""
+    if takes:
+        L._Writer.say(cmd, "taken and not used, for the next run: " + " ".join(f"--id {t}" for t, _ in takes), 0)
 
 
 def _id_flag(ap: argparse.ArgumentParser) -> None:
@@ -350,7 +355,7 @@ def migrate_plan(ledger: str, a: argparse.Namespace) -> LBL.Plan:
     Said."""
     ids, moved_from, board = a.ids, a.moved_from, a.board
     led = LBL.Ledger.open(ledger)
-    moved = LB.format_major(led.texts()[0]) >= LB.MOVED_MAJOR
+    moved = L.is_moved(led.texts()[0])
     if not moved and moved_from is None:
         if board is not None or a.taken:
             raise LBL.Unusable(f"--board and --id are for a ledger that declares `Ledgerboard: {LB.MOVED_MAJOR}`: "
@@ -378,7 +383,13 @@ def migrate_plan(ledger: str, a: argparse.Namespace) -> LBL.Plan:
     takes = real_ids(w, a.taken, need)
     if isinstance(takes, int):
         raise Said(takes)
-    return LBL.plan_migrate_body(led, ids, takes=takes, **kw)
+    try:
+        plan = LBL.plan_migrate_body(led, ids, takes=takes, **kw)
+    except (LBL.Unusable, LB.Refused):
+        name_taken("migrate-body", takes)
+        raise
+    plan.info["taken"] = takes
+    return plan
 
 
 def _gates_beyond_one(w: L._Writer) -> int:
@@ -434,14 +445,18 @@ def move_board(w: L._Writer, board: Path, a: argparse.Namespace) -> int:
     done = planned(w, make(spare))
     if isinstance(done, int):
         return done
+    takes: Takes = []
     if need := len(spare) - len(done[1].info["unused"]):
-        takes = real_ids(w, a.taken, need)
-        if isinstance(takes, int):
-            return takes
+        got = real_ids(w, a.taken, need)
+        if isinstance(got, int):
+            return got
+        takes = got
         done = planned(w, make(takes))
         if isinstance(done, int):
-            return w.say("take-board", "ids taken, for the next run: " + " ".join(f"--id {t}" for t, _ in takes), done)
+            name_taken("take-board", takes)
+            return done
     if done[1].changes and (code := write(w, *done)):
+        name_taken("take-board", takes)
         return code
     return say_moved(w, done[1])
 
@@ -514,6 +529,8 @@ def put_back(w: L._Writer, board: Path | None) -> int:
                      else f"git finds no commit this branch and {w.ref} share", 2)
     if _commit(w, then) is None:
         return w.say("take-board", f"git does not have {then}, which `Moved from:` names: fetch it", 2)
+    if board and not board.resolve().is_relative_to(w.root.resolve()):
+        return w.say("take-board", f"--board {board} is not in this repo", 2)
     rel = board.resolve().relative_to(w.root.resolve()).as_posix() if board else None
     try:
         with _trees(w, {"then": then, "now": now}, [w.rel, *([rel] if rel else [])]) as at, _at_top(w):

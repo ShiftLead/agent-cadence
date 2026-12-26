@@ -99,7 +99,15 @@ led take-board; rc=$?
 refs=$(git -C "$TMP/v.git" for-each-ref | sha256sum)
 led migrate-body --check; rc=$?
 [ $rc -eq 1 ] && [ "$refs" = "$(git -C "$TMP/v.git" for-each-ref | sha256sum)" ] && [ ! -e "$L/TD-004.md" ] && ok "migrate-body --check says what would change, and takes no id" || bad "migrate check (rc=$rc): $(said)"
-led migrate-body; rc=$?
+cp "$L/README.md" "$TMP/readme"; sed -i '/^Ledgerboard: 4/a People: Kim' "$L/README.md"; led migrate-body --board docs/user_attention; rc=$?
+[ $rc -eq 1 ] && grep -q "refused, nothing was written" "$TMP/err" && ! grep -q Traceback "$TMP/err" && ok "People: lines that differ are refused in words" || bad "people (rc=$rc): $(said)"
+cp "$TMP/readme" "$L/README.md"
+if [ "$(id -u)" != 0 ]; then
+  chmod a-w "$L"; led migrate-body; rc=$?; chmod u+w "$L"
+  [ $rc -eq 4 ] && grep -q "for the next run: --id TD-004" "$TMP/err" && ok "a write that fails names the id it took" || bad "failed write (rc=$rc): $(said)"
+  set -- --id TD-004
+fi
+led migrate-body "$@"; rc=$?
 [ $rc -eq 0 ] && grep -qx '\*\*Blocked by:\*\* decision (Robin)' "$L/TD-001.md" && grep -qx '\*\*Blocked by:\*\* decision (Sam)' "$L/TD-004.md" \
   && grep -q '^\*\*Id take:\*\*' "$L/TD-004.md" && grep -q "TD-001 waited on two people: Sam's question is now on TD-004" "$TMP/err" \
   && ok "migrate-body parts two people's gates, under an id it takes" || bad "part (rc=$rc): $(said)"
@@ -111,7 +119,12 @@ led take-board --person Robin; rc=$?
   && grep -q "$TODAY-00000003: left on the board" "$TMP/err" && ok "take-board moves the lines and the step, leaves the note, and fails while an item is listed" || bad "take-board (rc=$rc): $(said)"
 rm -rf "$TMP/once"; cp -r "$W/docs" "$TMP/once"; refs=$(git -C "$TMP/v.git" for-each-ref | sha256sum); led take-board; rc=$?
 [ $rc -eq 1 ] && diff -r "$W/docs" "$TMP/once" && [ "$refs" = "$(git -C "$TMP/v.git" for-each-ref | sha256sum)" ] && ok "run again it gives the same tree, takes no id, and still fails" || bad "take-board twice (rc=$rc): $(said)"
-led take-board --own "$TODAY-00000003"; rc=$?
+if [ "$(id -u)" != 0 ]; then
+  chmod a-w "$B"; led take-board --own "$TODAY-00000003"; rc=$?; chmod u+w "$B"
+  [ $rc -eq 4 ] && grep -q "for the next run: --id TD-006" "$TMP/err" && ok "take-board's failed write names the id it took" || bad "failed take-board (rc=$rc): $(said)"
+  set -- --id TD-006
+fi
+led take-board --board docs/user_attention.md --own "$TODAY-00000003" "$@"; rc=$?
 [ $rc -eq 0 ] && grep -q "Is it ready to go out" "$L/TD-006.md" && grep -q "the board holds notes alone" "$TMP/err" && ok "take-board --own files the listed item as an entry of its own, and it exits 0" || bad "own (rc=$rc): $(said)"
 checks && ok "the ledger check passes on the moved repo" || bad "check: $(cat "$TMP/chk")"
 rm -rf "$TMP/once"; cp -r "$W/docs" "$TMP/once"; led take-board; rc=$?
@@ -120,8 +133,14 @@ git -C "$W" add -A; git -C "$W" commit -qm move
 # the default branch gains an item meanwhile
 git -C "$W" checkout -q main; item 4 --kind act --text "**Turn the other key.** Now." --due "$DUE" --context TD-003; push "$W"; NEW=$(git -C "$W" rev-parse HEAD)
 git -C "$W" checkout -q move; git -C "$W" rebase -q main >/dev/null 2>&1 || bad "rebase"
+led take-board --put-back --person Robin; rc=$?
+[ $rc -eq 2 ] && grep -q "takes --board alone" "$TMP/err" && ok "--put-back takes no other flag" || bad "put-back flags (rc=$rc): $(said)"
+led take-board --put-back --board "$TMP"; rc=$?
+[ $rc -eq 2 ] && grep -q "is not in this repo" "$TMP/err" && ok "--put-back with a board outside the repo is refused in words" || bad "put-back outside (rc=$rc): $(said)"
+cp "$L/README.md" "$TMP/readme"; sed -i "s/^Moved from: .*/Moved from: $(printf '0%.0s' $(seq 40))/" "$L/README.md"; led take-board --put-back; rc=$?; cp "$TMP/readme" "$L/README.md"
+[ $rc -eq 2 ] && grep -q "fetch it" "$TMP/err" && ok "--put-back says to fetch a commit git does not have" || bad "put-back commit (rc=$rc): $(said)"
 (cd "$L" && python3 "$S/ledger.py" take-board --put-back >"$TMP/out" 2>"$TMP/err"); rc=$?
-[ $rc -eq 0 ] && grep -qx "Moved from: $NEW" "$L/README.md" && grep -q "added item $TODAY-00000004" "$TMP/err" && ok "take-board --put-back sets the move back for what the default branch changed" || bad "put-back (rc=$rc): $(said)"
+[ $rc -eq 0 ] && grep -qx "Moved from: $NEW" "$L/README.md" && grep -q "added item $TODAY-00000004" "$TMP/err" && ! git -C "$W" diff --cached --quiet && git -C "$W" diff --quiet && ok "take-board --put-back sets the move back for what the default branch changed" || bad "put-back (rc=$rc): $(said)"
 led migrate-body && led take-board --person Robin; rc=$?
 [ $rc -eq 0 ] && grep -lq "Turn the other key" "$L"/TD-*.md && ok "  ... and the two commands then make the rest of it again" || bad "again (rc=$rc): $(said)"
 

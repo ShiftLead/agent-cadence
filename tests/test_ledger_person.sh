@@ -133,6 +133,11 @@ led ask TD-001 --file "$TMP/named"; rc=$?
 [ $rc -eq 0 ] && ok "a name from the ledger's People: is somebody who acts" || bad "People: names (rc=$rc): $(said)"
 reset
 refuses "a step that is not one plain sentence is refused" 1 "the step" step TD-001 --step 'Run `x.py`. Then stop.'
+printf 'It is ready. Run `x.py --go` at abc1234.\n' > "$TMP/badctx"
+warns() { local what=$1 text=$2; shift 2; led "$@"; [ $? -eq 0 ] && grep -qF "warning — $text: rule 4" "$TMP/err" && ok "$what" || bad "$what: $(said)"; reset; }
+warns "a step's context is held to the rules for text a person reads" "the step's context" step TD-001 --step "Turn the key." --context "$TMP/badctx"
+for s in Recommended Caveats; do printf '**Ask:** Shall we ship it?\n\n**%s:** %s\n\n**Lifts:** Yes\n\n**Answers:** Yes — I will say so | No — a session stops\n' "$s" "$(cat "$TMP/badctx")" > "$TMP/bad"
+warns "a question's $s is too" "the Ask" ask TD-001 --file "$TMP/bad"; done
 refuses "a covered part takes no question of its own, and the refusal names what covers it" 1 "TD-020" ask TD-021 --file "$TMP/q"
 
 # --- 2) answer, and lift: the person's own
@@ -185,6 +190,9 @@ refuses "found needs a session to record" 2 "--session" found TD-003 --why x
 (cd "$W" && AGENT_NAME=agent-1 python3 "$S/ledger.py" applied TD-006 --why "stopped it" >"$TMP/out" 2>"$TMP/err"); rc=$?
 [ $rc -eq 0 ] && log "$L/TD-006.md" "gate applied: decision (Robin) — by agent-1; stopped it" && ok "applied takes off an answered gate, by the environment's session" || bad "applied (rc=$rc): $(said)"
 as_lb "applied" applied TD-006 --why "stopped it" --session agent-1
+(cd "$W" && AGENT_NAME=agent-1 SHIFTLEAD_SESSION=s-2 python3 "$S/ledger.py" applied TD-006 --why "stopped it" >"$TMP/out" 2>"$TMP/err")
+log "$L/TD-006.md" "gate applied: decision (Robin) — by s-2; stopped it" && ok "\$SHIFTLEAD_SESSION goes before \$AGENT_NAME" || bad "session: $(said)"
+reset
 refuses "applied is refused where no answer stands" 1 "no answer stands" applied TD-002 --why x --session s-1
 refuses "applied is refused where Not clear does" 1 "answers nothing" applied TD-007 --why x --session s-1
 led applied TD-010 --why "stopped them" --session s-1; rc=$?
@@ -238,6 +246,9 @@ refuses "the reassign is refused" 1 "handed to another person" set TD-002 --bloc
 refuses "the gate's own fields are not --field's" 1 "ledger.py answer" set TD-002 --field "Asks again=$DUE"
 refuses "nor is the scope" 1 "--scope" set TD-002 --field "Scope=wording"
 for s in Ask Answers Lifts Context "Last step"; do refuses "edit --section $s is refused, naming the one writer" 1 "written whole" edit TD-002 --section "$s" --from "$TMP/ctx"; done
+for f in Lifts Answers Context Recommended Caveats Covers Step "Last step"; do refuses "$f is no header field" 1 "is a section" set TD-002 --field "$f=x"; done
+refuses "the refused override names a command that can be pasted" 1 '`ledger.py answer TD-002 "Lift the hold"`' set TD-002 --blocked-by "" --by Robin --override x
+refuses "lift --gate with a decision names answer" 2 "by its person: ledger.py answer" lift TD-002 --gate "decision (Robin)" --by h
 refuses "edit --remove of a part of a standing question is refused" 1 "without it" edit TD-002 --section Answers --remove
 led set TD-002 --blocked-by "TD-001, decision (Robin)"; rc=$?
 [ $rc -eq 0 ] && grep -qx '\*\*Blocked by:\*\* TD-001, decision (Robin)' "$L/TD-002.md" && ok "set still changes the other blockers beside a gate it keeps" || bad "set keeps (rc=$rc): $(said)"
@@ -249,6 +260,7 @@ led set TD-002 --due "$DUE"; rc=$?
 [ $rc -eq 0 ] && grep -qx "\*\*Due:\*\* $DUE" "$L/TD-002.md" && led set TD-002 --due "" && ! grep -q "Due:" "$L/TD-002.md" && ok "set --due gives a question its day, and takes it off" || bad "due (rc=$rc): $(said)"
 reset
 refuses "set --due with no person's gate is refused" 1 "waits on no person" set TD-001 --due "$DUE"
+refuses "set --due on a covered part is refused, naming what covers it" 1 "TD-020" set TD-021 --due "$DUE"
 refuses "set --due takes a real day" 1 "YYYY-MM-DD" set TD-002 --due 2026-02-31
 
 # --- 6) archive
@@ -258,6 +270,8 @@ for how in "" "--dropped" "--superseded-by TD-001"; do
 done
 refuses "archive over Not clear is refused" 1 "no answer of the person" archive TD-007 --why x
 refuses "archive of a covered part is refused, naming what covers it" 1 "TD-020" archive TD-021 --why x
+for t in TD-021 TD-010; do led archive $t --why x; rc=$?
+[ $rc -eq 1 ] && same && ! grep -q "end the gate first\|Traceback" "$TMP/err" && ok "  ... and $t's refusal gives no advice that would be refused" || bad "advice $t (rc=$rc): $(said)"; reset; done
 led archive TD-006 --why "stopped it"; rc=$?
 [ $rc -eq 0 ] && ok "archive over an answered gate is taken" || bad "archive answered (rc=$rc): $(said)"
 reset
@@ -268,6 +282,13 @@ reset
 sed -i '/^Live ref:/d' "$L/README.md"; led archive TD-001 --why "built"; rc=$?
 [ $rc -eq 0 ] && grep -q "live checks let go: TD-013" "$TMP/err" && ok "with no Live ref: line the checks it lets go are printed" || bad "let go (rc=$rc): $(said)"
 reset
+
+entry m TD-040 "**Owner:** Robin"; (cd "$W" && python3 "$S/ledger.py" --check --json >"$TMP/out" 2>"$TMP/err")
+! grep -qE '"kind": "(no-gate|no-ask)"' "$TMP/out" && ok "an Owner, or an Answers with a step, asks for no gate or Ask there" || bad "flags: $(said)"
+reset
+printf 'See [it](TD-004.md).\n' > "$W/docs/x.md"; sed -i 's/TD-004.md/ledger\/TD-004.md/' "$W/docs/x.md"; git -C "$W" add docs/x.md
+led found TD-004 --why "turned" --session s-1; grep -q "a link to the moved file.*x.md" "$TMP/err" && ok "a link to a moved entry is named" || bad "link: $(said)"
+git -C "$W" reset -q --hard; reset
 
 # --- 7) the board takes notes alone
 mkdir -p "$W/docs/user_attention"; printf '# Board\n\nLedgerboard: 3\n' > "$W/docs/user_attention/README.md"

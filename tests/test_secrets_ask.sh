@@ -183,7 +183,7 @@ fresh; full --json; j=$fl; full --due-only; [ "$j$fl" = 10 ] && ok "10b in --jso
 # --- 11) a repo whose ledger holds what needs the person: its board takes notes alone, so nothing is filed there (TD-394)
 fresh; mkdir -p "$A/docs/ledger"; printf '# Ledger\n\nLedgerboard: 4\nPeople: Pat\n' > "$A/docs/ledger/README.md"; land "$A" moved
 state "11 a moved repo's board" "$A" none
-grep -q "ledger.py new --question" <<< "$out" && ok "11b ... and --ask names the ledger's road" || bad "11b $out"
+grep -q "nothing to ask.*takes notes alone.*ledger.py new --question" <<< "$out" && ok "11b ... and --ask names the ledger's road" || bad "11b $out"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

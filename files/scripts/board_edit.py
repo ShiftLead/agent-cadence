@@ -299,7 +299,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             if why:
                 raise Refused(f"the answer lifts {', '.join(plan.info['entries'])}: {why} (a decide records the "
                               "person's words; where they are already on origin's board, `ledger.py set TD-n "
-                              "--blocked-by … --by <person> --answer <label>` applies them, TD-260)")
+                              "--blocked-by … --by <person> --answer <label>` applies them, TD-260; in a repo at "
+                              "Ledgerboard: 4 the person answers on the entry, `ledger.py answer`)")
         if root is not None and plan.changes:
             _clean(root, list(plan.changes))
     except Refused as e:

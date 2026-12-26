@@ -273,15 +273,15 @@ def use_limits(root: Path | None) -> list[str]:
         _limits_cache[key] = (vals, problems)
     vals, problems = _limits_cache[key]
     LIMITS.update(vals)
-    BOARD["moved"] = root is not None and _declares_moved(root)
+    BOARD["moved"] = root is not None and declares_moved(root / "docs" / "ledger")
     return problems
 
 
-def _declares_moved(root: Path) -> bool:
-    """Whether root's ledger declares ``Ledgerboard: 4``: what needs the person is on its entries there, and the board
+def declares_moved(ledger: Path) -> bool:
+    """Whether the ledger directory's README.md declares ``Ledgerboard: 4``: what needs the person is on its entries there, and the board
     takes notes alone (TD-394). False with no ledger to read."""
     try:
-        return LB.format_major((root / "docs" / "ledger" / LB.LEDGER_README).read_text(encoding="utf-8")) >= LB.MOVED_MAJOR
+        return LB.format_major((ledger / LB.LEDGER_README).read_text(encoding="utf-8")) >= LB.MOVED_MAJOR
     except (OSError, UnicodeDecodeError):
         return False
 
