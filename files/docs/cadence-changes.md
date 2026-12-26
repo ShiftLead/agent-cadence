@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — The rules and guides say both roads for what needs the person: the entry in a moved repo, the board in any other
+Do: look at `Ledgerboard:` in the ledger's `README.md` first. With 4, write a question with `ledger.py ask`, a step with `step`, act on an answer and end it with `applied`, close a step you verified with `found`, record a deploy the person must make as the entry's last step, and put only an `fyi` on the board. With less, go on as before. To move a repo, in one pull request: `ledger.py migrate-body --moved-from`, declare 4, `migrate-body`, then `take-board` until it exits 0.
+See: cadence.md §3.3, §3.3.9, §3.3.10, §3.5.8, §3.5.9, §5.1; ShiftLead's design §4.4b, *What needs the person is on its entry*; TD-397.
+
 ## 2026-12-26 — Where the base branch requires `cadence/precheck` alone, the `ci` row judges every check
 Do: there, cure any red check before you merge and wait for one still running: neither is a note any more. A head with no `cadence/precheck` status is *unknown* there even where the repo sets no `precheck`. A base that requires another check too is judged as before.
 See: cadence.md §4.12, procedures/cadence.md (*Where `cadence/precheck` is the only check required*); TD-426.

@@ -27,7 +27,7 @@ You read one change and say whether it should merge. You change nothing but in a
 
 - the change is code: §4.8.23, §7.15, §7.16, §7.17
 - the change is a design in its rounds: §4.8.6, §4.8.8, §4.8.10, §4.8.11, §4.8.13
-- it edits the ledger or the board: §2.3, §2.12, §3.3
+- it edits the ledger, or asks the person something there or on a board: §2.3, §2.12, §3.3, §3.4.3, §3.5.9
 - it writes or changes a rule: §7.9, §3.7
 - it records a decision: §7.5
 - the change accepts a value the secret scan found: §7.20

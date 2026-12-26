@@ -131,7 +131,13 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         in the Fix of the build each concerns (*fixed, not reviewed; the builder checks it*); write
         `Go by: judge` (or `judge (<seat>)`) and `Decided:`, and a Log line on the design's entry
         (`ledger.py note TD-<n> "…"`).
-      - `item` — if an open board item's Context already names `TD-<n> decision (<person>)`
+      - `item` — **in a moved repo** (its ledger declares `Ledgerboard: 4`, cadence §3.3): if the design's entry
+        already asks this question and no answer stands on it, nothing: it is up. Otherwise file the builds the first time, each
+        `Part of` the design (on a later question, bring the filed ones into line instead); drop a bought round's entry from its Blocked by
+        (`ledger.py set TD-<n> --blocked-by "<what else is there>"`, the gate kept) and archive that entry; then ask on the design's entry,
+        `ledger.py ask TD-<n> --file <file>` (cadence §3.3.9): the Ask, its Context opening with the synopsis's path,
+        the review record's beside it, then what §4.8.19 lists, the three Answers, `**Lifts:** Go`, and `**Covers:**` with every held
+        build, which gives each the gate. **In any other repo**, if an open board item's Context already names `TD-<n> decision (<person>)`
         (`board_edit.py list --board … --json`), nothing: the item is up. Otherwise, if the
         design's entry has no `decision (<person>)` gate — or its Blocked by still names a
         bought round's entry (TD-291), which this write drops and whose entry you archive — write the
@@ -149,7 +155,8 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
       - `done` — nothing: the design is decided.
 
    After the item, the session acting on the person's answer adds one line to the record: on
-   `Go`, `Go by: <person>` (the name the board's `Decided:` line carries) and `Decided:` — when a tool
+   `Go`, `Go by: <person>` (the name on the answer: the entry's `gate lifted` Log line in a moved repo, the board's
+   `Decided:` line in any other) and `Decided:` — when a tool
    took the `Go`, the gate sweep's PR writes the two lines instead (cadence §2.14.5, TD-344); on
    `One more round`, the last round the Reviews table holds in `Bought:`; on `Hold: <note>`, the
    last round in `Holds:` and `Decided: pending`. Then it runs the round (as `round` does) or
@@ -157,7 +164,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    of its own (`Kind: design-first`, Owner your own lane, claimed by you), never `Part of` the
    design: the PR that files it also adds it to the design's hold
    (`ledger.py set TD-<n> --blocked-by "TD-<round>, decision (<person>)"`). At its end, a later
-   PR runs `item`, whose write gives the design its new Ask, drops `TD-<round>` and archives the
+   PR runs `item`, which gives the design its new Ask, drops `TD-<round>` and archives the
    round's entry (cadence.md §4.8.22, TD-291).
 
    **The judge's prompt is fixed** — fill in the paths, never word the question:
@@ -184,8 +191,9 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    in the title needs its status line or archive move in this PR (§2; in a split ledger `ledger.py note`/`set` or
    `ledger.py archive`, never a hand edit — §2.12), or — when it says *bad
    field(s)* — that an entry this PR added or changed has a field the reader rejects: run
-   `python3 scripts/ledger.py --check --since origin/<default>` and fix what it prints with the command it names (§2.12); `board` means an item line this PR
-   changed is not one the writers would write (§3.4, TD-206): redo it with the command the row names
+   `python3 scripts/ledger.py --check --since origin/<default>` and fix what it prints with the command it names (§2.12); `gates` means a question or a step for the person went or came without what §3.4.3 asks: in a moved repo end it with
+   `ledger.py applied` or `found` and write it with `ask` or `step`, in any other mend its board item; `board` means an item line this PR
+   changed is not one the writers would write (§3.4, TD-206), or in a moved repo that a new item is no note: put that on its entry (§3.3), else redo it with the command the row names
    (`board_edit.py add`, `done`, `decide`, `fmt` …) rather than hand-fixing the line; `pushed` means
    commits exist only on this machine (§3); `worktree` after a merge means scratch or
    unlanded commits are sitting in the worktree (§1); `base` means the PR targets a branch

@@ -2,6 +2,8 @@
 
 Ledgerboard: 3
 
+What this board holds goes by the `Ledgerboard:` line of the ledger's `docs/ledger/README.md` (cadence.md §3.3). **With 4, notes alone:** `scripts/board_edit.py add --kind fyi`, with no `Due:`; a question or a step for the person is on its ledger entry, and the `People:` line and the sweep stamps are in the ledger's `README.md`. **With a lower number, all that follows holds.**
+
 Items that need the user to act or decide, plus in-flight work parked by a session. Sessions add items **the moment they arise** and close them when handled (never delete — closing moves an item's file into `archive/`). Keep this board small — durable debt belongs in the ledger; this board is only "a human must act or decide."
 
 This directory is the board (ledgerboard v3.0): one file per item, `<id>.md`, written and edited only through `scripts/board_edit.py` (`add`, then `done`, `snooze`, `due`, `decide`, `reply` by `--id`), never by hand. Closed items live under `archive/<YYYY-MM>/`. `docs/user_attention.md` beside it is a fixed stub that names this directory. The item file's form is defined once in ShiftLead/ledgerboard's [`SPEC.md`](https://github.com/ShiftLead/ledgerboard/blob/main/SPEC.md) (*The item file*); the `scripts/ledgerboard/` package reads it.

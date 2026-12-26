@@ -25,14 +25,14 @@ You look for problems and file each one so that another session can fix it; you 
 
 ## Before you stop
 
-- **§3.1** Never leave work only in a session's conversation: put it in the ledger or on the board.
+- **§3.1** Never leave work only in a session's conversation: put it in the ledger where that declares `Ledgerboard: 4`, elsewhere in the ledger or on the board.
 - **§3.6** Push your branch before you pause, whatever state it is in.
 - **§4.1** Take every change through a branch, a pull request and a squash merge; never commit to the default branch.
 - **§4.8** Have another agent review every pull request you wrote, before it merges.
 
 ## Read the page when
 
-- the entry waits on something, or on the person: §2.4, §2.14, §2.3.2, §3.3, §3.5
+- the entry waits on something, or on the person, who is asked on the entry itself where the ledger declares `Ledgerboard: 4` and on the board elsewhere: §2.4, §2.14, §2.3.2, §3.3, §3.5
 - the problem is another repo's: §3.7
 - an entry you meet is finished, overtaken or partly done: §2.6, §2.7, §2.8
 - the summary table conflicts: §2.5
