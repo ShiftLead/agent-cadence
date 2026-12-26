@@ -367,7 +367,7 @@ subprocess.run(["scripts/board_edit.py", "add", "--board", "docs/user_attention"
 git("add", "docs"); git("commit", "-qm", "an open item"); base = git("rev-parse", "HEAD")
 FILL = {"board": "docs/user_attention", "id": item, "date": later, "why": "it is handled", "label": "Yes",
         "person": "alex", "delegate": "sam", "words": "I will look on Monday", "note": "The share moved to the new disk"}
-options = {"--" + o.replace("_", "-") for o in LBB.TAKES["add"]}
+options = {"--" + o.replace("_", "-") for o in LBB.TAKES["add"]} | {"--json", "--plan", "--no-commit"}  # TAKES leaves these out
 FENCE = r"(?ms)^\s*(```|~~~).*?^\s*\1[^\n]*$"
 faults, ran = [], {}
 for f in [dc / "files/docs/cadence.md", *sorted((dc / "files/docs/procedures").glob("*.md"))]:
