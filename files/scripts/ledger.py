@@ -691,7 +691,7 @@ def declares_moved(arg: str | None) -> bool:
 def is_moved(ledger: str | None) -> bool:
     """Whether ``ledger`` is a moved repo's: it declares ``Ledgerboard: 4``, so what needs the person is on its entries
     alone (TD-394)."""
-    return LB.format_major(ledger or "") >= LB.MOVED_MAJOR
+    return N.text_moved(ledger)
 
 
 def _bodies(text: str) -> dict[str, str]:

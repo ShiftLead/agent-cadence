@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-26 — The pushed message and `/attention remote` read the ledger of a moved repo
-Do: where a schedule runs `nudge_user_attention.py --board <path>` for a repo moved to `Ledgerboard: 4`, keep it, naming the path a board would have if there is none. In `/attention remote`, a *ledger not read* line means what waits there is not known: say so, and never read it as nothing waiting.
+Do: where a schedule runs `nudge_user_attention.py --board <path>` for a repo moved to `Ledgerboard: 4`, keep it, naming the path a board would have if there is none, and have it run `git fetch` there first. In `/attention remote`, a *ledger not read* line means what waits there is not known: say so, and never read it as nothing waiting.
 See: cadence.md §3.9.4, §9.5; `nudge_user_attention.py --help`; procedures/attention.md; TD-434.
 
 ## 2026-12-26 — A question ShiftLead asks for a stage passes the merge check with its mark, and ledgerboard is v4.2

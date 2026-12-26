@@ -9,7 +9,8 @@ them, with what is on or past its due day on the ledger of the board's repo (TD-
 it additionally appends a full-board summary (including
 items with no due date) and all that waits on the person on that ledger. An entry whose question an
 open board item asks is there as the item alone. A moved repo (``Ledgerboard: 4``) may have no board:
-name the path it would have. A ledger that cannot be read is said, on any day. Silent exit when
+name the path it would have. The ledger is read at origin's default branch as last fetched, and this
+fetches nothing: have the schedule run ``git fetch`` in that repo first. A ledger that cannot be read is said, on any day. Silent exit when
 there is nothing to say. Snoozing an item = `board_edit.py snooze`, which writes `Hide until:` (TD-213):
 the item is left out until then, and its Due: stays the deadline.
 
@@ -285,11 +286,16 @@ def use_limits(root: Path | None) -> list[str]:
     return problems
 
 
+def text_moved(ledger: str | None) -> bool:
+    """Whether a ledger's text declares ``Ledgerboard: 4`` or later: the one statement of what a moved repo is."""
+    return LB.format_major(ledger or "") >= LB.MOVED_MAJOR
+
+
 def declares_moved(ledger: Path) -> bool:
     """Whether the ledger directory's README.md declares ``Ledgerboard: 4``: what needs the person is on its entries there, and the board
     takes notes alone (TD-394). False with no ledger to read."""
     try:
-        return LB.format_major((ledger / LB.LEDGER_README).read_text(encoding="utf-8")) >= LB.MOVED_MAJOR
+        return text_moved((ledger / LB.LEDGER_README).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         return False
 
@@ -483,7 +489,7 @@ def for_a_session(item: BoardItem, today: date) -> bool:
 def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: list[str] | None = None,
                   moved: bool = False) -> str | None:
     """The single Telegram message for this run, or None if nothing to send. ``ledger``: the lines for the ledger of the
-    board's repo, which is ``moved`` or not."""
+    board's repo; ``moved``: they name questions or steps of a moved repo, so the message says how to answer one."""
     # A decided item is a session's work order, not the person's (TD-036): not pushed as due.
     due_items = [(i, i.overdue_days(today)) for i in items if i.decided is None]
     due_items = [(i, d) for i, d in due_items if d is not None]
@@ -511,7 +517,7 @@ def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: lis
     lines.append("")
     if on_board:
         lines.append("Snooze: `board_edit.py snooze --to <date>` hides an item until then; its Due: stays the deadline.")
-    if ledger and moved:
+    if moved:
         lines.append('Answer: `ledger.py answer TD-n "<answer>"`; "Not yet" with `--until <date>` puts one off.')
     return "\n".join(lines)
 
@@ -1564,7 +1570,7 @@ def _remote_ledgers(repos: list[tuple[str, "F.GitHub | F.GitLab", str]], failed:
             unread.append((shown, failed[shown]))
             continue
         rc, readme, err = _remote_file(forge, name, f"docs/ledger/{LB.LEDGER_README}")
-        if rc == F.NOT_FOUND or (rc == 0 and LB.format_major(readme) < LB.MOVED_MAJOR):
+        if rc == F.NOT_FOUND or (rc == 0 and not text_moved(readme)):
             continue
         if rc != 0:
             unread.append((shown, why(rc, err, forge, "read failed")))
@@ -2515,28 +2521,34 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
         return LedgerRows([(root.name, path, root, None)], lambda _i: content)
 
     def moved(path: Path) -> bool:
-        """Its ledger is where what needs the person is: at origin's default branch, or on disk where that is not readable."""
-        return declares_moved(root_of(path) / "docs" / "ledger") or (has_ledger(root_of(path)) and ledger_of(path, None).moved(0))
+        """Its ledger is where what needs the person is: at origin's default branch, or on disk where that is not readable.
+        Only of a path a board has: a mistyped one is an error, never a repo with no board."""
+        return path.name in ("user_attention.md", "user_attention") and (
+            declares_moved(root_of(path) / "docs" / "ledger") or (has_ledger(root_of(path)) and ledger_of(path, None).moved(0)))
 
     board = resolve_board(args.board[0] if args.board else None, moved)
     if board is None:
         return 1
     today = date.today()  # noqa: DTZ011  # local civil dates by design (TD-15: one-day skew tolerated at the sweep comparisons)
     weekly = args.force_weekly or today.weekday() == 0  # Monday
-    content = None
+    content, board_unread = None, []
     try:
         if board_exists(board):
             content = checked(load_local(board), board)
     except FormatTooNew as e:
         logger.error("not read: %s", e)
-        return 1
+        if not moved(board):
+            return 1
+        board_unread = [f"⚠ board not read: {e}"]   # it holds notes alone: the questions are still sent
     items = needing(content, today) if content is not None else []
     led = ledger_of(board, content)
     needs, unread = led.row(0), led.unread(0)
     said = led.K.message_lines(needs, led.today, weekly, _clip) if needs is not None else []
+    asks = bool(said) and led.moved(0)
+    said += board_unread
     if unread:   # said on any day: silence would read as nothing waiting
         said += [ledger_unread_line([(led.rows[0][0], unread)]) or ""]
-    message = build_message(items, today, weekly, said, led.moved(0))
+    message = build_message(items, today, weekly, said, asks)
 
     if message is None:
         logger.info("Nothing due (%d open item(s) on the board, not weekly) — no nudge.", len(items))

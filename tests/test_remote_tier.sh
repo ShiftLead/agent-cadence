@@ -76,6 +76,7 @@ if [ "$1" = "api" ] && [[ "$2" == repos/*/contents/docs/ledger || "$2" == repos/
   rest="${2#repos/}"; owner="${rest%%/*}"; rest="${rest#*/}"; repo="${rest%%/*}"; path="${rest#*/contents/docs/ledger}"
   d="$FAKE/ledger_${owner}_${repo}${path}"
   [ -f "$FAKE/fail_ledger" ] && [ "${path#/}" = "$(cat "$FAKE/fail_ledger")" ] && { echo "gh: server exploded (HTTP 500)" >&2; exit 1; }
+  [ -f "$FAKE/fail_list" ] && [ "$path" = "$(cat "$FAKE/fail_list")" ] && { echo "gh: no listing (HTTP 500)" >&2; exit 1; }
   if [ -d "$d" ]; then
     printf '['; sep=""
     for f in "$d"/*; do [ -e "$f" ] || continue; t=file; [ -d "$f" ] && t=dir; printf '%s{"name":"%s","type":"%s"}' "$sep" "$(basename "$f")" "$t"; sep=,; done
@@ -280,6 +281,16 @@ echo README.md > "$FAKE/fail_ledger"; out=$(run)
 grep -q "⚠ ledger not read in 3 repo(s).*tester/gone, tester/moved, tester/plain (gh: server exploded (HTTP 500))" <<< "$out" && ok "a README that cannot be read: each repo is named, never passed by" || bad "remote readme: $out"
 rm "$FAKE/fail_ledger"; printf '\377\376' > "$FAKE/ledger_tester_moved/TD-002.md"; out=$(run)
 grep -q "TD-002.md: not UTF-8 text" <<< "$out" && grep -q "late-question" <<< "$out" && ok "a file that is not text is named, and ends nothing" || bad "remote bytes: $out"
+mkled tester_moved 4
+: > "$FAKE/fail_list"; out=$(run); grep -A1 "== tester/moved" <<< "$out" | grep -q "ledger not read.*no listing (HTTP 500)" && ok "a ledger whose entries cannot be listed is named" || bad "remote list: $out"
+echo /unnumbered > "$FAKE/fail_list"; out=$(run); grep -q "ledger not read.*docs/ledger/unnumbered/ not listed: .*no listing" <<< "$out" && grep -q "late-question" <<< "$out" \
+  && ok "...and so are files with no number that cannot be" || bad "remote unnumbered list: $out"
+rm "$FAKE/fail_list"; printf '## not closed <!-- x\n' > "$FAKE/ledger_tester_moved/TD-004.md"; out=$(run)
+grep -q "ledger not read.*TD-004.md: an HTML comment is not closed" <<< "$out" && grep -q "late-question" <<< "$out" && ok "a malformed entry is named" || bad "remote malformed: $out"
+rm "$FAKE/ledger_tester_moved/TD-004.md"; mkdir -p "$TMP/part"
+cp -R "$ROOT/files/scripts/nudge_user_attention.py" "$ROOT/files/scripts/entry_id.py" "$ROOT/files/scripts/forge.py" "$ROOT/files/scripts/ledgerboard" "$TMP/part/"
+out=$(python3 "$TMP/part/nudge_user_attention.py" --report --remote 2>/dev/null)
+grep -A1 "== tester/moved" <<< "$out" | grep -q "ledger not read.*ModuleNotFoundError" && ok "an install without the reader names the ledger as not read" || bad "remote no module: $out"
 touch "$FAKE/http403_tester_moved"; out=$(run)
 grep -q "⚠ ledger not read in 1 repo(s).*tester/moved (gh: Must have push access" <<< "$out" && ok "a repo that did not answer for its board is named too" || bad "remote 403: $out"
 rm "$FAKE/http403_tester_moved"; mkled tester_moved 9; out=$(run)
