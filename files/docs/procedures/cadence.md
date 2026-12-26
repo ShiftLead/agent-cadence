@@ -138,7 +138,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         `ledger.py ask TD-<n> --file <file>` (cadence §3.3.9): the Ask, its Context opening with the synopsis's path,
         the review record's beside it, then what §4.8.19 lists, the three Answers, `**Lifts:** Go`, and `**Covers:**` with every held
         build, which gives each the gate. **In any other repo**, if an open board item's Context already names `TD-<n> decision (<person>)`
-        (`board_edit.py list --board … --json`), nothing: the item is up. Otherwise, if the
+        (`scripts/board_edit.py list --board docs/user_attention --json`), nothing: the item is up. Otherwise, if the
         design's entry has no `decision (<person>)` gate — or its Blocked by still names a
         bought round's entry (TD-291), which this write drops and whose entry you archive — write the
         gate and its new `**Ask:**` first
@@ -146,7 +146,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         the Ask one line and its context in the Context file;
         `--blocked-by` replaces the field), the person one the board's `People:` line holds; file
         the builds held the first time (on a later item, bring the filed ones into line instead);
-        then raise the end-of-rounds item (§4.8.19, §4.8.20) through `board_edit.py add --kind decide`, its
+        then raise the end-of-rounds item (§4.8.19, §4.8.20) through `board_edit.py add … --kind decide`, its
         detail's context opening with the synopsis's path, the review record's beside it. **In either**, a
         recommended `Hold: <note>` stands first with no default, and Recommended opens `Hold — <why>` (§4.8.19).
       - `revise` — revise the design as the findings show: write `Decided: pending` and the last
