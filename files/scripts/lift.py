@@ -79,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         return say(f"refused, nothing written — {e}", 1)
     # `=`: a label or a name is a value, whatever it starts with
     argv = [a.id, f"--blocked-by={rest}", f"--by={person}", f"--answer={a.answer}"]
-    return L.edit("set", argv + ([f"--ledger={a.ledger}"] if a.ledger else []))
+    return L.main(["set", *argv] + ([f"--ledger={a.ledger}"] if a.ledger else []))
 
 
 if __name__ == "__main__":

@@ -556,8 +556,7 @@ def check(ledger: str, archive: str, old: str | None = None, roster: Roster | No
     an ℹ note that it was not checked. One whose repo is here and lacks the entry, cannot be read, or shares its
     name with another stays an error."""
     roster = roster or Roster()
-    # the day as the package's writers give it, text: a run (one_run()) shares only what is asked the same (TD-353)
-    recs = LB.check(ledger, archive, old, roster.resolver, rank_text=rank_text, today=str(_today(today)))
+    recs = LB.check(ledger, archive, old, roster.resolver, rank_text=rank_text, today=_today(today))
     for r in recs:
         if r["kind"] == "cross-repo":
             item = r["text"].split(": cannot resolve ", 1)[-1].split(" — ", 1)[0]
@@ -1203,7 +1202,8 @@ class _Writer:
         self.then, _ = _at_ref(ledger, self.ref)  # None (no such ref): every entry counts as new, as in --check
         self.text, self.arch = texts
         self.roster = Roster()
-        self.today = str(_today(None))   # one day for the whole command, each judgement's (TD-353)
+        # one day for each judgement, as text like the package's own: a run shares only what is asked the same (TD-353)
+        self.today = str(_today(None))
 
     @classmethod
     def open(cls, cmd: str, arg: str | None) -> "_Writer | int":
@@ -2337,9 +2337,9 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         if cmd == "archive":
             plan = LBL.plan_archive(led, a.id, a.why, pr=a.pr, pointer=a.pointer, as_is=a.as_is,
                                     superseded_by=a.superseded_by, dropped=a.dropped, base=base,
-                                    resolve=w.roster.resolver)
+                                    resolve=w.roster.resolver, today=w.today)
         else:
-            plan = LBL.plan_reopen(led, a.id, a.why, base=base, resolve=w.roster.resolver)
+            plan = LBL.plan_reopen(led, a.id, a.why, base=base, resolve=w.roster.resolver, today=w.today)
     except LBL.Unusable as e:
         return w.say(cmd, str(e), 2)
     except LBL.Needs as e:
