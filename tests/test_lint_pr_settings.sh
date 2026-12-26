@@ -104,11 +104,15 @@ for c in '`# noqa: F401` here' '"# noqa: F401"' '`# noqa` and then `# noqa F401`
   put src/n.py <<< "X = 1  # as in $c"; passes "6i a comment that quotes $c, which excuses nothing, passes"
 done
 put src/n.py <<< 'import os  # as in `# noqa: F401` here'; fails "6i1 and the fault beside one is reported" "F401"; says "names no rule" && bad "6i2" || ok "6i2 with no word of a reason"
-for c in '`# noqa F401` here' '"# noqa: F401 "'; do
+for c in '`# noqa F401` here' '"# noqa: F401 "' '`# noqa:,F401 `' '`# noqa#`'; do   # ruff takes a comma ahead of the codes, and a `#` right after
   put src/n.py <<< "import os  # as in $c"; fails "6j one that quotes $c, which ruff obeys, fails with the cure that fits" "src/n.py:1: \`# as in $c\` quotes an excuse" "quote it without its \`#\`"
   says "say why after its codes" && bad "6j1 $c" || ok "6j1 and not with the cure of an excuse that is meant"
 done
 put src/n.py <<< 'import os  # noqa: why'; fails "6k one ruff cannot read that is no quote is still asked for its rule" "it names no rule" "say why after its codes"
+put src/n.py <<< 'X = 1  # as in `# noqa: F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
+put src/n.py <<< 'X = 1  # noqa'; fails "6l a quote that excused nothing at the merge-base spares no excuse on its line" "src/n.py:1: \`# noqa\` gives no reason (it names no rule)"
+put src/n.py <<< 'X = 1  # as in `# noqa F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
+printf '"""Doc."""\n\nX = 1  # as in `# noqa F401` here\n' | put src/n.py; run; says "quotes an excuse" && bad "6m" || ok "6m one ruff obeys that was there is not asked"
 
 # an `enable` ends a wide excuse, and so is none itself (TD-391)
 recorded; printf '# ruff: disable[F401]\nimport os\n' | put src/b.py; save b; g update-ref refs/remotes/origin/main HEAD

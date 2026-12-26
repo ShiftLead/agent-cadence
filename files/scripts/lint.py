@@ -442,8 +442,8 @@ ENABLED_RE = re.compile(r"linter\.rules\.enabled = \[(.*?)\]", re.S)
 TARGET_RE = re.compile(r"^analyze\.target_version = (\d+)\.(\d+)$", re.M)   # the linter's own line says `none` for ruff's default
 CODE_RE = re.compile(r"\b[A-Z]+[0-9]+\b")
 UNREAD = ["*.ipynb"]                     # what the set never reads; the format check leaves *.md out too
-# An excuse as ruff reads one: codes parted by commas or spaces, or none. A colon with no code after it excuses nothing.
-NOQA_RE = re.compile(r"#\s*(?i:noqa)(?:\s*:\s*(?P<codes>[A-Z]+[0-9]+(?:[\s,]*[A-Z]+[0-9]+)*)(?=[\s,#]|$)|(?P<broken>\s*:)|(?=\s|$))")
+# An excuse as ruff reads one: codes parted by commas or spaces, a comma ahead of the first too, or none. A colon with no code after it excuses nothing.
+NOQA_RE = re.compile(r"#\s*(?i:noqa)(?:\s*:[\s,]*(?P<codes>[A-Z]+[0-9]+(?:[\s,]*[A-Z]+[0-9]+)*)(?=[\s,#]|$)|(?P<broken>\s*:)|(?=[\s#]|$))")
 MARKER_RE = re.compile(r"\[cadence-baseline: ([A-Z]+[0-9]+(?:, [A-Z]+[0-9]+)*)\]")   # what --baseline writes after it
 OPENS_RE = re.compile(r"#\s*(?i:noqa)")    # the first of a line decides, even one ruff cannot read: it voids what follows
 MARKER_LIKE_RE = re.compile(r"\s*\[cadence-baseline\b[^\]]*\]?")
