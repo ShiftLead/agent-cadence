@@ -44,7 +44,7 @@ What decides, between the set and the repo's own ruff config (ruff.toml, .ruff.t
     - A second ruff config that git tracks fails, unless `skip` covers it: ruff obeys the nearest one.
     - The rest (line length, `exclude`, the Python version) is the repo's.
     - With no config at the root ruff is run as if there were none anywhere, so that one above the repo, or the
-      person's own, never decides; the Python version is then `requires-python`'s.
+      person's own, never decides; the Python version is then `requires-python`'s, and one newer than ruff knows stops the run.
     - Its own RUF100 must be off, by its `ignore`, or its `ruff check --fix` would delete the excuses of rules it does not
       run itself. ruff has it on by default, with no config too. `--measure` says what to write; `--baseline` refuses
       where it would leave a marker, and a run fails where the repo's own ruff calls an excuse in use here unused.
@@ -70,8 +70,9 @@ What a pull request may not do, against the merge-base of its base branch and it
     - change a function and leave a missing hint recorded on its signature. A move within its file, a comment and
       layout are no change;
     - let more pass: a longer `skip` or `exempt`, a new drop, a tier off, another set, another version of a tool, another
-      root ruff config (but its `select`, its `ignore`, and a code added to `extend-select`), an older `requires-python`, or one more
-      `# ruff: noqa`, `# flake8: noqa`, `# ruff: file-ignore[…]`, `disable[…]` or `ignore[…]` of a rule that is on;
+      root ruff config (but its `select`, its `ignore`, and a code added to `extend-select`), a `requires-python`
+      by which ruff, or the type checker, checks for an older Python, or one more `# ruff: noqa`, `# flake8: noqa`,
+      `# ruff: file-ignore[…]`, `disable[…]` or `ignore[…]` of a rule that is on;
     - add an excuse with no reason after its codes, or change the line of one.
 `# isort: skip_file`, `# isort: off` and `# fmt: off` are not looked for: they are the review's to read.
 A file git tracks and an ignore file hides from ruff fails, whatever the pull request.
@@ -431,6 +432,7 @@ def find_base(root: str, named: str | None) -> tuple[Base | None, str]:
 CONFIG_NAMES = (".ruff.toml", "ruff.toml", "pyproject.toml")   # in the order ruff looks for them
 SETTLED = ("select", "ignore", "extend-ignore", "extend-select")   # what check_args() replaces or passes on itself
 ENABLED_RE = re.compile(r"linter\.rules\.enabled = \[(.*?)\]", re.S)
+TARGET_RE = re.compile(r"^analyze\.target_version = (\d+)\.(\d+)$", re.M)   # the linter's own line says `none` for ruff's default
 CODE_RE = re.compile(r"\b[A-Z]+[0-9]+\b")
 UNREAD = ["*.ipynb"]                     # what the set never reads; the format check leaves *.md out too
 # An excuse as ruff reads one: codes parted by commas or spaces, or none. A colon with no code after it excuses nothing.
@@ -602,6 +604,7 @@ class Ruff:
         self.asked = {c for c, t in self.rules.items() if t in lint["tiers"]} - self.dropped | {cadence_config.LINT_ALWAYS}
 
         self.version = ""
+        self.python = (0, 0)                                  # the Python version ruff checks for, once start() has asked
         self.twins: set[str] = set()                          # links to a file ruff reads under its own name too
         self.files: list[str] = []                            # the files run() read
         self.held: list[Fault] = []                           # the faults on record, each where its marker is
@@ -618,6 +621,7 @@ class Ruff:
         self.version = self.check_version()
         self.check_codes()
         config = self.read_config()
+        self.python = self.target(config)
         on, extended = self.codes_on(config)
         self.check_ignores(config, on, report)
         self.check_one_config(config, report)
@@ -779,6 +783,23 @@ class Ruff:
         """ruff with no config, neither one above the repo nor the person's own; the Python version is `requires-python`'s."""
         target = self.requires_python()
         return ["--isolated", *(["--config", f"target-version = {toml_value(target)}"] if target else [])]
+
+    def target(self, config: RuffConfig) -> tuple[int, int]:
+        """The Python version ruff checks for at the repo's root, as ruff itself settles it: with a config, one it does not
+        know in `requires-python`, too old or too new, gives way to its default in silence; with none, a newer one stops here."""
+        # the config is named as a file to read: by --config, ruff would not take `requires-python` from the pyproject.toml beside it
+        args = [os.path.join(self.root, config.name)] if config.name else [*self.bare_args(), os.path.abspath(__file__)]
+        p = self.call("check", "--no-force-exclude", "--show-settings", *args)
+        if p.returncode:
+            name = self.requires_python()
+            if config.name is None and name and f"unknown variant `{name}`" in p.stderr:
+                raise CannotRun("", f"pyproject.toml: `requires-python` is \"{self.python_spec()}\", and ruff {self.version or 'here'} does not know Python "
+                                    f"3.{name[3:]}: take a ruff that does, or write a `ruff.toml` at the root with the newest `target-version` this one knows")
+            raise CannotRun("config-unreadable", f"{config.name or 'ruff'}: {p.stderr.strip()}")
+        m = TARGET_RE.search(p.stdout)
+        if not m:
+            raise CannotRun("", "`ruff check --show-settings` no longer names its Python version as this script reads it")
+        return int(m[1]), int(m[2])
 
     def own_rules(self, config: RuffConfig) -> set[str]:
         """The codes the repo's own ruff runs."""
@@ -1270,16 +1291,21 @@ class Ruff:
             raise CannotRun("config-unreadable", f"{shown}: [tool.ruff] is not a table")
         return ruff
 
-    def requires_python(self) -> str | None:
-        """ruff's name for the oldest Python the root's pyproject.toml names as a lower bound, 3.7 at the least, which is
-        the oldest ruff knows; None where it names none. As in ruff, the lowest of several counts, and a bare `>=3` names none."""
+    def python_spec(self) -> str | None:
+        """The root pyproject.toml's `requires-python`, as written."""
         path = os.path.join(self.root, "pyproject.toml")
         try:
             project = (cadence_config.load(path) or {}).get("project", {})
         except cadence_config.ConfigError as e:
             raise CannotRun("config-unreadable", f"pyproject.toml: {e}") from None
         spec = project.get("requires-python") if isinstance(project, dict) else None
-        bounds = re.findall(r"(?:>=?|~=|==)\s*(\d+)\.(\d+)", spec) if isinstance(spec, str) else []
+        return spec if isinstance(spec, str) else None
+
+    def requires_python(self) -> str | None:
+        """ruff's name for the oldest Python that `requires-python` names as a lower bound, 3.7 at the least, which is the
+        oldest ruff knows; None where it names none. As in ruff, the lowest of several counts, and a bare `>=3` names none.
+        It may be newer than ruff knows, and with a root config ruff may take another: target() says which."""
+        bounds = re.findall(r"(?:>=?|~=|==)\s*(\d+)\.(\d+)", self.python_spec() or "")
         oldest = min(((int(major), int(minor)) for major, minor in bounds), default=(4, 0))
         return f"py3{max(oldest, (3, 7))[1]}" if oldest < (4, 0) else None
 
@@ -1590,6 +1616,10 @@ class Basedpyright:
         name = self.ruff.requires_python()
         return f"3.{name[3:]}" if name else None
 
+    def given_python(self, table: dict) -> str | None:
+        """The version it is given; None where its config names one, or nothing does."""
+        return None if "pythonVersion" in table else self.oldest()
+
     def fresh_config(self) -> dict:
         """What --baseline writes where the repo has no config."""
         return {**self.spec["config"], **({} if self.oldest() else {"pythonVersion": self.python_version()})}
@@ -1623,9 +1653,9 @@ class Basedpyright:
 
     def config_args(self, table: dict) -> list[str]:
         out = ["--threads", str(min(4, os.cpu_count() or 1))]
-        oldest = self.oldest()
-        if "pythonVersion" not in table and oldest:
-            out += ["--pythonversion", oldest]
+        python = self.given_python(table)
+        if python:
+            out += ["--pythonversion", python]
         if "pythonPlatform" not in table:
             out += ["--pythonplatform", "Linux"]
         if not self.trusted or not any(k in table for k in OWN_INTERPRETER):
@@ -2471,6 +2501,39 @@ def check_record(root: str, ran: dict[str, str], report: Report) -> None:
         report.notes += [f"note: {line}" for line in said]
 
 
+def older_target(was: Ruff, then: RuffConfig, tool: Ruff, now: RuffConfig) -> list[str]:
+    """Whether ruff checks for an older Python than at the merge-base, and why, in a line; nothing where the root ruff config's own
+    `target-version` moved, which asks for the trailer by itself."""
+    old, new = was.target(then), tool.python
+    pins = [[t["target-version"] for t in config.rest if "target-version" in t] for config in (then, now)]
+    if new >= old or pins[0] != pins[1]:
+        return []
+    specs = [was.python_spec(), tool.python_spec()]
+    shown = [f'"{s}"' if s else "none" for s in specs]
+    why = f"`requires-python` goes from {shown[0]} to {shown[1]}" if specs[0] != specs[1] else f"`requires-python` is {shown[1]}"
+    if (then.name is None) != (now.name is None):
+        why = f"the root ruff config {'is new' if then.name is None else 'is gone'}, and {why}"
+    elif specs[0] == specs[1]:
+        why = "what the root ruff config takes by its `extend` moved"
+    elif tool.requires_python() != f"py{new[0]}{new[1]}":
+        why += " (ruff takes its default where that names no version it knows)"
+    return [f"ruff checks for Python {new[0]}.{new[1]} here and {old[0]}.{old[1]} at the merge-base, and some rules ask less of an older one: {why}"]
+
+
+def older_checked(was: Ruff, checker: Basedpyright, base: Base) -> list[str]:
+    """The same of the type checker; nothing where its config names the version on either side, since a move of that asks for the
+    trailer by itself."""
+    try:
+        then, now = checker_config(base.read), checker.read_config()
+    except CannotRun:   # config_moved() says so
+        return []
+    old, new = Basedpyright(was).given_python(then[1] if then else {}), checker.given_python(now[1] if now else {})
+    if not old or not new or int(new[2:]) >= int(old[2:]):
+        return []
+    return [f"the type checker checks for Python {new} here and {old} at the merge-base: "
+            f"`requires-python` goes from \"{was.python_spec()}\" to \"{checker.ruff.python_spec()}\""]
+
+
 def lets_more_pass(old: dict | None, new: dict) -> list[str]:
     """What of the merge-base's [lint] this one no longer holds the code to. Nothing where it took no set."""
     if old is None or old["set"] == "none":
@@ -2543,9 +2606,8 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, js: Eslint | N
                 before = was.recorded() if was.has_code() else before   # with no Python there need be no ruff
                 if tool:
                     then, now = was.read_config(), tool.read_config()
-                    older = [was.requires_python(), tool.requires_python()]
-                    if older[0] and (not older[1] or int(older[1][3:]) < int(older[0][3:])):
-                        weaker.append(f"pyproject.toml: `requires-python` goes back from {older[0]} to {older[1] or 'none'}, of which some rules ask less")
+                    weaker += older_target(was, then, tool, now)
+                    weaker += older_checked(was, checker, base) if checker and old["type-checker"] == "on" else []
                     lost = [c for c in then.extend_select if c not in now.extend_select]
                     if then.rest != now.rest or lost:
                         weaker.append(f"{now.name or then.name}: the root ruff config is not the merge-base's"
