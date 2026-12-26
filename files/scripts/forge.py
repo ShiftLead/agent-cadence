@@ -1827,7 +1827,9 @@ def nothing_left(root: "Path | str", base: str | None, head_sha: str | None,
 def merged_pr(f: "GitHub | GitLab", sha: str, into: str) -> tuple[bool, str]:
     """Did commit ``sha`` land by a PR merged into branch ``into`` of the repo here (TD-424)? (True, the PR) when it
     is the head of one, or an ancestor of its head; (False, what was found instead) otherwise. It asks about the
-    commit, never a branch's name: one made after the merge is in no merged PR. A forge that cannot be read raises
+    commit, never a branch's name: one made after the merge is in no merged PR. A merge reverted since still counts:
+    the PR keeps the commits. Where origin still has a renamed repo's old name, its PRs read as another repo's, and
+    the answer is no. A forge that cannot be read raises
     ForgeUnreadable, which is never a no."""
     prs = f.prs_with_commit(sha)
     if prs is None:

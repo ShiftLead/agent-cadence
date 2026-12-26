@@ -700,7 +700,9 @@ git -C "$R" branch --no-track orph-since origin/main
   && git checkout -q --detach && cd "$R" && git worktree remove "$TMP/r25-o" )
 squash r25 orph-since
 main_edit r25 'echo later >> o.txt' "main edits o again"
-out=$(report r25)
+printf '#!/usr/bin/env bash\necho "$*" >> "%s"\n' "$TMP/hydrate25.log" > "$R/scripts/hydrate_worktree.sh"; chmod +x "$R/scripts/hydrate_worktree.sh"
+out=$(report r25); rm "$R/scripts/hydrate_worktree.sh"
+grep -q '^--check --quiet /.*/since$' "$TMP/hydrate25.log" && ok "TD-424: a landed=since worktree's nested check may ask the forge" || bad "since: $(cat "$TMP/hydrate25.log")"
 grep -q "landed=since .*REAPABLE" <<< "$(verdict_for "$out" since)" && ok "landed, then edited on main: landed=since, REAPABLE" || bad "since: $(verdict_for "$out" since) / $out"
 grep -q "landed=no .*keep" <<< "$(verdict_for "$out" rev)" && ok "landed, then reverted on main: landed=no, kept" || bad "rev: $(verdict_for "$out" rev)"
 grep -q "landed=since clean=no" <<< "$(verdict_for "$out" sincescratch)" && grep -qF "ignored, would be destroyed: scratch/n.txt" <<< "$out" \

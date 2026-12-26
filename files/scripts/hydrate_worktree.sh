@@ -162,7 +162,10 @@
 # landed: that commit is the head of a pull request merged into the default branch,
 # or an ancestor of such a head. The line printed names the pull request. Anything
 # else is refused: a commit made after the merge, a pull request open, closed or
-# merged into another branch, a forge that does not answer. The forge is asked only
+# merged into another branch, a forge that does not answer. A later revert on the
+# default branch does not matter: the merged pull request keeps the commits. (The
+# reaper is stricter with the home repo's own work, which it keeps after a revert,
+# since it asks git and names no pull request.) The forge is asked only
 # after the files differ, and never past 10 seconds into the run
 # (HYDRATE_FORGE_WITHIN, whole seconds, is another bound), since callers run this
 # under a deadline of their own.
@@ -722,11 +725,18 @@ nested_unsaved() {
 }
 
 dehydrate_nested() {
-    local any=0 w src br base reason
+    local any=0 w src br base reason at unsaved
     while read -r w; do
         [[ -z "$w" ]] && continue
         any=1
-        if reason="$(nested_unsaved "$w")"; then
+        # The verdict is about the commit seen here. Asking a forge takes seconds, in which a
+        # session can commit: a HEAD that has moved since is a commit nothing has judged.
+        at="$(git -C "$w" rev-parse --verify -q HEAD)"
+        unsaved=0; reason="$(nested_unsaved "$w")" && unsaved=1
+        if [[ $unsaved -eq 0 && "$(git -C "$w" rev-parse --verify -q HEAD)" != "$at" ]]; then
+            unsaved=1; reason="a commit was made here while it was being judged (run this again)"
+        fi
+        if [[ $unsaved -eq 1 ]]; then
             warn "  REFUSE    ${w#"$WT"/} — $reason"
             warn "            land it on the base (merge its PR) — pushing is not enough, removal needs"
             warn "            its content on the base or in a merged PR — or remove it by hand once you are sure"

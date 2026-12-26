@@ -628,7 +628,8 @@ Three edges worth knowing before they bite:
   were kept for this, 70 of them with their commit in a merged pull request. Comparing with every commit
   the base has had since needs no forge and cleared 5, since no commit ever held those exact files. So
   the forge is asked last, about the commit and not the branch's name: a commit made after the merge is
-  in no merged pull request. The question is bounded, because ShiftLead gives `--check` 20 seconds.
+  in no merged pull request. A merge reverted since still counts, since the pull request keeps the
+  commits. The question is bounded, because ShiftLead gives `--check` 20 seconds.
 - **Write the sibling's ignore rule without a trailing slash.** `/project-docs/` is
   directory-only and does not match a `link` mode symlink, which is a file, so the link shows as
   untracked forever and the worktree can never satisfy reap's `clean` check. Hydration warns and
