@@ -18,6 +18,7 @@ unset SHIFTLEAD_SESSION CADENCE_REPO_ROOT CADENCE_FORGE
 
 python3 - "$DC/files/scripts" "$TMP" <<'PY'
 import datetime as dt
+import itertools
 import json
 import os
 import subprocess
@@ -173,7 +174,25 @@ FIELDS = "Fields: Owner = person | grinder | designer; Kind = build | live-check
 README = ("# Ledger\n\nLedgerboard: 4\n" + FIELDS + "People: Pat, Robin\nDelegates: lead for Pat (wording)\n"
           "Live ref: o/live@promote/live\n\nWords.\n")
 part = "**Part of:** {}\n".format
+ASIDE = itertools.count()
+BOARD_README = "# Board\n\nLedgerboard: 3\n\nWords.\n"
+
+
+def item(kind, **kw):
+    """An item as `add` writes it on a board with no moved ledger beside it, which refuses all but a note."""
+    aside = os.path.join(tmp, f"aside{next(ASIDE)}")
+    put({f"{aside}/README.md": BOARD_README})
+    r = board("add", aside, "--host", "h", "--kind", kind, *[x for k, v in kw.items() for x in (f"--{k}", v)])
+    new = [n for n in os.listdir(aside) if n != "README.md"]
+    assert r.returncode == 0 and len(new) == 1, (r.stderr, new)
+    with open(f"{aside}/{new[0]}", encoding="utf-8") as f:
+        return {f"docs/user_attention/{new[0]}": f.read()}
+
+
+OLD_NOTE = item("fyi", text="The cache was cold", today=OLD)
+EVENT = "event (landed)"
 BASE = {
+    **OLD_NOTE,
     "docs/ledger/README.md": README,
     at("TD-001"): entry("TD-001"),
     at("TD-002"): entry("TD-002", D, Q, log=[ADDED]),
@@ -197,11 +216,15 @@ BASE = {
     at("TD-022"): entry("TD-022", "until " + AGO, log=[f"{OLD}: gate added: until {AGO}"]),
     at("TD-023"): entry("TD-023", "TD-007").replace("**Kind:** build", "**Kind:** live-check"),
     at("TD-024"): entry("TD-024", D, Q, log=said("No")),
+    at("TD-025"): entry("TD-025", EVENT, "**Event (landed):** the PR lands.\ncheck: pr-merged o/oth#3", log=[f"{OLD}: gate added: {EVENT}"]),
     f"docs/ledger/unnumbered/{AGO}-0123abcd.md": entry("X").replace("## X: ", "## "),
-    "docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\n\nWords.\n",
+    "docs/user_attention/README.md": BOARD_README,
     "docs/note.md": "a note\n",
     "src.txt": "code\n",
     "pic.bin": b"\xff\xfe\x00",
+    "crlf.txt": "one\r\ntwo\r\n",
+    "docs/crlf.md": "one\r\ntwo\r\n",
+    "docs/odd.md": b"odd \xff\n",
 }
 repo("moved", BASE)
 plan = LBL.plan_fmt(led())
@@ -292,7 +315,25 @@ expect("the answer takes the gates of the parts it covers off", "gates", pr(both
 # --- 5. the review row: the one verdict
 P = "shiftlead: person {} (session n/a)".format
 STEM = f"{AGO}-0123abcd"
+(NOTE_AT,) = OLD_NOTE
+NOTE_ID = os.path.basename(NOTE_AT)[:-3]
+
+
+def closed_note():
+    """The old note closed today by the board's own `done`, as {path: text}."""
+    fresh()
+    r = board("done", "docs/user_attention", "--id", NOTE_ID, "--why", "thirty days old")
+    assert r.returncode == 0, r.stderr
+    there = f"docs/user_attention/archive/{TODAY[:7]}/{NOTE_ID}.md"
+    with open(there, encoding="utf-8") as f:
+        return {NOTE_AT: None, there: f.read()}
+
+
+shut_note = closed_note()
 writes = {
+    f"notes {NOTE_ID}": shut_note,
+    "left-answer TD-001": LBL.plan_left_answer(led(), "Pat", FILE, "No", about="TD-001"),
+    "check-build TD-025 TD-030": LBL.plan_check_build(led(), "TD-025", EVENT, "broken", "gate-sweep", "TD-030", take="abc123"),
     "answer TD-002": yes,
     "answer TD-013": both,
     "answer TD-018": LBL.plan_answer(led(), "TD-018", "Yes", "Pat", delegate="lead"),
@@ -316,6 +357,13 @@ for act, made in writes.items():
     for name, other in (("code", OTHER), ("a docs file", {"docs/note.md": "changed\n"})):
         expect(f"person {act}, with {name} changed: review", "review", pr(made, other, title=P(act)), "fail", "does not pass as one")
 expect("a file that is no text beside it: review", "review", pr(yes, {"pic.bin": b"\xff\x00"}, title=P("answer TD-002")), "fail")
+for path, after in (("crlf.txt", "one\ntwo\n"), ("docs/crlf.md", "one\ntwo\n"), ("docs/odd.md", "odd \ufffd\n")):
+    expect(f"{path} rewritten in bytes the texts do not show: review", "review", pr(yes, {path: after}, title=P("answer TD-002")), "fail", path)
+os.umask(0o022)
+fresh()
+put({**yes.changes, "run.sh": "x\n"})
+os.chmod("run.sh", 0o755)
+expect("a new executable beside it: review", "review", commit(P("answer TD-002")), "fail", "run.sh changes in its file mode")
 expect("a file taken away beside it: review", "review", pr(yes, {"src.txt": None}, title=P("answer TD-002")), "fail", "src.txt")
 expect("the entry with carriage returns: review", "review",
        pr({at("TD-002"): yes.changes[at("TD-002")].replace("\n", "\r\n")}, title=P("answer TD-002")), "fail", "carriage return")
@@ -348,6 +396,13 @@ check("--since lists it as a tool merge", out["tool"] == [5] and not out["listed
 # the carve-outs it stands in place of pass nothing here; the sweep's lifts and the rank file's go on
 lifted = LB.lift_subject("TD-002", D, "shiftlead")
 expect("a lift under the old subject: review", "review", pr(yes, title=lifted), "fail")
+board_edit = LB.subject("shiftlead", "done", "The cache was cold", id=NOTE_ID)
+old_edit = pr(shut_note, title=board_edit)
+check("a board edit the old carve-out passes", C.row_board_edit_pr(old_edit, os.getcwd()) is not None)
+expect("is none here: review", "review", old_edit, "fail")
+real, C.moved_at = C.moved_at, lambda *_: 1 / 0
+expect("nor where the ledger's version cannot be read", "review", old_edit, "fail", "the ledger's version: ZeroDivisionError")
+C.moved_at = real
 sweep = LB.sweep_subject(TODAY, 1)
 until = {at("TD-022"): LB.lift_gate(read(at("TD-022")), f"until {AGO}", "gate-sweep", today=TODAY)}
 got = rowed("review", pr(until, title=sweep))
@@ -366,23 +421,22 @@ expect("so does a changed Delegates: grant", "person", pr(readme("(wording)", "(
 expect("and a Delegates: line taken away", "person", pr(readme("Delegates: lead for Pat (wording)\n", "")), "fail", "Delegates:")
 expect("and a second one, a fault that ends the grant", "person", pr(readme("Live ref:", "Delegates: lead for Pat (wording)\nLive ref:")), "fail", "Delegates:")
 expect("merged, it is a ⚠", "person", pr(readme("Pat, Robin", "Pat"), state="merged"), "pass", "⚠ the ledger's People:")
+lost = {"state": "merged", "merge_sha": "0" * 40, "files": ["docs/ledger/README.md"]}
+expect("merged and out of reach, it is not checked", "person", lost, "na")
+expect("open and out of reach, it is unknown", "person", {**lost, "state": "open", "head_sha": "0" * 40}, "unknown", "cannot be ruled out")
 expect("their order and case are no change", "person", pr(readme("Pat, Robin", "robin, Pat")), "na")
 expect("another line of the README is not the person's", "person", pr(readme("Words.", "Other words.")), "na")
 expect("the board's README there says nothing of it", "person", pr({"docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\nPeople: Lee\n"}), "na")
 expect("a ledger README renamed away fails", "person", pr({"docs/ledger/README.md": None, "docs/ledger/old.md": README}), "fail", "People:")
 
 # --- 7. the board row: notes alone
-def item(kind, **kw):
-    """An item as `add` writes it on a board with no moved ledger beside it, which refuses all but a note."""
-    aside = os.path.join(tmp, f"aside-{kind}")
-    put({f"{aside}/README.md": BASE["docs/user_attention/README.md"]})
-    r = board("add", aside, "--host", "h", "--kind", kind, *[x for k, v in kw.items() for x in (f"--{k}", v)])
-    new = [n for n in os.listdir(aside) if n != "README.md"]
-    assert r.returncode == 0 and len(new) == 1, (r.stderr, new)
-    with open(f"{aside}/{new[0]}") as f:
-        return {f"docs/user_attention/{new[0]}": f.read()}
-
-
+((path, text),) = item("fyi", text="The cache is warm").items()
+expect("a note with a Due: by hand fails the board row", "board", pr({path: text.replace("**Kind:** fyi\n", f"**Kind:** fyi\n**Due:** {TODAY}\n")}), "fail", "Due")
+for who, status in (("Robin", "pass"), ("Lee", "fail")):
+    fresh()
+    r = board("decide", "docs/user_attention", "--id", NOTE_ID, "--answer", "seen", "--by", who)
+    assert r.returncode == 0, r.stderr
+    expect(f"a note decided by {who}: the board row asks the ledger's People:", "board", commit("x"), status, *(["Lee, who is not on"] if who == "Lee" else []))
 fyi = item("fyi", text="The cache is warm")
 expect("a new note passes the board row", "board", pr(fyi), "pass")
 expect("a step put on the board fails it", "board", pr(item("act", text="**Turn the key.** Now.", due=TODAY)), "fail", "holds notes alone")

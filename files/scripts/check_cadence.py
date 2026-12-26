@@ -155,7 +155,7 @@ never a fake pass):
               <action> <args> (session n/a)` is judged by person_pr_verdict (v4.0), which makes
               the write again from the base and compares every file. It passes with no comment
               when it is one commit, its subject the title, that is an answer, a question, a
-              step, a *Not yet*, a **Done…**, a **Back to design…**, the archive made for a person's
+              step, an entry filed with one, an answer whose asker is gone, a *Not yet*, a **Done…**, a **Back to design…**, the archive made for a person's
               answer or a design's last part, a number given, or the sweep's own entry or its
               closing of old notes, dated within a day of the opening, and nothing else. Any
               other PR under that title takes review, the row naming why: a question that lets a
@@ -2748,9 +2748,9 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     found = board_change_problems(base, head, board_of(_asking_tree(root, new)) if moved else None)
     fails = [m for st, m in found if st == "fail"]
     if moved:   # add writes nothing else there
-        fails += [f"{it.path}: a moved repo's board holds notes alone (Kind: fyi, no Due:) — put a question or a step on "
+        fails += [f"{it.path}: a moved repo's board holds notes alone (Kind: fyi) — put a question or a step on "
                   "its entry: ledger.py ask or step, or ledger.py new --question or --last-step"
-                  for it in _new_items(base, head) if it.kind != "fyi" or it.due is not None]
+                  for it in _new_items(base, head) if it.kind != "fyi"]
     infos = [m for st, m in found if st != "fail"]
     if fails:
         return row("board", "fail", "; ".join(fails[:4]) + (f" (+{len(fails) - 4} more)" if len(fails) > 4 else "")
@@ -3355,21 +3355,20 @@ def _unseen_change(root: str, old: str, new: str, tree: Mapping[str, str], files
     git_io's reading normalizes away (a carriage return, a byte that is no UTF-8). With ``base``, the base's tree, a
     file may also come, as a plain one, or go; without it each is changed in place."""
     absent = "000000"
+
+    def as_read(sha: str, f: str, text: str | None) -> bool:
+        r = subprocess.run(["git", "-C", root, "cat-file", "blob", f"{sha}:{f}"], capture_output=True, check=False)
+        return r.returncode == 0 and text is not None and r.stdout == text.encode()
     for f in files:
         raw = git(["diff", "--raw", "--no-renames", old, new, "--", f], cwd=root)
         modes = (raw or "").lstrip(":").split()[:2]
         comes_or_goes = base is not None and (modes == [absent, "100644"] or modes[1:] == [absent])
         if len(modes) != 2 or modes[0] != modes[1] and not comes_or_goes:
             return f"{f} changes in its file mode, or its change cannot be read"
-        unread = f"{f} holds a carriage return or a byte that is no UTF-8, or cannot be read"
-        if base is not None and modes[0] != absent and base.get(f) is None:
-            return unread
-        if modes[1] == absent:
-            continue
-        r = subprocess.run(["git", "-C", root, "cat-file", "blob", f"{new}:{f}"], capture_output=True, check=False)
-        text = tree.get(f)
-        if r.returncode != 0 or text is None or r.stdout != text.encode():
-            return unread
+        # the base's bytes too: a file rewritten with other line ends alone reads as no change
+        if (base is not None and modes[0] != absent and not as_read(old, f, base.get(f))
+                or modes[1] != absent and not as_read(new, f, tree.get(f))):
+            return f"{f} holds a carriage return or a byte that is no UTF-8, or cannot be read"
     return None
 
 
