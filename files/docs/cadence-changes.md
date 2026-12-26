@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — `adopt --prefix` writes the `People:` line in the ledger, not the board
+Do: adopt a repo with a name of its own with `--person <name>` as before; its questions can be asked at once. In one adopted with `--prefix` earlier, whose `docs/ledger/README.md` has no `People:` line, move the line there from the board's `README.md` by a pull request, which is the person's to merge.
+See: cadence.md §9.19.4, §3.3, Adoption checklist step 1; `agent-cadence words`; TD-437.
+
 ## 2026-12-26 — A nested repo's work that a merged pull request holds is saved, whatever became of its files since
 Do: expect `hydrate_worktree.sh --check` and `--dehydrate` to pass a sibling whose last commit is in a pull request merged into its default branch, naming it. Before you remove by hand one they still refuse, read the reason: a commit made after the merge, a pull request not merged there, or a forge that did not answer (run it again). `--no-forge` asks none; `HYDRATE_FORGE_WITHIN` bounds the question, 10 seconds by default.
 See: cadence.md §9.15; `hydrate_worktree.sh --help`; `forge.py merged-pr`; TD-424.
