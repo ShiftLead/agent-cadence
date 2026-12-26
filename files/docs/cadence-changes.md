@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — A piece of the lint clean-up goes on into the nearest folders until it holds 40 faults
+Do: expect the entry `lint.py --next` prints to name files of several folders, its title saying how many. Work an open clean-up entry as it was filed; the next one is cut the new way.
+See: cadence.md §4.12.14; `lint.py --help`; TD-392.
+
 ## 2026-12-26 — `adopt --prefix` writes the `People:` line in the ledger, not the board
 Do: adopt a repo with a name of its own with `--person <name>` as before; its questions can be asked at once. In one adopted with `--prefix` earlier, whose `docs/ledger/README.md` has no `People:` line, move the line there from the board's `README.md` by a pull request, which is the person's to merge.
 See: cadence.md §9.19.4, §3.3, Adoption checklist step 1; `agent-cadence words`; TD-437.

@@ -123,8 +123,9 @@ it has a [lint]. PATH is a repo, or a file or folder in one, which is then count
 `invalid-syntax` or `E902`. What the repo's `per-file-ignores` hide is counted and named; what its `extend-per-file-ignores` hide
 can only be named, and what its `exclude` leaves out is not counted, as in any run. The typed share is the functions outside the exempt paths that have every hint the `types` tier asks
 for, dropped codes among them. It recommends the tiers to turn on (bug, dead, types and complexity; one that finds
-nothing; one the repo has on), the codes the repo's own ruff runs today that would stop, and the clean-up's pieces in order, at
-most 40 faults each, then one line for each other tier with faults. The type checker's errors are the step `checker`, after `types`;
+nothing; one the repo has on), the codes the repo's own ruff runs today that would stop, and the clean-up's pieces in order,
+then one line for each other tier with faults. A piece is 40 faults of one tier and one tool, and the last what is left: the file with
+the most, the rest of its folder, then the nearest folders. The type checker's errors are the step `checker`, after `types`;
 it is recommended where 80% of the functions have every hint, or it is on, and where it cannot run a remark says why. It runs none of the repo's
 code, so with no --repo-config it reads the packages of the Python on PATH, and does not run ESLint, whose config is a program. While JavaScript or TypeScript goes
 unmeasured, in whole or in part, no tier is recommended for finding nothing. Faults never fail it. --json prints (remarks go to stderr):
@@ -137,7 +138,7 @@ unmeasured, in whole or in part, no tier is recommended for finding nothing. Fau
      recommend: {tiers: [<tier>], type_checker: "on" | "off", entries: [{title, tier, priority, paths, count}]}}
 
 The clean-up (TD-370, cadence.md §4.12.14). A recorded fault fails nothing, so its repair is a ledger entry, one open at a
-time, known by its field `Clean-up: lint`. `--next` takes the first piece of the first step that has faults on record and
+time, known by its field `Clean-up: lint`. `--next` takes the first piece, cut as `--measure` cuts, of the first step that has faults on record and
 prints it with the `ledger.py new` command that files it, one tool's faults and ruff's first: `Medium` for a likely bug, `Low` for the rest, and the Kind
 `build`, with the commonest Type and Owner of the open entries of that Kind. Where the ledger is one file, or there is none, it prints
 the entry's text to add by hand. `--next --check` exits 1 for the sweep to act on: faults are recorded and no clean-up entry
@@ -2802,16 +2803,25 @@ FAULTS = {                               # a tier's faults, one and several, in 
     "style": ("fault of style", "faults of style"), "format": ("unformatted file", "unformatted files")}
 
 
+def apart(a: str, b: str) -> int:
+    """How many steps lead from one folder to the other, up to the folder that holds both and down again."""
+    one, other = Path(a).parts, Path(b).parts
+    return len(one) + len(other) - 2 * len(Path(os.path.commonpath([a, b])).parts)
+
+
 def pieces(faults: Iterable[Fault]) -> Iterator[list[Fault]]:
-    """One tier's faults cut for the clean-up: the file with the most left, in line order, then the next files of its
-    directory, most first, up to PIECE."""
+    """One tier's faults cut for the clean-up, PIECE at a time and the last what is left: the file with the most left, in
+    line order, then the other files of its folder, most first, then those of the next folder, the nearest to the first
+    and of these the one with the most. Each piece depends on what is left alone, so --next cuts as --measure lists."""
     left: dict[str, list[Fault]] = {}
     for f in sorted(faults):
         left.setdefault(f.path, []).append(f)
     while left:
-        by_most = sorted(left, key=lambda p: (-len(left[p]), p))
+        start = os.path.dirname(min(left, key=lambda p: (-len(left[p]), p)))
+        held = Counter(os.path.dirname(f.path) for there in left.values() for f in there)
+        turn = {d: n for n, d in enumerate(sorted(held, key=lambda d: (apart(start, d), -held[d], d)))}
         piece: list[Fault] = []
-        for path in [p for p in by_most if os.path.dirname(p) == os.path.dirname(by_most[0])]:
+        for path in sorted(left, key=lambda p: (turn[os.path.dirname(p)], -len(left[p]), p)):
             room = PIECE - len(piece)
             piece += left[path][:room]
             left[path] = left[path][room:]
@@ -2828,9 +2838,13 @@ def entry(tier: str, faults: list[Fault], turn_on: bool = False) -> dict:
     what = f"{len(faults)} {FAULTS[tier][len(faults) != 1]}"
     # `ledger.py new` refuses a title that names a file, and a folder whose name reads as code
     many = "one file" if len(paths) == 1 else f"{len(paths)} files"
-    title = f"Cure {what} in {many} of {os.path.dirname(paths[0]) or 'the top folder'}"
+    folders = {os.path.dirname(p) for p in paths}
+    around = os.path.commonpath(folders)   # the folder that holds them all; "" is the repo's top
+    unnamed = "one folder" if len(folders) == 1 else f"{len(folders)} folders"
+    named = (around or "the top folder") if len(folders) == 1 else unnamed + (f" in {around}" if around else "")
+    title = f"Cure {what} in {many} of {named}"
     if any(p.refuse for p in person_text.title_problems(title)):
-        title = f"Cure {what} in {many} of one folder"
+        title = f"Cure {what} in {many} of {unnamed}"
     if turn_on and tier == "checker":
         title = f"Turn the type checker on, and record its {what}"
     elif turn_on:
