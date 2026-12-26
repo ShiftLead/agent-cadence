@@ -39,6 +39,7 @@ the launcher (docs/plans/2026-10-25-pinned-not-synced.md, *Decision* 3).
                                       like any -C (a synced repo moves by `sync.sh --pin <repo>`).
                                       The board it seeds names --person on its People: line, else the
                                       repo's `git config user.name` (TD-299); with neither it refuses.
+                                      With --prefix that line is the ledger's, not the board's (TD-437).
                                       --prefix SL starts the ledger with a name of the repo's own, its
                                       entries SL-001 on in place of TD-001 (cadence.md §2.2, TD-358);
                                       refused where the repo has a ledger, which `ledger.py prefix` names
@@ -57,7 +58,7 @@ nowhere): the clone must be clean and its HEAD on origin's default branch as las
 pin names origin's URL and that commit, with the tag as a comment only when HEAD is exactly at one.
 It refuses a repo that carries synced copies, an agent-cadence clone, and a repo whose own ledger or board the
 pinned readers cannot read (TD-168: `ledger.py --check`, a shape they skip, a newer format major), and one whose
-board it would seed with no person to name (TD-299: `--person`, else `git config user.name`); it seeds what is missing
+board, or ledger with --prefix, it would seed with no person to name (TD-299, TD-437: `--person`, else `git config user.name`); it seeds what is missing
 (sync.sh's SEED_FILES, less the repo's `[skip-seed]`, and the skill pointers, which are SEED
 once pinned — *Decision* 5 — and lose their synced-file header), appends the pin under a header
 written exactly `[agent-cadence]` (the form the shims and the SessionStart line detect), installs the
@@ -114,7 +115,7 @@ agent-cadence gc [--apply]          the cached trees nothing on the roster pins 
 agent-cadence bump [<tag|commit>]   the newer tags; with one, move the repo's pin there
 agent-cadence -C <clone> adopt [--person <name>] [--prefix <name>] <repo>
                                     pin a NEW repo to the clone's HEAD: seeds, pin, hook shims, roster
-                                    (--person: the board's People:, else the repo's git config user.name;
+                                    (--person: who its People: line names, else the repo's git config user.name;
                                     --prefix: its entries' own name in place of TD, SL for SL-001)"""
 
 
@@ -1102,8 +1103,9 @@ def _home_siblings(dest, root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN0
     return out
 
 
-def _board_people(dest, given, migrate=False):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
-    """TD-299: (the People: value the seeded board README carries, None) or (None, why it cannot be written).
+def _seed_people(dest: str, given: str | None, migrate: bool = False, home: str = "board") -> tuple[str | None, str | None]:
+    """TD-299: (the People: value the README seeded in ``home`` carries, None) or (None, why it cannot be written).
+    ``home`` is ``board``, or ``ledger`` for one seeded at `Ledgerboard: 4`, whose readers take the line there (TD-437).
     ``given`` is --person's value (one name, or several separated by `,`); without it, the repo's own
     ``git config user.name``. Each name must be in ledgerboard's person grammar, which has no spaces, so a
     configured name like `Alex Smith` is refused with the line to give instead. A migration (``sync.sh --pin``)
@@ -1119,21 +1121,22 @@ def _board_people(dest, given, migrate=False):  # noqa: ANN001, ANN202  [cadence
         rc, given = _git("-C", dest, "config", "user.name")
         given, src = (given.strip() if rc == 0 else ""), "git config user.name"
         if not given:
-            return None, ("the board it seeds names whose board it is on a People: line, and there is no person "
+            return None, (f"the {home} it seeds names who may be asked on a People: line, and there is no person "
                           "to name: " + (cure if migrate else cure + ", or set the repo's git config user.name"))
     names = [n.strip() for n in given.split(",")]
     bad = [n for n in names if not LB.is_person(n)]
     if bad:
-        return None, (f"{src} gives {', '.join(repr(n) for n in bad)}, not a name the board's People: line reads "
+        return None, (f"{src} gives {', '.join(repr(n) for n in bad)}, not a name the {home}'s People: line reads "
                       f"(letters, digits, `_`, `-` and `.`, no spaces): {cure}")
     if len({n.lower() for n in names}) != len(names):
         return None, f"{src} names a person twice ({given!r})"
     return ", ".join(names), None
 
 
-def _named_ledger(body: bytes, name: str) -> tuple[bytes, str | None]:
+def _named_ledger(body: bytes, name: str, people: str) -> tuple[bytes, str | None]:
     """TD-358: (the seeded ledger README for a repo whose entries have the name ``name``, why not). It declares the format
-    that has a ``Prefix:`` line, and the line is ledgerboard's own writer's, which refuses a name it does not take."""
+    that has a ``Prefix:`` line, and the line is ledgerboard's own writer's, which refuses a name it does not take. At that
+    format the person is asked on the ledger, so ``people`` is its ``People:`` line, under the other (TD-437)."""
     scripts = os.path.join(PAYLOAD, "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
@@ -1148,7 +1151,11 @@ def _named_ledger(body: bytes, name: str) -> tuple[bytes, str | None]:
         plan = LBL.plan_prefix(LBL.Ledger("docs/ledger", {path: text}, True), name)
     except (LB.Refused, LBL.Unusable) as e:
         return body, f"--prefix {name}: {e}"
-    return next(t for t in plan.changes.values() if t is not None).encode("utf-8"), None
+    named = next(t for t in plan.changes.values() if t is not None)
+    text = re.sub(r"(?m)^Prefix:.*$", lambda m: f"{m.group(0)}\n\nPeople: {people}", named, count=1)
+    if LB.ledger_people(text) != people.split(", "):
+        return body, "the People: line would not read back from the ledger README it seeds"
+    return text.encode("utf-8"), None
 
 
 def _format_problems(dest: str, adopt: bool, skip: dict[str, str]) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
@@ -1256,7 +1263,7 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     moved = migrate and "--siblings-moved" in args
     if moved:
         args = [a for a in args if a != "--siblings-moved"]
-    person, prefix, rest = None, None, []   # TD-299: the board's People:, given; else the repo's git config user.name
+    person, prefix, rest = None, None, []   # TD-299: the People: line's, given; else the repo's git config user.name
     it = iter(args)
     for a in it:
         if a == "--person" or a.startswith("--person="):
@@ -1407,11 +1414,16 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         if LEDGER_README in skip_seed:
             return fail(f"{word} refuses {dest}: --prefix names the ledger adopt starts, and docs/cadence.toml skips that seed "
                         f"({skip_seed[LEDGER_README]}) — nothing was written")
-    # TD-299: the board README it seeds names a person on its People: line — checked before anything is written
+    # TD-299: the README it seeds names a person on its People: line — checked before anything is written. TD-437: the
+    # ledger's where it is seeded at `Ledgerboard: 4` (--prefix), whatever becomes of the board, else the board's
     people = None
-    if (BOARD_README in seed_files and BOARD_README not in skip_seed and BOARD_STUB not in skip_seed
+    if prefix is not None:
+        people, why = _seed_people(dest, person, home="ledger")
+        if people is None:
+            return fail(f"{word} refuses {dest}: {why} — nothing was written")
+    elif (BOARD_README in seed_files and BOARD_README not in skip_seed and BOARD_STUB not in skip_seed
             and not os.path.lexists(os.path.join(dest, BOARD_STUB)) and not os.path.lexists(os.path.join(dest, BOARD_README))):
-        people, why = _board_people(dest, person, migrate)
+        people, why = _seed_people(dest, person, migrate)
         if why:
             return fail(f"{word} refuses {dest}: {why} — nothing was written")
     elif person is not None:
@@ -1427,8 +1439,8 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         if rc != 0:
             return fail(f"files/{f} is not in {ref}: {body.decode(errors='replace').strip()}")
         bodies[f] = body
-    if prefix is not None:
-        bodies[LEDGER_README], why = _named_ledger(bodies[LEDGER_README], prefix)
+    if prefix is not None and people is not None:
+        bodies[LEDGER_README], why = _named_ledger(bodies[LEDGER_README], prefix, people)
         if why:
             return fail(f"{word} refuses {dest}: {why} — nothing was written")
     # the pin, built and read back before anything is removed: appended as the file's last table, the
@@ -1490,7 +1502,7 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             body = bodies[f]
             if f in pointers:
                 body = SYNCED_HEADER_RE.sub("\n", body.decode("utf-8"), count=1).encode("utf-8")
-            elif f == BOARD_README and people:   # TD-299: the People: line, written, not left to the reader
+            elif f == BOARD_README and people and prefix is None:   # TD-299: the People: line, written, not left to the reader
                 body = body.rstrip(b"\n") + f"\n\nPeople: {people}\n".encode("utf-8")
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, "wb") as out:

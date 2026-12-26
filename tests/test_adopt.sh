@@ -27,7 +27,7 @@ git clone -q --bare "$TMP/build" "$ORIGIN"
 git clone -q "$ORIGIN" "$CL"
 HEAD1=$(git -C "$CL" rev-parse HEAD)
 adopt() { (cd "$CL" && python3 "$DC/launcher/agent_cadence.py" -C "$CL" adopt "$@" 2>&1); }
-newrepo() { git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m init && git -C "$1" config user.name t; }   # the board's People: (TD-299)
+newrepo() { git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m init && git -C "$1" config user.name t; }   # the People: line (TD-299)
 pinval() { python3 -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb"))["agent-cadence"][sys.argv[2]])' "$1/docs/cadence.toml" "$2"; }
 mapfile -t SEEDS < <(bash -c 'eval "$(sed -n "/^SEED_FILES=(/,/^)/p" "$1")"; printf "%s\n" "${SEED_FILES[@]}"' _ "$DC/sync.sh")
 
@@ -84,6 +84,29 @@ git init -q --bare -b main "$TMP/t358.git"; git -C "$T" remote add origin "$TMP/
 out=$(cd "$T" && python3 "$DC/files/scripts/ledger_next_id.py" 2>/dev/null); [ "$out" = SL-001 ] && ok "its first entry is SL-001" || bad "first id: $out"
 before=$(cat "$R358"); out=$(adopt --prefix SX "$T"); rc=$?
 [ $rc -ne 0 ] && grep -q "ledger.py prefix" <<< "$out" && [ "$(cat "$R358")" = "$before" ] && ok "--prefix on a repo that has a ledger is refused, naming ledger.py prefix" || bad "--prefix again rc=$rc: $out"
+# TD-437: at `Ledgerboard: 4` the person is asked on the ledger, so the ledger's README has the People: line, not the board's
+B358="$T/docs/user_attention/README.md"
+[ "$(grep '^People:' "$R358")" = "People: t" ] && [ -f "$B358" ] && ! grep -q '^People:' "$B358" \
+    && ok "--prefix: the ledger's README names the repo's git config user.name on its People: line, and the board's has none" || bad "--prefix People: $(grep -n '^People:' "$R358" "$B358")"
+T="$TMP/t437"; newrepo "$T"; out=$(adopt --prefix SL --person "sam" "$T"); rc=$?; L437="$T/docs/ledger"
+printf '\n## SL-001: a thing to choose\n\n**Priority:** Low\n**Added:** %s\n**Status:** Open\n\n**Why:** x\n' "$(date +%F)" | tail -n +2 > "$L437/SL-001.md"
+git init -q --bare -b main "$TMP/t437.git"; git -C "$T" remote add origin "$TMP/t437.git"; git -C "$T" add -A; git -C "$T" commit -qm adopt; git -C "$T" push -q --no-verify origin main 2>/dev/null
+printf '**Ask:** Which colour should the door be?\n\n**Lifts:** Red | Blue\n\n**Answers:** Red — a session paints it red | Blue — a session paints it blue\n' > "$TMP/q437"
+asked=$(cd "$T" && python3 "$DC/files/scripts/ledger.py" ask SL-001 --file "$TMP/q437" --session s1 2>&1); arc=$?
+[ $rc -eq 0 ] && [ $arc -eq 0 ] && grep -q '^\*\*Blocked by:\*\* decision (sam)' "$L437/SL-001.md" && grep -q 'Which colour should the door be?' "$L437/SL-001.md" \
+    && ok "--prefix --person sam: ledger.py ask writes a question for sam with nothing added to the ledger" || bad "ask after --prefix rc=$rc/$arc: $asked / $out"
+T="$TMP/t437b"; newrepo "$T"; out=$(adopt --prefix SL --person "alex, sam" "$T"); rc=$?
+[ $rc -eq 0 ] && grep -qx 'People: alex, sam' "$T/docs/ledger/README.md" && ok "--prefix: several names go on the ledger's line" || bad "--prefix list rc=$rc: $out"
+# with no board to seed the ledger still needs its person
+T="$TMP/t437c"; newrepo "$T"; git -C "$T" config --unset user.name; mkdir -p "$T/docs"
+printf '[skip-seed]\n"docs/user_attention.md" = "docs/plans/own-board.md"\n' > "$T/docs/cadence.toml"
+out=$(adopt --prefix SL "$T"); rc=$?
+[ $rc -eq 2 ] && [[ "$out" == *"the ledger it seeds"*"no person to name: give --person <name>"* ]] && [ ! -e "$T/AGENTS.md" ] && [ ! -e "$T/docs/ledger" ] \
+    && out=$(adopt --prefix SL --person alex "$T") && grep -qx 'People: alex' "$T/docs/ledger/README.md" && ! grep -q WARN.*--person <<< "$out" \
+    && ok "--prefix with nobody named is refused, nothing written, even with no board seeded; --person cures it" || bad "--prefix no person rc=$rc: $out"
+T="$TMP/t437d"; newrepo "$T"; out=$(adopt --prefix SL --person "bad name" "$T"); rc=$?; out2=$(adopt --prefix SL --person "sam, Sam" "$T"); rc2=$?
+[ $rc -eq 2 ] && [[ "$out" == *"--person gives 'bad name', not a name the ledger's People: line reads"* ]] && [ $rc2 -eq 2 ] && [[ "$out2" == *"names a person twice"* ]] && [ ! -e "$T/docs" ] \
+    && ok "--prefix: a name the ledger's line cannot read, or one given twice, is refused, nothing written" || bad "--prefix bad person rc=$rc/$rc2: $out / $out2"
 T="$TMP/t358b"; newrepo "$T"; out=$(adopt --prefix utf "$T"); rc=$?
 [ $rc -ne 0 ] && [ -z "$(git -C "$T" status --porcelain)" ] && ok "a name that cannot be one is refused, nothing written" || bad "--prefix utf rc=$rc: $out"
 
@@ -99,6 +122,7 @@ print(LB.board_people(LB.load_board(sys.argv[1] + "/docs/user_attention.md", LBB
     && ok "a new repo's ledger is split from the start: docs/ledger/README.md (Ledgerboard: 2, the Fields: hint) passes ledger.py --check" \
     || bad "split seed: $(ls "$T/docs") / $out"
 [ "$(people "$T")" = "['t']" ] && [ "$(grep -c '^People:' "$T/docs/user_attention/README.md")" = 1 ] \
+    && ! grep -q '^People:' "$T/docs/ledger/README.md" \
     && ok "the seeded board README names the repo's git config user.name on its one People: line" || bad "People: $(people "$T") / $(tail -2 "$T/docs/user_attention/README.md")"
 T="$TMP/t3p1"; newrepo "$T"; out=$(adopt --person alex.b "$T"); rc=$?
 [ $rc -eq 0 ] && [ "$(people "$T")" = "['alex.b']" ] && ok "--person names the board's person over the git config" || bad "--person rc=$rc $(people "$T") $out"
