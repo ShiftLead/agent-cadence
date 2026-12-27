@@ -369,7 +369,10 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   **In a moved repo** (§3.3) it reads the ledger alone:
   - **A gate dropped**, a decision or a step, needs one of: the person's own answer, written as the writer writes it; `applied`, or the entry's archive, where the default branch already held an answer of theirs other than *Not clear* (§3.5.8); `found` on a plain step (§3.5.9).
   - **A gate added** needs its question or step, for a question an answer that lifts, and a person the ledger's `People:` lists, and is the only person's gate on its entry. A part that an entry's `**Covers:**` names is read through that entry.
-  - **The pull request that moves the repo** keeps every gate, and leaves notes alone on the board.
+  - **The pull request that moves the repo** keeps every gate, and leaves notes alone on the board. It fails too for each question, gate, entry a question goes by, or `People:`, `Delegates:` or `Not answers:` line that the default branch has changed since the commit its `Moved from:` line names. A rebase alone does not cure that: rebase, then run `ledger.py take-board --put-back`, `migrate-body`, and `take-board` until it exits 0. That commit must be the pull request's base or behind it.
+  - **A pull request opened before the repo moved** fails once the default branch has moved, if it changes the ledger or the board: rebase it.
+
+  For those last two, and for any open pull request in a repo that has not moved, the row fetches the default branch first and reads *unknown* where the fetch fails, so nothing merges: run it again.
 
   **In any other repo** it goes by this repo's own board:
   - **A gate dropped** needs one of: a new `Decided:` on a board item that covers it, a `gate reassigned` or `override:` Log line, or a `gate lifted … answer` line that fits the board. The commands of §2.4.7 to §2.4.9 write them.

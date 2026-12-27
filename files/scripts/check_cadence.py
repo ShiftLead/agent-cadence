@@ -284,7 +284,14 @@ never a fake pass):
               comes needs its sentence, an answer that lifts and a person the ledger's People:
               lists, and is its entry's only one. A covered part is read through the entry that
               covers it. The PR that moves a repo is held to that, keeps every gate its base had,
-              and leaves a board that holds notes alone.
+              and leaves a board that holds notes alone. It fails too for each question, gate,
+              entry a question goes by, or `People:`, `Delegates:` or `Not answers:` line the
+              default branch has changed since the commit its `Moved from:` names, all of them
+              named, and where that commit is neither its base nor behind it (TD-452).
+              Merged, it is compared with the commit it merged onto. An open PR that still
+              declares less than 4 fails once the default branch declares 4: rebase it. Both
+              fetch first; where the fetch fails, or that commit is not here, the row reads
+              unknown.
     sources   a PR that touches the ledger or docs/ledger/log-sources.toml: `hostlog.py
               validate` over the head commit, never the working tree. A fault in the file, or
               an open entry's host-log gate whose source no default or profile declares, fails;
@@ -1561,13 +1568,20 @@ def worktrees(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
 
 
 _FETCHED = set()
+_UNFETCHED: dict[str, str] = {}  # each root whose one fetch failed, and why
 
 
-def fetch_once(root: str) -> None:
+def fetch_once(root: str) -> str | None:
+    """Fetch origin, once a run. Why that fetch failed, however long ago in the run it was, or None where it did not:
+    a row that must read the default branch as it now stands asks, and the others go by what the clone has."""
     if root not in _FETCHED:  # once per run, not once per merged PR in a --since window
         _FETCHED.add(root)
-        # never the clone's origin/HEAD, which git 2.48 and later would set here: row_base reads the default branch from it
-        git(["-c", "remote.origin.followRemoteHEAD=never", "fetch", "-q", "origin"], cwd=root)
+        try:
+            # never the clone's origin/HEAD, which git 2.48 and later would set here: row_base reads the default branch from it
+            run(["git", "-c", "remote.origin.followRemoteHEAD=never", "fetch", "-q", "origin"], cwd=root, env=GIT_ENV)
+        except GhError as e:
+            _UNFETCHED[root] = str(e)
+    return _UNFETCHED.get(root)
 
 
 def landed(root, wt, branch, fetch=True):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
@@ -2938,6 +2952,68 @@ def this_repo(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
 TRIPWIRE_REVIEW = ("tripwire-by",)
 
 
+def _ends_as_it_stands(pr: dict[str, Any], root: str) -> tuple[str | None, str | None, str | None]:
+    """pr_ends() of an open PR after a fetch, so that its merge-base is with the default branch come_since() reads,
+    which says where the fetch failed. A merged PR needs none."""
+    if pr["state"] != "merged":
+        fetch_once(root)
+    return pr_ends(pr, root)
+
+
+def come_since(pr: dict[str, Any], root: str, old: str, new: str, base: _DocsTree, head: _DocsTree,
+               ) -> tuple[list[str], str | None]:
+    """TD-452 (ShiftLead design §4.4b): (what the default branch now holds that refuses this PR, why that could not be
+    read or None). The PR that moves a repo is refused each thing that differs between the commit its `Moved from:` line
+    names and the default branch (ledgerboard's moved_behind()), whatever its base: a rebase carries nothing over
+    again. An open PR below ``Ledgerboard: 4`` at both ends is refused once the default branch declares it.
+    ``base`` and ``head`` are the trees of ``old`` and ``new`` (pr_ends()). A merged PR is read against the commit it
+    merged onto, never what landed later."""
+    is_open = pr["state"] != "merged"
+    if moved_at(root, old):
+        return [], None
+    moving = moved_at(root, new)
+    if moving and not any(p == LEDGER or p.startswith(LEDGER_DIR + "/") for p in base):
+        return [], None   # a ledger new at the head was moved from nothing
+    if not moving and not is_open:
+        return [], None
+    if is_open and (why := fetch_once(root)):
+        return [], f"the default branch as it stands was not read, since git fetch origin failed ({why}): run it again"
+    tip = default_ref(root) if is_open else old
+    if not moving:
+        text = _show(root, tip, LEDGER_README)
+        if text is None:
+            return [], f"{LEDGER_README} at {tip} is unreadable"
+        import ledger as L  # sibling SYNC script
+        return (["this repo has moved: rebase — the default branch's ledger declares `Ledgerboard: 4`, and this pull "
+                 "request changes the ledger or the board as they were before"] if L.is_moved(text) else []), None
+    return _moved_behind(root, old, tip, head, is_open)
+
+
+def _moved_behind(root: str, old: str, tip: str, head: _DocsTree, is_open: bool) -> tuple[list[str], str | None]:
+    """come_since() for the PR that moves a repo: its head's `Moved from:` commit against ``tip``."""
+    lb = _lb()
+    named = lb.moved_from(head.get(LEDGER_README) or "")
+    if named is None:
+        return [], None   # uncovered_decisions() refuses it
+    if not lb.MOVED_FROM_RE.fullmatch(named):
+        return [f"`Moved from: {named}` names no commit: write there the id of the one the move was made from"], None
+    commit = ["rev-parse", "--verify", "-q", f"{named}^{{commit}}"]
+    then = git(commit, cwd=root)
+    if then is None and not is_open:   # an open PR's fetch is made
+        fetch_once(root)
+        then = git(commit, cwd=root)
+    if then is None:
+        return [], f"{named}, which `Moved from:` names, is not in this clone"
+    then = then.strip()
+    if (git(["merge-base", then, old], cwd=root) or "").strip() != then:
+        return [f"`Moved from:` names {named}, which is neither this pull request's base nor behind it, so nothing says "
+                "what the move was made from: rebase onto a default branch that holds it, or correct the line"], None
+    was, now = _DocsTree(root, then), _DocsTree(root, tip)
+    if not (was.ok and now.ok):
+        return [], f"the tree at {then[:7]} or {tip} is unreadable"
+    return [text for _, text in lb.moved_behind(was, now, this_repo(root))], None
+
+
 def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     """TD-218, ledgerboard v2.4 (SPEC *The merge gate's verdicts*): the gates row. On a PR that touches the
     ledger or the board, ledgerboard's tripwire() — each `decision (<p>)` an entry open at the base and at the
@@ -2960,6 +3036,9 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     lines, and one that comes has its sentence, its answers and its person. The PR that moves a repo is held to that,
     and to keeping each gate and leaving a board of notes. All of it is theirs; the row only prints it.
 
+    What the default branch has gained since is come_since()'s (TD-452), and every one of its refusals is shown, since a
+    session has to put each right. Where it cannot be read an open PR's row is unknown, and a merged one's has a ⚠.
+
     The trees are lazy dicts (_DocsTree): ledgerboard reads them by iteration and .get(), which this serves;
     .values() would see placeholders, so a ledgerboard that starts calling it needs this changed."""
     files = pr.get("files") or []
@@ -2968,7 +3047,7 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
         return row("gates", "na", "the PR touches neither the ledger nor the board")
     if not root:
         return row("gates", "unknown", "no clone to read the gates' change from")
-    old, new, why = pr_ends(pr, root)
+    old, new, why = _ends_as_it_stands(pr, root)
     if why:
         # merged, the row only warns (below), so a commit out of reach is not checked, as the ledger row's
         return row("gates", "na" if pr["state"] == "merged" and "not in this clone" in why else "unknown",
@@ -2982,18 +3061,21 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     try:
         trip = lb.tripwire(base, head, subject, repo)
         refusals, flags = lb.uncovered_decisions(base, head, [], repo)
+        since, unread = come_since(pr, root, old, new, base, head)
     except lb.Refused as e:  # a repo name outside the grammar, or a tree the format refuses
         return row("gates", "unknown", f"gates not checked: {e}")
+    if unread and pr["state"] != "merged":
+        return row("gates", "unknown", f"gates not checked: {unread}")
     moved = moved_at(root, old) or moved_at(root, new)   # the PR that moves a repo is judged by the new rules too
     fails = [t for k, t in trip if k not in TRIPWIRE_REVIEW] + [gate_fix(k, t) for k, t in refusals]
     warns = [t for k, t in trip if k in TRIPWIRE_REVIEW] + [t for _, t in flags]
     if pr["state"] == "merged":  # as TD-201's form check: a sweep would fail every PR merged before the rule
-        warns, fails = [*fails, *warns], []
+        warns, since, fails = [*since, *fails, *warns, *([f"not checked: {unread}"] if unread else [])], [], []
     tail = "".join(f"; ⚠ {w}" for w in warns)
-    if fails:
+    if since or fails:
         more = f" (+{len(fails) - 2} more)" if len(fails) > 2 else ""
         spec = "The merge check of a moved ledger" if moved else "The merge gate's verdicts"
-        return row("gates", "fail", "; ".join(fails[:2]) + more
+        return row("gates", "fail", "; ".join([*since, *fails[:2]]) + more
                    + f" (ledgerboard SPEC *{spec}*: a gate is lifted by its person's answer; cadence.md §3.4.3)" + tail)
     if moved:
         return row("gates", "pass", "every person's gate removed is accounted for, and every one added has its sentence, "
