@@ -133,7 +133,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         (`ledger.py note TD-<n> "…"`).
       - `item` — **in a moved repo** (its ledger declares `Ledgerboard: 4`, cadence §3.3): if the design's entry
         already asks this question and no answer stands on it, nothing: it is up. Otherwise file the builds the first time, each
-        `Part of` the design (on a later question, bring the filed ones into line instead); drop a bought round's entry from its Blocked by and each covered build's
+        `Part of` the design (on a later question, bring the filed ones into line instead), with the unread fixes in them, as below; drop a bought round's entry from its Blocked by and each covered build's
         (`ledger.py set TD-<n> --blocked-by "<what else is there>"`, the gate kept where it still stands) and archive that entry; then ask on the design's entry,
         `ledger.py ask TD-<n> --file <file>` (cadence §3.3.9): the Ask, its Context opening with the synopsis's path,
         the review record's beside it, then what §4.8.19 lists, the three Answers, `**Lifts:** Go`, and `**Covers:**` with every held
@@ -145,9 +145,11 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         (`ledger.py set TD-<n> --blocked-by "<its other blockers>, decision (<person>)" --ask <file> [--context <file>]`,
         the Ask one line and its context in the Context file;
         `--blocked-by` replaces the field), the person one the board's `People:` line holds; file
-        the builds held the first time (on a later item, bring the filed ones into line instead);
+        the builds held the first time (on a later item, bring the filed ones into line instead), with the unread fixes in them, as below;
         then raise the end-of-rounds item (§4.8.19, §4.8.20) through `board_edit.py add … --kind decide`, its
-        detail's context opening with the synopsis's path, the review record's beside it. **In either**, a
+        detail's context opening with the synopsis's path, the review record's beside it. **In either**, before
+        you ask, each fix no review has read is in the Fix of the build it concerns (*fixed, not reviewed; the builder
+        checks it*), and the mark is off a fix a review has read since (§4.8.20): no session may be sent after the `Go`. A
         recommended `Hold: <note>` stands first with no default, and Recommended opens `Hold — <why>` (§4.8.19).
       - `revise` — revise the design as the findings show: write `Decided: pending` and the last
         round the Reviews table holds in `Holds:`; the revision's first round opens with its

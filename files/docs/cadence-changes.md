@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — A design's unread fixes go into its builds before you ask for the Go, not after it
+Do: before you raise the end-of-rounds item, put each fix no review has read into the Fix of the build it concerns (*fixed, not reviewed; the builder checks it*), and take the mark off one a review has read since. After a `Go` there is nothing to move, only the record's two lines to write. For an item already up, put them in now.
+See: cadence.md §4.8.20, §4.8.21; `procedures/cadence.md` step 3; TD-415.
+
 ## 2026-12-26 — A rule of thumb on how long a function or a file should be
 Do: look again at a function past 40 lines, have a reason for one past 100, and put a new job in a module of its own when the file is past 1,000 lines. Reviewing code: raise a breach as a question, labelled `minor`, and never block on it alone. Nothing counts lines, and nobody has to divide what is already long.
 See: cadence.md §7.21; TD-428.
