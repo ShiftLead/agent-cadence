@@ -317,6 +317,12 @@ check("  ... 30 days old is silent and 31 warns (cadence.md §7.13's 30 days)",
 check("  ... and §7.13 says the same number", f"past {N.HARVEST_STALE_DAYS} days" in read("files/docs/cadence.md"), N.HARVEST_STALE_DAYS)
 check("  ... the layer reader skips it", CL.rules("# t\n\n" + line + "\n\nrule one\n") == [{"line": 5, "sec": None, "verb": None, "text": "rule one"}], CL.rules(line))
 check("  ... and SWEEP_RE cannot match it", N.SWEEP_RE.search(line) is None)
+# TD-418: asked directly, since the report can drop an error raised here and say nothing, as a fresh stamp does
+example = "# t\n\n```\nHarvested: 2020-01-01 (example)\n```\n\n"
+check("  ... a fresh stamp under an old example in a fence is silent", N.harvest_note(example + line + "\n", dt.date.today()) is None)
+check("  ... an example in a fence alone is no stamp", N.harvest_stamp(example.splitlines()) is None)
+two = N.harvest_stamp([line, age(31)])
+check("  ... of two stamps outside a fence the first is the one read and replaced", two is not None and two[0] == 0, two)
 
 # --- 6b) TD-127: the two pointer sets are one pair — every procedure has both, and each
 #         `.agents` pointer is its `.claude` twin byte for byte apart from the header's own path,
