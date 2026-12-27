@@ -2973,23 +2973,24 @@ def come_since(pr: dict[str, Any], root: str, old: str, new: str, base: _DocsTre
         return [], None
     moving = moved_at(root, new)
     if moving and not any(p == LEDGER or p.startswith(LEDGER_DIR + "/") for p in base):
-        return [], None   # a ledger new at the head was moved from nothing
+        return [], None   # a ledger new at the head was moved from nothing: as uncovered_decisions() has it (`held`)
     if not moving and not is_open:
         return [], None
     if is_open and (why := fetch_once(root)):
         return [], f"the default branch as it stands was not read, since git fetch origin failed ({why}): run it again"
     tip = default_ref(root) if is_open else old
     if not moving:
-        text = _show(root, tip, LEDGER_README)
-        if text is None:
+        now = _DocsTree(root, tip)
+        text = now.get(LEDGER_README)
+        if not now.ok or (text is None and LEDGER_README in now):   # a v1 ledger has none, and has not moved
             return [], f"{LEDGER_README} at {tip} is unreadable"
         import ledger as L  # sibling SYNC script
         return (["this repo has moved: rebase — the default branch's ledger declares `Ledgerboard: 4`, and this pull "
                  "request changes the ledger or the board as they were before"] if L.is_moved(text) else []), None
-    return _moved_behind(root, old, tip, head, is_open)
+    return _moved_behind(root, old, tip, head)
 
 
-def _moved_behind(root: str, old: str, tip: str, head: _DocsTree, is_open: bool) -> tuple[list[str], str | None]:
+def _moved_behind(root: str, old: str, tip: str, head: _DocsTree) -> tuple[list[str], str | None]:
     """come_since() for the PR that moves a repo: its head's `Moved from:` commit against ``tip``."""
     lb = _lb()
     named = lb.moved_from(head.get(LEDGER_README) or "")
@@ -2997,12 +2998,8 @@ def _moved_behind(root: str, old: str, tip: str, head: _DocsTree, is_open: bool)
         return [], None   # uncovered_decisions() refuses it
     if not lb.MOVED_FROM_RE.fullmatch(named):
         return [f"`Moved from: {named}` names no commit: write there the id of the one the move was made from"], None
-    commit = ["rev-parse", "--verify", "-q", f"{named}^{{commit}}"]
-    then = git(commit, cwd=root)
-    if then is None and not is_open:   # an open PR's fetch is made
-        fetch_once(root)
-        then = git(commit, cwd=root)
-    if then is None:
+    then = git(["rev-parse", "--verify", "-q", f"{named}^{{commit}}"], cwd=root)
+    if then is None:   # an open PR's fetch is made, and a merged one's base is here with all that is behind it
         return [], f"{named}, which `Moved from:` names, is not in this clone"
     then = then.strip()
     if (git(["merge-base", then, old], cwd=root) or "").strip() != then:
@@ -3011,6 +3008,10 @@ def _moved_behind(root: str, old: str, tip: str, head: _DocsTree, is_open: bool)
     was, now = _DocsTree(root, then), _DocsTree(root, tip)
     if not (was.ok and now.ok):
         return [], f"the tree at {then[:7]} or {tip} is unreadable"
+    # git listed it and gave no text: ledgerboard would take it for a file that is not there
+    unread = [p for t in (was, now) for p in t if p.endswith(".md") and (ledger_touched([p]) or board_path(p)) and t.get(p) is None]
+    if unread:
+        return [], f"{unread[0]} is unreadable at {then[:7]} or {tip}"
     return [text for _, text in lb.moved_behind(was, now, this_repo(root))], None
 
 
@@ -3075,8 +3076,9 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     if since or fails:
         more = f" (+{len(fails) - 2} more)" if len(fails) > 2 else ""
         spec = "The merge check of a moved ledger" if moved else "The merge gate's verdicts"
+        rule = f"ledgerboard SPEC *{spec}*: a gate is lifted by its person's answer; " if fails else ""
         return row("gates", "fail", "; ".join([*since, *fails[:2]]) + more
-                   + f" (ledgerboard SPEC *{spec}*: a gate is lifted by its person's answer; cadence.md §3.4.3)" + tail)
+                   + f" ({rule}cadence.md §3.4.3)" + tail)
     if moved:
         return row("gates", "pass", "every person's gate removed is accounted for, and every one added has its sentence, "
                    "an answer that lifts it (a decision) and a person the ledger's People: lists" + tail)

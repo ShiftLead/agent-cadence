@@ -770,7 +770,8 @@ put(LBL.plan_migrate_body(LBL.Ledger.open("docs/ledger"), board=BOARD).changes)
 again = LBL.plan_take_board(LBL.Ledger.open("docs/ledger"), BOARD)
 put(again.changes)
 check("take-board has nothing left to settle", not again.info["listed"], again.info)
-expect("put back and moved again, it passes", "gates", commit("ledger: move the repo"), "pass", "every person's gate removed is accounted for")
+fixed = commit("ledger: move the repo")
+expect("put back and moved again, it passes", "gates", fixed, "pass", "every person's gate removed is accounted for")
 
 # what is no question or gate
 git("update-ref", "refs/remotes/origin/main", base)
@@ -816,10 +817,26 @@ def lands(sha):
 for what, p in (("the ledger", stale), ("the board", stale_board)):
     lands(done["head_sha"])
     expect(f"one that changes {what} fails once the repo has moved", "gates", p, "fail", "this repo has moved: rebase")
+    check("citing no rule of a gate's", "lifted by its person" not in rowed("gates", p)["detail"])
 expect("one that changes neither does not", "gates", code, "na")
 expect("nor does a merged one", "gates", {**stale, "state": "merged"}, "pass")
 lands(much)
 named(done, "a move is judged by the default branch the row fetched", "fail", *six)
+lands(asked_since)
+expect("the fetch comes before the merge-base: a move from a commit the clone's default branch is behind passes", "gates", fixed, "pass")
+
+
+class Unread(C._DocsTree):
+    """The default branch's tree where git lists its files and gives no text of them."""
+    def __init__(self, root, sha):
+        super().__init__(root, sha)
+        self._read = (lambda _: None) if sha == "origin/main" else self._read
+
+
+real, C._DocsTree = C._DocsTree, Unread
+for what, p in (("a move", done), ("a pull request below 4", stale)):
+    expect(f"{what}: a default branch whose files cannot be read is not taken for one with none", "gates", p, "unknown", "unreadable at" if p is done else "is unreadable")
+C._DocsTree = real
 lands(base)
 expect("and passes where the fetch brings nothing", "gates", done, "pass")
 
@@ -828,11 +845,25 @@ C._FETCHED, C._UNFETCHED = set(), {}
 for what, p in (("a move", done), ("a change of the ledger below 4", stale), ("a change of the board below 4", stale_board)):
     expect(f"{what} reads unknown where the fetch fails, another row's before it too", "gates", p, "unknown", "git fetch origin failed")
 expect("a pull request that changes neither says nothing of it", "gates", code, "na")
-expect("nor does a merged move, which needs no fetch", "gates", {**done, "state": "merged"}, "pass", "accounted for")
+got = rowed("gates", {**done, "state": "merged"})
+check("nor does a merged move, which needs no fetch", got["status"] == "pass" and "⚠" not in got["detail"], got)
+git("update-ref", "refs/remotes/origin/main", done["head_sha"])
+expect("once moved, a pull request is judged by its own change, with a fetch or none", "gates",
+       pr(edited("TD-001", ("Do the work.", "Do it all."))), "pass", "every person's gate")
+
+# a v1 ledger, one file with no README.md, has not moved
+V1 = "# Ledger\n\n" + entry("TD-001")
+repo("v1", {"docs/technical_debt.md": V1})
+expect("a pull request on a v1 ledger passes as before", "gates", pr({"docs/technical_debt.md": V1 + "\nMore.\n"}), "pass", "every decision gate")
+expect("a move from one is a move", "gates", pr({"docs/technical_debt.md": None, "docs/ledger/README.md": README.replace("Live ref:", "Moved from: main\nLive ref:"),
+                                                at("TD-001"): entry("TD-001")}), "fail", "`Moved from: main` names no commit")
 
 # a first ledger that declares 4 was moved from nothing
 repo("first", {"src.txt": "code\n"})
-expect("a first ledger at 4 passes with no Moved from: line", "gates", pr({"docs/ledger/README.md": README, at("TD-001"): entry("TD-001")}), "pass")
+first_ledger = pr({"docs/ledger/README.md": README, at("TD-001"): entry("TD-001")})
+expect("a first ledger at 4 passes with no Moved from: line", "gates", first_ledger, "pass")
+C._UNFETCHED[os.getcwd()] = "no route"
+expect("and needs no fetch", "gates", first_ledger, "pass")
 
 # --- 10. a submodule moved beside a person's write, where .gitmodules says to ignore it
 repo("subs", {**{k: v for k, v in BASE.items() if isinstance(v, str)}, ".gitmodules": '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n'})
