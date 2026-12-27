@@ -68,7 +68,8 @@ committing it in the layer repo is the procedure's.
 THE STAMP
 `Harvested:` at column 0 of the person's own layer file — the sweep stamp's shape (§3.10) — read
 by the attention report, which warns once it is past nudge_user_attention.HARVEST_STALE_DAYS. The
-pattern is the reader's HARVEST_RE, imported here and never re-typed (parity pair, cadence.md §7.9);
+pattern is the reader's HARVEST_RE and the line is found by its harvest_stamp(), which passes over an
+example in a code fence; both are imported here and never re-typed (parity pair, cadence.md §7.9);
 the layer reader skips the line, so it is never taken for a rule. <n> is the roster repos whose
 memories were read. The host is the machine's `host-alias` (cadence.md §9.18.6); with none the stamp
 names no host, never the machine's own name.
@@ -98,10 +99,10 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cadence_config
 import cadence_layer
-import cadence_rule
 from nudge_user_attention import (
     HARVEST_RE,
     default_branch,
+    harvest_stamp,
     read_registry,
     registry_path,
 )
@@ -309,14 +310,9 @@ def write_stamp(layer: Path, line: str) -> None:
     if not HARVEST_RE.match(line):
         raise ValueError(f"not a stamp the reader reads: {line}")
     lines = layer.read_text(encoding="utf-8").splitlines()
-    at, fence = None, ""
-    for i, ln in enumerate(lines):   # an example inside a code fence is not the stamp
-        fence, fenced = cadence_rule.fence_step(fence, ln)
-        if not fenced and HARVEST_RE.match(ln):
-            at = i
-            break
-    if at is not None:
-        lines[at] = line
+    found = harvest_stamp(lines)   # the reader's own finder: an example inside a code fence is not the stamp
+    if found is not None:
+        lines[found[0]] = line
     else:
         i = 1 if lines and lines[0].startswith("# ") else 0
         head, rest = lines[:i], lines[i:]

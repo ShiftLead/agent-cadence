@@ -275,6 +275,17 @@ printf 'not a table\n| Repo | Memory | sha | Verdict | Judged | Where |\n|---|--
 mh stamp >/dev/null 2>&1; rc=$?
 [ "$rc" = 0 ] && grep -qxF "Harvested: 2020-01-01 (example)" "$TMP/l2.md" && [ "$(sed -n 3p "$TMP/l2.md")" = "Harvested: $TODAY ($NREAD repos)" ] \
   && ok "26g an example in a code fence is left alone, and a record that does not parse does not block the stamp" || bad "26g rc=$rc $(cat "$TMP/l2.md")"
+# TD-418: the report reads the stamp the writer wrote, not an older example in a fence above it; and the
+# same layer with the real stamp gone old is still warned of, by the real stamp's date
+printf '# t\n\n```\nHarvested: 2020-01-01 (example)\n```\n\nHarvested: %s (3 repos)\n' "$OLD" > "$TMP/l2.md"
+rep=$(python3 "$DC/files/scripts/nudge_user_attention.py" --report 2>&1)
+grep -qF "last memory harvest 31d ago ($OLD, 3 repos)" <<< "$rep" && ! grep -qF "2020-01-01" <<< "$rep" \
+  && ok "26l an old stamp under a fenced example: the report warns by the real one's date" || bad "26l '$rep'"
+mh stamp >/dev/null 2>&1; rc=$?
+rep=$(python3 "$DC/files/scripts/nudge_user_attention.py" --report 2>&1); rrc=$?
+[ "$rc" = 0 ] && [ "$(sed -n 7p "$TMP/l2.md")" = "Harvested: $TODAY ($NREAD repos)" ] && grep -qxF "Harvested: 2020-01-01 (example)" "$TMP/l2.md" \
+  && [ "$rrc" = 0 ] && [ -n "$rep" ] && ! grep -qiE "memory harvest|harvest stamp|Harvested:" <<< "$rep" \
+  && ok "26m a fresh stamp under an old fenced example: the report says nothing of the harvest" || bad "26m rc=$rc/$rrc '$rep' $(cat "$TMP/l2.md")"
 # the fence steps are cadence_rule.py's alone (TD-376): teach it another fence, and the stamp's writer follows
 printf '# t\n\n%%%%%%\nHarvested: 2020-01-01 (example)\n%%%%%%\n' > "$TMP/l3.md"
 out=$(python3 - "$DC/files/scripts" "$TMP/l3.md" 2>&1 <<'EOF'

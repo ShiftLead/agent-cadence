@@ -791,11 +791,12 @@ SWEEP_RE = re.compile(r"^Swept:\s*(?P<date>\d{4}-\d{2}-\d{2})\s*(?:\((?P<meta>[^
 # TD-125: the memory harvest stamps `Harvested: YYYY-MM-DD ([<host-alias>, ]<n> repos)` as a header line at
 # column 0 of the person's own cadence layer file (cadence.md §7.13, §9.18) — not a board, since its
 # record lives in the layer repo. memory_harvest.py `stamp` is the writer and imports HARVEST_RE from
-# here, never re-typing it; harvest_note() is the reader (parity pair, cadence.md §7.9). "Monthly-ish":
+# here, never re-typing it; harvest_note() is the reader (parity pair, cadence.md §7.9), and both find
+# the line through harvest_stamp(). "Monthly-ish":
 # warned past HARVEST_STALE_DAYS. No layer set, or a layer with no stamp yet, is silent: TD-125 itself
 # is the reminder until the first run. `^Swept:` cannot match it, nor it a sweep stamp.
 HARVEST_STALE_DAYS = 30
-HARVEST_RE = re.compile(r"^Harvested:\s*(?P<date>\d{4}-\d{2}-\d{2})\s*(?:\((?P<meta>[^)]*)\))?", re.MULTILINE)
+HARVEST_RE = re.compile(r"^Harvested:\s*(?P<date>\d{4}-\d{2}-\d{2})\s*(?:\((?P<meta>[^)]*)\))?")   # for one line
 SWEEP_DEEP_RE = re.compile(r"^Swept-deep:\s*(?P<date>\d{4}-\d{2}-\d{2})\s*(?:\((?P<meta>[^)]*)\))?", re.MULTILINE)
 # The mode marker the stranded-work procedure calls load-bearing. Matched as its own comma-separated
 # token in the parenthesised meta — its format is `(<host>, quick|deep)` —
@@ -876,11 +877,25 @@ def sweep_note(content: str, today: date) -> str | None:  # noqa: C901  [cadence
 NO_DEEP_SWEEP = "⚠ no deep sweep on record"
 
 
+def harvest_stamp(lines: list[str]) -> tuple[int, re.Match[str]] | None:
+    """The layer file's stamp: the index of its first Harvested: line outside a code fence, and the match;
+    None when there is none. The one finder, for harvest_note() and memory_harvest.py's write_stamp() (TD-418)."""
+    import cadence_rule  # sibling SYNC script, loaded here alone: nothing else in this file needs it
+    fence = ""
+    for i, ln in enumerate(lines):   # an example inside a fence is not the stamp
+        fence, fenced = cadence_rule.fence_step(fence, ln)
+        m = None if fenced else HARVEST_RE.match(ln)
+        if m is not None:
+            return i, m
+    return None
+
+
 def harvest_note(content: str, today: date) -> str | None:
     """Staleness warning for the layer file's Harvested: stamp; None when fresh or never stamped."""
-    m = HARVEST_RE.search(content)
-    if m is None:
+    found = harvest_stamp(content.splitlines())
+    if found is None:
         return None
+    m = found[1]
     try:
         on = datetime.strptime(m.group("date"), "%Y-%m-%d").date()  # noqa: DTZ007  # local civil dates by design (TD-15)
     except ValueError:
