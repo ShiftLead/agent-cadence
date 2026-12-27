@@ -80,5 +80,50 @@ fresh; question "$A" 40; LEDGERBOARD=3.6 moved "$A"
 entry_state "2 a question moved onto the ledger is still open, and not asked again" "$A" TD-001.md "" none
 says "$A" TD-001 "$INST" 1; PATH="$WITH:$BARE" entry_state "2b ... and its entry is ended once the program is found" "$A" "" TD-001.md close
 
+# --- 3) an answer put off, a question asked again, and what each failure leaves
+asked; says "$A" TD-001 "$INST" 40; says "$A" TD-001 "Not yet" 1; entry_state "3 'Not yet' after an old answer: the entry asks again itself" "$A" TD-001.md "" none; entry_state "3b ... and no other repo asks" "$B" "" "" none
+says "$A" TD-001 "$INST" 30; entry_state "3c ... until it is answered anew, 30 days ago" "$B" TD-001.md "" file
+asked; says "$A" TD-001 "$INST" 2; sed -n '/^\*\*\(Ask\|Lifts\|Answers\):/{p;s/.*//;p}' "$E" > "$C/q"
+(cd "$A" && python3 "$LED" ask TD-001 --file "$C/q" --session s) > "$TMP/again" 2>&1 || bad "fixture: ask again $(cat "$TMP/again")"; land "$A" again
+PATH="$WITH:$BARE" entry_state "3d asked again: the answer before it ends nothing" "$A" TD-001.md "" none
+asked; echo 'secret-scan = "off"' > "$A/docs/cadence.toml"; entry_state "3e the search off, the question unanswered: it stays" "$A" TD-001.md "" none
+fresh; moved "$A" "$B"; ask "$A"; sed -i "s/$(ago 0)/$(ago 40)/" "$REC"; entry_state "3f filed 40 days ago and never committed: found in the main checkout" "$B" "" "" none
+fresh; git -C "$A" rm -rq docs/user_attention docs/user_attention.md; moved "$A"; entry_state "3g a moved repo with no board is asked" "$A" TD-001.md "" file
+fresh; moved "$A"; mkdir -p "$A/docs/ledger/archive"; printf '## TD-001: x\n' | tee "$A/docs/ledger/TD-001.md" > "$A/docs/ledger/TD-01.md"; land "$A"; ask "$A"
+[ "$rc" = 4 ] && grep -q "docs/ledger. cannot be read" <<< "$out" && [ ! -e "$REC" ] && ok "3h a ledger that cannot be read is said to be" || bad "3h rc=$rc $out"
+fresh; moved "$A"; (cd "$A" && python3 - "$S" <<'PY') > "$TMP/roll" 2>&1; rc=$?
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_secrets as K
+real, n = K._save, []
+def full(path, asked):   # the second write, with the entry's id, meets a full disk
+    n.append(1)
+    if len(n) == 2:
+        raise OSError("no space left")
+    real(path, asked)
+K._save = full
+sys.exit(K.ask())
+PY
+[ "$rc" = 4 ] && grep -q "no space left" "$TMP/roll" && [ -z "$(live "$A")" ] && [ ! -e "$REC" ] && ok "3i a record that cannot be written takes the entry back" || bad "3i rc=$rc $(cat "$TMP/roll")"
+
+# --- 4) the merge gate's own rule on a person's gate takes each way an entry ends
+gate_takes() {   # <label> <repo>: ledgerboard's tripwire from origin/main to the working tree
+    python3 - "$S" "$2" > "$TMP/trip" 2>&1 <<'PY' && ok "$1" || bad "$1: $(cat "$TMP/trip")"
+import subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import ledgerboard as LB
+root = Path(sys.argv[2])
+def git(*a): return subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, check=True).stdout
+base = {p: git("show", f"origin/main:{p}") for p in git("ls-tree", "-r", "--name-only", "origin/main", "docs").split()}
+head = {str(p.relative_to(root)): p.read_text() for p in (root / "docs").rglob("*") if p.is_file()}
+assert "docs/ledger/TD-001.md" in base and "docs/ledger/archive/TD-001.md" in head, "not archived"
+got = LB.tripwire(base, head, "x", "a")
+sys.exit(print(got) or 1 if got else 0)
+PY
+}
+asked; says "$A" TD-001 "$INST" 2; PATH="$WITH:$BARE" ask "$A"; gate_takes "4 the merge gate takes an answered entry's end" "$A"
+asked; says "$A" TD-001 "$OFFA" 2; echo 'secret-scan = "off"' > "$A/docs/cadence.toml"; ask "$A"; gate_takes "4b ... and that of one whose answer lifted it" "$A"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

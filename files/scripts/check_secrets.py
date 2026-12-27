@@ -471,11 +471,12 @@ class Asked:
 class Entry:
     """A question on a ledger entry, with the names plan() reads a board item by: ``decided`` the answer that stands
     and its day, ``closed`` the day it was archived and why, each None where there is none. ``gated``: it still waits
-    on the person's gate."""
+    on the person's gate. ``put_off``: their *Not yet* came after that answer, so the entry asks again itself."""
     id: str
     decided: tuple[str, date] | None
     closed: tuple[date | None, str] | None
     gated: bool
+    put_off: bool
 
 
 @dataclass
@@ -560,10 +561,12 @@ def _entry(text: str, path: Path, not_answers: list[str] | None) -> Entry:
     that took the gate off with it among them; *Not clear*, and a text the ledger lists as no answer, are none."""
     import ledgerboard as LB  # sibling SYNC package: the formats
     log = LB.log_lines(text)
-    gate, said = None, None
+    gate, said, put_off = None, None, False
     for rec in log:
         if rec["kind"] in ("gate-added", "asked-again"):
-            gate, said = rec["gate"], None
+            gate, said, put_off = rec["gate"], None, False
+        elif rec["kind"] in ("answered", "kept-waiting"):
+            put_off = rec["kind"] == "kept-waiting"
         elif rec["kind"] == "gate-lifted" and rec["via"] == "answer":
             said = (rec["label"], date.fromisoformat(rec["date"]))
     if said is None and gate is not None and (got := LB.answer_standing(text, gate, not_answers)) is not None \
@@ -574,7 +577,7 @@ def _entry(text: str, path: Path, not_answers: list[str] | None) -> Entry:
         rec = next((x for x in reversed(log) if x["kind"] == "archived"), None)
         ended = (date.fromisoformat(rec["date"]), rec["text"]) if rec else (None, "")
     gates = LB.parse_gates(LB.entries(text)[0]["blocked_raw"], moved=True)
-    return Entry(path.stem, said, ended, bool(gates["decisions"]))
+    return Entry(path.stem, said, ended, bool(gates["decisions"]), put_off)
 
 
 def _find_on_board(root: Path, q: Asked):  # noqa: ANN202  # ledgerboard's BoardItem, or None
@@ -669,7 +672,7 @@ def _by_newest(newest: Asked, top: Path, main_root: Path, today: date) -> Plan:
         if _old(answered or item.closed[0] or newest.filed, today):
             return _filing(top, Plan(f"the last answer, in {name}, is {ASK_AGAIN_DAYS} days old or more", file=True))
         return Plan(f"it was asked in {name}, and closed less than {ASK_AGAIN_DAYS} days ago")
-    if _old(answered, today):
+    if _old(answered, today) and not (isinstance(item, Entry) and item.put_off):
         said = f"the answer given in {name} on {answered} is {ASK_AGAIN_DAYS} days old or more"
         if newest.root != str(main_root):
             return _filing(top, Plan(said, file=True))
@@ -744,8 +747,9 @@ def _top() -> Path | None:
         return None
 
 
-def item_detail() -> dict[str, str]:
-    """The item's detail block, and the entry's question. It names the machine by its host-alias alone: a board may be public (§9.18.6)."""
+def item_detail(not_yet: str = "it closes this") -> dict[str, str]:
+    """The item's detail block, and the words of the entry's question, ``not_yet`` what a session does with that answer
+    there. It names the machine by its host-alias alone: a board may be public (§9.18.6)."""
     try:
         alias, _ = C.resolve("host-alias", C.sources(None))
     except C.ConfigError as e:
@@ -761,10 +765,10 @@ def item_detail() -> dict[str, str]:
                        "put betterleaks 2.0.3 or a later 2.x on your PATH, from "
                        "https://github.com/betterleaks/betterleaks/releases",
             "question": QUESTION,
-            "caveats": "What a session does with the answer. Install: it leaves this open, and one on that computer "
-                       "closes it once the program is found; after 30 days without it you are asked again. Turn the "
+            "caveats": "What a session does with the answer. Install: it leaves this open, and a session on "
+                       "that computer closes it once the program is found; after 30 days without it you are asked again. Turn the "
                        "search off: it writes secret-scan = \"off\", with your reason, in this repo's "
-                       "docs/cadence.toml and closes this, in one pull request. Not yet: it closes this.",
+                       f"docs/cadence.toml and closes this, in one pull request. Not yet: {not_yet}.",
             "recommended": "Install it: it is one file, asks no provider about a key, and adds under a second to a push.",
             "otherwise": "With the search off or the program missing, a key pushed from that computer to a private repo "
                          "is found by nobody."}
@@ -773,15 +777,11 @@ def item_detail() -> dict[str, str]:
 def question_file() -> str:
     """The question as ``ledger.py new --question`` reads one. *Not yet* is offered on every entry, so it is not among
     the answers (cadence.md §3.3.9); one answer has to lift, and it is the one that leaves work on the entry."""
-    d = item_detail()
-    caveats = ("What a session does with the answer. Install: it leaves this open, and one on that computer ends it once "
-               "the program is found; after 30 days without it you are asked again. Turn the search off: it writes "
-               "that, with your reason, in this repo's settings and archives this, in one pull request. Not yet: "
-               f"pushes go on unsearched. {d['otherwise']}")
+    d = item_detail(not_yet="nobody does anything, and you are asked again on the day it gives")
     install, off, _later = ANSWERS
     label, _, does = install.partition(" — ")
     return "\n\n".join((f"**Ask:** {QUESTION}", f"**Context:** {d['context']}", f"**Recommended:** {d['recommended']}",
-                        f"**Caveats:** {caveats}", f"**Lifts:** {OFF_ANSWER}",
+                        f"**Caveats:** {d['caveats']} {d['otherwise']}", f"**Lifts:** {OFF_ANSWER}",
                         f"**Answers:** {label} (default) — {does} | {off}")) + "\n"
 
 
@@ -871,9 +871,9 @@ def _save(path: Path, asked: list[Asked]) -> None:
                                indent=1) + "\n", encoding="utf-8")
 
 
-def carry_out(p: Plan, top: Path, main_root: Path, today: date) -> list[str]:
+def carry_out(p: Plan, top: Path, main_root: Path, today: date) -> Iterator[str]:
     """Write what ``p`` says, on this checkout's board or ledger and in the machine's record; what was done, a line
-    each. The new record is written beside the old one first and put in place last, so that a full disk or a refused
+    each as it is done, so that a failure after a close does not hide the close. The new record is written beside the old one first and put in place last, so that a full disk or a refused
     item leaves no question unrecorded. An entry's id is known only once it is filed, so the record is written again
     with it, and the entry taken back where that fails."""
     board, record = str(top / STUB), asked_path()
@@ -887,13 +887,12 @@ def carry_out(p: Plan, top: Path, main_root: Path, today: date) -> list[str]:
     tmp = record.with_suffix(".tmp")
     try:
         _save(tmp, keep)
-        said = []
         for i in p.close:
             if _is_entry(i):
                 _close_entry(top, i, p.why)
             else:
                 _board_edit("done", "--board", board, "--no-commit", "--id", i, "--today", str(today), "--why", p.why)
-            said.append(f"closed {i}: {p.why}")
+            yield f"closed {i}: {p.why}"
         if p.file and p.moved:
             path = _file_entry(top, today)
             try:
@@ -902,15 +901,15 @@ def carry_out(p: Plan, top: Path, main_root: Path, today: date) -> list[str]:
             except OSError:
                 path.unlink()
                 raise
-            said.append(f"asked the person: {path.stem} is on this checkout's ledger, because {p.why}")
-            return said
+            yield f"asked the person: {path.stem} is on this checkout's ledger, because {p.why}"
+            return
         if p.file:
             _board_edit(*add)
-            said.append(f"asked the person: {new.id} is on this checkout's board, because {p.why}")
         os.replace(tmp, record)
+        if p.file:
+            yield f"asked the person: {new.id} is on this checkout's board, because {p.why}"
     finally:
         tmp.unlink(missing_ok=True)
-    return said
 
 
 def _behind(top: Path, qid: str) -> bool:
