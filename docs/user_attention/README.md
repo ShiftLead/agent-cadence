@@ -1,6 +1,7 @@
 # User Attention Board — agent-cadence
 
 Ledgerboard: 3
+People: Paul
 
 **This board keeps notes alone** (`Kind: fyi`, no `Due:`): something Paul may want to know, with nothing to do. What
 Paul has to decide or do is on its ledger entry, in [the ledger](../ledger/README.md), and never here, and so is work a
