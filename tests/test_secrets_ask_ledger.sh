@@ -83,9 +83,9 @@ says "$A" TD-001 "$INST" 1; PATH="$WITH:$BARE" entry_state "2b ... and its entry
 # --- 3) an answer put off, a question asked again, and what each failure leaves
 asked; says "$A" TD-001 "$INST" 40; says "$A" TD-001 "Not yet" 1; entry_state "3 'Not yet' after an old answer: the entry asks again itself" "$A" TD-001.md "" none; entry_state "3b ... and no other repo asks" "$B" "" "" none
 says "$A" TD-001 "$INST" 30; entry_state "3c ... until it is answered anew, 30 days ago" "$B" TD-001.md "" file
-asked; says "$A" TD-001 "$INST" 2; sed -n '/^\*\*\(Ask\|Lifts\|Answers\):/{p;s/.*//;p}' "$E" > "$C/q"
+asked; says "$A" TD-001 "$OFFA" 2; sed -n '/^\*\*\(Ask\|Lifts\|Answers\):/{p;s/.*//;p}' "$E" > "$C/q"
 (cd "$A" && python3 "$LED" ask TD-001 --file "$C/q" --session s) > "$TMP/again" 2>&1 || bad "fixture: ask again $(cat "$TMP/again")"; land "$A" again
-PATH="$WITH:$BARE" entry_state "3d asked again: the answer before it ends nothing" "$A" TD-001.md "" none
+echo 'secret-scan = "off"' > "$A/docs/cadence.toml"; entry_state "3d asked again: the answer before it ends nothing" "$A" TD-001.md "" none
 asked; echo 'secret-scan = "off"' > "$A/docs/cadence.toml"; entry_state "3e the search off, the question unanswered: it stays" "$A" TD-001.md "" none
 fresh; moved "$A" "$B"; ask "$A"; sed -i "s/$(ago 0)/$(ago 40)/" "$REC"; entry_state "3f filed 40 days ago and never committed: found in the main checkout" "$B" "" "" none
 fresh; git -C "$A" rm -rq docs/user_attention docs/user_attention.md; moved "$A"; entry_state "3g a moved repo with no board is asked" "$A" TD-001.md "" file
