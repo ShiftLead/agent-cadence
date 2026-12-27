@@ -308,7 +308,8 @@ lp set TD-021 --blocked-by "decision (Sam)" --by Sam >/dev/null 2>"$TMP/err"; rc
 onb() {  # the board on that branch at origin, flattened as flat() does
   local f; for f in $(git -C "$TMP/o2" ls-tree -r --name-only "$1" -- docs/user_attention 2>/dev/null | grep -v '/README.md$'); do
     printf '%s: %s \n' "${f#docs/user_attention/}" "$(git -C "$TMP/o2" show "$1:$f" | tr '\n' ' ')"; done; }
-out=$(lp set TD-002 --blocked-by "decision (Lee)" --by Robin --why "Lee owns exports now, as docs/plans/TD-002-exports.md and a/TD-002/b say, and TD-002." 2>"$TMP/err"); rc=$?
+sed -i.bak 's/^\*\*Ask:\*\* go?$/**Ask:** go, as TD-003 did in TD-003.md?/' "$L/TD-002.md" && rm "$L/TD-002.md.bak"
+out=$(lp set TD-002 --blocked-by "decision (Lee)" --by Robin --why "Lee owns exports now, as TD-005 decided and docs/plans/TD-002-exports.md and a/TD-002/b say, and TD-002." 2>"$TMP/err"); rc=$?
 f=$(flat "$BD"); n=$(onb notices/w-TD-002-lee)
 [ $rc -eq 0 ] && grep -qx '\*\*Blocked by:\*\* decision (Lee)' "$L/TD-002.md" \
   && grep -q "^archive/.*/$I2.md: .*Context:\*\* TD-002 decision (Robin) .*Closed:\*\* $LOCAL — moved to decision (Lee) by Robin " <<< "$f" \
@@ -316,7 +317,7 @@ f=$(flat "$BD"); n=$(onb notices/w-TD-002-lee)
   && ! grep -q 'Context:\*\* TD-002 decision (Lee)' <<< "$f" \
   && grep -q '^[0-9][^/]*: .*Kind:\*\* decide .*Context:\*\* w#TD-002 decision (Lee) .*Due:\*\* ' <<< "$n" \
   && grep -q "w#TD-002.s decision moved from Robin to you" <<< "$n" \
-  && grep -qF "as docs/plans/TD-002-exports.md and a/TD-002/b say, and w#TD-002." <<< "$n" \
+  && grep -qF "as w#TD-005 decided and docs/plans/TD-002-exports.md and a/TD-002/b say, and w#TD-002." <<< "$n" \
   && ! sed 's/^[^:]*: //; s#docs/plans/TD-002-exports.md##g; s#a/TD-002/b##g' <<< "$n" | grep -q "[^#]TD-002" \
   && [ "$(sort -u "$GH_LOG.pwd")" = "$(cd "$TMP/tools" && pwd -P)" ] \
   && [ "$(grep -vc '^archive/' <<< "$n")" -eq 2 ] \
@@ -326,6 +327,11 @@ f=$(flat "$BD"); n=$(onb notices/w-TD-002-lee)
   && ! uc | grep -q "decision-uncovered" \
   && ok "a reassign to a person on another roster board: a's notices here, b's decide item there by a PR left open" \
   || bad "reassign elsewhere (rc=$rc): $(cat "$TMP/err") | $out | $n | $(cat "$GH_LOG")"
+# ... and every other entry its words name is qualified there, and stays bare on this board (TD-420)
+[ "$(grep -oF 'go, as w#TD-003 did in TD-003.md?' <<< "$n" | wc -l)" = 2 ] && grep -qF -- '- [decide] go, as w#TD-003 did in TD-003.md?' "$GH_LOG" \
+  && grep -qF 'by Robin: Lee owns exports now, as TD-005 decided' <<< "$f" \
+  && ok "an Ask and a why that name other entries name them as w#TD-n on the other board and in its PR (TD-420)" \
+  || bad "other ids: $n | $f | $(cat "$GH_LOG")"
 # ... and that PR's title and body name no entry bare, this repo's or agent-cadence's (cadence.md §2.2, TD-382)
 x=$(grep -oP '(?<![#\w/.-])TD-\d+(?![\w/-]|\.\w)' "$GH_LOG" | sort -u)
 [ -z "$x" ] && grep -qF 'names the person (agent-cadence#TD-226):' "$GH_LOG" && grep -q 'say, and w#TD-002\.), and the notices' "$GH_LOG" \
