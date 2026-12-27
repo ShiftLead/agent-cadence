@@ -9,7 +9,7 @@
     review_stats.py --candidates [--since DATE] [--repo PATH] [--json]
                     the backfill's mechanical half: entries that cite a design (directly, or
                     through a cited build's Part of:) and carry no
-                    Escaped from:, and Escaped from: values naming a design with no record file
+                    Escaped from: of any kind, and Escaped from: values naming a design with no record file
     review_stats.py --verdict TD-n [--after-round] [--repo PATH] [--json]
                     one design's counted verdict, the counts behind it, and a last line `next: <step>`
                     naming the next step of the ending (TD-281, cadence.md §4.8.16): --after-round after
@@ -50,11 +50,16 @@ one repo `--repo` names. In each repo: `docs/reviews/TD-*.md` (the header's Desi
 and Source; the Reviews table; the findings table), its `design-rounds` and `design-rounds-wide`
 (cadence_config.py), and the `**Escaped from:**` field of its live and archived ledger entries
 (ledgerboard.entries() over both texts), its first word split and stripped as first_word() does
-but not lower-cased. A value is `TD-NNN` (this repo) or `<repo>#TD-NNN` (ledger.py's Roster: a
-roster basename, or owner/name; the basename compared case-insensitively and TD read upper-cased).
-It is **resolved** (the design's record file exists), **out of scope** (its repo is off the roster,
-the Roster cannot resolve it, or it is outside --repo) or **unresolved** (in scope, no record, or a
-value neither form matches). Only resolved escapes count.
+but not lower-cased. A value is one of three kinds (TD-432):
+- a design, `TD-NNN` (this repo) or `<repo>#TD-NNN` (ledger.py's Roster: a roster basename, or
+  owner/name; the basename compared case-insensitively and TD read upper-cased). It is **resolved**
+  (the design's record file exists), **out of scope** (its repo is off the roster, the Roster cannot
+  resolve it, or it is outside --repo) or **unresolved** (in scope, no record);
+- a **pull request**, `#n`, `<repo>#n`, `!n` or `<repo>!n`: the design was right and the build wrong.
+  Its repo is not looked up, so one off the roster reads the same;
+- **unknown**, in any case: a defect nobody could place in one look.
+A value of any other form is **unresolved** too. Only resolved escapes count toward a design's
+escape rate; pull requests and unknowns are counted and listed by their state, and rate nothing here.
 
 WHAT IT WRITES
 `review-stats/` beside the roster (machine_dir()): `design-rounds.json` (one row per design, in the
@@ -415,6 +420,10 @@ def raw_word(value: str | None) -> str:
     return m.group(0).strip("*_`").rstrip(".:") if m else ""
 
 
+PULL_RE = re.compile(rf"(?:{LB.REPO})?[#!][1-9][0-9]*")   # the pull request that brought a defect in (TD-432)
+VALUE_FORMS = "#n, <repo>#n, !n or <repo>!n (a pull request), TD-NNN or <repo>#TD-NNN (a design), or unknown"
+
+
 class Scope:
     """The repos read, their records, and how a design reference resolves."""
 
@@ -440,17 +449,22 @@ class Scope:
         return record_id(n, path) if path else self.spelled.get(str(root), {}).get(n) or I.spell(n)
 
     def resolve(self, here: Path, value: str) -> tuple[str, Path | None, int | None, str]:
-        """(state, design repo root, design TD number, why) of one design reference written in ``here``'s ledger."""
+        """(state, design repo root, design TD number, why) of one Escaped from: value, or one design reference,
+        written in ``here``'s ledger; a pull request and `unknown` name no design, and are looked up nowhere."""
+        if PULL_RE.fullmatch(value):
+            return "pull request", None, None, ""
+        if value.lower() == "unknown":
+            return "unknown", None, None, ""
         repo, _, typed = value.rpartition("#")
         tid = I.shaped(typed)
         if tid is None or ("#" in value and not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)?", repo)):
-            return "unresolved", None, None, f"cannot read {value!r} — write TD-NNN or <repo>#TD-NNN"
+            return "unresolved", None, None, f"cannot read {value!r} — write {VALUE_FORMS}"
         n = I.number(tid)
         if not repo:
             root = here
         else:
             if not LB.XREPO_ITEM_RE.match(f"{repo}#{tid}"):
-                return "unresolved", None, None, f"cannot read {value!r}"
+                return "unresolved", None, None, f"cannot read {value!r} — write {VALUE_FORMS}"
             mine = [r for r in self.roots if r.name.lower() == repo.lower()] if "/" not in repo else []
             found, why = (mine[0], "") if len(mine) == 1 else self.roster._find(repo)
             if found is None:
@@ -746,7 +760,7 @@ def trial_lines(D) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
 # ---------------------------------------------------------------- the outcomes
 
 
-def outcome_lines(D, escapes: list[dict], aged_days: int) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
+def outcome_lines(D: list[dict], escapes: list[dict], aged_days: int) -> list[str]:
     """Escape rates per class, build-changing per round, tokens by model, and the escapes not counted."""
     out: list[str] = []
     w = out.append
@@ -764,7 +778,7 @@ def outcome_lines(D, escapes: list[dict], aged_days: int) -> list[str]:  # noqa:
     for c in CLASSES:
         n = max((len(r["build_changing_per_round"]["reviews"]) for r in D if r["class"] == c), default=0)
 
-        def col(key, i, c=c):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+        def col(key: str, i: int, c: str = c) -> int:
             return sum(r["build_changing_per_round"].get(key, [])[i] for r in D
                        if r["class"] == c and i < len(r["build_changing_per_round"].get(key, [])))
         w("- **%s:** %s." % (c, ", ".join("round %d: %d / %d / %d; %d" % (i + 1, col("reviews", i), col("fact_checks", i),
@@ -786,6 +800,7 @@ def outcome_lines(D, escapes: list[dict], aged_days: int) -> list[str]:  # noqa:
             by_model[m] = by_model.get(m, 0) + t
     w("**Tokens by model:** " + (", ".join("%s %d" % (m, t) for m, t in sorted(by_model.items())) or "none recorded") + ".\n")
     w("## Every Escaped from: value\n")
+    w("**By state:** " + (", ".join("%s %d" % kv for kv in sorted(Counter(e["state"] for e in escapes).items())) or "none") + ".\n")
     w("| defect | value | state | design | why |")
     w("|---|---|---|---|---|")
     for e in escapes:

@@ -72,8 +72,8 @@ on the counter; 3 printed but not reserved (the fallback); 2 refused, nothing pr
 ``--json`` the object still prints, its ``ids`` empty and ``why`` saying why.
 
 With ``review-outcomes = "on"`` (cadence §2.13, §9.18, TD-204) every hand-out of ids — exit 0 or 3,
-``--json`` too, never ``--claim`` or exit 2 — ends with ``FILING_QUESTION`` as the last stderr line,
-and stdout stays the ids. Stdlib only.
+``--json`` too, never ``--claim`` or exit 2 — ends with ``FILING_QUESTION``, which asks what let a defect
+through (its pull request, its design, or unknown), as the last stderr line, and stdout stays the ids. Stdlib only.
 """
 
 from __future__ import annotations
@@ -556,10 +556,12 @@ def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:  # noqa: C901  
         time.sleep(random.uniform(0.05, 0.5))
 
 
-# TD-204: the one question review-outcomes asks of a new entry; parity (cadence.md §7.9): ShiftLead's
-# `ao td reserve` reprints it, so a change here is a change there
-FILING_QUESTION = ("ledger_next_id: if this entry is a defect, did a design miss it? then "
-                   "`**Escaped from:** <design TD>` (cadence §2.13)")
+# TD-204, TD-432: the one question review-outcomes asks of a new entry; parity (cadence.md §7.9): ShiftLead's
+# `ao td reserve` finds it by its opening and reprints it, so keep `ledger_next_id: if this entry is a defect`.
+# A home older than shiftlead#TD-4142 looks for the longer opening of the old wording, `…, did a design miss it?`,
+# and shows no question until it has that build
+FILING_QUESTION = ("ledger_next_id: if this entry is a defect, what let it through? `**Escaped from:** #<its pull request>`, "
+                   "`TD-n` where the design was wrong, or `unknown` (cadence §2.13)")
 
 
 def asks_outcomes(root: Path) -> bool:

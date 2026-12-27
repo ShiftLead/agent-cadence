@@ -478,14 +478,17 @@ kinds=$(python3 -c 'import json,sys; print(",".join(f["kind"] for f in json.load
 
 # 21. TD-204: review-outcomes on asks the filing question, last on stderr, on every hand-out of ids
 # (exit 0 and 3, --json too) and never on --claim or a refusal; stdout stays the ids
-Q="ledger_next_id: if this entry is a defect, did a design miss it? then \`**Escaped from:** <design TD>\` (cadence §2.13)"
+OPENING="ledger_next_id: if this entry is a defect"   # parity: ShiftLead's `ao td reserve` finds the question by it
+Q="$OPENING, what let it through? \`**Escaped from:** #<its pull request>\`, \`TD-n\` where the design was wrong, or \`unknown\` (cadence §2.13)"
 mkrepo "$O" "$W"
 out=$(take "$W"); rc=$?
-[ "$rc" = 0 ] && ! grep -qF "did a design miss it" "$TMP/err" && ok "21 review-outcomes unset (off): no question" || bad "21 rc=$rc $(cat "$TMP/err")"
+[ "$rc" = 0 ] && ! grep -qF "$OPENING" "$TMP/err" && ok "21 review-outcomes unset (off): no question" || bad "21 rc=$rc $(cat "$TMP/err")"
 mkdir -p "$W/docs"; printf 'review-outcomes = "on"\n' > "$W/docs/cadence.toml"
 out=$(take "$W"); rc=$?
-[ "$rc" = 0 ] && [ "$out" = TD-126 ] && [ "$(tail -n1 "$TMP/err")" = "$Q" ] && [ "$(grep -cF "did a design miss it" "$TMP/err")" = 1 ] \
+[ "$rc" = 0 ] && [ "$out" = TD-126 ] && [ "$(tail -n1 "$TMP/err")" = "$Q" ] && [ "$(grep -cF "$OPENING" "$TMP/err")" = 1 ] \
   && ok "21b on: the id on stdout, the question once and last on stderr" || bad "21b rc=$rc '$out' $(cat "$TMP/err")"
+[[ "$(tail -n1 "$TMP/err")" == "ledger_next_id: if this entry is a defect"* ]] \
+  && ok "21b2 the question keeps the opening ShiftLead's front end finds it by" || bad "21b2 $(tail -n1 "$TMP/err")"
 out=$(take "$W" --json); rc=$?
 [ "$rc" = 0 ] && python3 -c 'import json,sys; assert json.loads(sys.argv[1])["ids"] == ["TD-127"]' "$out" && [ "$(tail -n1 "$TMP/err")" = "$Q" ] \
   && ok "21c on, --json: stdout is the object alone, the question last on stderr" || bad "21c rc=$rc '$out' $(cat "$TMP/err")"
@@ -495,16 +498,16 @@ out=$(take "$W"); rc=$?
   && ok "21d on, exit 3 (printed, not reserved): the question still last" || bad "21d rc=$rc '$out' $(cat "$TMP/err")"
 rm -f "$O/hooks/pre-receive"
 out=$(take "$W" --claim TD-140); rc=$?
-[ "$rc" = 0 ] && [ "$out" = TD-140 ] && ! grep -qF "did a design miss it" "$TMP/err" \
+[ "$rc" = 0 ] && [ "$out" = TD-140 ] && ! grep -qF "$OPENING" "$TMP/err" \
   && ok "21e on, --claim: no question (the id was already handed out)" || bad "21e rc=$rc '$out' $(cat "$TMP/err")"
 git -C "$W" remote set-url origin "$TMP/nowhere"
 out=$(take "$W"); rc=$?
-[ "$rc" = 2 ] && [ -z "$out" ] && ! grep -qF "did a design miss it" "$TMP/err" \
+[ "$rc" = 2 ] && [ -z "$out" ] && ! grep -qF "$OPENING" "$TMP/err" \
   && ok "21f on, refused (exit 2): no question" || bad "21f rc=$rc '$out' $(cat "$TMP/err")"
 git -C "$W" remote set-url origin "$O"
 printf 'review-outcomes = "maybe"\n' > "$W/docs/cadence.toml"
 out=$(take "$W"); rc=$?
-[ "$rc" = 0 ] && ! grep -qF "did a design miss it" "$TMP/err" && ok "21g a value that is not on or off: no question" || bad "21g rc=$rc $(cat "$TMP/err")"
+[ "$rc" = 0 ] && ! grep -qF "$OPENING" "$TMP/err" && ok "21g a value that is not on or off: no question" || bad "21g rc=$rc $(cat "$TMP/err")"
 
 # 22. TD-188 step 4: --without-take lists the open PRs whose new entries carry no Id take (the bump prints it)
 mkrepo "$O" "$W"

@@ -70,9 +70,10 @@
 # rounds' build-changing counts did not fall. N is a whole number of 2 or more.
 # design-hold-rounds = "3"
 
-# Whether this repo tracks what its design reviews missed (§2.13, agent-cadence#TD-204): "on" makes
-# ledger_next_id.py ask, each time it hands out ids, whether a design missed the defect being filed
-# (then `**Escaped from:** <design TD>`); turning it on, run the backfill once (§2.13). Off is cheapest.
+# Whether this repo tracks what its reviews missed (§2.13, agent-cadence#TD-204, agent-cadence#TD-432): "on" makes
+# every defect owe an `**Escaped from:**` line (its pull request, the design where that was wrong, or `unknown`),
+# and ledger_next_id.py ask for it each time it hands out ids; turning it on, run the backfill of designs
+# once (§2.13). Off is cheapest.
 # review-outcomes = "off"
 
 # --- this repo's own checks, run on a PR's head before the merge (agent-cadence#TD-117, cadence.md §4.12):
