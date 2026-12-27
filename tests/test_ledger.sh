@@ -579,8 +579,8 @@ for r in new newbad newarch newfile; do xone "one whose repo here ($r) has a led
 xone "one its repo in a newer format may not have" new#TD-999 info "new#TD-999 $NEWER"
 { printf '# ledger\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open' "**Blocked by:** newbad#TD-003"; } > "$CL"; out=$(chk)
 grep -q "the cure is an \`agent-cadence bump\` in this repo (cadence.md §2.12.7); the block stays" <<< "$out" && ok "--check: the note names the bump, in this repo" || bad "bump note: $out"
-out=$(cd "$C" && python3 "$LEDGER_PY" --pickable --json); python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert not d["pickable"] and d["blocked"][0]["blocked_by"]==["newbad#TD-003"], d' "$out" \
-  && ok "--pickable: an entry waiting on a ledger in a newer format stays blocked" || bad "newer pickable: $out"
+out=$(cd "$C" && python3 "$LEDGER_PY" --pickable --json); python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert not d["pickable"] and d["blocked"][0]["blocked_by"]==["newbad#TD-003"] and "declares Ledgerboard: 99" in "".join(d["flags"]), d' "$out" \
+  && ok "--pickable: an entry waiting on a ledger in a newer format stays blocked, the version named before its files' faults" || bad "newer pickable: $out"
 xone "one whose repo here has faulty files in a format this one reads" oldbad#TD-003 error "must open with its one"
 xone "one whose repo here has a faulty file that says Ledgerboard: 99" said#TD-003 error "must open with its one"
 rm "$TMP/reg/repos.txt"
