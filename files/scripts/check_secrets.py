@@ -13,7 +13,7 @@
                                         (where no ref stands under refs/remotes/<remote>/, those no remote has).
                                         10 seconds in all, git's own calls included.
     check_secrets.py --ask              ask the person, once for the machine, about a scanner that is not
-                                        installed: files or closes a board item in this checkout, commits nothing.
+                                        installed: files or closes the question in this checkout, commits nothing.
 
 The search is betterleaks' (https://github.com/betterleaks/betterleaks), with the settings in check_secrets.toml
 beside this script. Every BETTERLEAKS_* variable is taken out of its environment, since they can change what is found
@@ -42,7 +42,12 @@ format cannot be read by the scanner.
 
 --ask (docs/plans/2026-12-23-a-push-is-searched-for-secrets.md, section 3, in agent-cadence): what this machine asked
 is in secrets-asked.json beside the roster, {"questions": [{"root", "id", "filed"}, …]}, the newest last. Exit 0: it
-did what there was to do, or there was nothing; 4: it could not tell, or could not write, and changed nothing.
+did what there was to do, or there was nothing; 4: it could not tell, or could not write, and says so.
+
+The question is a board item, or, in a repo whose ledger declares `Ledgerboard: 4`, an entry of its own (TD-435), its id
+from the counter. The same table holds for both but for this: an entry is ended (`ledger.py applied`, then `archive`)
+only once the person has answered it, since no session takes an unanswered question off (cadence.md §2.4.7). Until then
+it stays, the program found or not. *Not yet* is the ledger's own: it asks again on the entry, so --ask files no other.
 The attention report's session-start line comes from the same plan() (ask_line()). Stdlib only.
 """
 
@@ -63,8 +68,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -434,10 +439,21 @@ ANSWERS = (f"{INSTALL_ANSWER} — you install one program, and a session closes 
            f"{OFF_ANSWER} — a session turns it off here, and other repos on that computer are asked about in 30 days",
            f"{LATER_ANSWER} — nobody does anything, pushes go on unsearched, and you are asked again in 30 days")
 STUB = Path("docs/user_attention.md")   # a v3 board's stub, or a v2 board
+LEDGER = "docs/ledger"
+MOVED_TO_RE = re.compile(r"moved to (\S+)")   # why ledgerboard's take_board() closes an item it files as an entry
+# the entry's words, in a repo whose ledger holds what needs the person; its question is item_detail()'s
+ENTRY_TITLE = "Pushes from one computer go out without being searched for keys and passwords"
+ENTRY_WHY = ("A key or a password pushed from the computer the question names leaves it unseen: the program that searches each "
+             "push for one is not installed there. Whether to install it, or to do without, is the person's to say.")
+ENTRY_FIX = (f'On *{OFF_ANSWER}*: write `secret-scan = "off"`, with the person\'s reason, in `docs/cadence.toml`, and archive '
+             f"this entry in the same pull request. On *{INSTALL_ANSWER}* there is nothing to build: once the program is found "
+             "on that computer, the line at a session's start there says to run `check_secrets.py --ask`, which ends this entry.")
+ENTRY_DONE = ("The program is found on that computer, or this repo's `docs/cadence.toml` sets the search off, and this entry "
+              "is archived.")
 
 
 class CannotTell(Exception):
-    """A record or a board that is there and cannot be read: what, and why."""
+    """A record, a board or a ledger that is there and cannot be read: what, and why."""
 
     def __init__(self, what: object, why: object) -> None:
         super().__init__(f"`{what}` cannot be read: {why}")
@@ -445,18 +461,32 @@ class CannotTell(Exception):
 
 @dataclass(frozen=True)
 class Asked:
-    """One question this machine asked: the main checkout it was filed for, the item's id, the day."""
+    """One question this machine asked: the main checkout it was filed for, the item's or the entry's id, the day."""
     root: str
     id: str
     filed: date
 
 
+@dataclass(frozen=True)
+class Entry:
+    """A question on a ledger entry, with the names plan() reads a board item by: ``decided`` the answer that stands
+    and its day, ``closed`` the day it was archived and why, each None where there is none. ``gated``: it still waits
+    on the person's gate. ``put_off``: their *Not yet* came after that answer, so the entry asks again itself."""
+    id: str
+    decided: tuple[str, date] | None
+    closed: tuple[date | None, str] | None
+    gated: bool
+    put_off: bool
+
+
 @dataclass
 class Plan:
-    """What --ask has to do in a checkout: the items to close, whether to file one, and why, or why nothing."""
+    """What --ask has to do in a checkout: the questions to close, whether to file one, and why, or why nothing.
+    ``moved``: this checkout's ledger holds what needs the person, so the question is an entry and no board item."""
     why: str
     close: list[str] = field(default_factory=list)
     file: bool = False
+    moved: bool = False
 
 
 def asked_path() -> Path:
@@ -475,13 +505,83 @@ def read_asked() -> list[Asked]:
         raise CannotTell(path, f"{type(e).__name__}: {e}") from None
 
 
-def find_item(q: Asked):  # noqa: ANN201  # ledgerboard's BoardItem, or None: that package loads only here
-    """The question's item on its repo's board or archive, at origin/<default> as last fetched, then in the main
-    checkout's working tree; None when it is in neither, or the repo is gone from the disk."""
-    import gate_sweep as G  # sibling SYNC script: a board read at origin, and one there and unreadable told apart
+def find_item(q: Asked):  # noqa: ANN201  # ledgerboard's BoardItem, an Entry, or None: that package loads only here
+    """The question's item on its repo's board or archive, or its entry on the ledger or its archive, at
+    origin/<default> as last fetched, then in the main checkout's working tree; None when it is in neither, or the repo
+    is gone from the disk. An item that a repo's move filed as an entry is that entry."""
     root = Path(q.root)
     if not root.is_dir():
         return None
+    if _is_entry(q.id):
+        return find_entry(root, q.id)
+    item = _find_on_board(root, q)
+    went = MOVED_TO_RE.fullmatch(item.closed[1] or "") if item is not None and item.closed is not None else None
+    return (went and _is_entry(went[1]) and find_entry(root, went[1])) or item
+
+
+def _is_entry(qid: str) -> bool:
+    import entry_id as I  # sibling SYNC script: the form of an entry's id
+    return I.shaped(qid) is not None
+
+
+def _disk_io(root: Path):  # noqa: ANN202  # ledger.py's (ls, read), over the files under root
+    import ledger as L  # sibling SYNC script: the ledger's reader
+    ls, read = L.fs_io()
+    return (lambda p: ls(str(root / p))), (lambda p: read(str(root / p)))
+
+
+def find_entry(root: Path, tid: str) -> Entry | None:
+    """Entry ``tid`` of the repo at ``root``, at origin/<default> as last fetched, else in its working tree; None when
+    neither has it."""
+    import gate_sweep as G  # sibling SYNC script: a tree read at origin, and a file there and unreadable told apart
+    try:
+        io, _where = G.tree_io(root)
+    except (G.Unreadable, OSError) as e:
+        raise CannotTell(f"{root.name}'s ledger", e) from None
+    return entry_in(io, root, tid) or entry_in(_disk_io(root), root, tid)
+
+
+def entry_in(io, root: Path, tid: str) -> Entry | None:  # noqa: ANN001  # as _disk_io() gives it
+    """Entry ``tid`` in the tree ``io`` reads of the repo at ``root``; None when its ledger has none."""
+    import gate_sweep as G  # sibling SYNC script: a file there and unreadable told from one that is not there
+    import ledgerboard as LB  # sibling SYNC package: the formats
+    try:
+        readme = G.N.checked(G.read(io, f"{LEDGER}/{LB.LEDGER_README}", root.name), f"{root.name}'s ledger")
+        path = LB.entry_path(LEDGER, tid, io[0])
+        if path is None:
+            return None
+        with LB.prefixed(LB.prefixes(readme)):
+            return _entry(G.read(io, path, root.name), Path(path), LB.ledger_not_answers(readme))
+    except (G.Unreadable, G.N.FormatTooNew, LB.Refused, OSError) as e:
+        raise CannotTell(f"{root.name}'s ledger", e) from None
+
+
+def _entry(text: str, path: Path, not_answers: list[str] | None) -> Entry:
+    """An entry's text read. Its answer is the last one its Log records since the question was last asked, an answer
+    that took the gate off with it among them; *Not clear*, and a text the ledger lists as no answer, are none."""
+    import ledgerboard as LB  # sibling SYNC package: the formats
+    log = LB.log_lines(text)
+    gate, said, put_off = None, None, False
+    for rec in log:
+        if rec["kind"] in ("gate-added", "asked-again"):
+            gate, said, put_off = rec["gate"], None, False
+        elif rec["kind"] in ("answered", "kept-waiting"):
+            put_off = rec["kind"] == "kept-waiting"
+        elif rec["kind"] == "gate-lifted" and rec["via"] == "answer":
+            said = (rec["label"], date.fromisoformat(rec["date"]))
+    if said is None and gate is not None and (got := LB.answer_standing(text, gate, not_answers)) is not None \
+            and not LB._answers_nothing(got["words"], not_answers):
+        said = (got["words"], date.fromisoformat(got["date"]))
+    ended = None
+    if path.parent.name == LB.LEDGER_ARCHIVE:
+        rec = next((x for x in reversed(log) if x["kind"] == "archived"), None)
+        ended = (date.fromisoformat(rec["date"]), rec["text"]) if rec else (None, "")
+    gates = LB.parse_gates(LB.entries(text)[0]["blocked_raw"], moved=True)
+    return Entry(path.stem, said, ended, bool(gates["decisions"]), put_off)
+
+
+def _find_on_board(root: Path, q: Asked):  # noqa: ANN202  # ledgerboard's BoardItem, or None
+    import gate_sweep as G  # sibling SYNC script: a board read at origin, and one there and unreadable told apart
     boards = []
     try:
         got, _where = G.board_of(root)
@@ -525,8 +625,8 @@ def _old(day: date | None, today: date) -> bool:
     return day is not None and (today - day).days >= ASK_AGAIN_DAYS
 
 
-def _answer(item) -> str | None:  # noqa: ANN001  # ledgerboard's BoardItem, as find_item()
-    """Which of the question's answers the item carries, None when it has none, "" for other words."""
+def _answer(item) -> str | None:  # noqa: ANN001  # as find_item() gives it
+    """Which of the question's answers the item or the entry carries, None when it has none, "" for other words."""
     if item.decided is None:
         return None
     said = item.decided[0].strip().replace("\u2019", "'").lower()
@@ -538,7 +638,7 @@ def plan(top: Path, main_root: Path, today: date) -> Plan:
     ``main_root``. Reads alone; CannotTell when a record or a board it needs cannot be read."""
     import ledger_next_id as I  # sibling SYNC script: whether this is a cloud session or a container
     import nudge_user_attention as N  # sibling SYNC script: the board's reader
-    if not N.board_exists(top / STUB):
+    if not N.board_exists(top / STUB) and not N.declares_moved(top / LEDGER):
         return Plan("this repo has no board")
     if I.cloud_or_container():
         return Plan("this is a cloud session or a container")
@@ -547,8 +647,12 @@ def plan(top: Path, main_root: Path, today: date) -> Plan:
     if off or here:
         items = [(q, it) for q in listed if q.root == str(main_root)
                  and (it := find_item(q)) is not None and it.closed is None]
-        settled = [q.id for q, it in items if off or _answer(it) != OFF_ANSWER]
+        items = [(it.id, it) for _, it in items]
         why = f"this repo sets the search off ({C.REPO_FILE})" if off else f"{SCANNER} is installed"
+        waits = [i for i, it in items if isinstance(it, Entry) and it.decided is None]
+        settled = [i for i, it in items if i not in waits and (off or _answer(it) != OFF_ANSWER)]
+        if waits:
+            why += f"; {', '.join(waits)} stays until the person answers it"
         return _closing(top, settled, Plan(why)) if settled else Plan(why)
     if not listed:
         return _filing(top, Plan(f"{SCANNER} is not installed, and nobody was asked on this machine", file=True))
@@ -561,43 +665,50 @@ def _by_newest(newest: Asked, top: Path, main_root: Path, today: date) -> Plan:
     name = Path(newest.root).name
     if item is None:
         if _old(newest.filed, today):
-            return _filing(top, Plan(f"the question filed in {name} on {newest.filed} is on no board", file=True))
+            return _filing(top, Plan(f"the question filed in {name} on {newest.filed} is on no board or ledger", file=True))
         return Plan(f"it was asked in {name} on {newest.filed}, in a pull request not merged yet")
     answered = item.decided[1] if item.decided else None
     if item.closed is not None:
         if _old(answered or item.closed[0] or newest.filed, today):
             return _filing(top, Plan(f"the last answer, in {name}, is {ASK_AGAIN_DAYS} days old or more", file=True))
         return Plan(f"it was asked in {name}, and closed less than {ASK_AGAIN_DAYS} days ago")
-    if _old(answered, today):
+    if _old(answered, today) and not (isinstance(item, Entry) and item.put_off):
         said = f"the answer given in {name} on {answered} is {ASK_AGAIN_DAYS} days old or more"
         if newest.root != str(main_root):
             return _filing(top, Plan(said, file=True))
         if _answer(item) in (INSTALL_ANSWER, LATER_ANSWER):
-            return _filing(top, _closing(top, [newest.id], Plan(said, file=True)))
-    return Plan(f"the question is on {name}'s board ({newest.id})")
+            return _filing(top, _closing(top, [item.id], Plan(said, file=True)))
+    return Plan(f"the question is on {name}'s {'ledger' if isinstance(item, Entry) else 'board'} ({item.id})")
 
 
 def _closing(top: Path, ids: list[str], p: Plan) -> Plan:
     """``p`` with those of ``ids`` this checkout has not closed already, its pull request not merged yet."""
-    board = local_board(top)
-    done = {it.id for it in board.closed} if board is not None else set()
-    p.close = [i for i in ids if i not in done]
+    p.close = [i for i in ids if (it := _in_checkout(top, i)) is None or it.closed is None]
+    p.moved = any(_is_entry(i) for i in p.close)
     return p
 
 
+def _in_checkout(top: Path, qid: str):  # noqa: ANN202  # as find_item()
+    """The question ``qid`` on the board or the ledger of the checkout at ``top``, or None when it has none."""
+    if _is_entry(qid):
+        return entry_in(_disk_io(top), top, qid)
+    board = local_board(top)
+    return None if board is None else _on(board, qid)
+
+
 def _filing(top: Path, p: Plan) -> Plan:
-    """``p``, once this checkout's board is one the writer can write. In a repo whose ledger declares ``Ledgerboard: 4``
-    the board takes notes alone, and this files nothing there: the plan says so, with the ledger's road (TD-394)."""
+    """``p``, once this checkout's board is one the writer can write, or its ledger where that holds what needs the
+    person (TD-394, TD-435)."""
     import board_edit as B  # sibling SYNC script: the board's writer
-    if B.board_takes_notes_alone(str(top / STUB)):
-        p.file = False
-        p.why += ("; this repo's board takes notes alone, so --ask files no question here: `ledger.py new --question FILE` "
-                  "asks the person on an entry")
-        return p
+    import ledger as L  # sibling SYNC script: the ledger's reader
+    p.moved = L.N.declares_moved(top / LEDGER)
     try:
-        B.LBB.load_v3(str(top / STUB))
-    except (B.Refused, OSError) as e:
-        raise CannotTell(top / STUB, e) from None
+        if p.moved:
+            L.LBL.Ledger.open(str(top / LEDGER))
+        else:
+            B.LBB.load_v3(str(top / STUB))
+    except (B.Refused, L.LBL.Unusable, OSError) as e:
+        raise CannotTell(top / (LEDGER if p.moved else STUB), e) from None
     return p
 
 
@@ -615,9 +726,9 @@ def ask_line() -> str | None:
         return f"⚠ not known whether the person was asked about {SCANNER} on this machine: {e}"
     if p.file:
         return (f"⚠ pushes here are not searched for secrets: {SCANNER} is not installed on this machine. Run {run_it} "
-                f"to ask the person, and carry the board item in your pull request ({RULE}).")
+                f"to ask the person, and carry the {'ledger entry' if p.moved else 'board item'} in your pull request ({RULE}).")
     if p.close:
-        return (f"ℹ the question about {SCANNER} on this repo's board is settled. Run {run_it} to close it, and carry "
+        return (f"ℹ the question about {SCANNER} on this repo's {'ledger' if p.moved else 'board'} is settled. Run {run_it} to close it, and carry "
                 f"the edit in your pull request ({RULE}).")
     return None
 
@@ -636,8 +747,9 @@ def _top() -> Path | None:
         return None
 
 
-def item_detail() -> dict[str, str]:
-    """The item's detail block. It names the machine by its host-alias alone: a board may be public (§9.18.6)."""
+def item_detail(not_yet: str = "it closes this") -> dict[str, str]:
+    """The item's detail block, and the words of the entry's question, ``not_yet`` what a session does with that answer
+    there. It names the machine by its host-alias alone: a board may be public (§9.18.6)."""
     try:
         alias, _ = C.resolve("host-alias", C.sources(None))
     except C.ConfigError as e:
@@ -653,27 +765,83 @@ def item_detail() -> dict[str, str]:
                        "put betterleaks 2.0.3 or a later 2.x on your PATH, from "
                        "https://github.com/betterleaks/betterleaks/releases",
             "question": QUESTION,
-            "caveats": "What a session does with the answer. Install: it leaves this open, and one on that computer "
-                       "closes it once the program is found; after 30 days without it you are asked again. Turn the "
+            "caveats": "What a session does with the answer. Install: it leaves this open, and a session on "
+                       "that computer closes it once the program is found; after 30 days without it you are asked again. Turn the "
                        "search off: it writes secret-scan = \"off\", with your reason, in this repo's "
-                       "docs/cadence.toml and closes this, in one pull request. Not yet: it closes this.",
+                       f"docs/cadence.toml and closes this, in one pull request. Not yet: {not_yet}.",
             "recommended": "Install it: it is one file, asks no provider about a key, and adds under a second to a push.",
             "otherwise": "With the search off or the program missing, a key pushed from that computer to a private repo "
                          "is found by nobody."}
 
 
-def _board_edit(*args: str) -> None:
-    """One board_edit.py write, by its own main(), so the item meets every check a session's does. Its stdout is
-    dropped; OSError with its words when it refuses or fails."""
-    import board_edit as B  # sibling SYNC script: the board's writer
-    err = io.StringIO()
-    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+def question_file() -> str:
+    """The question as ``ledger.py new --question`` reads one. *Not yet* is offered on every entry, so it is not among
+    the answers (cadence.md §3.3.9); one answer has to lift, and it is the one that leaves work on the entry."""
+    d = item_detail(not_yet="nobody does anything, and you are asked again on the day it gives")
+    install, off, _later = ANSWERS
+    label, _, does = install.partition(" — ")
+    return "\n\n".join((f"**Ask:** {QUESTION}", f"**Context:** {d['context']}", f"**Recommended:** {d['recommended']}",
+                        f"**Caveats:** {d['caveats']} {d['otherwise']}", f"**Lifts:** {OFF_ANSWER}",
+                        f"**Answers:** {label} (default) — {does} | {off}")) + "\n"
+
+
+def _written_by(main: Callable[[list[str]], int], *args: str) -> str:
+    """One write by a sibling writer's own main(), so that it meets every check a session's does: its stdout. OSError
+    with its words when it refuses or fails."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            rc = B.main(list(args))
+            rc = main(list(args))
         except SystemExit as e:   # its usage error
             rc = e.code or 0
     if rc:
-        raise OSError(err.getvalue().strip() or f"board_edit.py {args[0]}: exit {rc}")
+        raise OSError(err.getvalue().strip() or f"{args[0]}: exit {rc}")
+    return out.getvalue()
+
+
+def _board_edit(*args: str) -> None:
+    import board_edit as B  # sibling SYNC script: the board's writer
+    _written_by(B.main, *args)
+
+
+def _whom(top: Path) -> list[str]:
+    """``--person`` for the entry: of several names in the ledger's ``People:``, git's ``user.name`` here where it is
+    one of them, else the first. Nothing for one name or none, which the writer takes or refuses itself."""
+    import ledgerboard as LB  # sibling SYNC package: the formats
+    people = LB.ledger_people((top / LEDGER / LB.LEDGER_README).read_text(encoding="utf-8")) or []
+    if len(people) < 2:
+        return []
+    try:
+        me = git(None, "-C", str(top), "config", "user.name", ok=(0, 1))[1].strip().lower()
+    except NotScanned:
+        me = ""
+    return ["--person", next((p for p in people if p.lower() == me), people[0])]
+
+
+def _file_entry(top: Path, today: date) -> Path:
+    """The question filed as an entry of the ledger at ``top``: its file."""
+    import ledger as L  # sibling SYNC script: the ledger's writer
+    words = {"question": question_file(), "why": ENTRY_WHY, "fix": ENTRY_FIX, "done-when": ENTRY_DONE}
+    with tempfile.TemporaryDirectory(prefix="secrets-ask-") as tmp:
+        for name, text in words.items():
+            Path(tmp, name).write_text(text, encoding="utf-8")
+        said = _written_by(L.main, "new", "--ledger", str(top / LEDGER), "--title", ENTRY_TITLE, "--priority", "Low",
+                           "--type", "debt", "--owner", "grinder", "--kind", "build",
+                           "--due", str(today + timedelta(days=ASK_DUE_DAYS)), *_whom(top),
+                           *(x for name in words for x in (f"--{name}", str(Path(tmp, name)))))
+    return Path(said.strip().splitlines()[-1])
+
+
+def _close_entry(top: Path, tid: str, why: str) -> None:
+    """An answered question's entry ended: its gate taken off, where the answer left it on, and the entry archived. A
+    run stopped between the two leaves an answered entry with no gate, which the next one archives."""
+    import ledger as L  # sibling SYNC script: the ledger's writer
+    import ledger_person as P  # sibling SYNC script: who the Log names as the session
+    at = ("--ledger", str(top / LEDGER))
+    entry = _in_checkout(top, tid)
+    if entry is not None and entry.gated:
+        _written_by(L.main, "applied", tid, "--why", why, "--session", P.session_name(None) or "check_secrets.py", *at)
+    _written_by(L.main, "archive", tid, "--why", why, "--as-is", *at)
 
 
 @contextlib.contextmanager
@@ -698,34 +866,56 @@ def _still_listed(listed: list[Asked]) -> list[Asked]:
     return out + listed[-1:]
 
 
-def carry_out(p: Plan, top: Path, main_root: Path, today: date) -> list[str]:
-    """Write what ``p`` says, on this checkout's board and in the machine's record; what was done, a line each. The
-    new record is written beside the old one first and put in place last, so that a full disk or a refused item leaves
-    no question unrecorded."""
+def _save(path: Path, asked: list[Asked]) -> None:
+    path.write_text(json.dumps({"questions": [{"root": q.root, "id": q.id, "filed": str(q.filed)} for q in asked]},
+                               indent=1) + "\n", encoding="utf-8")
+
+
+def carry_out(p: Plan, top: Path, main_root: Path, today: date) -> Iterator[str]:
+    """Write what ``p`` says, on this checkout's board or ledger and in the machine's record; what was done, a line
+    each as it is done, so that a failure after a close does not hide the close. The new record is written beside the old one first and put in place last, so that a full disk or a refused
+    item leaves no question unrecorded. An entry's id is known only once it is filed, so the record is written again
+    with it, and the entry taken back where that fails."""
     board, record = str(top / STUB), asked_path()
-    listed, new_id = read_asked(), f"{today}-{secrets.token_hex(4)}"
-    add = ["add", "--board", board, "--no-commit", "--id", new_id, "--today", str(today), "--kind", "decide",
+    new = Asked(str(main_root), f"{today}-{secrets.token_hex(4)}", today)
+    add = ["add", "--board", board, "--no-commit", "--id", new.id, "--today", str(today), "--kind", "decide",
            "--text", f"**{QUESTION}**", "--context", RULE, "--due", str(today + timedelta(days=ASK_DUE_DAYS)),
            *(x for a in ANSWERS for x in ("--answer", a)), "--default", "0", "--detail", json.dumps(item_detail())]
-    if p.file:
+    if p.file and not p.moved:
         _board_edit(*add, "--plan")   # refused before anything is closed
-        listed.append(Asked(str(main_root), new_id, today))
-    keep = _still_listed(listed)
+    keep = _still_listed(read_asked() + [new] * p.file)
     tmp = record.with_suffix(".tmp")
     try:
-        tmp.write_text(json.dumps({"questions": [{"root": q.root, "id": q.id, "filed": str(q.filed)} for q in keep]},
-                                  indent=1) + "\n", encoding="utf-8")
-        said = []
+        _save(tmp, keep)
         for i in p.close:
-            _board_edit("done", "--board", board, "--no-commit", "--id", i, "--today", str(today), "--why", p.why)
-            said.append(f"closed {i}: {p.why}")
+            if _is_entry(i):
+                _close_entry(top, i, p.why)
+            else:
+                _board_edit("done", "--board", board, "--no-commit", "--id", i, "--today", str(today), "--why", p.why)
+            yield f"closed {i}: {p.why}"
+        if p.file and p.moved:
+            path = _file_entry(top, today)
+            try:
+                _save(tmp, [*keep[:-1], replace(new, id=path.stem)])
+                os.replace(tmp, record)
+            except OSError:
+                path.unlink()
+                raise
+            yield f"asked the person: {path.stem} is on this checkout's ledger, because {p.why}"
+            return
         if p.file:
             _board_edit(*add)
-            said.append(f"asked the person: {new_id} is on this checkout's board, because {p.why}")
         os.replace(tmp, record)
+        if p.file:
+            yield f"asked the person: {new.id} is on this checkout's board, because {p.why}"
     finally:
         tmp.unlink(missing_ok=True)
-    return said
+
+
+def _behind(top: Path, qid: str) -> bool:
+    """Whether the checkout at ``top`` has not the question to close, or not the answer that its entry is ended on."""
+    it = _in_checkout(top, qid)
+    return it is None or (isinstance(it, Entry) and it.decided is None)
 
 
 def ask() -> int:
@@ -741,10 +931,10 @@ def ask() -> int:
             if not p.close and not p.file:
                 print(f"check_secrets: nothing to ask or close: {p.why}")
                 return 0
-            board = local_board(top)
-            if board is not None and any(_on(board, i) is None for i in p.close):
+            where = "ledger" if p.moved else "board"
+            if any(_behind(top, i) for i in p.close):
                 print(f"check_secrets: {', '.join(p.close)} is to be closed ({p.why}), and is not on this checkout's "
-                      "board yet: merge the default branch into this branch, then run this again. Nothing was written.")
+                      f"{where} yet, or not its answer: merge the default branch into this branch, then run this again. Nothing was written.")
                 return 0
             for ln in carry_out(p, top, main_root, today):
                 print(f"check_secrets: {ln}")
@@ -755,7 +945,7 @@ def ask() -> int:
     except OSError as e:
         print(f"check_secrets: could not write the question: {e}", file=sys.stderr)
         return NOT_SCANNED
-    print(f"check_secrets: nothing is committed: carry the board's change in your pull request ({RULE})")
+    print(f"check_secrets: nothing is committed: carry the {where}'s change in your pull request ({RULE})")
     return 0
 
 
