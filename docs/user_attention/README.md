@@ -12,6 +12,9 @@ closes it with `board_edit.py done --board docs/user_attention --id <id> --why "
 `archive/<YYYY-MM>/`; nothing is deleted, and nothing is written by hand. The rules are
 [files/docs/cadence.md §3](../../files/docs/cadence.md#3-never-strand-work).
 
+Kinds: `decide | act | look | watch | fyi` — the item format's five, which the closed items in `archive/` use. A new item
+here is an `fyi`; the cadence check's `board` row refuses any other.
+
 This directory is the live board of this repo (ledgerboard v3.0, TD-263), one file per item, `<id>.md`; the form is
 ShiftLead/ledgerboard's `SPEC.md` (*The item file*). `files/docs/user_attention/README.md` is the *template* `adopt`
 seeds into a new repo.
