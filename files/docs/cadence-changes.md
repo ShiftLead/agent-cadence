@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-27 — A defect names what let it through: its pull request, its design, or `unknown`
+Do: where `review-outcomes` is on, write `**Escaped from:**` on every defect you file: `#<n>`, the pull request that brought it in (`git blame`), `TD-n` where the design was wrong, or `unknown` after one look, never a guess. Where it is off, only a defect a design's review should have caught needs the line, as before. Fixing a defect, correct its line if you learned better.
+See: cadence.md §2.13, §9.18.2; TD-432.
+
 ## 2026-12-27 — In a repo whose ledger holds the person's questions, the push scanner is asked about on an entry
 Do: when the line at a session's start says to run `check_secrets.py --ask`, run it in such a repo too, and carry the ledger entry it files or archives in your pull request. Archive an answered one by hand only in the pull request that turns the search off.
 See: cadence.md §7.20; `check_secrets.py --help`; TD-435.

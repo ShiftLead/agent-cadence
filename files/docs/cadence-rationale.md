@@ -175,6 +175,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 ### §2.13 Escaped from
 
 - **What the field is for (TD-204, ADR `docs/plans/2026-10-30-review-outcomes.md`, agent-cadence; moved here by TD-324, 2026-12-22):** whether design reviews work can be counted only if a defect says which design let it through. Before the field, that link was guessed from what ledger entries cite, which missed most of them. `Part of:` stays same-repo, so it cannot carry this.
+- **Why it names a pull request too, and `unknown` (TD-432, 2026-12-27; ShiftLead's `docs/design/4.9c-flows.md`, *A defect names what let it through*, shiftlead#TD-3963):** while the line named a design alone, what a build got wrong and its reviews passed was recorded nowhere, and a line left off read the same as nobody having asked. So a build's reviews could be compared on what they find and never on what they miss. It is one field, since a defect has one first cause and the value's form says which kind it is. It names the pull request and not the build's entry, because the broken line leads there in one step and an entry can have several. `unknown` keeps a look that failed apart from no look, and is better than a guess, which would count against a review that did nothing wrong. Only a repo that asks owes it on every defect, since the look costs something each time and off is the cheapest way to work. No earlier defect is given a pull request: a session judging old entries would measure what it can guess.
 
 ### §2.14 Gates
 

@@ -93,7 +93,7 @@ KEYS = {
     "design-rounds": ("4", "the most review rounds for an in-repo design plan (§4.8)"),
     "design-rounds-wide": ("6", "the most review rounds for a wide design plan: another repo, the payload, a published format, the irreversible (§4.8)"),
     "design-hold-rounds": ("3", "N, the rounds the design-rounds Hold rule reads: N reopen rounds, or the last N rounds' build-changing counts not falling, hold a design (§4.8, TD-281); a whole number of 2 or more"),
-    "review-outcomes": ("off", "on | off: whether filing an entry asks if a design missed the defect (Escaped from:, §2.13) and the backfill is suggested (TD-204)"),
+    "review-outcomes": ("off", "on | off: whether every defect owes a line on what let it through (Escaped from:, §2.13), filing an entry asks for it, and the backfill is suggested (TD-204, TD-432)"),
 }
 
 
