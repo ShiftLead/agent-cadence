@@ -451,7 +451,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **§7.15:** typical were a git read that timed out taken as *the file is absent*, and a failing `docker ps` taken as *no container*.
 - **§7.18** has a page and no guide line of its own, though no review reported a dependency: only a session that adds one reads it, and a diff does not show a reviewer that the name was looked up or its faults checked.
 - **§7.19** is there because the person asked for it, and most changes to Python write hints.
-- **Left out:** that a change does one thing, and any figure for the size of a function or a file. The ADR says what would bring each back.
+- **Left out:** that a change does one thing. The ADR says what would bring it back. It left out size too, which §7.21 now covers.
 
 ### §7.20 A push is searched for secrets
 
@@ -461,6 +461,12 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **No file of accepted values:** a commit is scanned only until the remote has it, so an acceptance is needed for one push. The id is a hash of the value, and a weak password's can be guessed from it, so it is written nowhere.
 - **Why the person is asked on a board, once for a machine:** only they can install the program, and a line in a report is easy to miss. The person asked for it with the Go.
 - **Not a row of `check_cadence.py`:** it would come after the push too, and stop a merge for a value accepted with `ALLOW_SECRET`. It is the next step if *not scanned* turns out to be passed over.
+
+### §7.21 A rule of thumb on size
+
+- **Why it is said (TD-428, 2026-12-26):** nothing told a builder or a reviewer when a function or a file had grown too long. ShiftLead's source went from 133,777 to 189,155 lines in the 30 days to 2026-12-23, and its design for watching that growth (shiftlead#TD-3441) asks for the rule of thumb here, since it holds for any repo. The ADR under §7.15 to §7.19 had left size out until that work had shown something. It had shown nothing yet when the person was asked, and they said yes on 2026-12-25.
+- **The figures are rules of thumb, not findings.** Google's Python style guide asks for a second look at a function past about 40 lines, and pylint's default limit is 1,000 lines a file. In ShiftLead half the functions had 10 lines or fewer and nine in ten had 40 or fewer (2026-12-17). In agent-cadence's own Python scripts (`files/scripts` and `launcher`, without the vendored `ledgerboard`, 2026-12-25) the median of 1,376 functions was 10 lines and nine in ten had 37 or fewer; 113 were past 40, 21 past 100, and ten of the 29 files were past 1,000.
+- **Why advice and no check:** the reviews of 188 pull requests reported no fault of size, though none was asked to look, and a count that stops a merge gets code cut at the count and not by job. So the lead itself says it is advice, since a guide carries the lead alone.
 
 ## 8. Subagent discipline
 

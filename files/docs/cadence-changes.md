@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — A rule of thumb on how long a function or a file should be
+Do: look again at a function past 40 lines, have a reason for one past 100, and put a new job in a module of its own when the file is past 1,000 lines. Reviewing code: raise a breach as a question, labelled `minor`, and never block on it alone. Nothing counts lines, and nobody has to divide what is already long.
+See: cadence.md §7.21; TD-428.
+
 ## 2026-12-26 — The main-branch guard holds when a push's source is typed with spaces
 Do: rerun `agent-cadence run install_git_hooks.sh` once per clone (with no pin, `scripts/install_git_hooks.sh`), so the guard in the installed shim is the new one; until then only the hook the shim runs catches such a push, and nothing does where that hook cannot run.
 See: cadence.md §4.7; TD-406.

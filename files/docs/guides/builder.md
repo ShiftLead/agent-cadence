@@ -1,10 +1,10 @@
 <!-- SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/docs/guides/builder.md
      Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
-     Each line that opens with a bold § number is copied from that rule's lead in cadence.md, so that this page can be read whole with no tool: change the rule, then run `cadence_rule.py --guides --write`. -->
+     Each line that opens with a bold § number is copied from that rule's lead in cadence.md: change the rule, then run `cadence_rule.py --guides --write`. -->
 
 # Guide: a builder
 
-You take one ledger entry to a pull request that is reviewed and ready to merge. Read a rule's page with `agent-cadence rule 2.9`, or the launcher your brief names in its place; with none, `python3 files/scripts/cadence_rule.py 2.9` in a clone of agent-cadence at the pin. `agent-cadence path procedures/cadence.md` says where a procedure is; in the clone, it is under `files/docs/`.
+You take one ledger entry to a reviewed pull request, ready to merge. Read a rule's page with `agent-cadence rule 2.9`, or the launcher your brief names; with none, `python3 files/scripts/cadence_rule.py 2.9` in a clone of agent-cadence at the pin. `agent-cadence path procedures/cadence.md` finds a procedure (in the clone: `files/docs/`).
 
 ## Before you start
 
@@ -24,6 +24,7 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 - **§7.16** See each new test fail without the change it covers, and give every bug's fix such a test.
 - **§7.17** Remove what a change replaces in the same change, and correct every comment and document that still describes the old way.
 - **§7.19** Write a type hint that says what the value is, and cure a type error in the hint or the code, never by silencing it without a reason.
+- **§7.21** Look again at a function past 40 lines, have a reason for one past 100, and give a file past 1,000 lines no new job; this is advice and blocks no merge.
 
 ## Before it merges
 
@@ -40,17 +41,17 @@ You take one ledger entry to a pull request that is reviewed and ready to merge.
 - you finish part of an entry, or archive one: §2.7, §2.8
 - you write a test or a check: §7.11, §7.12
 - you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18
-- a push is refused for a secret, or was not scanned: §7.20
-- the precheck fails, waits or needs setting up: §4.12
+- a push is refused for a secret, or not scanned: §7.20
+- the precheck fails, waits or needs setup: §4.12
 - something waits on the person: §3.3, §3.5, §2.14
-- you have your change reviewed, and post the review: `procedures/cadence.md` step 3, §4.9
+- you have your change reviewed: `procedures/cadence.md` step 3, §4.9
 - you merge: `procedures/cadence.md` step 5, §4.2, §1.4
-- your change is deployed, or must be looked at later: §5.1, §6.1
-- you write down what you learned: §7.1, §7.2, §7.13
+- your change is deployed, or needs a later look: §5.1, §6.1
+- you learned something: §7.1, §7.2, §7.13
 - you start another agent: §8.1, §8.2
 - your forge is GitLab, or a command is marked *adapt per repo*: §4.14
 
 ## Example: an entry's title
 
 - **Good:** *A stopped team's lanes gain work and nothing says so*
-- **Bad:** *`_repo_hold`'s threshold (`> 3`) is untested* It names code, and not what goes wrong.
+- **Bad:** *`_repo_hold`'s `> 3` is untested* It names code, not the harm.
