@@ -117,11 +117,12 @@ board "$OWN" alex; item "$OWN" act "Lift of event (gone) on TD-007 was closed" "
 entry "$OWN" 1 "decision (alex)" '**Ask:** Ship the thing?'
 entry "$OWN" 2 "decision (sam)" "$(printf '%s\n\n%s\n\n%s\n\n%s' \
   '**Ask:** Rename it, as TD-002 says in docs/plans/TD-002-name.md and a/TD-002/b, or as TD-002.?' \
-  '**Context:** TD-005 decided the name (docs/plans/TD-005-name.md), and o/oth#TD-006 uses it.' \
+  '**Context:** TD-005 decided the name (docs/plans/TD-005-name.md), and o/oth#TD-006 uses it, as SL-007 does; UTF-8 is a word.' \
   '**Answers:** Rename as TD-005 — you follow TD-005 | Drop TD-008 — nothing is renamed | Not yet' '**Lifts:** Rename as TD-005 | Drop TD-008')"
 entry "$OWN" 3 "until $PAST"
 entry "$OWN" 4 "event (landed)" "$(printf '**Event (landed):** the PR lands.\ncheck: pr-merged o/oth#3')"
 entry "$OWN" 7 -
+printf 'Prefix: SL\n' >> "$OWN/docs/ledger/README.md"   # a prefix of its own beside TD
 publish "$OWN"; publish "$OTH"; git -C "$OTH" push -q "$OBARE" HEAD:refs/heads/main
 git -C "$OWN" push -q "$BARE" HEAD:refs/heads/main
 before=$(git -C "$OWN" rev-parse HEAD); : > "$GH_LOG"
@@ -155,7 +156,7 @@ ob=$(bshow "$OBARE" "notices/o-own-sweep-$TODAY")
 ! grep -q 'Rename it' <<< "$b" && grep -qF 'Rename it, as o/own#TD-002 says in docs/plans/TD-002-name.md and a/TD-002/b, or as o/own#TD-002.?' <<< "$ob" && grep -q 'Context:\*\* o/own#TD-002 decision (sam)' <<< "$ob" \
   && has "board github.com/o/oth: opened https://github.com/o/oth/pull/" \
   && ok "3c another repo's board: its item in a PR there, on notices/o-own-sweep-<date>, the entry named o/own#TD-n — a path's id left as written (TD-274)" || bad "3c: $out / $ob"
-grep -qF 'o/own#TD-005 decided the name (docs/plans/TD-005-name.md), and o/oth#TD-006 uses it' <<< "$ob" \
+grep -qF 'o/own#TD-005 decided the name (docs/plans/TD-005-name.md), and o/oth#TD-006 uses it, as o/own#SL-007 does; UTF-8 is a word' <<< "$ob" \
   && grep -qF '**Answers:** Rename as o/own#TD-005 — you follow o/own#TD-005 | Drop o/own#TD-008 — nothing is renamed | Not yet **Lifts:** Rename as o/own#TD-005 | Drop o/own#TD-008 ' <<< "$ob" \
   && ok "3g ... and so is every other entry its words, its context and its answers name (TD-420)" || bad "3g: $ob"
 grep -q "^oth: pr create --head notices/o-own-sweep-$TODAY --base main --title board: o/own's gate sweep $TODAY — 1 filed" "$GH_LOG" \
