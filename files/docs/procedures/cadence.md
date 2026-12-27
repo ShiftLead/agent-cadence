@@ -149,7 +149,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
         then raise the end-of-rounds item (§4.8.19, §4.8.20) through `board_edit.py add … --kind decide`, its
         detail's context opening with the synopsis's path, the review record's beside it. **In either**, before
         you ask, each fix no review has read is in the Fix of the build it concerns (*fixed, not reviewed; the builder
-        checks it*), and the mark is off a fix a review has read since (§4.8.20): no session may be sent after the `Go`. A
+        checks it*), and the mark is off a fix a review has read since (§4.8.20): no session may be sent after the `Go`. Where the item is up already and its builds lack such a fix, put it in now. A
         recommended `Hold: <note>` stands first with no default, and Recommended opens `Hold — <why>` (§4.8.19).
       - `revise` — revise the design as the findings show: write `Decided: pending` and the last
         round the Reviews table holds in `Holds:`; the revision's first round opens with its

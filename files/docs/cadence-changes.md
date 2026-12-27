@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-26 — A design's unread fixes go into its builds before you ask for the Go, not after it
-Do: before you raise the end-of-rounds item, put each fix no review has read into the Fix of the build it concerns (*fixed, not reviewed; the builder checks it*), and take the mark off one a review has read since. After a `Go` there is nothing to move, only the record's two lines to write. For an item already up, put them in now.
+Do: before you raise the end-of-rounds item, put each fix no review has read into the Fix of the build it concerns (*fixed, not reviewed; the builder checks it*), and take the mark off one a review has read since. No fix is left to move after a `Go`. Where an item of yours is up already, put them in now.
 See: cadence.md §4.8.20, §4.8.21; `procedures/cadence.md` step 3; TD-415.
 
 ## 2026-12-26 — A rule of thumb on how long a function or a file should be
