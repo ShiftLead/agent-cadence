@@ -23,7 +23,7 @@ docs/reviews/* a name your publish-names lists (Paul)
 # A board item and a sweep stamp name the machine they were written on, as the board's format says;
 # the machine's name is public (Paul, 2026-10-28).
 docs/user_attention/* this machine's short name (*) :: *Session:* * on *
-docs/user_attention/* this machine's short name (*) :: Swept*
+docs/ledger/README.md this machine's short name (*) :: Swept*
 
 # ShiftLead's own projects stay in the public tree (decided 2026-10-27).
 * a repo on this machine's roster (shiftlead)
