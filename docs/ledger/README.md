@@ -25,7 +25,7 @@ with `ledger.py step TD-n`, and either one with no entry, or whose entry already
 notes alone. The lines at the top say who may be asked (`People:`) and when the last sweep was (`Swept:`, §3.10);
 `Moved from:` is the move's own record and is never typed.
 
-Note: `files/docs/technical_debt.md` is the *template* seeded into consumer repos; THIS
+Note: `files/docs/ledger/README.md` is the *template* seeded into consumer repos; THIS
 directory is the live ledger for this repo. It was split from `docs/technical_debt.md` and
 `docs/technical_debt_archive.md` on 2026-10-28 (`ledger.py --split`, TD-160 step 5); each
 entry's history before then is in those two files' logs.
