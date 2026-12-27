@@ -671,7 +671,8 @@ def _register(root: str) -> None:
     """Append root to the roster, adopt's last step (cadence.md §9; the retired copy's too): idempotent, under
     flock, never a temp-dir repo onto a roster outside one; a failure is a warning, never fatal. Whether root
     is there already is read_registry()'s to say, so a line its readers take for root is never doubled, and a
-    path that would read back as another (a `#`, a blank at an end, a line break) is refused (TD-366)."""
+    path that would read back as another (a `#`, a blank at an end, a line break) is refused (TD-366). A last line
+    an editor left with no newline is ended first, or root would run on from it and both be lost (TD-412)."""
     import fcntl
     nudge = _nudge()
     d, reg = str(nudge.machine_dir()), str(nudge.registry_path())
@@ -685,12 +686,15 @@ def _register(root: str) -> None:
         return
     try:
         os.makedirs(d, exist_ok=True)
-        with open(reg, "a", encoding="utf-8") as f:
+        with open(reg, "ab+") as f:   # bytes: a text file cannot seek back from its end
             fcntl.flock(f, fcntl.LOCK_EX)
             if root in map(str, nudge.read_registry() or []):
                 print(f"  reg   already in machine registry ({reg})")
                 return
-            f.write(root + "\n")
+            if f.seek(0, os.SEEK_END):
+                f.seek(-1, os.SEEK_END)
+            unended = f.read(1) not in (b"", b"\n")
+            f.write(("\n" * unended + root + "\n").encode("utf-8"))   # at the end, wherever the read left off
         print(f"  reg   {root} -> machine registry ({reg})")
     except (OSError, ValueError) as e:
         print(f"  WARN  could not append to {reg} ({e}) — registration skipped; re-run adopt to retry")
