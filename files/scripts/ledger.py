@@ -2331,7 +2331,10 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
                             f"({LB._item_gate(pick[1])[0]}), which the board writer will not answer here: "
                             f"write its Context as a bare {I.spell(_num(tid), I.prefix(tid))} first, "
                             f"then lift — nothing was written: {pick[1].id} {pick[1].words[:80]!r}", 1)
-    if pick is not None and not LB._lifting(label, pick[1].lifts, pick[1].answers):
+    said = {label}   # another repo's board has the entry's answers with their ids qualified (qualify_item()): either lifts
+    if pick is not None and pick[0] != own:
+        said.add(qualify(label, repo, w.names))
+    if pick is not None and not any(LB._lifting(x, pick[1].lifts, pick[1].answers) for x in said):
         return w.say("set", f"refused — {label!r} does not lift the covering item (its Lifts: "
                             f"{', '.join(pick[1].lifts or ['Go'])}): {pick[1].id} {pick[1].words[:80]!r}", 1)
     suffix = ("no board item" if pick is None else None if pick[0] == own else f"board {names.get(pick[0], pick[0])}")
@@ -2493,7 +2496,7 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
             board_apply(LBB.plan_add(board, spec.pop("text"), **spec))
         for i in sorted(roots):
             opened.append(_notices_pr(roots[i], adds.get(i, []), closes.get(i, []), done_why, me, repo, gate, to,
-                                      by, said))
+                                      by, said, w.names))
     except (LB.Refused, LBL.Unusable, OSError, RuntimeError, subprocess.SubprocessError) as e:
         left = (f"; close the PR already opened: {', '.join(opened)}" if opened else "")
         try:
@@ -2522,21 +2525,35 @@ def _roster_root(url: str, name: str) -> Path | None:
     return None
 
 
-def bare_id(tid: str) -> re.Pattern:
-    """A bare ``tid`` in an item's words, which a writer filing on another repo's board qualifies as
-    ``<repo>#TD-n`` so that board does not read it as its own entry — never one inside a path or a name
-    (``docs/plans/TD-109-x.md``, ``a/TD-109/b``, ``TD-109.md``), while one ending a sentence (``… TD-109.``)
-    still is (TD-274; ShiftLead's copy of the rule is its TD-1868). Both writers use it: ``_notices_pr`` here and
-    gate_sweep.py's other-board writer."""
-    return re.compile(rf"(?<![#\w/.-]){re.escape(tid)}(?![\w/-]|\.\w)")
+def qualify(words: str, repo: str, listed: Sequence[str]) -> str:
+    """``words`` of this repo's as another repo's board takes them: each bare id with a prefix ``listed`` (this
+    ledger's), whichever entry it names, as ``<repo>#TD-n``, so that board does not read it as its own entry (§2.2,
+    TD-420). Left as written: an id qualified already, and one inside a path or a name (``docs/plans/TD-109-x.md``,
+    ``a/TD-109/b``, ``TD-109.md``), while one ending a sentence (``… TD-109.``) is bare (TD-274; ShiftLead's copy of
+    the rule is its TD-1868)."""
+    return re.sub(rf"(?<![#\w/.-]){I.bare(listed)}(?![\w/-]|\.\w)", lambda m: f"{repo}#{m.group(0)}", words)
+
+
+def qualify_item(item: Mapping, repo: str, listed: Sequence[str]) -> dict:
+    """An item to file on another repo's board, a copy with every word a person reads there through ``qualify()``:
+    its text, its detail block, its answers and the ``lifts`` that name them. Its ``context`` is the writer's own to
+    set: the sweep matches it against the entry's gate. Both writers use it: ``_notices_pr`` here and gate_sweep.py's
+    ``_other_board``."""
+    def fix(v: object) -> object:
+        if isinstance(v, str):
+            return qualify(v, repo, listed)
+        if isinstance(v, (list, tuple)):
+            return [fix(x) for x in v]
+        return {k: fix(x) for k, x in v.items()} if isinstance(v, Mapping) else v
+    return {k: fix(v) if k in ("text", "detail", "answers", "lifts") else v for k, v in item.items()}
 
 
 def _notices_pr(root: Path, specs: list[dict], closes: list, done_why: str, me: str, repo: str, gate: str,
-                to: str | None, by: str, said: str) -> str:
+                to: str | None, by: str, said: str, listed: Sequence[str]) -> str:
     """File ``specs`` on another roster repo's board, and close ``closes`` there (items as read at its
     ``origin/<default>``), by a PR in that repo (TD-226): a temporary worktree at that ref (gate_sweep.py's
     ``Scratch``, its checkout never touched), each close a ``done`` (which keeps every line where it was), each
-    item added with ``Context:`` (and any bare ``TD-n`` in its words) naming ``<repo>#TD-n``, pushed on
+    item added with ``Context:`` (and every bare id in its words, of a prefix ``listed``) naming ``<repo>#TD-n``, pushed on
     ``notices/<repo>-<TD-n>-<new person | override>`` and opened on that repo's forge (``gh`` run there) —
     left open for its review, never merged from here. Its URL; RuntimeError (or the forge's) when it could not."""
     # sibling SYNC scripts, imported here: gate_sweep imports this module
@@ -2547,7 +2564,6 @@ def _notices_pr(root: Path, specs: list[dict], closes: list, done_why: str, me: 
     default = N.default_branch(root)
     slug = lambda s: re.sub(r"[^A-Za-z0-9._-]+", "-", s).strip("-")   # noqa: E731
     branch = f"notices/{slug(repo)}-{me}-{slug(to[len('decision ('):-1]).lower() if to else 'override'}"
-    bare = bare_id(me)   # a bare TD-n on that board would read as its own
     try:
         be = F.backend(root, cwd=root)   # gh infers the repo from its directory: that repo's, never this one
     except F.ForgeUnreadable as e:
@@ -2558,17 +2574,13 @@ def _notices_pr(root: Path, specs: list[dict], closes: list, done_why: str, me: 
             LBB.apply(LBB.plan_edit(board, "done", it.id, why=done_why))
         filed: list[str] = []   # the PR body's lines, in the words the board got
         for spec in specs:
-            s = dict(spec)
+            s = qualify_item(spec, repo, listed)
             s["context"] = re.sub(rf"^{I.ID}", xid, s["context"])
-            s["text"] = bare.sub(xid, s["text"])
-            if s.get("detail"):
-                s["detail"] = {k: [bare.sub(xid, x) for x in v] if isinstance(v, list) else bare.sub(xid, v)
-                               for k, v in s["detail"].items()}
             filed.append(f"- [{s['kind']}] {s['text']}")
             LBB.apply(LBB.plan_add(board, s.pop("text"), **s))
         what = f"moved to {to}" if to else "lifted by override"
         subject = f"board: {xid} {gate} {what} — the notices ({repo}'s ledger.py set)"
-        body = (f"`ledger.py set` in {repo} changed {xid}'s `{gate}` ({what}, by {by}: {bare.sub(xid, said)}), and the notices it owes "
+        body = (f"`ledger.py set` in {repo} changed {xid}'s `{gate}` ({what}, by {by}: {qualify(said, repo, listed)}), and the notices it owes "
                 f"belong on this repo's board, whose `People:` names the person (agent-cadence#TD-226):\n\n"
                 + "\n".join([*(f"- close: {it.id} {it.words[:80]}" for it in closes), *filed])
                 + f"\n\nThis PR belongs with {repo}'s PR carrying that ledger change: merge it once that one is "

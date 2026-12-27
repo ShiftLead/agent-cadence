@@ -84,7 +84,7 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
 - **Another roster repo's board** gets its items and closes as one PR in that repo (TD-229, as ``ledger.py
   set``'s notices do): a temporary worktree of its clone at its ``origin/<default>``, the branch
   ``notices/<this repo>-sweep-<UTC date>``, opened on that repo's forge and left for its review; each item's
-  ``Context:`` (and a bare ``TD-n`` in its words) names ``<this repo>#TD-n``. Nothing while an earlier such
+  ``Context:`` (and every bare ``TD-n`` in its words) names ``<this repo>#TD-n``. Nothing while an earlier such
   PR from this repo is open there, and nothing on a board more visible than this repo (the items carry this
   repo's entries' words; each repo's visibility is read on its own forge, github.com or GitLab, as the event
   checks read it); each is said. That clone is not fetched either: its PR is built on its ``origin/<default>``
@@ -134,7 +134,6 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta, timezone
-from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -632,18 +631,14 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
             path = str(wt / LB.BOARD_V2_PATH)   # the stub names the directory; a v2 board is refused (split first)
             _writable(path, board)
             filed: list[str] = []   # the PR body's lines, in the words the board got
+            names = I.here()   # this ledger's prefixes, as plan() spoke them
             for it in items:
                 # sweep() writes the Context as <repo>#TD-n; a bare TD-n in the words would read as that repo's own
-                m = re.match(rf"\S+#({I.ID})\b", it["context"])
-                bare = L.bare_id(m.group(1)) if m else None
-                fix = partial(bare.sub, f"{repo.lower()}#{m.group(1)}") if m and bare else (lambda x: x)
-                detail = ({k: [fix(x) for x in v] if isinstance(v, list) else fix(v)
-                           for k, v in it["detail"].items()} if it["detail"] else None)
-                text = fix(it["text"])
-                filed.append(f"- file: [{it['kind']}] {text} — Context: {it['context']}")
-                LBB.apply(LBB.plan_add(path, text, due=today_local.isoformat(), context=it["context"],
+                it = L.qualify_item(it, repo.lower(), names)
+                filed.append(f"- file: [{it['kind']}] {it['text']} — Context: {it['context']}")
+                LBB.apply(LBB.plan_add(path, it["text"], due=today_local.isoformat(), context=it["context"],
                                        kind=it["kind"], answers=it["answers"], default=it["default"],
-                                       detail=detail, lifts=it["lifts"], session=session, host=by,
+                                       detail=it["detail"], lifts=it["lifts"], session=session, host=by,
                                        today=today_local, tool="gate-sweep"))
             closed = 0
             for key in _closes(path, keys):
