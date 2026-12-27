@@ -3076,9 +3076,9 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     if since or fails:
         more = f" (+{len(fails) - 2} more)" if len(fails) > 2 else ""
         spec = "The merge check of a moved ledger" if moved else "The merge gate's verdicts"
-        rule = f"ledgerboard SPEC *{spec}*: a gate is lifted by its person's answer; " if fails else ""
+        rule = f" (ledgerboard SPEC *{spec}*: a gate is lifted by its person's answer; cadence.md §3.4.3)" if fails else " (cadence.md §3.4.3)"
         return row("gates", "fail", "; ".join([*since, *fails[:2]]) + more
-                   + f" ({rule}cadence.md §3.4.3)" + tail)
+                   + rule + tail)
     if moved:
         return row("gates", "pass", "every person's gate removed is accounted for, and every one added has its sentence, "
                    "an answer that lifts it (a decision) and a person the ledger's People: lists" + tail)
