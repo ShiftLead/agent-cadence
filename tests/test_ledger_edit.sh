@@ -345,6 +345,23 @@ lp edit TD-004 --section Answers --from "$TMP/ans.md" >/dev/null 2>"$TMP/err"; r
 printf 'Go — a session builds it | Hold — you say what changes first\n' > "$TMP/ans.md"
 lp edit TD-004 --section Answers --from "$TMP/ans.md" >/dev/null 2>"$TMP/err" && grep -q '^\*\*Answers:\*\* Go — a session builds it' "$L/TD-004.md" \
   && ok "answers that each say who acts are written" || bad "answers ok: $(cat "$TMP/err")"
+# TD-410: the writer takes a section's name with its colon, in any case; the check reads the name the same way
+cp "$L/TD-004.md" "$TMP/td4b"
+printf 'Go — a session builds it | Hold\n' > "$TMP/ans.md"
+for name in "Ask:" "ask :" "Ask: :" $'Ask: :\n' $'Ask: :\f'; do
+  lp edit TD-004 --section "$name" --from "$TMP/stmt.md" >/dev/null 2>"$TMP/err"; rc=$?
+  [ $rc -eq 1 ] && grep -q 'refused — the Ask: rule 1: .*does not end in ?' "$TMP/err" && cmp -s "$L/TD-004.md" "$TMP/td4b" \
+    && ok "edit --section $(printf %q "$name") refuses a statement as --section Ask does, writing nothing" || bad "'$name' (rc=$rc): $(cat "$TMP/err")"
+  cp "$TMP/td4b" "$L/TD-004.md"
+done
+lp edit TD-004 --section Answers: --from "$TMP/ans.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && grep -q 'refused — the Answers: rule 2: answer 2 names nobody who acts' "$TMP/err" && cmp -s "$L/TD-004.md" "$TMP/td4b" \
+  && ok "edit --section Answers: refuses an answer that names nobody who acts, writing nothing" || bad "Answers: (rc=$rc): $(cat "$TMP/err")"
+cp "$TMP/td4b" "$L/TD-004.md"
+lp edit TD-004 --section Context: --from "$TMP/ctx3.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 0 ] && grep -q "warning — the Ask's context: rule 4: .*cache.py" "$TMP/err" && grep -qx '\*\*Context:\*\* Run `cache.py` by hand.' "$L/TD-004.md" \
+  && ok "edit --section Context: warns of its code (rule 4) and still writes" || bad "Context: (rc=$rc): $(cat "$TMP/err")"
+cp "$TMP/td4b" "$L/TD-004.md"
 out=$(cd "$DC/files/scripts" && python3 -c '
 import ledgerboard as LB, person_text as PT
 a = ["Go — a session builds it"]
