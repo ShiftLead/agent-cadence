@@ -92,6 +92,11 @@ appended '/srv/z\n/srv/a' '/srv/z\n/srv/a\n' "a last line with no newline is end
 appended '/srv/a\n# caf\303\251' '/srv/a\n# caf\303\251\n' "a last comment with no newline does not swallow the new repo"
 appended '/srv/a\n' '/srv/a\n' "a last line that has its newline gains no blank line after it"
 appended '' '' "an empty roster gains no blank line"
+# a path that is not UTF-8 is said and never written changed: the file is left as it was, unended line and all
+printf '/srv/a' > "$TMP/end/repos.txt"
+out=$(CADENCE_TEMP_ROOTS=/nonexistent AGENT_CADENCE_REG_DIR="$TMP/end" reg "$(printf '/srv/caf\351')")
+grep -q "WARN  could not append" <<< "$out" && ! grep -q "  reg   " <<< "$out" && [ "$(cat "$TMP/end/repos.txt")" = "/srv/a" ] \
+    && ok "a path that is not UTF-8 is a WARN, and the roster is untouched" || bad "not UTF-8: roster='$(cat "$TMP/end/repos.txt")' $out"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
