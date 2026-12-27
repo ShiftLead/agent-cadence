@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-27 — In a repo whose ledger holds the person's questions, the push scanner is asked about on an entry
+Do: when the line at a session's start says to run `check_secrets.py --ask`, run it in such a repo too, and carry the ledger entry it files or archives in your pull request. Archive an answered one by hand only in the pull request that turns the search off.
+See: cadence.md §7.20; `check_secrets.py --help`; TD-435.
+
 ## 2026-12-26 — A repo's move, or a pull request from before it, fails when the default branch has gone on without it
 Do: when the `gates` row says the default branch has changed since the move was made, rebase, then run `ledger.py take-board --put-back`, `migrate-body`, and `take-board` until it exits 0. When it says *this repo has moved*, rebase. When it says `git fetch origin` failed, run it again: it reads *unknown* until the fetch works.
 See: cadence.md §3.4.3; `check_cadence.py --help`; TD-452.

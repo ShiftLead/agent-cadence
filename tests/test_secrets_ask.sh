@@ -1,62 +1,16 @@
 #!/usr/bin/env bash
 # check_secrets.py --ask, and the lines the attention report prints about a scanner that is not installed (TD-378,
 # cadence.md §7.20; the table is section 3 of docs/plans/2026-12-23-a-push-is-searched-for-secrets.md): one question for a
-# machine, on the board of whichever repo's session came first. Each state below is a made board and a made record, its days
+# machine, on the board of whichever repo's session came first, or on its ledger
+# where that asks (tests/test_secrets_ask_ledger.sh). Each state below is a made board and a made record, its days
 # counted back from today; for each, --due-only has a line exactly when --ask has something to do. Offline.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 . "$DC/tests/fixtures/secrets_repo.sh"
-if [ -e /.dockerenv ] || [ -e /run/.containerenv ]; then echo "SKIP: --ask does nothing in a container"; echo "---- 0 passed, 0 failed"; exit 0; fi
-EDIT="$S/board_edit.py"; NUDGE="$S/nudge_user_attention.py"
-ago() { date -d "$1 days ago" +%F; }
-INST="I'll install it"; OFFA="Turn the search off for this repo"; LATER="Not yet"
-export PATH="$BARE"   # no scanner, but where a case says so
+. "$DC/tests/fixtures/secrets_ask.sh"
 
-mkboard() {   # <dir>: a repo with a v3 board, on a bare origin
-    git init -q --bare -b main "$1.git"; git clone -q "$1.git" "$1" 2>/dev/null; git -C "$1" checkout -q -b main 2>/dev/null
-    mkdir -p "$1/docs/user_attention"
-    printf '# board\n\nLedgerboard: 3\n\nPeople: Pat\n' > "$1/docs/user_attention/README.md"
-    printf '# board\n\nLedgerboard: 3\n\nThis board is the directory [user_attention/](user_attention/), one file per item (ledgerboard v3.0).\n' > "$1/docs/user_attention.md"
-    git -C "$1" add -A; git -C "$1" commit -qm base; git -C "$1" push -q origin main 2>/dev/null
-}
-mkboard "$TMP/tmpl"
-# fresh: a new pair of repos, a and b, with a roster that lists them and no record; each case has its own directory
-nth=0
-fresh() {
-    local x; nth=$((nth+1)); C="$TMP/case$nth"; A="$C/a"; B="$C/b"
-    export AGENT_CADENCE_REG_DIR="$C/reg"; REC="$C/reg/secrets-asked.json"; mkdir -p "$C/reg"
-    for x in a b; do cp -r "$TMP/tmpl" "$C/$x"; cp -r "$TMP/tmpl.git" "$C/$x.git"; git -C "$C/$x" remote set-url origin "$C/$x.git"; done
-    printf '%s\n%s\n' "$A" "$B" > "$C/reg/repos.txt"
-}
-ask() { out=$(cd "$1" && "$CS" --ask 2>&1); rc=$?; }
-line() { ln=$(cd "$1" && python3 "$NUDGE" --report --due-only --own-board docs/user_attention.md "${@:2}" 2>/dev/null | grep -i betterleaks); }
-nitems() { [ ! -d "$1/docs/user_attention" ] && echo 0 || find "$1/docs/user_attention" -maxdepth 1 -name '20*.md' | wc -l; }
-item_of() { find "$1/docs/user_attention" -maxdepth 1 -name '20*.md'; }
-dirty() { git -C "$1" status --porcelain; }
-land() { git -C "$1" add -A; git -C "$1" commit -qm "${2:-board}" >/dev/null; git -C "$1" push -q origin HEAD:main 2>/dev/null; git -C "$1" fetch -q; }
-# question <repo> <days ago filed> [<answer> <days ago>] : one on its board at origin, in the record; sets id
-question() {
-    id="$(ago "$2")-$(printf '%08x' $((RANDOM * 65536 + RANDOM)))"
-    "$EDIT" add --board "$1/docs/user_attention.md" --no-commit --id "$id" --today "$(ago "$2")" --kind decide --text "**Install it?**" --context "cadence.md §7.20" \
-        --due "$(ago "$2")" --answer "$INST — you install it" --answer "$OFFA — a session turns it off" --answer "$LATER — a session asks again" --default 0 \
-        --detail '{"context": "c.", "question": "q?", "recommended": "r."}' >/dev/null || bad "fixture: add"
-    [ $# -lt 3 ] || "$EDIT" decide --board "$1/docs/user_attention.md" --no-commit --id "$id" --answer "$3" --by Pat --today "$(ago "$4")" >/dev/null || bad "fixture: decide"
-    land "$1"; record "$1" "$id" "$(ago "$2")"
-}
-close() { "$EDIT" done --board "$1/docs/user_attention.md" --no-commit --id "$2" --today "$(ago "$3")" >/dev/null || bad "fixture: done"; land "$1"; }
-record() {
-    python3 - "$REC" "$@" <<'PY'
-import json, os, sys
-p, root, i, filed = sys.argv[1:]
-d = json.load(open(p)) if os.path.exists(p) else {"questions": []}
-d["questions"].append({"root": root, "id": i, "filed": filed})
-json.dump(d, open(p, "w"))
-PY
-}
-listed() { python3 -c 'import json,sys; print(" ".join(q["id"] for q in json.load(open(sys.argv[1]))["questions"]))' "$REC"; }
-isopen() { [ -f "$1/docs/user_attention/$2.md" ]; }
 # state <label> <repo> <file|close|both|none> [<id to close>]: --due-only and --ask agree, and --ask does that and no more
 state() {
     local label="$1" r="$2" want="$3" i="${4:-}" n0 n1 did=none had=0 said=none
@@ -153,11 +107,6 @@ N="$TMP/noboard"; git init -q -b main "$N"; git -C "$N" commit -q --allow-empty 
 [ "$rc" = 0 ] && grep -q "nothing to ask or close: this repo has no board" <<< "$o" && [ -z "$ln" ] && [ ! -e "$N/docs" ] && ok "6f a repo with no board" || bad "6f $o / $ln"
 
 # --- 7) what cannot be read is said by both, and nothing is filed or closed
-unknown() {   # <label> <repo> <fixed string>
-    local n0; n0=$(nitems "$2"); line "$2"; ask "$2"
-    [ "$rc" = 4 ] && grep -qF "$3" <<< "$out" && grep -qF "cannot be read" <<< "$out" && grep -qF "⚠ not known whether the person was asked about betterleaks on this machine: " <<< "$ln" && grep -qF "$3" <<< "$ln" \
-      && [ "$(nitems "$2")" = "$n0" ] && [ -z "$(dirty "$2")" ] && ok "7 $1: said by both, nothing written" || bad "7 $1: rc=$rc $out / $ln"
-}
 fresh; echo '{"questions": [' > "$REC"; unknown "a record that is no JSON" "$A" "$REC"
 echo '{"questions": [{"root": "/x"}]}' > "$REC"; unknown "a record of another shape" "$A" "$REC"
 fresh; question "$A" 40 "$INST" 30; sed -i 's/^Ledgerboard: 3/Ledgerboard: 9/' "$A/docs/user_attention/README.md"; land "$A"; unknown "another repo's board in a newer format" "$B" "a's board"
@@ -180,11 +129,6 @@ full() { fl=$(cd "$TMP" && python3 "$NUDGE" --report "$@" 2>/dev/null | grep -c 
 fresh; full; a=$fl; PATH="$WITH:$BARE" full; b=$fl; echo 'secret-scan = "off"' > "$A/docs/cadence.toml"; full; c=$fl; cp "$A/docs/cadence.toml" "$B/docs/"; full; d=$fl
 [ "$a$b$c$d" = 1010 ] && ok "10 the full report: one line, none with the program there or with every repo off" || bad "10 $a$b$c$d"
 fresh; full --json; j=$fl; full --due-only; [ "$j$fl" = 10 ] && ok "10b in --json too, and never in --due-only" || bad "10b $j$fl"
-
-# --- 11) a repo whose ledger holds what needs the person: its board takes notes alone, so nothing is filed there (TD-394)
-fresh; mkdir -p "$A/docs/ledger"; printf '# Ledger\n\nLedgerboard: 4\nPeople: Pat\n' > "$A/docs/ledger/README.md"; land "$A" moved
-state "11 a moved repo's board" "$A" none
-grep -q "nothing to ask.*takes notes alone.*ledger.py new --question" <<< "$out" && ok "11b ... and --ask names the ledger's road" || bad "11b $out"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
