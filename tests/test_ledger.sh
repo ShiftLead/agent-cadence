@@ -564,6 +564,25 @@ xone "one whose repo here has no ledger" bare#TD-001 error "cannot resolve bare#
 xone "one whose name two repos here share" twin#TD-001 error "2 roster repos are named twin"
 for d in a b; do git init -q "$TMP/xr/$d/twin"; git -C "$TMP/xr/$d/twin" remote add origin https://example.invalid/o/twin.git; done
 xone "one whose owner/name two clones here share" o/twin#TD-001 error "2 roster repos are named o/twin"
+# TD-455: a repo here whose ledger, or archive, declares a newer major than this ledgerboard reads is a note that names
+# the bump, even where its files also read as faulty; a fault of a version this one reads, or text in a faulty file, is not
+xv2() { # repo, its README's version line, TD-003.md's text
+  mkdir -p "$TMP/xr/$1/docs/ledger"; printf '# ledger\n\n%s\n' "$2" > "$TMP/xr/$1/docs/ledger/README.md"; printf '%s\n' "$3" > "$TMP/xr/$1/docs/ledger/TD-003.md"
+  echo "$TMP/xr/$1" >> "$TMP/reg/repos.txt"
+}
+XGOOD=$'## TD-003: x\n\n**Status:** Open'; NEWER="is not checked — its ledger declares Ledgerboard: 99, newer than the"
+xv2 new "Ledgerboard: 99" "$XGOOD"; xv2 newbad "Ledgerboard: 99" "no heading"; xv2 oldbad "Ledgerboard: 2" "no heading"; xv2 said "" $'Ledgerboard: 99\n\nno heading'
+mkdir -p "$TMP/xr/newarch/docs" "$TMP/xr/newfile/docs"; printf '%s\n' "$TMP/xr/newarch" "$TMP/xr/newfile" >> "$TMP/reg/repos.txt"
+printf '# ledger\n\n%s\n' "$XGOOD" > "$TMP/xr/newarch/docs/technical_debt.md"; printf '# archive\n\nLedgerboard: 99\n' > "$TMP/xr/newarch/docs/technical_debt_archive.md"
+printf '# ledger\n\nLedgerboard: 99\n\n%s\n' "$XGOOD" > "$TMP/xr/newfile/docs/technical_debt.md"
+for r in new newbad newarch newfile; do xone "one whose repo here ($r) has a ledger in a newer format" $r#TD-003 info "$r#TD-003 $NEWER"; done
+xone "one its repo in a newer format may not have" new#TD-999 info "new#TD-999 $NEWER"
+{ printf '# ledger\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open' "**Blocked by:** newbad#TD-003"; } > "$CL"; out=$(chk)
+grep -q "the cure is an \`agent-cadence bump\` in this repo (cadence.md §2.12.7); the block stays" <<< "$out" && ok "--check: the note names the bump, in this repo" || bad "bump note: $out"
+out=$(cd "$C" && python3 "$LEDGER_PY" --pickable --json); python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert not d["pickable"] and d["blocked"][0]["blocked_by"]==["newbad#TD-003"], d' "$out" \
+  && ok "--pickable: an entry waiting on a ledger in a newer format stays blocked" || bad "newer pickable: $out"
+xone "one whose repo here has faulty files in a format this one reads" oldbad#TD-003 error "must open with its one"
+xone "one whose repo here has a faulty file that says Ledgerboard: 99" said#TD-003 error "must open with its one"
 rm "$TMP/reg/repos.txt"
 { printf '# ledger\n\nFields: Owner\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open'; } > "$CL"; one "a Fields: line it cannot read" fields-decl null
 # ℹ lines stay information without --since: a written Pickable that disagrees, an undeclared field

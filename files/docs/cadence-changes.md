@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-27 — The ledger check passes when another repo's ledger has moved to a newer format
+Do: read an ℹ *is not checked* line that names a newer `Ledgerboard:` as no fault of the entry: this repo's pin is too old to read that repo's ledger. Never drop the blocker for it; the block stays. The cure is an `agent-cadence bump` in this repo.
+See: cadence.md §2.4.2, §2.12.2, §2.12.7; TD-455.
+
 ## 2026-12-27 — A defect names what let it through: its pull request, its design, or `unknown`
 Do: where `review-outcomes` is on, write `**Escaped from:**` on every defect you file: `#<n>`, the pull request that brought it in (`git blame`), `TD-n` where the design was wrong, or `unknown` after one look, never a guess. Where it is off, only a defect a design's review should have caught needs the line, as before. Fixing a defect, correct its line if you learned better.
 See: cadence.md §2.13, §9.18.2; TD-432.
