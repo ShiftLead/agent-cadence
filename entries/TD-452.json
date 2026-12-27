@@ -3,25 +3,81 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-452",
+ "holder": null,
  "branch": "build-td-452",
  "pr": 552,
  "entered_at": "2026-12-27T06:17:37Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-452",
+   "to": "merge",
+   "head": "4178844ad6d6fce2dc5f73b07d69cc7993fa795b",
+   "run": {
+    "session": "ao-agent-cadence-build-td-452",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T06:17:37Z",
+    "ended": "2026-12-27T07:28:42Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 6543411,
+      "cache_write": 188386,
+      "input": 90,
+      "output": 39284,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6018
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 1761241,
+      "cache_write": 255876,
+      "input": 42,
+      "output": 29497,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4947
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-27T07:28:42Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "spent_before": {
   "ao-agent-cadence-build-td-452": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "last_step": null,
+ "check_waits": null,
+ "merging": {
+  "head": "4178844ad6d6fce2dc5f73b07d69cc7993fa795b",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
