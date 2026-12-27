@@ -53,5 +53,5 @@ You take one ledger entry to a reviewed pull request, ready to merge. Read a rul
 
 ## Example: an entry's title
 
-- **Good:** *A stopped team gains work and nothing says so*
-- **Bad:** *`_repo_hold`'s `> 3` is untested* It names no harm.
+- **Good:** *A stopped team's lanes gain work and nothing says so*
+- **Bad:** *`_repo_hold`'s `> 3` is untested* It names code, not the harm.
