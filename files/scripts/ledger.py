@@ -172,8 +172,8 @@ adds an id: then it asks origin for the counter (``git ls-remote``, and a fetch 
 2 when the ledger, or ``--since``'s ref, cannot be read or the arguments are unusable, or the
 ledger or archive declares a newer major of the format than the ``ledgerboard`` package reads
 (``Ledgerboard: N``, TD-133) — then nothing was read. A cross-repo blocker whose ledger declares
-one stays blocked, and says why. One in a repo this machine does not have stays blocked too, and ``--check`` notes that
-it was not checked, which is no error (TD-421). A detector,
+one stays blocked, and says why; so does one in a repo this machine does not have. ``--check`` notes that either
+was not checked, which is no error (TD-421, TD-455). A detector,
 never a gate (cadence.md §7): ``--check`` is what lets a caller choose to gate on it.
 
 ``--pickable``, ``--list``, ``--counts``, ``--fields`` and ``--summary`` are ledgerboard's reports
@@ -453,7 +453,9 @@ class Roster:
         self._no_file = False   # no roster file at all; set with _roots
         self._paths: dict[Path, tuple[str, str]] | None = None
         self._read: dict[Path, dict] = {}
-        self.absent: dict[str, str] = {}   # each item resolve() found no clone for here -> why (TD-421)
+        # each item resolve() could not look up for a cause that is not the ledger's -> why, as check()'s note says it:
+        # no clone of its repo here (TD-421), or its ledger in a newer major than this one reads (TD-455)
+        self.unchecked: dict[str, str] = {}
         # The one object to hand ledgerboard: its one_run() shares a judgement only between calls given the same
         # resolver object, and each `roster.resolve` is a new bound method (TD-353).
         self.resolver: LB.Resolve = self.resolve
@@ -500,17 +502,22 @@ class Roster:
                 io = (lambda p: fls(str(root / p))), (lambda p: fread(str(root / p)))
             rel = ledger_at(root, io)
             led, arch = read_pair(rel, ARCHIVE_REL if rel == LEDGER_REL else None, io)
-            newer = v2_unread(rel, io)
+            # The declared version first: a newer format's files may read as faulty to this one (TD-455). A directory
+            # declares it in its README.md alone, so no text of a faulty entry file is taken for it.
+            tops = {rel: led or "", ARCHIVE_REL: arch or ""} if rel == LEDGER_REL else \
+                {rel: io[1](f"{rel}/{LB.LEDGER_README}") or ""}
+            major = max(LB.format_major(t) for t in tops.values())
+            try:   # a ledger in a newer format is not read at all (TD-133): the block stays
+                for where, text in tops.items():
+                    N.checked(text, where)
+                newer = v2_unread(rel, io)
+            except N.FormatTooNew as e:
+                newer = str(e)
             if newer:
                 led, arch = None, None
-            try:   # a ledger in a newer format is not read at all (TD-133): the block stays
-                N.checked(led or "", rel)
-                N.checked(arch or "", ARCHIVE_REL if rel == LEDGER_REL else f"{rel}/{LB.LEDGER_ARCHIVE}")
-            except N.FormatTooNew as e:
-                newer, led, arch = str(e), None, None
             self._read[root] = {"source": ref if has_ref else "working tree", "readable": led is not None, "rel": rel,
                                 "prefixes": I.names(led), "text": led or "",
-                                "newer": newer, "live": _heading_nums(led), "archived": _heading_nums(arch),
+                                "newer": newer, "major": major, "live": _heading_nums(led), "archived": _heading_nums(arch),
                                 "resolved": _resolved_dates(arch), "statuses": _archived_statuses(arch)}
         return self._read[root]
 
@@ -551,9 +558,13 @@ class Roster:
             out["why"] = why or f"its clone {root} is not on this machine"
             out["absent"] = root is not None or not self._hits(repo)   # two of the name are here: the id's fault
             if out["absent"]:
-                self.absent[item] = out["why"]
+                self.unchecked[item] = out["why"]
             return out
         st = self.state(root, tid, repo)
+        major = self._repo(root)["major"]
+        if major > LB.FORMAT_MAJOR:
+            self.unchecked[item] = (f"its ledger declares Ledgerboard: {major}, newer than the {LB.FORMAT_MAJOR} this repo's "
+                                    "agent-cadence reads; the cure is an `agent-cadence bump` in this repo (cadence.md §2.12.7)")
         out.update(root=str(root), source=st["source"], state=st["state"], why=st["why"], resolved=st["resolved"])
         out.update({k: st[k] for k in ("status", "successor") if k in st})
         return out
@@ -580,15 +591,16 @@ def check(ledger: str, archive: str, old: str | None = None, roster: Roster | No
     for v2.4 is gone, TD-222.)
 
     TD-421: a blocker in a repo this machine does not have is no fault of the ledger's, so its ``cross-repo`` flag is
-    an ℹ note that it was not checked. One whose repo is here and lacks the entry, cannot be read, or shares its
-    name with another stays an error."""
+    an ℹ note that it was not checked. TD-455: so is one whose repo is here with a ledger in a newer major than this
+    ledgerboard reads, a fault of this repo's old pin. One whose repo is here and lacks the entry, has a ledger that
+    cannot be read for any other cause, or shares its name with another stays an error."""
     roster = roster or Roster()
     recs = LB.check(ledger, archive, old, roster.resolver, rank_text=rank_text, today=_today(today))
     for r in recs:
         if r["kind"] == "cross-repo":
             item = r["text"].split(": cannot resolve ", 1)[-1].split(" — ", 1)[0]
-            if item in roster.absent:
-                r.update(level="info", text=f"ℹ {r['id']}: {item} is not checked — {roster.absent[item]}; the block stays")
+            if item in roster.unchecked:
+                r.update(level="info", text=f"ℹ {r['id']}: {item} is not checked — {roster.unchecked[item]}; the block stays")
     return recs
 
 

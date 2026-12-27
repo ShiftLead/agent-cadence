@@ -232,7 +232,8 @@ never a fake pass):
               it, naming `ledger.py fmt TD-n` (TD-201; a merged one is not judged on
               form, so the --since sweep does not fail PRs merged before the rule). A
               `<repo>#TD-NNN` this machine cannot resolve is named, never a fail (it is
-              a fact about the machine's roster). Commits not in this clone, or no
+              a fact about the machine's roster, or about this repo's pin where that ledger
+              is in a newer format, TD-455). Commits not in this clone, or no
               `ledger.py` beside this script: not checked, and the row says so.
               On an OPEN PR that touches the ledger or archive, its new ids (in its
               head's ledger and archive, not in its merge-base's — an archive move is
