@@ -2,7 +2,7 @@
 # TD-395: the cadence check in a moved repo, one whose ledger declares `Ledgerboard: 4` at the PR's base, so that what
 # needs the person is on its entries and no board item stands beside it: the `gates` row, the review row's
 # `person-write` carve-out (check_cadence.py row_person_write_pr), the `person`, `reach` and `board` rows, and the PR that
-# moves a repo. Every write is made by ledgerboard's own planners, then landed as a commit the rows read.
+# moves a repo, with what the default branch has gained since it was made (TD-452). Every write is made by ledgerboard's own planners, then landed as a commit the rows read.
 # The verdicts' own cases are ledgerboard's fixtures (test_ledgerboard_fixtures.sh); a repo that has not moved is
 # test_gates_row.sh's, test_lift_pr.sh's, test_board_delegates.sh's and test_reach_row.sh's.
 # Offline: temp git repos, a stub forge, a temp HOME; dates derive from the run date (TD-24).
@@ -83,7 +83,7 @@ def repo(name, files):
     git("remote", "add", "origin", f"https://github.com/o/{name}.git")
     put(files)
     publish("base")
-    C._FETCHED = {root}
+    C._FETCHED, C._UNFETCHED = {root}, {}
 
 
 def publish(subject):
@@ -676,6 +676,194 @@ expect("not moved: a decision still wants its board item", "gates", pr(edited("T
 expect("not moved: the ledger README's People: is nobody's", "person", pr({"docs/ledger/README.md": OLD_README + "People: Lee\n"}), "na")
 expect("not moved: the board's still is the person's", "person", pr({f"{BOARD}/README.md": f"# Board\n\nLedgerboard: 3\n{LINES.replace('Robin', 'Lee')}"}), "fail", "the board's People: is the person's")
 expect("not moved: a person's write is no carve-out", "review", pr(edited("TD-001", ("Do the work.", "Do it.")), title=P("answer TD-001")), "fail")
+
+# --- 9b. what the default branch has gained since the move was made (TD-452)
+SINCE = "the default branch has changed since this move was made: "
+
+
+def later(*writes, on=None):
+    """The default branch with ``writes`` landed on it after the move was made; ``on`` a commit to start from."""
+    git("update-ref", "refs/remotes/origin/main", on or base)
+    fresh()
+    for w in writes:
+        w() if callable(w) else put(w)
+    publish("landed since")
+    return git("rev-parse", "HEAD")
+
+
+def items():
+    return {it.words: it for it in LB.load_board(BOARD, lambda d: LBL.fs_ls(d), LBL.fs_read).items}
+
+
+def rewritten(words, a, b):
+    path = f"{BOARD}/{next(it for w, it in items().items() if words in w).path}"
+    with open(path) as f:
+        text = f.read()
+    assert a in text, (path, a)
+    put({path: text.replace(a, b)})
+
+
+def closed(words):
+    r = board("done", BOARD, "--id", next(it.id for w, it in items().items() if words in w), "--why", "over")
+    assert r.returncode == 0, r.stderr
+
+
+def asked_on_one():
+    put(edited("TD-001", ON, (question[0], question[1].replace("warm the cache", "paint the shed")), log=[f"gate added: {D}"]))
+    ask_item("Shall we paint the shed?", f"TD-001 {D}")
+
+
+def named(p, what, status, *things):
+    """The gates row of ``p``: ``status``, naming each of ``things`` and nothing else of what came since."""
+    got = rowed("gates", p)
+    check(what, got["status"] == status and all(SINCE + t in got["detail"] for t in things) and got["detail"].count(SINCE) == len(things),
+          f"{got['status']} {got['detail']}")
+    return got
+
+
+fresh()
+ids = {w: it.id for w, it in items().items()}
+CHANGED, GONE = (next(i for w, i in ids.items() if words in w) for words in ("ready to go out", "be warmed"))
+drop_robin = ("**Blocked by:** decision (Pat), decision (Robin)", "**Blocked by:** decision (Pat)")
+asked_since = later(asked_on_one)
+fresh()
+ADDED_ITEM = next(it.id for w, it in items().items() if "paint the shed" in w)
+much = later(edited("TD-002", drop_robin), edited("TD-003", ("cache?", "cache now?")),
+             lambda: rewritten("ready to go out", "ready to go out", "ready to go out today"), lambda: closed("be warmed"), on=asked_since)
+six = [f"board item {ADDED_ITEM} added", f"board item {CHANGED} changed", f"board item {GONE} gone", "TD-001's gate added", "TD-002's gate gone",
+       "TD-003's gate changed"]
+got = named(done, "an open move fails, naming each question and gate gained, changed and lost since", "fail", *six)
+check("with what puts it right", "take-board --put-back" in got["detail"] and "more)" not in got["detail"], got["detail"])
+git("update-ref", "refs/remotes/origin/main", base)
+move()
+put({at("TD-004"): None})
+three = commit("ledger: move the repo")
+git("update-ref", "refs/remotes/origin/main", much)
+got = named(three, "beside the row's other refusals, which it still counts", "fail", *six)
+check("two of those shown", "held decision (Robin) at the base" in got["detail"] and "(+1 more)" in got["detail"], got["detail"])
+
+# merged: against the commit it merged onto, never what landed later
+git("checkout", "-q", "-f", "--detach", much)
+put({p: moved_files.get(p) for p in done["files"] if p in moved_files or os.path.exists(p)})
+onto = commit("ledger: move the repo", "merged")
+git("update-ref", "refs/remotes/origin/main", onto["merge_sha"])
+later({at("TD-040"): entry("TD-040", D, Q, log=[ADDED])}, on=onto["merge_sha"])
+got = named(onto, "merged, each is a ⚠, and what landed after it is not named", "pass", *six)
+check("each with its mark", got["detail"].count("⚠ " + SINCE) == len(six), got["detail"])
+merged = {**done, "state": "merged"}
+check("merged with nothing since, it has no ⚠", "⚠" not in rowed("gates", merged)["detail"], rowed("gates", merged))
+
+# rebased, with nothing carried over again; then put back and moved again
+git("update-ref", "refs/remotes/origin/main", asked_since)
+fresh()
+git("cherry-pick", done["head_sha"])
+rebased = commit("ledger: move the repo")
+check("the rebased move's base is the default branch", git("merge-base", "origin/main", rebased["head_sha"]) == asked_since)
+named(rebased, "a rebase that carried nothing over again still fails", "fail", f"board item {ADDED_ITEM} added", "TD-001's gate added")
+trees = {}
+for name, sha in (("then", base), ("now", asked_since)):
+    trees[name] = os.path.join(tmp, name)
+    os.mkdir(trees[name])
+    subprocess.run(f'git archive {sha} docs | tar -x -C "{trees[name]}"', shell=True, check=True)
+put(LBL.plan_put_back(LBL.Ledger.open("docs/ledger"), BOARD, commit=asked_since, repo="o/mover", **trees).changes)
+put(LBL.plan_migrate_body(LBL.Ledger.open("docs/ledger"), board=BOARD).changes)
+again = LBL.plan_take_board(LBL.Ledger.open("docs/ledger"), BOARD)
+put(again.changes)
+check("take-board has nothing left to settle", not again.info["listed"], again.info)
+fixed = commit("ledger: move the repo")
+expect("put back and moved again, it passes", "gates", fixed, "pass", "every person's gate removed is accounted for")
+
+# what is no question or gate
+git("update-ref", "refs/remotes/origin/main", base)
+stamp = f"Swept: {TODAY} (h, quick)\n"
+later(item("fyi", text="The cache is cold"), {f"{BOARD}/README.md": f"# Board\n\nLedgerboard: 3\n{LINES}{stamp}"},
+                   edited("TD-001", ("Do the work.", "Do all of it."), log=["looked at"]))
+expect("a move passes where only a note, a stamp and an entry's text came since", "gates", done, "pass")
+later({f"{BOARD}/README.md": f"# Board\n\nLedgerboard: 3\n{LINES.replace('Robin', 'Lee')}"})
+named(done, "and fails where the board's People: did", "fail", "the board's `People:` line changed")
+
+# the commit the line names
+git("update-ref", "refs/remotes/origin/main", base)
+for what, value, status, words in (
+        ("a commit beside the base", asked_since, "fail", "neither this pull request's base nor behind it"),
+        ("one of the move's own", done["head_sha"], "fail", "neither this pull request's base nor behind it"),
+        ("a branch's name", "main", "fail", "names no commit"),
+        ("one git does not have", "0123456789" * 4, "unknown", "is not in this clone")):
+    p = moved_but({"docs/ledger/README.md": grants.replace(base, value)})
+    expect(f"a move whose Moved from: names {what}: {status}", "gates", p, status, words)
+gone_commit = p
+expect("the last one merged is a ⚠", "gates", {**gone_commit, "state": "merged"}, "pass", "⚠ not checked:", "is not in this clone")
+older = git("rev-parse", f"{base}^")   # before the three questions
+named(moved_but({"docs/ledger/README.md": grants.replace(base, older)}), "one behind the base is compared with", "fail",
+      *(f"board item {i} added" for i in sorted(ids.values())))
+
+# a pull request from before the move, and a fetch the row makes itself
+stale = pr({at("TD-001"): entry("TD-001", body="More.")}, title="TD-001: x")
+stale_board = pr(item("fyi", text="A note"), title="TD-001: x")
+code = pr(OTHER, title="TD-001: x")
+expect("below 4 at both ends, a repo that has not moved passes it", "gates", stale, "pass", "every decision gate")
+origin = os.path.join(tmp, "mover.git")
+git("init", "-q", "--bare", "-b", "main", origin)
+git("remote", "set-url", "origin", origin)
+
+
+def lands(sha):
+    """``sha`` on origin alone: the clone still has the old default branch, and has not fetched in this run."""
+    git("push", "-q", "-f", origin, f"{sha}:refs/heads/main")
+    git("update-ref", "refs/remotes/origin/main", base)
+    C._FETCHED, C._UNFETCHED = set(), {}
+
+
+for what, p in (("the ledger", stale), ("the board", stale_board)):
+    lands(done["head_sha"])
+    expect(f"one that changes {what} fails once the repo has moved", "gates", p, "fail", "this repo has moved: rebase")
+    check("citing no rule of a gate's", "lifted by its person" not in rowed("gates", p)["detail"])
+expect("one that changes neither does not", "gates", code, "na")
+expect("nor does a merged one", "gates", {**stale, "state": "merged"}, "pass")
+lands(much)
+named(done, "a move is judged by the default branch the row fetched", "fail", *six)
+lands(asked_since)
+expect("the fetch comes before the merge-base: a move from a commit the clone's default branch is behind passes", "gates", fixed, "pass")
+
+
+class Unread(C._DocsTree):
+    """The default branch's tree where git lists its files and gives no text of them."""
+    def __init__(self, root, sha):
+        super().__init__(root, sha)
+        self._read = (lambda _: None) if sha == "origin/main" else self._read
+
+
+real, C._DocsTree = C._DocsTree, Unread
+for what, p in (("a move", done), ("a pull request below 4", stale)):
+    expect(f"{what}: a default branch whose files cannot be read is not taken for one with none", "gates", p, "unknown", "unreadable at" if p is done else "is unreadable")
+C._DocsTree = real
+lands(base)
+expect("and passes where the fetch brings nothing", "gates", done, "pass")
+
+git("remote", "set-url", "origin", os.path.join(tmp, "nowhere.git"))
+C._FETCHED, C._UNFETCHED = set(), {}
+for what, p in (("a move", done), ("a change of the ledger below 4", stale), ("a change of the board below 4", stale_board)):
+    expect(f"{what} reads unknown where the fetch fails, another row's before it too", "gates", p, "unknown", "git fetch origin failed")
+expect("a pull request that changes neither says nothing of it", "gates", code, "na")
+got = rowed("gates", {**done, "state": "merged"})
+check("nor does a merged move, which needs no fetch", got["status"] == "pass" and "⚠" not in got["detail"], got)
+git("update-ref", "refs/remotes/origin/main", done["head_sha"])
+expect("once moved, a pull request is judged by its own change, with a fetch or none", "gates",
+       pr(edited("TD-001", ("Do the work.", "Do it all."))), "pass", "every person's gate")
+
+# a v1 ledger, one file with no README.md, has not moved
+V1 = "# Ledger\n\n" + entry("TD-001")
+repo("v1", {"docs/technical_debt.md": V1})
+expect("a pull request on a v1 ledger passes as before", "gates", pr({"docs/technical_debt.md": V1 + "\nMore.\n"}), "pass", "every decision gate")
+expect("a move from one is a move", "gates", pr({"docs/technical_debt.md": None, "docs/ledger/README.md": README.replace("Live ref:", "Moved from: main\nLive ref:"),
+                                                at("TD-001"): entry("TD-001")}), "fail", "`Moved from: main` names no commit")
+
+# a first ledger that declares 4 was moved from nothing
+repo("first", {"src.txt": "code\n"})
+first_ledger = pr({"docs/ledger/README.md": README, at("TD-001"): entry("TD-001")})
+expect("a first ledger at 4 passes with no Moved from: line", "gates", first_ledger, "pass")
+C._UNFETCHED[os.getcwd()] = "no route"
+expect("and needs no fetch", "gates", first_ledger, "pass")
 
 # --- 10. a submodule moved beside a person's write, where .gitmodules says to ignore it
 repo("subs", {**{k: v for k, v in BASE.items() if isinstance(v, str)}, ".gitmodules": '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n'})
