@@ -250,7 +250,7 @@ states() { python3 -c "import json,sys; print(json.dumps(json.loads(sys.argv[1])
 rates0=$(rates); des0=$(q "[(r['td'], r['post_build_defects']) for r in D]"); st0=$(states)
 cp "$A/docs/technical_debt.md" "$TMP/ledger.before"
 n=30
-for v in '#123 (its build)' 'beta#45' '`!67`' 'gamma!89' 'group/sub/proj!9' 'unknown' 'Unknown, the file is new' 'unknwon' '#12x' 'PR#7x' '#0'; do
+for v in '#123 (its build)' 'beta#45' '`!67`' 'gamma!89' 'group/sub/proj!9' 'unknown' 'Unknown, the file is new' 'unknwon' '#12x' 'PR#7x' '#0' '(see#12' '..#TD-1'; do
   ent "TD-0$n" "$TODAY" <<< "**Escaped from:** $v"$'\n\n**Why:** TD-001 broke.' >> "$A/docs/technical_debt.md"; n=$((n+1))
 done
 st1=$(states)
@@ -260,17 +260,18 @@ row() { grep -F "| alpha#$1 | \`$2\` | $3 |" "$md"; }
   && ok "12 #n, <repo>#n, !n and <repo>!n are listed as pull requests, a repo off the roster (gamma) too" || bad "12 $(grep '^| alpha#TD-03' "$md")"
 [ -n "$(row TD-035 unknown unknown)" ] && [ -n "$(row TD-036 Unknown unknown)" ] && ok "12b unknown is listed as unknown, in any case" || bad "12b $(grep '^| alpha#TD-03' "$md")"
 [ -n "$(row TD-037 unknwon unresolved)" ] && [ -n "$(row TD-038 '#12x' unresolved)" ] && [ -n "$(row TD-039 'PR#7x' unresolved)" ] && [ -n "$(row TD-040 '#0' unresolved)" ] \
-  && [ "$(row TD-037 unknwon unresolved | grep -cF 'write #n, <repo>#n, !n or <repo>!n (a pull request), TD-NNN or <repo>#TD-NNN (a design), or unknown')" = 1 ] \
+  && [ -n "$(row TD-041 '(see#12' unresolved)" ] && [ -n "$(row TD-042 '..#TD-1' unresolved)" ] \
+  && [ "$({ row TD-037 unknwon unresolved; row TD-042 '..#TD-1' unresolved; } | grep -cF 'write #n, <repo>#n, !n or <repo>!n (a pull request), TD-NNN or <repo>#TD-NNN (a design), or unknown')" = 2 ] \
   && ok "12c a misspelled value stays unresolved, and is told every form" || bad "12c $(grep -E '^\| alpha#TD-0(3|4)' "$md")"
 python3 - "$st0" "$st1" <<'PY' && grep -q '^\*\*By state:\*\* .*pull request 5, .*unknown 2, unresolved ' "$md" && ok "12d each state is counted apart, in the summary and the page" || bad "12d $st0 -> $st1 $(grep 'By state' "$md")"
 import collections, json, sys
 a, b = (collections.Counter(json.loads(x)) for x in sys.argv[1:])
-sys.exit(b - a != {"pull request": 5, "unknown": 2, "unresolved": 4} or a["pull request"] or a["unknown"])
+sys.exit(b - a != {"pull request": 5, "unknown": 2, "unresolved": 6} or a["pull request"] or a["unknown"])
 PY
 [ -n "$rates0" ] && [ "$(rates)" = "$rates0" ] && [ "$(q "[(r['td'], r['post_build_defects']) for r in D]")" = "$des0" ] \
   && ok "12e the design escape rate, and each design's defects, are the same with and without them" || bad "12e $(rates)"
 c=$(python3 "$RS" --candidates --json)
-[ "$(cq "[x['id'] for k in ('cites', 'designs_without_record') for x in c[k] if 'TD-030' <= x['id'] <= 'TD-040']")" = "[]" ] \
+[ "$(cq "[x['id'] for k in ('cites', 'designs_without_record') for x in c[k] if 'TD-030' <= x['id'] <= 'TD-042']")" = "[]" ] \
   && [ "$(cq "[(x['id'], x['design']) for x in c['designs_without_record']]")" = "[('TD-011', 'alpha#TD-009')]" ] \
   && ok "12f --candidates: an entry with any value is no candidate, and none names a design with no record" || bad "12f $c"
 mv "$TMP/ledger.before" "$A/docs/technical_debt.md"
