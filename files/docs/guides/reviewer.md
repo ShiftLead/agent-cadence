@@ -16,6 +16,7 @@ You read one change and say whether it should merge. You change nothing but in a
 - **§4.8.4** In a code change, search the whole repo for a rule the change writes a second time, and name the other place.
 - **§4.12.13** Where `[lint]` names a set, run `lint.py` before you open a pull request.
 - **§4.8.23** In a code change, look for a failure that reads as success, a test that passes without the change, and anything the change left stale.
+- **§7.21** Look again at a function past 40 lines, have a reason for one past 100, and give a file past 1,000 lines no new job; this is advice and blocks no merge.
 
 ## What you say
 
@@ -25,7 +26,7 @@ You read one change and say whether it should merge. You change nothing but in a
 
 ## Read the page when
 
-- the change is code: §4.8.23, §7.15, §7.16, §7.17
+- the change is code: §4.8.23, §7.15, §7.16, §7.17, §7.21
 - the change is a design in its rounds: §4.8.6, §4.8.8, §4.8.10, §4.8.11, §4.8.13
 - it edits the ledger, or asks the person something there or on a board: §2.3, §2.12, §3.3, §3.4.3, §3.5.9
 - it writes or changes a rule: §7.9, §3.7

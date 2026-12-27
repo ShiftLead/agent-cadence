@@ -257,15 +257,24 @@ check("cadence.md §7.18 sends its check to §4.12.15 and takes *not checked* fo
       "The check is §4.12.15's; *not checked*, said in the pull request, is an answer." in PAGES["7.18"], PAGES["7.18"][-200:])
 check("  ... and the adoption checklist sends a forge that refuses no push for a secret there",
       re.search(r"(?m)^4\. \*\*Gate merges.*where the forge refuses no push for a secret: §4\.12\.15\)", read("files/docs/cadence.md")), "step 4")
-for guide, line in (("reviewer", "- the change is code: §4.8.23, §7.15, §7.16, §7.17"), ("builder", "- you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18"),
+for guide, line in (("reviewer", "- the change is code: §4.8.23, §7.15, §7.16, §7.17, §7.21"), ("builder", "- you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18"),
                     ("designer", "- the design states a boundary: §7.10.1"), ("auditor", "- you audit code: §4.12.15"),
                     ("auditor", "- you audit tests or checks: §7.10, §7.10.1, §7.11, §7.12, §7.14")):
     check(f"guides/{guide}.md says when to read the page: {line[2:]}", line in read(f"files/docs/guides/{guide}.md").splitlines())
-for guide, nums in (("builder", ("7.15", "7.16", "7.17", "7.19")), ("reviewer", ("4.8.23",))):
+for guide, nums in (("builder", ("7.15", "7.16", "7.17", "7.19", "7.21")), ("reviewer", ("4.8.23", "7.21"))):
     lines_ = [CR.GUIDE_LINE_RE.match(l) for l in read(f"files/docs/guides/{guide}.md").splitlines()]
     have = {m.group(1) for m in lines_ if m}
     for n in nums:
         check(f"guides/{guide}.md carries §{n}'s lead", n in have, sorted(have))
+# TD-428: a guide carries the lead alone, so §7.21's lead holds the three figures and says that it is advice; its
+# page keeps a reviewer from blocking on it
+size = PAGES.get("7.21", "")
+lead21 = re.match(r"- \*\*§7\.21\*\* \*\*([^*]+)\*\*", size)
+lead21 = lead21.group(1) if lead21 else ""
+for phrase in ("function past 40 lines", "one past 100", "file past 1,000 lines", "this is advice and blocks no merge"):
+    check(f"cadence.md §7.21's lead says: {phrase}", phrase in lead21, lead21 or "no lead")
+check("  ... and its page has a reviewer label it `minor` and never block on it alone",
+      "labelled `minor` (§4.8.10), and never blocks on it alone" in size, size[-300:])
 
 # --- 6) TD-093: every skill is a pointer to its procedure doc, which syncs — the
 #        procedure is the writer the pairs above read, so a step added back into a SKILL.md
