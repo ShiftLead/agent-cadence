@@ -39,7 +39,8 @@ d=$(py 'import suite_slot as S; n, src = S.limit(); print(n, "|", src)')
   && ok "1 limit file read; default $d" || bad "1 n=$n d=$d"
 
 # 1b. status names the file a number was read from and never calls it set (TD-363), with the default of a run started
-# here beside it; with no usable number in the file it gives that default and its working, on one line
+# here beside it; with no usable number in the file it gives that default and its working, on one line; bytes that are not UTF-8
+# and a character isdigit() takes and int() does not are no usable number either (TD-411)
 r=$(py '
 import contextlib, io, json, suite_slot as S
 S.default_limit = lambda: (7, "the working")
@@ -52,14 +53,17 @@ f.write_text("3\n"); j = json.loads(status("--json"))
 print("file", status() == f"suites at once: 3, from {f} (its writer says why: on a ShiftLead machine, `ao doctor`)\n"
                           "with no file, a run started here would allow 7: the working\n")
 print("json", j["limit"], j["from"] == f"from {f}", j["caller_default"], sorted(j))
-for text in (None, "", "0\n", "3 set by hand\n"):
-    f.unlink(missing_ok=True) if text is None else f.write_text(text)
-    j = json.loads(status("--json"))
-    print("default", status() == "suites at once: 7 (the working)\n", j["limit"], j["from"], j["caller_default"])
+for data in (None, b"", b"0\n", b"3 set by hand\n", b"\xff\xfe3\n", "\u00b2\n".encode()):
+    f.unlink(missing_ok=True) if data is None else f.write_bytes(data)
+    try:
+        j = json.loads(status("--json"))
+        print("default", status() == "suites at once: 7 (the working)\n", j["limit"], j["from"], j["caller_default"])
+    except ValueError as e:
+        print("raised on", data, type(e).__name__)
 f.unlink()' 2>&1)
 [ "$r" = "file True
 json 3 True 7 ['caller_default', 'dir', 'from', 'holders', 'limit', 'waiters']
-$(for _ in 1 2 3 4; do echo "default True 7 the working 7"; done)" ] \
+$(for _ in 1 2 3 4 5 6; do echo "default True 7 the working 7"; done)" ] \
   && ok "1b status: a number from the file names the file and the default here; without one, the default" || bad "1b $r"
 
 # 2. with N=1 a second run waits while the first holds slot-0, saying who holds it
