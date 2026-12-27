@@ -236,7 +236,7 @@ def limit(d: Path | None = None) -> tuple[int, str]:
         v = (d / "limit").read_text(encoding="utf-8").strip()
         if v.isdigit() and int(v) >= 1:
             return int(v), _from_file(d)
-    except OSError:
+    except (OSError, ValueError):   # ValueError: not UTF-8, or a digit int() refuses, such as "²" (TD-411)
         pass
     return default_limit()
 
