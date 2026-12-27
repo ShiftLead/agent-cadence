@@ -441,10 +441,11 @@ expect("a changed People: fails the person row", "person", pr(readme("Pat, Robin
 expect("so does a changed Delegates: grant", "person", pr(readme("(wording)", "(wording, spending)")), "fail", "the ledger's Delegates: grants")
 expect("and a Delegates: line taken away", "person", pr(readme("Delegates: lead for Pat (wording)\n", "")), "fail", "Delegates:")
 expect("and a second one, a fault that ends the grant", "person", pr(readme("Live ref:", "Delegates: lead for Pat (wording)\nLive ref:")), "fail", "Delegates:")
+expect("and a first Not answers: line", "person", pr(readme("Live ref:", "Not answers: Say that again\nLive ref:")), "fail", "the ledger's Not answers: is the person's")
 expect("merged, it is a ⚠", "person", pr(readme("Pat, Robin", "Pat"), state="merged"), "pass", "⚠ the ledger's People:")
 lost = {"state": "merged", "merge_sha": "0" * 40, "files": ["docs/ledger/README.md"]}
 expect("merged and out of reach, it is not checked", "person", lost, "na")
-expect("open and out of reach, it is unknown", "person", {**lost, "state": "open", "head_sha": "0" * 40}, "unknown", "cannot be ruled out")
+expect("open and out of reach, it is unknown", "person", {**lost, "state": "open", "head_sha": "0" * 40}, "unknown", "People: or Not answers: cannot be ruled out")
 expect("their order and case are no change", "person", pr(readme("Pat, Robin", "robin, Pat")), "na")
 expect("another line of the README is not the person's", "person", pr(readme("Words.", "Other words.")), "na")
 expect("the board's README there says nothing of it", "person", pr({"docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\nPeople: Lee\n"}), "na")
@@ -666,6 +667,9 @@ expect("a move whose grant differs from the board's fails the person row", "pers
        moved_but({"docs/ledger/README.md": grants.replace("(wording)", "(wording, spending)")}), "fail", "the ledger's Delegates: grants (not as the board had it)")
 expect("so does one whose People: differs", "person", moved_but({"docs/ledger/README.md": grants.replace("Pat, Robin", "Pat, Robin, Lee")}), "fail",
        "the ledger's People: (not as the board had it)")
+
+expect("and one whose Not answers: differs", "person", moved_but({"docs/ledger/README.md": grants.replace("(wording)", "(wording)\nNot answers: Hold")}), "fail",
+       "the ledger's Not answers: (not as the board had it)")
 
 # --- 9. a repo that has not moved
 expect("not moved: a decision still wants its board item", "gates", pr(edited("TD-001", ON, question, log=[f"gate added: {D}"])), "fail", "no open decide item", "board_edit.py add")

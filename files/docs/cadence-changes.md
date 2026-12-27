@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-26 — A pull request that changes the `Not answers:` line waits for the person
+Do: leave the merge to the person when your pull request adds, changes or removes a text in `Not answers:` (the board's `README.md`, or in a moved repo the ledger's), a repo's first such line included; the `person` row fails it until then. Put that line in a pull request of its own, so nothing else waits with it.
+See: cadence.md §3.4.5; TD-433.
+
 ## 2026-12-26 — A design's unread fixes go into its builds before you ask for the Go, not after it
 Do: before you raise the end-of-rounds item, put each fix no review has read into the Fix of the build it concerns (*fixed, not reviewed; the builder checks it*), and take the mark off one a review has read since. No fix is left to move after a `Go`. Where an item of yours is up already, put them in now.
 See: cadence.md §4.8.20, §4.8.21; `procedures/cadence.md` step 3; TD-415.

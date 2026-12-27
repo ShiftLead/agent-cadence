@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # TD-292: delegated answers (ledgerboard v3.4) as this repo takes them.
 #   board_edit.py passes board.py's --scope (add) and --delegate (decide) through, refusals and all;
-#   the person row (check_cadence.py row_person) fails an open PR that changes the board's Delegates: grants or
-#   its People:, and never a Swept: stamp or a reorder;
+#   the person row (check_cadence.py row_person) fails an open PR that changes the board's Delegates: grants its
+#   People: or its Not answers: texts (TD-433), and never a Swept: stamp or a reorder;
 #   no carve-out (classify_direct) admits an appended item with a Scope:, or an item that gains one;
 #   the board row's rules (board_change_problems) refuse a delegated Decided: no grant covers.
 # Offline: a throwaway git repo with a bare origin; HOME/XDG_CONFIG_HOME are temp dirs. Dates derive from the
@@ -106,6 +106,32 @@ st=$(person open); [ "${st%% *}" = fail ] && ok "2j the board's README.md rename
 git -C "$R" switch -q main; readme "$GRANT"; commit "good"; git -C "$R" push -q origin main 2>/dev/null
 topic; add >/dev/null
 st=$(person open); [ "${st%% *}" = na ] && ok "2h a PR adding an item alone: na" || bad "2h: $st"
+
+# TD-433: the texts that answer nothing are the person's too: one listed over a real answer lets a later change of
+# that answer pass as a first one
+held() { [ "${st%% *}" = fail ] && grep -q "the board's Not answers: is the person's" <<< "$st"; }
+NA="Not answers: Not clear: rewrite it. | Ask me again"
+topic; readme "$GRANT"$'\n'"$NA"; commit
+st=$(person open); held && ok "2k a first Not answers: line: the person row fails" || bad "2k: $st"
+st=$(person open noroot); [ "${st%% *}" = unknown ] && grep -q "Not answers:" <<< "$st" && ok "2r with no clone to read it from: unknown, naming the line" || bad "2r: $st"
+topic; readme "$GRANT"$'\n'"Not answers:"; commit
+st=$(person open); [ "${st%% *}" = na ] && ok "2s an empty Not answers: line, which declares nothing: na" || bad "2s: $st"
+git -C "$R" switch -q main; readme "$NA"; commit "not answers"; git -C "$R" push -q origin main 2>/dev/null
+topic; readme "$NA | Hold"; commit
+st=$(person open); held && ok "2l a text added to the line: fails" || bad "2l: $st"
+topic; readme "${NA/Ask me again/Hold}"; commit
+st=$(person open); held && ok "2m a text changed: fails" || bad "2m: $st"
+topic; readme "${NA% | *}"; commit
+st=$(person open); held && ok "2n a text removed: fails" || bad "2n: $st"
+topic; readme; commit
+st=$(person open); held && ok "2o the line removed: fails" || bad "2o: $st"
+topic; readme "Not answers: ask  me again. | not clear: Rewrite it"; commit
+st=$(person open); [ "${st%% *}" = na ] && ok "2p its texts in another order, case, spacing and final period: na" || bad "2p: $st"
+topic; readme "$NA | ask me again."; commit
+st=$(person open); [ "${st%% *}" = na ] && ok "2t a text listed twice: na" || bad "2t: $st"
+topic; SWEPT=$(date -d "1 day ago" +%F) readme "$NA"; commit
+st=$(person open); [ "${st%% *}" = na ] && ok "2q the line left alone beside a new stamp: na" || bad "2q: $st"
+git -C "$R" switch -q main; readme "$GRANT"; commit "good again"; git -C "$R" push -q origin main 2>/dev/null
 
 classify() {  # classify: classify_direct of HEAD
   PY "
