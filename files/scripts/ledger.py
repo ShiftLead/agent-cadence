@@ -1860,6 +1860,8 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
     a.id = _shaped(ap, a.id)
+    if cmd == "edit":  # the writer drops an ending colon, `Ask: :` too: each check below reads the name it will write (TD-410)
+        a.section = a.section.rstrip(": \t")
     if declares_moved(a.ledger) and (code := _edit_refused_moved(cmd, a)):
         return code
     kw: dict = {}
@@ -1939,7 +1941,7 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         return w.say(cmd, f"refused — {dict(LB.GATE_SECTIONS)[key]} is part of what {w.gate_person(a.id)} is asked: `ledger.py ask` or "
                           f"`ledger.py step` writes {a.id}'s question or step again without it; nothing was written", 1)
     kw["today"] = w.today  # v2.5 dates a gate a set adds
-    sec = (kw.get("section") or "").strip().lower() if cmd == "edit" and "words" in kw else ""
+    sec = LB._section_key(a.section) if cmd == "edit" and "words" in kw else ""
     ask = kw.get("ask") if cmd == "set" else kw["words"] if sec == "ask" else None
     context = kw.get("context") if cmd == "set" else kw["words"] if sec == "context" else None
     answers = answer_secs.get("Answers") if cmd == "set" else kw["words"] if sec == "answers" else None

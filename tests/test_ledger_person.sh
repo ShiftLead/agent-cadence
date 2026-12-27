@@ -246,7 +246,7 @@ refuses "set --override is refused" 1 "no gate is overridden" set TD-002 --block
 refuses "the reassign is refused" 1 "handed to another person" set TD-002 --blocked-by "decision (Sam)" --by Robin --why "Sam knows"
 refuses "the gate's own fields are not --field's" 1 "ledger.py answer" set TD-002 --field "Asks again=$DUE"
 refuses "nor is the scope" 1 "--scope" set TD-002 --field "Scope=wording"
-for s in Ask Answers Lifts Context "Last step"; do refuses "edit --section $s is refused, naming the one writer" 1 "written whole" edit TD-002 --section "$s" --from "$TMP/ctx"; done
+for s in Ask Answers Lifts Context "Last step" "Ask:" "Ask: :"; do refuses "edit --section $s is refused, naming the one writer" 1 "written whole" edit TD-002 --section "$s" --from "$TMP/ctx"; done
 for f in Lifts Answers Context Recommended Caveats Covers Step "Last step"; do refuses "$f is no header field" 1 "is a section" set TD-002 --field "$f=x"; done
 refuses "the refused override names a command that can be pasted" 1 '`ledger.py answer TD-002 "Lift the hold"`' set TD-002 --blocked-by "" --by Robin --override x
 refuses "lift --gate with a decision names answer" 2 "by its person: ledger.py answer" lift TD-002 --gate "decision (Robin)" --by h
