@@ -58,7 +58,7 @@ CADENCE_SUITE_DIR elsewhere afterwards. A field the holder cannot know is null:
                 ran nothing after its wait (the PR had changed, or no clean worktree could be made)
     waited_s    seconds waited for the slot; null for a run that takes none
     ran_s       seconds run; null when it never ran, as are the four after it
-                (one stopped as it starts has run, and has null for what was not measured yet)
+                (one stopped as its command is started counts as run, 0.0 at the least, with null for what was not measured yet)
     cpu_s       CPU seconds: the cgroup's `cpu.stat` where the run has a cgroup of its own (one that held no
                 other process when it began), else the rusage of the children, with the holder's own where the
                 holder is the suite. rusage misses a process that outlives the run or is never waited for, such
@@ -469,10 +469,10 @@ class Use:
             _try_(self._start)
 
     def _start(self) -> None:
-        self.t0 = time.monotonic()
         self.rec["others"] = _try_(lambda: sum(1 for h in holders(self.path.parent) if h.get("pid") != self.pid))
         self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
         self.rec["cores"] = _try_(_cores)
+        self.t0 = time.monotonic()   # last: a stop above comes before any command
 
     def unstart(self) -> None:
         """The command could not be started: nothing ran."""

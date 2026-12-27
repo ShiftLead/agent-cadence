@@ -219,6 +219,10 @@ pc full; r2=$?; b=$(last "len(ls) == $n0 + 2 and r['ended'] == 'not-run' and r['
 # not measured; a command that could not be started never ran. `begin` stops in begin(), `thread` just after the Popen
 early() { rm -f "$TMP/started"; ( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import os, signal, subprocess, sys, time, precheck as P
 how, started = sys.argv[1:]
+rmtree = P.T.force_rmtree
+def slow(*a, **k):   # the cleanup takes a second, which is no part of the run
+    open(started + ".cleanup", "w").write(str(time.time())); time.sleep(1); return rmtree(*a, **k)
+P.T.force_rmtree = slow
 def stop(*a, **k):
     end = time.monotonic() + 30
     while not os.path.exists(started) and time.monotonic() < end: time.sleep(0.05)
@@ -235,10 +239,10 @@ sys.exit(P.main(["--pr", "7"]))' "$1" "$TMP/started" ) >/dev/null 2>&1; }
 cfg "echo > $TMP/started; sleep 2"; n0=$(wc -l < "$USE"); r=""
 for how in begin thread; do
   early $how; r+="$? $(last "len(ls) == $n0 + 1 and r['ended'] == 'stopped' and r['ran_s'] is not None and 0.2 <= r['ran_s'] and r['cpu_s'] is r['peak_mem'] is r['mem_by'] is None
-    and r['others'] == 0 and r['limit'] >= 1 and r['cores'] > 0" | tr '\n' ' ')"; n0=$((n0+1))
+    and r['others'] == 0 and r['limit'] >= 1 and r['cores'] > 0 and r['at'] <= float(open('$TMP/started.cleanup').read()) + 0.1" | tr '\n' ' ')"; n0=$((n0+1))
 done
 early fail; r+="$? $(last "len(ls) == $n0 + 1 and r['ended'] == 'not-run' and r['ran_s'] is r['cpu_s'] is r['peak_mem'] is r['mem_by'] is r['others'] is r['cores'] is None")"
-[ "$r" = "143 OK 143 OK 1 OK" ] && ok "7e a run stopped as it starts has its time; one that could not start has none" || bad "7e $r"
+[ "$r" = "143 OK 143 OK 1 OK" ] && ok "7e a run stopped as it starts has its time, the cleanup left out; one that could not start has none" || bad "7e $r"
 
 # 8. the file keeps its newest lines, a torn line is closed and passed over, and runs ending together keep theirs
 out=$(CADENCE_SUITE_DIR="$TMP/bound" py '
