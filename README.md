@@ -269,8 +269,9 @@ depends on ShiftLead. This repo's own team is defined in the ShiftLead home's se
 
 ## Working on agent-cadence
 
-This repo runs its own cadence. Its live ledger is `docs/ledger/` and its board `docs/user_attention/`, which
-are distinct from the `files/docs/` templates that `adopt` seeds. Its decisions are in `docs/plans/`. Every edit
+This repo runs its own cadence. Its live ledger is `docs/ledger/`, where what needs the person is
+on its entry (`Ledgerboard: 4`), and its board, `docs/user_attention/`, keeps notes alone; both are distinct from the
+`files/docs/` templates that `adopt` seeds. Its decisions are in `docs/plans/`. Every edit
 to the system happens under `files/`; `launcher/`, `tests/` and `sync.sh` are tooling. Run the suite with
 `./run_tests.sh` (several test files at a time, `-j N`), which the precheck runs with `CI=true`, and `files/scripts/lint.py` for lint (the set `docs/cadence.toml`'s `[lint]` names).
 

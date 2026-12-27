@@ -1,34 +1,20 @@
 # User Attention Board — agent-cadence
 
 Ledgerboard: 3
-Swept: 2026-09-22 (kmaster, quick)
 
-People: Paul
-Not answers: Not clear: rewrite this line — the person could not follow it. | Not clear: rewrite it — the person could not follow it.
+**This board keeps notes alone** (`Kind: fyi`, no `Due:`): something Paul may want to know, with nothing to do. What
+Paul has to decide or do is on its ledger entry, in [the ledger](../ledger/README.md), and never here, and so is work a
+session parked (cadence.md §3.3; this repo moved in TD-450). The `People:` line and the sweep stamps are in the ledger's
+`README.md` too.
 
-Items that need Paul to act or decide, plus in-flight work parked by a session. Sessions add
-entries **the moment they arise** and close them when handled — never delete (see
-[files/docs/cadence.md §3](../../files/docs/cadence.md#3-never-strand-work) — the system this
-repo distributes, dogfooded here). Keep this board small — durable debt belongs in
-[the ledger](../ledger/README.md).
+A session adds a note with `files/scripts/board_edit.py add --board docs/user_attention --kind fyi --text "<note>"` and
+closes it with `board_edit.py done --board docs/user_attention --id <id> --why "<why>"`, which moves its file into
+`archive/<YYYY-MM>/`; nothing is deleted, and nothing is written by hand. The rules are
+[files/docs/cadence.md §3](../../files/docs/cadence.md#3-never-strand-work).
 
-This directory is the live board for this repo (ledgerboard v3.0, TD-263): one file per item, `<id>.md`, and
-closed items under `archive/<YYYY-MM>/`. `files/docs/user_attention/README.md` is the *template* `adopt` seeds
-into a new repo. The item file's form is ShiftLead/ledgerboard's `SPEC.md` (*The item file*); write and edit an
-item only through `files/scripts/board_edit.py` (`add`, then `done`, `snooze`, `due`, `decide`, `reply` by
-`--id`), never by hand (cadence.md §3.3–§3.5).
+Kinds: `decide | act | look | watch | fyi` — the item format's five, which the closed items in `archive/` use. A new item
+here is an `fyi`; the cadence check's `board` row refuses any other.
 
-Kinds: `decide | act | look | watch | fyi` — `decide`/`act` (or no kind) are the person's to-do, and so is
-`look`, a live look the person is asked to make; `watch` is a session's own re-check, its check-by date as
-`Due:`; `fyi` carries no `Due:` and never reaches the SessionStart line. An item overdue 14 days or more
-belongs in the ledger: ledger it and close it here (cadence.md §3).
-
-A `decide` carries its `Answers:` (the recommended one marked `(default)`) and a detail block in plain English
-for someone who has not read your session: **Context**, **Question**, **Caveats** (when there are any),
-**Recommended** and **Otherwise**. The person's answer is recorded by `board_edit.py decide`, never by hand.
-Closing an item (`board_edit.py done --why <why>`) moves its file into `archive/`; nothing is deleted.
-
-`Due:` is optional but recommended — the SessionStart due-items line surfaces items whose date has arrived
-(TD-7). **To snooze, hide the item until a date:** `board_edit.py snooze --to <date>` writes `Hide until:`,
-and `Due:` stays the real deadline; `board_edit.py due --to <date>` moves the deadline itself. Undated items
-surface in `/attention`'s full report.
+This directory is the live board of this repo (ledgerboard v3.0, TD-263), one file per item, `<id>.md`; the form is
+ShiftLead/ledgerboard's `SPEC.md` (*The item file*). `files/docs/user_attention/README.md` is the *template* `adopt`
+seeds into a new repo.

@@ -1,6 +1,10 @@
 # Technical Debt — agent-cadence
 
-Ledgerboard: 2
+Ledgerboard: 4
+Moved from: 616e36d009933facf9017a36a002e97755f4fc0a
+People: Paul
+Not answers: Not clear: rewrite this line — the person could not follow it. | Not clear: rewrite it — the person could not follow it.
+Swept: 2026-09-22 (kmaster, quick)
 
 Known issues, compromises, and deferred work for the agent-cadence repo itself (dogfooding the
 system this repo distributes — decided by Paul 2026-08-08, plan doc
@@ -14,7 +18,14 @@ what shipped and what remains in its **Status**. There is no stored summary tabl
 `python3 files/scripts/ledger.py --summary` prints it, and `--pickable` the pick order. The
 rank file (`rank.yml`) is the person's order of the cards.
 
-Note: `files/docs/technical_debt.md` is the *template* seeded into consumer repos; THIS
+**What needs the person is on its entry here, and nowhere else** (`Ledgerboard: 4`, cadence.md §3.3; this repo
+moved in TD-450): a question is written with `files/scripts/ledger.py ask TD-n --file <file>`, a step only they can take
+with `ledger.py step TD-n`, and either one with no entry, or whose entry already asks something, as an entry of its own
+(`ledger.py new --question` or `--last-step`). The board, [`docs/user_attention/`](../user_attention/README.md), keeps
+notes alone. The lines at the top say who may be asked (`People:`) and when the last sweep was (`Swept:`, §3.10);
+`Moved from:` is the move's own record and is never typed.
+
+Note: `files/docs/ledger/README.md` is the *template* seeded into consumer repos; THIS
 directory is the live ledger for this repo. It was split from `docs/technical_debt.md` and
 `docs/technical_debt_archive.md` on 2026-10-28 (`ledger.py --split`, TD-160 step 5); each
 entry's history before then is in those two files' logs.
