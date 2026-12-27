@@ -81,5 +81,17 @@ PY2
 [ "$v" = "TTT---T" ] && ok "_under_temp: inside/missing/root itself yes; outside, a same-prefix sibling, and a '/' root no" \
     || bad "_under_temp verdicts: $v (want TTT---T)"
 
+# --- 5) TD-412: the person edits the roster by hand, and an editor may leave its last line with no newline. The
+#        new repo goes on a line of its own, byte for byte; a file that is empty or ends its line gains no blank one.
+appended() { # $1 what the roster holds, $2 what it holds once $T is added, $3 the case
+    rm -rf "$TMP/end"; mkdir -p "$TMP/end"; printf "$1" > "$TMP/end/repos.txt"; printf "$2%s\n" "$T" > "$TMP/end.want"
+    out=$(CADENCE_TEMP_ROOTS=/nonexistent AGENT_CADENCE_REG_DIR="$TMP/end" reg "$T")
+    cmp -s "$TMP/end.want" "$TMP/end/repos.txt" && ok "$3" || bad "$3: roster='$(cat "$TMP/end/repos.txt")' $out"
+}
+appended '/srv/z\n/srv/a' '/srv/z\n/srv/a\n' "a last line with no newline is ended first: both repos are in the roster"
+appended '/srv/a\n# caf\303\251' '/srv/a\n# caf\303\251\n' "a last comment with no newline does not swallow the new repo"
+appended '/srv/a\n' '/srv/a\n' "a last line that has its newline gains no blank line after it"
+appended '' '' "an empty roster gains no blank line"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
