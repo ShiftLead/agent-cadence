@@ -724,9 +724,14 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         # TD-227: its output is teed (stderr merged in, every byte still printed) so a red status can
         # name the failing tests; TD-307: it asks the OOM killer to take it first (oom_first)
         run = ["bash", "-c", cmd] if far is None else far.argv(root, sha, cmd, result, suite_max(), based, a.commit is None)
-        p = subprocess.Popen(run, cwd=wt if far is None else tmp, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
-                             preexec_fn=oom_first if far is None else None,   # a worker's run is an ssh here: ending it frees nothing (TD-417)
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        use.start()   # before the command is: a stop may come before use.begin() (TD-413)
+        try:
+            p = subprocess.Popen(run, cwd=wt if far is None else tmp, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+                                 preexec_fn=oom_first if far is None else None,   # a worker's run is an ssh here: ending it frees nothing (TD-417)
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except Exception:
+            use.unstart()
+            raise
         ended = None   # until it is known: an error of this program's own is no verdict
         failures: list[str] = []
 
@@ -791,6 +796,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         mark = read_note(note) if rc == 0 else ""
     except (SystemExit, KeyboardInterrupt):
         ended = "stopped"
+        use.end(ended)   # before the cleanup below, which is no part of the run
         raise
     finally:
         interrupt = signal.getsignal(signal.SIGINT)
