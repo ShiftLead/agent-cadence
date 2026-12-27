@@ -3,6 +3,7 @@
 # nothing to do for one where no session has ever run on this machine. The
 # report says which. Offline: HOME is a temp dir holding (or not) a transcript fixture.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

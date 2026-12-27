@@ -6,6 +6,7 @@
 # repo's `<repo>#SL-004`; `ledger.py prefix`, its refusals and its two warnings. `adopt --prefix` is tests/test_adopt.sh's.
 # Offline: origins are local bare repos, `gh` a PATH shim, HOME/XDG and the roster temp dirs. Dates derive from today.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC   # the board's and the ledger's dates agree
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"

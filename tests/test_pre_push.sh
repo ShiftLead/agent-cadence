@@ -8,6 +8,7 @@
 # Isolation: HOME, XDG_CONFIG_HOME and the global/system git config are all pointed away,
 # so a machine's own init.templateDir or core.hooksPath cannot leak in (TD-046).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOOK="$DC/files/scripts/git-hooks/pre-push"
 TMP=$(mktemp -d)

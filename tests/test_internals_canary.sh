@@ -3,6 +3,7 @@
 # changed session-registry or transcript format used to degrade every reader to "nothing
 # found" without a word. Offline: HOME is a temp dir holding fixture registries/transcripts.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

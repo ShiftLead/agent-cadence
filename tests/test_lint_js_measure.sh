@@ -2,6 +2,7 @@
 # lint.py --measure and --next over JavaScript and TypeScript (TD-334): what is counted and when ESLint may run, the line for the repo's
 # own compiler, and the clean-up's pieces. The design is docs/plans/2026-12-24-javascript-and-typescript-lint.md, §5 and §6. Offline, as
 # test_lint_js.sh is.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 . "$DC/tests/fixtures/lint_eslint.sh"
 export ESLINT_LOG="$TMP/log"

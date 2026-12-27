@@ -5,6 +5,7 @@
 # that does `date -d` arithmetic exports TZ=UTC before it (no DST; the scripts it runs inherit it, so
 # their today is the test's). Offline; reads only this repo's tests.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }

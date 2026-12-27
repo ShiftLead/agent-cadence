@@ -8,6 +8,7 @@
 # Isolation: HOME, XDG_CONFIG_HOME and the global/system git config point into the tmpdir,
 # so a machine's own core.hooksPath or cadence.agentDomain cannot leak in.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOOK="$DC/files/scripts/git-hooks/prepare-commit-msg"
 TMP=$(mktemp -d)

@@ -10,6 +10,7 @@
 # rules keyed by § — precedence across two layers, an unknown §, show effective (--effective);
 # and the attention report's section for an own layer holding unpushed or uncommitted work.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/cadence_layer.py"
 TMP=$(mktemp -d)

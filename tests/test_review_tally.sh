@@ -4,6 +4,7 @@
 # rule beside it (a minor-only fact-check is re-run at most once, SHIP with minors is no BLOCK) is in
 # cadence.md §4.8, §4.9 and the procedure. Offline: one fixture repo in a temp dir.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

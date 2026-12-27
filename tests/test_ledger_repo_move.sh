@@ -5,6 +5,7 @@
 # twice, an item left for the session, and --put-back after a rebase.
 # Offline: origins are local bare repos, `ao` and `gh` PATH shims, HOME/XDG and the roster temp dirs. Dates derive from today.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC   # the board's and the ledger's dates agree
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"

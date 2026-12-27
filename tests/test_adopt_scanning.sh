@@ -3,6 +3,7 @@
 # a host no backend reads: what is drift, n/a and unreadable, what --apply writes and what it never does. GitLab's is
 # tests/test_adopt_scanning_gitlab.sh. Offline: the forge is tests/fixtures/scanning_forge.sh.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/files/scripts/adopt_repo_settings.sh"
 . "$ROOT/tests/fixtures/scanning_forge.sh"

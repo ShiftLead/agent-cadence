@@ -11,6 +11,7 @@
 # A run judges each different ledger once and parses each text once (TD-353).
 # Offline: origin is a local bare repo, the roster a temp dir; HOME/XDG are temp dirs.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEDGER_PY="$DC/files/scripts/ledger.py"
 NEXT="$DC/files/scripts/ledger_next_id.py"

@@ -12,6 +12,7 @@
 # real bare origin, because `landed` is defined against origin/main and a
 # fixture without a remote would test a different function.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/reap_worktrees.sh"
 ANCHOR="$DC/files/scripts/check_anchor.py"

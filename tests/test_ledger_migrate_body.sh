@@ -7,6 +7,7 @@
 # alone and fails the run; a v1 ledger exits 2; and this repo's own ledger, archive included, needs no rewrite.
 # Offline, fixture-driven: a temp ledger, HOME/XDG and the roster in a temp dir; dates from the run date.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEDGER_PY="$DC/files/scripts/ledger.py"
 TMP=$(mktemp -d)

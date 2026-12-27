@@ -4,6 +4,7 @@
 # settings_line() is exercised directly (a full --fetch run would fetch a real GitHub origin);
 # `gh` is a PATH shim answering from a file. HOME/XDG/git config are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

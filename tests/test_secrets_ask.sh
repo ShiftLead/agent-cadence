@@ -4,6 +4,7 @@
 # machine, on the board of whichever repo's session came first. Each state below is a made board and a made record, its days
 # counted back from today; for each, --due-only has a line exactly when --ask has something to do. Offline.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 . "$DC/tests/fixtures/secrets_repo.sh"

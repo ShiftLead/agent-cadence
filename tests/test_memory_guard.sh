@@ -4,6 +4,7 @@
 # XDG_CONFIG_HOME pointed at throwaway dirs so the real ~/.claude and machine
 # roster are never read or touched.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$ROOT/files/scripts/check_claude_memory.sh"
 INSTALLER="$ROOT/files/scripts/install_git_hooks.sh"

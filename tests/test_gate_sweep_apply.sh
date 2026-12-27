@@ -9,6 +9,7 @@
 # Offline: origin's fetch URL is only named (never fetched); its push URL is a bare repo here. `gh` is a PATH
 # shim: `api` answers from fixture files, `pr list|diff|create` from $FIX and a log.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

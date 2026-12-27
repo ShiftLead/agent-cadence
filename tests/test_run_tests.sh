@@ -3,6 +3,7 @@
 # directory of fake suites, never on tests/ itself (that would recurse into this file).
 # Offline; HOME is a temp dir; CI is unset except where a case sets it.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 W="${RUN_TESTS_UNDER_TEST:-$DC/run_tests.sh}"   # another copy: how a case is seen to fail without its fix
 TMP=$(mktemp -d)

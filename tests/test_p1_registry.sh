@@ -2,6 +2,7 @@
 # P1 machine-registry acceptance tests (plan 2026-08-10). Uses an XDG_CONFIG_HOME
 # override so the real ~/.config/agent-cadence/repos.txt is never touched.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

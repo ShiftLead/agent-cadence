@@ -3,6 +3,7 @@
 # a released generation's rules and settings never change, every code has a text that teaches, and the ruff it was
 # read from still knows each code. Offline; the last part needs ruff and SKIPs loudly without it (red under CI).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$DC" || exit 1
 PASS=0; FAIL=0

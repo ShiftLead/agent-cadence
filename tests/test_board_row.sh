@@ -4,6 +4,7 @@
 # and the same rules in the direct-commit audit (classify_direct).
 # Offline: temp git repos with a bare origin; HOME/XDG_CONFIG_HOME are temp; dates derive from the run date (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"

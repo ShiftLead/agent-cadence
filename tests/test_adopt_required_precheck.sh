@@ -3,6 +3,7 @@
 # cadence/precheck, with nobody let past: GitHub's rulesets and branch protection. GitLab's
 # and other hosts' are tests/test_adopt_required_precheck_gitlab.sh. Offline: tests/fixtures/scanning_forge.sh.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/files/scripts/adopt_repo_settings.sh"
 . "$ROOT/tests/fixtures/scanning_forge.sh"

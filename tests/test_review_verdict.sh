@@ -4,6 +4,7 @@
 # one per test of rule 9's *What --verdict prints at 3*, and the Consequences' list. Offline: one fixture
 # repo in a temp dir; HOME/XDG_CONFIG_HOME/AGENT_CADENCE_REG_DIR are temp dirs.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

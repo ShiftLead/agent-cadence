@@ -2,6 +2,7 @@
 # lint.py --measure (TD-332): what it counts, new and recorded, by tier, rule and file, whatever the repo's own config
 # hides; which of the repo's own rules the set would stop; and that it changes nothing. tests/test_lint_measure_list.sh
 # holds the rest. The design is docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §2 and §5.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
 # 1. a repo with a baseline, then new faults: the known counts, in text and in JSON, and no file changed

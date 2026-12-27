@@ -7,6 +7,7 @@
 # ledger and an unknown id exit 2 with nothing written; a failed write exits 4, every file as it was (TD-216).
 # Offline, fixture-driven: a temp ledger, HOME/XDG and the roster in a temp dir.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEDGER_PY="$DC/files/scripts/ledger.py"
 TMP=$(mktemp -d)

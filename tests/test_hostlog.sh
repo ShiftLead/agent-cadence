@@ -4,6 +4,7 @@
 # tree of logs at run time under a temp dir (archives and compressed files made with the standard library,
 # modification times set by the case), with dates derived from the run date (TD-24). Offline; HOME is temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

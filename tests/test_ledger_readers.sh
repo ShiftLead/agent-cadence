@@ -4,6 +4,7 @@
 # how to trace), and checks that docs/cadence.toml gives the shorter command to such a PR and to no other.
 # Offline; reads only this repo's tests and its docs/cadence.toml.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg"; mkdir -p "$HOME"

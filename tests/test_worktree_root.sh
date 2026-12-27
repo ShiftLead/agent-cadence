@@ -8,6 +8,7 @@
 # Offline: fixture repos under a temp dir, a bare origin, `code` a PATH shim. HOME, XDG and
 # git's global config are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

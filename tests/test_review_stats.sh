@@ -3,6 +3,7 @@
 # outcomes from the roster's docs/reviews/ records and ledgers. Offline: two fixture repos on a
 # temporary roster; HOME/XDG_CONFIG_HOME/AGENT_CADENCE_REG_DIR are temp dirs. Dates derive from today.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RS="$DC/files/scripts/review_stats.py"
 TMP=$(mktemp -d)

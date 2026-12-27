@@ -2,6 +2,7 @@
 # suite_slot.py (TD-305): at most N full suites at a time on one machine — the slots, the limit, the
 # wait, a nested run, a killed holder; and precheck.py taking a slot around its command.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPTS="$DC/files/scripts"
 TMP=$(mktemp -d)

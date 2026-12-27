@@ -6,6 +6,7 @@
 # gate until the UTC day lifts while the one until UTC tomorrow holds.
 # Offline: the ledger is a temp git repo; HOME/XDG are temp dirs. Dates derive from the run date (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEDGER_PY="$DC/files/scripts/ledger.py"
 TMP=$(mktemp -d)

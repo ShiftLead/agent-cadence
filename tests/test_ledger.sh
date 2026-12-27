@@ -2,6 +2,7 @@
 # TD-064: ledger.py --pickable — the Blocked by: field, pickable derived from the archive.
 # Offline, fixture-driven: a ledger and an archive in a temp dir; HOME/XDG are temp dirs.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEDGER_PY="$DC/files/scripts/ledger.py"
 TMP=$(mktemp -d)

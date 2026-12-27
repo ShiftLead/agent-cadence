@@ -12,6 +12,7 @@
 # refuses a branch; a result that would not read is put back; and --json (TD-132) lists each
 # layer's root, kind and ref.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/cadence_layer.py"
 TMP=$(mktemp -d)

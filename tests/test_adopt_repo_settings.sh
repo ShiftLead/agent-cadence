@@ -4,6 +4,7 @@
 # is a PATH shim driven by a fixture file, and every call is logged so tests can
 # assert that --check never writes.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/files/scripts/adopt_repo_settings.sh"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT

@@ -12,6 +12,7 @@
 # A deliberate RENUMBER (an entry that took a colliding id is given the next free one) reads
 # here as that id leaving the ledger — expected, and the PR says so; nothing else should.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

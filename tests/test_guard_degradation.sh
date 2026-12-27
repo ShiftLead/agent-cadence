@@ -12,6 +12,7 @@
 # and "no procfs" is simulated by patching procfs_available() — /proc itself is
 # never touched.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

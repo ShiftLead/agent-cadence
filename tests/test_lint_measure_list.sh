@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # lint.py --measure (TD-332): the typed share, how the clean-up is cut and listed, one path, and other languages; then the
 # line a passing run ends with. The design is docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §5 and §6.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
 # 5. the typed share asks as the tier does

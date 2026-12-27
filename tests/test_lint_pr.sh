@@ -2,6 +2,7 @@
 # lint.py against a pull request's merge-base (TD-331): the record only shrinks, a changed function gives its hints, and
 # where the merge-base comes from. tests/test_lint_pr_settings.sh holds the rest. The design is
 # docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §3.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
 # 1. the first baseline

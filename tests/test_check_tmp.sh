@@ -5,6 +5,7 @@
 # No case may read or reap the live /tmp (TD-423): AGENT_CADENCE_SHARED_TMP is exported for every one, and
 # the guard below, loaded into every python3 here, refuses to read the live one and notes who tried.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/check_tmp.py"
 TMP=$(mktemp -d)

@@ -4,6 +4,7 @@
 #   test_lint_types_real.sh --capture    run them on it and write its answers anew, to tests/fixtures/checker/basedpyright_runs.json:
 #                                        after a change of the cases, of what lint.py asks of it, or of its version
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LINT_TYPES_REAL=$(command -v basedpyright) || { echo "SKIP: basedpyright not installed: pip install basedpyright"; echo; echo "0 passed, 0 failed (1 skipped)"; exit "$([ -n "${CI:-}" ] && echo 1 || echo 0)"; }
 export LINT_TYPES_REAL

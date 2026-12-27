@@ -3,6 +3,7 @@
 # bar what tests/one_name_allow.txt keeps — the frozen files, the two prose forms for the private
 # predecessor repo, and the publish gate's own name list. A gate, so it reads `git ls-files`.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

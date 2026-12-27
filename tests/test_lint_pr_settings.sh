@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # lint.py against a pull request's merge-base (TD-331): what lets more pass carries a `Lint-change:` trailer, and a new
 # excuse gives its reason. The design is docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §2 and §4.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 
 # 4. what lets more pass

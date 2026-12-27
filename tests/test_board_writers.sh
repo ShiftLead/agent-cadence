@@ -6,6 +6,7 @@
 # Offline: a throwaway git repo per case; HOME/XDG_CONFIG_HOME are temp dirs, so the real roster is never read.
 # Dates derive from the run date (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EDIT="$DC/files/scripts/board_edit.py"

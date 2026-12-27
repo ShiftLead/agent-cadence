@@ -7,6 +7,7 @@
 # derived from now (TD-24). HOME, XDG_CONFIG_HOME, AGENT_CADENCE_REG_DIR and git config temp. The default
 # board is the fixture's, never this checkout's, and git may use no network protocol (TD-369).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC  # TD-209: `date -d 'N days'` from now is N×24h, an hour short across DST; UTC has none, and the scripts under test inherit it
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NUDGE="$DC/files/scripts/nudge_user_attention.py"

@@ -5,6 +5,7 @@
 # reader's KEYS, the seed docs/cadence.toml and §9.18 name the same keys with the same defaults.
 # Offline; HOME, XDG_CONFIG_HOME and AGENT_CADENCE_REG_DIR all point into a temp dir.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/cadence_config.py"
 SEED="$DC/files/docs/cadence.toml"

@@ -2,6 +2,7 @@
 # The line each suite run leaves of what it used (TD-360): suite_slot.py's use.jsonl, written by precheck.py for
 # its command and by a holder that called take() itself; and `suite_slot.py usage`, which reads it.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPTS="$DC/files/scripts"
 TMP=$(mktemp -d)

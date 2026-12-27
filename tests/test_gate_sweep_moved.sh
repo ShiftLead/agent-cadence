@@ -8,6 +8,7 @@
 # Offline: origin is git@github.com:o/own.git, which GIT_SSH_COMMAND here serves from a bare repo, so that a fetch, an
 # ls-remote and a leased push are real. `gh` is a PATH shim: `api` answers from fixture files, `pr create` logs.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

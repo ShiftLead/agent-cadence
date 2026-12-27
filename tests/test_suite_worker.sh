@@ -3,6 +3,7 @@
 # here under the worker's own HOME, `systemd-run` one that drops the unit's options, `systemctl` one that logs.
 # suite_worker.py names `ssh` bare, so the shims are what it and `git push` run. No real host is ever named.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPTS="$DC/files/scripts"
 TMP=$(mktemp -d)

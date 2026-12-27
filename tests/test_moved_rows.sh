@@ -7,6 +7,7 @@
 # test_gates_row.sh's, test_lift_pr.sh's, test_board_delegates.sh's and test_reach_row.sh's.
 # Offline: temp git repos, a stub forge, a temp HOME; dates derive from the run date (TD-24).
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)

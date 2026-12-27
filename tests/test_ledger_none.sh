@@ -6,13 +6,14 @@
 # ledger, found by default or named by --ledger, still gets the `--split` line. Exit 2 each time, nothing written.
 # Offline: no origin, HOME/XDG and the roster are temp dirs, and git looks no higher than the temp dir.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_CEILING_DIRECTORIES="$TMP"
-unset SHIFTLEAD_SESSION CADENCE_REPO_ROOT CADENCE_FORGE GIT_DIR GIT_WORK_TREE
+unset SHIFTLEAD_SESSION CADENCE_REPO_ROOT CADENCE_FORGE
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$AGENT_CADENCE_REG_DIR" "$TMP/plain" "$TMP/v1/docs"
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }

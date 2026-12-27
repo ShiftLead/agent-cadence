@@ -3,6 +3,7 @@
 # TD-213; the tag vendored is the MANIFEST's) is an intact release, every file of it the one tests/ledgerboard.MANIFEST names (the fixtures' own MANIFEST, v2.5, is the release's), every vendored file is as vendored, and the
 # release's own fixtures pass against this repo's copy. vendor_ledgerboard.sh writes all three.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MOD="$DC/files/scripts/ledgerboard"
 MAN="$DC/tests/ledgerboard.MANIFEST"

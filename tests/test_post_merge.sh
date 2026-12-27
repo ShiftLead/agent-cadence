@@ -7,6 +7,7 @@
 # a minimal PATH of symlinked tools. The bound (TD-304) is read off a `timeout` shim's argument, and
 # the kill line is exercised at 1 s.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 unset CADENCE_POST_MERGE_TIMEOUT
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)

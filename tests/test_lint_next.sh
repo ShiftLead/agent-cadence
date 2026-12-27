@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # lint.py --next, and --next --check (TD-370): the clean-up's next piece and the ledger entry that files it, what the
 # sweep is told, and that neither writes. The design is docs/plans/2026-12-17-recommended-lint-set-and-baseline.md, §6.
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
 unset CLAUDE_CODE_REMOTE CADENCE_FORGE
 export CLAUDE_CODE_SESSION_ID=fixture-session   # an id's take names who took it

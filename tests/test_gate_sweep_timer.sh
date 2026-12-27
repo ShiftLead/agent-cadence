@@ -6,6 +6,7 @@
 # Offline: origins are local bare repos; gate_sweep.py, agent-cadence and systemctl are PATH shims or stubs
 # that log what they were asked. HOME, XDG_CONFIG_HOME and git config are temp.
 set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T="$DC/files/scripts/gate_sweep_timer.sh"
 TMP=$(mktemp -d)
