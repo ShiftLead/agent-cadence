@@ -1860,8 +1860,8 @@ def edit(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
     a.id = _shaped(ap, a.id)
-    if cmd == "edit":  # the writer drops an ending colon, `Ask: :` too: each check below reads the name it will write (TD-410)
-        a.section = a.section.rstrip(": \t")
+    if cmd == "edit":  # the writer drops ending colons and spaces: each check below reads the name it will write (TD-410)
+        a.section = re.sub(r"[\s:]+\Z", "", a.section)
     if declares_moved(a.ledger) and (code := _edit_refused_moved(cmd, a)):
         return code
     kw: dict = {}

@@ -348,10 +348,10 @@ lp edit TD-004 --section Answers --from "$TMP/ans.md" >/dev/null 2>"$TMP/err" &&
 # TD-410: the writer takes a section's name with its colon, in any case; the check reads the name the same way
 cp "$L/TD-004.md" "$TMP/td4b"
 printf 'Go — a session builds it | Hold\n' > "$TMP/ans.md"
-for name in "Ask:" "ask :" "Ask: :"; do
+for name in "Ask:" "ask :" "Ask: :" $'Ask: :\n' $'Ask: :\f'; do
   lp edit TD-004 --section "$name" --from "$TMP/stmt.md" >/dev/null 2>"$TMP/err"; rc=$?
   [ $rc -eq 1 ] && grep -q 'refused — the Ask: rule 1: .*does not end in ?' "$TMP/err" && cmp -s "$L/TD-004.md" "$TMP/td4b" \
-    && ok "edit --section '$name' refuses a statement as --section Ask does, writing nothing" || bad "'$name' (rc=$rc): $(cat "$TMP/err")"
+    && ok "edit --section $(printf %q "$name") refuses a statement as --section Ask does, writing nothing" || bad "'$name' (rc=$rc): $(cat "$TMP/err")"
   cp "$TMP/td4b" "$L/TD-004.md"
 done
 lp edit TD-004 --section Answers: --from "$TMP/ans.md" >/dev/null 2>"$TMP/err"; rc=$?
