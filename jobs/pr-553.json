@@ -5,16 +5,31 @@
  "object": "553",
  "team": "ac-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-agent-cadence-job-pr-553",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-27T07:09:21Z",
+ "stage": "build",
+ "holder": null,
+ "branch": "lifts/2026-12-27T0708Z",
+ "pr": 553,
+ "entered_at": "2026-12-27T08:23:31Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-job-pr-553",
+   "to": "merge",
+   "head": "95cf75ae8f2e2e0db354d70a98d142012c585584",
+   "at": "2026-12-27T08:23:31Z"
+  }
+ ],
+ "closed_at": null,
+ "merging": {
+  "head": "95cf75ae8f2e2e0db354d70a98d142012c585584",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
