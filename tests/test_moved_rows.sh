@@ -445,7 +445,7 @@ expect("and a first Not answers: line", "person", pr(readme("Live ref:", "Not an
 expect("merged, it is a ⚠", "person", pr(readme("Pat, Robin", "Pat"), state="merged"), "pass", "⚠ the ledger's People:")
 lost = {"state": "merged", "merge_sha": "0" * 40, "files": ["docs/ledger/README.md"]}
 expect("merged and out of reach, it is not checked", "person", lost, "na")
-expect("open and out of reach, it is unknown", "person", {**lost, "state": "open", "head_sha": "0" * 40}, "unknown", "cannot be ruled out")
+expect("open and out of reach, it is unknown", "person", {**lost, "state": "open", "head_sha": "0" * 40}, "unknown", "People: or Not answers: cannot be ruled out")
 expect("their order and case are no change", "person", pr(readme("Pat, Robin", "robin, Pat")), "na")
 expect("another line of the README is not the person's", "person", pr(readme("Words.", "Other words.")), "na")
 expect("the board's README there says nothing of it", "person", pr({"docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\nPeople: Lee\n"}), "na")

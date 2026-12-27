@@ -3073,8 +3073,8 @@ def _gone(root: str, old: str, new: str, paths: Iterable[str]) -> list[str]:
 
 
 def _asking_touched(pr: dict[str, Any], root: str | None, old: str | None, new: str | None) -> set[str]:
-    """The files a PR changes, or takes away, whose preamble may say who may be asked: the board's README.md or its stub,
-    and the ledger's README.md, which says nothing of it before a repo moves (TD-395)."""
+    """The files a PR changes, or takes away, whose preamble may say who may be asked and what answers nothing: the
+    board's README.md or its stub, and the ledger's README.md, which says nothing of it before a repo moves (TD-395)."""
     asks = (f"{BOARD_DIR}/{_lb().BOARD_README}", BOARD_STUB, LEDGER_README)
     touched = {f for f in pr.get("files") or [] if f in asks}
     if root and old and new:
