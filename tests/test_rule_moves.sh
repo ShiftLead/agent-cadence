@@ -245,7 +245,8 @@ an entry deleted outright is not read here
 a warning is a ⚠, and on a merged PR every finding is
 grants or its People: names (their case and order aside), a README.md renamed away included
 changes whether its Delegates: line has a fault, since a faulty line grants nothing
-A Swept: stamp is neither.
+adds, changes or removes a text of its Not answers: line, a first such line included
+A Swept: stamp is none of these.
 the build's entry (where the base has it) are read at the merge-base
 A record with no Reach: line is not checked; with no People: line the name cannot be checked: unknown while open.
 P

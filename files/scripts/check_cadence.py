@@ -292,8 +292,10 @@ never a fake pass):
     person    an open PR fails that changes docs/ledger/log-sources.toml, the board's Delegates:
               grants or its People: names (their case and order aside), a README.md renamed away
               included, or that changes whether its Delegates: line has a fault, since a faulty
-              line grants nothing. A Swept: stamp is neither. Merged: a ⚠. A preamble change
-              it cannot read: unknown (TD-230, TD-292). In a moved repo the two lines are the
+              line grants nothing, or that adds, changes or removes a text of its Not answers:
+              line, a first such line included (TD-433; their case, spacing, final period and order
+              aside). A Swept: stamp is none of these. Merged: a ⚠. A preamble change
+              it cannot read: unknown (TD-230, TD-292). In a moved repo the three lines are the
               ledger's README.md's, and the PR that moves it fails where they differ from what the
               board's said (TD-395). cadence §3.4.5.
     reach     an open PR fails whose title names a build, an entry `Part of:` a design whose
@@ -2125,9 +2127,9 @@ def moved_at(root: str, sha: str) -> bool:
 
 
 def _asking_tree(root: str, sha: str, files: Iterable[str] = ()) -> dict[str, str] | None:
-    """The board tree whose README.md says at ``sha`` who may be asked and who may answer for them (`People:`,
-    `Delegates:`): the board's own, or in a moved repo one made of the ledger's lines, which board_of() then reads alike.
-    None when it cannot be read."""
+    """The board tree whose README.md says at ``sha`` who may be asked, who may answer for them and what answers nothing
+    (`People:`, `Delegates:`, `Not answers:`): the board's own, or in a moved repo one made of the
+    ledger's lines, which board_of() then reads alike. None when it cannot be read."""
     if not moved_at(root, sha):
         return _board_tree(root, sha, files)
     lb = _lb()
@@ -3033,8 +3035,10 @@ def board_grants_changed(root: str, old: str, new: str, files: list[str]) -> lis
     """TD-292 (ledgerboard v3.4, its plan D2/D4): what of the board's grants a change between two commits makes —
     ``["the board's Delegates: grants"]`` where ledgerboard's delegates_changed() reads the first `Delegates:`
     line's grants as differing, ``"the board's People:"`` where the `People:` names differ (case-folded, in any
-    order: a grant is live only while its person is on it) — [] when it changes neither, and None when the
-    board at either end cannot be read. A `Swept:` stamp, or any other README.md line, is neither. In a moved repo the
+    order: a grant is live only while its person is on it), ``"the board's Not answers:"`` where the texts that answer
+    nothing differ as not_an_answer() compares them (TD-433: one added over a real answer lets a later change of that
+    answer pass as a first one) — [] when it changes none, and None when the
+    board at either end cannot be read. A `Swept:` stamp, or any other README.md line, is none. In a moved repo the
     lines are the ledger's, and the PR that moves it is held to what the board's said (_asking_tree(), TD-395)."""
     base_t, head_t = _asking_tree(root, old, files), _asking_tree(root, new, files)
     if base_t is None or head_t is None or _odd_tree(base_t) or _odd_tree(head_t):
@@ -3045,6 +3049,9 @@ def board_grants_changed(root: str, old: str, new: str, files: list[str]) -> lis
     def folded(board: Any) -> list[str] | None:
         got = lb.board_people(board)
         return None if got is None else sorted(n.lower() for n in got)
+
+    def nothing(board: Any) -> set[str]:   # no line and an empty one declare the same: no text
+        return {lb._answer_text(x) for x in lb.board_not_answers(board) or []}
     was, now = moved_at(root, old), moved_at(root, new)
     whose, moving = ("the ledger's" if was or now else "the board's"), (" (not as the board had it)" if now and not was else "")
     out = []
@@ -3054,6 +3061,8 @@ def board_grants_changed(root: str, old: str, new: str, files: list[str]) -> lis
         out.append(f"{whose} Delegates: grants{moving}")
     if folded(base) != folded(head):
         out.append(f"{whose} People:{moving}")
+    if nothing(base) != nothing(head):
+        out.append(f"{whose} Not answers:{moving}")
     return out
 
 
@@ -3080,9 +3089,9 @@ def _asking_touched(pr: dict[str, Any], root: str | None, old: str | None, new: 
 def row_person(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     """TD-230: the person row. An open PR that changes one of PERSON_PATHS fails it: the person reads and
     merges that PR, never a session. Merged, it is a ⚠ (a sweep never fails history). TD-292: so does one that
-    changes the board's `Delegates:` grants or its `People:` (board_grants_changed()) — who may answer for the
-    person is the person's to change; a PR touching the board's preamble whose change cannot be read is unknown. In a
-    moved repo those lines are in the ledger's README.md, and are guarded there (TD-395)."""
+    changes the board's `Delegates:` grants, its `People:` or its `Not answers:` (board_grants_changed()) — who may
+    answer for the person, and which answers count, are the person's to change; a PR touching the board's preamble whose change
+    cannot be read is unknown. In a moved repo those lines are in the ledger's README.md, and are guarded there (TD-395)."""
     files = pr.get("files") or []
     hit = [p for p in PERSON_PATHS if p in files]
     old, new, why = pr_ends(pr, root) if root and any(f.startswith("docs/") for f in files) else (None, None, None)
@@ -3091,11 +3100,11 @@ def row_person(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
         whose = "the ledger's or the board's" if LEDGER_README in touched else "the board's"
         if not root:
             return row("person", "unknown", f"the PR changes {whose} preamble, and there is no clone to read "
-                       "whether it changes its Delegates: grants or People:")
+                       "whether it changes its Delegates: grants, People: or Not answers:")
         got = board_grants_changed(root, old, new, files) if old and new else None
         if got is None:
             return row("person", "unknown", f"the PR changes {whose} preamble, unreadable here "
-                       f"({why or 'the board at either end'}), so a change to its Delegates: grants or People: "
+                       f"({why or 'the board at either end'}), so a change to its Delegates: grants, People: or Not answers: "
                        "cannot be ruled out")
         hit += got
     if not hit and root and old and new and any(f.startswith(LEDGER_DIR + "/") for f in files):
