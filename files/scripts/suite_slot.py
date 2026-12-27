@@ -58,6 +58,7 @@ CADENCE_SUITE_DIR elsewhere afterwards. A field the holder cannot know is null:
                 ran nothing after its wait (the PR had changed, or no clean worktree could be made)
     waited_s    seconds waited for the slot; null for a run that takes none
     ran_s       seconds run; null when it never ran, as are the four after it
+                (one stopped as it starts has run, and has null for what was not measured yet)
     cpu_s       CPU seconds: the cgroup's `cpu.stat` where the run has a cgroup of its own (one that held no
                 other process when it began), else the rusage of the children, with the holder's own where the
                 holder is the suite. rusage misses a process that outlives the run or is never waited for, such
@@ -438,8 +439,9 @@ def _append(path: Path, rec: dict) -> None:
 
 
 class Use:
-    """One run's line (the module's docstring). `begin()` when it starts to run, `end(how)` when it stops
-    (the first call counts), `finish(how)` writes the line, once. None of them raises an error of its own."""
+    """One run's line (the module's docstring). `start()` just before its command is started, and `unstart()` when
+    that fails; `begin()` once it runs (alone, where no command is started), `end(how)` when it stops (the first
+    call counts), `finish(how)` writes the line, once. None of them raises an error of its own."""
 
     def __init__(self, what: str, repo: str = "", unattended: bool | None = None, commit: str | None = None,
                  cmd: str | None = None, scope: str | None = None) -> None:
@@ -461,6 +463,21 @@ class Use:
         self.peak = self.ticks = 0
         self.seen: set[tuple[int, int]] = set()
 
+    def start(self) -> None:
+        """The run is about to start: what can be noted without its process, so a stop before begin() finds it (TD-413)."""
+        if self.on:
+            _try_(self._start)
+
+    def _start(self) -> None:
+        self.t0 = time.monotonic()
+        self.rec["others"] = _try_(lambda: sum(1 for h in holders(self.path.parent) if h.get("pid") != self.pid))
+        self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
+        self.rec["cores"] = _try_(_cores)
+
+    def unstart(self) -> None:
+        """The command could not be started: nothing ran."""
+        self.t0 = self.rec["others"] = self.rec["cores"] = None
+
     def begin(self, child: int | None = None) -> None:
         """The run starts: `child` is its process, or None when this process is the suite."""
         if self.on:
@@ -468,16 +485,14 @@ class Use:
 
     def _begin(self, child: int | None) -> None:
         self.root = child or self.pid
-        self.t0 = time.monotonic()
+        if self.t0 is None:
+            self._start()
         self.cg = _try_(_own_cgroup)
         if child is not None and self.cg != _try_(lambda: _cgroup_of(child)):   # a child in a scope of its own: ours is not the run's
             self.cg = None
         self.cg0 = (_cpu_stat(self.cg), _num(self.cg / "memory.peak")) if self.cg else (None, None)
         _try_(self._sampler)   # after the cgroup is judged: the sampler is in it, and is not the run's
         self.cpu0 = _try_(lambda: _rusage(child is None))
-        self.rec["others"] = _try_(lambda: sum(1 for h in holders(self.path.parent) if h.get("pid") != self.pid))
-        self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
-        self.rec["cores"] = _try_(_cores)
 
     def look(self) -> None:
         """One sample of the run's processes: their PSS together, and their CPU."""
@@ -533,7 +548,7 @@ class Use:
         self.rec["ran_s"] = round(time.monotonic() - self.t0, 1)
         _try_(self._seen_by_sampler)
         cpu = _try_(lambda: _rusage(self.root == self.pid) - self.cpu0)
-        if self.root != self.pid and how in ("bound", "stopped"):   # what a kill ended was never waited for by its parent
+        if self.ticks and self.root != self.pid and how in ("bound", "stopped"):   # what a kill ended was never waited for by its parent
             cpu = max(cpu or 0.0, self.ticks / os.sysconf("SC_CLK_TCK"))
         peak, by = self.peak or None, "pss" if self.peak else None
         if self.cg:
