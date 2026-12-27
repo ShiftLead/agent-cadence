@@ -2,7 +2,7 @@
 # TD-247: review_stats.py --tally counts a review record's findings and tokens per round from its
 # tables, --write keeps them in the record, and --verdict warns when they no longer match; and the
 # rule beside it (a minor-only fact-check is re-run at most once, SHIP with minors is no BLOCK) is in
-# cadence.md §4.8, §4.9 and the procedure. Offline: one fixture repo in a temp dir.
+# cadence.md §4.8, §4.9 and the procedure; and so is where a design's unread fixes go (TD-415). Offline: one fixture repo in a temp dir.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -138,6 +138,21 @@ case "$s48" in *"until it raises nothing"*) bad "5b §4.8 still repeats until it
 case "$s49" in *"with minor findings is not a \`BLOCK\`"*) ok "5c §4.9.1: SHIP with minor findings is not a BLOCK";; *) bad "5c §4.9.1";; esac
 grep -q 're-run at most once' "$D/procedures/cadence.md" && grep -q -- '--tally TD-<n> --write' "$D/procedures/cadence.md" && ! grep -q 'nothing to change' "$D/procedures/cadence.md" \
   && ok "5d the procedure says the same" || bad "5d"
+# TD-415: a Go pressed in a tool sends no session, so a design's unread fixes are in its builds before the item is raised
+page() { python3 "$DC/files/scripts/cadence_rule.py" "$1"; }
+p20=$(page 4.8.20)
+grep -q '^ *- Before you raise the item, first or later, put each fix no review has read into the Fix of the build it concerns.*take that mark off a fix a review has read since' <<< "$p20" \
+  && grep -q '^ *- A question already asked.*a fix no review has read that its builds lack is put into them' <<< "$p20" \
+  && ok "5g §4.8.20: the unread fixes go into the builds before the item is raised" || bad "5g §4.8.20"
+go=$(page 4.8.21 | grep '^ *- `Go`:')
+[ -n "$go" ] && ! grep -qiE "fix|finding" <<< "${go/; the builds already hold the fixes no review has read (§4.8.20)/}" && grep -qF 'write `Go by: <person>` and `Decided:`' <<< "$go" \
+  && ok "5h §4.8.21: a Go leaves only the record's two lines to write" || bad "5h §4.8.21: $go"
+item=$(sed -n '/^ *- `item` —/,/^ *- `revise` —/p' "$D/procedures/cadence.md" | tr -s ' \n' ' ')
+after=$(sed -n '/After the item, the session acting/,/^$/p' "$D/procedures/cadence.md")
+grep -qF 'before you ask, each fix no review has read is in the Fix of the build it concerns' <<< "$item" \
+  && grep -qF 'the mark is off a fix a review has read since' <<< "$item" && grep -qF 'its builds lack such a fix, put it in now' <<< "$item" \
+  && [ -n "$after" ] && ! grep -qiE 'fix|finding' <<< "$after" \
+  && ok "5i the procedure puts them in at its item step, and not after the answer" || bad "5i the procedure"
 
 T="$D/adr-template.md"
 want="id round by topic finding class status"
