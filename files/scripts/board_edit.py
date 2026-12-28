@@ -53,7 +53,7 @@ reply   appends what the person says back to the item's Log (``- <today>: <by>: 
         beside the board declares ``Ledgerboard: 4`` (TD-441). A reply decides nothing — except a form's press (TD-254, ShiftLead
         TD-1557): on an open, undecided ``decide`` or ``look`` item (or a ``watch`` carrying the look's *Works* /
         ``Not right:`` pair), TEXT that begins with one of its forms' heads and its colon is that form filled,
-        and the edit is the decide, by decide's own road (``reply_fills_form()``).
+        and the edit is the decide, by decide's own road and its own ``--by`` default (``reply_fills_form()``).
 fmt     rewrites each open item file into the writers' form and lists the files it kept; commits nothing.
 list    the open items: id, due tag and words, or ``--json``.  show: the board for a person.
 
@@ -88,6 +88,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_sessions  # sibling SYNC script: the session adapter — who is running a lift (TD-218)
 import ledgerboard as LB  # sibling SYNC package: the board format (ShiftLead/ledgerboard; the vendored tag is tests/ledgerboard.MANIFEST's)
+import nudge_user_attention as N  # sibling SYNC script: what a moved repo is (text_moved())
 import person_text as PT  # sibling SYNC script: text a person reads, checked at its writer (TD-268)
 from ledgerboard import (
     Refused,  # re-exported: tests reach it as board_edit.Refused
@@ -249,7 +250,7 @@ def moved_ledger(board: str) -> tuple[str, str] | None:
         return None
     readme = str(Path(ledger) / LB.LEDGER_README)
     text = LBB.read(readme, missing_ok=True)
-    return (readme, text) if LB.format_major(text) >= LB.MOVED_MAJOR else None
+    return (readme, text) if N.text_moved(text) else None
 
 
 def who_replies(board: LB.Board, path: str) -> str:
@@ -297,17 +298,17 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             return 0
         if a.action == "reply":
             board = LBB.load_v3(a.board)
-            if not (a.by or "").strip():
-                try:
-                    a.by = who_replies(board, a.board)
-                except Refused as e:
-                    raise Refused(f"reply needs --by, who says it ({e})") from None
             item = next((it for it in board.items if it.id == a.id), None)
             filled = reply_fills_form(item, a.text)
             if filled is not None:  # a form's press: the decide, never a reply (TD-254)
                 a.action, a.answer, a.text = "decide", [filled], None
                 print(f"board_edit: the reply fills the form {filled.split(':', 1)[0]}: — decided, not replied",
                       file=sys.stderr)
+            elif not (a.by or "").strip():  # a press takes the decide's own default, the board's one name
+                try:
+                    a.by = who_replies(board, a.board)
+                except Refused as e:
+                    raise Refused(f"reply needs --by, who says it ({e})") from None
         if a.action == "add":   # a moved repo's board holds notes alone (TD-394): said before the words are judged
             LBB._notes_alone(a.ledger or LBB._ledger_beside(a.board), a.kind, a.due, a.said, a.decided)
         if person_text_refused(a):

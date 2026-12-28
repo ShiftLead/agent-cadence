@@ -139,9 +139,9 @@ R4="$TMP/r4"; mkboard "$R4"; mkledger "$R4" 4 "People: Lee"; replied "$R4" "from
 [ $rc = 0 ] && said "$R4" "Lee: from the ledger" && ok "a moved repo, no People: on the board: a reply is signed by the ledger's one person" || bad "moved reply rc=$rc: $out"
 mkboard "$R4" "People: Pat"; mkledger "$R4" 4 "People: Lee"; replied "$R4" "both name one"
 [ $rc = 0 ] && said "$R4" "Lee: both name one" && ok "a moved repo whose board still names somebody: the ledger's person signs" || bad "moved, both rc=$rc: $out"
-# refused4 <what> <words in the refusal> [the ledger's People: line]: refused, naming the ledger's README, nothing written
+# refused4 <what> <words in the refusal> [the ledger's People: line [its format]]: refused, naming the ledger's README, nothing written
 refused4() {
-  mkboard "$R4" "People: Pat"; mkledger "$R4" 4 "${3:-}"; replied "$R4" "unsigned"
+  mkboard "$R4" "People: Pat"; mkledger "$R4" "${4:-4}" "${3:-}"; replied "$R4" "unsigned"
   [ $rc = 1 ] && grep -qF "docs/ledger/README.md" <<< "$out" && grep -qF -- "$2" <<< "$out" && grep -qF -- "--by" <<< "$out" \
     && [ -z "$(git -C "$R4" status --porcelain)" ] && ! grep -q unsigned "$R4/docs/user_attention/$P.md" \
     && ok "a moved repo, $1: refused, naming the ledger's file" || bad "moved, $1 rc=$rc: $out"
@@ -150,6 +150,14 @@ refused4 "several people" "lists Lee, Sam" "People: Lee, Sam"
 refused4 "no People: line" "has no People: line"
 refused4 "a People: line with no name" "lists no name" "People:"
 refused4 "a name that is none" "not a person's name" "People: Lee Q!"
+refused4 "a ledger README that cannot be read" "declares Ledgerboard: 9" "People: Lee" 9
+mkboard "$R4" "People: Pat"; mkledger "$R4" 4 $'People: Lee\nDelegates: ???'; replied "$R4" "beside a bad grant"
+[ $rc = 0 ] && said "$R4" "Lee: beside a bad grant" && ok "a fault in the ledger's Delegates: line stops no reply" || bad "bad Delegates: rc=$rc: $out"
+"$EDIT" decide --board "$R4/docs/user_attention" --id "$Q" --answer merge --plan >/dev/null 2>&1; r1=$?
+sed -i 's/^\*\*Answers:.*/**Answers:** merge | Hold: <note>/' "$R4/docs/user_attention/$Q.md"; git -C "$R4" commit -qam form
+"$EDIT" reply --board "$R4/docs/user_attention" --id "$Q" --text "Hold: wait" >"$TMP/err" 2>&1; rc=$?
+[ "$r1$rc" = 00 ] && [ "$(field "$R4/docs/user_attention/$Q.md" Decided)" = "**Decided:** $TODAY by Pat — Hold: wait" ] \
+  && ok "a form's press left on a moved repo's board is signed as decide signs it, by the board's person" || bad "moved press rc=$r1 $rc: $(cat "$TMP/err")"
 mkboard "$R4" "People: Pat"; mkledger "$R4" 2 "People: Lee"; replied "$R4" "from the board"
 [ $rc = 0 ] && said "$R4" "Pat: from the board" && ok "a ledger not at 4: the board's person signs, as before" || bad "unmoved reply rc=$rc: $out"
 mkboard "$R4"; mkledger "$R4" 2 "People: Lee"; replied "$R4" "unsigned"
