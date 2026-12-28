@@ -34,6 +34,7 @@ case "$1 $2" in
        */issues/*/comments) n=${p#*/issues/}; n=${n%%/*}
           [ -f "$F/ratelimit" ] && { echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1; }
           cat "$F/comments_$n.json" ;;
+       */pulls/*/files\?*) n=${p#*/pulls/}; cat "$F/files_${n%%/*}.json" ;;   # TD-456: the whole list
        */actions/runs*) [ -f "$F/wfruns.json" ] && python3 -c 'import json,sys; [print(json.dumps(r)) for r in json.load(open(sys.argv[1]))]' "$F/wfruns.json" || { echo "gh: HTTP 404" >&2; exit 1; } ;;
        */actions/workflows) [ -f "$F/workflows" ] && cat "$F/workflows" || { echo "gh: HTTP 404" >&2; exit 1; } ;;
        */check-runs/*/annotations) i=${p#*/check-runs/}; i=${i%%/*}; [ -f "$F/annotations_$i.json" ] && cat "$F/annotations_$i.json" || { echo "gh: HTTP 404" >&2; exit 1; } ;;
@@ -1478,6 +1479,60 @@ P
 )
 said="the comments — a tool's carve-out could not be read (boom: KeyError: 'oid')"
 [ "$got" = "$(printf '%s\n' "$said" "$said" "the comments" "queue" "${said/the comments/not a lift}")" ] && ok "TD-387 a crashed carve-out is named where the review row does not pass" || bad "TD-387 carve-out crash: $got"
+
+# --- TD-456: gh's list of a PR's files stops at 100. A row is judged on the whole of it, or the check cannot check
+G="$TMP/bigrepo"; git init -q --bare -b main "$G.git"; git clone -q "$G.git" "$G" 2>/dev/null
+ggit() { git -C "$G" -c user.email=t@t -c user.name=t "$@"; }
+bigboard() { python3 - "$DC/files/scripts" "$G" "$1" <<'P'
+# base: a board of 110 items; close: each of them moved to the archive, as the writers do; hand: one item's words changed
+import datetime as dt, os, sys
+sys.path.insert(0, sys.argv[1]); import ledgerboard as lb
+at, how = os.path.join(sys.argv[2], "docs/user_attention"), sys.argv[3]
+T = dt.date.today(); P = T - dt.timedelta(3)
+def write(rel, text):
+    os.makedirs(os.path.dirname(os.path.join(at, rel)), exist_ok=True); open(os.path.join(at, rel), "w").write(text)
+if how == "base":
+    write("README.md", "# board\n\nLedgerboard: 3\n\nPeople: Pat\n")
+for n in range(110 if how != "hand" else 1):
+    i = f"{P}-{n:08x}"; text = lb.item_file(f"item {n}", str(T), str(P), None, None, f"TD-{n + 1}")
+    if how == "base": write(lb.item_path(i), text)
+    elif how == "hand": write(lb.item_path(i), text.replace("item 0", "another"))
+    else:
+        os.remove(os.path.join(at, lb.item_path(i)))
+        write(lb.item_path(i, str(T)), lb.edit_item(text, "done", why="handled", today=T))
+P
+}
+# bigpr <n> <title> <sha> <count GitHub gives, or -> <paths…>: gh lists the first 100, the REST list all of them
+bigpr() { pr "$1" OPEN "big$1" "$2"; sethead "$1" "$3"
+  comments "$1" "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$BEFORE" "$BEFORE")"
+  python3 - "$FAKE/pr_$1.json" "$FAKE/files_$1.json" "${@:4}" <<'P'
+import json, sys
+pr, whole, count, *paths = sys.argv[1:]
+d = json.load(open(pr)); d["files"] = [{"path": p} for p in paths[:100]]; d["changedFiles"] = len(paths) if count == "-" else int(count)
+json.dump(d, open(pr, "w")); json.dump([{"filename": p} for p in paths], open(whole, "w"))
+P
+}
+grun() { ( cd "$G" && python3 "$SCRIPT" "$@" 2>&1 ); }
+bigboard base; ( cd "$G" && ggit add -A && ggit commit -qm base && git push -q -u origin HEAD:main && git fetch -q origin ) 2>/dev/null
+ggit checkout -q -b close origin/main; bigboard close; ggit add -A; ggit commit -qm close
+mapfile -t moved < <(git -C "$G" diff --no-renames --name-only origin/main close)
+[ "${#moved[@]}" = 220 ] && ! printf '%s\n' "${moved[@]:0:100}" | grep -q /archive/ || bad "TD-456 fixture: ${#moved[@]} files, or an archive file in the first 100"
+bigpr 90 "board: close them all" "$(git -C "$G" rev-parse close)" - "${moved[@]}"
+out=$(grun --pr 90 --structural); [ "$(rowstat "$out" board)" = PASS ] && ok "TD-456 board: items archived, the archive's files past the first 100: passes" || bad "TD-456 board archive: $out"
+ggit checkout -q -b hand origin/main; bigboard hand; ggit add -A; ggit commit -qm hand
+mapfile -t many < <(printf 'a/%03d\n' $(seq 1 120))
+bigpr 91 "many files" "$(git -C "$G" rev-parse hand)" - "${many[@]}" "$(git -C "$G" diff --name-only origin/main hand)"
+out=$(grun --pr 91 --structural); rc=$?; [ $rc -eq 1 ] && [ "$(rowstat "$out" board)" = FAIL ] && ok "TD-456 board: a hand edit whose file is past the first 100 fails, never n/a" || bad "TD-456 board hidden: rc=$rc $out"
+late() { ( cd "$LR" && git checkout -q -b "$1" origin/main && lent TD-003 "$2" >> docs/technical_debt.md && lgit commit -qam "$1" && git rev-parse HEAD ); }
+GOOD=$(late late-good '**Type:** debt'); BADC=$(late late-bad '**Type:** chore3')
+bigpr 92 "TD-003: a clean entry" "$GOOD" - "${many[@]}" docs/technical_debt.md
+out=$(lrun --pr 92 --structural); [ "$(rowstat "$out" ledger)" = PASS ] && lrow "$out" | grep -q "ledger fields checked" && ok "TD-456 ledger: its file past the first 100: passes, its fields checked" || bad "TD-456 ledger clean: $out"
+bigpr 93 "TD-003: a bad entry" "$BADC" - "${many[@]}" docs/technical_debt.md
+out=$(lrun --pr 93 --structural); [ "$(rowstat "$out" ledger)" = FAIL ] && lrow "$out" | grep -q "unknown Type 'chore3'" && ok "TD-456 ledger: ... and a bad field there fails" || bad "TD-456 ledger bad: $out"
+bigpr 94 "TD-003: a clean entry" "$GOOD" 3500 "${many[@]}" docs/technical_debt.md; echo stale > "$TMP/gate94"
+out=$(lrun --pr 94 --trailers "$TMP/gate94"); rc=$?
+[ $rc -eq 2 ] && grep -q "^CANNOT CHECK: #94's changed files could not all be read: GitHub lists 121 and counts 3500, so no row was judged" <<< "$out" && ! grep -q PASS <<< "$out" && [ ! -s "$TMP/gate94" ] \
+  && ok "TD-456 a list still short of GitHub's count: exit 2, no row judged, the gate file empty" || bad "TD-456 short list: rc=$rc $out"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

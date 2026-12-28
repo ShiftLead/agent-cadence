@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-27 — A pull request of more than 100 files is judged on all of them
+Do: with a large move ahead (a board split, `Ledgerboard: 4`), `agent-cadence bump` to a pin that has this first: before it, the merge check read 100 files of a GitHub pull request and could fail a good one or pass a bad one. When it says *could not all be read* (exit 2), run it again; past GitHub's own limit of 3,000 files, split the pull request.
+See: `check_cadence.py --help`; TD-456.
+
 ## 2026-12-27 — The ledger check passes when another repo's ledger has moved to a newer format
 Do: read an ℹ *is not checked* line that names a newer `Ledgerboard:` as no fault of the entry: this repo's pin is too old to read that repo's ledger. Never drop the blocker for it; the block stays. The cure is an `agent-cadence bump` in this repo.
 See: cadence.md §2.4.2, §2.12.2, §2.12.7; TD-455.

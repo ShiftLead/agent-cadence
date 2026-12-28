@@ -1247,7 +1247,8 @@ def adding_pr(root: Path, rel: str, tid: str, names: Sequence[str] = ()) -> tupl
     """(the open PR of the repo at ``root`` that adds entry ``tid``'s file under its split ledger ``rel``, as
     its forge writes a PR's ref, or None; why none, in a few words) — TD-246: one bounded forge read, in that
     clone, so ``gh`` asks that repo's forge. The file is known by its number, under ``tid``'s prefix or one of ``names``,
-    that ledger's. A v1 ledger (one file) or an unreadable forge finds none."""
+    that ledger's. A v1 ledger (one file) or an unreadable forge finds none, and a PR whose files could not all be
+    read is named in the reason (TD-456)."""
     if not rel or rel.endswith(".md"):
         return None, f"its ledger is one file ({rel}), so no open PR is read for one entry"
     import forge as F  # sibling SYNC script, imported here: a writer reaches the forge only for this
@@ -1264,7 +1265,8 @@ def adding_pr(root: Path, rel: str, tid: str, names: Sequence[str] = ()) -> tupl
     for p in prs:
         if any(want.fullmatch(f or "") for f in p.get("files") or []):
             return be.ref(p.get("number")), ""
-    return None, "no open PR there adds it"
+    cut = [p["files_cut"] for p in prs if p.get("files_cut")]
+    return None, "no open PR there adds it" + (f" among the files read, but {'; '.join(cut)}" if cut else "")
 
 
 NEXT_IN_MOVE = ("declare `Ledgerboard: 4` in the ledger's README.md, run `ledger.py migrate-body` again, then `ledger.py "

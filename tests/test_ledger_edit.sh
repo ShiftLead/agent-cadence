@@ -118,6 +118,10 @@ echo '[{"number":7,"headRefName":"ledger-x","files":[{"path":"docs/ledger/TD-099
 lpg set TD-003 --blocked-by "other#TD-099" >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && grep -q 'other has no TD-099.*no open PR there adds it' "$TMP/err" && cmp -s "$L/TD-003.md" "$TMP/td3" \
   && ok "an id no open PR adds is still refused (another id's file, an archive file, are not it)" || bad "xrepo no PR (rc=$rc): $(cat "$TMP/err")"
+echo '[{"number":8,"changedFiles":200,"headRefName":"big","files":[{"path":"docs/ledger/TD-0990.md"}]}]' > "$TMP/gh.json"
+lpg set TD-003 --blocked-by "other#TD-099" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && grep -q "no open PR there adds it among the files read, but #8's changed files could not all be read" "$TMP/err" && cmp -s "$L/TD-003.md" "$TMP/td3" \
+  && ok "a PR whose files could not all be read is named in the refusal (TD-456)" || bad "xrepo cut list (rc=$rc): $(cat "$TMP/err")"
 GH_FAIL=1 lpg set TD-003 --blocked-by "other#TD-099" >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && grep -q 'open PRs could not be read (HTTP 502' "$TMP/err" && cmp -s "$L/TD-003.md" "$TMP/td3" \
   && ok "an unreadable forge refuses, as before TD-246" || bad "xrepo forge down (rc=$rc): $(cat "$TMP/err")"
