@@ -65,7 +65,7 @@ What goes from an excuse with no marker is counted apart, and its lines are name
 that a comment only quotes (`# noqa F401` in backticks) as a real one: where either command would have to rewrite it,
 it writes nothing and names the lines. A pull request that adds one with no reason fails, with the cure for a quote; a
 quoted form that ruff cannot read (`# noqa: F401` in backticks) excuses nothing, and passes. So too for the type checker:
-it obeys `# pyright: ignore[reportFoo]` and `# type: ignore[x]` in backticks, and not a list no rule can be in (`[<rule>]`).
+it obeys `# pyright: ignore[reportFoo]` and `# type: ignore[x]` in backticks, and not a list with a character it does not allow there (`[<rule>]`).
 
 What a pull request may not do, against the merge-base of its base branch and its head (the working tree, by hand):
     - record more faults of a rule than the merge-base does, counted over the whole repo;
@@ -1435,10 +1435,10 @@ QUIET = (False, "none", "hint")          # the levels at which a rule reports no
 ENOUGH_TYPED = 80                        # the percentage of functions with every hint from which it is recommended
 AUTO_EXCLUDED = ["**/node_modules", "**/__pycache__", "**/.*", "**/__editable__.*"]   # by the checker, whatever the config says
 OWN_INTERPRETER = ("pythonPath", "venv", "venvPath")   # the config's keys that name one
-# An excuse as the checker reads one: a list with any other character in it, such as `[<rule>]`, voids the whole excuse. It obeys one in quotes or backticks too.
-RULE_LIST = r"\[(?P<rules>[\sA-Za-z0-9_,-]*)\]"
-TYPE_IGNORE_RE = re.compile(rf"#\s*type:\s*ignore(?:\s*{RULE_LIST}|(?=\s|$)(?!\s*\[))")
-PYRIGHT_IGNORE_RE = re.compile(rf"#\s*pyright:\s*ignore\s*{RULE_LIST}")
+# An excuse as the checker reads one, in quotes or backticks too. A list with any other character in it, such as `[<rule>]`, voids the
+# whole excuse; a `:` is allowed in the first form's alone (`[ty:some-rule]`). Every printable character was tried on basedpyright 1.40.3.
+TYPE_IGNORE_RE = re.compile(r"#\s*type:\s*ignore(?:\s*\[[\sA-Za-z0-9_,:-]*\]|(?=\s|$)(?!\s*\[))")
+PYRIGHT_IGNORE_RE = re.compile(r"#\s*pyright:\s*ignore\s*\[(?P<rules>[\sA-Za-z0-9_,-]*)\]")
 PYRIGHT_SETS_RE = re.compile(r"^#\s*pyright:\s*(?!\s|ignore\b)(?P<what>.*)")
 
 Entries = dict[str, list[dict]]          # the record: {path: its errors, each a rule and a range with no line}
