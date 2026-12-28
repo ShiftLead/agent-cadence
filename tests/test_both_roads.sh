@@ -38,6 +38,7 @@ NEITHER = {
     "2.11": "the word Kind", "2.12": "points at §3.4", "2.12.3": "the formats' one reader",
     "2.12.7": "a format too new", "2.12.10": "what adopt reads", "3.3.2": "one spelling, on both",
     "3.4.2": "an old one-file board, before any move", "3.4.8": "the writers of both",
+    "3.4.9": "a file to take out, on either board",
     "4.12.8": "a path in an example", "7.13": "a list of subjects", "8.3": "what the hooks print",
     "9.1": "each repo keeps its own", "9.4": "who reads the roster", "9.11": "what a missing roster means",
     "9.12": "where a constellation keeps its files", "9.12.1": "which checkout a hook reads",
