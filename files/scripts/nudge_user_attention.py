@@ -1459,6 +1459,8 @@ def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadenc
         if have != value:
             off.append(f"{name} {'on' if have else 'off'}" if isinstance(value, bool)
                        else f"{name} {'unset' if have is None else F.show(have)}")
+    # GitLab's automatic rebase (TD-469): one its JSON does not show adds nothing.
+    off += [f"{r.name} off" for r in forge.merge_scans(got) if r.state == "drift"]
     # A public repo's secret scanning, judged from the JSON already read (TD-372). An unreadable one adds
     # nothing, and what would cost another call (the dependency alerts, GitLab's scanning) is the script's to name.
     off += [f"{r.name} off" for r in forge.secret_scans(got) if r.state == "drift"]

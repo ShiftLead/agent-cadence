@@ -301,6 +301,19 @@ out=$(nudge settings)
 grep -q "merge_method merge, squash_option default_off, squash_commit_template unset" <<< "$out" && ok "8d settings line: a new project's defaults named" || bad "8d: $out"
 grep -q 'projects/grp%2Fsub%2Fthing' "$GLAB_LOG" && grep -q -- '--hostname gitlab.example.com' "$GLAB_LOG" \
     && ok "8e the project is named outright on its host" || bad "8e: $(tail -3 "$GLAB_LOG")"
+rebase() { python3 - "$FAKE/project.json" "$1" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["automatic_rebase_enabled"] = sys.argv[2] == "on"; json.dump(d, open(sys.argv[1], "w"))
+PY
+}
+proj ff always true "\"$want_tpl\""; rebase off
+out=$(nudge settings)
+grep -q "§4: automatic_rebase_enabled off — " <<< "$out" && ok "8f settings line: the automatic rebase off is named (TD-469)" || bad "8f: $out"
+rebase on
+[ "$(nudge settings)" = None ] && ok "8g …on, no line" || bad "8g: $(nudge settings)"
+proj merge always true "\"$want_tpl\""
+out=$(nudge settings)
+grep -q "§4: merge_method merge — " <<< "$out" && ok "8h …not shown, the others are still named, and it is not" || bad "8h: $out"
 
 # 9. forge.py check
 rm "$FAKE/authed"

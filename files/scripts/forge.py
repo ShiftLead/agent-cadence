@@ -34,6 +34,10 @@ read*).
     forge.py repo-settings SLUG        the same lines with the repo's values (null: unreadable)
     forge.py patch-settings SLUG name=value…
                                        write those settings
+    forge.py auto-rebase SLUG          one line in the form `scanning` has, for GitLab's *Enable automatic rebase prior
+                                       to merge* (cadence.md §4.7, TD-469); nothing on GitHub, which has no such setting
+    forge.py set-auto-rebase SLUG      turn it on, only where it reads as drift and merge_method is ff: a line, `applied`,
+                                       `refused` with the forge's words, or `skipped` with why; exit 1 on the last two
     forge.py scanning [SLUG]           one line per setting of the forge's own scanning (cadence.md §4.7,
                                        TD-372), tab-separated: its name, its state (ok, drift, n/a,
                                        not-checked, unreadable), what was read, and for a drift only
@@ -122,11 +126,13 @@ class ForgeUnreadable(Exception):
 
 
 PRECHECK = "cadence/precheck"   # the commit status precheck.py records; parity (cadence.md §7.9): check_cadence.py's PRECHECK
+AUTO_REBASE = "automatic_rebase_enabled"   # GitLab's *Enable automatic rebase prior to merge*, as its API names it (TD-469)
 GATE = "required_precheck"      # the settings row that says whether the forge asks for it (TD-427)
 
 
 class Scan(NamedTuple):
-    """One setting of a forge, judged: its own scanning (cadence.md §4.7, TD-372), or the merge gate (TD-427). A drift with a `cure` is
+    """One setting of a forge, judged: its own scanning (cadence.md §4.7, TD-372), the merge gate (TD-427), or GitLab's
+    automatic rebase (TD-469). A drift with a `cure` is
     one no API call can write: a line in the repo's own file."""
     name: str
     state: str   # ok | drift | n/a | not-checked | unreadable
@@ -409,6 +415,20 @@ class _CLI:
         """The check names the forge requires on `branch` before a merge (TD-178); None when
         this forge has no such read (GitLab), so the ci row judges every run as before."""
         return None
+
+    # -- a branch that is behind (cadence.md §4.7, TD-469): GitLab's alone ------------------------
+
+    @staticmethod
+    def merge_scans(repo: dict) -> list[Scan]:  # noqa: ARG004 — GitLab's says what of it reads
+        """The merge settings the repo's own JSON may lack, judged with no further call."""
+        return []
+
+    def auto_rebase(self, slug: str) -> list[Scan]:  # noqa: ARG002 — as merge_scans
+        return []
+
+    def set_auto_rebase(self, slug: str) -> tuple[str, str]:  # noqa: ARG002 — as merge_scans
+        """(`applied`, `skipped` or `refused`, why); ("", "") where it is on already."""
+        return "skipped", f"{self.name or 'this forge'} has no such setting"
 
     # -- the forge's own scanning (cadence.md §4.7, TD-372) ------------------------------------
 
@@ -1655,6 +1675,45 @@ class GitLab(_CLI):
         if rc != 0:
             raise ForgeUnreadable(g._said(rc, out, err))
 
+    # -- a branch that is behind (cadence.md §4.7, TD-469) --------------------------------------
+    # Tried on a project of ours on gitlab.com, 2026-12-28: under ff a merge request behind its target is refused
+    # (need_rebase); with this on it merges, and squash_commit_sha is the commit on the target.
+
+    @staticmethod
+    def merge_scans(repo: dict) -> list[Scan]:
+        """Not one of settings_wanted: a GitLab before 19.4 leaves the key out, which must not make the rest
+        unreadable. The attention report's settings line and auto_rebase() both read this one copy."""
+        if AUTO_REBASE not in repo:
+            return [Scan(AUTO_REBASE, "not-checked", "not shown (GitLab before 19.4, or this token cannot see it): look for "
+                                                     "*Enable automatic rebase prior to merge* in Settings, Merge requests")]
+        if repo[AUTO_REBASE] is True:
+            return [Scan(AUTO_REBASE, "ok", "on")]
+        return [Scan(AUTO_REBASE, "drift", "off (cadence: on, or a branch that is behind cannot merge)")]
+
+    def auto_rebase(self, slug: str) -> list[Scan]:
+        g = self._project_for(slug)
+        try:
+            return self.merge_scans(g._asked(g.project))
+        except ForgeUnreadable as e:
+            return [Scan(AUTO_REBASE, "unreadable", str(e))]
+
+    def set_auto_rebase(self, slug: str) -> tuple[str, str]:
+        g = self._project_for(slug)
+        try:
+            held = g._asked(g.project)
+            row = self.merge_scans(held)[0]
+            if row.state == "ok":
+                return "", ""
+            if row.state != "drift":
+                return "skipped", f"reads {row.state}, so it is not written: {row.read}"
+            if held.get("merge_method") != "ff":
+                return "skipped", (f"not tried, since merge_method is {show(held.get('merge_method'))} and not ff: "
+                                   "GitLab applies it only to a method that rebases")
+        except ForgeUnreadable as e:
+            return "refused", str(e)
+        rc, out, err = g.call(g._api(g.project, "-X", "PUT", "-F", f"{AUTO_REBASE}=true"), env=_QUIET_GLAB)
+        return ("refused", g._said(rc, out, err)) if rc else ("applied", "")
+
     # -- the forge's own scanning (cadence.md §4.7, TD-372; read from gitlab.com with glab 1.123.0,
     # 2026-12-23 and 2026-12-24) ----------------------------------------------------------------
 
@@ -2318,6 +2377,24 @@ def _scanning_cli(slug: str | None, names: list[str] | None) -> int:
     return 1 if any(why is not None for _, why in done) else 0
 
 
+def _auto_rebase_cli(slug: str, *, write: bool) -> int:
+    """`auto-rebase` and `set-auto-rebase`."""
+    try:
+        f = _for_slug(slug)
+    except ForgeUnreadable as e:
+        print(e, file=sys.stderr)
+        return 2
+    path = f"{f.host}/{f.path}" if isinstance(f, GitLab) else str(f.slug)
+    if not write:
+        for r in f.auto_rebase(path):
+            print("\t".join(" ".join(x.split()) for x in r if x))
+        return 0
+    state, why = f.set_auto_rebase(path)
+    if state:
+        print("\t".join(x for x in (state, AUTO_REBASE, " ".join(why.split())) if x))
+    return 0 if state in ("", "applied") else 1
+
+
 def sets_precheck(root: "Path | str" = ".") -> bool:
     """Whether the checkout's docs/cadence.toml sets `precheck`; ForgeUnreadable where the file cannot be read."""
     try:
@@ -2679,6 +2756,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     p = sub.add_parser("patch-settings")
     p.add_argument("slug")
     p.add_argument("pairs", nargs="+")
+    for cmd in ("auto-rebase", "set-auto-rebase"):
+        sub.add_parser(cmd).add_argument("slug")
     c = sub.add_parser("scanning")
     c.add_argument("slug", nargs="?")
     e = sub.add_parser("set-scanning")
@@ -2719,6 +2798,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         return rc
     if a.cmd == "merged-pr":
         return _merged_pr_cli(a.sha, a.into, a.within)
+    if a.cmd in ("auto-rebase", "set-auto-rebase"):
+        return _auto_rebase_cli(a.slug, write=a.cmd == "set-auto-rebase")
     if a.cmd in ("scanning", "set-scanning"):
         return _scanning_cli(a.slug, a.names if a.cmd == "set-scanning" else None)
     if a.cmd in ("required-precheck", "require-precheck"):
