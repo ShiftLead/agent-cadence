@@ -2890,7 +2890,7 @@ def _reads_major(root: Path) -> tuple[int | None, str]:
             texts = [_git(bare, "show", f"{commit}:{package}")] if bare.is_dir() else []
             if not (cache / "trees" / commit).is_dir() and (
                     not bare.is_dir() or _git(bare, "cat-file", "-e", f"{commit}^{{commit}}") is None):
-                how = f"`git --git-dir {bare} fetch origin '+refs/heads/*:refs/heads/*'`" if bare.is_dir() else \
+                how = f"`git --git-dir {bare} fetch origin '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'`" if bare.is_dir() else \
                     "`agent-cadence path cadence.md` in an up-to-date checkout of it"
                 why = (f"this machine has not fetched the commit it pins, {commit[:7]}: run {how} and check again, since "
                        "where that commit reads the format another bump cures nothing")
@@ -2905,6 +2905,23 @@ def _is_repo(me: Path) -> Callable[[Path], bool]:
         return (LB.origin_key((_git(root, "remote", "get-url", "origin") or "").strip()),
                 _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     return lambda root: root.resolve() == me.resolve() or any(a and a == b for a, b in zip(marks(me), marks(root), strict=True))
+
+
+def _named(me: Path, roster: Roster) -> Callable[[str], bool]:
+    """Whether a blocker's ``<repo>`` may name the repo at ``me``: a roster clone it names is one of it, or it names none
+    there and is the repo's origin path, the end of one, or its main checkout's directory. A repo that is not on this
+    roster, or is there twice, can be waited on all the same."""
+    same = _is_repo(me)
+    path = LB.origin_path((_git(me, "remote", "get-url", "origin") or "").strip()) or ""
+    top = Path((_git(me, "rev-parse", "--path-format=absolute", "--git-common-dir") or "").strip())
+    names = {me.resolve().name.lower(), top.parent.name.lower() if top.name == ".git" else ""}
+
+    @functools.cache
+    def named(repo: str) -> bool:
+        if hits := roster._hits(repo):
+            return any(map(same, hits))
+        return repo.lower() in names or f"/{path}".endswith(f"/{repo.lower()}")
+    return named
 
 
 def _other_repos(me: Path) -> list[Path]:
@@ -2923,11 +2940,17 @@ class Behind(NamedTuple):
     reads: int | None  # the newest format its agent-cadence reads, None where this machine cannot tell
     why: str           # why it cannot tell
 
+    def what(self) -> str:
+        """What is known of its waiting, to follow "its "."""
+        if self.unread:
+            return f"ledger cannot be read ({self.unread}), so whether it waits on this repo is not known"
+        return f"open {', '.join(self.waits)} wait{'s' if len(self.waits) == 1 else ''} on this repo"
+
 
 def left_behind(me: Path, roster: Roster, major: int) -> list[Behind]:
     """Each roster repo with an open entry blocked by an entry of the repo at ``me``, archived there or not, or with a
     ledger that cannot be read, whose agent-cadence does not read a ledger of format ``major`` (cadence.md §2.12.7)."""
-    same = _is_repo(me)
+    named = _named(me, roster)
     out = []
     for root in _other_repos(me):
         info = roster._repo(root)
@@ -2935,8 +2958,7 @@ def left_behind(me: Path, roster: Roster, major: int) -> list[Behind]:
         for e in LB.entries(info["text"]):
             for item in parse_blocked(e["fields"].get("blocked by") or "")[0]:
                 m = XREPO_ITEM_RE.match(item.strip())
-                at, _ = roster._find(m.group(1)) if m else (None, "")
-                if at is not None and same(at):
+                if m and named(m.group(1)):
                     waits.append(f"{e['id']} ({item.strip()})")
         unread = (info["newer"] or f"no readable {info['rel']}") if info["there"] and not info["readable"] else ""
         if not waits and not unread:
@@ -2972,15 +2994,13 @@ def left_behind_flags(me: Path, now: tuple[str, str], then: tuple[str, str],
     out = [flag("info", f"ℹ {r.name} could not be fetched ({' '.join(why.split())}): judged as last read")
            for r, why in unfetched.items()]
     for b in left_behind(me, Roster(), major):
-        what = f"its ledger cannot be read ({b.unread}), so whether it waits on this repo is not known" if b.unread else \
-            f"its open {', '.join(b.waits)} wait{'s' if len(b.waits) == 1 else ''} on this repo"
         pin = f"reads no ledger format past {b.reads}, and this ledger now declares {major}" if b.reads is not None else \
             f"cannot be read, so it counts as one that does not read `Ledgerboard: {major}` ({b.why})"
         stale = f" {b.root.name} is judged as last fetched: after a bump merged since, run `git -C {b.root} fetch origin` " \
             "and check again." if fetch is None and b.source != "working tree" else ""
         cure = "Merge" if b.reads is not None else "If that does not settle it, merge"
         out.append(flag("error", (
-            f"{LEFT_BEHIND}{b.root.name} — {what}, and its agent-cadence {pin}. {cure} an `agent-cadence bump` of "
+            f"{LEFT_BEHIND}{b.root.name} — its {b.what()}, and its agent-cadence {pin}. {cure} an `agent-cadence bump` of "
             f"{b.root.name}'s pin first (cadence.md §2.12.7).{stale} Then note on this move's entry: \"Left behind by "
             f"this move: {b.root.name} — <the entry that moves its pin, or none>\"")))
     return out
@@ -2994,9 +3014,7 @@ def _name_warnings(w: _Writer, name: str) -> list[str]:
            for root in _other_repos(w.root) if name in w.roster._repo(root)["prefixes"]]
     for b in left_behind(w.root, w.roster, NAMED_MAJOR):
         why = "cannot be read on this machine, so whether it reads" if b.reads is None else "does not read"
-        what = f"{b.root.name}'s ledger cannot be read ({b.unread}), so whether it waits on this repo is not known" \
-            if b.unread else f"{b.root.name}'s open {', '.join(b.waits)} wait{'s' if len(b.waits) == 1 else ''} on this repo"
-        out.append(f"{what}, and the agent-cadence it pins {why} a ledger with a name: until it is bumped the block holds, "
+        out.append(f"{b.root.name}'s {b.what()}, and the agent-cadence it pins {why} a ledger with a name: until it is bumped the block holds, "
                    "whatever is archived here")
     return out
 

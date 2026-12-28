@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-28 — A ledger's move to a newer format waits for the repos that wait on it, and the pin goes first
-Do: move a repo's pin in a pull request of its own, and declare the newer `Ledgerboard:` in a later one. Before that one, run `ledger.py --check --since origin/<default>`: for each repo it says is *left behind*, get an `agent-cadence bump` merged there first, and note it on the move's entry. The `ledger` row refuses the move until then.
+Do: move a repo's pin in a pull request of its own, and declare the newer `Ledgerboard:` in a later one. On that one's branch, declare it, then run `ledger.py --check --since origin/<default>`, which finds nothing until it is declared: for each repo it says is *left behind*, get an `agent-cadence bump` merged there first, and note it on the move's entry. The `ledger` row refuses the move until then.
 See: cadence.md §2.12.5, §2.12.7, §3.3; TD-457.
 
 ## 2026-12-27 — A pull request of more than 100 files is judged on all of them

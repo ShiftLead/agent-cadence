@@ -94,11 +94,26 @@ entry waits TD-007 "**Blocked by:** mover#TD-001"; push "$W"
 rm "$W/docs/ledger/TD-007.md"; entry waits TD-007 "**Blocked by:** mover#TD-001" archived; push "$W"; neither "the waiting entry archived: it passes"
 rm "$W/docs/ledger/archive/TD-007.md"; entry waits TD-007 "**Blocked by:** mover#TD-001"
 
+# --- 2b. the moving repo by whatever name the waiter gives it: off the roster, there twice, or in a directory of another name
+push "$W"; cp "$ROSTER" "$TMP/full"; url=$(git -C "$M" remote get-url origin); sed -i '/mover$/d' "$ROSTER"
+out=$(chk); grep -q "left behind: waits" <<< "$out" && ok "a moving repo that is not on the roster is known by its directory" || bad "off roster: $out"
+git -C "$M" remote set-url origin https://github.com/t/hosted.git
+for n in hosted t/hosted; do entry waits TD-007 "**Blocked by:** $n#TD-001"; push "$W"; out=$(chk)
+  grep -q "left behind: waits — its open TD-007 ($n#TD-001)" <<< "$out" && ok "  ... and as $n, by its origin" || bad "origin $n: $out"; done
+entry waits TD-007 "**Blocked by:** osted#TD-001"; push "$W"; out=$(chk); ! grep -q "left behind" <<< "$out" && ok "  ... and part of a name is another repo" || bad "part name: $out"
+mkdir -p "$TMP/twin/a" "$TMP/twin/b"; for t in a b; do git clone -q "$TMP/mover.git" "$TMP/twin/$t/hosted"; git -C "$TMP/twin/$t/hosted" remote set-url origin git@github.com:t/hosted.git; echo "$TMP/twin/$t/hosted" >> "$ROSTER"; done
+for n in hosted t/hosted; do entry waits TD-007 "**Blocked by:** $n#TD-001"; push "$W"; out=$(chk)
+  grep -q "left behind: waits — its open TD-007 ($n#TD-001)" <<< "$out" && ok "two clones of it on the roster: $n is still it" || bad "twins $n: $out"; done
+git -C "$TMP/twin/a/hosted" remote set-url origin git@github.com:u/hosted.git; sed -i '/twin.b/d' "$ROSTER"; entry waits TD-007 "**Blocked by:** hosted#TD-001"; push "$W"; out=$(chk)
+! grep -q "left behind" <<< "$out" && ok "a roster repo of that name with another origin is not it" || bad "namesake: $out"
+git -C "$M" remote set-url origin "$url"; cp "$TMP/full" "$ROSTER"; entry waits TD-007 "**Blocked by:** mover#TD-001"
+
 # --- 3. the waiter's pin
 pins waits "$NEW"; push "$W"; neither "the waiter's pin reads 4: it passes"
-pins waits "$GONE"; push "$W"; both "a pin this machine has not fetched is named as such" "cannot be read, so it counts as one that does not read" "has not fetched the commit it pins, ccccccc" "agent-cadence path cadence.md"
+pins waits "$GONE"; push "$W"; both "a pin this machine has not fetched is named as such" "cannot be read, so it counts as one that does not read" "has not fetched the commit it pins, ccccccc" "agent-cadence path cadence.md" "If that does not settle it, merge an"
 bare="$TMP/cache/agent-cadence/sources/$(printf /nowhere | sha256sum | cut -c1-16).git"; git init -q --bare "$bare"
 both "  ... and where the cache has its source, the fetch is given" "git --git-dir $bare fetch origin"
+mkdir -p "$TMP/cache/agent-cadence/trees/$GONE"; both "a pinned commit that is here and has no ledgerboard is not said to be unfetched" "it names no ledger format that it reads"
 printf 'not toml\n' > "$W/docs/cadence.toml"; push "$W"; both "a pin file that is no TOML is named as such" "its docs/cadence.toml is no TOML"
 rm "$W/docs/cadence.toml"; push "$W"; both "a repo with no pin is named as such" "it has no pin, and no ledgerboard of its own"
 
@@ -123,6 +138,24 @@ rm "$ROSTER"; neither "a move on a machine with no roster passes"
 mkdir "$TMP/reg2"; printf '/a\0b\n' > "$TMP/reg2/repos.txt"; out=$(AGENT_CADENCE_REG_DIR="$TMP/reg2" chk); rc=$?
 [ $rc = 1 ] && grep -q "left behind: this machine's roster cannot be read" <<< "$out" && ok "a roster that cannot be read is an error, never an empty one" || bad "bad roster rc=$rc: $out"
 cp "$TMP/roster" "$ROSTER"; sed -i '/second$/d' "$ROSTER"
+printf '%s\n' "$TMP/v1" "$TMP/lone" >> "$ROSTER"   # a one-file ledger git cannot read; a clone with no origin
+git init -q -b main "$TMP/v1"; mkdir "$TMP/v1/docs"; printf '# L\n' > "$TMP/v1/docs/technical_debt.md"; pins v1 "$OLD"; git -C "$TMP/v1" add -A; git -C "$TMP/v1" commit -qm v1
+git -C "$TMP/v1" update-ref refs/remotes/origin/main HEAD; git init -q -b main "$TMP/lone"; mkdir -p "$TMP/lone/docs/ledger"; declares lone 2; entry lone TD-009 "**Blocked by:** mover#TD-001"; pins lone "$OLD"; git -C "$TMP/lone" add -A; git -C "$TMP/lone" commit -qm lone
+printf '#!/bin/sh\ncase "$*" in "-C %s cat-file "*) exit 1 ;; esac\nexec %s "$@"\n' "$TMP/v1" "$(command -v git)" > "$TMP/bin/git"; out=$(PATH="$TMP/bin:$PATH" chk)
+grep -q "left behind: v1 — its ledger cannot be read (no readable docs/technical_debt.md)" <<< "$out" && ok "a one-file ledger that is there and cannot be read is an error" || bad "v1: $out"
+grep "left behind: lone" <<< "$out" | grep -qv "last fetched" && ok "a clone with no origin is not said to be as last fetched" || bad "lone: $out"
+sed -i '/v1$/d;/lone$/d' "$ROSTER"
+sed -i 's/^\*\*Type:\*\* debt/**Type:** chore/' "$M/docs/ledger/TD-001.md"; git -C "$M" commit -qam bad; r=$(row open "$(git -C "$M" rev-parse HEAD)"); git -C "$M" reset -q --hard HEAD^
+grep -q "left behind: waits.*; also 1 other error(s): ⚠ TD-001: unknown Type" <<< "$r" && ok "the row names another error beside it" || bad "also: $r"
+(cd "$M" && python3 - "$S" <<'PY') && ok "a one-file ledger's archive may declare the version, on either side" || bad "archive version"
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import ledger as L
+four = "# A\n\nLedgerboard: 4\n"
+assert L.left_behind_flags(Path.cwd(), ("# L\n", four), ("# L\n", ""))
+assert not L.left_behind_flags(Path.cwd(), (four, ""), ("# L\n", four))
+PY
 mk fresh; entry waits TD-007 "**Blocked by:** fresh#TD-001"; push "$W"; git -C "$TMP/fresh" commit -q --allow-empty -m none; git -C "$TMP/fresh" push -q origin HEAD:main
 git -C "$TMP/fresh" checkout -qb first; declares fresh 4; entry fresh TD-001; git -C "$TMP/fresh" add -A; git -C "$TMP/fresh" commit -qm first
 M="$TMP/fresh"; neither "a ledger that was not there before has not moved"; M="$TMP/mover"
