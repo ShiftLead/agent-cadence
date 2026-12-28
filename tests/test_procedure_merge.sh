@@ -2,7 +2,7 @@
 # TD-233 (TD-177's design 2 and 7): the procedure's step 5 line, taken from
 # files/docs/procedures/cadence.md as written and run whole against a gh and a glab shim. The
 # GitHub form passes --squash --match-head-commit --subject --body-file and the GitLab form
-# --yes --squash --sha --squash-message, with subject and body in the one string. Neither ever passes
+# --yes --auto-merge=false --squash --sha --squash-message, with subject and body in the one string. Neither ever passes
 # --delete-branch. A gate that did not pass, or one that wrote nothing, reaches no merge. Every run
 # leaves its TMPDIR empty and exits with the merge command's status (TD-298).
 #
@@ -117,16 +117,19 @@ GATE_TEXT="$FAILED" GATE_RC=3 run "${GH_LINE/--out \"\$m\"/--out \"\$m\" --unver
 GATE_TEXT="" GATE_RC=2 run "$GH_LINE"; rc=$?
 [ $rc -ne 0 ] && [ ! -e "$F/merge.args" ] && ok "2c GitHub: an empty gate file reaches no merge" || bad "2c rc=$rc $(cat "$F/out")"
 
-# 3. GitLab, a gate that passed: glab mr merge 9 --yes --squash --sha <head> --squash-message "<subject>\n\n<body>"
+# 3. GitLab, a gate that passed: glab mr merge 9 --yes --auto-merge=false --squash --sha <head>
+# --squash-message "<subject>\n\n<body>". Without --auto-merge=false glab may only set the merge request
+# to merge later, and exit 0 (TD-473)
 repo git@gitlab.com:g/r.git
 GATE_TEXT="$PASSED" GATE_RC=0 run "$GL_LINE"; rc=$?
 args=$(cat "$F/merge.args" 2>/dev/null)
 msg=$(python3 -c 'import sys; a=open(sys.argv[1]).read().split("\n"); i=a.index("--squash-message"); print("\n".join(a[i+1:]).rstrip("\n"))' "$F/merge.args" 2>/dev/null)
 [ $rc -eq 0 ] && [ "$(sed -n 1,3p <<< "$args" | tr '\n' ' ')" = "mr merge 9 " ] && grep -qx -- --yes <<< "$args" \
+  && grep -qx -- --auto-merge=false <<< "$args" \
   && grep -qx -- --squash <<< "$args" && grep -A1 -x -- --sha <<< "$args" | grep -qx abc1234 \
   && [ "$(head -2 <<< "$msg")" = "$(printf 'Add a thing (!9)\n')" ] && [ "$(tail -1 <<< "$msg")" = "Merged-by: g1 (a/b)" ] \
   && ! grep -q -- --delete-branch <<< "$args" \
-  && ok "3 GitLab: glab mr merge 9 --yes --squash --sha <the gate's head> --squash-message, subject and body in one string" \
+  && ok "3 GitLab: glab mr merge 9 --yes --auto-merge=false --squash --sha <the gate's head> --squash-message, subject and body in one string" \
   || bad "3 rc=$rc args: $args | $(cat "$F/out")"
 # 4. GitLab, a gate that did not pass: no merge
 GATE_TEXT="$FAILED" GATE_RC=1 run "$GL_LINE"; rc=$?

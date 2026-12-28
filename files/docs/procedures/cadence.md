@@ -216,14 +216,17 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    GitLab:
 
    ```bash
-   m=$(mktemp -d); python3 scripts/check_cadence.py --pr <n> --trailers "$m/gate"; python3 scripts/forge.py squash-message <n> --gate "$m/gate" --out "$m" && glab mr merge <n> --yes --squash --sha "$(cat "$m/sha")" --squash-message "$(cat "$m/subject"; printf '\n\n'; cat "$m/body")"; r=$?; rm -rf "$m"; (exit $r)
+   m=$(mktemp -d); python3 scripts/check_cadence.py --pr <n> --trailers "$m/gate"; python3 scripts/forge.py squash-message <n> --gate "$m/gate" --out "$m" && glab mr merge <n> --yes --auto-merge=false --squash --sha "$(cat "$m/sha")" --squash-message "$(cat "$m/subject"; printf '\n\n'; cat "$m/body")"; r=$?; rm -rf "$m"; (exit $r)
    ```
 
    The `;` after the gate is deliberate: `squash-message` refuses a gate that did not pass by itself, so a failing PR
    reaches no merge. `--match-head-commit` / `--sha` makes the forge refuse a push made between the gate and the merge.
    The line's end removes its temporary directory whatever happened and keeps the merge command's exit status; the
    `(exit $r)` is a subshell because a bare `exit` would close the shell it is pasted into (TD-298).
-   Never add `--delete-branch` from a worktree (cadence §1.4); confirm with §1.4's `gh pr view <n> --json state`.
+   Never add `--delete-branch` from a worktree (cadence §1.4); confirm with §1.4's `gh pr view <n> --json state`, which must say `MERGED`.
+   On GitLab, confirm with `glab mr view <n> -F json`: conclude nothing until its `state` is `merged`, since glab exits 0
+   on any answer GitLab accepts, merged or not. `--auto-merge=false` makes GitLab merge now or refuse; without it, GitLab can
+   set the merge request to merge later and the line still exits 0 (TD-473).
    A person merges through the same line from their shell (it writes `Merged-by: <user.name>`).
    Exit 3 is *look*, not *merge*: wait for a running CI and re-run.
    **The wait is one background command, never a poll in the turn (TD-180):** where ShiftLead's `ao` is on PATH,
