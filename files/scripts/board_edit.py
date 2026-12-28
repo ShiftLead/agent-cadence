@@ -19,7 +19,7 @@ the vendored ShiftLead/ledgerboard v3.0 — the board is a directory of item fil
 ``archive/<YYYY-MM>/``; the formats and their edits defined once, imported, never re-typed); its flags are
 ``board.py``'s own, passed through unchanged. What this script adds is git — the clean-files check and the
 commit under cadence.md §4.5's fixed message — and three things of the cadence's own: a reply's form press, the
-person-session refusal on a decide lift, and ``reply``'s ``--by`` defaulting to the board's one ``People:`` name.
+person-session refusal on a decide lift, and ``reply``'s ``--by`` defaulting to the one ``People:`` name.
 
 ``--board`` is the board: its directory (``docs/user_attention/``) or the stub beside it
 (``docs/user_attention.md``), which name one board. A write needs a v3 board; a v2 board file is refused with
@@ -49,7 +49,8 @@ decide  records the person's answer (``Decided:``); an answer that begins with a
         <answer>``, refused unless the item has a ``Scope:`` and the board's ``Delegates:`` grant covers it
         (cadence.md §3.4); the person-session refusal holds for a delegated decide lift too.
 reply   appends what the person says back to the item's Log (``- <today>: <by>: <words>``). ``--by`` defaults
-        to the board's one ``People:`` name. A reply decides nothing — except a form's press (TD-254, ShiftLead
+        to the one name of the board's ``People:`` line, or of the ledger's (its ``README.md``) where the ledger
+        beside the board declares ``Ledgerboard: 4`` (TD-441). A reply decides nothing — except a form's press (TD-254, ShiftLead
         TD-1557): on an open, undecided ``decide`` or ``look`` item (or a ``watch`` carrying the look's *Works* /
         ``Not right:`` pair), TEXT that begins with one of its forms' heads and its colon is that form filled,
         and the edit is the decide, by decide's own road (``reply_fills_form()``).
@@ -240,14 +241,34 @@ def _parse(argv: list[str]):  # noqa: ANN202  [cadence-baseline: ANN202]
     return a
 
 
-def board_takes_notes_alone(board: str) -> bool:
-    """Whether ``board`` is a moved repo's, its ledger declaring ``Ledgerboard: 4``: what needs the person is on an
-    entry there (TD-394). Ledgerboard's own refusal, asked."""
-    try:
-        LBB._notes_alone(LBB._ledger_beside(board), None, None, None, None)
-    except Refused:
-        return True
-    return False
+def moved_ledger(board: str) -> tuple[str, str] | None:
+    """The README.md (path, text) of the ledger beside ``board`` where it declares ``Ledgerboard: 4``, a moved repo's
+    (TD-394); None in any other repo, or with no ledger there. Refused when it is there and cannot be read."""
+    ledger = LBB._ledger_beside(board)
+    if ledger is None:
+        return None
+    readme = str(Path(ledger) / LB.LEDGER_README)
+    text = LBB.read(readme, missing_ok=True)
+    return (readme, text) if LB.format_major(text) >= LB.MOVED_MAJOR else None
+
+
+def who_replies(board: LB.Board, path: str) -> str:
+    """Who says a reply given no ``--by``: the one name the ``People:`` line lists, the ledger's in a moved repo
+    (TD-441), where the board need have none, and the board's in any other. Refused, naming the file, when that line is
+    missing, faulted or lists several."""
+    moved = moved_ledger(path)
+    if moved is None:
+        return LBB.who_answered(board, None)
+    readme, text = moved
+    people = LB.ledger_people(text)
+    if people is None:
+        raise Refused(f"{readme} has no People: line")
+    bad = [why for why in LB._ledger_line_problems(text) if why.startswith("people:")]
+    if bad:
+        raise Refused(f"the People: line of {readme} is not one the writers read: {'; '.join(bad)}")
+    if len(people) != 1:
+        raise Refused(f"the People: line of {readme} lists {', '.join(people)}")
+    return people[0]
 
 
 def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
@@ -278,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             board = LBB.load_v3(a.board)
             if not (a.by or "").strip():
                 try:
-                    a.by = LBB.who_answered(board, None)
+                    a.by = who_replies(board, a.board)
                 except Refused as e:
                     raise Refused(f"reply needs --by, who says it ({e})") from None
             item = next((it for it in board.items if it.id == a.id), None)
