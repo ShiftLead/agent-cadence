@@ -370,7 +370,7 @@ for act, made in writes.items():
     check(f"person {act}: the review row passes with no comment, as person-write", got["status"] == "pass" and got.get("carve_out") == "person-write", got)
     for name, other in (("code", OTHER), ("a docs file", {"docs/note.md": "changed\n"})):
         expect(f"person {act}, with {name} changed: review", "review", pr(made, other, title=P(act)), "fail", "does not pass as one")
-expect("a file that is no text beside it: review", "review", pr(yes, {"pic.bin": b"\xff\x00"}, title=P("answer TD-002")), "fail")
+expect("a file that is no text beside it: review", "review", pr(yes, {"pic.bin": b"\xff\x00"}, title=P("answer TD-002")), "fail", "row_person_write_pr: Unreadable: pic.bin")
 for path, after in (("crlf.txt", "one\ntwo\n"), ("docs/crlf.md", "one\ntwo\n"), ("docs/odd.md", "odd \ufffd\n")):
     expect(f"{path} rewritten in bytes the texts do not show: review", "review", pr(yes, {path: after}, title=P("answer TD-002")), "fail", path)
 os.umask(0o022)
@@ -625,6 +625,15 @@ expect("and has nothing to read where no preamble is touched", "person", {**root
 expect("a ledger README.md that is no text: the person row is unknown", "person", odd, "unknown", "cannot be ruled out")
 got = C.classify_direct(os.getcwd(), FIRST, "x", ["docs/user_attention/README.md"])
 check("direct: a commit whose parent cannot be read fails, naming it", got[0] == "fail" and "cannot be told" in got[1], got)
+
+for what, path in (("design's review record", "docs/reviews/TD-002.md"), ("build's entry", at("TD-020"))):
+    before = git("rev-parse", "origin/main")
+    fresh()
+    put({path: b"\xff\n"})
+    publish("no text")
+    (got,) = C._pr_rows(pr(OTHER, title="TD-020: b"), os.getcwd(), ("reach",))   # which makes a row that trips unknown
+    check(f"a {what} that is no text: the reach row is unknown", got["status"] == "unknown" and f"{path} at" in got["detail"], got)
+    git("update-ref", "refs/remotes/origin/main", before)
 
 # --- 8. the pull request that moves a repo
 BOARD = "docs/user_attention"
