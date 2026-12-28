@@ -1,5 +1,6 @@
 {
   "tools": {
+    "basedpyright": "1.40.3",
     "ruff": "0.16.3"
   }
 }

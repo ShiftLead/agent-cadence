@@ -64,12 +64,12 @@ from pathlib import Path
 try:
     import tomllib
 except ImportError:  # Python < 3.11: the host abstains (rule 13)
-    tomllib = None  # type: ignore[assignment]
+    tomllib = None
 try:
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 except ImportError:  # pragma: no cover — 3.9+ has it
-    ZoneInfo = None  # type: ignore[assignment,misc]
-    ZoneInfoNotFoundError = Exception  # type: ignore[assignment,misc]
+    ZoneInfo = None
+    ZoneInfoNotFoundError = Exception
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ledgerboard as LB  # sibling SYNC package: the check line, since and the count, defined once

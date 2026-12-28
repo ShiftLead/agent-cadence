@@ -21,7 +21,10 @@ bash tests/test_p2_report.sh    # one suite
                                 #  write them anew when a case or lint.py's call changes, TD-333, TD-334)
 files/scripts/lint.py           # lint: the set docs/cadence.toml's [lint] names, plus ruff.toml's extend-select (cadence.md §4.12.13);
                                 # `# noqa: … [cadence-baseline: …]` marks an old fault, never written by hand; ruff is the
-                                # version docs/lint-baseline.json names. tests/test_lint.sh runs it too, and SKIPs without ruff
+                                # version docs/lint-baseline.json names. tests/test_lint.sh runs it too, and SKIPs without ruff or basedpyright.
+                                # lint.py runs basedpyright too (TD-448; about 30 s), so the precheck needs both on PATH, at the versions that
+                                # file names: with no basedpyright lint.py says *not checked* and the line that installs it, and exits 2.
+                                # The old type errors are in docs/lint-types.json, never edited by hand; its settings are in pyrightconfig.json
 
 agent-cadence -C . adopt /path/to/repo   # pin a new repo to this clone's HEAD (seeds, pin, shims, roster; commits nothing)
 ./sync.sh --pin /path/to/repo          # the migration of a repo still carrying synced copies (TD-129) — by hand, one repo at a time
