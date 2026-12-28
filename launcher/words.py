@@ -229,7 +229,7 @@ def _cache():  # noqa: ANN202  [cadence-baseline: ANN202]
 
 def _nudge() -> types.ModuleType:
     """The tree's nudge_user_attention.py, whose read_registry() is the roster's one parser (cadence.md §9.4)
-    and declares_moved() the one statement of what a repo that asks its person on its ledger is (§3.3)."""
+    and whose declares_moved() and board_exists() say whether a repo asks its person on its ledger (§3.3) and has a board."""
     scripts = os.path.join(PAYLOAD, "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
@@ -1424,9 +1424,10 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             return fail(f"{word} refuses {dest}: --prefix names the ledger adopt starts, and docs/cadence.toml skips that seed "
                         f"({skip_seed[LEDGER_README]}) — nothing was written")
     # TD-440: a ledger here at `Ledgerboard: 4` is where the person is asked and named, so a missing board is no new
-    # repo's (cadence.md §3.3): none is seeded, and a part of one that is here is completed with no People: line
-    on_ledger = _nudge().declares_moved(Path(dest, os.path.dirname(LEDGER_README)))
-    boardless = on_ledger and not any(os.path.lexists(os.path.join(dest, f)) for f in (BOARD_STUB, os.path.dirname(BOARD_README)))
+    # repo's (cadence.md §3.3): none is seeded, and a README seeded into a part of one that is here has no People: line
+    nudge = _nudge()
+    on_ledger = nudge.declares_moved(Path(dest, os.path.dirname(LEDGER_README)))
+    boardless = on_ledger and not nudge.board_exists(Path(dest, BOARD_STUB))
     # TD-299: the README it seeds names a person on its People: line — checked before anything is written. TD-437: the
     # ledger's where it is seeded at `Ledgerboard: 4` (--prefix), whatever becomes of the board, else the board's
     people = None
@@ -1441,7 +1442,7 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             return fail(f"{word} refuses {dest}: {why} — nothing was written")
     elif person is not None:
         print(f"  WARN  --person {person} is not written: " + (
-            f"this repo's ledger is where a person is asked, and its {LEDGER_README} names who (the People: line)" if on_ledger
+            f"this repo asks its person on its ledger, and who may be asked is the People: line of {LEDGER_README}" if on_ledger
             else "the board's README is not seeded by this run (it is the repo's)"))
     print(("migrating" if migrate else "adopting") + f" {dest}: agent-cadence {source} at {ref}" + (f" ({tag})" if tag else ""))
     # every seed's body read before anything is removed, so a commit missing one fails here, not

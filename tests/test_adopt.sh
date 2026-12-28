@@ -120,11 +120,15 @@ out=$(adopt "$T"); rc=$?
     && [ "$(grep -c "skip  docs/user_attention.*keeps no board" <<< "$out")" = 2 ] \
     && ok "again at Ledgerboard: 4 with no board and nobody named: succeeds, seeds no board and says so" || bad "4, no board rc=$rc: $out"
 out=$(adopt --person alex "$T"); rc=$?
-[ $rc -eq 0 ] && [ ! -e "$T/docs/user_attention" ] && [ "$(cat "$T/docs/ledger/README.md")" = "$before" ] && grep -q "WARN  --person alex is not written: this repo's ledger is where" <<< "$out" \
+[ $rc -eq 0 ] && [ ! -e "$T/docs/user_attention" ] && [ "$(cat "$T/docs/ledger/README.md")" = "$before" ] && grep -q "WARN  --person alex is not written: this repo asks its person on its ledger" <<< "$out" \
     && ok "a --person given there is said to go unwritten, naming the ledger" || bad "4, --person rc=$rc: $out"
+cp "$DC/files/docs/user_attention.md" "$T/docs/"; out=$(adopt "$T"); rc=$?
+[ $rc -eq 0 ] && grep -q "keep  docs/user_attention.md" <<< "$out" && ! grep -q "keeps no board" <<< "$out" && [ ! -e "$T/docs/user_attention" ] \
+    && ok "at Ledgerboard: 4 a board's stub alone is kept, and not called no board" || bad "4, stub alone rc=$rc: $out"
+rm "$T/docs/user_attention.md"; git -C "$T" config user.name t   # a name there is to write, and is not
 mkdir -p "$T/docs/user_attention/archive"; out=$(adopt "$T"); rc=$?
 [ $rc -eq 0 ] && [ -f "$T/docs/user_attention.md" ] && [ -f "$T/docs/user_attention/README.md" ] && ! grep -q '^People:' "$T/docs/user_attention/README.md" \
-    && ok "at Ledgerboard: 4 a board that lacks its stub and README gets them, with no People: line and nobody named" || bad "4, part board rc=$rc: $out"
+    && ok "at Ledgerboard: 4 a board that lacks its stub and README gets them, with no People: line, though the git config names somebody" || bad "4, part board rc=$rc: $out"
 T="$TMP/t440b"; newrepo "$T"; mkdir -p "$T/docs/ledger"; printf '# Technical Debt\n\nLedgerboard: 2\n' > "$T/docs/ledger/README.md"
 git -C "$T" config --unset user.name; out=$(adopt "$T"); rc=$?
 [ $rc -eq 2 ] && [[ "$out" == *"the board it seeds"*"no person to name"* ]] && [ ! -e "$T/AGENTS.md" ] && out=$(adopt --person alex "$T") \

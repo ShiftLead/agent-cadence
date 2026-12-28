@@ -233,6 +233,13 @@ mkdir -p "$H2/docs-site/.claude"; printf '{"hooks":{"SessionStart":[{"hooks":[{"
 out=$(pin "$H2"); rc=$?
 [ $rc -eq 0 ] && ! grep -q "constellation\|docs-site" <<< "$out" && ok "TD-147: a home whose siblings no longer call its scripts/ migrates with no flag" || bad "home moved rc=$rc: $out"
 
+# TD-440: a repo that asks its person on its ledger (`Ledgerboard: 4`) and keeps no board is given none, nobody named
+B="$TMP/no-board"; consumer "$B"; rm -rf "$B/docs/user_attention.md" "$B/docs/user_attention" "$B"/docs/technical_debt*.md; mkdir -p "$B/docs/ledger"
+printf '# Technical Debt\n\nLedgerboard: 4\n\nPeople: sam\n' > "$B/docs/ledger/README.md"; git -C "$B" add -A && git -C "$B" commit -qm "asks on the ledger, no board"
+out=$(pin "$B"); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$B/docs/cadence-sync.lock" ] && [ ! -e "$B/docs/user_attention.md" ] && [ ! -e "$B/docs/user_attention" ] \
+    && ok "TD-440: --pin on a repo at Ledgerboard: 4 with no board seeds none, and needs nobody named" || bad "no board rc=$rc: $out"
+
 # --- 4) adopt (a new repo) seeds the same pointers, and a rerun of it is not refused for them
 A="$TMP/fresh"; git init -q -b main "$A"; git -C "$A" commit -q --allow-empty -m init; git -C "$A" config user.name t
 out=$( cd "$CL" && python3 "$DC/launcher/agent_cadence.py" -C "$CL" adopt "$A" 2>&1 ); rc=$?
