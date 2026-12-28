@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-28 — On GitLab, the merge line passes `--auto-merge=false`, and a merge is confirmed by its state
+Do: merge through step 5's GitLab line as it now stands, with `--auto-merge=false`: without it, glab can exit 0 having only set the merge request to merge later. Then run `glab mr view <n> -F json`, and conclude nothing until its `state` is `merged`.
+See: procedures/cadence.md step 5; cadence.md §1.4; TD-473.
+
 ## 2026-12-28 — A superseded blocker whose replacement this machine cannot read is a note, not a decision
 Do: read an ℹ *is not checked* line of `ledger.py --check` that shows a chain (*superseded (a → b)*) as you read one on a direct blocker: keep the blocker, and where it names a newer `Ledgerboard:`, take an `agent-cadence bump` in this repo. `--pickable`, `new` and `set` may still say *decide this entry* there; run `--check` before you act on it.
 See: cadence.md §2.4.2, §2.12.2, §2.12.7; TD-458.
