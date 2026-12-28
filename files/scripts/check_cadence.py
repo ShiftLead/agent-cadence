@@ -406,6 +406,7 @@ import sys
 import time
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from types import ModuleType
 from typing import Any
 
 REVIEW_RE = re.compile(
@@ -431,7 +432,7 @@ def ledger_touched(files: list[str] | None) -> list[str]:
     return [p for p in files or [] if p in LEDGER_FILES or re.fullmatch(v2, p)]
 
 
-def ledger_pair_at(L, root, ref):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def ledger_pair_at(L: ModuleType, root: str, ref: str) -> tuple[str | None, str, str, tuple[str, str]]:
     """(ledger text, archive text, why not, (ledger path, archive path)) at ``ref``, in whichever layout
     it has there (ledger.py's layout_at()): text None when there is no ledger at ref, why a v2 ledger's
     damage (v2_problems())."""
@@ -450,7 +451,7 @@ class GhError(Exception):
     pass
 
 
-def run(cmd, cwd=None, env=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def run(cmd: list[str], cwd: str | None = None, env: Mapping[str, str] | None = None) -> str:
     try:
         p = subprocess.run(
             cmd, cwd=cwd, capture_output=True, text=True, timeout=60, check=False, env=env
@@ -475,7 +476,7 @@ FORGE: Any = None   # the backend for this run
 HOST_CONFIG: str | None = None   # --host-config: the host file a sweep's lifts are read again by; None: this machine's
 
 
-def parse_ts(s):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def parse_ts(s: str | None) -> dt.datetime | None:
     if not s:
         return None
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
@@ -491,19 +492,19 @@ GIT_ENV = {
 }
 
 
-def git(args, cwd=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def git(args: list[str], cwd: str | None = None) -> str | None:
     try:
         return run(["git", *args], cwd=cwd, env=GIT_ENV)
     except GhError:
         return None
 
 
-def repo_root():  # noqa: ANN201  [cadence-baseline: ANN201]
+def repo_root() -> str | None:
     top = git(["rev-parse", "--show-toplevel"])
     return top.strip() if top else None
 
 
-def load_forge(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def load_forge(root: str | None) -> str | None:
     """The backend for root, or the reason there is none: the TD-098 "PRs not checked"
     line for a forge the cadence cannot read yet, or forge.py missing beside this script."""
     global F, FORGE
@@ -525,13 +526,13 @@ def load_forge(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201
 # --- rows -------------------------------------------------------------------------
 
 
-def row(rule, status, detail) -> dict[str, Any]:  # noqa: ANN001  [cadence-baseline: ANN001]
+def row(rule: str, status: str, detail: str) -> dict[str, Any]:
     # Any, not str: review's row carries `acknowledged: True` (TD-076), which a strict checker
     # in a consumer (its pyright) refuses on a dict inferred as dict[str, str].
     return {"rule": rule, "status": status, "detail": detail}
 
 
-def merge_parents(sha, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def merge_parents(sha: str, root: str | None) -> int:
     """How many parents the merge commit has: from git when this clone holds the commit
     (TD-103 — git already knows), else from the forge. Zero from git is never believed: a
     shallow clone's boundary commit lists none, and a squash is never a root commit."""
@@ -543,7 +544,7 @@ def merge_parents(sha, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001
     return FORGE.commit_parents(sha)
 
 
-def row_pr(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_pr(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     if pr["state"] == "closed":
         return row("pr", "na", f"PR {pr['ref']} was closed without merging")
     if pr["state"] != "merged":
@@ -565,7 +566,7 @@ def row_pr(pr, root=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, A
     )
 
 
-def row_review(pr):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def row_review(pr: dict[str, Any]) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
     try:
         comments = FORGE.comments(pr["number"])
     except F.ForgeUnreadable as e:
@@ -674,7 +675,7 @@ def row_review(pr):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, AN
     return out
 
 
-def review_model(rest):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def review_model(rest: str) -> str:
     """The reviewer's model in a `cadence-review:` line's rest (stripped of ` ·-`): the text before
     its first `·`, stripped of spaces — `unknown` where that is empty, or is `code` or `docs` (a
     comment that skipped the model field). For the gate file's `Review:` lines (TD-231)."""
@@ -682,7 +683,7 @@ def review_model(rest):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN2
     return "unknown" if model in ("", "code", "docs") else model
 
 
-def odd_verdict(body):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def odd_verdict(body: str) -> str | None:
     """The verdict word of the last `cadence-review:` line in `body` when REVIEW_RE reads none
     of its lines, else None — a review written with a word of the reviewer's own (TD-116)."""
     lines = body.splitlines()
@@ -697,7 +698,7 @@ REVIEW_FIX = ("post a comment whose first line is `cadence-review: SHIP|FIXED|BL
               "<code|docs> · <n> findings` and whose last line signs it (cadence.md §4.9; procedures/cadence.md step 3)")
 
 
-def odd_sentence(odd):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def odd_sentence(odd: list[tuple[dt.datetime | None, str]]) -> str:
     """What the row says when the only review lines carry a verdict REVIEW_RE refuses: never
     accepted, and the cure named (TD-116)."""
     words = sorted({w for _, w in odd}, key=[w for _, w in odd].index)
@@ -713,7 +714,7 @@ def odd_sentence(odd):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN20
 CI_REGISTER_GRACE = 120
 
 
-def _ci_coming(pr, sha):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _ci_coming(pr: dict[str, Any], sha: str) -> str | None:
     """Why an open PR's empty check-run list is not yet "no CI", or None. Two pieces of
     evidence, each one forge call; a call that fails is no evidence, and the row stays na."""
     try:
@@ -780,16 +781,16 @@ def _precheck() -> tuple[str | None, str | None]:
 TRIGGER_FILTERS = ("branches", "branches-ignore", "paths", "paths-ignore", "tags", "tags-ignore")
 
 
-def _strip(line):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _strip(line: str) -> str:
     return re.sub(r"\s+#.*$", "", line).rstrip()
 
 
-def _names(value):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _names(value: str) -> list[str]:
     """`[a, b]`, `a`, or `{a: …}` as a list of bare names (quotes dropped)."""
     return [x.split(":")[0].strip().strip("'\"") for x in _split(value.strip().strip("{}[]"))]
 
 
-def _split(text):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _split(text: str) -> list[str]:
     """`text` split at its top-level commas (a flow list or mapping's items)."""
     out, depth, cur = [], 0, ""
     for ch in text:
@@ -803,7 +804,7 @@ def _split(text):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     return [x.strip() for x in [*out, cur] if x.strip()]
 
 
-def _flow_filters(text):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _flow_filters(text: str) -> dict[str, list[str]]:
     """The filter lists of a flow mapping: `{branches: [main], paths: [a]}`."""
     got = {}
     for f in TRIGGER_FILTERS:
@@ -882,7 +883,7 @@ def workflow_triggers(text: str) -> dict[str, dict[str, list[str]]] | None:  # n
     return out
 
 
-def _hits(patterns, default):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _hits(patterns: list[str], default: str) -> bool:
     """Whether GitHub's branch filter `patterns` matches `default`: in order, the last pattern
     that matches decides, and a `!` one excludes (fnmatch's `*` also crosses `/` — near enough
     for a default branch's name)."""
@@ -904,7 +905,7 @@ FORK_HEAD_RE = re.compile(r"github\.event\.pull_request\.head\.repo\.full_name\s
 EVENT_IS_RE = re.compile(r"""github\.event_name\s*==\s*(?:'(\w+)'|"(\w+)")""")
 
 
-def _fork_only_if(cond):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _fork_only_if(cond: str) -> bool:
     """Whether a job's `if:` value is false on every same-repo pull_request."""
     c = cond.strip()
     if len(c) > 1 and c[0] == c[-1] and c[0] in "'\"":   # a quoted scalar: `if: "…"`
@@ -923,7 +924,7 @@ def _fork_only_if(cond):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN
     return True
 
 
-def fork_only(text):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def fork_only(text: str) -> bool:  # noqa: C901  [cadence-baseline: C901]
     """Whether every job of a workflow file has an `if:` that skips a same-repo pull_request — the
     fork-only form, which runs a fork's PR in the forge's sandbox and no other PR (TD-207). False
     when it has no `jobs:` this can read, or a job with no such `if:` — one that is a block scalar,
