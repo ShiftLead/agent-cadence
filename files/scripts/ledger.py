@@ -2909,18 +2909,18 @@ def _is_repo(me: Path) -> Callable[[Path], bool]:
 
 def _named(me: Path, roster: Roster) -> Callable[[str], bool]:
     """Whether a blocker's ``<repo>`` may name the repo at ``me``: a roster clone it names is one of it, or it names none
-    there and is the repo's origin path, the end of one, or its main checkout's directory. A repo that is not on this
+    there and is the repo's origin as host/owner/name, the end of that, or its main checkout's directory. A repo that is not on this
     roster, or is there twice, can be waited on all the same."""
     same = _is_repo(me)
-    path = LB.origin_path((_git(me, "remote", "get-url", "origin") or "").strip()) or ""
+    key = LB.origin_key((_git(me, "remote", "get-url", "origin") or "").strip()) or ""
     top = Path((_git(me, "rev-parse", "--path-format=absolute", "--git-common-dir") or "").strip())
     names = {me.resolve().name.lower(), top.parent.name.lower() if top.name == ".git" else ""}
 
     @functools.cache
     def named(repo: str) -> bool:
-        if hits := roster._hits(repo):
+        if hits := [r for r in roster._hits(repo) if r.is_dir()]:   # a removed clone's line names nothing
             return any(map(same, hits))
-        return repo.lower() in names or f"/{path}".endswith(f"/{repo.lower()}")
+        return repo.lower() in names or f"/{key}".endswith(f"/{repo.lower()}")
     return named
 
 

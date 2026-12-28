@@ -97,8 +97,9 @@ rm "$W/docs/ledger/archive/TD-007.md"; entry waits TD-007 "**Blocked by:** mover
 # --- 2b. the moving repo by whatever name the waiter gives it: off the roster, there twice, or in a directory of another name
 push "$W"; cp "$ROSTER" "$TMP/full"; url=$(git -C "$M" remote get-url origin); sed -i '/mover$/d' "$ROSTER"
 out=$(chk); grep -q "left behind: waits" <<< "$out" && ok "a moving repo that is not on the roster is known by its directory" || bad "off roster: $out"
+echo "$TMP/old/mover" >> "$ROSTER"; out=$(chk); grep -q "left behind: waits" <<< "$out" && ok "  ... and a removed clone's line of that name does not hide it" || bad "removed clone: $out"
 git -C "$M" remote set-url origin https://github.com/t/hosted.git
-for n in hosted t/hosted; do entry waits TD-007 "**Blocked by:** $n#TD-001"; push "$W"; out=$(chk)
+for n in hosted t/hosted github.com/t/hosted; do entry waits TD-007 "**Blocked by:** $n#TD-001"; push "$W"; out=$(chk)
   grep -q "left behind: waits — its open TD-007 ($n#TD-001)" <<< "$out" && ok "  ... and as $n, by its origin" || bad "origin $n: $out"; done
 entry waits TD-007 "**Blocked by:** osted#TD-001"; push "$W"; out=$(chk); ! grep -q "left behind" <<< "$out" && ok "  ... and part of a name is another repo" || bad "part name: $out"
 mkdir -p "$TMP/twin/a" "$TMP/twin/b"; for t in a b; do git clone -q "$TMP/mover.git" "$TMP/twin/$t/hosted"; git -C "$TMP/twin/$t/hosted" remote set-url origin git@github.com:t/hosted.git; echo "$TMP/twin/$t/hosted" >> "$ROSTER"; done
