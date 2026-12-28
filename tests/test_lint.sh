@@ -4,11 +4,7 @@
 # fixture that holds the same files. With no ruff (lint_repo.sh) or no basedpyright it is a SKIP, which fails under CI.
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures/lint_repo.sh"
-if ! command -v basedpyright >/dev/null 2>&1; then   # docs/cadence.toml has the type checker on (TD-448)
-  echo "SKIP: basedpyright not installed — nothing here was checked (TD-448)."; echo; echo "0 passed, 0 failed (1 skipped)"
-  [ -n "${CI:-}" ] && exit 1
-  exit 0
-fi
+needs basedpyright TD-448   # docs/cadence.toml has the type checker on
 
 out=$(python3 "$LINT" --repo "$DC" 2>&1); rc=$?
 [ "$rc" = 0 ] && says "lint.py: passed (set " && ok "1 this checkout passes its lint set" || bad "1 this checkout passes its lint set"
