@@ -1148,6 +1148,12 @@ for w in "xreg0:other#TD-009 is not checked — no roster" "xreg:cannot resolve 
          "xreg9:other#TD-009 is not checked — its ledger declares Ledgerboard: 99"; do
   out=$(AGENT_CADENCE_REG_DIR="$TMP/${w%%:*}" lrun --pr 22); [ "$(rowstat "$out" ledger)" = PASS ] && lrow "$out" | grep -q "1 cross-repo blocker(s) this machine cannot resolve: .*${w#*:}" \
     && ok "ledger: ${w#*:}: said, and the row passes" || bad "ledger xref ${w%%:*}: $(lrow "$out")"; done
+# TD-458: so is one superseded by an entry in such a ledger
+mkdir -p "$TMP/xreg8" "$TMP/xmid/other/docs" "$TMP/xmid/third/docs"; printf '%s\n' "$TMP/xmid/other" "$TMP/xmid/third" > "$TMP/xreg8/repos.txt"
+printf '# ledger\n' > "$TMP/xmid/other/docs/technical_debt.md"; printf '# ledger\n\nLedgerboard: 99\n' > "$TMP/xmid/third/docs/technical_debt.md"
+printf '# archive\n\n## TD-009: gone\n\n**Status:** Superseded 2026-01-01 by third#TD-001\n' > "$TMP/xmid/other/docs/technical_debt_archive.md"
+out=$(AGENT_CADENCE_REG_DIR="$TMP/xreg8" lrun --pr 22); [ "$(rowstat "$out" ledger)" = PASS ] && lrow "$out" | grep -q "1 cross-repo blocker(s) this machine cannot resolve: .*third#TD-001 is not checked — its ledger declares Ledgerboard: 99" \
+  && ok "ledger: a superseded blocker whose chain ends in a newer format is said, and the row passes" || bad "ledger xref superseded: $(lrow "$out")"
 # no TD in the title: the title rule is na, the edit is still checked
 pr 21 OPEN led-bad "tidy the ledger" docs/technical_debt.md; sethead 21 "$BADC"
 out=$(lrun --pr 21); [ "$(rowstat "$out" ledger)" = FAIL ] && ok "ledger: a bad edit fails with no TD in the title" || bad "ledger untitled bad: $(lrow "$out")"

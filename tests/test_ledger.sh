@@ -583,6 +583,24 @@ out=$(cd "$C" && python3 "$LEDGER_PY" --pickable --json); python3 -c 'import jso
   && ok "--pickable: an entry waiting on a ledger in a newer format stays blocked, the version named before its files' faults" || bad "newer pickable: $out"
 xone "one whose repo here has faulty files in a format this one reads" oldbad#TD-003 error "must open with its one"
 xone "one whose repo here has a faulty file that says Ledgerboard: 99" said#TD-003 error "must open with its one"
+# TD-458: a superseded blocker whose chain stops at an entry in such a ledger, or in a repo not here, is the same note and
+# asks for no decision, for another repo's blocker and for this one's own; a chain that stops at a repo here still asks
+mkdir -p "$TMP/xr/mid/docs"; echo "$TMP/xr/mid" >> "$TMP/reg/repos.txt"; printf '# ledger\n' > "$TMP/xr/mid/docs/technical_debt.md"
+gone() { printf '## %s: gone\n\n**Status:** Superseded %s by %s\n\n' "$1" "$TODAY" "$2"; }
+{ printf '# archive\n\n'; gone TD-001 new#TD-003; gone TD-002 nowhere#TD-001; gone TD-003 TD-001; gone TD-004 here#TD-999; } > "$TMP/xr/mid/docs/technical_debt_archive.md"
+xone "a superseded one whose chain ends in a newer format" mid#TD-001 info "Blocked by mid#TD-001, superseded (mid#TD-001 → new#TD-003): new#TD-003 $NEWER"
+xone "a superseded one whose chain takes two steps to a newer format" mid#TD-003 info "superseded (mid#TD-003 → mid#TD-001 → new#TD-003): new#TD-003 $NEWER"
+xone "a superseded one whose chain ends in a repo not here" mid#TD-002 info "superseded (mid#TD-002 → nowhere#TD-001): nowhere#TD-001 is not checked — not on this machine"
+{ printf '# archive\n\n'; gone TD-009 new#TD-003; } > "$C/docs/technical_debt_archive.md"
+xone "this repo's own superseded one whose chain ends in a newer format" TD-009 info "Blocked by TD-009, superseded (TD-009 → new#TD-003): new#TD-003 $NEWER"
+rm "$C/docs/technical_debt_archive.md"
+chain() { { printf '# ledger\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open' "**Blocked by:** $1"; } > "$CL"; out=$(chk); rc=$?; }
+chain mid#TD-001; [ $rc = 0 ] && grep -q "the cure is an \`agent-cadence bump\` in this repo (cadence.md §2.12.7); the block stays" <<< "$out" && ! grep -q "decide this entry" <<< "$out" \
+  && ok "--check: a superseded chain's note names the bump, asks for no decision, rc 0" || bad "chain note: rc=$rc $out"
+out=$(cd "$C" && python3 "$LEDGER_PY" --pickable --json); python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert not d["pickable"] and d["blocked"][0]["blocked_by"]==["mid#TD-001"], d' "$out" \
+  && ok "--pickable: an entry whose superseded chain ends in a newer format stays blocked" || bad "chain pickable: $out"
+chain mid#TD-004; [ $rc = 0 ] && grep -q "superseded (mid#TD-004 → here#TD-999), whose chain cannot be followed to its end — decide this entry" <<< "$out" \
+  && ok "--check: a superseded chain that ends at an entry its repo here lacks still asks for a decision" || bad "chain lacks: rc=$rc $out"
 rm "$TMP/reg/repos.txt"
 { printf '# ledger\n\nFields: Owner\n\n'; ent TD-001 '**Priority:** Low' '**Status:** Open'; } > "$CL"; one "a Fields: line it cannot read" fields-decl null
 # ℹ lines stay information without --since: a written Pickable that disagrees, an undeclared field
