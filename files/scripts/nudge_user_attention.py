@@ -112,7 +112,7 @@ under the item, at most 20 lines (``MAX_DETAIL_LINES``), each clipped, and ``--j
 ``detail``. A hidden item (``Hide until:``) is left out everywhere but the board-size count.
 
 The report ends with the person's own cadence layers that hold work no other machine has, and one whose
-harvest stamp is old (cadence.md §9.18.10): never under ``--due-only``; ``--json`` carries the lines as
+harvest stamp is old or could not be read (cadence.md §9.18.10): never under ``--due-only``; ``--json`` carries the lines as
 ``layers``. ``--fetch`` fetches each clone first; without it, *behind* is as of the last fetch.
 
 One line more, once for the machine and never under ``--due-only``: betterleaks, which the pre-push hook searches
@@ -1816,14 +1816,15 @@ def own_layer_lines(fetch: bool) -> list[str]:
         lines = cadence_layer.attention(fetch)
     except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7)
         return [f"⚠ not read — {type(e).__name__}: {e}"]
+    own = None
     try:  # the harvest's stamp (TD-125): a read of the own layer file, never a fetch
         own = cadence_layer.own_layer()
         if own is not None and own.is_file():
             note = harvest_note(own.read_text(encoding="utf-8", errors="replace"), date.today())  # noqa: DTZ011  # civil dates (TD-15)
             if note:
                 lines.append(f"• {note}")
-    except Exception as e:  # noqa: BLE001 — an unreadable setting was said above already
-        if not lines:
+    except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7)
+        if not cadence_layer.said_unread(lines, own, e):
             lines.append(f"⚠ harvest stamp not read — {type(e).__name__}: {e}")
     return lines
 
