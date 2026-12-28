@@ -2266,7 +2266,7 @@ def _for_slug(slug: str) -> "GitHub | GitLab":
     if is_gitlab_host(key[0]) or (kind == "gitlab" and here and here.lower() == f"{key[0]}/{key[1]}"):
         return GitLab(slug=f"{key[0]}/{key[1]}")
     if kind == "github" and here and here.lower() == key[1] and github_host(".") == key[0]:
-        return backend(".")   # forge = "github": a GitHub under a name of its own
+        return GitHub(slug=key[1], host=key[0])   # forge = "github": a GitHub under a name of its own
     if key[0] != "github.com" or key[1].count("/") != 1:
         raise ForgeUnreadable(forge_unread_line(key[0]))
     return GitHub(slug=key[1])

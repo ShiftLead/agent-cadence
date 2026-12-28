@@ -481,6 +481,9 @@ for u in https://github.com/Org/Thing.git git@GitHub-Work:Org/Thing.git ssh://ss
     && ok "13b $u: github.com, an alias of it included" || bad "13b $u: $out / $(cat "$HOST_LOG")"
   [ "$(cd "$R" && PATH="$H:$PATH" python3 "$S/forge.py" origin-slug 2>&1)" = org/thing ] && ok "13b $u: origin-slug is owner/repo" || bad "13b $u: origin-slug"
 done
+out=$(asked git@10.1.2.3:Org/Thing.git)
+[ "$(hosts)" = "10.1.2.3 " ] && grep -q "#5 t (.* open)" <<< "$out" && [ "$(sort -u "$REPO_LOG")" = "from-origin pr" ] \
+  && ok "13i an origin that is itself an address: gh finds it, and is told no repo" || bad "13i address: $out / $(cat "$REPO_LOG")"
 printf 'org/thing\n' > "$AGENT_CADENCE_REG_DIR/no_auto_delete.txt"
 out=$(asked https://ghe.example.com/Org/Thing.git)
 grep -q "delete_branch_on_merge off" <<< "$out" && ok "13c github.com's org/thing in no_auto_delete.txt says nothing of the other host's" || bad "13c: $out"

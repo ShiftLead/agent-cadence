@@ -202,7 +202,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    commits exist only on this machine (§3); `worktree` after a merge means scratch or
    unlanded commits are sitting in the worktree (§1); `base` means the PR targets a branch
    other than the default — retarget it (`gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -f base=main` — not
-   `gh pr edit --base`, which fails on gh 2.46, TD-143; GitLab: `glab mr update <n> --target-branch main`)
+   `gh pr edit --base`, which fails on gh 2.46, TD-143; on a company host that ssh reaches at a bare address, this and step 5's `gh pr merge` need the two variables §9.18.3 names; GitLab: `glab mr update <n> --target-branch main`)
    before deleting the old base, which would close the PR for good — or, for a stack you
    meant, add a `cadence-stack: <why>` line to the PR body (§1).
 5. Merge only on exit 0, through this line, run whole as one command (TD-233, cadence §4.2): the gate hands the merge what it
