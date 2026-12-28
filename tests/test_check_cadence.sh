@@ -62,7 +62,10 @@ export PATH="$BIN:$PATH"
 
 # --- time fixtures derived from now ----------------------------------------------
 ts() { date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ; }
-MERGED=$(ts "2 hours ago"); BEFORE=$(ts "3 hours ago"); AFTER=$(ts "1 hour ago")
+# One clock reading for the merge and the comments (TD-459): the review row prints the minutes between them, and a
+# `ts` read by a later case is off by the time the file has run. Use $FIRST, never `ts '4 hours ago'`.
+NOW=$(date +%s); hours_ago() { ts "@$((NOW - $1 * 3600))"; }
+FIRST=$(hours_ago 4); BEFORE=$(hours_ago 3); MERGED=$(hours_ago 2); AFTER=$(hours_ago 1)
 
 # --- git fixture ------------------------------------------------------------------
 R="$TMP/repo"
@@ -131,7 +134,7 @@ comments 1 "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$BEFORE"
 out=$(run --pr 1); echo "$out" | grep -q "edited after the merge.*nothing clears this row" && ok "review edited after merge fails" || bad "edited after merge: $out"
 
 # --- 5) latest review says BLOCK -> FAIL; an older SHIP does not rescue it
-comments 1 "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$(ts '4 hours ago')" "$(ts '4 hours ago')")" "$(c 'cadence-review: BLOCK · sonnet · code · 2 findings' "$BEFORE" "$BEFORE")"
+comments 1 "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$FIRST" "$FIRST")" "$(c 'cadence-review: BLOCK · sonnet · code · 2 findings' "$BEFORE" "$BEFORE")"
 out=$(run --pr 1); echo "$out" | grep -q "says BLOCK.*no later comment clears this row" && ok "BLOCK verdict fails" || bad "BLOCK: $out"
 
 # --- 6) verdict word is case-insensitive and FIXED passes
@@ -145,22 +148,22 @@ out=$(run --pr 1); rc=$?
   && ok "a CLEAN-only review fails, naming the word and the cure" || bad "CLEAN only: rc=$rc $out"
 comments 1 "$(c 'notes first\ncadence-review: CLEAN · sonnet · docs' "$BEFORE" "$BEFORE")" "$(c 'cadence-review: LGTM' "$BEFORE" "$BEFORE")"
 out=$(run --pr 1); echo "$out" | grep -q "2 review comments say CLEAN / LGTM: the verdict is" && ok "several odd verdicts are each named" || bad "odd several: $out"
-comments 1 "$(c 'cadence-review: CLEAN · sonnet · docs' "$(ts '4 hours ago')" "$(ts '4 hours ago')")" "$(c 'cadence-review: SHIP · sonnet · docs · 0 findings' "$BEFORE" "$BEFORE")"
+comments 1 "$(c 'cadence-review: CLEAN · sonnet · docs' "$FIRST" "$FIRST")" "$(c 'cadence-review: SHIP · sonnet · docs · 0 findings' "$BEFORE" "$BEFORE")"
 out=$(run --pr 1); line=$(echo "$out" | awk '$2=="review"')
 [ "$(rowstat "$out" review)" = PASS ] && echo "$line" | grep -q "review    SHIP · sonnet" && echo "$line" | grep -q "1 not read, its verdict not SHIP, FIXED or BLOCK: CLEAN" \
   && ok "a stale CLEAN beside a real review: the review passes, the CLEAN is listed" || bad "CLEAN beside SHIP: $line"
 comments 1 "$(c 'cadence-review: BLOCKED · sonnet · code' "$BEFORE" "$BEFORE")"
 out=$(run --pr 1); [ "$(rowstat "$out" review)" = FAIL ] && echo "$out" | grep -q "says BLOCKED: the verdict is" && ok "BLOCKED is not BLOCK, and not a pass" || bad "BLOCKED: $out"
 # TD-076: the row names the FIRST review; the author's follow-up is listed, never the review
-comments 1 "$(c 'cadence-review: SHIP · sonnet · code · 2 findings' "$(ts '4 hours ago')" "$(ts '4 hours ago')")" "$(c 'cadence-review: FIXED · opus (author) · code · 2 findings addressed' "$BEFORE" "$BEFORE")"
+comments 1 "$(c 'cadence-review: SHIP · sonnet · code · 2 findings' "$FIRST" "$FIRST")" "$(c 'cadence-review: FIXED · opus (author) · code · 2 findings addressed' "$BEFORE" "$BEFORE")"
 out=$(run --pr 1); line=$(echo "$out" | awk '$2=="review"')
 [ "$(rowstat "$out" review)" = PASS ] && echo "$line" | grep -q "review    SHIP · sonnet · code · 2 findings · 120 min before merge; then 1 later, not the review: FIXED · opus (author)" \
   && ok "review row names the first comment, lists the later one" || bad "first review: $line"
 # …and a BLOCK the reviewer later lifts passes, named as the BLOCK it was
-comments 1 "$(c 'cadence-review: BLOCK · sonnet · code · 2 findings' "$(ts '4 hours ago')" "$(ts '4 hours ago')")" "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$BEFORE" "$BEFORE")"
+comments 1 "$(c 'cadence-review: BLOCK · sonnet · code · 2 findings' "$FIRST" "$FIRST")" "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$BEFORE" "$BEFORE")"
 out=$(run --pr 1); [ "$(rowstat "$out" review)" = PASS ] && echo "$out" | grep -q "BLOCK · sonnet · code · 2 findings · .*then 1 later.*SHIP" && ok "a lifted BLOCK passes and both are named" || bad "lifted BLOCK: $out"
 # the first of two comments edited after the merge is still the edit loophole
-comments 1 "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$(ts '4 hours ago')" "$AFTER")" "$(c 'cadence-review: FIXED · opus · code · 0' "$BEFORE" "$BEFORE")"
+comments 1 "$(c 'cadence-review: SHIP · sonnet · code · 0 findings' "$FIRST" "$AFTER")" "$(c 'cadence-review: FIXED · opus · code · 0' "$BEFORE" "$BEFORE")"
 out=$(run --pr 1); echo "$out" | grep -q "edited after the merge" && ok "the first review edited after the merge fails" || bad "first edited: $out"
 # TD-087: a report that ends with its verdict is a review; several verdict lines, the last decides;
 # a verdict mentioned mid-line is prose, not a review
@@ -334,7 +337,7 @@ rm -f "$R/docs/cadence.toml"
 # that could not read the PR nothing.
 GF="$TMP/gate"
 printf 'precheck = "make check"\n' > "$R/docs/cadence.toml"; st cadence/precheck success
-comments 31 "$(c 'cadence-review: BLOCK · sonnet · code · 2 findings' "$(ts '4 hours ago')" "$(ts '4 hours ago')")" \
+comments 31 "$(c 'cadence-review: BLOCK · sonnet · code · 2 findings' "$FIRST" "$FIRST")" \
   "$(c 'cadence-review: FIXED · opus-4 · code · 2 findings' "$BEFORE" "$BEFORE")" "$(c 'cadence-review: SHIP · docs · 0 findings' "$BEFORE" "$BEFORE")"
 echo stale > "$GF"; out=$(run --pr 31 --trailers "$GF"); rc=$?
 want=$(printf 'pr 31\nexpect hhh2222\nReview: sonnet (BLOCK)\nReview: opus-4 (FIXED)\nReview: unknown (SHIP)\nPrecheck: hhh2222\n')
