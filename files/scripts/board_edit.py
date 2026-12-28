@@ -19,7 +19,7 @@ the vendored ShiftLead/ledgerboard v3.0 — the board is a directory of item fil
 ``archive/<YYYY-MM>/``; the formats and their edits defined once, imported, never re-typed); its flags are
 ``board.py``'s own, passed through unchanged. What this script adds is git — the clean-files check and the
 commit under cadence.md §4.5's fixed message — and three things of the cadence's own: a reply's form press, the
-person-session refusal on a decide lift, and ``reply``'s ``--by`` defaulting to the board's one ``People:`` name.
+person-session refusal on a decide lift, and ``reply``'s ``--by`` defaulting to the one ``People:`` name.
 
 ``--board`` is the board: its directory (``docs/user_attention/``) or the stub beside it
 (``docs/user_attention.md``), which name one board. A write needs a v3 board; a v2 board file is refused with
@@ -49,10 +49,11 @@ decide  records the person's answer (``Decided:``); an answer that begins with a
         <answer>``, refused unless the item has a ``Scope:`` and the board's ``Delegates:`` grant covers it
         (cadence.md §3.4); the person-session refusal holds for a delegated decide lift too.
 reply   appends what the person says back to the item's Log (``- <today>: <by>: <words>``). ``--by`` defaults
-        to the board's one ``People:`` name. A reply decides nothing — except a form's press (TD-254, ShiftLead
+        to the one name of the board's ``People:`` line, or of the ledger's (its ``README.md``) where the ledger
+        beside the board declares ``Ledgerboard: 4`` (TD-441). A reply decides nothing — except a form's press (TD-254, ShiftLead
         TD-1557): on an open, undecided ``decide`` or ``look`` item (or a ``watch`` carrying the look's *Works* /
         ``Not right:`` pair), TEXT that begins with one of its forms' heads and its colon is that form filled,
-        and the edit is the decide, by decide's own road (``reply_fills_form()``).
+        and the edit is the decide, by decide's own road and its own ``--by`` default (``reply_fills_form()``).
 fmt     rewrites each open item file into the writers' form and lists the files it kept; commits nothing.
 list    the open items: id, due tag and words, or ``--json``.  show: the board for a person.
 
@@ -87,6 +88,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_sessions  # sibling SYNC script: the session adapter — who is running a lift (TD-218)
 import ledgerboard as LB  # sibling SYNC package: the board format (ShiftLead/ledgerboard; the vendored tag is tests/ledgerboard.MANIFEST's)
+import nudge_user_attention as N  # sibling SYNC script: what a moved repo is (text_moved())
 import person_text as PT  # sibling SYNC script: text a person reads, checked at its writer (TD-268)
 from ledgerboard import (
     Refused,  # re-exported: tests reach it as board_edit.Refused
@@ -240,14 +242,34 @@ def _parse(argv: list[str]):  # noqa: ANN202  [cadence-baseline: ANN202]
     return a
 
 
-def board_takes_notes_alone(board: str) -> bool:
-    """Whether ``board`` is a moved repo's, its ledger declaring ``Ledgerboard: 4``: what needs the person is on an
-    entry there (TD-394). Ledgerboard's own refusal, asked."""
-    try:
-        LBB._notes_alone(LBB._ledger_beside(board), None, None, None, None)
-    except Refused:
-        return True
-    return False
+def moved_ledger(board: str) -> tuple[str, str] | None:
+    """The README.md (path, text) of the ledger beside ``board`` where it declares ``Ledgerboard: 4``, a moved repo's
+    (TD-394); None in any other repo, or with no ledger there. Refused when it is there and cannot be read."""
+    ledger = LBB._ledger_beside(board)
+    if ledger is None:
+        return None
+    readme = str(Path(ledger) / LB.LEDGER_README)
+    text = LBB.read(readme, missing_ok=True)
+    return (readme, text) if N.text_moved(text) else None
+
+
+def who_replies(board: LB.Board, path: str) -> str:
+    """Who says a reply given no ``--by``: the one name the ``People:`` line lists, the ledger's in a moved repo
+    (TD-441), where the board need have none, and the board's in any other. Refused, naming the file, when that line is
+    missing, faulted or lists several."""
+    moved = moved_ledger(path)
+    if moved is None:
+        return LBB.who_answered(board, None)
+    readme, text = moved
+    people = LB.ledger_people(text)
+    if people is None:
+        raise Refused(f"{readme} has no People: line")
+    bad = [why for why in LB._ledger_line_problems(text) if why.startswith("people:")]
+    if bad:
+        raise Refused(f"the People: line of {readme} is not one the writers read: {'; '.join(bad)}")
+    if len(people) != 1:
+        raise Refused(f"the People: line of {readme} lists {', '.join(people)}")
+    return people[0]
 
 
 def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
@@ -276,17 +298,17 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             return 0
         if a.action == "reply":
             board = LBB.load_v3(a.board)
-            if not (a.by or "").strip():
-                try:
-                    a.by = LBB.who_answered(board, None)
-                except Refused as e:
-                    raise Refused(f"reply needs --by, who says it ({e})") from None
             item = next((it for it in board.items if it.id == a.id), None)
             filled = reply_fills_form(item, a.text)
             if filled is not None:  # a form's press: the decide, never a reply (TD-254)
                 a.action, a.answer, a.text = "decide", [filled], None
                 print(f"board_edit: the reply fills the form {filled.split(':', 1)[0]}: — decided, not replied",
                       file=sys.stderr)
+            elif not (a.by or "").strip():  # a press takes the decide's own default, the board's one name
+                try:
+                    a.by = who_replies(board, a.board)
+                except Refused as e:
+                    raise Refused(f"reply needs --by, who says it ({e})") from None
         if a.action == "add":   # a moved repo's board holds notes alone (TD-394): said before the words are judged
             LBB._notes_alone(a.ledger or LBB._ledger_beside(a.board), a.kind, a.due, a.said, a.decided)
         if person_text_refused(a):
