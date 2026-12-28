@@ -4,8 +4,8 @@
 """Due-date nudges for docs/user_attention.md items, delivered to any channel.
 
 Reads the user-attention board, finds unchecked items whose optional
-``Due: YYYY-MM-DD`` marker is today or past, and pushes ONE message listing
-them, with what is on or past its due day on the ledger of the board's repo (TD-434). On Mondays
+``Due: YYYY-MM-DD`` marker is today or past, and pushes ONE message (Telegram: in
+parts, when long) listing them, with what is on or past its due day on the ledger of the board's repo (TD-434). On Mondays
 it additionally appends a full-board summary (including
 items with no due date) and all that waits on the person on that ledger. An entry whose question an
 open board item asks is there as the item alone. A moved repo (``Ledgerboard: 4``) may have no board:
@@ -21,6 +21,9 @@ generic hook comes first):
      ``ntfy publish mytopic``, a curl to a Slack/Discord webhook, etc.
   2. TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID env vars — built-in Telegram
      sender (the channel this script was born with in its first consumer).
+     Telegram refuses a message over 4096 characters, so a longer one goes in
+     parts, cut between lines; if any part fails, the rest are still sent and
+     the run exits nonzero.
   3. Neither set: the message prints to stdout (cron's default mail catches
      it if configured) and the run exits nonzero so the misconfiguration
      is visible.
@@ -233,6 +236,7 @@ def _default_boards() -> list[Path]:
     boards.append((Path(root) if root else Path(__file__).resolve().parent.parent) / "docs" / "user_attention.md")
     return boards
 
+TELEGRAM_MAX = 4096  # characters in one message: sendMessage refuses a longer one whole
 MAX_ITEM_CHARS = 200
 # TD-084: the reports print an item's detail block under it, each line clipped like the head
 # and at most this many lines — a board read from origin is text anyone who can push wrote.
@@ -488,7 +492,7 @@ def for_a_session(item: BoardItem, today: date) -> bool:
 
 def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: list[str] | None = None,
                   moved: bool = False) -> str | None:
-    """The single Telegram message for this run, or None if nothing to send. ``ledger``: the lines for the ledger of the
+    """The single message for this run, whatever its length, or None if nothing to send. ``ledger``: the lines for the ledger of the
     board's repo; ``moved``: they name questions or steps of a moved repo, so the message says how to answer one."""
     # A decided item is a session's work order, not the person's (TD-036): not pushed as due.
     due_items = [(i, i.overdue_days(today)) for i in items if i.decided is None]
@@ -534,8 +538,30 @@ def send_command(cmd: str, text: str) -> bool:
         return False
 
 
+def telegram_parts(text: str) -> list[str]:
+    """``text`` in pieces Telegram takes, cut between lines; a line longer than a whole piece is cut inside. Counted in
+    UTF-16 units, as Telegram counts text offsets: never fewer than its characters. No piece is blank: it refuses those."""
+    parts, rest = [], text.strip()
+    while rest:
+        head = rest.encode("utf-16-le")[:2 * TELEGRAM_MAX].decode("utf-16-le", "ignore")  # ignore: half an emoji at the cut
+        if head != rest and rest[len(head)] != "\n" and "\n" in head:
+            head = head[:head.rindex("\n")]
+        parts.append(head.rstrip())
+        rest = rest[len(head):].lstrip()
+    return parts
+
+
 def send_telegram(text: str, token: str, chat_id: str) -> bool:
-    """Best-effort Telegram push."""
+    """Best-effort Telegram push, in as many messages as the text needs. True only when every one was taken; one that
+    fails does not hold back the rest."""
+    parts = telegram_parts(text)
+    sent = [_send_telegram_part(part, token, chat_id) for part in parts]
+    if not all(sent) and len(parts) > 1:
+        logger.error("Telegram took %d of the message's %d parts", sum(sent), len(parts))
+    return all(sent)
+
+
+def _send_telegram_part(text: str, token: str, chat_id: str) -> bool:
     try:
         payload = urllib.parse.urlencode(
             {"chat_id": chat_id, "text": text, "disable_web_page_preview": "true"}
