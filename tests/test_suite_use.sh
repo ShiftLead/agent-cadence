@@ -257,7 +257,9 @@ early fail; r+="$? $(tail -n 1 "$TMP/early.out" | grep -c '^BlockingIOError: .*n
 [ -z "$left" ] && ok "7f a run stopped as it starts leaves no process of its command" || bad "7f a process of the command was left, stopped at: $left"
 
 # 7g. TD-468: a second stop changes nothing the first began. The first comes in begin(), or the run ends at its bound or by
-# an error of its own; then one more comes at each kill of the command's group, just before it. `clean`: at the cleanup's start
+# an error of its own; then one more comes at each kill of the command's group, just before it. `clean`: at the cleanup's start,
+# and `add` the same with the first inside `git worktree add`, before any command. `lost`: the first was swallowed, as a hook
+# or a `__del__` does, so the second counts. SIGINT is the caller's again afterwards, or the run exits 9
 twice() { rm -f "$TMP/started" "$TMP/pid" "$TMP/second"; ( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import os, signal, sys, time, precheck as P
 how, second, started, sent = sys.argv[1:]
 signal.signal(signal.SIGHUP, signal.SIG_DFL)   # as 7e
@@ -270,24 +272,34 @@ def again():
     open(sent, "a").write("x"); stop(getattr(signal, second))
 def begin(*a):
     if how == "error": raise RuntimeError("its own")
-    if how != "bound": stop(signal.SIGTERM)
+    if how == "lost":
+        try: stop(signal.SIGTERM)
+        except SystemExit: again()
+    if how in ("stop", "clean"): stop(signal.SIGTERM)
 P.S.Use.begin = begin
-kill, handle = os.killpg, signal.signal
+kill, handle, git = os.killpg, signal.signal, P.git
+def add(*a, **k):
+    out = git(*a, **k)
+    if a[:2] == ("worktree", "add"): open(started, "w").write("x"); stop(signal.SIGTERM)
+    return out
 def killpg(*a): again(); return kill(*a)
 def ignore(sig, h):
     if h is signal.SIG_IGN and not os.path.exists(sent): again()
     return handle(sig, h)
-if how == "clean": signal.signal = ignore
-else: os.killpg = killpg
-sys.exit(P.main(["--pr", "7", "--no-record"]))' "$1" "$2" "$TMP/started" "$TMP/second" ) >"$TMP/twice.out" 2>&1; }
+if how == "add": P.git = add
+if how in ("clean", "add"): signal.signal = ignore
+elif how != "lost": os.killpg = killpg
+try: sys.exit(P.main(["--pr", "7", "--no-record"]))
+finally:
+    if signal.getsignal(signal.SIGINT) is not signal.default_int_handler: os._exit(9)' "$1" "$2" "$TMP/started" "$TMP/second" ) >"$TMP/twice.out" 2>&1; }
 r=""; left=""; trees=$(git -C "$R" worktree list | wc -l)
-for how in "stop SIGHUP" "stop SIGTERM" "stop SIGINT" "bound SIGTERM" "error SIGHUP" "clean SIGHUP"; do
-  CADENCE_SUITE_MAX=$([ "${how% *}" = bound ] && echo 2 || echo 600) twice $how; r+="$? "
+for how in "stop SIGHUP" "stop SIGTERM" "stop SIGINT" "bound SIGTERM" "error SIGHUP" "clean SIGHUP" "add SIGHUP" "lost SIGHUP"; do
+  CADENCE_SUITE_MAX=$([ "${how% *}" = bound ] && echo 2 || echo 20) twice $how; r+="$? "
   [ -s "$TMP/second" ] || left+="$how: no second stop; "
-  gone || { left+="$how: a process; "; kill -9 -- "-$(cat "$TMP/pid")" 2>/dev/null; }
+  [ "$how" = "add SIGHUP" ] || gone || { left+="$how: a process; "; kill -9 -- "-$(cat "$TMP/pid")" 2>/dev/null; }
   [ "$(git -C "$R" worktree list | wc -l)" = "$trees" ] && [ -z "$(ls -A "$CADENCE_PRECHECK_DIR")" ] || { left+="$how: its worktree; "; rm -rf "$CADENCE_PRECHECK_DIR"/*; git -C "$R" worktree prune; }
 done
-[ "$r" = "143 143 143 143 1 143 " ] && [ -z "$left" ] && ok "7g a second stop, just before the kill or the cleanup, leaves no process and no worktree" || bad "7g r=$r left=$left $(tail -n 3 "$TMP/twice.out")"
+[ "$r" = "143 143 143 143 1 143 143 129 " ] && [ -z "$left" ] && ok "7g a second stop, just before the kill or the cleanup, leaves no process and no worktree" || bad "7g r=$r left=$left $(tail -n 3 "$TMP/twice.out")"
 
 # 8. the file keeps its newest lines, a torn line is closed and passed over, and runs ending together keep theirs
 out=$(CADENCE_SUITE_DIR="$TMP/bound" py '
