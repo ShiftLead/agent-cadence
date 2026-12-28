@@ -361,7 +361,7 @@ def board_problems_note(board: Board) -> str | None:
     where, what = board.problems[0]
     more = f" (and {len(board.problems) - 1} more)" if len(board.problems) > 1 else ""
     return (f"⚠ {len(board.problems)} board problem(s) — {where}: {what}{more}; settle each by hand, a duplicate by "
-            "`board_edit.py done --id` on the wrong copy once the board is split (cadence.md §3.4)")
+            "`scripts/board_edit.py done --board <board> --id <id>` on the wrong copy once the board is split (cadence.md §3.4)")
 
 
 def needing(board: Board, today: date) -> list[BoardItem]:
@@ -520,7 +520,8 @@ def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: lis
         return None
     lines.append("")
     if on_board:
-        lines.append("Snooze: `board_edit.py snooze --to <date>` hides an item until then; its Due: stays the deadline.")
+        lines.append("Snooze: `scripts/board_edit.py snooze --board <board> --id <id> --to <date>` hides an item until then; "
+                     "its Due: stays the deadline.")
     if moved:
         lines.append('Answer: `ledger.py answer TD-n "<answer>"`; "Not yet" with `--until <date>` puts one off.')
     return "\n".join(lines)
