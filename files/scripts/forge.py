@@ -1686,7 +1686,9 @@ class GitLab(_CLI):
         if AUTO_REBASE not in repo:
             return [Scan(AUTO_REBASE, "not-checked", "not shown (GitLab before 19.4, or this token cannot see it): look for "
                                                      "*Enable automatic rebase prior to merge* in Settings, Merge requests")]
-        if repo[AUTO_REBASE] is True:
+        if not isinstance(repo[AUTO_REBASE], bool):
+            return [Scan(AUTO_REBASE, "unreadable", f"GitLab gives it as {show(repo[AUTO_REBASE])}, neither on nor off")]
+        if repo[AUTO_REBASE]:
             return [Scan(AUTO_REBASE, "ok", "on")]
         return [Scan(AUTO_REBASE, "drift", "off (cadence: on, or a branch that is behind cannot merge)")]
 

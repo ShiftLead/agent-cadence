@@ -102,6 +102,9 @@ elif path.endswith("/security_settings"):
 elif path.endswith("/ci/lint?include_jobs=true"):
     refuse("lint"); print(json.dumps(d["lint"]))
 else:
+    d["reads"] = d.get("reads", 0) + 1; save()
+    if d["reads"] == d.get("bad_read"):   # this one read of the project fails, or answers no text
+        refuse("read"); sys.stdout.buffer.write(b"\xff\xfe"); sys.exit(0)
     print(json.dumps(repo))
 SHIM
 chmod +x "$BIN/gh"; cp "$BIN/gh" "$BIN/glab"; export PATH="$BIN:$PATH"

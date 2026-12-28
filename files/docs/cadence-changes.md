@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-28 — On GitLab, a merge request that is behind its target can merge
-Do: in a GitLab repo, run `adopt_repo_settings.sh --check`; where `automatic_rebase_enabled` is drift, put it to the person before `--apply`. Where it reads *not-checked*, look for *Enable automatic rebase prior to merge* in Settings, Merge requests. With it on, do not rebase a merge request only because it is behind; a conflict still needs it.
+Do: in a GitLab repo, run `adopt_repo_settings.sh --check`; where `automatic_rebase_enabled` is drift, put it to the person before `--apply`. Where it reads *not-checked*, look for *Enable automatic rebase prior to merge* in Settings, Merge requests. With it on, GitLab needs no rebase of a merge request that is only behind; one with a conflict still needs it, and so does one that touches the ledger (§2.5).
 See: cadence.md §4.7; TD-469.
 
 ## 2026-12-28 — A ledger's move to a newer format waits for the repos that wait on it, and the pin goes first

@@ -45,6 +45,16 @@ check "…and written, this one not" 0 <<< '[ "$(writes)" = "$FF" ] && last "app
 (cd "$TMP" && python3 "$ROOT/files/scripts/forge.py" set-auto-rebase "$SLUG" > "$TMP/o" 2>&1); rc=$?; out=$(cat "$TMP/o")
 check "forge.py itself does not write one that is not shown" 1 <<< 'grep -q "^skipped" <<< "$out" && [ "$(writes)" = "$FF" ]'
 
+# what cannot be read is never clean and never written; the first read is the merge settings', the second this row's
+state 'repo["automatic_rebase_enabled"] = None'; run --apply --yes
+check "null is neither on nor off: cannot verify" 2 <<< 'row unreadable $R && said "gives it as null" && nowrites'
+for how in "deny('read', 'glab: HTTP 500')" ""; do
+    state "$OFF d['bad_read'] = 2; $how"; run --apply --yes --no-scanning
+    check "its read ${how:+refused}${how:-crashes forge.py}: unreadable, nothing written" 2 <<< 'row unreadable $R && said "cannot verify: $R" && nowrites'
+done
+state "$OFF d['bad_read'] = 3; deny('read', 'glab: HTTP 500')"; run --apply --yes --no-scanning
+check "the writer's own read refused: nothing written, and no success" 2 <<< 'said "$R: glab: HTTP 500" && said "refused $R (" && nowrites'
+
 BASE=github SLUG=o/r
 state ''; run --check
 check "github has no such row" 0 <<< '! said $R && last "clean: nothing to change"'
