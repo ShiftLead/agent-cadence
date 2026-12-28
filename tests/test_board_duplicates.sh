@@ -42,7 +42,7 @@ def repo(name, files):
     git(root, "update-ref", "refs/remotes/origin/main", "HEAD"); git(root, "switch", "-q", "-c", "topic")
     return root
 
-def note(root):
+def note_of(root):
     r = subprocess.run([sys.executable, f"{scripts}/nudge_user_attention.py", "--report", "--board", str(root / STUB)],
                        capture_output=True, text=True, check=False)
     if r.returncode:
@@ -56,35 +56,51 @@ def row(root):
     r = C.row_board({"state": "open", "head_sha": sha, "merge_sha": None, "files": files}, str(root))
     return r["status"], r["detail"]
 
-def follow(root, line, keep=0):
+def follow(root, line, keep=0, noted=False):
     """Do what the printed line says, reading what to take out off it."""
     if "`git rm` every file named but the one read" in line:
         read, held = re.search(r"— (\S+): duplicate: \S+ is held by \d+ files \(([^)]*)\)", line).groups()
         git(root, "rm", "-q", *(f"{D}/{f}" for f in held.split(", ") if f != read))
-    elif "keep one of the lines named and delete the others, each with its detail lines" in line:
+    elif "keep one of the lines named" in line and "delete the others, each with its detail lines" in line:
         named = [x.rsplit(":", 1) for x in re.search(r"lines[^(]*\(([^)]*)\)", line)[1].split(", ")]
+        kept, at = root / "docs" / named[keep][0], int(named[keep][1])
+        notes = []
         for name, n in sorted((x for i, x in enumerate(named) if i != keep), key=lambda x: -int(x[1])):
             path = root / "docs" / name
             lines = path.read_text().splitlines(keepends=True)
             end = int(n)
             while end < len(lines) and lines[end].startswith("  "):
                 end += 1
+            if noted:
+                notes = [f"  - **Other copy:** {lines[int(n) - 1].split('] ', 1)[1]}", *lines[int(n):end], *notes]
             del lines[int(n) - 1:end]
             path.write_text("".join(lines))
+            at -= (end - int(n) + 1) if path == kept and int(n) < at else 0
+        if notes:
+            assert "note under it a copy that alone holds a reply or detail" in line, line
+            lines = kept.read_text().splitlines(keepends=True)
+            while at < len(lines) and lines[at].startswith("  "):
+                at += 1
+            kept.write_text("".join([*lines[:at], *notes, *lines[at:]]))
     else:
         raise RuntimeError(f"the line names no cure: {line!r}")
 
-def settles(name, files, keep=0, needle=""):
+def settles(name, files, keep=0, needle="", noted=False):
     root = repo(name, files)
-    line = note(root)
-    follow(root, line, keep)
-    after, (st, why) = note(root), row(root)
+    line = note_of(root)
+    follow(root, line, keep, noted)
+    after, (st, why) = note_of(root), row(root)
     return not after and st == "pass" and needle in why, name, f"{line} | after: {after} | {st} {why}"
 
 def judged(name, files, head, want, needle):
     root = repo(name, files); git(root, "rm", "-rq", "docs"); write(root, head)
     st, why = row(root)
     return st == want and needle in why, name, f"{st} {why}"
+
+def advice_only_for_duplicates():
+    root = repo("other problem", {**v3, f"{D}/{iid}.md": "no item\n"})
+    line = note_of(root)
+    return "board problem(s)" in line and "a duplicate:" not in line, "a problem that is no duplicate gets no duplicate's cure", line
 
 dated = f"- [ ] {P} (n/a) — a twin."
 two_open = f"{dated} Due: {F}.\n  - **Context:** the same.\n{dated} Due: {P}.\n  - **Context:** the same.\n- [ ] {P} (n/a) — another.\n"
@@ -96,6 +112,10 @@ said = lb.edit_item(item, "reply", reply="not yet", by="Pat", today=T)
 v3 = {STUB: lb.board_stub("board", "user_attention"), f"{D}/README.md": "# board\n\nLedgerboard: 3\n\nPeople: Pat\n"}
 o, a, b = (f"{D}/{x}" for x in (lb.item_path(iid), lb.item_path(iid, T.isoformat()), lb.item_path(iid, OLD.isoformat())))
 answer = f"{dated} Due: {F}. Decided: go (by Pat) ({T}).\n"
+block = f"{dated} Due: {F}.\n  - **Context:** only here.\n"
+reply = f"{dated} Due: {F}. — Sam, {T}: not yet.\n"
+assert lb._parse_open(reply, warn=False)[0].replies, reply
+note = f"  - **Other copy:** {P} (n/a) — a twin. Due: {F}.\n  - **Context:** only here.\n"
 undated_shut = "- [x] a twin.\n"
 cases = [
     lambda: settles("one file: two open lines of one id, the first kept", {STUB: V2 + two_open}, 0, "1 open copy(ies)"),
@@ -109,6 +129,20 @@ cases = [
     lambda: settles("directory: an item archived in two months", {**v3, a: done, b: before}),
     lambda: settles("directory: an item in all three", {**v3, o: item, a: done, b: before}),
     lambda: settles("directory: the open copy alone holds a reply, so the row names it", {**v3, o: said, a: done}, 0, "alone held a reply"),
+    lambda: settles("directory: the open copy alone holds an answer", {**v3, o: lb.edit_item(item, "decide", answer="go", by="Pat", today=T), a: done}, 0, "alone held a Decided:"),
+    lambda: settles("directory: the open copy alone holds detail", {**v3, o: item.rstrip("\n") + "\n\n- **Context:** more.\n", a: done}, 0, "alone held detail lines"),
+    lambda: settles("one file: undated copies that differ in their Due:", {STUB: V2 + f"- [ ] a twin. Due: {F}.\n- [ ] a twin. Due: {P}.\n"}, 0, "still refuses the head"),
+    lambda: settles("one file: one copy answered, the other with detail", {STUB: V2 + block + answer}, 1, "1 open copy(ies)", noted=True),
+    lambda: settles("one file: one copy answered, the other replied to", {STUB: V2 + answer + reply}, 0, "1 open copy(ies)", noted=True),
+    lambda: settles("one file: three copies, two noted under the answered one", {STUB: V2 + block + answer + reply}, 1, "2 open copy(ies)", noted=True),
+    lambda: judged("a reply dropped and not noted fails", {STUB: V2 + answer + reply}, {STUB: V2 + answer}, "fail", "alone holds a reply"),
+    lambda: judged("an answer noted and not kept fails", {STUB: V2 + answer + reply},
+                   {STUB: V2 + reply + f"  - **Other copy:** {answer[6:]}"}, "fail", "alone holds a Decided:"),
+    lambda: judged("a note that says more than the copy fails", {STUB: V2 + block + answer}, {STUB: V2 + answer + note + "  - more.\n"},
+                   "fail", "a change no pre-split cleanup makes"),
+    lambda: judged("an open line in the archive keeps nothing", {STUB: V2 + dated + "\n" + "- [ ] a twin.\n" * 2, ARCH: "# archive\n\n" + dated + "\n"},
+                   {STUB: V2 + "- [ ] a twin.\n", ARCH: "# archive\n\n" + dated + "\n"}, "fail", "a change no pre-split cleanup makes"),
+    lambda: advice_only_for_duplicates(),
     lambda: judged("a dropped open line that alone holds an answer fails", {STUB: V2 + answer + dated + "\n"}, {STUB: V2 + dated + "\n"},
                    "fail", "alone holds a Decided:"),
     lambda: judged("both open lines dropped fails", {STUB: V2 + two_open}, {STUB: V2 + f"- [ ] {P} (n/a) — another.\n"}, "fail",

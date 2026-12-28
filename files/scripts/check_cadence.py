@@ -2774,15 +2774,16 @@ DAY_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 CLEANUP_CLOSED_RE = re.compile(r"^\s*Closed:\s*\d{4}-\d{2}-\d{2}(?:\s+—\s+\S.*)?$")
 
 
-def _v2_blocks(text: str) -> list[tuple[str, str, tuple[str, ...]]]:
+def _v2_blocks(text: str, opens: bool) -> list[tuple[str, str, tuple[str, ...]]]:
     """A v2 board file (the stub or its archive) as its blocks, in order: ``("item", item line, detail lines)`` for
     each closed item (its detail block as ledgerboard's _detail_source() reads it), ``("open", …)`` for each open
-    one, ``("text", line, ())`` for every other line (TD-277, TD-466)."""
+    one, ``("text", line, ())`` for every other line (TD-277, TD-466). ``opens`` False, for the archive, whose open
+    lines no reader reads: each is text, so none counts as a copy kept."""
     lb = _lb()
     lines = text.splitlines()
     out, i = [], 0
     while i < len(lines):
-        if lb.CLOSED_ITEM_RE.match(lines[i]) or lb.ITEM_RE.match(lines[i]):
+        if lb.CLOSED_ITEM_RE.match(lines[i]) or (opens and lb.ITEM_RE.match(lines[i])):
             detail = tuple(lb._detail_source(lines, i + 1))
             out.append(("item" if lb.CLOSED_ITEM_RE.match(lines[i]) else "open", lines[i], detail))
             i += 1 + len(detail)
@@ -2848,6 +2849,28 @@ def _v2_only_in(dropped: tuple[str, str, tuple[str, ...]], kept: list[tuple[str,
     return [w for w, has in mine.items() if has and not any(k[w] for k in theirs)]
 
 
+def _v2_noted(line: str, detail: tuple[str, ...]) -> tuple[str, ...]:
+    """A copy as a cleanup notes it under the line kept (cadence.md §3.4.2, TD-466): its words after the tick, then
+    its own detail lines as they stand."""
+    return (f"- **Other copy:** {line.split(']', 1)[-1].strip()}", *detail)
+
+
+def _v2_under(detail: tuple[str, ...], copy: tuple[str, tuple[str, ...]]) -> bool:
+    """Whether ``detail``, a kept line's, holds the note of ``copy``."""
+    note = _v2_noted(*copy)
+    return any((detail[i].strip(), *detail[i + 1:i + len(note)]) == note for i in range(len(detail)))
+
+
+def _v2_notes_alone(gained: tuple[str, ...], copies: list[tuple[str, tuple[str, ...]]]) -> bool:
+    """Whether the detail lines a kept line gained are notes of ``copies``, the base's lines of its item, and no more."""
+    while gained:
+        n = next((len(note) for c in copies if (note := _v2_noted(*c)) == (gained[0].strip(), *gained[1:len(note)])), 0)
+        if not n:
+            return False
+        gained = gained[n:]
+    return True
+
+
 def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, str],  # noqa: C901  [cadence-baseline: C901]
                files: list[str]) -> tuple[str, str] | None:
     """TD-277, cadence §3.4: a pre-split cleanup of a v2 board, which ledgerboard's split_board() refuses at the
@@ -2857,7 +2880,8 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
     date the day of the commit that first wrote the line as it stands or of the one that archived it (UTC or the commit's own
     zone), or a day its own words name no later than those and no earlier than its own; or (2) drops an item whose id, or with no date whose words, a kept item carries, open as it is or closed as it is
     — an exact copy silently, any other copy named with a ⚠ for the review to compare, unless it alone holds a
-    `Decided:`, a reply or a detail block, which fails; and changes nothing else."""
+    `Decided:`, a reply or a detail block, which fails; or (3) notes under the line kept a copy it drops
+    (_v2_noted()), which then loses nothing but a `Decided:`; and changes nothing else."""
     if set(files) - {BOARD_STUB, BOARD_V2_ARCHIVE}:
         return None
     lb = _lb()
@@ -2874,14 +2898,15 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
     still = refusal(head_t)
     if not refusal(base_t) or (still and twice(head_t) >= twice(base_t)):
         return None
-    kept_ids = {}
+    kept_ids, base_ids = {}, {}
     for path in (BOARD_STUB, BOARD_V2_ARCHIVE):
-        for kind, line, detail in _v2_blocks(head_t.get(path) or ""):
-            if kind != "text":
-                kept_ids.setdefault(_v2_ident(kind, line), []).append((line, detail))
+        for t, by in ((head_t, kept_ids), (base_t, base_ids)):
+            for kind, line, detail in _v2_blocks(t.get(path) or "", path == BOARD_STUB):
+                if kind != "text":
+                    by.setdefault(_v2_ident(kind, line), []).append((line, detail))
     dated, dropped, fails = [], [], []
     for path in (BOARD_STUB, BOARD_V2_ARCHIVE):
-        base_b, head_b = _v2_blocks(base_t.get(path) or ""), _v2_blocks(head_t.get(path) or "")
+        base_b, head_b = (_v2_blocks(t.get(path) or "", path == BOARD_STUB) for t in (base_t, head_t))
         i = j = 0
         while i < len(base_b) or j < len(head_b):
             b = base_b[i] if i < len(base_b) else None
@@ -2897,11 +2922,17 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
                     dated.append((path, b[1], hday, bid))
                     i, j = i + 1, j + 1
                     continue
+            if b and h and b[0] != "text" and b[:2] == h[:2] and h[2][:len(b[2])] == b[2] \
+                    and _v2_notes_alone(h[2][len(b[2]):], base_ids[_v2_ident(b[0], b[1])]):
+                i, j = i + 1, j + 1
+                continue
             if b and b[0] != "text":
                 ident = _v2_ident(b[0], b[1])
                 bid = ident[1]
                 twins = kept_ids.get(ident) or []
                 lost = _v2_only_in(b, twins) if twins else []
+                if any(_v2_under(k[1], b[1:]) for k in twins):
+                    lost = [w for w in lost if w == "a Decided:"]
                 if lost:
                     fails.append(f"{bid}: a dropped copy alone holds {' and '.join(lost)}, which dropping it loses")
                     break
