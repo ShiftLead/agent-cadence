@@ -239,6 +239,11 @@ import os' "10d with the dead tier off it is its author's"
 printf 'try:\n    X = 1\nexcept Exception:  # noqa: BLE001  [cadence-baseline: BLE001]  # ruff: ignore[F811]\n    X = 2\n' | put src/a.py; cp "$R/src/a.py" "$TMP/a.py"; run --fix-stale
 cmp -s "$R/src/a.py" "$TMP/a.py" && ok "10f beside a marker too" || { out="$out$(cat "$R/src/a.py")"; bad "10f"; }
 
+for c in 'ruff: noqa' 'flake8: noqa'; do   # at the end of a line of code ruff obeys neither (TD-443)
+  repo 'tiers = "bug, dead"'; put src/a.py <<< "import os  # $c"; run --baseline
+  is src/a.py "import os  # $c$F401" "10g the fault beside a # $c that excuses nothing is recorded"; passes "10g and passes"
+done
+
 # 11. an excuse a comment only quotes keeps its words: ruff reads it, so the line is named, and nothing is written (TD-388)
 repo 'tiers = "bug, dead"'; save x
 quotes() {   # quotes NAME TEXT [LINES]: neither command writes, and each names the lines
