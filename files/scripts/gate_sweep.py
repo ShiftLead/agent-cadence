@@ -73,10 +73,12 @@ column), from temporary worktrees at ``origin/<default>`` — the checkout it ru
   Context reader names no ``until`` gate, so its sweep never closes such an item for an ``until``.)
 - **A gate that an open PR already lifts is left alone**: a ``lifts/`` one's by the lines of its body, those since taken
   out of its commit among them, another's by its diff. Only this repo's own login's PRs count; where the forge does not
-  name that login, a branch of this repo counts and a fork's does not. A closed PR holds nothing: the next pass
-  lifts what ``origin/<default>`` still carries. To keep an entry waiting, give it a new gate.
+  name that login, a branch of this repo counts and a fork's does not. One whose changed files the forge does not list
+  whole may hold any entry's, so its diff is read, and where the forge refuses that too the lift is left undone
+  (TD-456). A closed PR holds nothing: the next pass lifts what ``origin/<default>`` still carries. To keep an entry waiting, give it a new gate.
 - **Each Go to record is its own PR** (TD-344), on ``record/TD-n/go-<date>``: ``Go by:`` and ``Decided:`` in the
-  design's review record, nothing else. Nothing while any open PR changes that record, or when a PR on that
+  design's review record, nothing else. Nothing while any open PR changes that record (one whose files are not listed
+  whole is read by its diff, as above), or when a PR on that
   branch merged (origin not fetched yet) or was closed unmerged (someone's no: said, never reopened).
 - **This repo's own board** gets the items to file and the closes as one sweep PR on ``sweep/<UTC date>``
   (each item due today, under the session ``$SHIFTLEAD_SESSION`` else ``gate-sweep``); while an earlier
@@ -656,12 +658,31 @@ def _other_board(top: Path, repo: str, board: str, root: str | None, items: list
         return f"board {board}: not done — {e}"
 
 
+def _diff(be: F.GitHub | F.GitLab, q: dict) -> str:
+    """The diff of ``q``, one of open_prs_files(). ForgeUnreadable when it cannot be read, saying so too of a file list
+    that was cut."""
+    try:
+        return be.pr_diff(q["number"])
+    except F.ForgeUnreadable as e:
+        if q["files_cut"]:
+            raise F.ForgeUnreadable(f"{q['files_cut']}; nor could its diff: {e}") from e
+        raise
+
+
+def _changes(be: F.GitHub | F.GitLab, q: dict, path: str) -> bool:
+    """Whether ``q``, one of open_prs_files(), changes ``path``: by its files, or by its diff where they were cut."""
+    if path in q["files"] or not q["files_cut"]:
+        return path in q["files"]
+    return bool({f"--- a/{path}", f"+++ b/{path}", f"rename from {path}", f"rename to {path}"} & {ln.rstrip() for ln in _diff(be, q).splitlines()})
+
+
 def _record_go(top: Path, x: dict, opened: list[dict], be: F.GitHub | F.GitLab, default: str) -> str:
     """Write one of ``unrecorded_gos()`` into its review record by a PR of its own. One line: what was done."""
     who = f"record {x['id']} Go by {x['person']}"
     branch = f"{RECORD_BRANCH}{x['id']}/go-{x['date']}"
     try:
-        busy = next((q for q in opened if q["head"] == branch or x["path"] in q["files"]), None)
+        busy = (next((q for q in opened if q["head"] == branch), None)
+                or next((q for q in opened if _changes(be, q, x["path"])), None))
         if busy:
             return f"{who}: PR #{busy['number']} is open and changes {x['path']} — nothing to do"
         past = be.prs_for_branch(branch, limit=5)
@@ -721,15 +742,15 @@ class Held:
 
     def by(self, path: str, tid: str, gate: str) -> int | None:
         """The number of the PR that lifts ``gate`` of ``tid``, whose file is ``path``, or None. ForgeUnreadable when
-        a PR that changes the file cannot be read."""
+        a PR that changes the file, or may since its files were cut (TD-456), cannot be read."""
         for q in self.prs:
             n = q["number"]
             if str(q["head"] or "").startswith(LIFTS_BRANCH):
                 if any((m["id"], m["gate"]) == (tid, gate) for m in LIFT_LINE_RE.finditer(q["body"] or "")):
                     return n
-            elif path in q["files"]:
+            elif path in q["files"] or q["files_cut"]:
                 if n not in self.diffs:
-                    self.diffs[n] = self.be.pr_diff(n)
+                    self.diffs[n] = _diff(self.be, q)
                 if _logged(self.diffs[n], path, gate):
                     return n
         return None
@@ -1191,13 +1212,13 @@ def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, now
     """Make the plan's writes on this repo's forge (§4.4), ``now`` the pass's UTC time: its lifts as one PR (TD-384), each recorded Go as
     its own, and the items and closes on this repo's own board as one sweep PR; in a moved repo ``_moved_writes()`` in place of the last. What was done or skipped, one line each; RuntimeError /
     ForgeUnreadable stop only the PR they hit."""
-    said: list[str] = []
     today_utc = now.date()
     if not (p["lifts"] or p["records"] or p.get("builds") or p.get("unnumbered") or any(p["to_file"].values()) or any(p["to_close"].values())):
-        return said
+        return []
     default = N.default_branch(top)
     base = f"origin/{default}"
     opened = be.open_prs_files()
+    said = [f"note: {q['files_cut']}; where a lift or a Go turns on it, its diff is read instead" for q in opened if q["files_cut"]]
     io, _ = tree_io(top)
     rel = L.ledger_at(top, io)
     refused: list[tuple[dict, str]] = []

@@ -65,6 +65,11 @@ out=$(run --pr 7); rc=$?
 [ $rc -eq 2 ] && grep -q "no \`precheck\` in docs/cadence.toml" <<< "$out" && [ ! -e "$FAKE/posts" ] \
   && ok "1 no precheck set: exit 2, nothing recorded" || bad "1 rc=$rc $out"
 
+# 1b. TD-456: it reads no file, so a list of the PR's files that cannot be read whole does not stop it
+cfg true; cp "$FAKE/pr_7.json" "$TMP/pr7"; sed -i 's/"files":\[\]/"files":[],"changedFiles":5000/' "$FAKE/pr_7.json"
+out=$(run --pr 7); rc=$?; cp "$TMP/pr7" "$FAKE/pr_7.json"
+[ $rc -eq 0 ] && ok "1b a PR whose changed files cannot all be read is still prechecked" || bad "1b rc=$rc $out"; rm -f "$FAKE/posts"
+
 # 2. a passing command runs at the PR's head (a file only the head has), in a worktree that is gone after
 cfg 'test -f only-in-head.txt && echo ran-at-head && pwd > $FAKE_DIR/where'
 out=$(run --pr 7); rc=$?

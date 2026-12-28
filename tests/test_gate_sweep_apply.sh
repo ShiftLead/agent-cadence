@@ -29,6 +29,7 @@ pre=""; case "$PWD" in "$OTH"|"$OTH"/*) pre=oth_ ;; esac   # gh run in the other
 echo "${pre:+oth: }$*" >> "$GH_LOG"
 k() { printf %s "$1" | tr '/?=' '___'; }
 case "$1 $2" in
+  "api --paginate") p=${3#repos/\{owner\}/\{repo\}/}; cat "$FIX/repos__o_r__$(k "$p")"; exit $? ;;
   "api "*)
     [ -e "$FIX/$(k "$2").404" ] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     [ -e "$FIX/$(k "$2")" ] && { cat "$FIX/$(k "$2")"; exit 0; } ;;
@@ -228,6 +229,26 @@ printf '[{"number":14,"state":"CLOSED","headRefName":"lifts/2026-01-01T0000Z","b
 grep -q 'gate lifted' <<< "$(at 003)" && ! grep -q 'Lift of until' <<< "$(bshow "$BARE" "sweep/$TODAY")" && ! grep -qE '^pr (close|edit|merge)' "$GH_LOG" && nolift \
   && ok "6g a closed one holds nothing: lifted again, nobody asked; and the sweep closes none" || bad "6g: $out"
 rm "$FIX/search.json" "$FIX/head_lift_TD-003_until-$PAST"
+# TD-456: a PR of more files than gh lists. big <n> <files it changes> <files the REST list gives> [entry, last in that list]
+big() { python3 - "$FIX/repos__o_r__pulls_$1_files_per_page_100" "$@" <<'PY'
+import json, sys
+at, n, count, listed, *e = sys.argv[1:]
+names = [f"a/{i:04}" for i in range(int(listed) - len(e))] + [f"docs/ledger/{x}.md" for x in e]
+json.dump([{"filename": x} for x in names], open(at, "w"))
+print(json.dumps({"number": int(n), "headRefName": f"big{n}", "author": {"login": "me"}, "isCrossRepository": False, "body": "",
+                  "changedFiles": int(count), "files": [{"path": x} for x in names[:100]]}))
+PY
+}
+wipe; opened "$(big 15 350 350 TD-003)"; sweep
+[ "$rc" = 1 ] && has "lift TD-003 until $PAST: not done — " && [ -z "$(at 003 | grep 'gate lifted')" ] && grep -q 'gate lifted' <<< "$(at 004)" && ! has "could not all be read" \
+  && ok "6h an entry's file past the first 100, the diff refused: that lift alone is left undone" || bad "6h rc=$rc: $out"
+wipe; opened "$(big 16 3500 3000)"; sweep
+[ "$rc" = 1 ] && has "note: #16's changed files could not all be read: GitHub lists 3000 and counts 3500" \
+  && has "lift TD-003 until $PAST: not done — #16's changed files" && has "lift TD-004 event (landed): not done — #16's changed files" && [ -z "$(lifts)" ] && has "board: opened " \
+  && ok "6i a list cut and the diff refused: it may hold any entry, so no lift, said, and the sweep's other writes go on" || bad "6i rc=$rc: $out"
+wipe; logs 004 "event (landed)" 16; sweep
+has "lift TD-004 event (landed): PR #16 already lifts it" && grep -q 'gate lifted' <<< "$(at 003)" && ok "6j ... its diff readable: the gate it lifts is left out, the other lifted" || bad "6j: $out"
+rm "$FIX/diff_16"; opened
 
 # 8. a lift that cannot be written is taken back out, the rest go on, and the board asks once
 wipe; cp "$OWN/docs/ledger/TD-003.md" "$TMP/td3"; cp "$OWN/docs/ledger/TD-004.md" "$TMP/td4"
@@ -449,7 +470,16 @@ printf '[{"number":70,"headRefName":"%s","files":[]},{"number":71,"headRefName":
 out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
 has "record TD-030 Go by Alex: PR #70 is open" && has "record TD-031 Go by Alex: PR #71 is open" && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] \
   && ok "13h an open PR, the sweep's or anyone's on that record: nothing opened" || bad "13h: $out"
-echo "[]" > "$FIX/open.json"; k=$(printf %s "$B30" | tr '/?=' '___')
+# TD-456: ... one whose files GitHub does not list whole is read by its diff, and where that is refused no Go is written
+opened "$(big 73 3500 3000)"; printf -- '--- a/docs/reviews/TD-030.md\n+++ b/docs/reviews/TD-030.md\n' > "$FIX/diff_73"; sweep
+has "record TD-030 Go by Alex: PR #73 is open and changes docs/reviews/TD-030.md" && has "record TD-031 Go by Alex: opened " && ok "13p a cut list: the PR's diff says which record it changes" || bad "13p: $out"
+for d in "--- a/docs/reviews/TD-030.md\n+++ /dev/null" "rename from docs/reviews/TD-030.md\nrename to docs/reviews/old.md"; do
+  printf -- "$d\n" > "$FIX/diff_73"; wipe; sweep
+  has "record TD-030 Go by Alex: PR #73 is open and changes" && ok "13p ... by ${d%% docs*} too" || bad "13p $d: $out"
+done
+rm "$FIX/diff_73"; wipe; n0=$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG"); sweep
+has "record TD-030 Go by Alex: not done — #73's changed files could not all be read" && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] && ok "13q ... and refused too, the Go waits, said" || bad "13q: $out"
+wipe; echo "[]" > "$FIX/open.json"; k=$(printf %s "$B30" | tr '/?=' '___')
 printf '[{"number":70,"state":"CLOSED"}]' > "$FIX/head_$k"; printf '[{"number":72,"state":"MERGED"}]' > "$FIX/head_${k/030/031}"
 out=$(cd "$OWN" && python3 "$S/gate_sweep.py" --apply 2>&1)
 has "record TD-030 Go by Alex: its PR #70 was closed unmerged — not reopened" && has "record TD-031 Go by Alex: its PR #72 merged and origin/main still lacks it — fetch, then sweep" \

@@ -503,5 +503,61 @@ sed -i 's/^case "$1 $2" in/[ "$1" = auth ] \&\& exit 1\n&/' "$H/gh"; seturl http
 out=$(cd "$R" && PATH="$H:$PATH" python3 "$S/forge.py" check 2>&1)
 grep -q "gh auth login --hostname ghe.example.com" <<< "$out" && ok "13e …and names it in the sign-in command" || bad "13e sign-in: $out"
 
+# 14. TD-456: gh's `files` stops at 100 with nothing said, so a list shorter than `changedFiles` is read again from
+# the REST list; one still short is marked in `files_cut`, and nothing is raised
+B3="$TMP/bin3"; mkdir -p "$B3"; export BIG="$TMP/big"; mkdir -p "$BIG"
+cat > "$B3/gh" <<'SHIM'
+#!/usr/bin/env python3
+# PR 1 changes 169 files, 2 changes 100, 3 changes 3 of which 2 are listed, 4 changes 101 and its list is refused
+import json, os, sys
+a = " ".join(sys.argv[1:]); open(os.environ["BIG"] + "/log", "a").write(a + "\n")
+size = {1: 169, 2: 100, 3: 3, 4: 101}
+def pr(n):
+    return {"number": n, "title": "t", "state": "OPEN", "headRefOid": "abc", "headRefName": f"b{n}", "changedFiles": size[n],
+            "files": [{"path": f"f{i:03}"} for i in range(min(size[n], 100 if n != 3 else 2))]}
+if a.startswith("pr view"): print(json.dumps(pr(int(sys.argv[3]))))
+elif a.startswith("pr list"): print(json.dumps([pr(n) for n in size]))
+elif "/files?per_page=100" in a and "--paginate" in a:
+    n = int(a.split("/pulls/")[1].split("/")[0])
+    if n == 4: sys.exit("gh: HTTP 502")
+    names = [{"filename": f"f{i:03}"} for i in range(size[n] if n != 3 else 2)]
+    for i in range(0, len(names), 100): print(json.dumps(names[i:i + 100]), end="")   # the pages back to back
+elif a.endswith("/commits"): print(json.dumps([{"commit": {"message": "one", "author": {"name": "Pat", "email": "p@x"}}}]))
+elif "/pulls/" in a: print('{"commits": 1}')
+else: sys.exit(64)
+SHIM
+chmod +x "$B3/gh"
+big() { (cd "$Q" && PATH="$B3:$PATH" python3 - "$S" "$BIG/log" "$1") 2>&1 <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import forge as F
+g = F.GitHub(); every = lambda n: [f"f{i:03}" for i in range(n)]
+got = {p["number"]: p for p in g.open_prs_files()} if sys.argv[3] == "list" else {n: g.pr(n) for n in (1, 2, 3, 4)}
+print(got[1]["files"] == every(169), got[1]["files_cut"], got[2]["files"] == every(100), got[2]["files_cut"])
+print(got[3]["files_cut"]); print(got[4]["files_cut"])
+print(" ".join(ln.split("/pulls/")[1].split("/")[0] for ln in open(sys.argv[2]) if "/pulls/" in ln))
+PY
+}
+want="True None True None
+#3's changed files could not all be read: GitHub lists 2 and counts 3
+#4's changed files could not all be read (100 of 101): gh: HTTP 502
+1 3 4"
+for how in one list; do : > "$BIG/log"; out=$(big $how)
+  [ "$out" = "$want" ] && ok "14a $how: every path past 100, no further call at 100, a short or refused list marked and nothing raised (TD-456)" || bad "14a $how: $out"
+done
+out=$(cd "$Q" && python3 - "$S" 2>&1 <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import forge as F
+g = F.GitHub(); few = [{"path": "a"}] * 99
+for said in ("<html>", '{"message": "no"}', "[1]"):
+    g._run = lambda args, said=said: said
+    print(g._files({"number": 5, "changedFiles": 200, "files": few})[1] is not None, end=" ")
+def asked(args): raise F.ForgeUnreadable("asked")
+g._run = asked
+print(g._files({"number": 5, "files": few})[1], "asked" in g._files({"number": 5, "files": few + few[:1]})[1])
+PY
+)
+[ "$out" = "True True True None True" ] && ok "14c an answer that is no list of files is marked, not raised; with no count, a list under 100 is whole and one of 100 is asked about" || bad "14c: $out"
+printf 'pr 4\nexpect abc1234\nReview: x (SHIP)\n' > "$QF/g4"
+out=$(cd "$Q" && PATH="$B3:$PATH" AGENT_NAME=g1 python3 "$S/forge.py" squash-message 4 --gate "$QF/g4" --out "$QF/o6" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(cat "$QF/o6/subject")" = "t (#4)" ] && ok "14b squash-message reads no file: a list that cannot be read whole does not stop it" || bad "14b rc=$rc: $out"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

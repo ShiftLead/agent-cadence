@@ -321,9 +321,10 @@ class NoForge:
 
 # The fields check_cadence.py's rows read, in gh's names (the neutral record below maps them);
 # createdAt is a lift PR's lower bound, which ledgerboard's lift_pr_verdict() checks (TD-218);
-# commits is how many the PR carried, which a tool carve-out reads for a merged PR (TD-224).
+# commits is how many the PR carried, which a tool carve-out reads for a merged PR (TD-224);
+# changedFiles is how many files it changes, which tells a cut `files` from a whole one (TD-456).
 PR_FIELDS = (
-    "number,url,state,title,body,baseRefName,headRefName,headRefOid,mergedAt,mergeCommit,files,updatedAt,"
+    "number,url,state,title,body,baseRefName,headRefName,headRefOid,mergedAt,mergeCommit,files,changedFiles,updatedAt,"
     "isCrossRepository,createdAt,commits"
 )
 # What every gh-driven caller's env adds: a call from a hook or a sweep must never prompt.
@@ -581,8 +582,32 @@ class GitHub(_CLI):
             "commits": len(p["commits"]) if isinstance(p.get("commits"), list) else None,
         }
 
-    def pr(self, n) -> dict:  # noqa: ANN001  [cadence-baseline: ANN001]
-        return self.record(self._json(["pr", "view", str(n), "--json", PR_FIELDS]))
+    GH_FILES = 100   # where gh's own `files` list stops, saying nothing (gh 2.46)
+
+    def _files(self, p: dict) -> tuple[list[str | None], str | None]:
+        """(the paths a PR changes, why they are not all of them or None), from gh's JSON of it with ``files``
+        and ``changedFiles`` (TD-456). gh's list stops at 100, so one shorter than the PR's own count is read
+        again from the REST list, whose pages hold up to 3,000 by GitHub's documentation. Never raises: a
+        caller that reads no file goes on, and one that does looks at ``files_cut``."""
+        paths = [f.get("path") for f in p.get("files") or []]
+        n, count = p.get("number"), p.get("changedFiles")
+        if len(paths) == count or (count is None and len(paths) < self.GH_FILES):
+            return paths, None
+        try:
+            whole = [f["filename"] for f in _pages(self._run(
+                ["api", "--paginate", f"repos/{{owner}}/{{repo}}/pulls/{n}/files?per_page=100"]))]
+        except (ForgeUnreadable, ValueError, KeyError, TypeError) as e:   # but the first: an answer that is no list of files
+            return paths, f"{self.ref(n)}'s changed files could not all be read ({len(paths)} of {count}): {e}"
+        if len(whole) != count:
+            return whole, f"{self.ref(n)}'s changed files could not all be read: GitHub lists {len(whole)} and counts {count}"
+        return whole, None
+
+    def pr(self, n: int | str) -> dict:
+        """The PR's record; ``files_cut`` says why its ``files`` are not all it changes, None when they are."""
+        p = self._json(["pr", "view", str(n), "--json", PR_FIELDS])
+        rec = self.record(p)
+        rec["files"], rec["files_cut"] = self._files(p)
+        return rec
 
     @staticmethod
     def pr_commits(pr: dict) -> int | None:
@@ -1104,13 +1129,17 @@ class GitHub(_CLI):
                  "head_sha": (p.get("head") or {}).get("sha")} for p in _objects(out, self.cli)]
 
     def open_prs_files(self, limit: int = 100) -> list[dict]:
-        """Open PRs of the repo here, each ``{number, head, files, body, author, cross_repo}`` (the gate sweep's
-        idempotency, TD-219): ``author`` a login, ``cross_repo`` whether the head is a fork's."""
-        return [{"number": p.get("number"), "head": p.get("headRefName"),
-                 "files": [f.get("path") for f in p.get("files") or []], "body": p.get("body"),
-                 "author": (p.get("author") or {}).get("login"), "cross_repo": p.get("isCrossRepository")}
-                for p in self._json(["pr", "list", "--state", "open", "--limit", str(limit),
-                                     "--json", "number,headRefName,files,body,author,isCrossRepository"])]
+        """Open PRs of the repo here, each ``{number, head, files, files_cut, body, author, cross_repo}`` (the gate
+        sweep's idempotency, TD-219): ``files_cut`` as pr()'s, so that one PR whose files cannot all be read stops no
+        caller, ``author`` a login, ``cross_repo`` whether the head is a fork's."""
+        out = []
+        for p in self._json(["pr", "list", "--state", "open", "--limit", str(limit),
+                             "--json", "number,headRefName,files,changedFiles,body,author,isCrossRepository"]):
+            files, cut = self._files(p)
+            out.append({"number": p.get("number"), "head": p.get("headRefName"), "files": files, "files_cut": cut,
+                        "body": p.get("body"), "author": (p.get("author") or {}).get("login"),
+                        "cross_repo": p.get("isCrossRepository")})
+        return out
 
     def pr_diff(self, n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
         return self._run(["pr", "diff", str(int(n))], env=_QUIET)
@@ -1226,6 +1255,7 @@ class GitLab(_CLI):
             "merged_at": m.get("merged_at"),
             "merge_sha": m.get("merge_commit_sha") or m.get("squash_commit_sha") or None,
             "files": [],
+            "files_cut": None,   # pr() reads every page
             "updated_at": m.get("updated_at"),
             "created_at": m.get("created_at"),
             "draft": bool(m.get("draft")),
@@ -1347,14 +1377,14 @@ class GitLab(_CLI):
                 for r in map(self.record, _objects(out, self.cli))]
 
     def open_prs_files(self, limit: int = 100) -> list[dict]:
-        """Open MRs of this project, each ``{number, head, files, body, author, cross_repo}`` (the gate sweep's
+        """Open MRs of this project, each ``{number, head, files, files_cut, body, author, cross_repo}`` (the gate sweep's
         idempotency), as GitHub's: a call for the list and one per MR for its files."""
         q = urlencode({"state": "opened", "per_page": min(int(limit), 100)})
         out = []
         for m in (self._get(f"{self.project}/merge_requests?{q}") or [])[:limit]:
             diffs = self._get(f"{self.project}/merge_requests/{int(m['iid'])}/diffs?per_page=100", paginate=True)
             out.append({"number": m.get("iid"), "head": m.get("source_branch"),
-                        "files": [d.get("new_path") for d in diffs or []], "body": m.get("description"),
+                        "files": [d.get("new_path") for d in diffs or []], "files_cut": None, "body": m.get("description"),
                         "author": (m.get("author") or {}).get("username"),
                         "cross_repo": m.get("source_project_id") != m.get("target_project_id")})
         return out
