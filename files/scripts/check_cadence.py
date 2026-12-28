@@ -407,7 +407,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from types import ModuleType
-from typing import Any
+from typing import Any, Literal
 
 REVIEW_RE = re.compile(
     r"^\s*cadence-review:\s*(?P<verdict>SHIP|FIXED|BLOCK)\b(?P<rest>.*)$", re.IGNORECASE
@@ -966,7 +966,7 @@ def fork_only(text: str) -> bool:  # noqa: C901  [cadence-baseline: C901]
     return bool(jobs) and all(c is not None and _fork_only_if(c) for c in jobs)
 
 
-def gating_events(triggers, default, fork_only_jobs=False):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def gating_events(triggers: dict[str, dict[str, list[str]]], default: str, fork_only_jobs: bool = False) -> list[str]:
     """The events of `triggers` that run on every PR or every push to `default`; a pull_request
     event whose every job is fork-only (`fork_only_jobs`, TD-207) runs on no same-repo PR."""
     found = []
@@ -987,7 +987,7 @@ def gating_events(triggers, default, fork_only_jobs=False):  # noqa: ANN001, ANN
     return found
 
 
-def actions_warnings(root, default, precheck_set):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def actions_warnings(root: str | None, default: str, precheck_set: bool) -> list[str]:
     """The ⚠ clauses TD-148's detector adds to an open PR's ci row."""
     warns = []
     if not precheck_set:
@@ -1050,7 +1050,7 @@ def lint_warnings(root: str | None, precheck: str | None) -> list[str]:
 HEAD_SAFE_EVENTS = ("workflow_dispatch", "schedule", "workflow_call")
 
 
-def _default_only_push(f, default, head_branch):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _default_only_push(f: dict[str, list[str]], default: str | None, head_branch: str | None) -> bool:
     """Whether a push trigger's filters `f` let it run only on pushes to `default`, which cannot
     post on a PR's head when that head is another branch (TD-156 amendment). Every `branches`
     entry must be the literal default — `_hits()` asks whether the default matches, not whether
@@ -1063,7 +1063,8 @@ def _default_only_push(f, default, head_branch):  # noqa: ANN001, ANN202  [caden
     return bool(head_branch) and head_branch != default
 
 
-def head_workflows(root, sha, default=None, head_branch=None, cross_repo=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def head_workflows(root: str | None, sha: str, default: str | None = None, head_branch: str | None = None,
+                   cross_repo: bool | None = None) -> list[str] | None:
     """The workflows at commit `sha` — the PR's head, so one the PR itself adds counts — that may
     post a check run there (TD-156): any that runs on an event outside HEAD_SAFE_EVENTS other
     than a tag-only push, filters or not — a filter narrows when it runs, not whether (TD-163) —
@@ -1123,7 +1124,7 @@ def row_ci(pr: dict, root: str | None = None) -> dict:
     return r
 
 
-def _row_ci(pr, root=None):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
+def _row_ci(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
     sha = pr.get("head_sha")
     if not sha:
         return row("ci", "unknown", "no head sha")
@@ -1218,7 +1219,7 @@ def _judge_runs(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]], requir
     return r
 
 
-def _judge(pr, sha, runs):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _judge(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]]) -> dict[str, Any]:
     # TD-117: a repo with `precheck` set is judged by it. An open PR whose head carries no
     # cadence/precheck status has not been checked, whatever else ran — no evidence, not a pass.
     want = None
@@ -1250,7 +1251,7 @@ def _judge(pr, sha, runs):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, A
     return out
 
 
-def _judge_read(pr, sha, runs):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _judge_read(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]]) -> dict[str, Any]:
     if not runs:
         coming = _ci_coming(pr, sha) if pr["state"] == "open" else None
         if coming:
@@ -1320,7 +1321,7 @@ def _judge_read(pr, sha, runs):  # noqa: ANN001, ANN202  [cadence-baseline: ANN0
     return row("ci", "pass", f"{len(runs)} check run(s) green on {sha[:7]}")
 
 
-def row_base(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_base(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     base = pr.get("base")
     if not base:
         return row("base", "unknown", f"{FORGE.cli} gave no base branch")
@@ -1571,7 +1572,7 @@ def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     )
 
 
-def worktrees(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def worktrees(root: str) -> dict[str, str | None]:
     out = git(["worktree", "list", "--porcelain"], cwd=root) or ""
     found, cur = {}, {}
     for line in out.splitlines() + [""]:
@@ -1602,7 +1603,7 @@ def fetch_once(root: str) -> str | None:
     return _UNFETCHED.get(root)
 
 
-def landed(root, wt, branch, fetch=True):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def landed(root: str, wt: str | None, branch: str, fetch: bool = True) -> bool | None:
     """cadence §1 scoped diff: the branch's own files identical to origin/<default>.
     fetch=False reads origin/<default> as it stands (check_base.py at SessionStart,
     which must not touch the network — the attention hook fetched just before it)."""
@@ -1627,7 +1628,7 @@ def landed(root, wt, branch, fetch=True):  # noqa: ANN001, ANN201  [cadence-base
     return p.returncode == 0
 
 
-def _patch_id(root, args):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _patch_id(root: str, args: list[str]) -> str | None:
     """`git patch-id --stable` of `git <args>`'s diff, or None. `args` is a porcelain `diff` or
     `show`, given `--no-color` here: under a person's `color.ui`/`color.diff = always` git colours
     it even into this pipe, and `git patch-id` finds no patch in coloured text (TD-310)."""
@@ -1651,7 +1652,7 @@ def _commit_files(listing: str) -> list[tuple[str, frozenset[str]]]:
             for sha, rest in zip(parts[1::2], parts[2::2], strict=True)]
 
 
-def _listable(names):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _listable(names: list[str]) -> bool:
     """Whether a listing's names can be compared with these: _commit_files() strips the newline git
     writes after a commit's mark, so a name that begins or ends with one is not told apart."""
     return not any("\x01" in f or f != f.strip("\n") for f in names)
@@ -1663,7 +1664,7 @@ class MainLine:
     oldest merge-base asked about, where one branch at a time had main's history read again for each.
     The tip is fixed when this is made, so a fetch in the middle of a run moves no answer."""
 
-    def __init__(self, root):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
+    def __init__(self, root: str) -> None:
         self.root = root
         ref = default_ref(root)
         self.ref = (git(["rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], cwd=root) or "").strip() or ref
@@ -1672,7 +1673,7 @@ class MainLine:
         self.unreadable = False
         self.patches = {}       # a branch's names -> {sha: its patch-id over them, or None}
 
-    def candidates(self, base, names):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+    def candidates(self, base: str, names: list[str]) -> list[str] | None:
         """The commits in base..tip that changed every one of `names`, or None when this list cannot
         say, and the caller asks git for this branch alone."""
         if self.unreadable or not _listable(names):
@@ -1695,7 +1696,7 @@ class MainLine:
         want = set(names)
         return [sha for sha, files in self.commits[:n] if want <= files]
 
-    def _read(self, n):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def _read(self, n: int) -> bool:
         """Extend the list to n commits. Read as bytes: one file name on main that is not UTF-8 must
         not cost every branch its answer. `--no-renames`: a rename would list the new name alone."""
         have = len(self.commits)
@@ -1714,7 +1715,8 @@ class MainLine:
         return True
 
 
-def _main_patch_ids(root, base, ref, names, cands=None, known=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _main_patch_ids(root: str, base: str, ref: str, names: list[str], cands: list[str] | None = None,
+                    known: dict[str, str | None] | None = None) -> set[str] | None:
     """The patch-ids, over `names`, of the first-parent commits in base..ref that could carry
     the branch's patch — or None when they cannot be had this way (a git without
     `--no-diff-merges`), and the caller asks commit by commit. TD-078: one `git show` and one
@@ -1737,7 +1739,7 @@ def _main_patch_ids(root, base, ref, names, cands=None, known=None):  # noqa: AN
     known = {} if known is None else known
     new = [sha for sha in cands if sha not in known]
 
-    def ask(some):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def ask(some: list[str]) -> dict[str, str | None] | None:
         # an explicit format: under a user's format.pretty the message is not indented, and a
         # diff pasted into one would be patch-id'd as the commit's own; --no-color, see _patch_id
         log = git(["log", "--no-color", "--no-walk=unsorted", "--no-diff-merges", "--format=commit %H", "-p",
@@ -1757,10 +1759,11 @@ def _main_patch_ids(root, base, ref, names, cands=None, known=None):  # noqa: AN
             if got is None:
                 return None
             known.update(got)
-    return {known[sha] for sha in cands} - {None}
+    return {pid for sha in cands if (pid := known[sha]) is not None}
 
 
-def landed_since_edited(root, branch, squash=None, main=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def landed_since_edited(root: str, branch: str, squash: str | None = None,
+                        main: MainLine | None = None) -> Literal["yes", "reverted", False]:
     """TD-059: the scoped test answers "is the branch's content on main NOW", so a branch
     whose squash later had its files edited again on main reads "not landed" forever. The
     second question — did it land on main, which has edited those files since?
@@ -1813,7 +1816,7 @@ def landed_since_edited(root, branch, squash=None, main=None):  # noqa: ANN001, 
     return "reverted" if undone else "yes"
 
 
-def row_worktree(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def row_worktree(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
     if pr["state"] != "merged":
         why = "closed unmerged"
         if pr["state"] != "closed":
@@ -1872,7 +1875,7 @@ def row_worktree(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: AN
     )
 
 
-def row_pushed(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_pushed(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     if pr["state"] in ("merged", "closed"):
         return row("pushed", "na", pr["state"])
     if not root:
@@ -1896,7 +1899,7 @@ def row_pushed(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, AN
     return row("pushed", "pass", f"{branch} is pushed")
 
 
-def _origin_hook(root, ref):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _origin_hook(root: str, ref: str) -> tuple[bool, str | None]:
     """(known, blob sha or None) of an EXECUTABLE deploy hook at `ref`; known is False
     when `ref` cannot be read at all."""
     out = git(["ls-tree", ref, "--", DEPLOY_HOOK.replace(os.sep, "/")], cwd=root)
@@ -1908,7 +1911,7 @@ def _origin_hook(root, ref):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001,
     return True, None
 
 
-def row_deploy(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row_deploy(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     if not root:
         return row("deploy", "na", "no clone here")
     hook = os.path.join(root, DEPLOY_HOOK)
