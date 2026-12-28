@@ -109,6 +109,7 @@ holds "a file-ignore below the code" file-ignore 'import os\n# ruff: file-ignore
 holds "one inside brackets, in the first column" file-ignore 'from os import (\n# ruff: file-ignore[F401]\n    path,\n)\n'
 holds "an indented disable" disable "if 1:\n    # ruff: disable[F401]\n    import os\n    $E\n"
 holds "a disable inside brackets, in the first column" disable "from os import (\n# ruff: disable[F401]\n    path,\n$E\n)\n"
+holds "a disable inside brackets, at its block's indentation" disable "if 1:\n    from os import (\n    # ruff: disable[F401]\n        path,\n    )\n$E\n"
 holds "an ignore that trails code" ignore 'import os  # ruff: ignore[F401]\n'
 holds "an indented ignore" ignore 'if 1:\n    # ruff: ignore[F401]\n    import os\n'
 holds "an ignore inside brackets" ignore 'from os import (\n    # ruff: ignore[F401]\n    path,\n)\n'
