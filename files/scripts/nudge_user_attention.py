@@ -361,7 +361,7 @@ def board_problems_note(board: Board) -> str | None:
     where, what = board.problems[0]
     more = f" (and {len(board.problems) - 1} more)" if len(board.problems) > 1 else ""
     return (f"⚠ {len(board.problems)} board problem(s) — {where}: {what}{more}; settle each by hand, a duplicate by "
-            "`scripts/board_edit.py done --board <board> --id <id>` on the wrong copy once the board is split (cadence.md §3.4)")
+            "`board_edit.py done --id` on the wrong copy once the board is split (cadence.md §3.4)")
 
 
 def needing(board: Board, today: date) -> list[BoardItem]:
@@ -490,6 +490,11 @@ def for_a_session(item: BoardItem, today: date) -> bool:
                                                or item.kind == "watch" or bool(item.replies))
 
 
+def script_command(name: str) -> str:
+    """How a printed command names one of these scripts: a pinned repo has no scripts/ copy, so the launcher's word (TD-164)."""
+    return f"agent-cadence run {name}" if os.environ.get("CADENCE_REPO_ROOT", "").strip() else f"scripts/{name}"
+
+
 def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: list[str] | None = None,
                   moved: bool = False) -> str | None:
     """The single message for this run, whatever its length, or None if nothing to send. ``ledger``: the lines for the ledger of the
@@ -520,7 +525,7 @@ def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: lis
         return None
     lines.append("")
     if on_board:
-        lines.append("Snooze: `scripts/board_edit.py snooze --board <board> --id <id> --to <date>` hides an item until then; "
+        lines.append(f"Snooze: `{script_command('board_edit.py')} snooze --board <board> --id <id> --to <date>` hides an item until then; "
                      "its Due: stays the deadline.")
     if moved:
         lines.append('Answer: `ledger.py answer TD-n "<answer>"`; "Not yet" with `--until <date>` puts one off.')
@@ -1459,10 +1464,8 @@ def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadenc
     off += [f"{r.name} off" for r in forge.secret_scans(got) if r.state == "drift"]
     if not off:
         return None
-    # a pinned repo has no scripts/ copy: name the launcher's word (TD-164)
-    cmd = "agent-cadence run adopt_repo_settings.sh" if os.environ.get("CADENCE_REPO_ROOT", "").strip() else "scripts/adopt_repo_settings.sh"
     return (f"⚙ repo settings differ from cadence.md §4: {', '.join(off)} — "
-            f"`{cmd} --check` for the detail (never applied from here)")
+            f"`{script_command('adopt_repo_settings.sh')} --check` for the detail (never applied from here)")
 
 
 def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
