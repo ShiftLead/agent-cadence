@@ -754,8 +754,10 @@ def _ci_coming(pr: dict[str, Any], sha: str) -> str | None:
 
 
 PRECHECK = "cadence/precheck"   # parity (cadence.md §7.9): forge.py's PRECHECK, which precheck.py writes
-# the command a hint names: a pinned repo has no scripts/ copy, so the launcher's word (TD-164)
-RUN_PRECHECK = "agent-cadence run precheck.py" if os.environ.get("CADENCE_REPO_ROOT", "").strip() else "scripts/precheck.py"
+# the commands a hint names: a pinned repo has no scripts/ copy, so the launcher's word (TD-164)
+_RUN = "agent-cadence run " if os.environ.get("CADENCE_REPO_ROOT", "").strip() else "scripts/"
+RUN_PRECHECK = _RUN + "precheck.py"
+RUN_BOARD_EDIT = _RUN + "board_edit.py"
 
 
 def _precheck() -> tuple[str | None, str | None]:
@@ -2309,18 +2311,50 @@ def _people_check(base, head):  # noqa: ANN001, ANN202  [cadence-baseline: ANN00
     return out
 
 
-def _decided_check(it, people, what, board=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _add_decide_command(context: str, lifts: bool) -> str:
+    """The `board_edit.py add` that writes a decide, which runs once its ``<…>`` are filled (TD-465); ``lifts``: its
+    Context names a gate, so it says which answer ends the wait."""
+    lift = ' --lift "<a>"' if lifts else ""
+    more = (", with a `--lift` for each answer that ends the wait" if lifts else "") + ", an apostrophe in --detail as \\u0027"
+    return (f'`{RUN_BOARD_EDIT} add --board {BOARD} --kind decide --context "{context}" '
+            '--text "<the Ask: one question>" --due <date> --answer "<a> — <who acts>" --answer "<b> — <who acts>"'
+            f"{lift} --detail '{{\"context\": [\"<what happened>\"], \"question\": \"<the question>\", "
+            f"\"recommended\": \"<the answer you recommend, and why>\"}}' --no-commit`{more}")
+
+
+def _done_command(item_id: str) -> str:
+    return f'`{RUN_BOARD_EDIT} done --board {BOARD} --id {item_id} --why "<why>"`'
+
+
+def _decide_fix(it: Any, closed: bool) -> str:  # a ledgerboard BoardItem
+    """The commands that write an item's Decided: anew (TD-465). `decide` replaces the one an open item has, and
+    refuses a closed item, which is opened by hand first."""
+    delegate = f' --delegate "{it.decided_delegate}"' if it.decided_delegate else ""
+    cmd = (f'`{RUN_BOARD_EDIT} decide --board {BOARD} --id {it.id} --answer "<answer>" --by "<person>"{delegate}` '
+           "(add `--own-words` where the answer is none the item offers")
+    if it.context and _lb().CONTEXT_GATE_RE.search(it.context):
+        cmd += "; one that lifts the gate is theirs to write, in their own session"
+    cmd += ")"
+    if not closed:
+        return cmd
+    return (f"`decide` takes no closed item: move its file back to {BOARD}/{it.id}.md without its Closed: line and "
+            f"commit that, then {cmd}, then, if it is still open, {_done_command(it.id)}")
+
+
+def _decided_check(it: Any, people: list[str] | None, what: str, board: Any = None,  # a ledgerboard BoardItem and Board
+                   closed: bool = False) -> str | None:
     """Rule 3: a new or changed Decided: carries its `by <person>`, on People: where the board has one. A
     delegated one (ledgerboard v3.4, TD-292), `by <delegate> for <person> (<scope>)`, also stands only where
     ledgerboard's delegate_problem() finds no fault on ``board``, the board as the change leaves it: the item has
-    that `Scope`, a faultless `Delegates:` grant covers it, and its person may answer it."""
+    that `Scope`, a faultless `Delegates:` grant covers it, and its person may answer it. ``closed``: the change
+    leaves the item closed."""
     if it.decided is None:
         return None
     by = it.decided_by
     if not by:
-        return f"{what}: its Decided: names no `by <person>` — write it with board_edit.py decide"
+        return f"{what}: its Decided: names no `by <person>` — write it with {_decide_fix(it, closed)}"
     if people is not None and by.lower() not in {p.lower() for p in people}:
-        return f"{what}: its Decided: is by {by}, who is not on the board's People: — board_edit.py decide --by <person>"
+        return f"{what}: its Decided: is by {by}, who is not on the board's People: — {_decide_fix(it, closed)}"
     delegate = it.decided_delegate
     if delegate is not None and board is not None:
         why = _lb().delegate_problem(board, it, delegate, by)
@@ -2346,10 +2380,12 @@ def _scoped(it):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
 _DECIDE_LEADS = {"context": "Context", "question": "Question", "recommended": "Recommended"}
 
 
-def _new_item_problem(it, people, gate_why, where, board=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _new_item_problem(it: Any, people: list[str] | None, gate_why: str | None, where: str,  # a ledgerboard BoardItem
+                      board: Any = None, moved: bool = False, closed: bool = False) -> str | None:  # and Board
     """Why ``it``, an open item no item of the base has, is not one `board_edit.py add` would write, or None:
     item_file_problem(), the gate's own fault for it (``gate_why``), a decide's detail block, its Decided:
-    (rule 3). The message names ``where``."""
+    (rule 3). The message names ``where``. ``moved``: the repo's questions are on its entries, so `add` writes no
+    decide there; ``closed``: ``it`` is the open form of an item the change also closes."""
     lb = _lb()
     problem = lb.item_file_problem(it.raw)
     if problem:
@@ -2360,12 +2396,19 @@ def _new_item_problem(it, people, gate_why, where, board=None):  # noqa: ANN001,
         missing = [lead for lead in lb.DECIDE_NEEDS
                    if not any(re.match(rf"^- \*\*{_DECIDE_LEADS[lead]}:\*\* ", x) for x in it.detail)]
         if missing:
+            fix = "put the question on its entry with ledger.py ask (cadence.md §3.3.9)"
+            if not moved:
+                gated = bool(it.context and lb.CONTEXT_GATE_RE.search(it.context))
+                fix = f"take its file out and write the item again, with an option for each other field it has: {_add_decide_command('<its Context>', gated)}"
+                if closed:
+                    fix += f", then {_done_command('<its new id>')}"
             return (f"{where}: a new open decide without its detail block's "
-                    f"{', '.join(_DECIDE_LEADS[m] for m in missing)} — board_edit.py add --detail")
-    return _decided_check(it, people, where, board)
+                    f"{', '.join(_DECIDE_LEADS[m] for m in missing)} — {fix}")
+    return _decided_check(it, people, where, board, closed)
 
 
-def _added_and_closed(it, people, gated, where, board=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _added_and_closed(it: Any, people: list[str] | None, gated: bool, where: str,  # a ledgerboard BoardItem
+                      board: Any = None, moved: bool = False) -> str | None:  # and Board
     """Why ``it``, a closed item no item of the base has, is not one the change added and closed through the
     writers (TD-275), or None. Its open form — the file with its `Closed:` line taken off, at `<id>.md` — must
     pass the new-item checks (_new_item_problem; the gate's `People:` test on a decide naming a gate, where
@@ -2386,7 +2429,7 @@ def _added_and_closed(it, people, gated, where, board=None):  # noqa: ANN001, AN
         on = {x.lower() for x in people}
         off = [g.group("person") for g in lb.CONTEXT_GATE_RE.finditer(opened.context) if g.group("person").lower() not in on]
         gate_why = f"context: the gate's person {', '.join(off)} is not on the board's `People:`" if off else None
-    why = _new_item_problem(opened, people, gate_why, f"{where} (added and closed in this change)", board)
+    why = _new_item_problem(opened, people, gate_why, f"{where} (added and closed in this change)", board, moved, closed=True)
     if why:
         return why
     if not writers_made(opened.raw, it.raw):
@@ -2409,10 +2452,12 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
     an archived item never changes, but for its links to an item the change closes. Each item is judged with the
     links that the change's closes rewrite (_closes(), TD-346). A closed item the head holds is one the change
     names, so a base archive the change leaves alone is never read as deleted. ``asking`` is the Board of
-    _asking_tree() at the head, whose lines say who may answer; without one ``head`` says it."""
+    _asking_tree() at the head, given in a moved repo alone, whose lines say who may answer; without one ``head``
+    says it."""
     lb = _lb()
     out = []
     moves = _closes(base, head)
+    moved = asking is not None
     asking = asking or head
     people = lb.board_people(asking) if asking.form else None
     base_by = {it.id: it for it in [*base.items, *base.closed] if it.id is not None}
@@ -2450,19 +2495,19 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
                 out.append(("fail", f"{where}: the writers put this item at {want}"))
                 continue
             if _answered_anew(b, it, moves):
-                why = _decided_check(it, people, where, asking)
+                why = _decided_check(it, people, where, asking, it.closed is not None)
                 if why:
                     out.append(("fail", why))
             continue
         if it.closed is not None:
-            why = _added_and_closed(it, people, head.form == "dir", where, asking)
+            why = _added_and_closed(it, people, head.form == "dir", where, asking, moved)
             if why:
                 out.append(("fail", why))
             continue
         if it.path != lb.item_path(it.id):
             out.append(("fail", f"{where}: an open item is <id>.md directly in the board — board_edit.py add"))
             continue
-        why = _new_item_problem(it, people, gate.get(where), where, asking)
+        why = _new_item_problem(it, people, gate.get(where), where, asking, moved)
         if why:
             out.append(("fail", why))
     old_problems = set(base.problems)
@@ -3132,11 +3177,7 @@ def gate_fix(kind: str, text: str) -> str:
     """TD-244: an uncovered_decisions() refusal with the command that cures it, so a seat need not work it out."""
     m = UNCOVERED_RE.match(text) if kind == "decision-uncovered" else None
     if m:
-        return (f"{text}: `board_edit.py add --board {BOARD} --kind decide --context \"{m['tid']} {m['gate']}\" "
-                "--text \"<the Ask: one question>\" --due <date> --answer \"<a> — <who acts>\" --answer \"<b> — <who acts>\" "
-                "--lift <each answer that "
-                "ends the wait> --detail '{\"context\": [...], \"question\": ..., \"recommended\": ...}' --no-commit` "
-                "(cadence.md §3.4.3)")
+        return f"{text}: {_add_decide_command(m['tid'] + ' ' + m['gate'], True)} (cadence.md §3.4.3)"
     if kind == "decision-no-lift":
         return f"{text}: give it `--lift <the answer that ends the wait>` (cadence.md §3.4.3)"
     m = re.match(MOVED_GAIN_RE.format(_ids().ID), text) if kind in ("gate-no-sentence", "gate-no-lift") else None
