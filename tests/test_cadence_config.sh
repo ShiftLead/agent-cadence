@@ -413,9 +413,9 @@ named() { env "$@" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); impo
   && [ "$(named CADENCE_REPO_ROOT="$R")" = "agent-cadence run x.py" ] \
   && ok "19 script_command: both forms" || bad "19 $(named -u CADENCE_REPO_ROOT) | $(named CADENCE_REPO_ROOT="$R")"
 # 19b. and no other Python script decides it: nudge_user_attention.py reads the variable for the board's path alone
-got=$(cd "$DC/files/scripts" && grep -cE "(environ\.get\(|environ\[|getenv\()[\"']CADENCE_REPO_ROOT[\"']" -- *.py | grep -v ':0$' | tr '\n' ' ')
+got=$(cd "$DC/files/scripts" && grep -cE "(environ\.get\(|environ\[|getenv\()[\"']CADENCE_REPO_ROOT[\"']|[\"']CADENCE_REPO_ROOT[\"'] (not )?in " -- *.py | grep -v ':0$' | tr '\n' ' ')
 [ "$got" = "cadence_config.py:1 nudge_user_attention.py:1 " ] \
-  && ok "19b one script decides how a command is named" || bad "19b read in: $got — name a printed command with cadence_config.script_command()"
+  && ok "19b no other Python script reads CADENCE_REPO_ROOT to decide it" || bad "19b read in: $got — name a printed command with cadence_config.script_command()"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

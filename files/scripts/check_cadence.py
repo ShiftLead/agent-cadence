@@ -761,7 +761,7 @@ PRECHECK = "cadence/precheck"   # parity (cadence.md §7.9): forge.py's PRECHECK
 
 
 def _command(script: str) -> str:
-    """The command a hint names ``script`` by. Imported here: the reaper reads this file with no sibling beside it."""
+    """The command a hint names ``script`` by. Imported where it is used, as this file's other siblings are."""
     here = os.path.dirname(os.path.abspath(__file__))
     if here not in sys.path:
         sys.path.insert(0, here)
