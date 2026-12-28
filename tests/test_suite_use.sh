@@ -217,7 +217,7 @@ pc full; r2=$?; b=$(last "len(ls) == $n0 + 2 and r['ended'] == 'not-run' and r['
 
 # 7e. TD-413: stopped after its command started and before the record's begin(), a run has its time, and null for what was
 # not measured; a command that could not be started never ran. `begin` stops in begin(), `thread` just after the Popen,
-# `popen` and `int` (a Ctrl-C) inside the Popen call, once the process is there. TD-449: each leaves no process of the command
+# `popen`, `int` (a Ctrl-C) and `hup` inside the Popen call, once the process is there. TD-449: each leaves no process of the command
 early() { rm -f "$TMP/started" "$TMP/pid"; ( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import os, signal, subprocess, sys, time, precheck as P
 how, started = sys.argv[1:]
 rmtree = P.T.force_rmtree
@@ -228,7 +228,7 @@ def stop(*a, **k):
     end = time.monotonic() + 30
     while not os.path.exists(started) and time.monotonic() < end: time.sleep(0.05)
     time.sleep(0.3)   # so that the time it ran is over 0 when rounded
-    os.kill(os.getpid(), signal.SIGINT if how == "int" else signal.SIGTERM)
+    os.kill(os.getpid(), {"int": signal.SIGINT, "hup": signal.SIGHUP}.get(how, signal.SIGTERM))
 real = subprocess.Popen
 class Inside(real):
     def _execute_child(self, args, *a, **k):
@@ -239,20 +239,21 @@ def popen(cmd, *a, **k):
     return real(cmd, *a, **k)
 if how == "begin": P.S.Use.begin = stop
 elif how == "thread": P.threading.Thread = stop
-elif how in ("popen", "int"):
+elif how in ("popen", "int", "hup"):
+    signal.signal(signal.SIGHUP, signal.SIG_DFL)   # the suite itself may run under nohup
     signal.signal(signal.SIGINT, signal.default_int_handler)   # a suite run in the background is started with it ignored
     subprocess.Popen = Inside
 else: subprocess.Popen = popen
-sys.exit(P.main(["--pr", "7"]))' "$1" "$TMP/started" ) >/dev/null 2>&1; }
+sys.exit(P.main(["--pr", "7"]))' "$1" "$TMP/started" ) >"$TMP/early.out" 2>&1; }
 gone() { local p; p=$(cat "$TMP/pid") && [ -n "$p" ] && ! ps -A -o pgid=,stat= | awk -v g="$p" '$1 == g && $2 !~ /^Z/ { f = 1 } END { exit !f }'; }   # its group is its pid
 cfg "echo \$\$ > $TMP/pid; echo > $TMP/started; sleep 60; true"; n0=$(wc -l < "$USE"); r=""; left=""
-for how in begin thread popen int; do
+for how in begin thread popen int hup; do
   early $how; r+="$? $(last "len(ls) == $n0 + 1 and r['ended'] == 'stopped' and r['ran_s'] is not None and 0.2 <= r['ran_s'] and r['cpu_s'] is r['peak_mem'] is r['mem_by'] is None
     and r['others'] == 0 and r['limit'] >= 1 and r['cores'] > 0 and r['at'] <= float(open('$TMP/started.cleanup').read()) + 0.1" | tr '\n' ' ')"; n0=$((n0+1))
   gone || { left+="$how "; kill -9 -- "-$(cat "$TMP/pid")" 2>/dev/null; }
 done
-early fail; r+="$? $(last "len(ls) == $n0 + 1 and r['ended'] == 'not-run' and r['ran_s'] is r['cpu_s'] is r['peak_mem'] is r['mem_by'] is r['others'] is r['cores'] is None")"
-[ "$r" = "143 OK 143 OK 143 OK 130 OK 1 OK" ] && ok "7e a run stopped as it starts has its time, the cleanup left out; one that could not start has none" || bad "7e $r"
+early fail; r+="$? $(tail -n 1 "$TMP/early.out" | grep -c '^BlockingIOError: .*no process') $(last "len(ls) == $n0 + 1 and r['ended'] == 'not-run' and r['ran_s'] is r['cpu_s'] is r['peak_mem'] is r['mem_by'] is r['others'] is r['cores'] is None")"
+[ "$r" = "143 OK 143 OK 143 OK 130 OK 129 OK 1 1 OK" ] && ok "7e a run stopped as it starts has its time, the cleanup left out; one that could not start has none" || bad "7e $r"
 [ -z "$left" ] && ok "7f a run stopped as it starts leaves no process of its command" || bad "7f a process of the command was left, stopped at: $left"
 
 # 8. the file keeps its newest lines, a torn line is closed and passed over, and runs ending together keep theirs

@@ -259,14 +259,14 @@ out=$( cd "$R" && CADENCE_PRECHECK_DIR="$T5" python3 "$SCRIPT" --pr 7 --no-recor
   && [ "$(wts)" = "$WT0" ] && grep -q "removed 1 clean worktree(s) older than a day" <<< "$out" \
   && ok "5f a SIGKILLed run's worktree is reaped by the next run once a day old, its clone entry pruned; fresh and other names kept" \
   || bad "5f rc=$rc left=$left now=$(ls "$T5") wts=$(wts)/$WT0 $out"
-# 5d. a SIGHUP the caller ignores (`nohup`) stays ignored: the precheck runs to the end and records
-cfg 'touch $FAKE_DIR/started; sleep 1'
+# 5d. a SIGHUP the caller ignores (`nohup`) stays ignored, by the command too (TD-449): the precheck runs to the end and records
+cfg 'trap -p HUP; touch $FAKE_DIR/started; sleep 1'
 : > "$FAKE/posts"; rm -f "$FAKE/started"
 ( cd "$R" && trap '' HUP && exec python3 "$SCRIPT" --pr 7 ) > "$TMP/out5d" 2>&1 &
 pid=$!
 for _ in $(seq 300); do [ -e "$FAKE/started" ] && break; sleep 0.1; done
 kill -s HUP "$pid"; wait "$pid"; rc=$?
-[ $rc -eq 0 ] && grep -q "state=success" "$FAKE/posts" && ! grep -q "stopped by signal" "$TMP/out5d" \
+[ $rc -eq 0 ] && grep -q "state=success" "$FAKE/posts" && ! grep -q "stopped by signal" "$TMP/out5d" && grep -qF "trap -- '' SIGHUP" "$TMP/out5d" \
   && ok "5d an ignored SIGHUP (nohup) stays ignored: the run completes and records" || bad "5d rc=$rc $(cat "$TMP/out5d")"
 
 # 5g. TD-306: the clean worktree goes on disk — CADENCE_PRECHECK_DIR, else /var/tmp/agent-cadence-<uid>

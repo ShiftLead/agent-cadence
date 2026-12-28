@@ -150,7 +150,9 @@ def _stopped(signum: int, _frame: object) -> None:
 def stops_held() -> Iterator[None]:
     """Keep a stop that arrives inside this block until the block is over, then let it stop the run (TD-449). For
     starting a process: a stop raised inside Popen leaves the process running and nothing to end it by. Held by a
-    Python handler, never a signal mask, which the command would inherit; an ignored signal stays ignored."""
+    Python handler, never a signal mask, which the command would inherit; an ignored signal stays ignored. Of several stops one is raised, and one that
+    lands while the handlers are put back may leave SIGTERM or SIGHUP held: main()'s cleanup restores those two, and
+    another caller would have to. check_secrets.py's run() does the same job by polling, where it waits in a loop."""
     held: list[int] = []
     # SIGINT is held last and restored first: precheck's cleanup restores the other two itself
     was = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
