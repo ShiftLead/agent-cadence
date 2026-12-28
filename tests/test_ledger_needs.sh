@@ -258,5 +258,52 @@ ledger badpush 9; out=$(push badpush); rc=$?
 ledger bare 2; out=$(CADENCE_REPO_ROOT="$TMP/bare" push bare); rc=$?
 [ $rc = 1 ] && grep -q "No attention board found" <<< "$out" && ok "push: a repo that has not moved still needs its board" || bad "push no board (rc=$rc): $out"
 
+# Telegram refuses a message over 4096 characters (TD-439): the whole run, with its one network call replaced
+ledger long 4; for i in $(seq 101 130); do entry long "TD-$i" High "$G**Due:** $(d '2 days ago')\n" "$(ask "long-question-$i $(printf 'word %.0s' $(seq 34))end")\n"; done
+cat > "$TMP/tg.py" <<'P'
+import io, json, sys, urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, sys.argv.pop(1)); fails, how = int(sys.argv.pop(1)), sys.argv.pop(1)
+import nudge_user_attention as N
+texts = []
+def urlopen(req, timeout):
+    if "api.telegram.org" not in req.full_url:
+        raise OSError("offline")
+    texts.append(urllib.parse.parse_qs(req.data.decode())["text"][0])
+    if len(texts) == fails and how == "http":
+        raise urllib.error.HTTPError("u", 400, "Bad Request", {}, None)
+    r = io.BytesIO(); r.status = 500 if len(texts) == fails else 200
+    return r
+urllib.request.urlopen = urlopen
+rc = N.main()
+print(json.dumps(texts)); sys.exit(rc)
+P
+telegram() { # $1 repo, $2 which send fails (0: none), $3 how: http | status; prints the texts sent, as one JSON line
+    (cd "$TMP" && env -u NUDGE_COMMAND TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=y python3 "$TMP/tg.py" "$DC/files/scripts" "$2" "$3" --board "$TMP/$1/docs/user_attention.md" 2>"$TMP/tg.err")
+}
+telegram long 0 - > "$TMP/tg"; rc=$?; (cd "$TMP" && python3 "$N" --board "$TMP/long/docs/user_attention.md" --dry-run > "$TMP/whole" 2>/dev/null)
+python3 - "$TMP/tg" "$TMP/whole" <<'P' && [ $rc = 0 ] && ok "push, Telegram: a long message goes in parts within the limit, cut between lines, with nothing lost" || bad "telegram parts (rc=$rc): $(cat "$TMP/tg.err" "$TMP/tg")"
+import json, sys
+parts, whole = json.load(open(sys.argv[1])), open(sys.argv[2]).read()
+lines = lambda t: [x for x in t.split("\n") if x.strip()]
+assert len(whole) > 4096 and len(parts) > 1 and all(0 < len(p) <= 4096 for p in parts), [len(p) for p in parts]
+assert [x for p in parts for x in lines(p)] == lines(whole)
+P
+for how in http status; do for n in 1 2; do
+    telegram long $n $how > "$TMP/tg1"; rc=$?
+    [ $rc = 1 ] && cmp -s "$TMP/tg" "$TMP/tg1" && grep -q "Telegram took .* of the message's .* parts" "$TMP/tg.err" && ok "push, Telegram: part $n fails ($how): the run fails and the rest are still sent" || bad "telegram failed part $n $how (rc=$rc): $(cat "$TMP/tg.err")"
+done; done
+telegram sent 0 - > "$TMP/tg"; rc=$?
+[ $rc = 0 ] && [ "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$TMP/tg")" = 1 ] && ok "push, Telegram: a short message is one" || bad "telegram short (rc=$rc): $(cat "$TMP/tg.err" "$TMP/tg")"
+out=$(PYTHONPATH="$DC/files/scripts" python3 - 2>&1 <<'P'
+from nudge_user_attention import telegram_parts as parts
+units = lambda p: len(p.encode("utf-16-le")) // 2
+long = "a" + "\U0001f4cc" * 5000   # each is two units, and the odd start puts the cut inside one
+got = parts("first\n" + long + "\nlast")
+assert all(0 < units(p) <= 4096 for p in got) and "".join(got).replace("\n", "") == "first" + long + "last", [units(p) for p in got]
+assert parts("x" * 4096) == ["x" * 4096]
+assert parts("x" * 4096 + "\n\n \n" + "y") == ["x" * 4096, "y"]   # no blank piece
+P
+) && ok "Telegram's parts: a line over the limit is cut inside, no emoji is split, no part is blank" || bad "telegram_parts: $out"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
