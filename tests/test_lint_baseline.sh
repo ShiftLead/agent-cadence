@@ -273,6 +273,9 @@ for c in '`# noqa: F401` here' '`# noqa` here' '`# noqa F401` here' '`[cadence-b
   put src/a.py <<< "import os  # as in $c"; run --baseline
   [ "$rc" = 2 ] && says "src/a.py:1: the comment quotes an excuse" && ok "11b a fault beside $c is named" || bad "11b $c"
 done
+put src/a.py <<< '# as in `# ruff: noqa `'; run --baseline   # it hides every fault of the file, so there is nothing to record (TD-463)
+[ "$rc" = 2 ] && says "src/a.py:1: the comment quotes an excuse of every rule in the file" && says "quote it without its \`#\`" && ok "11f so is one over the whole file" || bad "11f"
+printf '# as in `# ruff: noqa`\nX = 1\n' | put src/a.py; run --baseline; passes "11g and one ruff does not obey stops nothing"
 printf 'X = 1  # the forms `noqa F401` and then `noqa: F401:why`\nY = 1  # as in `cadence-baseline: F401`\n' | put src/a.py; cp "$R/src/a.py" "$TMP/a.py"; run --baseline
 cmp -s "$R/src/a.py" "$TMP/a.py" && passes "11c quoted without its #, as the cure says, it is left and passes" || bad "11c"
 printf "X = 1  # don't # noqa: F401 it's\nY = 1  # the \`Y\` # noqa: F401 a \`Z\`\nZ = 1  # users' 'own' 5\" # noqa: F401 users' files\nA = 1  # the '90s # noqa: F401 old\n" | put src/a.py; run --fix-stale
