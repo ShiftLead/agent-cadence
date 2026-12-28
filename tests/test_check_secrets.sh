@@ -80,6 +80,18 @@ cutoff() {   # <label> <the hook's input>
 cutoff "a line cut off" "refs/heads/x $c refs/heads/x"
 cutoff "a line cut off in its last sha" "refs/heads/x $c refs/heads/x ${z:0:12}"
 cutoff "a whole line, then one cut off" "refs/heads/x $c refs/heads/x $z"$'\n'"refs/heads/y $c"
+cutoff "a line whose first id is cut short" "refs/heads/x ${c:0:12} refs/heads/x $z"
+# what pushed_refs() reads: several breaks, a blank line, a carriage return, a break at the end of the source, ids of
+# sha256, and an ordinary ref and a deletion beside them
+got=$(cd "$R/scripts" && python3 - <<'PY'
+import check_secrets as cs
+a, b, z = "a" * 40, "b" * 64, "0" * 40
+print(*(r.local[:1] + str(len(r.local)) + ("+" if r.remote else "") for r in cs.pushed_refs(
+    f"HEAD^{{/x\n\ny z\r\n}} {a} refs/heads/one {z}\n(delete) {z} refs/heads/two {a}\n"
+    f"HEAD:f\n {b} refs/heads/three {b}\nrefs/heads/four {a} refs/heads/four {a}\n")))
+PY
+)
+[ "$got" = "a40 b64+ a40+" ] && ok "4i every ref is read once, whatever breaks its source holds" || bad "4i $got"
 
 # --- 5) nothing to scan runs no scanner
 git -C "$R" push -q origin five 2>/dev/null; n=$(runs)
@@ -115,6 +127,12 @@ rm "$R/scripts/check_secrets.py"; branch "$R" noscript; add "$R" n; push "$R" -q
 [ "$rc" = 0 ] && grep -qF "not scanned for secrets: no check_secrets.py beside this hook. The push goes on." <<< "$out" \
   && grep -qF "these commits were not scanned (cadence.md §7.20): $(git -C "$R" rev-parse HEAD) ^$d" <<< "$out" \
   && ok "6d a hook with no script beside it names the commits" || bad "6d rc=$rc $out"
+alone() { out=$(cd "$R" && scripts/git-hooks/pre-push origin url <<< "$1" 2>&1); }
+alone "refs/heads/x $c refs/heads/x"
+grep -qF "not scanned (cadence.md §7.20): <the commits you pushed> ^$d" <<< "$out" && ok "6d2 ... and a line cut off is not passed over in silence" || bad "6d2 $out"
+b=$(printf 'b%.0s' {1..64}); alone "HEAD^{/x $c y ${z}q"$'\n'"} $b refs/heads/x $b"
+grep -qxF "  cure: say in the pull request that these commits were not scanned (cadence.md §7.20): $b ^$d" <<< "$out" \
+  && ok "6d3 ... and of a source with a line break, the pushed id alone is named, sha256 too" || bad "6d3 $out"
 push "$R" -q origin --delete noscript; [ "$rc" = 0 ] && [ -z "$out" ] && ok "6e ... and says nothing of a deletion" || bad "6e $out"
 cp "$TMP/keep.py" "$R/scripts/check_secrets.py"
 
