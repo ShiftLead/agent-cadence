@@ -111,6 +111,25 @@ T="$TMP/t437d"; newrepo "$T"; out=$(adopt --prefix SL --person "bad name" "$T");
 T="$TMP/t358b"; newrepo "$T"; out=$(adopt --prefix utf "$T"); rc=$?
 [ $rc -ne 0 ] && [ -z "$(git -C "$T" status --porcelain)" ] && ok "a name that cannot be one is refused, nothing written" || bad "--prefix utf rc=$rc: $out"
 
+# --- 3b1b) TD-440: adopt again, as on a second machine, in a repo whose ledger is at `Ledgerboard: 4`: with no board it is
+# seeded none and nobody need be named; a part of a board is completed with no People: line; a lower number is as before
+T="$TMP/t440"; newrepo "$T"; adopt --prefix SL --person sam "$T" > /dev/null; rm -r "$T/docs/user_attention" "$T/docs/user_attention.md"
+git -C "$T" config --unset user.name; before=$(cat "$T/docs/ledger/README.md")
+out=$(adopt "$T"); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$T/docs/user_attention.md" ] && [ ! -e "$T/docs/user_attention" ] && [ "$(cat "$T/docs/ledger/README.md")" = "$before" ] \
+    && [ "$(grep -c "skip  docs/user_attention.*keeps no board" <<< "$out")" = 2 ] \
+    && ok "again at Ledgerboard: 4 with no board and nobody named: succeeds, seeds no board and says so" || bad "4, no board rc=$rc: $out"
+out=$(adopt --person alex "$T"); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$T/docs/user_attention" ] && [ "$(cat "$T/docs/ledger/README.md")" = "$before" ] && grep -q "WARN  --person alex is not written: this repo's ledger is where" <<< "$out" \
+    && ok "a --person given there is said to go unwritten, naming the ledger" || bad "4, --person rc=$rc: $out"
+mkdir -p "$T/docs/user_attention/archive"; out=$(adopt "$T"); rc=$?
+[ $rc -eq 0 ] && [ -f "$T/docs/user_attention.md" ] && [ -f "$T/docs/user_attention/README.md" ] && ! grep -q '^People:' "$T/docs/user_attention/README.md" \
+    && ok "at Ledgerboard: 4 a board that lacks its stub and README gets them, with no People: line and nobody named" || bad "4, part board rc=$rc: $out"
+T="$TMP/t440b"; newrepo "$T"; mkdir -p "$T/docs/ledger"; printf '# Technical Debt\n\nLedgerboard: 2\n' > "$T/docs/ledger/README.md"
+git -C "$T" config --unset user.name; out=$(adopt "$T"); rc=$?
+[ $rc -eq 2 ] && [[ "$out" == *"the board it seeds"*"no person to name"* ]] && [ ! -e "$T/AGENTS.md" ] && out=$(adopt --person alex "$T") \
+    && grep -qx 'People: alex' "$T/docs/user_attention/README.md" && ok "a ledger at a lower number: the board is seeded with its person, and refused with none, as before" || bad "2, no board rc=$rc: $out"
+
 # --- 3b2) TD-299: a new repo's ledger is seeded split — docs/ledger/README.md, no one-file ledger, so it passes
 # ledger.py --check with no --split step; its board README names the person on a People: line
 T="$TMP/t1"; lc() { (cd "$1" && python3 "$DC/files/scripts/ledger.py" "${@:2}" 2>&1); }
