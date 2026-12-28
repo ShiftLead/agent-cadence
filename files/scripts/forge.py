@@ -1230,16 +1230,22 @@ class GitLab(_CLI):
                        "remove_source_branch_after_merge": True,
                        "squash_commit_template": GITLAB_SQUASH_TEMPLATE}
     auto_delete = "remove_source_branch_after_merge"
-    not_squash_hint = (" — a merge_method = merge project lands a merge commit around the squash; "
-                       "the cadence wants merge_method ff with squash_option always "
-                       + ("(agent-cadence run adopt_repo_settings.sh)" if os.environ.get("CADENCE_REPO_ROOT", "").strip()
-                          else "(scripts/adopt_repo_settings.sh)"))   # TD-164: a pinned repo has no scripts/
 
     def __init__(self, slug: str | None = None, **kw):  # noqa: ANN003  [cadence-baseline: ANN003]
         super().__init__(slug=slug, **kw)
         host, _, path = (slug or "").partition("/")
         self.host, self.path = host or "gitlab.com", path
         self.project = f"projects/{quote(path, safe='')}"
+
+    @property
+    def not_squash_hint(self) -> str:
+        """What a merge that is not a squash says after itself on GitLab."""
+        here = str(Path(__file__).resolve().parent)
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import cadence_config as C  # sibling SYNC script, imported here: forge.py also runs with no sibling beside it
+        return (" — a merge_method = merge project lands a merge commit around the squash; the cadence wants "
+                f"merge_method ff with squash_option always ({C.script_command('adopt_repo_settings.sh')})")
 
     @staticmethod
     def ref(n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
