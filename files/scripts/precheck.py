@@ -30,7 +30,7 @@ serves it — with --commit, origin's default branch is fetched and the
 commit must be on it (an ancestor of its tip, or the tip), stdin closed, its output streamed; that worktree is
 removed afterwards, also when the precheck is stopped by SIGTERM or SIGHUP (`timeout`, a stopped background
 task; one the caller ignores, as under `nohup`, stays ignored), which then kills the command's process group,
-exits 128 + the signal and records nothing (TD-210). A fresh worktree has no installed dependencies, so the command sets up
+exits 128 + the signal and records nothing (TD-210); a further stop cuts neither the kill nor the removal short (TD-468). A fresh worktree has no installed dependencies, so the command sets up
 what it needs (`pdm install && pdm run test`). The worktree is made on disk, in `CADENCE_PRECHECK_DIR`, else
 `/var/tmp/agent-cadence-<uid>` (this user's own, 0700), never a tmpfs temp directory, where it and its installs
 would be memory (TD-306); when that directory cannot be made or is not this user's, it goes in the temp
@@ -139,11 +139,23 @@ import suite_slot as S  # noqa: E402  # sibling SYNC script: at most N suites at
 import suite_worker as W  # noqa: E402  # sibling SYNC script: a suite on another machine (TD-401)
 
 
-def _stopped(signum: int, _frame: object) -> None:
-    # TD-210: Python's default SIGTERM/SIGHUP ends the process at once, skipping every `finally`, so the
-    # clean worktree was left registered in the clone; raised as an exit, the `finally` removes it
-    print(f"precheck: stopped by signal {signum} — removing the clean worktree", file=sys.stderr, flush=True)
-    raise SystemExit(128 + signum)
+class Stops:
+    """The handler of SIGTERM, SIGHUP and SIGINT for one run. TD-210: Python's default SIGTERM/SIGHUP ends the process
+    at once, skipping every `finally`, so the clean worktree was left registered in the clone; raised as an exit, the
+    `finally` removes it. TD-468: every stop raises until `ending` is set, and none after, so a second one cannot cut
+    short the kill and the cleanup the first began. `ending` is set as the first statement of the block that ends the
+    run, an assignment, before which Python runs no handler; until then a further stop is raised inside that block's
+    `try`. Not set by the first stop itself: one raised in a hook or a `__del__` is lost, and the next must count."""
+
+    ending = False
+
+    def __call__(self, signum: int, _frame: object) -> None:
+        if self.ending:
+            return
+        if signum == signal.SIGINT:
+            raise KeyboardInterrupt
+        print(f"precheck: stopped by signal {signum} — removing the clean worktree", file=sys.stderr, flush=True)
+        raise SystemExit(128 + signum)
 
 
 @contextlib.contextmanager
@@ -151,10 +163,9 @@ def stops_held() -> Iterator[None]:
     """Keep a stop that arrives inside this block until the block is over, then let it stop the run (TD-449). For
     starting a process: a stop raised inside Popen leaves the process running and nothing to end it by. Held by a
     Python handler, never a signal mask, which the command would inherit; an ignored signal stays ignored. Of several stops one is raised, and one that
-    lands while the handlers are put back may leave SIGTERM or SIGHUP held: main()'s cleanup restores those two, and
+    lands while the handlers are put back may leave SIGTERM or SIGHUP held: main()'s cleanup restores them, and
     another caller would have to. check_secrets.py's run() does the same job by polling, where it waits in a loop."""
     held: list[int] = []
-    # SIGINT is held last and restored first: precheck's cleanup restores the other two itself
     was = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
     try:
         for sig, handler in was.items():
@@ -162,7 +173,7 @@ def stops_held() -> Iterator[None]:
                 signal.signal(sig, lambda signum, _frame: held.append(signum))
         yield
     finally:
-        for sig, handler in reversed(was.items()):
+        for sig, handler in was.items():
             signal.signal(sig, handler)
         if held:
             signal.raise_signal(held[0])
@@ -665,10 +676,11 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
 
     # TD-210: a stop becomes an exit, so the `finally` below removes the worktree; a signal the caller
     # already ignores (`nohup`) stays ignored, and each is restored as it was once the worktree is gone
-    saved = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP)}
+    stops = Stops()
+    saved = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
     for sig, was in saved.items():
         if was is not signal.SIG_IGN:
-            signal.signal(sig, _stopped)
+            signal.signal(sig, stops)
     # TD-305: the command is a full suite, and at most N run at a time on this machine; the wait comes first,
     # before the clean worktree is made, and is said on stderr at once and each minute (suite_slot.py)
     # TD-328: a [precheck-paths] command is no suite unless the repo says its docs-only command runs tests
@@ -811,6 +823,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
                     pass
                 reader.join(DRAIN)
         except BaseException as e:
+            stops.ending = True   # first: no later stop comes between here and the kill (TD-468)
             if p is None:   # it could not be started
                 raise
             try:
@@ -829,8 +842,8 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         use.end(ended)   # before the cleanup below, which is no part of the run
         raise
     finally:
-        interrupt = signal.getsignal(signal.SIGINT)
-        for sig in (*saved, signal.SIGINT):   # a second signal must not cut the cleanup short
+        stops.ending = True   # first: a second signal must not cut the cleanup short
+        for sig in saved:   # ignored too, so that the cleanup's own commands ignore a Ctrl-C
             signal.signal(sig, signal.SIG_IGN)
         if far is not None and said is None:   # stopped, out of time or cut off: the suite may be running there still
             far.stop()
@@ -843,7 +856,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         git("worktree", "prune", cwd=root)
         if slot is not None:
             slot.release()
-        for sig, was in (*saved.items(), (signal.SIGINT, interrupt)):
+        for sig, was in saved.items():
             signal.signal(sig, was)
         use.finish(ended)   # it may wait for another run's write, so a stop must count again
 
