@@ -10,11 +10,13 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 unset CADENCE_PR_BASE CADENCE_PR_HEAD CADENCE_PRECHECK_NOTE   # the precheck that runs this suite names its own
 mkdir -p "$HOME"
-if ! command -v ruff >/dev/null 2>&1; then
-  echo "SKIP: ruff not installed — nothing here was checked (TD-331)."; echo; echo "0 passed, 0 failed (1 skipped)"
+needs() {   # needs TOOL TD — without it the whole file is a SKIP, which fails under CI
+  command -v "$1" >/dev/null 2>&1 && return
+  echo "SKIP: $1 not installed — nothing here was checked ($2)."; echo; echo "0 passed, 0 failed (1 skipped)"
   [ -n "${CI:-}" ] && exit 1
   exit 0
-fi
+}
+needs ruff TD-331
 PASS=0; FAIL=0; n=0; VER=$(ruff --version | grep -oE '[0-9.]+' | head -1)
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); echo "    rc=$rc"; sed 's/^/    /' <<< "$out"; }

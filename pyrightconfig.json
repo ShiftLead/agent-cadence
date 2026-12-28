@@ -1,0 +1,7 @@
+{
+  "typeCheckingMode": "basic",
+  "reportIgnoreCommentWithoutRule": "error",
+  "reportUnnecessaryTypeIgnoreComment": "error",
+  "pythonVersion": "3.11",
+  "extraPaths": ["files/scripts"]
+}

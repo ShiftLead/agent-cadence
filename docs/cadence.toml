@@ -24,13 +24,14 @@ ledger-ids-host = "off"
 [precheck-paths]
 "docs/ledger/* docs/user_attention.md docs/user_attention/*" = "python3 files/scripts/ledger.py --check && CI=true ./run_tests.sh --only tests/ledger_readers.txt && git ls-files -z | python3 files/scripts/cadence_layer.py --publish-check --accept docs/publish-accept.txt --files-from -"
 
-# The recommended lint set (cadence.md §4.12.13, TD-336). The faults there were on the day it was taken are
-# recorded on their lines and worked off by the open `Clean-up: lint` entry (§4.12.14). `style` and `format` are each
+# The recommended lint set (cadence.md §4.12.13, TD-336), and basedpyright (TD-448). The faults there were on the day each was
+# taken are recorded, ruff's on their lines and the type checker's in docs/lint-types.json, and worked off by the open
+# `Clean-up: lint` entry (§4.12.14). The checker's own settings are in pyrightconfig.json. `style` and `format` are each
 # turned on by the pull request that cures theirs. ruff.toml's `extend-select` keeps what the repo already checked of `style`.
 [lint]
-set = "2026-12"
+set = "2027-02"
 tiers = "bug, dead, types, complexity"
-type-checker = "off"
+type-checker = "on"
 # both vendored and byte-held (vendor_ledgerboard.sh): a fault there is ledgerboard's to cure
 skip = ["files/scripts/ledgerboard/**", "tests/ledgerboard/**"]
 
