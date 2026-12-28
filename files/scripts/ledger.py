@@ -80,7 +80,9 @@ with ``--since`` (standing where REF flagged it or carried a decision), ℹ with
 id-no-take, id-by-unhashed, id-counter; with ``--since``, archive-loss (an id archived at REF that is now in
 neither the ledger nor the archive, TD-179), archive-reopened (ℹ: one back in the ledger) and, in a v2
 ledger, not-canonical (TD-201: an entry file that differs from the merge-base's, or is new, and is not in
-ledgerboard's canonical form — it names ``ledger.py fmt TD-n``, or the hand fix for one ``canonical()`` refuses). ``check_cadence.py``'s ``ledger`` row runs the same field check on a PR's ledger edit.
+ledgerboard's canonical form — it names ``ledger.py fmt TD-n``, or the hand fix for one ``canonical()`` refuses), and left-behind (TD-457: the ledger declares
+a newer format than at REF, and a repo on this machine's roster waits on it with a pin that does not read that format,
+cadence.md §2.12.7). ``check_cadence.py``'s ``ledger`` row runs the same field check on a PR's ledger edit.
 
 ``--summary`` prints the summary table a v2 ledger does not store (TD-160): one row per entry in
 pick order, its state derived (pickable, or what blocks it). ``--split`` migrates a v1 ledger to v2:
@@ -240,6 +242,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
@@ -496,12 +499,16 @@ class Roster:
             has_ref = _git(root, "rev-parse", "--verify", "-q", ref) is not None
 
             if has_ref:   # a hung or failed git call: unreadable, the block stays
-                io = git_io(root, ref, "docs") or (lambda p: None, lambda p: None)
+                listed = git_io(root, ref, "docs")
+                io = listed or (lambda p: None, lambda p: None)
             else:
                 fls, fread = fs_io()
                 io = (lambda p: fls(str(root / p))), (lambda p: fread(str(root / p)))
             rel = ledger_at(root, io)
             led, arch = read_pair(rel, ARCHIVE_REL if rel == LEDGER_REL else None, io)
+            # whether it has a ledger, read or not: a tree git could not list may hold one (TD-457)
+            there = led is not None or io[0](rel) is not None or PurePosixPath(rel).name in (io[0]("docs") or []) \
+                or (has_ref and listed is None)
             # The declared version first: a newer format's files may read as faulty to this one (TD-455). A directory
             # declares it in its README.md alone, so no text of a faulty entry file is taken for it.
             tops = {rel: led or "", ARCHIVE_REL: arch or ""} if rel == LEDGER_REL else \
@@ -516,6 +523,7 @@ class Roster:
             if newer:
                 led, arch = None, None
             self._read[root] = {"source": ref if has_ref else "working tree", "readable": led is not None, "rel": rel,
+                                "there": there,
                                 "prefixes": I.names(led), "text": led or "",
                                 "newer": newer, "major": major, "live": _heading_nums(led), "archived": _heading_nums(arch),
                                 "resolved": _resolved_dates(arch), "statuses": _archived_statuses(arch)}
@@ -1271,7 +1279,8 @@ def adding_pr(root: Path, rel: str, tid: str, names: Sequence[str] = ()) -> tupl
 
 NEXT_IN_MOVE = ("declare `Ledgerboard: 4` in the ledger's README.md, run `ledger.py migrate-body` again, then `ledger.py "
                 "take-board`")
-HOW_TO_MOVE = f"A repo moves in one pull request of its own: `ledger.py migrate-body --moved-from`, then {NEXT_IN_MOVE}"
+HOW_TO_MOVE = ("A repo moves in one pull request of its own, after one before it that moves its agent-cadence pin "
+               f"(cadence.md §3.3): `ledger.py migrate-body --moved-from`, then {NEXT_IN_MOVE}")
 
 
 class _Writer:
@@ -2851,23 +2860,27 @@ def renumber(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     return 0
 
 
-def _reads_major(root: Path) -> int | None:
-    """The newest ledger format the agent-cadence that ``root`` runs can read, or None when this machine cannot tell:
-    the pinned commit's package, from the launcher's cache (cadence.md §9.19), and in a repo with no pin its own. The
-    pin and the package are read at ``origin/<default>``, as its ledger is."""
+def _reads_major(root: Path) -> tuple[int | None, str]:
+    """(the newest ledger format the agent-cadence that ``root`` runs can read, or None when this machine cannot tell;
+    why it cannot): the pinned commit's package, from the launcher's cache (cadence.md §9.19), and in a repo with no pin
+    its own. The pin and the package are read at ``origin/<default>``, as its ledger is."""
     ref = f"origin/{N.default_branch(root)}"
     at = ref if _git(root, "rev-parse", "--verify", "-q", ref) is not None else "HEAD"
     try:
         import tomllib
         pin = tomllib.loads(_git(root, "show", f"{at}:docs/cadence.toml") or "").get("agent-cadence")
-    except (ImportError, ValueError):   # a Python before 3.11, or a file that is no TOML: the pin is not known
-        return None
+    except ImportError:
+        return None, "reading its docs/cadence.toml needs Python 3.11 or later"
+    except ValueError as e:
+        return None, f"its docs/cadence.toml is no TOML ({e})"
+    why = "it names no ledger format that it reads"
     if pin is None:
         texts = [_git(root, "show", f"{at}:{d}scripts/ledgerboard/__init__.py") for d in ("files/", "")]
+        why = "it has no pin, and no ledgerboard of its own"
     else:
         source, commit = (pin.get("source"), pin.get("ref")) if isinstance(pin, dict) else (None, None)
         if not (isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}", commit) and isinstance(source, str)):
-            return None
+            return None, "its pin in docs/cadence.toml names no source and full commit"
         cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "agent-cadence"
         package = "files/scripts/ledgerboard/__init__.py"
         try:
@@ -2875,37 +2888,116 @@ def _reads_major(root: Path) -> int | None:
         except OSError:   # no tree of it here: the source's own clone, where the cache has the commit
             bare = cache / "sources" / f"{hashlib.sha256(source.encode()).hexdigest()[:16]}.git"
             texts = [_git(bare, "show", f"{commit}:{package}")] if bare.is_dir() else []
+            if not (cache / "trees" / commit).is_dir() and (
+                    not bare.is_dir() or _git(bare, "cat-file", "-e", f"{commit}^{{commit}}") is None):
+                how = f"`git --git-dir {bare} fetch origin '+refs/heads/*:refs/heads/*'`" if bare.is_dir() else \
+                    "`agent-cadence path cadence.md` in an up-to-date checkout of it"
+                why = (f"this machine has not fetched the commit it pins, {commit[:7]}: run {how} and check again, since "
+                       "where that commit reads the format another bump cures nothing")
     m = next((m for t in texts if t and (m := re.search(r"^FORMAT_MAJOR = (\d+)", t, re.M))), None)
-    return int(m[1]) if m else None
+    return (int(m[1]), "") if m else (None, why)
 
 
-def _name_warnings(w: _Writer, name: str) -> list[str]:
-    """What the roster's other repos make of this repo taking the name ``name`` (cadence.md §2.2): each that has the
-    name too, and each whose open entries wait on this repo's while its pin cannot read a ledger that has a name."""
-    mine = LB.origin_key((_git(w.root, "remote", "get-url", "origin") or "").strip())
+def _is_repo(me: Path) -> Callable[[Path], bool]:
+    """Whether a clone is one of the repo at ``me``: the same path, git directory (a worktree's clone) or origin."""
+    @functools.cache   # asked of the same few clones for each blocker
+    def marks(root: Path) -> tuple[str | None, str | None]:
+        return (LB.origin_key((_git(root, "remote", "get-url", "origin") or "").strip()),
+                _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    return lambda root: root.resolve() == me.resolve() or any(a and a == b for a, b in zip(marks(me), marks(root), strict=True))
+
+
+def _other_repos(me: Path) -> list[Path]:
+    """The clones on this machine's roster that are there and are not of the repo at ``me``."""
+    same = _is_repo(me)
+    return [r for r in N.read_registry() or [] if r.is_dir() and not same(r)]
+
+
+class Behind(NamedTuple):
+    """A roster repo that a ledger format its agent-cadence does not read would leave behind (``left_behind()``)."""
+
+    root: Path
+    source: str        # where its ledger was read: origin/<default>, or its working tree
+    waits: list[str]   # its open entries blocked by one of this repo's, as `TD-1 (this#TD-2)`
+    unread: str        # why its ledger could not be read, so what waits is not known; "" where it was
+    reads: int | None  # the newest format its agent-cadence reads, None where this machine cannot tell
+    why: str           # why it cannot tell
+
+
+def left_behind(me: Path, roster: Roster, major: int) -> list[Behind]:
+    """Each roster repo with an open entry blocked by an entry of the repo at ``me``, archived there or not, or with a
+    ledger that cannot be read, whose agent-cadence does not read a ledger of format ``major`` (cadence.md §2.12.7)."""
+    same = _is_repo(me)
     out = []
-    for root in N.read_registry() or []:
-        if not root.is_dir() or root.resolve() == w.root.resolve() or \
-                (mine and LB.origin_key((_git(root, "remote", "get-url", "origin") or "").strip()) == mine):
-            continue
-        info = w.roster._repo(root)
-        if name in info["prefixes"]:
-            out.append(f"{root.name} on this machine's roster has the name {name} too: a bare {name}-n does not say whose "
-                       "it is, and two repos of one name are told apart only by `<repo>#`")
+    for root in _other_repos(me):
+        info = roster._repo(root)
         waits = []
         for e in LB.entries(info["text"]):
             for item in parse_blocked(e["fields"].get("blocked by") or "")[0]:
                 m = XREPO_ITEM_RE.match(item.strip())
-                at, _ = w.roster._find(m.group(1)) if m else (None, "")
-                if at is not None and (at.resolve() == w.root.resolve() or (mine and LB.origin_key(
-                        (_git(at, "remote", "get-url", "origin") or "").strip()) == mine)):
+                at, _ = roster._find(m.group(1)) if m else (None, "")
+                if at is not None and same(at):
                     waits.append(f"{e['id']} ({item.strip()})")
-        reads = _reads_major(root) if waits else None
-        if waits and (reads is None or reads < NAMED_MAJOR):
-            why = "cannot be read on this machine, so whether it reads" if reads is None else "does not read"
-            out.append(f"{root.name}'s open {', '.join(waits)} wait{'s' if len(waits) == 1 else ''} on this repo, and the "
-                       f"agent-cadence it pins {why} a ledger with a name: until it is bumped the block holds, whatever "
-                       "is archived here")
+        unread = (info["newer"] or f"no readable {info['rel']}") if info["there"] and not info["readable"] else ""
+        if not waits and not unread:
+            continue
+        reads, why = _reads_major(root)
+        if reads is None or reads < major:
+            out.append(Behind(root, info["source"], waits, unread, reads, why))
+    return out
+
+
+LEFT_BEHIND = "⚠ left behind: "   # how each of left_behind_flags()'s errors opens; check_cadence.py's row reads it
+
+
+def left_behind_flags(me: Path, now: tuple[str, str], then: tuple[str, str],
+                      fetch: Callable[[Path], str | None] | None = None) -> list[dict]:
+    """TD-457: where the ledger ``now`` (its text, its archive's) declares a newer format than ``then``, an error for
+    each roster repo that would be left behind (cadence.md §2.12.7). A ledger that was not there then has not moved.
+    ``fetch``, the merge check's, fetches a clone and says why it could not; without it each is read as last fetched."""
+    major = max(map(LB.format_major, now))
+    if not then[0].strip() or major <= max(map(LB.format_major, then)):
+        return []
+
+    def flag(level: str, text: str) -> dict:
+        return {"level": level, "id": None, "field": None, "kind": "left-behind", "text": text, "standing": False}
+
+    try:
+        others = _other_repos(me)
+    except (OSError, ValueError) as e:
+        return [flag("error", f"{LEFT_BEHIND}this machine's roster cannot be read ({e}), so whether another repo is left "
+                              "behind by this move is not known")]
+    unfetched = {r: why for r in others if fetch and _git(r, "remote", "get-url", "origin") is not None
+                 and (why := fetch(r))}
+    out = [flag("info", f"ℹ {r.name} could not be fetched ({' '.join(why.split())}): judged as last read")
+           for r, why in unfetched.items()]
+    for b in left_behind(me, Roster(), major):
+        what = f"its ledger cannot be read ({b.unread}), so whether it waits on this repo is not known" if b.unread else \
+            f"its open {', '.join(b.waits)} wait{'s' if len(b.waits) == 1 else ''} on this repo"
+        pin = f"reads no ledger format past {b.reads}, and this ledger now declares {major}" if b.reads is not None else \
+            f"cannot be read, so it counts as one that does not read `Ledgerboard: {major}` ({b.why})"
+        stale = f" {b.root.name} is judged as last fetched: after a bump merged since, run `git -C {b.root} fetch origin` " \
+            "and check again." if fetch is None and b.source != "working tree" else ""
+        cure = "Merge" if b.reads is not None else "If that does not settle it, merge"
+        out.append(flag("error", (
+            f"{LEFT_BEHIND}{b.root.name} — {what}, and its agent-cadence {pin}. {cure} an `agent-cadence bump` of "
+            f"{b.root.name}'s pin first (cadence.md §2.12.7).{stale} Then note on this move's entry: \"Left behind by "
+            f"this move: {b.root.name} — <the entry that moves its pin, or none>\"")))
+    return out
+
+
+def _name_warnings(w: _Writer, name: str) -> list[str]:
+    """What the roster's other repos make of this repo taking the name ``name`` (cadence.md §2.2): each that has the
+    name too, and each that is left behind by a ledger that has a name (``left_behind()``)."""
+    out = [f"{root.name} on this machine's roster has the name {name} too: a bare {name}-n does not say whose "
+           "it is, and two repos of one name are told apart only by `<repo>#`"
+           for root in _other_repos(w.root) if name in w.roster._repo(root)["prefixes"]]
+    for b in left_behind(w.root, w.roster, NAMED_MAJOR):
+        why = "cannot be read on this machine, so whether it reads" if b.reads is None else "does not read"
+        what = f"{b.root.name}'s ledger cannot be read ({b.unread}), so whether it waits on this repo is not known" \
+            if b.unread else f"{b.root.name}'s open {', '.join(b.waits)} wait{'s' if len(b.waits) == 1 else ''} on this repo"
+        out.append(f"{what}, and the agent-cadence it pins {why} a ledger with a name: until it is bumped the block holds, "
+                   "whatever is archived here")
     return out
 
 
@@ -3096,6 +3188,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
                 start = git_io(root, (fork or a.since).strip())
                 if start is not None:   # unlisted: not judged, rather than every entry judged new
                     recs += canonical_flags(_rel(ledger)[1], at, start)
+            if root:
+                recs += left_behind_flags(root, (text, arch), then)   # not a writer's: none changes the format (TD-457)
             try:
                 recs += id_flags(ledger, archive, text, arch, a.since)
             except N.FormatTooNew as e:

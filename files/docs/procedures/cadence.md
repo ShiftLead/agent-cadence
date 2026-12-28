@@ -195,7 +195,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    in the title needs its status line or archive move in this PR (§2; in a split ledger `ledger.py note`/`set` or
    `ledger.py archive`, never a hand edit — §2.12), or — when it says *bad
    field(s)* — that an entry this PR added or changed has a field the reader rejects: run
-   `python3 scripts/ledger.py --check --since origin/<default>` and fix what it prints with the command it names (§2.12); `gates` means a question or a step for the person went or came without what §3.4.3 asks: in a moved repo end it with
+   `python3 scripts/ledger.py --check --since origin/<default>` and fix what it prints with the command it names (§2.12), or — when it says *left behind* — that this PR moves the ledger to a format another repo's pin cannot read: bump that repo's pin first (§2.12.7); `gates` means a question or a step for the person went or came without what §3.4.3 asks: in a moved repo end it with
    `ledger.py applied` or `found` and write it with `ask` or `step`, in any other mend its board item, and where it says the default branch has changed since a move was made, or that this repo has moved, rebase as §3.4.3 says; `board` means an item line this PR
    changed is not one the writers would write (§3.4, TD-206), or in a moved repo that a new item is no note: put that on its entry (§3.3), else redo it with the command the row names
    (`board_edit.py add`, `done`, `decide`, `fmt` …) rather than hand-fixing the line; `pushed` means

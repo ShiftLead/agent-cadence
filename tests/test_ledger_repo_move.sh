@@ -57,7 +57,7 @@ printf '%b\n' "$Q" > "$TMP/q"; printf 'It is needed.\n' > "$TMP/why"
 # --- 1) a repo that has not moved: each new command and flag refused, naming the move
 mk o 2; W="$TMP/o"; L="$W/docs/ledger"
 entry o TD-001; entry o TD-002 "$D" "$Q"; (cd "$W" && python3 "$S/ledger.py" fmt >/dev/null); push "$W"
-M='A repo moves in one pull request'
+M='A repo moves in one pull request of its own, after one before it that moves its agent-cadence pin'
 refuses "not moved: ask"        1 "$M" ask TD-001 --file "$TMP/q"
 refuses "not moved: step"       1 "$M" step TD-001 --step "Turn the key."
 refuses "not moved: answer"     1 "$M" answer TD-002 Yes

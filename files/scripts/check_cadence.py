@@ -423,6 +423,7 @@ LEDGER_FILES = ("docs/technical_debt.md", "docs/technical_debt_archive.md")
 # with the id's shape, which entry_id.py holds; a file with no number yet is a moved repo's (TD-396)
 LEDGER_V2_RE = r"docs/ledger/(?:README\.md|(?:archive/)?{}\.md|unnumbered/[^/]+)"
 ARCHIVE_LOST = "⚠ the archive lost "   # ledger.archive_loss_flags()'s error, which the row names first (TD-179)
+LEFT_BEHIND = "⚠ left behind: "   # ledger.left_behind_flags()'s, each of which the row names (TD-457)
 
 
 def ledger_touched(files: list[str] | None) -> list[str]:
@@ -1388,6 +1389,7 @@ def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # n
         import ledger as L  # sibling SYNC script
     except ImportError:
         return [], "ledger fields not checked: no ledger.py beside this script"
+    from pathlib import Path
     text, arch, damage, (lp, ap) = ledger_pair_at(L, root, new)
     if text is None:
         return [], ""  # the PR removes the ledger: nothing to check
@@ -1406,10 +1408,12 @@ def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # n
     recs = L.check(text, arch, before)
     # TD-264: an entry this PR makes wait on the person (an Ask:, Owner: <person>) with no decision gate fails
     recs += L.ungated_flags(text, arch, before)
+    # TD-457: a move to a newer format, with each other repo here fetched first; a merged one is judged as they stand now
+    behind = L.left_behind_flags(Path(root), (text, arch), (before, before_arch), lambda r: fetch_once(str(r)))
+    recs += behind
     # TD-201: a v2 entry an open PR changed, judged by its file's form — a merged one is not: the
     # sweep would fail every PR merged before the rule, which nobody can now amend
     if not lp.endswith(".md") and pr["state"] != "merged":
-        from pathlib import Path
         now_io, then_io = L.git_io(Path(root), new, "docs"), L.git_io(Path(root), old, "docs")
         if now_io is not None and then_io is not None:
             recs += L.canonical_flags(lp, now_io, then_io)
@@ -1418,6 +1422,9 @@ def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # n
     xrepo = [r["text"] for r in recs if r["kind"] == "cross-repo" and not r["standing"]]   # an error or a note (TD-421)
     note = "ledger fields checked"
     for r in lost:
+        if r["level"] == "info":
+            note += f" (⚠ {r['text'].removeprefix('ℹ ')})"
+    for r in behind:
         if r["level"] == "info":
             note += f" (⚠ {r['text'].removeprefix('ℹ ')})"
     if xrepo:
@@ -1499,6 +1506,21 @@ def ledger_ids_check(pr: dict[str, Any], root: str | None) -> tuple[list[str], l
     return fails, warns
 
 
+def _named_first(errors: list[str], note: str) -> str:
+    """The row's words where an error is of a kind it names before any bad field, or ""."""
+    def also(rest: list[str]) -> str:
+        return f"; also {len(rest)} other error(s): {rest[0]}" if rest else ""
+
+    lost = [e for e in errors if e.startswith(ARCHIVE_LOST)]
+    if lost:   # TD-179: before any field, since the record it names is gone, not misspelt
+        return f"this PR's ledger edit {lost[0].removeprefix('⚠ ')}" + also([e for e in errors if e not in lost])
+    behind = [e for e in errors if e.startswith(LEFT_BEHIND)]
+    if behind:   # TD-457: each repo is named, since each has a pin of its own to move
+        return (f"this PR moves the ledger to a newer format: {'; '.join(e.removeprefix('⚠ ') for e in behind)}"
+                + also([e for e in errors if e not in behind]) + f"; {note}")
+    return ""
+
+
 def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     errors, note = ledger_edit_check(pr, root)
     try:
@@ -1518,15 +1540,8 @@ def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
         )
     if warns:
         note = "; ".join([note, *(f"⚠ {w}" for w in warns)] if note else [f"⚠ {w}" for w in warns])
-    lost = [e for e in errors if e.startswith(ARCHIVE_LOST)]
-    if lost:   # TD-179: before any field, since the record it names is gone, not misspelt
-        rest = [e for e in errors if e not in lost]
-        return row(
-            "ledger",
-            "fail",
-            f"this PR's ledger edit {lost[0].removeprefix('⚠ ')}"
-            + (f"; also {len(rest)} other error(s): {rest[0]}" if rest else ""),
-        )
+    if named := _named_first(errors, note):
+        return row("ledger", "fail", named)
     if errors:
         more = f" (+{len(errors) - 1} more)" if len(errors) > 1 else ""
         return row(
