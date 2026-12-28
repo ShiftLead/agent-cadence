@@ -843,6 +843,9 @@ main = C.MainLine(".")
 together = {b: C.landed_since_edited(".", b, main=main) for b in names}
 assert alone == together, (alone, together)
 assert len({sha for sha, _ in main.commits}) == len(main.commits), "a commit was read twice"
+# patch-ids another branch had read already: all the candidates' and no other commit's, and never the None of one with no patch
+known = {"a": "1", "b": None, "older": "2"}
+assert C._main_patch_ids(".", "", "", ["f"], ["a", "b"], known) == {"1"}, "the patch-ids already read are misused"
 main = C.MainLine(".")
 main._read = lambda n: False   # a git that cannot give the list: each branch asks alone
 assert {b: C.landed_since_edited(".", b, main=main) for b in names} == alone, "the fallback differs"
