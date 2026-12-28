@@ -112,8 +112,10 @@ for c in '`# type: ignore`' '`# type: ignore[<rule>]`' '`# pyright: basic`'; do
 done
 printf '# as in `# type: ignore[a]`  # type: ignore[a]\nX: int = "a"\n' | put src/w.py; fails "3q one that is quoted and meant too is still one over a file" "over the whole file, one more than the merge-base has"
 printf '# as in `# type: ignore[x]`\nX: int = "a"\n' | put src/w.py; save x; g update-ref refs/remotes/origin/main HEAD
-g mv src/w.py src/v.py; printf 'Z = 1\n' >> "$R/src/v.py"; passes "3r a quote that was there is not asked, in a renamed file too"
+g mv src/w.py src/v.py; printf 'Z = 1\n' >> "$R/src/v.py"; passes "3r a quote that was there is not asked, in a renamed file too"; save x; g update-ref refs/remotes/origin/main HEAD
 printf '# as in `# type: ignore[x]`\nX: int = "a"\n' | put src/w.py; fails "3r1 and one more of it is, alone" "src/w.py:1:" "quotes an excuse"; says "src/v.py:1" && bad "3r2" || ok "3r2 with the old one not named"
+rm "$R/src/w.py"; printf '# as in `# type: ignore[x]`\nX: int = "a"\n' | put src/a0.py; fails "3r3 nor where the new one sorts ahead of it" "src/a0.py:1:" "quotes an excuse"; says "src/v.py:1" && bad "3r4" || ok "3r4 with the old one not named"
+printf '# type: ignore[x]\nX: int = "a"\n' | put src/v.py; save x -m "Lint-change: a try"; fails "3r5 and one added as the old one is made real is asked too, whatever the trailer" "src/a0.py:1:" "quotes an excuse"
 
 # 4. what was there is not asked, until its line changes
 repo; python; printf 'X: int = "a"  # type: ignore[assignment]\nY: int = "a"  # pyright: ignore[reportAssignmentType]\n' | put src/o.py; run --baseline; main

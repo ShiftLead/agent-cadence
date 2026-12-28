@@ -444,6 +444,7 @@ SETTLED = ("select", "ignore", "extend-ignore", "extend-select")   # what check_
 ENABLED_RE = re.compile(r"linter\.rules\.enabled = \[(.*?)\]", re.S)
 TARGET_RE = re.compile(r"^analyze\.target_version = (\d+)\.(\d+)$", re.M)   # the linter's own line says `none` for ruff's default
 CODE_RE = re.compile(r"\b[A-Z]+[0-9]+\b")
+CODES_RE = re.compile(r"[A-Z]+[0-9]+")   # in the codes WIDE_RE read, which ruff takes joined too (`F401E711`)
 UNREAD = ["*.ipynb"]                     # what the set never reads; the format check leaves *.md out too
 # An excuse as ruff reads one: codes parted by commas or spaces, a comma ahead of the first too, or none. A colon with no code after it excuses nothing.
 NOQA_RE = re.compile(r"#\s*(?i:noqa)(?:\s*:[\s,]*(?P<codes>[A-Z]+[0-9]+(?:[\s,]*[A-Z]+[0-9]+)*)(?=[\s,#]|$)|(?P<broken>\s*:)|(?=[\s#]|$))")
@@ -531,21 +532,25 @@ def quoted(comment: str, start: int) -> bool:
 class WideQuote:
     """An excuse of more than its line that a comment only quotes, though the tool obeys it."""
     key: tuple[str, str]        # its form, and its code or rule
-    place: str
+    path: str
+    row: int
     comment: str
 
 
-def quotes_added(more: Counter[tuple[str, str]], now: list[WideQuote], was: list[WideQuote]) -> tuple[Counter[tuple[str, str]], list[tuple[str, str]]]:
-    """Of the excuses of more than a line that a pull request adds (`more`): (those that are meant, those only quoted, as refusals)."""
-    quotes = (Counter(q.key for q in now) - Counter(q.key for q in was)) & more
-    had = Counter((q.key, q.comment) for q in was)
-    lines: list[str] = []
+def quotes_added(more: Counter[tuple[str, str]], now: list[WideQuote], was: list[WideQuote], came_from: dict[str, str | None]
+                 ) -> tuple[Counter[tuple[str, str]], list[tuple[str, str]]]:
+    """Of the excuses of more than a line that a pull request adds (`more`): (those that are meant, those only quoted, as refusals).
+    A quote is an old one where its file held the same comment, under this name or the one it came from; any other is asked, whatever went."""
+    there = Counter((q.key, q.path, q.comment) for q in was)
+    asked: list[WideQuote] = []
     for q in now:
-        if had[q.key, q.comment]:
-            had[q.key, q.comment] -= 1
-        elif quotes[q.key]:
-            lines.append(f"{q.place}: `{q.comment}` quotes an excuse, which is read as a real one")
-    return more - quotes, [("quoted-excuse", line) for line in dict.fromkeys(lines)]   # one that names two codes is said once
+        at = q.key, came_from.get(q.path, q.path) or "", q.comment
+        if there[at]:
+            there[at] -= 1
+        elif q.path in came_from:   # a file the pull request leaves alone adds none
+            asked.append(q)
+    lines = dict.fromkeys(f"{q.path}:{q.row}: `{q.comment}` quotes an excuse, which is read as a real one" for q in asked)   # one that names two codes is said once
+    return more - Counter(q.key for q in asked), [("quoted-excuse", line) for line in lines]
 
 
 def obeyed(m: re.Match[str], before: str) -> bool:
@@ -568,7 +573,7 @@ def narrowed(comment: str, start: int, gone: set[str]) -> str:
     group = "list" if m and m["form"] else "codes"
     if not m or not m[group]:
         return comment
-    codes = CODE_RE.findall(m[group]) if group == "codes" else [c.strip() for c in m[group].split(",") if c.strip()]
+    codes = CODES_RE.findall(m[group]) if group == "codes" else [c.strip() for c in m[group].split(",") if c.strip()]
     left = [c for c in dict.fromkeys(codes) if c not in gone]
     if left:
         return comment[:start + m.start(group)] + ", ".join(left) + comment[start + m.end(group):]
@@ -992,11 +997,11 @@ class Ruff:
             if m["form"] == "enable" or not obeyed(m, before):
                 continue
             form = f"# ruff: {m['form']}" if m["form"] else "# " + re.sub(r"\s*:\s*", ": ", m["noqa"].lower())
-            for code in CODE_RE.findall(m["list"] or m["codes"] or "") or ([] if m["form"] else [""]):
+            for code in (CODE_RE.findall(m["list"]) if m["form"] else CODES_RE.findall(m["codes"] or "")) or ([] if m["form"] else [""]):
                 self.wide[form, code] += 1
                 self.wide_at.setdefault((form, code), []).append(f"{path}:{row}")
                 if quoted(comment, m.start()):
-                    self.wide_quotes.append(WideQuote((form, code), f"{path}:{row}", comment))
+                    self.wide_quotes.append(WideQuote((form, code), path, row, comment))
         excuse = Excuse.read(before, comment)
         if excuse.named or excuse.marked:
             self.excuses[path, row] = excuse
@@ -1177,7 +1182,7 @@ class Ruff:
         if unread:
             raise CannotRun("", f"Python {sys.version.split()[0]} cannot read {some(sorted(unread))}, so its excuses cannot be written")
         whole = sorted({at for (_, code), places in self.wide_at.items() if not code for at in places})
-        quotes = sorted({q.place for q in self.wide_quotes if not q.key[1]})
+        quotes = sorted({f"{q.path}:{q.row}" for q in self.wide_quotes if not q.key[1]})
         if quotes:
             raise CannotRun("quoted-excuse", f"{some(quotes)}: the comment quotes an excuse of every rule in the file, which is read as a real one")
         if whole:
@@ -1607,7 +1612,7 @@ def type_excuses(text: str, path: str = "") -> tuple[list[TypeExcuse], Counter[t
             if alone and all(not line.strip() or line.lstrip().startswith("#") for line in lines[:row - 1]):
                 whole["# type: ignore", ""] += 1
                 if all(blanket):
-                    quotes.append(WideQuote(("# type: ignore", ""), f"{path}:{row}", comment))
+                    quotes.append(WideQuote(("# type: ignore", ""), path, row, comment))
             else:
                 of_line.append(TypeExcuse(row, before.strip(), comment, "", all(blanket)))
         for m in PYRIGHT_IGNORE_RE.finditer(comment):
@@ -1907,7 +1912,7 @@ class Basedpyright:
         at: dict[tuple[str, str], list[str]] = {}
         checked = set(self.paths())
         for path, old in sorted(base.came_from.items()):
-            before, whole, quotes = self.excuses_of(base.read(old) if old else None)
+            before, whole, quotes = self.excuses_of(base.read(old) if old else None, old or "")
             was += whole
             was_quotes += quotes
             if path not in checked:
@@ -1927,7 +1932,7 @@ class Basedpyright:
                     refused.append(("no-reason", f"{path}:{e.row}: `{e.comment}` gives no reason ({e.rule})"))
                 else:
                     refused.append(("type-ignore", f"{path}:{e.row}: `{e.comment}`"))
-        more, quoting = quotes_added(now - was, now_quotes, was_quotes)
+        more, quoting = quotes_added(now - was, now_quotes, was_quotes, base.came_from)
         return refused + quoting, [f"{some(at[key])}: `{' '.join(filter(None, key))}` over the whole {'function' if key[0].startswith('@') else 'file'}, one more than the merge-base has"
                                    for key in sorted(more)]
 
@@ -2709,7 +2714,7 @@ def compare(root: str, base: Base, lint: dict, tool: Ruff | None, js: Eslint | N
                 if not weaker:
                     weaker.append(f"the merge-base's ruff config cannot be read: {e.line}")
             more = Counter({(form, code): n for (form, code), n in (tool.wide - held).items() if not code or code in on})
-            more, quotes = quotes_added(more, tool.wide_quotes, held_quotes)
+            more, quotes = quotes_added(more, [q for q in tool.wide_quotes if not q.key[1] or q.key[1] in on], held_quotes, base.came_from)
             report.refused += quotes
             wide = [f"{some(tool.wide_at[form, code])}: `{form}` {'of ' + code if code else 'of every rule'}, one more than the merge-base has"
                     for form, code in sorted(more)]

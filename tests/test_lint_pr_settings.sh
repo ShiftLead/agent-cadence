@@ -110,6 +110,7 @@ holds "one inside brackets, in the first column" file-ignore 'from os import (\n
 holds "an indented disable" disable "if 1:\n    # ruff: disable[F401]\n    import os\n    $E\n"
 holds "a disable inside brackets, in the first column" disable "from os import (\n# ruff: disable[F401]\n    path,\n$E\n)\n"
 holds "a disable inside brackets, at its block's indentation" disable "if 1:\n    from os import (\n    # ruff: disable[F401]\n        path,\n    )\n$E\n"
+holds "a code joined to another" noqa '# ruff: noqa: F811, F811F401\nimport os\n'
 holds "an ignore that trails code" ignore 'import os  # ruff: ignore[F401]\n'
 holds "an indented ignore" ignore 'if 1:\n    # ruff: ignore[F401]\n    import os\n'
 holds "an ignore inside brackets" ignore 'from os import (\n    # ruff: ignore[F401]\n    path,\n)\n'
@@ -127,19 +128,27 @@ for c in '`# ruff: noqa: F401`' '`# ruff: noqa`' '"# flake8: noqa: F401"' '`# ru
   printf '# as in %s\nimport os\n' "$c" | put src/b.py; fails "5h1 and the fault below it is reported" "imported but unused"; says "quotes an excuse" && bad "5h2 $c" || ok "5h2 with no word of a quote"
 done
 printf '# as in `# ruff: noqa: F401 `\nimport os\n' | put src/b.py; save x; g update-ref refs/remotes/origin/main HEAD
-g mv src/b.py src/q.py; passes "5i a quote that was there may move"
+g mv src/b.py src/q.py; passes "5i a quote that was there may move"; save x; g update-ref refs/remotes/origin/main HEAD
 printf '# as in `# ruff: noqa: F401 `\nimport os\n' | put src/r.py; fails "5i1 and one more of it is asked, alone" "src/r.py:1:" "quotes an excuse"; says "src/q.py:1" && bad "5i2" || ok "5i2 with the old one not named"
 printf '# ruff: noqa: F401\nimport os\n' | put src/r.py; fails "5i3 one that is meant beside an old quote is still one over a file" "one more than the merge-base has" "Excuse a fault on its own line"
+Q='# as in `# ruff: noqa: F401 `'
+rm "$R/src/r.py"; printf '%s\nimport os\n' "$Q" | put src/b.py; fails "5i4 a new one is named, not the same words in a later file that was there" "src/b.py:1: \`$Q\` quotes an excuse"; says "src/q.py:1" && bad "5i5" || ok "5i5 with the old one not named"
+printf '# ruff: noqa: F401\nimport os\n' | put src/q.py; save x -m "Lint-change: a try"
+fails "5i6 one added as an old one is made a real excuse is asked too, whatever the trailer" "src/b.py:1: \`$Q\` quotes an excuse"
+g rm -q -f src/b.py; save x; g update-ref refs/remotes/origin/main HEAD; printf '%s\nimport os\n' "$Q" | put src/q.py; fails "5i7 so is an excuse that is meant, put in quotes" "src/q.py:1: \`$Q\` quotes an excuse"
+back; g rm -q src/q.py; printf '%s\nimport os\n' "$Q" | put src/b.py; fails "5i8 and one added as a real one goes from another file" "src/b.py:1: \`$Q\` quotes an excuse"
+g reset -q --hard; printf '%s\nimport os\n' "$Q" | put src/q.py; cp "$R/ruff.toml" "$TMP/ruff.toml"; put ruff.toml <<< 'line-length = '; save x; g update-ref refs/remotes/origin/main HEAD
+cp "$TMP/ruff.toml" "$R/ruff.toml"; save x -m "Lint-change: a config that could not be read"; passes "5i9 with a merge-base ruff cannot read, a quote in a file left alone is not asked"
 python3 - "$DC/files/scripts" <<'P' && ok "5j each form of a noqa over a file that ruff obeys is read, with its codes, and none that it does not" || bad "5j"
 import sys
 sys.path.insert(0, sys.argv[1])
 import lint
 F, B = {"F401"}, {"F401", "E711"}   # as tried on ruff 0.16.3 (TD-463); {""}: every rule
-reads = {"": {""}, " why": {""}, "#": {""}, " `": {""}, ": F401": F, ":F401 why": F, ":,F401": F, ": F401, why": F, ": F401#": F, " : F401": F, ": F401, E711": B, ": F401 E711 `": B,
+reads = {"": {""}, " why": {""}, "#": {""}, " `": {""}, ": F401": F, ":F401 why": F, ":,F401": F, ": F401, why": F, ": F401#": F, " : F401": F, ": F401, E711": B, ": F401 E711 `": B, ": F401E711": B, ": F401, F401E711": B, ":, F401E711, E711": B,
          "`": None, ",": None, ".": None, ":": None, " :": None, ": why": None, ": F401`": None, ": F401.": None, ": F401, E711`": None, ": F401 E711x": None, ": F401, E711, E711`": None}
 def read(tail):
     m = lint.WIDE_RE.search(f"# `# ruff: noqa{tail}")
-    return m and (set(lint.CODE_RE.findall(m["codes"] or "")) or {""})
+    return m and (set(lint.CODES_RE.findall(m["codes"] or "")) or {""})
 wrong = [t for t, want in reads.items() if read(t) != want]
 sys.exit(f"read wrongly: {wrong}" if wrong else 0)
 P

@@ -1049,6 +1049,33 @@
   "stderr": "",
   "stdout": "\n{\n    \"version\": \"1.40.3\",\n    \"generalDiagnostics\": [\n        {\n            \"file\": \"<root>/src/w.py\",\n            \"severity\": \"error\",\n            \"message\": \"Type \\\"Literal['a']\\\" is not assignable to declared type \\\"int\\\"\\n\u00a0\u00a0\\\"Literal['a']\\\" is not assignable to \\\"int\\\"\",\n            \"range\": {\n                \"start\": {\n                    \"line\": 0,\n                    \"character\": 9\n                },\n                \"end\": {\n                    \"line\": 0,\n                    \"character\": 12\n                }\n            },\n            \"rule\": \"reportAssignmentType\"\n        }\n    ],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 1,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
  },
+ "6f0880811a840bcb": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.3\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 3,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
  "711301c986655207": {
   "exit": 1,
   "record": {
@@ -2122,5 +2149,32 @@
   },
   "stderr": "",
   "stdout": "\n{\n    \"version\": \"1.40.3\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
+ "fe13c389d70d47dc": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.3\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 3,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
  }
 }
