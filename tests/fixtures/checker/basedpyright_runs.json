@@ -833,6 +833,33 @@
   "stderr": "",
   "stdout": "\n{\n    \"version\": \"1.40.3\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 1,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
  },
+ "592088c13b83fe7e": {
+  "exit": 0,
+  "record": {
+   "files": {
+    "./src/a.py": [
+     {
+      "code": "reportOptionalMemberAccess",
+      "range": {
+       "endColumn": 33,
+       "lineCount": 1,
+       "startColumn": 28
+      }
+     },
+     {
+      "code": "reportReturnType",
+      "range": {
+       "endColumn": 14,
+       "lineCount": 1,
+       "startColumn": 11
+      }
+     }
+    ]
+   }
+  },
+  "stderr": "",
+  "stdout": "\n{\n    \"version\": \"1.40.3\",\n    \"generalDiagnostics\": [],\n    \"summary\": {\n        \"filesAnalyzed\": 2,\n        \"errorCount\": 0,\n        \"warningCount\": 0,\n        \"informationCount\": 0\n    }\n}\n"
+ },
  "6b1db697b986fc7f": {
   "exit": 0,
   "record": {
