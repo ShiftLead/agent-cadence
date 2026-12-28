@@ -74,6 +74,19 @@ run; says 'src/w.py:1: `# pyright: ignore[reportAssignmentType]` gives no reason
 put src/w.py <<< 'X: int = "a"  # pyright: ignore[reportAssignmentType] a trial'; passes "3e and with one it passes"
 put src/w.py <<< 'X: int = 1  # pyright: ignore[reportAssignmentType] a trial'; fails "3f one that excuses nothing fails" "reportUnnecessaryTypeIgnoreComment — Take away"
 
+# 3k. a comment that only quotes an excuse: its cure is a quote's where the checker obeys it, and it passes where it does not (TD-444)
+typed; I='# pyright: ignore[reportAssignmentType]'
+for c in "\`$I\`" "\"$I\"" '`# type: ignore[assignment]` here'; do
+  put src/w.py <<< "X: int = \"a\"  # as in $c"; fails "3k one that quotes $c, which the checker obeys, fails with the cure that fits" "src/w.py:1: \`# as in $c\` quotes an excuse" "quote it without its \`#\`"
+  says "say why after its codes" || says "Excuse a type error by its rule" && bad "3k1 $c" || ok "3k1 and not with the cure of an excuse that is meant"
+done
+for c in '`pyright: ignore[reportAssignmentType]`' '`# pyright: ignore[<rule>]`' '`# type: ignore[<rule>]`' '`# type: ignore`'; do
+  put src/w.py <<< "X = 1  # as in $c"; passes "3l one that quotes $c, which the checker does not obey, passes"
+  put src/w.py <<< "X: int = \"a\"  # as in $c"; fails "3l1 and the error beside it is reported" "reportAssignmentType"; says "quotes an excuse" && bad "3l2 $c" || ok "3l2 with no word of a quote"
+done
+put src/w.py <<< "X: int = \"a\"  # \`pyright: ignore\` as in $I"; fails "3m one that is meant, after a quote, is still asked for its reason" "gives no reason (reportAssignmentType)" "say why after its codes"
+put src/w.py <<< 'X: int = "a"  # as in `# type: ignore[a]`  # type: ignore[a]'; fails "3m1 and so is a type: ignore that is quoted and meant too" "Excuse a type error by its rule"
+
 # 4. what was there is not asked, until its line changes
 repo; python; printf 'X: int = "a"  # type: ignore[assignment]\nY: int = "a"  # pyright: ignore[reportAssignmentType]\n' | put src/o.py; run --baseline; main
 sed -i '1i Z = 1' "$R/src/o.py"; passes "4 an old excuse that moves is not asked"

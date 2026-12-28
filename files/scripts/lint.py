@@ -64,7 +64,8 @@ nothing is: --fix-stale takes both away. In an excuse of more than its line (`# 
 What goes from an excuse with no marker is counted apart, and its lines are named as they stood. ruff reads an excuse
 that a comment only quotes (`# noqa F401` in backticks) as a real one: where either command would have to rewrite it,
 it writes nothing and names the lines. A pull request that adds one with no reason fails, with the cure for a quote; a
-quoted form that ruff cannot read (`# noqa: F401` in backticks) excuses nothing, and passes.
+quoted form that ruff cannot read (`# noqa: F401` in backticks) excuses nothing, and passes. So too for the type checker:
+it obeys `# pyright: ignore[reportFoo]` and `# type: ignore[x]` in backticks, and not a list no rule can be in (`[<rule>]`).
 
 What a pull request may not do, against the merge-base of its base branch and its head (the working tree, by hand):
     - record more faults of a rule than the merge-base does, counted over the whole repo;
@@ -190,7 +191,7 @@ TYPES_RECORD = "docs/lint-types.json"    # the type checker's record of the erro
 SUPPRESSIONS = "docs/lint-suppressions.json"   # ESLint's: how many faults of each rule each file had: a tool's file
 TRAILER = "Lint-change"
 ADD_TRAILER = f"`git commit --amend --no-edit --trailer \"{TRAILER}: <why>\"`"
-UNQUOTE = ("quote it without its `#` (`noqa: F401`), and a marker without its brackets; or, where the excuse is meant, "
+UNQUOTE = ("quote it without its `#` (`noqa: F401`, `pyright: ignore[<rule>]`), and a marker without its brackets; or, where the excuse is meant, "
            "take the odd quote mark out of the comment")
 
 # What lint.py itself refuses, taught as a rule is.
@@ -248,8 +249,8 @@ OWN = {
         "why": "the next reader cannot tell an excuse that is right from one that was quick.",
         "cure": "`# noqa: <code> <why>`, or `# pyright: ignore[<rule>] <why>` for a type error; or cure the fault and take the excuse away."},
     "quoted-excuse": {
-        "lead": "Quote an excuse in a comment so that ruff does not read it as one.",
-        "why": "ruff obeys it although you only write about it, so it can hide a fault of its line.",
+        "lead": "Quote an excuse in a comment so that no tool reads it as one.",
+        "why": "ruff or the type checker obeys it although you only write about it, so it can hide a fault of its line.",
         "cure": f"{UNQUOTE}, and give the excuse its rule and its reason."},
     "type-ignore": {
         "lead": "Excuse a type error by its rule, with `# pyright: ignore[<rule>] <why>`.",
@@ -1434,8 +1435,10 @@ QUIET = (False, "none", "hint")          # the levels at which a rule reports no
 ENOUGH_TYPED = 80                        # the percentage of functions with every hint from which it is recommended
 AUTO_EXCLUDED = ["**/node_modules", "**/__pycache__", "**/.*", "**/__editable__.*"]   # by the checker, whatever the config says
 OWN_INTERPRETER = ("pythonPath", "venv", "venvPath")   # the config's keys that name one
-TYPE_IGNORE_RE = re.compile(r"#\s*type:\s*ignore(?=[\s\[]|$)")
-PYRIGHT_IGNORE_RE = re.compile(r"#\s*pyright:\s*ignore\s*\[(?P<rules>[^\]]*)\]")
+# An excuse as the checker reads one: a list with any other character in it, such as `[<rule>]`, voids the whole excuse. It obeys one in quotes or backticks too.
+RULE_LIST = r"\[(?P<rules>[\sA-Za-z0-9_,-]*)\]"
+TYPE_IGNORE_RE = re.compile(rf"#\s*type:\s*ignore(?:\s*{RULE_LIST}|(?=\s|$)(?!\s*\[))")
+PYRIGHT_IGNORE_RE = re.compile(rf"#\s*pyright:\s*ignore\s*{RULE_LIST}")
 PYRIGHT_SETS_RE = re.compile(r"^#\s*pyright:\s*(?!\s|ignore\b)(?P<what>.*)")
 
 Entries = dict[str, list[dict]]          # the record: {path: its errors, each a rule and a range with no line}
@@ -1537,24 +1540,36 @@ def unchecked_uses(text: str) -> int:
     return sum(used[name] for name in names)
 
 
-def type_excuses(text: str) -> tuple[list[tuple[int, str, str, str]], Counter[tuple[str, str]]]:
-    """A file's excuses for the type checker: ([(row, the line's text ahead of it, the comment, the rule it excuses with no
-    reason, "" for a `type: ignore`)], how often each form over the whole file, or a whole function, quiets it, by form and rule)."""
-    of_line: list[tuple[int, str, str, str]] = []
+@dataclass(frozen=True)
+class TypeExcuse:
+    """An excuse of a line for the type checker that a pull request may not add."""
+    row: int
+    before: str                 # the line's text ahead of the comment
+    comment: str
+    rule: str                   # the rule it excuses with no reason, "" for a `type: ignore`
+    quote: bool                 # whether the comment only quotes it, though the checker obeys it
+
+
+def type_excuses(text: str) -> tuple[list[TypeExcuse], Counter[tuple[str, str]]]:
+    """A file's excuses for the type checker: (those of a line, how often each form over the whole file, or a whole function,
+    quiets it, by form and rule)."""
+    of_line: list[TypeExcuse] = []
     whole: Counter[tuple[str, str]] = Counter({("@no_type_check", ""): unchecked_uses(text)})
     lines = split_lines(text)
     for row, before, comment in comments(text) if re.search(r"(?:type|pyright):", text) else ():
         alone = not before.strip()
-        if TYPE_IGNORE_RE.search(comment):
+        blanket = [quoted(comment, m.start()) for m in TYPE_IGNORE_RE.finditer(comment)]
+        if blanket:
             # ahead of the file's first statement it covers all of the file
             if alone and all(not line.strip() or line.lstrip().startswith("#") for line in lines[:row - 1]):
                 whole["# type: ignore", ""] += 1
             else:
-                of_line.append((row, before.strip(), comment, ""))
+                of_line.append(TypeExcuse(row, before.strip(), comment, "", all(blanket)))
         for m in PYRIGHT_IGNORE_RE.finditer(comment):
             after = MARKER_LIKE_RE.sub("", NOQA_RE.sub("", comment[m.end():]))
             if not re.search(r"\w", after):
-                of_line += [(row, before.strip(), comment, rule.strip()) for rule in m["rules"].split(",") if rule.strip()]
+                quote = quoted(comment, m.start())
+                of_line += [TypeExcuse(row, before.strip(), comment, rule.strip(), quote) for rule in m["rules"].split(",") if rule.strip()]
         sets = PYRIGHT_SETS_RE.search(comment) if alone else None
         for part in sets["what"].split(",") if sets else ():
             rule, given, level = (p.strip() for p in part.partition("="))
@@ -1853,19 +1868,21 @@ class Basedpyright:
             now += whole
             for key in +whole:
                 at.setdefault(key, []).append(path)
-            had = Counter((ahead, rule) for _, ahead, _, rule in before)
-            for row, ahead, comment, rule in lines:
-                if had[ahead, rule]:
-                    had[ahead, rule] -= 1
-                elif rule:
-                    refused.append(("no-reason", f"{path}:{row}: `{comment}` gives no reason ({rule})"))
+            had = Counter((e.before, e.rule) for e in before)
+            for e in lines:
+                if had[e.before, e.rule]:
+                    had[e.before, e.rule] -= 1
+                elif e.quote:
+                    refused.append(("quoted-excuse", f"{path}:{e.row}: `{e.comment}` quotes an excuse, which is read as a real one"))
+                elif e.rule:
+                    refused.append(("no-reason", f"{path}:{e.row}: `{e.comment}` gives no reason ({e.rule})"))
                 else:
-                    refused.append(("type-ignore", f"{path}:{row}: `{comment}`"))
+                    refused.append(("type-ignore", f"{path}:{e.row}: `{e.comment}`"))
         return refused, [f"{some(at[key])}: `{' '.join(filter(None, key))}` over the whole {'function' if key[0].startswith('@') else 'file'}, one more than the merge-base has"
                          for key in sorted(now - was)]
 
     @staticmethod
-    def excuses_of(data: bytes | None) -> tuple[list[tuple[int, str, str, str]], Counter[tuple[str, str]]]:
+    def excuses_of(data: bytes | None) -> tuple[list[TypeExcuse], Counter[tuple[str, str]]]:
         try:
             return type_excuses(read_source(data or b"")[0])
         except (ValueError, SyntaxError):
