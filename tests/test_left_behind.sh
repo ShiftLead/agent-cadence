@@ -107,6 +107,9 @@ pins waits "$OLD"; cp "$W/docs/ledger/TD-007.md" "$TMP/entry"; echo "no heading"
 both "a ledger that cannot be read, on an old pin, is an error" "left behind: waits — its ledger cannot be read" "so whether it waits on this repo is not known"
 pins waits "$NEW"; push "$W"; neither "  ... and on a pin that reads 4 it is not"
 cp "$TMP/entry" "$W/docs/ledger/TD-007.md"; pins waits "$OLD"; push "$W"
+mkdir "$TMP/bin"; printf '#!/bin/sh\ncase "$*" in "-C %s ls-tree "*) exit 1 ;; esac\nexec %s "$@"\n' "$W" "$(command -v git)" > "$TMP/bin/git"; chmod +x "$TMP/bin/git"
+out=$(PATH="$TMP/bin:$PATH" chk); rc=$?
+[ $rc = 1 ] && grep -q "left behind: waits — its ledger cannot be read (git could not list origin/main)" <<< "$out" && ok "a clone git cannot list is an error, never a repo with no ledger" || bad "unlisted rc=$rc: $out"
 
 # --- 5. what the row could not fetch, two at once, and no roster
 mk second; entry second TD-003 "**Blocked by:** mover#TD-001"; entry second TD-004 "**Blocked by:** mover#TD-002"; pins second "$OLD"; push "$TMP/second"
@@ -120,6 +123,10 @@ rm "$ROSTER"; neither "a move on a machine with no roster passes"
 mkdir "$TMP/reg2"; printf '/a\0b\n' > "$TMP/reg2/repos.txt"; out=$(AGENT_CADENCE_REG_DIR="$TMP/reg2" chk); rc=$?
 [ $rc = 1 ] && grep -q "left behind: this machine's roster cannot be read" <<< "$out" && ok "a roster that cannot be read is an error, never an empty one" || bad "bad roster rc=$rc: $out"
 cp "$TMP/roster" "$ROSTER"; sed -i '/second$/d' "$ROSTER"
+mk fresh; entry waits TD-007 "**Blocked by:** fresh#TD-001"; push "$W"; git -C "$TMP/fresh" commit -q --allow-empty -m none; git -C "$TMP/fresh" push -q origin HEAD:main
+git -C "$TMP/fresh" checkout -qb first; declares fresh 4; entry fresh TD-001; git -C "$TMP/fresh" add -A; git -C "$TMP/fresh" commit -qm first
+M="$TMP/fresh"; neither "a ledger that was not there before has not moved"; M="$TMP/mover"
+sed -i '/fresh$/d' "$ROSTER"; entry waits TD-007 "**Blocked by:** mover#TD-001"; push "$W"
 
 # --- 6. a clone as last fetched: the check reads the old pin, the row fetches the new one
 git clone -q "$TMP/waits.git" "$TMP/w2"; sed -i "s/$OLD/$NEW/" "$TMP/w2/docs/cadence.toml"; git -C "$TMP/w2" commit -qam bump; git -C "$TMP/w2" push -q origin main

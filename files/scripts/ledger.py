@@ -506,9 +506,9 @@ class Roster:
                 io = (lambda p: fls(str(root / p))), (lambda p: fread(str(root / p)))
             rel = ledger_at(root, io)
             led, arch = read_pair(rel, ARCHIVE_REL if rel == LEDGER_REL else None, io)
+            unlisted = f"git could not list {ref}" if has_ref and listed is None else ""
             # whether it has a ledger, read or not: a tree git could not list may hold one (TD-457)
-            there = led is not None or io[0](rel) is not None or PurePosixPath(rel).name in (io[0]("docs") or []) \
-                or (has_ref and listed is None)
+            there = bool(unlisted) or io[0](rel) is not None or PurePosixPath(rel).name in (io[0]("docs") or [])
             # The declared version first: a newer format's files may read as faulty to this one (TD-455). A directory
             # declares it in its README.md alone, so no text of a faulty entry file is taken for it.
             tops = {rel: led or "", ARCHIVE_REL: arch or ""} if rel == LEDGER_REL else \
@@ -517,7 +517,7 @@ class Roster:
             try:   # a ledger in a newer format is not read at all (TD-133): the block stays
                 for where, text in tops.items():
                     N.checked(text, where)
-                newer = v2_unread(rel, io)
+                newer = unlisted or v2_unread(rel, io)
             except N.FormatTooNew as e:
                 newer = str(e)
             if newer:
