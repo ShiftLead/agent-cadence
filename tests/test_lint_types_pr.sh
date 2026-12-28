@@ -74,6 +74,31 @@ run; says 'src/w.py:1: `# pyright: ignore[reportAssignmentType]` gives no reason
 put src/w.py <<< 'X: int = "a"  # pyright: ignore[reportAssignmentType] a trial'; passes "3e and with one it passes"
 put src/w.py <<< 'X: int = 1  # pyright: ignore[reportAssignmentType] a trial'; fails "3f one that excuses nothing fails" "reportUnnecessaryTypeIgnoreComment — Take away"
 
+# 3k. a comment that only quotes an excuse: its cure is a quote's where the checker obeys it, and it passes where it does not (TD-444)
+typed; I='# pyright: ignore[reportAssignmentType]'
+for c in "\`$I\`" "\"$I\"" '`# type: ignore[assignment]` here' '`# type: ignore [ty:some-rule_1]`'; do
+  put src/w.py <<< "X: int = \"a\"  # as in $c"; fails "3k one that quotes $c, which the checker obeys, fails with the cure that fits" "src/w.py:1: \`# as in $c\` quotes an excuse" "quote it without its \`#\`"
+  says "say why after its codes" || says "Excuse a type error by its rule" && bad "3k1 $c" || ok "3k1 and not with the cure of an excuse that is meant"
+done
+for c in '`pyright: ignore[reportAssignmentType]`' '`# pyright: ignore[<rule>]`' '`# type: ignore[<rule>]`' '`# type: ignore`'; do
+  put src/w.py <<< "X = 1  # as in $c"; passes "3l one that quotes $c, which the checker does not obey, passes"
+  put src/w.py <<< "X: int = \"a\"  # as in $c"; fails "3l1 and the error beside it is reported" "reportAssignmentType"; says "quotes an excuse" && bad "3l2 $c" || ok "3l2 with no word of a quote"
+done
+put src/w.py <<< "X: int = \"a\"  # \`pyright: ignore\` as in $I"; fails "3m one that is meant, after a quote, is still asked for its reason" "gives no reason (reportAssignmentType)" "say why after its codes"
+put src/w.py <<< 'X: int = "a"  # as in `# type: ignore[a]`  # type: ignore[a]'; fails "3m1 and so is a type: ignore that is quoted and meant too" "Excuse a type error by its rule"
+python3 - "$DC/files/scripts" <<'P' && ok "3n each form the checker obeys is seen, on a line and over a file, and none that it does not" || bad "3n"
+import sys
+sys.path.insert(0, sys.argv[1])
+import lint
+obeyed = ["", " why", "[]", "[a]", " [a]", "\t[a-b, c_1]", "[ty:x]", "[a:b, c]", "[a] [<b>]"]   # as tried on basedpyright 1.40.3 (TD-444)
+void = ["`", "[<a>]", " [<a>]", "[a.b]", " [a.b] why", "[a", " [a", "d"]
+wrong = [f for f in obeyed + void if bool(lint.type_excuses(f"X = 1  # type: ignore{f}\n")[0]) != (f in obeyed)
+         or bool(lint.type_excuses(f"# type: ignore{f}\nX = 1\n")[1]["# type: ignore", ""]) != (f in obeyed)]
+rules = {"[a]": ["a"], " [a-b, c_1]": ["a-b", "c_1"], "[a:b]": [], "[<a>]": [], "[a, <b>]": [], "[a.b]": []}
+wrong += [f for f, want in rules.items() if [e.rule for e in lint.type_excuses(f"X = 1  # pyright: ignore{f}\n")[0]] != want]
+sys.exit(f"read wrongly: {wrong}" if wrong else 0)
+P
+
 # 4. what was there is not asked, until its line changes
 repo; python; printf 'X: int = "a"  # type: ignore[assignment]\nY: int = "a"  # pyright: ignore[reportAssignmentType]\n' | put src/o.py; run --baseline; main
 sed -i '1i Z = 1' "$R/src/o.py"; passes "4 an old excuse that moves is not asked"
