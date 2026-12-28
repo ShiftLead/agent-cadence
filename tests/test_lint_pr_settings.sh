@@ -90,6 +90,29 @@ for c in 'ruff: noqa' 'flake8: noqa' 'ruff: noqa: F401' 'flake8: noqa: F401'; do
   printf '# a word  # %s\nimport os\n' "$c" | put src/b.py; fails "5 an added $c after another comment on a line with no code fails" "src/b.py:1: \`# ${c%: F401}\`" "one more than the merge-base has"
   printf 'if 1:\n    # %s\n    import os\n' "$c" | put src/b.py; fails "5 so does an indented one" "src/b.py:2: \`# ${c%: F401}\`" "one more than the merge-base has"
 done
+idle() {   # idle NAME TEXT: ruff does not obey the excuse in this file, and it is not counted (TD-462)
+  printf "$2" | put src/b.py; fails "5e ruff reports the fault beside $1" "F401"
+  says "one more than the merge-base has" && bad "5e and $1 is counted as an excuse" || ok "5e and $1 is not counted as an excuse"
+}
+holds() {   # holds NAME FORM TEXT: ruff obeys it, so the fault is not reported and the excuse is counted
+  printf "$3" | put src/b.py; fails "5f $1 is counted" "\`# ruff: $2\` of F401, one more than the merge-base has"
+  says "imported but unused" && bad "5f ruff obeys $1" || ok "5f ruff obeys $1"
+}
+E='# ruff: enable[F401]'
+idle "a file-ignore that trails code" 'import os  # ruff: file-ignore[F401]\n'
+idle "an indented file-ignore" 'if 1:\n    # ruff: file-ignore[F401]\n    import os\n'
+idle "a disable that trails code" "import os  # ruff: disable[F401]\n$E\n"
+idle "a disable that trails the line before" "X = 1  # ruff: disable[F401]\nimport os\n$E\n"
+idle "an ignore after another comment on a line with no code" '# a word  # ruff: ignore[F401]\nimport os\n'
+idle "an indented one" 'if 1:\n    # a word  # ruff: ignore[F401]\n    import os\n'
+holds "a file-ignore below the code" file-ignore 'import os\n# ruff: file-ignore[F401]\n'
+holds "one inside brackets, in the first column" file-ignore 'from os import (\n# ruff: file-ignore[F401]\n    path,\n)\n'
+holds "an indented disable" disable "if 1:\n    # ruff: disable[F401]\n    import os\n    $E\n"
+holds "a disable inside brackets, in the first column" disable "from os import (\n# ruff: disable[F401]\n    path,\n$E\n)\n"
+holds "a disable inside brackets, at its block's indentation" disable "if 1:\n    from os import (\n    # ruff: disable[F401]\n        path,\n    )\n$E\n"
+holds "an ignore that trails code" ignore 'import os  # ruff: ignore[F401]\n'
+holds "an indented ignore" ignore 'if 1:\n    # ruff: ignore[F401]\n    import os\n'
+holds "an ignore inside brackets" ignore 'from os import (\n    # ruff: ignore[F401]\n    path,\n)\n'
 printf '# ruff: noqa: F401\nimport os\n' | put src/b.py
 save x -m "Lint-change: a made file"; passes "5b with the trailer it passes"; g update-ref refs/remotes/origin/main HEAD
 g mv src/b.py src/c.py; passes "5c one that was there may move"
