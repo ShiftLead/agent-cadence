@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-28 — A superseded blocker whose replacement this machine cannot read is a note, not a decision
+Do: read an ℹ *is not checked* line of `ledger.py --check` that shows a chain (*superseded (a → b)*) as you read one on a direct blocker: keep the blocker, and where it names a newer `Ledgerboard:`, take an `agent-cadence bump` in this repo. `--pickable`, `new` and `set` may still say *decide this entry* there; run `--check` before you act on it.
+See: cadence.md §2.4.2, §2.12.2, §2.12.7; TD-458.
+
 ## 2026-12-28 — On GitLab, a merge request that is behind its target can merge
 Do: in a GitLab repo, run `adopt_repo_settings.sh --check`; where `automatic_rebase_enabled` is drift, put it to the person before `--apply`. Where it reads *not-checked*, look for *Enable automatic rebase prior to merge* in Settings, Merge requests. With it on, GitLab needs no rebase of a merge request that is only behind; one with a conflict still needs it, and so does one that touches the ledger (§2.5).
 See: cadence.md §4.7; TD-469.
