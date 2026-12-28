@@ -2336,7 +2336,8 @@ def _decide_fix(item_id: str, closed: bool) -> str:
             f"commit that, then {cmd}, then, if it is still open, {_done_command(item_id)}")
 
 
-def _decided_check(it, people, what, board=None, closed=False):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _decided_check(it: Any, people: list[str] | None, what: str, board: Any = None,  # a ledgerboard BoardItem and Board
+                   closed: bool = False) -> str | None:
     """Rule 3: a new or changed Decided: carries its `by <person>`, on People: where the board has one. A
     delegated one (ledgerboard v3.4, TD-292), `by <delegate> for <person> (<scope>)`, also stands only where
     ledgerboard's delegate_problem() finds no fault on ``board``, the board as the change leaves it: the item has
@@ -2374,7 +2375,8 @@ def _scoped(it):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
 _DECIDE_LEADS = {"context": "Context", "question": "Question", "recommended": "Recommended"}
 
 
-def _new_item_problem(it, people, gate_why, where, board=None, moved=False, closed=False):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _new_item_problem(it: Any, people: list[str] | None, gate_why: str | None, where: str,  # a ledgerboard BoardItem
+                      board: Any = None, moved: bool = False, closed: bool = False) -> str | None:  # and Board
     """Why ``it``, an open item no item of the base has, is not one `board_edit.py add` would write, or None:
     item_file_problem(), the gate's own fault for it (``gate_why``), a decide's detail block, its Decided:
     (rule 3). The message names ``where``. ``moved``: the repo's questions are on its entries, so `add` writes no
@@ -2400,7 +2402,8 @@ def _new_item_problem(it, people, gate_why, where, board=None, moved=False, clos
     return _decided_check(it, people, where, board, closed)
 
 
-def _added_and_closed(it, people, gated, where, board=None, moved=False):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _added_and_closed(it: Any, people: list[str] | None, gated: bool, where: str,  # a ledgerboard BoardItem
+                      board: Any = None, moved: bool = False) -> str | None:  # and Board
     """Why ``it``, a closed item no item of the base has, is not one the change added and closed through the
     writers (TD-275), or None. Its open form — the file with its `Closed:` line taken off, at `<id>.md` — must
     pass the new-item checks (_new_item_problem; the gate's `People:` test on a decide naming a gate, where

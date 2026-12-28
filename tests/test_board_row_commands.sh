@@ -77,7 +77,7 @@ fails_with() { case "$st" in "fail "*"$2"*) ok "$FORM: $1" ;; *) bad "$FORM: $1:
 passes() { st=$(row); case "$st" in "pass "*) ok "$FORM: $1: the row then passes" ;; *) bad "$FORM: $1, then the row: $st" ;; esac; }
 made() { git -C "$R" ls-files -o --exclude-standard "$B" | sed -n 's|.*/\([^/]*\)\.md$|\1|p'; }  # the item add just wrote
 
-for FORM in "scripts/" "agent-cadence run "; do
+cases() {  # every case, in the form FORM
   CONTEXT="TD-2"; MADE=""
   # an open item answered by someone who is not on People:, and one whose answer names nobody
   for by in " by Sam" ""; do
@@ -124,6 +124,17 @@ PY
   sed '/^- \*\*/d' "$R/$B/$ID.md" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' > "$R/$B/$NEW.md"; commit "by hand"
   st=$(row); fails_with "a question on a moved repo's board fails, naming ledger.py ask" "put the question on its entry with ledger.py ask"
   [ -z "$(commands "$st")" ] && ok "$FORM: a moved repo is given no board command" || bad "$FORM: moved: $st"
+}
+
+# the two forms share nothing, so they run at once; each one's PASS and FAIL lines are counted from its output, and
+# a form that stopped before its last case is a failure
+n=0
+for FORM in "scripts/" "agent-cadence run "; do n=$((n+1)); { cases; echo "END"; } > "$TMP/out.$n" 2>&1 & done
+wait
+for i in 1 2; do
+  grep -v '^END$' "$TMP/out.$i"
+  PASS=$((PASS + $(grep -c '^PASS: ' "$TMP/out.$i"))); FAIL=$((FAIL + $(grep -c '^FAIL: ' "$TMP/out.$i")))
+  [ "$(tail -n1 "$TMP/out.$i")" = END ] || bad "form $i stopped before its last case"
 done
 
 echo; echo "$PASS passed, $FAIL failed"
