@@ -1061,11 +1061,12 @@ def said_unread(lines: list[str], own: os.PathLike[str] | None, e: Exception) ->
     """Whether attention()'s ``lines`` already say ``e``, met on reading one's own layer file ``own`` (None: ``e`` is
     own_layer()'s, of the setting itself): the same layer with the same reason (TD-451). A line about another layer,
     or another fault of this one, does not say it."""
+    from pathlib import Path
     if own is None:
-        return any(str(e) in ln for ln in lines)
+        return bool(str(e)) and any(str(e) in ln for ln in lines)
     why = getattr(e, "strerror", None) or str(e)
     told = [re.fullmatch(r"• layer \d+: (.+) \(own\) — not read: cannot read \((.*)\)", ln) for ln in lines]
-    return any(m and os.path.expanduser(m[1]) == str(own) and m[2] == why for m in told)
+    return any(m and Path(os.path.expanduser(m[1])) == Path(own) and m[2] == why for m in told)
 
 
 def report_line(rep: dict) -> str:

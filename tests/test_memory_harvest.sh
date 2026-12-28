@@ -305,6 +305,10 @@ if "stamp" in sys.argv:
 if "layer" in sys.argv:   # the layer reader's own open() of each layer named after the word
     real, refused = open, sys.argv[sys.argv.index("layer") + 1:]
     cadence_layer.open = lambda p, *a, **k: refuse() if str(p) in refused else real(p, *a, **k)
+if "setting" in sys.argv:   # own_layer()'s read of the setting alone, with a message no line has, or none
+    def own_layer():
+        raise RuntimeError(*sys.argv[sys.argv.index("setting") + 1:])
+    cadence_layer.own_layer = own_layer
 print("\n".join(N.own_layer_lines(False)))
 EOF
 }
@@ -320,6 +324,24 @@ printf '[[layers]]\npath = "%s"\n[[layers]]\npath = "%s"\n' "$TMP/l1.md" "$TMP/l
 out=$(stamp_lines stamp layer "$TMP/l1.md")
 grep -qF "l1.md (own) — not read: cannot read (Permission denied)" <<< "$out" && [ "$(grep -cF "$UNREAD" <<< "$out")" = 1 ] \
   && ok "26p another layer unreadable for the same reason does not hide it" || bad "26p '$out'"
+printf '[[layers]]\npath = "~/.//l4.md"\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"; echo "# t" > "$HOME/l4.md"
+out=$(stamp_lines stamp layer "$HOME/.//l4.md")
+[ "$(grep -c . <<< "$out")" = 1 ] && grep -qF "l4.md (own) — not read: cannot read" <<< "$out" && ok "26r nor is one whose path is written with ~ and //" || bad "26r '$out'"
+rm "$HOME/l4.md"
+out=$(python3 - "$DC/files/scripts" "$HOME/l4.md" <<'EOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from cadence_layer import said_unread
+own = Path(sys.argv[2])
+line = f"• layer 1: {own} (own) — not read: cannot read (Input/output error)"
+print(said_unread([line], own, PermissionError(13, "Permission denied")), said_unread([line], own, OSError(5, "Input/output error")))
+EOF
+)
+[ "$out" = "False True" ] && ok "26s the same layer unreadable for another reason does not hide it" || bad "26s '$out'"
+printf '[[layers]]\npath = "%s"\n' "$TMP/l2.md" > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+out=$(stamp_lines setting "new fault")$(stamp_lines setting)
+[ "$(grep -c "harvest stamp not read — RuntimeError" <<< "$out")" = 2 ] && ok "26t a fault of the setting no line says is said, with or without a message" || bad "26t '$out'"
 echo 'layers = 3' > "$AGENT_CADENCE_REG_DIR/cadence.toml"; out=$(stamp_lines)
 [ "$(grep -c . <<< "$out")" = 1 ] && grep -q "^⚠ not read — " <<< "$out" && ok "26q a setting that cannot be read is said once" || bad "26q '$out'"
 mv "$TMP/one.toml" "$AGENT_CADENCE_REG_DIR/cadence.toml"
