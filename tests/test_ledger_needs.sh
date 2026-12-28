@@ -287,6 +287,7 @@ parts, whole = json.load(open(sys.argv[1])), open(sys.argv[2]).read()
 lines = lambda t: [x for x in t.split("\n") if x.strip()]
 assert len(whole) > 4096 and len(parts) > 1 and all(0 < len(p) <= 4096 for p in parts), [len(p) for p in parts]
 assert [x for p in parts for x in lines(p)] == lines(whole)
+assert all(len(a) + 1 + len(lines(b)[0]) > 4096 for a, b in zip(parts, parts[1:])), "a part had room for the next line"
 P
 for how in http status; do for n in 1 2; do
     telegram long $n $how > "$TMP/tg1"; rc=$?
@@ -302,6 +303,7 @@ got = parts("first\n" + long + "\nlast")
 assert all(0 < units(p) <= 4096 for p in got) and "".join(got).replace("\n", "") == "first" + long + "last", [units(p) for p in got]
 assert parts("x" * 4096) == ["x" * 4096]
 assert parts("x" * 4096 + "\n\n \n" + "y") == ["x" * 4096, "y"]   # no blank piece
+assert parts("h\n" + "b" * 4094 + "\nc") == ["h\n" + "b" * 4094, "c"]   # a line that ends at the limit stays
 P
 ) && ok "Telegram's parts: a line over the limit is cut inside, no emoji is split, no part is blank" || bad "telegram_parts: $out"
 

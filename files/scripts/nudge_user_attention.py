@@ -4,8 +4,8 @@
 """Due-date nudges for docs/user_attention.md items, delivered to any channel.
 
 Reads the user-attention board, finds unchecked items whose optional
-``Due: YYYY-MM-DD`` marker is today or past, and pushes ONE message listing
-them, with what is on or past its due day on the ledger of the board's repo (TD-434). On Mondays
+``Due: YYYY-MM-DD`` marker is today or past, and pushes ONE message (Telegram: in
+parts, when long) listing them, with what is on or past its due day on the ledger of the board's repo (TD-434). On Mondays
 it additionally appends a full-board summary (including
 items with no due date) and all that waits on the person on that ledger. An entry whose question an
 open board item asks is there as the item alone. A moved repo (``Ledgerboard: 4``) may have no board:
@@ -544,7 +544,7 @@ def telegram_parts(text: str) -> list[str]:
     parts, rest = [], text.strip()
     while rest:
         head = rest.encode("utf-16-le")[:2 * TELEGRAM_MAX].decode("utf-16-le", "ignore")  # ignore: half an emoji at the cut
-        if head != rest and "\n" in head:
+        if head != rest and rest[len(head)] != "\n" and "\n" in head:
             head = head[:head.rindex("\n")]
         parts.append(head.rstrip())
         rest = rest[len(head):].lstrip()
