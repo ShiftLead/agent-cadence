@@ -129,6 +129,8 @@ for c in '`# ruff: noqa: F401`' '`# ruff: noqa`' '"# flake8: noqa: F401"' '`# ru
 done
 printf '# as in `# ruff: noqa: F401 `\nimport os\n' | put src/b.py; save x; g update-ref refs/remotes/origin/main HEAD
 g mv src/b.py src/q.py; passes "5i a quote that was there may move"; save x; g update-ref refs/remotes/origin/main HEAD
+printf '# as in `# ruff: noqa: F401 `\n%.0s' 1 2 | put src/q.py; echo 'import os' >> "$R/src/q.py"; fails "5i0 a second one of the same words in its file is asked" "src/q.py:2: \`# as in" "quotes an excuse"; says "src/q.py:1:" && bad "5i0a" || ok "5i0a with the old one not named"; back
+printf '# as in `# ruff: noqa: T201 `\nprint(1)\n' | put src/t.py; passes "5i0b one of a code that is not on is the repo's own"; rm "$R/src/t.py"
 printf '# as in `# ruff: noqa: F401 `\nimport os\n' | put src/r.py; fails "5i1 and one more of it is asked, alone" "src/r.py:1:" "quotes an excuse"; says "src/q.py:1" && bad "5i2" || ok "5i2 with the old one not named"
 printf '# ruff: noqa: F401\nimport os\n' | put src/r.py; fails "5i3 one that is meant beside an old quote is still one over a file" "one more than the merge-base has" "Excuse a fault on its own line"
 Q='# as in `# ruff: noqa: F401 `'

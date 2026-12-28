@@ -244,6 +244,9 @@ for c in 'ruff: noqa' 'flake8: noqa'; do   # at the end of a line of code ruff o
   is src/a.py "import os  # $c$F401" "10g the fault beside a # $c that excuses nothing is recorded"; passes "10g and passes"
 done
 
+repo 'tiers = "bug, dead"'; run --baseline; put src/a.py <<< $'# ruff: noqa: F401F811\nimport os'; run --fix-stale
+is src/a.py $'# ruff: noqa: F401\nimport os' "10h of two codes joined to one another the stale one alone goes (TD-463)"
+
 # 11. an excuse a comment only quotes keeps its words: ruff reads it, so the line is named, and nothing is written (TD-388)
 repo 'tiers = "bug, dead"'; save x
 quotes() {   # quotes NAME TEXT [LINES]: neither command writes, and each names the lines
