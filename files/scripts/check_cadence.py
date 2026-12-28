@@ -2081,16 +2081,25 @@ def _board_diff(root, sha, path):  # noqa: ANN001, ANN202  [cadence-baseline: AN
     return removed, added
 
 
-def _show(root, sha, path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
-    """`path`'s text at `sha`, "" where that tree has no such file, None when git cannot read the commit."""
-    if git(["rev-parse", "--verify", "-q", f"{sha}^{{commit}}"], cwd=root) is None:
+class Unreadable(ValueError):
+    """What git cannot give of a commit: the commit, or a file its tree lists. Never a file that is not there."""
+
+
+def _show(root: str, sha: str, path: str) -> str | None:
+    """The text of ``path`` at ``sha``, or None where that tree has no such file. Raises Unreadable where git cannot read
+    the commit or the file, or the file is no text, so that no caller takes that for a file that is not there (TD-453)."""
+    listed = git(["ls-tree", "-z", "--full-tree", sha, "--", path], cwd=root)
+    if listed is None:
+        raise Unreadable(f"git cannot read the commit {sha}")
+    if listed.split()[1:2] != ["blob"]:
         return None
-    if git(["cat-file", "-e", f"{sha}:{path}"], cwd=root) is None:
-        return ""
     try:
-        return git(["show", f"{sha}:{path}"], cwd=root)
-    except UnicodeDecodeError:  # not text the board's reader reads: unreadable, not a crash
-        return None
+        text = git(["show", f"{sha}:{path}"], cwd=root)
+    except UnicodeDecodeError:
+        raise Unreadable(f"{path} at {sha} is not text") from None
+    if text is None:
+        raise Unreadable(f"git cannot read {path} at {sha}")
+    return text
 
 
 # --- the board as a directory (ledgerboard v3.0, TD-263) ------------------------------------------------------
@@ -2153,7 +2162,8 @@ def _board_tree(root, sha, files=()):  # noqa: ANN001, ANN202  [cadence-baseline
 def moved_at(root: str, sha: str) -> bool:
     """Whether the repo at ``sha`` is a moved one, its ledger declaring ``Ledgerboard: 4``: what needs the person is on
     its entries, and its board, if it has one, holds notes alone (TD-395). A PR is judged by its base's answer; the one
-    that moves the repo has a base that is not and a head that is."""
+    that moves the repo has a base that is not and a head that is. A ledger with no README.md has not moved; raises
+    Unreadable where that cannot be told."""
     import ledger as L  # sibling SYNC script
     return L.is_moved(_show(root, sha, LEDGER_README))
 
@@ -2162,10 +2172,14 @@ def _asking_tree(root: str, sha: str, files: Iterable[str] = ()) -> dict[str, st
     """The board tree whose README.md says at ``sha`` who may be asked, who may answer for them and what answers nothing
     (`People:`, `Delegates:`, `Not answers:`): the board's own, or in a moved repo one made of the
     ledger's lines, which board_of() then reads alike. None when it cannot be read."""
-    if not moved_at(root, sha):
-        return _board_tree(root, sha, files)
+    try:
+        if not moved_at(root, sha):
+            return _board_tree(root, sha, files)
+        readme = _show(root, sha, LEDGER_README)
+    except Unreadable:
+        return None
     lb = _lb()
-    return {f"{BOARD_DIR}/{lb.BOARD_README}": "\n".join(lb._ledger_lines(_show(root, sha, LEDGER_README) or ""))}
+    return {f"{BOARD_DIR}/{lb.BOARD_README}": "\n".join(lb._ledger_lines(readme or ""))}
 
 
 def _as_v3(board, tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
@@ -2611,7 +2625,10 @@ def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) 
     """(class, detail) for one direct commit; class is stamp | board-append | board-edit | board-v2 | unnumbered | fail
     (ledgerboard v3.0: the board is a directory, TD-263). In a moved repo (TD-396) the stamps are the ledger's README.md's
     too, and a service account files an entry with no number in place of a board item."""
-    moved = bool(files) and moved_at(root, f"{sha}^")
+    try:
+        moved = bool(files) and moved_at(root, f"{sha}^")
+    except Unreadable as e:
+        return "fail", f"whether the repo had moved cannot be told: {e}"
     if moved and files == [LEDGER_README]:
         diff = _board_diff(root, sha, LEDGER_README)
         changed = [x for x in (diff[0] + [a for _, a in diff[1]] if diff else []) if x.strip()]
@@ -3181,8 +3198,11 @@ def _asking_touched(pr: dict[str, Any], root: str | None, old: str | None, new: 
     touched = {f for f in pr.get("files") or [] if f in asks}
     if root and old and new:
         touched |= set(_gone(root, old, new, asks))
-        if not (moved_at(root, old) or moved_at(root, new)):
-            touched.discard(LEDGER_README)
+        try:
+            if LEDGER_README in touched and not (moved_at(root, old) or moved_at(root, new)):
+                touched.discard(LEDGER_README)
+        except Unreadable:
+            pass   # it stays touched, and board_grants_changed() finds the same end unreadable: None, an unknown row
     elif root and pr["state"] == "merged":
         touched.discard(LEDGER_README)   # out of reach, and the row only warns: not checked, as the gates row's
     return touched
@@ -3224,16 +3244,9 @@ PART_OF_RE = r"^\*\*Part of:\*\*\s*({})\b"   # with the id's shape, which entry_
 RECORD_LINE_RE = re.compile(r"^\*\*(Reach|Go by):\*\*[ \t]*(.*?)[ \t]*$", re.M)
 
 
-def _show(root, sha, path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
-    """The text of ``path`` at ``sha``, or None where the tree has no such file."""
-    if git(["cat-file", "-e", f"{sha}:{path}"], cwd=root) is None:
-        return None
-    return git(["show", f"{sha}:{path}"], cwd=root)
-
-
-def _far_globs(root, sha):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _far_globs(root: str, sha: str) -> tuple[list[str], str | None]:
     """(globs, why) from the [far-reaching] table of docs/cadence.toml at ``sha`` (TD-281 rule 5): ([], why)
-    with no file, no table or no tomllib; raises ValueError naming a table cadence_config would refuse."""
+    with no file, no table or no tomllib; raises ValueError naming a table cadence_config would refuse, or what git cannot read."""
     here = os.path.dirname(os.path.abspath(__file__))
     if here not in sys.path:
         sys.path.insert(0, here)
@@ -3273,8 +3286,8 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
     if not root:
         return row("reach", "unknown", "no clone to read the base from")
     old, new, why = pr_ends(pr, root)
-    if why:
-        return row("reach", "na" if pr["state"] == "merged" and "not in this clone" in why else "unknown",
+    if why or not old or not new:
+        return row("reach", "na" if pr["state"] == "merged" and "not in this clone" in (why or "") else "unknown",
                    f"reach not checked: {why}")
     try:
         globs, gwhy = _far_globs(root, old)

@@ -2,7 +2,8 @@
 # TD-395: the cadence check in a moved repo, one whose ledger declares `Ledgerboard: 4` at the PR's base, so that what
 # needs the person is on its entries and no board item stands beside it: the `gates` row, the review row's
 # `person-write` carve-out (check_cadence.py row_person_write_pr), the `person`, `reach` and `board` rows, and the PR that
-# moves a repo, with what the default branch has gained since it was made (TD-452). Every write is made by ledgerboard's own planners, then landed as a commit the rows read.
+# moves a repo, with what the default branch has gained since it was made (TD-452), and what is unreadable beside what is
+# not there (TD-453). Every write is made by ledgerboard's own planners, then landed as a commit the rows read.
 # The verdicts' own cases are ledgerboard's fixtures (test_ledgerboard_fixtures.sh); a repo that has not moved is
 # test_gates_row.sh's, test_lift_pr.sh's, test_board_delegates.sh's and test_reach_row.sh's.
 # Offline: temp git repos, a stub forge, a temp HOME; dates derive from the run date (TD-24).
@@ -369,7 +370,7 @@ for act, made in writes.items():
     check(f"person {act}: the review row passes with no comment, as person-write", got["status"] == "pass" and got.get("carve_out") == "person-write", got)
     for name, other in (("code", OTHER), ("a docs file", {"docs/note.md": "changed\n"})):
         expect(f"person {act}, with {name} changed: review", "review", pr(made, other, title=P(act)), "fail", "does not pass as one")
-expect("a file that is no text beside it: review", "review", pr(yes, {"pic.bin": b"\xff\x00"}, title=P("answer TD-002")), "fail")
+expect("a file that is no text beside it: review", "review", pr(yes, {"pic.bin": b"\xff\x00"}, title=P("answer TD-002")), "fail", "row_person_write_pr: Unreadable: pic.bin")
 for path, after in (("crlf.txt", "one\ntwo\n"), ("docs/crlf.md", "one\ntwo\n"), ("docs/odd.md", "odd \ufffd\n")):
     expect(f"{path} rewritten in bytes the texts do not show: review", "review", pr(yes, {path: after}, title=P("answer TD-002")), "fail", path)
 os.umask(0o022)
@@ -579,6 +580,60 @@ put({"docs/cadence.toml": '[far-reaching]\npaths = ["src.txt"]\n', "docs/reviews
 publish("reach")
 expect("a Go by one the ledger's People: lists passes the reach row", "reach", pr(OTHER, title="TD-020: b"), "pass", "Go is by Robin")
 expect("a Go by one it does not list fails it", "reach", pr(OTHER, title="TD-021: b"), "fail", "not on the ledger's People: (Pat, Robin)")
+
+# --- 7c. a file that is not there, one that is no text and a commit git does not have are three things (TD-453)
+def reads(fn, *args):
+    """What ``fn`` gives in this repo, or the words of its refusal."""
+    try:
+        return fn(os.getcwd(), *args)
+    except C.Unreadable as e:
+        return f"unreadable: {e}"
+
+
+LR, NO_COMMIT, FIRST = "docs/ledger/README.md", "0" * 40, git("rev-list", "--max-parents=0", "origin/main")
+bare = pr({LR: None})["head_sha"]          # as a v1 ledger, which has none
+odd = pr({LR: b"Ledgerboard: 4\n\xff\n"})
+gone = pr({"src.txt": "its object is lost\n"})["head_sha"]
+blob = git("rev-parse", f"{gone}:src.txt")
+fresh()
+os.remove(f".git/objects/{blob[:2]}/{blob[2:]}")
+for what, fn, args, want in (
+        ("_show: a file gives its text", C._show, (FIRST, "src.txt"), "code\n"),
+        ("a missing file gives None", C._show, (FIRST, "none.txt"), None),
+        ("a directory is no file", C._show, (FIRST, "docs"), None),
+        ("a file that is no text is unreadable", C._show, (FIRST, "pic.bin"), f"unreadable: pic.bin at {FIRST} is not text"),
+        ("a file whose object is lost is unreadable", C._show, (gone, "src.txt"), f"unreadable: git cannot read src.txt at {gone}"),
+        ("a commit git does not have is unreadable", C._show, (NO_COMMIT, "src.txt"), f"unreadable: git cannot read the commit {NO_COMMIT}"),
+        ("moved_at: a moved ledger", C.moved_at, (FIRST,), True),
+        ("a ledger with no README.md has not moved", C.moved_at, (bare,), False),
+        ("one whose README.md is no text cannot be told", C.moved_at, (odd["head_sha"],), f"unreadable: {LR} at {odd['head_sha']} is not text"),
+        ("nor can a commit git does not have", C.moved_at, (NO_COMMIT,), f"unreadable: git cannot read the commit {NO_COMMIT}"),
+        ("_asking_tree: with no ledger README.md it is the board's", C._asking_tree, (bare,), C._board_tree(os.getcwd(), bare)),
+        ("with one that is no text it is None", C._asking_tree, (odd["head_sha"],), None),
+        ("and at a commit git does not have", C._asking_tree, (NO_COMMIT,), None),
+        ("_far_globs: with no settings file nothing is far-reaching", C._far_globs, (FIRST,), ([], "the base has no docs/cadence.toml")),
+        ("a base git does not have is not read as that", C._far_globs, (NO_COMMIT,), f"unreadable: git cannot read the commit {NO_COMMIT}")):
+    got = reads(fn, *args)
+    check(what, got == want, got)
+# the first commit as a merged PR's: its parent is a commit git does not have
+rootless = {"number": 5, "ref": "#5", "state": "merged", "merge_sha": FIRST, "head_sha": FIRST, "files": ["src.txt"],
+            "title": P("answer TD-002"), "created_at": NOW.isoformat(), "merged_at": NOW.isoformat()}
+expect("a base git does not have: the reach row is unknown", "reach", {**rootless, "title": "TD-020: b"}, "unknown", "git cannot read the commit")
+expect("the review row takes no carve-out and says why", "review", rootless, "fail", "the ledger's version: Unreadable")
+expect("the person row cannot rule a change out", "person", {**rootless, "files": [LR]}, "unknown", "cannot be ruled out")
+expect("and has nothing to read where no preamble is touched", "person", {**rootless, "files": ["docs/note.md"]}, "na")
+expect("a ledger README.md that is no text: the person row is unknown", "person", odd, "unknown", "cannot be ruled out")
+got = C.classify_direct(os.getcwd(), FIRST, "x", ["docs/user_attention/README.md"])
+check("direct: a commit whose parent cannot be read fails, naming it", got[0] == "fail" and "cannot be told" in got[1], got)
+
+for what, path in (("design's review record", "docs/reviews/TD-002.md"), ("build's entry", at("TD-020"))):
+    before = git("rev-parse", "origin/main")
+    fresh()
+    put({path: b"\xff\n"})
+    publish("no text")
+    (got,) = C._pr_rows(pr(OTHER, title="TD-020: b"), os.getcwd(), ("reach",))   # which makes a row that trips unknown
+    check(f"a {what} that is no text: the reach row is unknown", got["status"] == "unknown" and f"{path} at" in got["detail"], got)
+    git("update-ref", "refs/remotes/origin/main", before)
 
 # --- 8. the pull request that moves a repo
 BOARD = "docs/user_attention"
