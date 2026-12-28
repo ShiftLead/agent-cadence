@@ -58,7 +58,7 @@ import sys
 sys.path.insert(0, sys.argv[1])
 import lint
 newer = "from typing import (no_type_check as q,\n    cast)\nX = 1  # type: ignore[x] why\n@q\ndef f(): pass\nif 1: import re; q(f)\nmatch 1 2:\n    pass\n"
-lines, whole = lint.Basedpyright.excuses_of(newer.encode())
+lines, whole, _ = lint.Basedpyright.excuses_of(newer.encode())
 torn = lint.Basedpyright.excuses_of(b"no_type_check = (")   # no Python at all: a run names that by itself
 uses = {"if 1: from typing import no_type_check as q\n@q\ndef f(): pass\n@q\ndef g(): pass\n": 2, "from typing import no_type_check as q\nx.q(q=1)\n": 0,
         "import typing\ny = typing.no_type_check\nz = typing.no_type_check\n": 2, "if 1: from typing import no_type_check\n": 0}
@@ -98,6 +98,24 @@ rules = {"[a]": ["a"], " [a-b, c_1]": ["a-b", "c_1"], "[a:b]": [], "[<a>]": [], 
 wrong += [f for f, want in rules.items() if [e.rule for e in lint.type_excuses(f"X = 1  # pyright: ignore{f}\n")[0]] != want]
 sys.exit(f"read wrongly: {wrong}" if wrong else 0)
 P
+
+# 3o. a comment of its own at the top of a file that only quotes `# type: ignore`, which is then one over the whole file (TD-463)
+typed
+for c in '`# type: ignore[x]`' '"# type: ignore[x]" here' '`# type: ignore `'; do
+  printf '# as in %s\nX: int = "a"\n' "$c" | put src/w.py; fails "3o one over a file that quotes $c, which the checker obeys, fails with the cure that fits" "src/w.py:1: \`# as in $c\` quotes an excuse" "quote it without its \`#\`"
+  says "over the whole file" || says "imported but unused" || says "reportAssignmentType" && bad "3o1 $c" || ok "3o1 and not as an excuse that is meant, nor is the error it hides reported"
+done
+save x -m "Lint-change: a try"; fails "3o2 and no trailer lets it through" "src/w.py:1: \`# as in" "quotes an excuse"
+g reset -q --hard origin/main
+for c in '`# type: ignore`' '`# type: ignore[<rule>]`' '`# pyright: basic`'; do
+  printf '# as in %s\nX = 1\n' "$c" | put src/w.py; passes "3p one over a file that quotes $c, which the checker does not obey, passes"
+done
+printf '# as in `# type: ignore[a]`  # type: ignore[a]\nX: int = "a"\n' | put src/w.py; fails "3q one that is quoted and meant too is still one over a file" "over the whole file, one more than the merge-base has"
+printf '# as in `# type: ignore[x]`\nX: int = "a"\n' | put src/w.py; save x; g update-ref refs/remotes/origin/main HEAD
+g mv src/w.py src/v.py; printf 'Z = 1\n' >> "$R/src/v.py"; passes "3r a quote that was there is not asked, in a renamed file too"; save x; g update-ref refs/remotes/origin/main HEAD
+printf '# as in `# type: ignore[x]`\nX: int = "a"\n' | put src/w.py; fails "3r1 and one more of it is, alone" "src/w.py:1:" "quotes an excuse"; says "src/v.py:1" && bad "3r2" || ok "3r2 with the old one not named"
+rm "$R/src/w.py"; printf '# as in `# type: ignore[x]`\nX: int = "a"\n' | put src/a0.py; fails "3r3 nor where the new one sorts ahead of it" "src/a0.py:1:" "quotes an excuse"; says "src/v.py:1" && bad "3r4" || ok "3r4 with the old one not named"
+printf '# type: ignore[x]\nX: int = "a"\n' | put src/v.py; save x -m "Lint-change: a try"; fails "3r5 and one added as the old one is made real is asked too, whatever the trailer" "src/a0.py:1:" "quotes an excuse"
 
 # 4. what was there is not asked, until its line changes
 repo; python; printf 'X: int = "a"  # type: ignore[assignment]\nY: int = "a"  # pyright: ignore[reportAssignmentType]\n' | put src/o.py; run --baseline; main
