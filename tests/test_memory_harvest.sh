@@ -286,6 +286,65 @@ rep=$(python3 "$DC/files/scripts/nudge_user_attention.py" --report 2>&1); rrc=$?
 [ "$rc" = 0 ] && [ "$(sed -n 7p "$TMP/l2.md")" = "Harvested: $TODAY ($NREAD repos)" ] && grep -qxF "Harvested: 2020-01-01 (example)" "$TMP/l2.md" \
   && [ "$rrc" = 0 ] && [ -n "$rep" ] && ! grep -qiE "memory harvest|harvest stamp|Harvested:" <<< "$rep" \
   && ok "26m a fresh stamp under an old fenced example: the report says nothing of the harvest" || bad "26m rc=$rc/$rrc '$rep' $(cat "$TMP/l2.md")"
+# TD-451: a stamp that cannot be read is said beside any other line about the layers, and once: not again where the
+# line above already says the same failure. A chmod would not stop root, so the read is made to raise:
+# `stamp` the stamp's, `layer <path>…` the layer reader's own of each path.
+stamp_lines() {
+  python3 - "$DC/files/scripts" "$@" <<'EOF'
+import errno
+import os
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import cadence_layer
+import nudge_user_attention as N
+def refuse(*_a, **_k):
+    raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), "f")
+if "stamp" in sys.argv:
+    Path.read_text = refuse
+if "layer" in sys.argv:   # the layer reader's own open() of each layer named after the word
+    real, refused = open, sys.argv[sys.argv.index("layer") + 1:]
+    cadence_layer.open = lambda p, *a, **k: refuse() if str(p) in refused else real(p, *a, **k)
+if "setting" in sys.argv:   # own_layer()'s read of the setting alone, with a message no line has, or none
+    def own_layer():
+        raise RuntimeError(*sys.argv[sys.argv.index("setting") + 1:])
+    cadence_layer.own_layer = own_layer
+print("\n".join(N.own_layer_lines(False)))
+EOF
+}
+UNREAD="⚠ harvest stamp not read — PermissionError"
+out=$(stamp_lines stamp)
+grep -qF "l2.md (own, not in a git clone" <<< "$out" && [ "$(grep -cF "$UNREAD" <<< "$out")" = 1 ] \
+  && ok "26n a stamp not read is said beside a line about the same layer" || bad "26n '$out'"
+out=$(stamp_lines stamp layer "$TMP/l2.md")
+[ "$(grep -c . <<< "$out")" = 1 ] && grep -qF "l2.md (own) — not read: cannot read (Permission denied)" <<< "$out" \
+  && ok "26o a layer file already said unreadable for the same reason is said once" || bad "26o '$out'"
+cp "$AGENT_CADENCE_REG_DIR/cadence.toml" "$TMP/one.toml"; echo "# first" > "$TMP/l1.md"
+printf '[[layers]]\npath = "%s"\n[[layers]]\npath = "%s"\n' "$TMP/l1.md" "$TMP/l2.md" > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+out=$(stamp_lines stamp layer "$TMP/l1.md")
+grep -qF "l1.md (own) — not read: cannot read (Permission denied)" <<< "$out" && [ "$(grep -cF "$UNREAD" <<< "$out")" = 1 ] \
+  && ok "26p another layer unreadable for the same reason does not hide it" || bad "26p '$out'"
+printf '[[layers]]\npath = "~/.//l4.md"\n' > "$AGENT_CADENCE_REG_DIR/cadence.toml"; echo "# t" > "$HOME/l4.md"
+out=$(stamp_lines stamp layer "$HOME/.//l4.md")
+[ "$(grep -c . <<< "$out")" = 1 ] && grep -qF "l4.md (own) — not read: cannot read" <<< "$out" && ok "26r nor is one whose path is written with ~ and //" || bad "26r '$out'"
+rm "$HOME/l4.md"
+out=$(python3 - "$DC/files/scripts" "$HOME/l4.md" <<'EOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from cadence_layer import said_unread
+own = Path(sys.argv[2])
+line = f"• layer 1: {own} (own) — not read: cannot read (Input/output error)"
+print(said_unread([line], own, PermissionError(13, "Permission denied")), said_unread([line], own, OSError(5, "Input/output error")))
+EOF
+)
+[ "$out" = "False True" ] && ok "26s the same layer unreadable for another reason does not hide it" || bad "26s '$out'"
+printf '[[layers]]\npath = "%s"\n' "$TMP/l2.md" > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+out=$(stamp_lines setting "new fault")$(stamp_lines setting)
+[ "$(grep -c "harvest stamp not read — RuntimeError" <<< "$out")" = 2 ] && ok "26t a fault of the setting no line says is said, with or without a message" || bad "26t '$out'"
+echo 'layers = 3' > "$AGENT_CADENCE_REG_DIR/cadence.toml"; out=$(stamp_lines)
+[ "$(grep -c . <<< "$out")" = 1 ] && grep -q "^⚠ not read — " <<< "$out" && ok "26q a setting that cannot be read is said once" || bad "26q '$out'"
+mv "$TMP/one.toml" "$AGENT_CADENCE_REG_DIR/cadence.toml"
 # the fence steps are cadence_rule.py's alone (TD-376): teach it another fence, and the stamp's writer follows
 printf '# t\n\n%%%%%%\nHarvested: 2020-01-01 (example)\n%%%%%%\n' > "$TMP/l3.md"
 out=$(python3 - "$DC/files/scripts" "$TMP/l3.md" 2>&1 <<'EOF'
