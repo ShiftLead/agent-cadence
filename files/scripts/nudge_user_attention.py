@@ -365,7 +365,7 @@ def board_problems_note(board: Board) -> str | None:
     if any(why.startswith("duplicate:") for _, why in board.problems):
         cure = ("; a duplicate: write again, as a new item, what only an unread copy holds and is still wanted, then "
                 "`git rm` every file named but the one read (cadence.md §3.4.9)" if board.form == "dir" else
-                "; a duplicate: keep one of the lines named, the answered one if one is, note under it a copy that alone "
+                "; a duplicate: keep one of the lines named (the answered one, else the one replied to), note under it a copy that alone "
                 "holds a reply or detail, and delete the others, each with its detail lines, in a pull request that "
                 "does no more (cadence.md §3.4.2)")
     return (f"⚠ {len(board.problems)} board problem(s) — {where}: {what}{more}; settle each by hand{cure}")

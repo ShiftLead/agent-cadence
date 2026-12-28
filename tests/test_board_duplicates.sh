@@ -115,6 +115,7 @@ answer = f"{dated} Due: {F}. Decided: go (by Pat) ({T}).\n"
 block = f"{dated} Due: {F}.\n  - **Context:** only here.\n"
 reply = f"{dated} Due: {F}. — Sam, {T}: not yet.\n"
 assert lb._parse_open(reply, warn=False)[0].replies, reply
+plain, other = f"{dated} Due: {F}.\n", f"- [ ] {P} (n/a) — another.\n"
 note = f"  - **Other copy:** {P} (n/a) — a twin. Due: {F}.\n  - **Context:** only here.\n"
 undated_shut = "- [x] a twin.\n"
 cases = [
@@ -138,6 +139,20 @@ cases = [
     lambda: judged("a reply dropped and not noted fails", {STUB: V2 + answer + reply}, {STUB: V2 + answer}, "fail", "alone holds a reply"),
     lambda: judged("an answer noted and not kept fails", {STUB: V2 + answer + reply},
                    {STUB: V2 + reply + f"  - **Other copy:** {answer[6:]}"}, "fail", "alone holds a Decided:"),
+    lambda: judged("a plain copy and one with detail beside the answered one, both noted", {STUB: V2 + answer + plain + block},
+                   {STUB: V2 + answer + f"  - **Other copy:** {plain[6:]}" + note}, "pass", "2 open copy(ies)"),
+    lambda: judged("the same, the one with detail noted alone", {STUB: V2 + answer + plain + block}, {STUB: V2 + answer + note}, "pass", "2 open copy(ies)"),
+    lambda: judged("the same, the plain one noted alone, fails", {STUB: V2 + answer + plain + block},
+                   {STUB: V2 + answer + f"  - **Other copy:** {plain[6:]}"}, "fail", "alone holds a detail block"),
+    lambda: judged("a reply lost where the line kept has detail of its own fails", {STUB: V2 + block + reply}, {STUB: V2 + block}, "fail", "alone holds a reply"),
+    lambda: judged("a note of another item fails", {STUB: V2 + block + answer + other}, {STUB: V2 + answer + note + f"  - **Other copy:** {other[6:]}" + other},
+                   "fail", "a change no pre-split cleanup makes"),
+    lambda: judged("one copy noted twice fails", {STUB: V2 + block + answer}, {STUB: V2 + answer + note * 2}, "fail", "a change no pre-split cleanup makes"),
+    lambda: judged("a line held once that notes itself fails", {STUB: V2 + block + answer + other}, {STUB: V2 + answer + note + other + f"  - **Other copy:** {other[6:]}"},
+                   "fail", "a change no pre-split cleanup makes"),
+    lambda: judged("an open line taken out of the archive fails", {STUB: V2 + two_open, ARCH: "# archive\n\n" + dated + "\n"},
+                   {STUB: V2 + dated + f" Due: {F}.\n  - **Context:** the same.\n- [ ] {P} (n/a) — another.\n", ARCH: "# archive\n\n"}, "fail",
+                   "a change no pre-split cleanup makes"),
     lambda: judged("a note that says more than the copy fails", {STUB: V2 + block + answer}, {STUB: V2 + answer + note + "  - more.\n"},
                    "fail", "a change no pre-split cleanup makes"),
     lambda: judged("an open line in the archive keeps nothing", {STUB: V2 + dated + "\n" + "- [ ] a twin.\n" * 2, ARCH: "# archive\n\n" + dated + "\n"},

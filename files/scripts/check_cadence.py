@@ -401,6 +401,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import itertools
 import json
 import os
 import re
@@ -2774,6 +2775,9 @@ DAY_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 CLEANUP_CLOSED_RE = re.compile(r"^\s*Closed:\s*\d{4}-\d{2}-\d{2}(?:\s+—\s+\S.*)?$")
 
 
+OTHER_COPY = "- **Other copy:** "   # opens a cleanup's note of a copy it drops (cadence.md §3.4.2)
+
+
 def _v2_blocks(text: str, opens: bool) -> list[tuple[str, str, tuple[str, ...]]]:
     """A v2 board file (the stub or its archive) as its blocks, in order: ``("item", item line, detail lines)`` for
     each closed item (its detail block as ledgerboard's _detail_source() reads it), ``("open", …)`` for each open
@@ -2845,14 +2849,16 @@ def _v2_only_in(dropped: tuple[str, str, tuple[str, ...]], kept: list[tuple[str,
         it = _v2_item(line)
         return {"a Decided:": bool(it and it.decided), "a reply": bool(it and it.replies), "a detail block": bool(detail)}
     mine = held(*dropped[1:])
-    theirs = [held(*k) for k in kept]
+    # a kept line's notes of other copies are no detail of its own, so they excuse no other loss (TD-466)
+    own = [(line, tuple(itertools.takewhile(lambda ln: not ln.strip().startswith(OTHER_COPY), detail))) for line, detail in kept]
+    theirs = [held(*k) for k in own]
     return [w for w, has in mine.items() if has and not any(k[w] for k in theirs)]
 
 
 def _v2_noted(line: str, detail: tuple[str, ...]) -> tuple[str, ...]:
     """A copy as a cleanup notes it under the line kept (cadence.md §3.4.2, TD-466): its words after the tick, then
     its own detail lines as they stand."""
-    return (f"- **Other copy:** {line.split(']', 1)[-1].strip()}", *detail)
+    return (f"{OTHER_COPY}{line.split(']', 1)[-1].strip()}", *detail)
 
 
 def _v2_under(detail: tuple[str, ...], copy: tuple[str, tuple[str, ...]]) -> bool:
@@ -2861,13 +2867,17 @@ def _v2_under(detail: tuple[str, ...], copy: tuple[str, tuple[str, ...]]) -> boo
     return any((detail[i].strip(), *detail[i + 1:i + len(note)]) == note for i in range(len(detail)))
 
 
-def _v2_notes_alone(gained: tuple[str, ...], copies: list[tuple[str, tuple[str, ...]]]) -> bool:
-    """Whether the detail lines a kept line gained are notes of ``copies``, the base's lines of its item, and no more."""
+def _v2_notes_alone(gained: tuple[str, ...], others: list[tuple[str, tuple[str, ...]]]) -> bool:
+    """Whether the detail lines a kept line gained are notes of ``others``, the base's other lines of its item, each
+    once, and no more. The longest note that fits is taken: a copy with no detail has the first line of another's."""
+    left = list(others)
     while gained:
-        n = next((len(note) for c in copies if (note := _v2_noted(*c)) == (gained[0].strip(), *gained[1:len(note)])), 0)
-        if not n:
+        fit = [c for c in left if (n := _v2_noted(*c)) == (gained[0].strip(), *gained[1:len(n)])]
+        if not fit:
             return False
-        gained = gained[n:]
+        copy = max(fit, key=lambda c: len(c[1]))
+        left.remove(copy)
+        gained = gained[len(copy[1]) + 1:]
     return True
 
 
@@ -2922,10 +2932,12 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
                     dated.append((path, b[1], hday, bid))
                     i, j = i + 1, j + 1
                     continue
-            if b and h and b[0] != "text" and b[:2] == h[:2] and h[2][:len(b[2])] == b[2] \
-                    and _v2_notes_alone(h[2][len(b[2]):], base_ids[_v2_ident(b[0], b[1])]):
-                i, j = i + 1, j + 1
-                continue
+            if b and h and b[0] != "text" and b[:2] == h[:2] and h[2][:len(b[2])] == b[2]:
+                others = list(base_ids[_v2_ident(b[0], b[1])])
+                others.remove(b[1:])
+                if _v2_notes_alone(h[2][len(b[2]):], others):
+                    i, j = i + 1, j + 1
+                    continue
             if b and b[0] != "text":
                 ident = _v2_ident(b[0], b[1])
                 bid = ident[1]
