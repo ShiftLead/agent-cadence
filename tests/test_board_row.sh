@@ -102,7 +102,7 @@ case("a hand Decided: without by", board((2, DEC)), board((2, DEC.replace(f"**An
 case("a Decided: by someone not on People:", board((2, DEC)), board((2, ed(DEC, ("decide", {"answer": "b", "by": "Sam"})))), False,
      "not on the board's People:")
 case("a new open decide with no detail block", board((1, CAN)),
-     board((1, CAN), (2, DEC.split("\n\n- ")[0] + "\n")), False, "board_edit.py add --detail")
+     board((1, CAN), (2, DEC.split("\n\n- ")[0] + "\n")), False, "board_edit.py add --board")
 case("a deleted open item", board((1, CAN), (2, OLD)), board((2, OLD)), False, "board_edit.py done")
 case("editing an item's words in place", board((1, CAN)), board((1, CAN.replace("rotate the key", "rotate both keys"))), False,
      "not what the writers make")
@@ -118,7 +118,7 @@ case("added and closed: an open form the writer would not write (no blank line a
 case("added and closed: a Closed: line placed where done never puts it", board((1, CAN)),
      board((1, CAN), (2, OLD.replace("**Added:**", f"**Closed:** {T} — x\n**Added:**", 1))), False, "board_edit.py add, then done")
 case("added and closed: a decide without its detail block", board((1, CAN)),
-     board((1, CAN), (2, ed(DEC.split("\n\n- ")[0] + "\n", ("done", {"why": "x"})))), False, "board_edit.py add --detail")
+     board((1, CAN), (2, ed(DEC.split("\n\n- ")[0] + "\n", ("done", {"why": "x"})))), False, "board_edit.py add --board")
 case("added and closed: a gate whose person is not on People:", board((1, CAN)),
      board((1, CAN), (2, lb.edit_item(GATE.replace("decision (Pat)", "decision (Sam)"), "decide", answer="Go", by="Pat", today=T,
                                       close=True))), False, "People:")
