@@ -1,0 +1,20 @@
+{
+ "id": "pr-577",
+ "kind": "lifts",
+ "seat": "unheld-pull-requests",
+ "object": "577",
+ "team": "ac-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-agent-cadence-job-pr-577",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-28T07:12:11Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
