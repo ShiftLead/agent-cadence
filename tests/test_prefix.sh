@@ -214,5 +214,8 @@ readme "$N" 4; py "$N" ledger.py prefix NM >/dev/null; rc=$?
 [ $rc = 0 ] && grep -qx "Prefix: NM" "$N/docs/ledger/README.md" && grep -q "waits's open TD-001 .* the agent-cadence it pins does not read a ledger with a name" "$TMP/err" && ok "a waiter whose pin reads less than 4 is warned of, and the line is written" || bad "old pin rc=$rc: $(cat "$TMP/err")"
 echo "FORMAT_MAJOR = 4" > "$tree/__init__.py"; readme "$N" 4; py "$N" ledger.py prefix NM >/dev/null && [ ! -s "$TMP/err" ] && ok "one whose pin reads 4 is not" || bad "new pin: $(cat "$TMP/err")"
 
+echo "FORMAT_MAJOR = 2" > "$tree/__init__.py"; echo "no heading" > "$Q/docs/ledger/TD-001.md"; push "$Q"; readme "$N" 4; py "$N" ledger.py prefix NM >/dev/null; rc=$?
+[ $rc = 0 ] && grep -q "warning — waits's ledger cannot be read .* so whether it waits on this repo is not known" "$TMP/err" && ok "one on an old pin whose ledger cannot be read is warned of (TD-457)" || bad "unread ledger rc=$rc: $(cat "$TMP/err")"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
