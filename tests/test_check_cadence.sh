@@ -63,8 +63,9 @@ export PATH="$BIN:$PATH"
 # --- time fixtures derived from now ----------------------------------------------
 ts() { date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ; }
 # One clock reading for the merge and the comments (TD-459): the review row prints the minutes between them, and a
-# `ts` read by a later case is off by the time the file has run. Use $FIRST, never `ts '4 hours ago'`.
-NOW=$(date +%s); hours_ago() { ts "@$((NOW - $1 * 3600))"; }
+# `ts` read by a later case is off by the time the file has run. Use $FIRST, never `ts '4 hours ago'`: the 65 seconds
+# taken off here stand for a busy machine, so that such a case fails at once.
+NOW=$(($(date +%s) - 65)); hours_ago() { ts "@$((NOW - $1 * 3600))"; }
 FIRST=$(hours_ago 4); BEFORE=$(hours_ago 3); MERGED=$(hours_ago 2); AFTER=$(hours_ago 1)
 
 # --- git fixture ------------------------------------------------------------------
