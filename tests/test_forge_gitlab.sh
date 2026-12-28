@@ -394,7 +394,7 @@ has "ref $A None $Bs" && has "file 'version \"v2.4\"\\n' None" && has "dir error
   && grep -q "repository/commits/release%2F1.0$" "$GLAB_LOG" && grep -q "files/docs%2Fv.txt/raw?ref=$A$" "$GLAB_LOG" \
   && ok "12c ref_sha (a slash ref encoded) and file_at (at the sha asked): not there yet is None; a directory is an error" || bad "12c: $out"
 has "inc True False None error gitlab.example/grp/thing: 'main' is not a commit sha" && ok "12d includes: merge_base equal to the commit is an ancestor; a ref it cannot resolve (400) is None" || bad "12d: $out"
-has "open [{'number': 11, 'head': 'lifts/x', 'files': ['a.txt', 'docs/ledger/TD-003.md'], 'body': '- lift: TD-3', 'author': 'me', 'cross_repo': False}, {'number': 14, 'head': 'theirs', 'files': [], 'body': None, 'author': 'them', 'cross_repo': True}]" && has "diff True" && has "cut error !13: GitLab left out the diff of big.md" \
+has "open [{'number': 11, 'head': 'lifts/x', 'files': ['a.txt', 'docs/ledger/TD-003.md'], 'files_cut': None, 'body': '- lift: TD-3', 'author': 'me', 'cross_repo': False}, {'number': 14, 'head': 'theirs', 'files': [], 'files_cut': None, 'body': None, 'author': 'them', 'cross_repo': True}]" && has "diff True" && has "cut error !13: GitLab left out the diff of big.md" \
   && ok "12e open_prs_files and pr_diff: the sweep finds each open MR's body, author and whether it is a fork's, and its logged lift; a left-out diff is an error" || bad "12e: $out"
 has "create https://gitlab.example/grp/thing/-/merge_requests/12" \
   && grep -q -- '-X POST -f source_branch=sweep/x -f target_branch=trunk -f title=a title -f description=a body' "$GLAB_LOG" \

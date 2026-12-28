@@ -543,6 +543,18 @@ want="True None True None
 for how in one list; do : > "$BIG/log"; out=$(big $how)
   [ "$out" = "$want" ] && ok "14a $how: every path past 100, no further call at 100, a short or refused list marked and nothing raised (TD-456)" || bad "14a $how: $out"
 done
+out=$(cd "$Q" && python3 - "$S" 2>&1 <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import forge as F
+g = F.GitHub(); few = [{"path": "a"}] * 99
+for said in ("<html>", '{"message": "no"}', "[1]"):
+    g._run = lambda args, said=said: said
+    print(g._files({"number": 5, "changedFiles": 200, "files": few})[1] is not None, end=" ")
+def asked(args): raise F.ForgeUnreadable("asked")
+g._run = asked
+print(g._files({"number": 5, "files": few})[1], "asked" in g._files({"number": 5, "files": few + few[:1]})[1])
+PY
+)
+[ "$out" = "True True True None True" ] && ok "14c an answer that is no list of files is marked, not raised; with no count, a list under 100 is whole and one of 100 is asked about" || bad "14c: $out"
 printf 'pr 4\nexpect abc1234\nReview: x (SHIP)\n' > "$QF/g4"
 out=$(cd "$Q" && PATH="$B3:$PATH" AGENT_NAME=g1 python3 "$S/forge.py" squash-message 4 --gate "$QF/g4" --out "$QF/o6" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$(cat "$QF/o6/subject")" = "t (#4)" ] && ok "14b squash-message reads no file: a list that cannot be read whole does not stop it" || bad "14b rc=$rc: $out"

@@ -473,6 +473,10 @@ has "record TD-030 Go by Alex: PR #70 is open" && has "record TD-031 Go by Alex:
 # TD-456: ... one whose files GitHub does not list whole is read by its diff, and where that is refused no Go is written
 opened "$(big 73 3500 3000)"; printf -- '--- a/docs/reviews/TD-030.md\n+++ b/docs/reviews/TD-030.md\n' > "$FIX/diff_73"; sweep
 has "record TD-030 Go by Alex: PR #73 is open and changes docs/reviews/TD-030.md" && has "record TD-031 Go by Alex: opened " && ok "13p a cut list: the PR's diff says which record it changes" || bad "13p: $out"
+for d in "--- a/docs/reviews/TD-030.md\n+++ /dev/null" "rename from docs/reviews/TD-030.md\nrename to docs/reviews/old.md"; do
+  printf -- "$d\n" > "$FIX/diff_73"; wipe; sweep
+  has "record TD-030 Go by Alex: PR #73 is open and changes" && ok "13p ... by ${d%% docs*} too" || bad "13p $d: $out"
+done
 rm "$FIX/diff_73"; wipe; n0=$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG"); sweep
 has "record TD-030 Go by Alex: not done — #73's changed files could not all be read" && [ "$(grep -c '^pr create --head record/TD-03[01]/' "$GH_LOG")" = "$n0" ] && ok "13q ... and refused too, the Go waits, said" || bad "13q: $out"
 wipe; echo "[]" > "$FIX/open.json"; k=$(printf %s "$B30" | tr '/?=' '___')

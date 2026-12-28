@@ -1533,6 +1533,11 @@ bigpr 94 "TD-003: a clean entry" "$GOOD" 3500 "${many[@]}" docs/technical_debt.m
 out=$(lrun --pr 94 --trailers "$TMP/gate94"); rc=$?
 [ $rc -eq 2 ] && grep -q "^CANNOT CHECK: #94's changed files could not all be read: GitHub lists 121 and counts 3500, so no row was judged" <<< "$out" && ! grep -q PASS <<< "$out" && [ ! -s "$TMP/gate94" ] \
   && ok "TD-456 a list still short of GitHub's count: exit 2, no row judged, the gate file empty" || bad "TD-456 short list: rc=$rc $out"
+cp "$FAKE/prlist_since.json" "$TMP/since.bak" 2>/dev/null
+echo '[{"number":94},{"number":92}]' > "$FAKE/prlist_since.json"
+out=$(lrun --since 7d); rc=$?; [ -f "$TMP/since.bak" ] && cp "$TMP/since.bak" "$FAKE/prlist_since.json"
+[ $rc -ne 0 ] && [ $rc -ne 2 ] && grep -q "^PR #94 .*\[UNKNOWN\]" <<< "$out" && grep -q "UNKNOWN pr .*#94's changed files could not all be read" <<< "$out" && grep -q "^PR #92 " <<< "$out" \
+  && ok "TD-456 --since: that PR is unknown, and the window's others are still judged" || bad "TD-456 since: rc=$rc $out"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

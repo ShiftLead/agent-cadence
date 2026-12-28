@@ -368,7 +368,8 @@ A detector: it never moves the verdict or the exit. JSON: "merged_outside" (the 
 
 Exit: 0 every row pass or na; 1 any fail; 2 nothing could be checked (no gh, a gh
 error, a PR whose changed files could not all be read, no PR, or an empty window); 3 no fail, but at least one row is `unknown` (CI
-still running, check runs or comments unreadable, a `--since` window truncated) —
+still running, check runs or comments unreadable, a `--since` window truncated or
+with a PR whose changed files could not all be read) —
 LOOK before merging, it is not a pass. `unknown` rows never turn a 0 into a 1, and
 never leave it a 0 either: a caller that merges on exit 0 must not merge on no evidence.
 
@@ -3972,12 +3973,18 @@ def judged(res: dict[str, Any]) -> bool:
 
 
 def check_pr(number: int, root: str | None, only: tuple[str, ...] | None = None, expect: str | None = None,
-             wait: float = 0.0) -> dict[str, Any]:
+             wait: float = 0.0, window: bool = False) -> dict[str, Any]:
+    """The PR's rows. One whose changed files cannot all be read (TD-456) raises, or in a ``window`` of PRs is one
+    ``unknown`` row, so that the others are still judged: a row judged on part of the list passes, or fails, what it
+    never saw."""
     pr, stale = pr_at(number, expect, wait)
     if stale:
         return _pr_result(pr, [stale])
-    if cut := pr.get("files_cut"):   # TD-456: a row judged on part of the list passes, or fails, what it never saw
-        raise F.ForgeUnreadable(f"{cut}, so no row was judged")
+    if cut := pr.get("files_cut"):
+        why = f"{cut}, so no row was judged"
+        if window:
+            return _pr_result(pr, [row("pr", "unknown", why)])
+        raise F.ForgeUnreadable(why)
     try:
         names, pr["spelled"] = pr_ids(pr, root)
     except Exception as e:  # noqa: BLE001 — as a row that trips: unknown, never a traceback
@@ -4219,7 +4226,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             return 2
     try:
         numbers = select_prs(args)
-        results = [check_pr(n, root, STRUCTURAL if args.structural else None, expect, wait) for n in numbers]
+        results = [check_pr(n, root, STRUCTURAL if args.structural else None, expect, wait, bool(args.since)) for n in numbers]
     except (GhError, F.ForgeUnreadable) as e:
         print(f"CANNOT CHECK: {e}", file=sys.stderr)
         return 2

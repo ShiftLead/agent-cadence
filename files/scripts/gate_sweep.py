@@ -673,7 +673,7 @@ def _changes(be: F.GitHub | F.GitLab, q: dict, path: str) -> bool:
     """Whether ``q``, one of open_prs_files(), changes ``path``: by its files, or by its diff where they were cut."""
     if path in q["files"] or not q["files_cut"]:
         return path in q["files"]
-    return bool({f"--- a/{path}", f"+++ b/{path}"} & {ln.rstrip() for ln in _diff(be, q).splitlines()})
+    return bool({f"--- a/{path}", f"+++ b/{path}", f"rename from {path}", f"rename to {path}"} & {ln.rstrip() for ln in _diff(be, q).splitlines()})
 
 
 def _record_go(top: Path, x: dict, opened: list[dict], be: F.GitHub | F.GitLab, default: str) -> str:
