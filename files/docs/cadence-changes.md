@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-28 — An item the board holds twice is settled by taking the extra copy out
+Do: where the attention report names a *duplicate*, never run `board_edit.py done` on it: it is refused. On the board's directory, `git rm` every file named but the one read, once what only they hold is written again. On a one-file board, delete the extra line, open or closed, with its detail lines, in a pull request that does no more.
+See: cadence.md §3.4.2, §3.4.9; TD-466.
+
 ## 2026-12-28 — On GitLab, the merge line passes `--auto-merge=false`, and a merge is confirmed by its state
 Do: merge through step 5's GitLab line as it now stands, with `--auto-merge=false`: without it, glab can exit 0 having only set the merge request to merge later. Then run `glab mr view <n> -F json`, and conclude nothing until its `state` is `merged`.
 See: procedures/cadence.md step 5; cadence.md §1.4; TD-473.

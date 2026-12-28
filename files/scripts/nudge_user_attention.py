@@ -355,13 +355,19 @@ def item_context_refs(item: BoardItem) -> list[str]:
 
 def board_problems_note(board: Board) -> str | None:
     """What the read of the board skipped or could not settle (ledgerboard's ``Board.problems``: a duplicate
-    item a merge kept, a file it cannot read), which a person settles by hand (cadence.md §3.4)."""
+    item a merge kept, a file it cannot read), which is settled by hand: a duplicate by taking the extra copy out,
+    as the board's form lets it (TD-466), since no writer's command names one of two copies."""
     if not board.problems:
         return None
     where, what = board.problems[0]
     more = f" (and {len(board.problems) - 1} more)" if len(board.problems) > 1 else ""
-    return (f"⚠ {len(board.problems)} board problem(s) — {where}: {what}{more}; settle each by hand, a duplicate by "
-            "`board_edit.py done --id` on the wrong copy once the board is split (cadence.md §3.4)")
+    cure = ""
+    if any(why.startswith("duplicate:") for _, why in board.problems):
+        cure = ("; a duplicate: write again, as a new item, what only an unread copy holds and is still wanted, then "
+                "`git rm` every file named but the one read (cadence.md §3.4.9)" if board.form == "dir" else
+                "; a duplicate: keep one of the lines named and delete the others, each with its detail lines, in a "
+                "pull request that does no more (cadence.md §3.4.2)")
+    return (f"⚠ {len(board.problems)} board problem(s) — {where}: {what}{more}; settle each by hand{cure}")
 
 
 def needing(board: Board, today: date) -> list[BoardItem]:

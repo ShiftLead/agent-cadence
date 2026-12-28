@@ -260,11 +260,14 @@ never a fake pass):
               alone is never judged, and a People: fault only where the PR touches that line. A
               board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
               pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
-              accepted, closed lines dated and closed copies of a kept id dropped, nothing else.
+              accepted, closed lines dated and copies of a kept line dropped, an open line's by an
+              open one and a closed line's by a closed one, nothing else. A head it still refuses
+              passes where fewer duplicates are left (TD-466), saying what it refuses.
               There a commit's day is read in UTC or in its own zone, the line's own Added and Due
               days are no evidence, an exact copy is dropped with no ⚠, and a copy that differs
               is a ⚠ showing both texts where they first part (one whose Decided: differs from the
-              kept one's too). In a moved repo a new open item is a note: `Kind: fyi`, no Due:.
+              kept one's too). On the directory, a file dropped whose id another file keeps passes
+              (§3.4.9), with a ⚠ where it alone held an answer, a reply or a detail block. In a moved repo a new open item is a note: `Kind: fyi`, no Due:.
     gates     a PR that touches the ledger or the board: ledgerboard's tripwire() and
               uncovered_decisions() (SPEC *The merge gate's verdicts*, v2.4) over its
               merge-base (merged: its merge commit's parent) and head, this repo's own
@@ -2771,22 +2774,35 @@ DAY_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 CLEANUP_CLOSED_RE = re.compile(r"^\s*Closed:\s*\d{4}-\d{2}-\d{2}(?:\s+—\s+\S.*)?$")
 
 
-def _v2_blocks(text):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _v2_blocks(text: str) -> list[tuple[str, str, tuple[str, ...]]]:
     """A v2 board file (the stub or its archive) as its blocks, in order: ``("item", item line, detail lines)`` for
-    each closed item (its detail block as ledgerboard's _detail_source() reads it), ``("text", line, ())`` for
-    every other line, an open item's among them (TD-277)."""
+    each closed item (its detail block as ledgerboard's _detail_source() reads it), ``("open", …)`` for each open
+    one, ``("text", line, ())`` for every other line (TD-277, TD-466)."""
     lb = _lb()
     lines = text.splitlines()
     out, i = [], 0
     while i < len(lines):
-        if lb.CLOSED_ITEM_RE.match(lines[i]):
+        if lb.CLOSED_ITEM_RE.match(lines[i]) or lb.ITEM_RE.match(lines[i]):
             detail = tuple(lb._detail_source(lines, i + 1))
-            out.append(("item", lines[i], detail))
+            out.append(("item" if lb.CLOSED_ITEM_RE.match(lines[i]) else "open", lines[i], detail))
             i += 1 + len(detail)
         else:
             out.append(("text", lines[i], ()))
             i += 1
     return out
+
+
+def _v2_item(line: str) -> Any:   # a ledgerboard BoardItem, or None
+    """The item of one v2 line, open or closed."""
+    lb = _lb()
+    return next(iter(lb.parse_closed_items(line) or lb._parse_open(line, warn=False, twins=False)), None)
+
+
+def _v2_ident(kind: str, line: str) -> tuple[str, str]:
+    """What two lines of one item share, as ledgerboard's reader pairs them: open or closed, and the id, or with no
+    date the line's item_key()."""
+    it = _v2_item(line)
+    return kind, (it.id if it is not None and it.id is not None else _lb().item_key(line))
 
 
 def _v2_closed(line):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
@@ -2821,13 +2837,11 @@ def _v2_first_seen(root, sha, wanted):  # noqa: ANN001, ANN202  [cadence-baselin
     return {line: d | archived.get(line, set()) for line, d in first.items()}
 
 
-def _v2_only_in(dropped, kept):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
-    """What a dropped closed copy alone holds, which dropping it would lose: a `Decided:`, a reply or a detail
+def _v2_only_in(dropped: tuple[str, str, tuple[str, ...]], kept: list[tuple[str, tuple[str, ...]]]) -> list[str]:
+    """What a dropped copy alone holds, which dropping it would lose: a `Decided:`, a reply or a detail
     block, where no kept copy of its id has one. Empty when nothing is lost."""
-    lb = _lb()
-
-    def held(line, detail):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
-        it = (lb.parse_closed_items(line) or [None])[0]
+    def held(line: str, detail: tuple[str, ...]) -> dict[str, bool]:
+        it = _v2_item(line)
         return {"a Decided:": bool(it and it.decided), "a reply": bool(it and it.replies), "a detail block": bool(detail)}
     mine = held(*dropped[1:])
     theirs = [held(*k) for k in kept]
@@ -2837,30 +2851,34 @@ def _v2_only_in(dropped, kept):  # noqa: ANN001, ANN202  [cadence-baseline: ANN0
 def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, str],  # noqa: C901  [cadence-baseline: C901]
                files: list[str]) -> tuple[str, str] | None:
     """TD-277, cadence §3.4: a pre-split cleanup of a v2 board, which ledgerboard's split_board() refuses at the
-    base ("date it first", "keep one") and accepts at the head. None when the PR is no such cleanup (the base
-    splits already, or the head does not); else ``(status, message)``. It passes only when, block by block,
-    base→head (1) adds a `Closed:` date to a closed line that had no readable one, its words unchanged, the
+    base ("date it first", "keep one") and accepts at the head, or refuses there with fewer duplicates left
+    (TD-466). None when the PR is no such cleanup (the base splits already, or the head is neither); else
+    ``(status, message)``. It passes only when, block by block, base→head (1) adds a `Closed:` date to a closed line that had no readable one, its words unchanged, the
     date the day of the commit that first wrote the line as it stands or of the one that archived it (UTC or the commit's own
-    zone), or a day its own words name no later than those and no earlier than its own; or (2) drops a closed item whose id a kept closed item carries
+    zone), or a day its own words name no later than those and no earlier than its own; or (2) drops an item whose id, or with no date whose words, a kept item carries, open as it is or closed as it is
     — an exact copy silently, any other copy named with a ⚠ for the review to compare, unless it alone holds a
     `Decided:`, a reply or a detail block, which fails; and changes nothing else."""
     if set(files) - {BOARD_STUB, BOARD_V2_ARCHIVE}:
         return None
     lb = _lb()
 
-    def splits(t):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def refusal(t: dict[str, str]) -> str:
         try:
             lb.split_board(t.get(BOARD_STUB) or "", t.get(BOARD_V2_ARCHIVE) or "")
-            return True
-        except lb.Refused:
-            return False
-    if splits(base_t) or not splits(head_t):
+            return ""
+        except lb.Refused as e:
+            return str(e)
+
+    def twice(t: dict[str, str]) -> int:
+        return sum(why.startswith("duplicate:") for _, why in board_of(t).problems)
+    still = refusal(head_t)
+    if not refusal(base_t) or (still and twice(head_t) >= twice(base_t)):
         return None
     kept_ids = {}
     for path in (BOARD_STUB, BOARD_V2_ARCHIVE):
         for kind, line, detail in _v2_blocks(head_t.get(path) or ""):
-            if kind == "item":
-                kept_ids.setdefault(_v2_closed(line)[0], []).append((line, detail))
+            if kind != "text":
+                kept_ids.setdefault(_v2_ident(kind, line), []).append((line, detail))
     dated, dropped, fails = [], [], []
     for path in (BOARD_STUB, BOARD_V2_ARCHIVE):
         base_b, head_b = _v2_blocks(base_t.get(path) or ""), _v2_blocks(head_t.get(path) or "")
@@ -2879,22 +2897,23 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
                     dated.append((path, b[1], hday, bid))
                     i, j = i + 1, j + 1
                     continue
-            if b and b[0] == "item":
-                bid = _v2_closed(b[1])[0]
-                twins = kept_ids.get(bid) or []
-                lost = _v2_only_in(b, twins) if bid and twins else []
+            if b and b[0] != "text":
+                ident = _v2_ident(b[0], b[1])
+                bid = ident[1]
+                twins = kept_ids.get(ident) or []
+                lost = _v2_only_in(b, twins) if twins else []
                 if lost:
                     fails.append(f"{bid}: a dropped copy alone holds {' and '.join(lost)}, which dropping it loses")
                     break
-                if bid and twins:
-                    dropped.append((bid, (b[1], b[2]), twins))
+                if twins:
+                    dropped.append((bid, (b[1], b[2]), twins, b[0]))
                     i += 1
                     continue
             where = f"{path}: " + ((b[1] if b else h[1])[:60] + "…")
             fails.append(f"a change no pre-split cleanup makes ({where})")
             break
     if fails:
-        return "fail", fails[0] + " — a cleanup only dates closed lines and drops closed copies of a kept id (cadence.md §3.4.2)"
+        return "fail", fails[0] + " — a cleanup only dates closed lines and drops copies of a kept line (cadence.md §3.4.2)"
     first = _v2_first_seen(root, old, {line for _, line, _, _ in dated})
     for _path, line, day, iid in dated:
         days = first.get(line)
@@ -2917,13 +2936,47 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
         def show(s):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
             return ("…" if cut else "") + s[cut:p + 45].replace("\n", " ⏎ ")
         return f"dropped «{show(a)}», kept «{show(k)}»"
-    odd = [(i, differs(gone, twins[0])) for i, gone, twins in dropped if gone not in twins]
-    msg = (f"a pre-split cleanup of the v2 board: {len(dated)} close(s) dated, {len(dropped)} closed copy(ies) of a "
-           "kept id dropped; split_board() refuses the base and accepts the head (TD-277)")
+    odd = [(i, differs(gone, twins[0])) for i, gone, twins, _ in dropped if gone not in twins]
+    n_open = sum(kind == "open" for *_, kind in dropped)
+    msg = (f"a pre-split cleanup of the v2 board: {len(dated)} close(s) dated, {len(dropped) - n_open} closed copy(ies) of a "
+           "kept id dropped" + (f", {n_open} open copy(ies) of a kept open line dropped" if n_open else "")
+           + "; split_board() refuses the base and "
+           + (f"still refuses the head ({still})" if still else "accepts the head") + " (TD-277)")
     if odd:
         msg += (f" — ⚠ {len(odd)} dropped copy(ies) differ from the one kept, for the review to compare: "
                 + "; ".join(f"{i}: {d}" for i, d in odd[:4]) + (f" (+{len(odd) - 4} more)" if len(odd) > 4 else ""))
     return "pass", msg
+
+
+def _twins_of_gone(root: str, sha: str, files: list[str]) -> list[str]:
+    """The archived files at ``sha`` that hold an item whose other file, among ``files``, is not there: _board_tree()
+    reads no archived file it is not told of, and without the copy that stays, taking the extra one out would read as
+    an item deleted (TD-466)."""
+    pre = BOARD_DIR + "/"
+    listed = git(["ls-tree", "-r", "-z", "--name-only", sha, pre], cwd=root)
+    there = {p for p in (listed or "").split("\0") if p}   # an unreadable one is _board_tree()'s to report
+    gone = {f.rsplit("/", 1)[-1] for f in files if f.startswith(pre) and f not in there}
+    return sorted(p for p in there if p.startswith(f"{pre}{_lb().BOARD_ARCHIVE}/") and p.rsplit("/", 1)[-1] in gone)
+
+
+def _dropped_twins(base: Any, base_t: dict[str, str], head_t: dict[str, str]) -> list[str]:  # a ledgerboard Board
+    """A ⚠ for each item file the change took out whose id another file keeps (cadence.md §3.4.9), where the file taken
+    out alone held a `Decided:`, a reply or detail lines: ledgerboard reads one file of the two, so nothing else
+    judges what the other held (TD-466)."""
+    pre, out = BOARD_DIR + "/", []
+    read = {it.id: it for it in [*base.items, *base.closed]}
+    for f in sorted(set(base_t) - set(head_t)):
+        rel = f.removeprefix(pre)
+        kept = read.get(rel.rsplit("/", 1)[-1].removesuffix(".md"))
+        gone = _lb().parse_item(base_t[f], rel) if f.startswith(pre) else None
+        if gone is None or kept is None or kept.path == rel:
+            continue
+        lost = [w for w, has in (("a Decided:", gone.decided is not None and gone.decided != kept.decided),
+                                 ("a reply", bool(set(gone.replies) - set(kept.replies))),
+                                 ("detail lines", bool(set(gone.detail) - set(kept.detail)))) if has]
+        if lost:
+            out.append(f"⚠ {rel}, taken out, alone held {', '.join(lost)}: see that it is written again or not wanted")
+    return out
 
 
 def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
@@ -2938,9 +2991,10 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     if not root:
         return row("board", "unknown", "no clone to read the board's change from")
     old, new, why = pr_ends(pr, root)
-    if why:
-        return row("board", "unknown", why)
-    base_t, head_t = _board_tree(root, old, files), _board_tree(root, new, files)
+    if why or new is None:
+        return row("board", "unknown", why or "no head commit to read the board at")
+    read = [*files, *_twins_of_gone(root, new, files)]
+    base_t, head_t = _board_tree(root, old, read), _board_tree(root, new, read)
     if base_t is None or head_t is None:
         return row("board", "unknown", f"the board at {old[:7]} or {new[:7]} is unreadable")
     base, head = board_of(base_t), board_of(head_t)
@@ -2969,6 +3023,8 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
                   "its entry: ledger.py ask or step, or ledger.py new --question or --last-step"
                   for it in _new_items(base, head) if it.kind != "fyi"]
     infos = [m for st, m in found if st != "fail"]
+    if not split:
+        infos += _dropped_twins(base, base_t, head_t)
     if fails:
         return row("board", "fail", "; ".join(fails[:4]) + (f" (+{len(fails) - 4} more)" if len(fails) > 4 else "")
                    + " (cadence.md §3.4.1: the board is written through board_edit.py)")

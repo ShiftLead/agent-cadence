@@ -457,7 +457,8 @@ else bad "--json --fetch (rc=$rc): $chk"; fi
 # --- the nudge's item advice names a writer command on every line (design §4's general rule; moved here from
 #     test_board_writers.sh at ledgerboard v3.0, TD-263): an oversized board, an escalated item, an unparseable Due:,
 #     an fyi carrying a Due: and a twin (v3.0: a board problem; the archive prompt is gone), through the full report
-#     and the session-start text; stamp advice and the summary header (it names /attention) are exempt
+#     and the session-start text; stamp advice and the summary header (it names /attention) are exempt,
+#     and so is a board problem, which no writer's command settles (TD-466, tests/test_board_duplicates.sh)
 PAST=$(date -d '3 days ago' +%F); OLDD=$(date -d "40 days ago" +%F)
 NB="$TMP/n/docs/user_attention.md"; mkdir -p "$(dirname "$NB")"
 {
@@ -470,7 +471,7 @@ NB="$TMP/n/docs/user_attention.md"; mkdir -p "$(dirname "$NB")"
 } > "$NB"
 full=$(python3 "$NEW" --report --board "$NB" 2>&1)
 due=$(python3 "$NEW" --report --due-only --board "$NB" 2>&1)
-miss=$(printf '%s\n%s\n' "$full" "$due" | grep '⚠' | grep -v 'Swept' | grep -v 'run /attention for the full report' | grep -v 'board_edit.py\|ledger.py')
+miss=$(printf '%s\n%s\n' "$full" "$due" | grep '⚠' | grep -v 'Swept' | grep -v 'run /attention for the full report' | grep -v 'board problem(s)' | grep -v 'board_edit.py\|ledger.py')
 conds=0
 for want in "board problem(s)" "open items on this board" "overdue 40d" "unparseable due date" "an fyi carries no Due:" "escalate-overdue-days"; do
   printf '%s\n%s\n' "$full" "$due" | grep -qF "$want" && conds=$((conds+1)) || echo "  (condition not triggered: $want)"
