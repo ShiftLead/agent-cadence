@@ -72,8 +72,9 @@ What a pull request may not do, against the merge-base of its base branch and it
       layout are no change;
     - let more pass: a longer `skip` or `exempt`, a new drop, a tier off, another set, another version of a tool, another
       root ruff config (but its `select`, its `ignore`, and a code added to `extend-select`), a `requires-python`
-      by which ruff, or the type checker, checks for an older Python, or one more `# ruff: noqa`, `# flake8: noqa`,
-      `# ruff: file-ignore[…]`, `disable[…]` or `ignore[…]` of a rule that is on;
+      by which ruff, or the type checker, checks for an older Python, or one more `# ruff: noqa` or `# flake8: noqa`
+      (on a line with no code: ruff obeys neither elsewhere), `# ruff: file-ignore[…]`, `disable[…]` or `ignore[…]` of a
+      rule that is on;
     - add an excuse with no reason after its codes, or change the line of one.
 `# isort: skip_file`, `# isort: off` and `# fmt: off` are not looked for: they are the review's to read.
 A file git tracks and an ignore file hides from ruff fails, whatever the pull request.
@@ -449,6 +450,7 @@ OPENS_RE = re.compile(r"#\s*(?i:noqa)")    # the first of a line decides, even o
 MARKER_LIKE_RE = re.compile(r"\s*\[cadence-baseline\b[^\]]*\]?")
 # A comment that excuses more than its line, as ruff reads one, and the `enable` that ends a `disable`.
 # It obeys `ignore` after another comment too, where that trails code, and the other bracketed forms only where they open the comment.
+# It obeys a `noqa` form after another comment too, but only on a line with no code: scan_comment() leaves out one that trails code.
 WIDE_RE = re.compile(r"#\s*(?P<noqa>(?:ruff|flake8)\s*:\s*(?i:noqa))(?:\s*:\s*(?P<codes>[A-Z]+[0-9]+(?:[\s,]*[A-Z]+[0-9]+)*))?"
                      r"|(?:^#\s*ruff\s*:\s*(?=file-ignore|disable|enable)|#\s*ruff\s*:\s*(?=ignore))(?P<form>(?:file-)?ignore|disable|enable)\s*\[(?P<list>[^\]]*)\]")
 HAS_EXCUSE = r"noqa|cadence-baseline|ruff[[:space:]]*:"   # in git's regex: every file one of the above can be in
@@ -949,7 +951,7 @@ class Ruff:
     def scan_comment(self, path: str, row: int, before: str, comment: str) -> None:
         self.said[path, row] = before, comment
         for m in WIDE_RE.finditer(comment):
-            if m["form"] == "enable":
+            if m["form"] == "enable" or m["noqa"] and before.strip():
                 continue
             form = f"# ruff: {m['form']}" if m["form"] else "# " + re.sub(r"\s*:\s*", ": ", m["noqa"].lower())
             for code in CODE_RE.findall(m["list"] or m["codes"] or "") or ([] if m["form"] else [""]):

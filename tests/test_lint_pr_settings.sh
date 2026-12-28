@@ -82,6 +82,14 @@ done
 for c in file-ignore disable; do
   printf 'import os  # noqa: F401 why  # ruff: %s[F401]\n' "$c" | put src/b.py; passes "5 a $c after another comment, which ruff does not obey, is none"
 done
+for c in 'ruff: noqa' 'flake8: noqa' 'ruff: noqa: F401' 'flake8: noqa: F401'; do   # ruff obeys each only on a line with no code (TD-443)
+  for t in "import os  # $c" "import os  # a word  # $c"; do
+    put src/b.py <<< "$t"; fails "5 ruff reports the fault beside an added $t" "F401"
+    says "one more than the merge-base has" && bad "5 and it is counted as an excuse" || ok "5 and it is not counted as an excuse"
+  done
+  printf '# a word  # %s\nimport os\n' "$c" | put src/b.py; fails "5 an added $c after another comment on a line with no code fails" "src/b.py:1: \`# ${c%: F401}\`" "one more than the merge-base has"
+  printf 'if 1:\n    # %s\n    import os\n' "$c" | put src/b.py; fails "5 so does an indented one" "src/b.py:2: \`# ${c%: F401}\`" "one more than the merge-base has"
+done
 printf '# ruff: noqa: F401\nimport os\n' | put src/b.py
 save x -m "Lint-change: a made file"; passes "5b with the trailer it passes"; g update-ref refs/remotes/origin/main HEAD
 g mv src/b.py src/c.py; passes "5c one that was there may move"
