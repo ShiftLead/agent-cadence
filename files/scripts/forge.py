@@ -231,13 +231,13 @@ def origin_forge(root: Path) -> tuple[str, str | None]:
     return "other", host
 
 
-def github_host(root: "Path | str") -> str | None:
-    """The host `gh` is to ask for a repo that is read as GitHub (TD-403): origin's own, or None for github.com
-    and for an origin that names no host, where `gh` picks as it always has. An ssh origin may name an alias of
-    the person's ssh config (`git@github-work:o/r`), so ssh says what it stands for, as gh asks it."""
+def _gh_host(root: "Path | str") -> tuple[str | None, bool]:
+    """(github_host()'s answer, whether ssh reaches that host at a bare address). `gh` puts the address in origin's
+    place before it compares origin with GH_HOST, so there it finds no remote of the host and must be told the
+    repo (TD-445)."""
     host, _ = _origin(Path(root))
     if host is None or host == "github.com":
-        return None
+        return None, False
     # the alias in the case origin writes it, which ssh's `Host` lines match by
     m = re.match(r"(?:(?:git\+)?ssh://(?:[^@/]*@)?|[^/@:]+@)([^/:]+)", _origin_url(root), re.IGNORECASE)
     try:
@@ -247,12 +247,20 @@ def github_host(root: "Path | str") -> str | None:
         said = ""   # no ssh to ask: the host as origin writes it
     real = next((ln.split(None, 1)[1].strip().lower() for ln in said.splitlines()
                  if ln.lower().startswith("hostname ")), host)
+    by_address = False
     try:   # an address is only where ssh reaches the host, which keeps its name
         ipaddress.ip_address(real)
-        real = host
+        real, by_address = host, real != host
     except ValueError:
         pass
-    return None if real in ("github.com", "ssh.github.com") else real
+    return (None, False) if real in ("github.com", "ssh.github.com") else (real, by_address)
+
+
+def github_host(root: "Path | str") -> str | None:
+    """The host `gh` is to ask for a repo that is read as GitHub (TD-403): origin's own, or None for github.com
+    and for an origin that names no host, where `gh` picks as it always has. An ssh origin may name an alias of
+    the person's ssh config (`git@github-work:o/r`), so ssh says what it stands for, as gh asks it."""
+    return _gh_host(root)[0]
 
 
 def forge_unread_line(host: str) -> str:
@@ -280,7 +288,8 @@ def backend(root: "Path | str | None" = None, **kw: "Path | str | dict | float |
         if not host:
             raise ForgeUnreadable(GITLAB_NO_PROJECT)
         return GitLab(slug=host, **kw)
-    return GitHub(slug=host, host=github_host(root or "."), **kw)
+    at, by_address = _gh_host(root or ".")
+    return GitHub(slug=host, host=at, by_address=by_address, **kw)
 
 
 class NoForge:
@@ -530,13 +539,18 @@ class GitHub(_CLI):
     auto_delete = "delete_branch_on_merge"
     SECRETS = ("secret_scanning", "secret_scanning_push_protection")
 
-    def __init__(self, slug: str | None = None, host: str | None = None, **kw):  # noqa: ANN003 — _CLI's own
+    def __init__(self, slug: str | None = None, host: str | None = None, by_address: bool = False, **kw):  # noqa: ANN003 — _CLI's own
         super().__init__(slug=slug, **kw)
         self.host = host   # a GitHub under a name of its own; None: the one `gh` picks
+        # The repo `gh` is told, where it cannot find it from the remotes (_gh_host). Elsewhere it is not told: in a
+        # fork's checkout `gh` picks the remote whose pull requests are meant, and that need not be origin.
+        self.repo = f"{host}/{slug}" if by_address and host and slug else None
 
     def call(self, args: list[str], timeout: float | None = None,
              env: dict | None = None, stdin: str | None = None) -> tuple[int, str, str]:
-        return super().call(args, timeout, {**(env or {}), "GH_HOST": self.host} if self.host else env, stdin)
+        if self.host:
+            env = {**(env or {}), "GH_HOST": self.host, **({"GH_REPO": self.repo} if self.repo else {})}
+        return super().call(args, timeout, env, stdin)
 
     @staticmethod
     def ref(n) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
@@ -550,11 +564,12 @@ class GitHub(_CLI):
         # (classic) GraphQL field and leaves the base as it was. gh fills {owner}/{repo},
         # and asks github.com unless told the host.
         at = f"--hostname {self.host} " if self.host else ""
-        return f"`gh api {at}-X PATCH repos/{{owner}}/{{repo}}/pulls/{n} -f base={base}`, before deleting the old base"
+        repo = self.slug if self.repo else "{owner}/{repo}"
+        return f"`gh api {at}-X PATCH repos/{repo}/pulls/{n} -f base={base}`, before deleting the old base"
 
-    @staticmethod
-    def landed_pr_hint(branch: str) -> str:
-        return f"gh pr list --head {branch} --state merged"
+    def landed_pr_hint(self, branch: str) -> str:
+        at = f"--repo {self.repo} " if self.repo else ""
+        return f"gh pr list {at}--head {branch} --state merged"
 
     # -- PRs ---------------------------------------------------------------------------------
 

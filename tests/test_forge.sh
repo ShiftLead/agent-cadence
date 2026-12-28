@@ -422,11 +422,21 @@ want="Co-Authored-By=A Bot <bot@x>;Pat <pat@x>|Agent-Model=claude-code/opus|Revi
 [ "$rt" = "$want" ] && ok "12 a committed squash reads every key back through %(trailers:key=…)" || bad "12: $rt"
 
 # 13. TD-403: `forge = "github"` on another host asks that host. The stand-in writes down the host each call
-# goes to, as gh picks it (GH_HOST, else github.com), and answers with a repo whose settings have drifted.
-unset GH_HOST; H="$TMP/hostbin"; mkdir -p "$H"; export HOST_LOG="$TMP/hosts.log" SSH_LOG="$TMP/ssh.log"
+# goes to, as gh picks it (GH_HOST, else github.com), and answers with a repo whose settings have drifted. As gh
+# 2.46 does, it finds the repo from origin, with what ssh says in the host's place, unless GH_REPO names it, and
+# refuses where that is not GH_HOST (TD-445).
+unset GH_HOST; H="$TMP/hostbin"; mkdir -p "$H"; export HOST_LOG="$TMP/hosts.log" SSH_LOG="$TMP/ssh.log" REPO_LOG="$TMP/repos.log"
 cat > "$H/gh" <<'SHIM'
 #!/usr/bin/env bash
 a="$*"; echo "${GH_HOST:-github.com} ${a//$'\n'/ }" >> "$HOST_LOG"
+if [[ "$1" = pr || "$a" = *"{owner}/{repo}"* ]]; then
+  echo "${GH_REPO:-from-origin} $1" >> "$REPO_LOG"
+  u=$(git remote get-url origin); h=
+  case "$u" in ssh://*) h=${u#ssh://}; h=${h%%/*}; h=${h#*@}; h=${h%%:*} ;; *://*) ;; *@*:*) h=${u%%:*}; h=${h#*@} ;; esac
+  if [ -n "${GH_HOST:-}" ] && [ -z "${GH_REPO:-}" ] && [ -n "$h" ] && [ "$(ssh -G -- "$h" | sed -n 's/^hostname //p')" != "$GH_HOST" ]; then
+    echo "none of the git remotes configured for this repository correspond to the GH_HOST environment variable. Try adding a matching remote or unsetting the variable." >&2; exit 1
+  fi
+fi
 case "$1 $2" in
   "pr list") echo '[{"number":5,"title":"t","createdAt":"2020-01-02T03:04:05Z","isDraft":false,"comments":[],"baseRefName":"main","headRefOid":"x"}]' ;;
   "pr view") echo '{"number":5,"title":"t","state":"OPEN","baseRefName":"other","headRefName":"b","headRefOid":"x","files":[],"commits":[]}' ;;
@@ -441,7 +451,7 @@ echo "${!#}" >> "$SSH_LOG"
 case "${!#}" in
   GitHub-Work) echo "hostname github.com" ;;
   ghe-work|ghe.work) echo "hostname ghe.example.com" ;;
-  ghe.example.com) echo "hostname 10.1.2.3" ;;
+  ghe.example.com|ssh.github.com) echo "hostname 10.1.2.3" ;;
   broken.example.com) exit 255 ;;
   *) echo "hostname ${!#}" ;;
 esac
@@ -449,7 +459,7 @@ SHIM
 chmod +x "$H/gh" "$H/ssh"
 mkdir -p "$R/docs"; printf 'forge = "github"\n' > "$R/docs/cadence.toml"
 hosts() { cut -d' ' -f1 "$HOST_LOG" | sort -u | tr '\n' ' '; }
-asked() { : > "$HOST_LOG"; seturl "$1"; (cd "$R" && PATH="$H:$PATH" python3 - "$S" "$R" <<'PY'
+asked() { : > "$HOST_LOG"; : > "$REPO_LOG"; seturl "$1"; (cd "$R" && PATH="$H:$PATH" python3 - "$S" "$R" <<'PY'
 import sys, pathlib, time
 sys.path.insert(0, sys.argv[1]); import nudge_user_attention as N
 root = pathlib.Path(sys.argv[2])
@@ -459,7 +469,9 @@ PY
 ) 2>&1; }
 rm -f "$AGENT_CADENCE_REG_DIR/no_auto_delete.txt"
 for u in https://ghe.example.com/Org/Thing.git git@ghe.example.com:Org/Thing.git ssh://git@ghe.example.com:22/Org/Thing.git git@ghe-work:Org/Thing.git ssh://ghe.work/Org/Thing.git; do
-  out=$(asked "$u")
+  out=$(asked "$u"); case "$u" in *@ghe.example.com*) to=ghe.example.com/org/thing ;; *) to=from-origin ;; esac
+  grep -q "#5 t (.* open)" <<< "$out" && [ "$(sort -u "$REPO_LOG")" = "$to pr" ] \
+    && ok "13i $u: the open pull request is read, gh told the repo only where ssh gives an address" || bad "13i $u: $out / $(cat "$REPO_LOG")"
   [ "$(hosts)" = "ghe.example.com " ] && grep -q "delete_branch_on_merge off" <<< "$out" && grep -q " pr list " "$HOST_LOG" && grep -q " api repos/org/thing" "$HOST_LOG" \
     && ok "13a $u: the settings line and the open-PR line ask ghe.example.com alone" || bad "13a $u: $out / $(cat "$HOST_LOG")"
 done
@@ -469,6 +481,9 @@ for u in https://github.com/Org/Thing.git git@GitHub-Work:Org/Thing.git ssh://ss
     && ok "13b $u: github.com, an alias of it included" || bad "13b $u: $out / $(cat "$HOST_LOG")"
   [ "$(cd "$R" && PATH="$H:$PATH" python3 "$S/forge.py" origin-slug 2>&1)" = org/thing ] && ok "13b $u: origin-slug is owner/repo" || bad "13b $u: origin-slug"
 done
+out=$(asked git@10.1.2.3:Org/Thing.git)
+[ "$(hosts)" = "10.1.2.3 " ] && grep -q "#5 t (.* open)" <<< "$out" && [ "$(sort -u "$REPO_LOG")" = "from-origin pr" ] \
+  && ok "13i an origin that is itself an address: gh finds it, and is told no repo" || bad "13i address: $out / $(cat "$REPO_LOG")"
 printf 'org/thing\n' > "$AGENT_CADENCE_REG_DIR/no_auto_delete.txt"
 out=$(asked https://ghe.example.com/Org/Thing.git)
 grep -q "delete_branch_on_merge off" <<< "$out" && ok "13c github.com's org/thing in no_auto_delete.txt says nothing of the other host's" || bad "13c: $out"
@@ -486,11 +501,17 @@ got=$(cd "$R" && PATH="$NS" "$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]
 seturl git@ghe-work:Org/Thing.git; : > "$HOST_LOG"
 out=$(cd "$R" && PATH="$H:$PATH" bash "$S/adopt_repo_settings.sh" --check 2>&1)
 [ "$(hosts)" = "ghe.example.com " ] && ! grep -q "PRs not checked" <<< "$out" && ok "13h the settings script asks the host an alias stands for" || bad "13h: $out / $(cat "$HOST_LOG")"
-seturl https://ghe.example.com/Org/Thing.git
-git -C "$R" update-ref refs/remotes/origin/main main; git -C "$R" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
-: > "$HOST_LOG"; out=$(cd "$R" && PATH="$H:$PATH" python3 "$S/check_cadence.py" --pr 5 2>&1)
-[ "$(hosts)" = "ghe.example.com " ] && grep -q " api .*{owner}/{repo}" "$HOST_LOG" && grep -q "gh api --hostname ghe.example.com -X PATCH" <<< "$out" \
-  && ok "13d check_cadence.py --pr: every call, {owner}/{repo} ones too, and the command it prints name the host" || bad "13d: $out / $(cat "$HOST_LOG")"
+for u in git@ghe.example.com:Org/Thing.git https://ghe.example.com/Org/Thing.git; do
+  case "$u" in git@*) to=ghe.example.com/org/thing at="--repo $to " path=org/thing ;; *) to=from-origin at="" path="{owner}/{repo}" ;; esac
+  seturl "$u"; : > "$HOST_LOG"; : > "$REPO_LOG"
+  git -C "$R" update-ref refs/remotes/origin/main main; git -C "$R" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  out=$(cd "$R" && PATH="$H:$PATH" python3 "$S/check_cadence.py" --pr 5 2>&1)
+  [ "$(hosts)" = "ghe.example.com " ] && grep -q " api .*{owner}/{repo}" "$HOST_LOG" && [ "$(sort -u "$REPO_LOG" | tr '\n' ' ')" = "$to api $to pr " ] \
+    && grep -qF "gh api --hostname ghe.example.com -X PATCH repos/$path/pulls/5 " <<< "$out" && ! grep -q "none of the git remotes" <<< "$out" \
+    && ok "13d $u, check_cadence.py --pr: every call, {owner}/{repo} ones too, and the command it prints name the host" || bad "13d $u: $out / $(cat "$HOST_LOG" "$REPO_LOG")"
+  got=$(cd "$R" && PATH="$H:$PATH" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import forge; print(forge.backend(".").landed_pr_hint("b"))' "$S" 2>&1)
+  [ "$got" = "gh pr list $at--head b --state merged" ] && ok "13d $u: the command that finds a landed branch's PR" || bad "13d $u hint: $got"
+done
 : > "$HOST_LOG"; (cd "$R" && PATH="$H:$PATH" python3 "$S/forge.py" check >/dev/null 2>&1)
 grep -qx "ghe.example.com auth status --hostname ghe.example.com" "$HOST_LOG" && ok "13e forge.py check asks whether gh is signed in to that host" || bad "13e: $(cat "$HOST_LOG")"
 : > "$HOST_LOG"; out=$(cd "$R" && PATH="$H:$PATH" python3 -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import event_checks as E; print(E.Runner(pathlib.Path(".").resolve()).own_visibility())' "$S" 2>&1)
