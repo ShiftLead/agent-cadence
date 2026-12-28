@@ -67,6 +67,19 @@ git -C "$R" tag blobtag "$(git -C "$R" rev-parse HEAD:f.txt)"; push "$R" -q orig
 [ "$rc" = 0 ] && grep -qF "not scanned for secrets: $(git -C "$R" rev-parse --short=12 blobtag) is no commit, and only commits are searched" <<< "$out" \
   && ok "4e a tag of a file, which no commit list holds: not scanned, and it says so" || bad "4e rc=$rc $out"
 push "$R" origin blobtag:refs/tags/again spaced; [ "$rc" -ne 0 ] && grep -q "BLOCKED — a secret" <<< "$out" && ok "4f ... and a finding beside it still refuses" || bad "4f rc=$rc $out"
+# a source typed with a line break in it: git's one line for the ref reaches the hook as two (TD-446)
+branch "$R" broken; add "$R" "PLANTED-broken" "a broken subject"; push "$R" origin $'HEAD^{/a broken subject\n}:refs/heads/broken'
+[ "$rc" -ne 0 ] && [ -z "$(remote "$R.git" broken)" ] && grep -q "BLOCKED — a secret" <<< "$out" \
+  && ok "4g a ref typed with a line break in it is scanned" || bad "4g rc=$rc $out"
+c=$(git -C "$R" rev-parse HEAD); z=$(printf '0%.0s' {1..40}); n=$(runs)
+cutoff() {   # <label> <the hook's input>
+    out=$(cd "$R" && scripts/git-hooks/pre-push origin url <<< "$2" 2>&1); rc=$?
+    [ "$rc" = 0 ] && [ "$(runs)" = "$n" ] && grep -qF "not scanned for secrets: git's ref lines could not be read" <<< "$out" \
+      && ok "4h $1: not scanned, and it says so" || bad "4h $1: rc=$rc $out"
+}
+cutoff "a line cut off" "refs/heads/x $c refs/heads/x"
+cutoff "a line cut off in its last sha" "refs/heads/x $c refs/heads/x ${z:0:12}"
+cutoff "a whole line, then one cut off" "refs/heads/x $c refs/heads/x $z"$'\n'"refs/heads/y $c"
 
 # --- 5) nothing to scan runs no scanner
 git -C "$R" push -q origin five 2>/dev/null; n=$(runs)

@@ -345,17 +345,21 @@ class Ref:
 
 def pushed_refs(text: str) -> list[Ref]:
     """Git's pre-push lines, `<local ref> <local sha> <remote ref> <remote sha>`, less the deletions. The local ref is
-    as the person typed it, spaces and all (`HEAD^{/fix the bug}`), so a line is read from its end."""
+    as the person typed it, spaces and all (`HEAD^{/fix the bug}`), so a line is read from its end. A line break typed
+    in it cuts the line in two, so a line that does not end as git's do is the start of the next one (TD-446)."""
     out = []
-    for ln in text.splitlines():
-        part = ln.rsplit(None, 3)
-        if len(part) != 4:
-            if part:
-                raise NotScanned("git's ref lines could not be read")
+    started = False   # text no line has ended yet
+    for ln in text.split("\n"):
+        part = ln.rsplit(" ", 3)
+        if len(part) != 4 or not (ID_RE.fullmatch(part[1]) and ID_RE.fullmatch(part[3])):
+            started = started or bool(ln.strip())
             continue
+        started = False
         local, remote = part[1], part[3]
         if local.strip("0"):
             out.append(Ref(local, remote if remote.strip("0") else None))
+    if started:
+        raise NotScanned("git's ref lines could not be read")
     return out
 
 

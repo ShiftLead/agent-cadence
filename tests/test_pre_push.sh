@@ -66,6 +66,13 @@ out=$(git push origin 'HEAD^{/a b refs/heads/main c}:refs/heads/spaced' 2>&1); r
 # this clone's hook has no check_secrets.py beside it, so the hook itself names the commits that were not scanned
 grep -q "not scanned (cadence.md §7.20): $(git rev-parse HEAD)" <<< "$out" \
     && ok "  ... and the not-scanned line names the pushed commit" || bad "spaced not-scanned line: $out"
+# ... or with a line break: git's one line reaches the hook as two (TD-446)
+git commit -q --allow-empty -m 'one more thing'
+blocked "push \$'HEAD^{/one more thing\\n}:refs/heads/main' -> blocked" main origin $'HEAD^{/one more thing\n}:refs/heads/main'
+out=$(git push origin $'HEAD^{/one more thing\n}:refs/heads/broken' 2>&1); rc=$?
+[ $rc -eq 0 ] && [ "$(remote broken)" = "$(git rev-parse HEAD)" ] \
+    && grep -qxE ".*not scanned \(cadence.md §7.20\): $(git rev-parse HEAD)( \^[0-9a-f]{40})?" <<< "$out" \
+    && ok "a source with a line break: the not-scanned line names the pushed commit, once and alone" || bad "broken topic: rc=$rc $out"
 
 # --- 3) deleting main is a push to main too
 blocked "push --delete main -> blocked, main survives" main origin --delete main

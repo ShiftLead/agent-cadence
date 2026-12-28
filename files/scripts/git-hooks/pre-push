@@ -41,7 +41,8 @@ input="$(cat)"   # git's ref lines, read once: the guard reads them, then the sc
 
 # Each line is `<local ref> <local sha> <remote ref> <remote sha>`, and the local ref is as the person typed it, spaces
 # and all (`HEAD^{/fix the bug}`), so a line is read from its end, here, in the shim's guard and in check_secrets.py's
-# pushed_refs() (TD-406).
+# pushed_refs() (TD-406). A line break typed in it cuts the line in two: the remote ref is still on the last of them,
+# and the start, read as a line of its own, can only block a push too many (TD-446).
 while read -r line; do
     rest="${line% *}"; remote_ref="${rest##* }"
     if { [ "$remote_ref" = "refs/heads/main" ] || [ "$remote_ref" = "refs/heads/$DEFAULT" ]; } \
@@ -76,7 +77,9 @@ case "$rc" in
 esac
 commits=""
 while read -r line; do
-    rest="${line% * *}"; local_sha="${rest##* }"   # from its end, as above
+    # from its end, as above; a line that does not end as git's do is the start of one with a line break typed in it
+    [[ "$line" =~ (^|\ )([0-9a-f]{40,64})\ [^\ ]+\ [0-9a-f]{40,64}$ ]] || continue
+    local_sha="${BASH_REMATCH[2]}"
     case "$local_sha" in *[!0]*) commits="$commits $local_sha" ;; esac
 done <<< "$input"
 [ -n "$commits" ] || exit 0   # deletions alone: nothing to scan
