@@ -83,7 +83,7 @@ case_pr "a new decision with no item" "ledger: set TD-160 (session w-1)"
 st=$(row open); [ "${st%% *}" = fail ] && echo "$st" | grep -q "TD-160 gains decision (pat) and no open decide item" \
   && ok "a decision added with no board item fails the row" || bad "uncovered: $st"
 echo "$st" | grep -qF 'board_edit.py add --board docs/user_attention --kind decide --context "TD-160 decision (pat)"' \
-  && echo "$st" | grep -qF -- "--no-commit\`, with a \`--lift\` for each answer that ends the wait (cadence.md §3.4.3)" \
+  && echo "$st" | grep -qF -- "--no-commit\`, with a \`--lift\` for each answer that ends the wait, an apostrophe in --detail as \\u0027 (cadence.md §3.4.3)" \
   && ok "the uncovered refusal prints the command that files its item (TD-244; test_board_row_commands.sh runs it)" || bad "uncovered fix: $st"
 case_pr "a new decision, its item filed with it" "ledger: set TD-160 (session w-1)"
 st=$(row open); [ "${st%% *}" = pass ] && ok "a decision added with its board item passes" || bad "covered: $st"

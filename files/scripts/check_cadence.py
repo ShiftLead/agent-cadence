@@ -2315,7 +2315,7 @@ def _add_decide_command(context: str, lifts: bool) -> str:
     """The `board_edit.py add` that writes a decide, which runs once its ``<…>`` are filled (TD-465); ``lifts``: its
     Context names a gate, so it says which answer ends the wait."""
     lift = ' --lift "<a>"' if lifts else ""
-    more = ", with a `--lift` for each answer that ends the wait" if lifts else ""
+    more = (", with a `--lift` for each answer that ends the wait" if lifts else "") + ", an apostrophe in --detail as \\u0027"
     return (f'`{RUN_BOARD_EDIT} add --board {BOARD} --kind decide --context "{context}" '
             '--text "<the Ask: one question>" --due <date> --answer "<a> — <who acts>" --answer "<b> — <who acts>"'
             f"{lift} --detail '{{\"context\": [\"<what happened>\"], \"question\": \"<the question>\", "
@@ -2326,14 +2326,19 @@ def _done_command(item_id: str) -> str:
     return f'`{RUN_BOARD_EDIT} done --board {BOARD} --id {item_id} --why "<why>"`'
 
 
-def _decide_fix(item_id: str, closed: bool) -> str:
+def _decide_fix(it: Any, closed: bool) -> str:  # a ledgerboard BoardItem
     """The commands that write an item's Decided: anew (TD-465). `decide` replaces the one an open item has, and
     refuses a closed item, which is opened by hand first."""
-    cmd = f'`{RUN_BOARD_EDIT} decide --board {BOARD} --id {item_id} --answer "<answer>" --by "<person>"`'
+    delegate = f' --delegate "{it.decided_delegate}"' if it.decided_delegate else ""
+    cmd = (f'`{RUN_BOARD_EDIT} decide --board {BOARD} --id {it.id} --answer "<answer>" --by "<person>"{delegate}` '
+           "(add `--own-words` where the answer is none the item offers")
+    if it.context and _lb().CONTEXT_GATE_RE.search(it.context):
+        cmd += "; one that lifts the gate is theirs to write, in their own session"
+    cmd += ")"
     if not closed:
         return cmd
-    return (f"`decide` takes no closed item: move its file back to {BOARD}/{item_id}.md without its Closed: line and "
-            f"commit that, then {cmd}, then, if it is still open, {_done_command(item_id)}")
+    return (f"`decide` takes no closed item: move its file back to {BOARD}/{it.id}.md without its Closed: line and "
+            f"commit that, then {cmd}, then, if it is still open, {_done_command(it.id)}")
 
 
 def _decided_check(it: Any, people: list[str] | None, what: str, board: Any = None,  # a ledgerboard BoardItem and Board
@@ -2347,9 +2352,9 @@ def _decided_check(it: Any, people: list[str] | None, what: str, board: Any = No
         return None
     by = it.decided_by
     if not by:
-        return f"{what}: its Decided: names no `by <person>` — write it with {_decide_fix(it.id, closed)}"
+        return f"{what}: its Decided: names no `by <person>` — write it with {_decide_fix(it, closed)}"
     if people is not None and by.lower() not in {p.lower() for p in people}:
-        return f"{what}: its Decided: is by {by}, who is not on the board's People: — {_decide_fix(it.id, closed)}"
+        return f"{what}: its Decided: is by {by}, who is not on the board's People: — {_decide_fix(it, closed)}"
     delegate = it.decided_delegate
     if delegate is not None and board is not None:
         why = _lb().delegate_problem(board, it, delegate, by)
@@ -2394,7 +2399,7 @@ def _new_item_problem(it: Any, people: list[str] | None, gate_why: str | None, w
             fix = "put the question on its entry with ledger.py ask (cadence.md §3.3.9)"
             if not moved:
                 gated = bool(it.context and lb.CONTEXT_GATE_RE.search(it.context))
-                fix = f"take its file out and write the item again: {_add_decide_command('<its Context>', gated)}"
+                fix = f"take its file out and write the item again, with an option for each other field it has: {_add_decide_command('<its Context>', gated)}"
                 if closed:
                     fix += f", then {_done_command('<its new id>')}"
             return (f"{where}: a new open decide without its detail block's "

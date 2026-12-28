@@ -59,7 +59,7 @@ fill() {  # <command>: its placeholders filled; one this does not know is left, 
   local c=$1
   c=${c//<answer>/b}; c=${c//<person>/Pat}; c=${c//<why>/settled}; c=${c//<its Context>/$CONTEXT}; c=${c//<its new id>/${MADE:-}}
   c=${c//<the Ask: one question>/Pick one?}; c=${c//<date>/$F}; c=${c//<who acts>/a session does it}; c=${c//<a>/Keep both}
-  c=${c//<b>/Drop one}; c=${c//<what happened>/It came up.}; c=${c//<the question>/Which one?}
+  c=${c//<b>/Drop one}; c=${c//<what happened>/It\\u0027s up.}; c=${c//<the question>/Which one?}
   c=${c//<the answer you recommend, and why>/Keep both, as it is cheap.}
   printf '%s' "$c"
 }
@@ -85,12 +85,24 @@ cases() {  # every case, in the form FORM
     st=$(row); fails_with "a Decided:${by:- by nobody} fails" "its Decided: "
     runs "the decide for a Decided:${by:- by nobody}" "$(commands "$st")"; passes "a Decided:${by:- by nobody}"
   done
+  # an answer in the person's own words takes the option the line names, and a delegate's answer keeps its delegate
+  mkrepo; edit decide --id "$ID" --answer "do it on Friday" --own-words --by Pat; sed -i "s/ by Pat/ by Sam/" "$R/$B/$ID.md"; commit "by hand"
+  st=$(row); fails_with "own words by Sam fail, naming the option they need" "add \`--own-words\` where the answer is none the item offers"
+  cmd=$(commands "$st"); runs "the decide with --own-words" "${cmd/<answer>/do it on Friday} --own-words"; passes "own words"
+  mkrepo; item "$NEW" "TD-2"; sed -i "s/^\*\*Due:/**Scope:** cost\n&/; s/^\*\*Lifts:.*/&\n**Decided:** $T by Bob for Sam (cost) — a/" "$R/$B/$NEW.md"; commit "by hand"
+  st=$(row); fails_with "a delegate's answer for Sam fails, its command naming the delegate" '--by "<person>" --delegate "Bob"`'
+  # one that lifts a gate is the person's to write, which decide holds an unattended session to
+  mkrepo; item "$NEW" "TD-2 decision (Pat)"; sed -i "s/^\*\*Lifts:.*/&\n**Decided:** $T by Sam — a/" "$R/$B/$NEW.md"; commit "by hand"
+  st=$(row); fails_with "a gate's answer by Sam fails, saying whose the lift is" "one that lifts the gate is theirs to write"
   # the same on an item the pull request also closes: decide takes no closed item, so it is opened first
   mkrepo; edit decide --id "$ID" --answer a --by Pat; edit done --id "$ID" --why x; sed -i "s/ by Pat/ by Sam/" "$R/$ARC/$ID.md"; commit "by hand"
   st=$(row); fails_with "a closed item's Decided: by Sam fails, saying to open it first" "move its file back to $B/$ID.md without its Closed: line"
   mapfile -t cmds < <(commands "$st")
   mv "$R/$ARC/$ID.md" "$R/$B/$ID.md"; sed -i '/^\*\*Closed:/d' "$R/$B/$ID.md"; commit "opened again"
   runs "the decide for a closed item" "${cmds[0]:-}"; runs "the done after it" "${cmds[1]:-}"; passes "a closed item's Decided:"
+  # and on one the pull request adds and closes
+  mkrepo; item "$NEW" "TD-2"; edit decide --id "$NEW" --answer a --by Pat; edit done --id "$NEW" --why x; sed -i "s/ by Pat/ by Sam/" "$R/$ARC/$NEW.md"; commit "by hand"
+  st=$(row); fails_with "an added and closed item's Decided: by Sam fails, saying to open it first" "move its file back to $B/$NEW.md without its Closed: line"
   # a new question without its detail block; one whose Context names a gate says which answer lifts it
   for CONTEXT in "TD-2" "TD-2 decision (Pat)"; do
     mkrepo; item "$NEW" "$CONTEXT"; sed -i '/^- \*\*/d' "$R/$B/$NEW.md"; sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$R/$B/$NEW.md"; commit "by hand"
@@ -117,6 +129,7 @@ PY
 )
   runs "the gates row's add" "$(commands "$st")"; MADE=$(made)
   grep -qxF "**Context:** TD-9 decision (Pat)" "$R/$B/$MADE.md" && grep -qxF "**Lifts:** Keep both" "$R/$B/$MADE.md" \
+    && grep -qF "It's up." "$R/$B/$MADE.md" \
     && ok "$FORM: the gates row's add writes the gate's item" || bad "$FORM: the gate's item: $(cat "$R/$B/$MADE.md")"
   # a moved repo's board takes no question, so the line names the ledger's command and no add
   mkrepo; mkdir "$R/docs/ledger"; printf '# ledger\n\nLedgerboard: 4\n\nPeople: Pat\n' > "$R/docs/ledger/README.md"; commit moved
@@ -124,6 +137,9 @@ PY
   sed '/^- \*\*/d' "$R/$B/$ID.md" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' > "$R/$B/$NEW.md"; commit "by hand"
   st=$(row); fails_with "a question on a moved repo's board fails, naming ledger.py ask" "put the question on its entry with ledger.py ask"
   [ -z "$(commands "$st")" ] && ok "$FORM: a moved repo is given no board command" || bad "$FORM: moved: $st"
+  mkdir -p "$R/$ARC"; git -C "$R" mv "$B/$NEW.md" "$ARC/$NEW.md"; sed -i "0,/^\*\*Answers:/s//**Closed:** $T — x\n&/" "$R/$ARC/$NEW.md"; commit "closed by hand"
+  st=$(row); fails_with "the same, closed too, names ledger.py ask" "put the question on its entry with ledger.py ask"
+  [ -z "$(commands "$st")" ] && ok "$FORM: nor for a closed one" || bad "$FORM: moved, closed: $st"
 }
 
 # the two forms share nothing, so they run at once; each one's PASS and FAIL lines are counted from its output, and
