@@ -175,7 +175,8 @@ adds an id: then it asks origin for the counter (``git ls-remote``, and a fetch 
 ledger or archive declares a newer major of the format than the ``ledgerboard`` package reads
 (``Ledgerboard: N``, TD-133) — then nothing was read. A cross-repo blocker whose ledger declares
 one stays blocked, and says why; so does one in a repo this machine does not have. ``--check`` notes that either
-was not checked, which is no error (TD-421, TD-455). A detector,
+was not checked, which is no error (TD-421, TD-455), and says the same of a superseded blocker whose chain ends at
+one (TD-458). A detector,
 never a gate (cadence.md §7): ``--check`` is what lets a caller choose to gate on it.
 
 ``--pickable``, ``--list``, ``--counts``, ``--fields`` and ``--summary`` are ledgerboard's reports
@@ -592,6 +593,11 @@ def pickable(ledger: str, archive: str, roster: Roster | None = None, undeclared
                        today=_today(today))
 
 
+# ledgerboard's flag for a superseded blocker whose chain ends at an id it could not read (its ``_ended()``)
+CHAIN_STOPS_RE = re.compile(r": Blocked by (?P<blocker>\S+), superseded \((?P<path>[^)]+)\), whose chain cannot be "
+                            r"followed to its end")
+
+
 def check(ledger: str, archive: str, old: str | None = None, roster: Roster | None = None,
           rank_text: str | None = None, today: date | str | None = None) -> list[dict]:
     """ledgerboard's check (--check's flags, the rank file's too), with this machine's roster resolving cross-repo items.
@@ -601,14 +607,22 @@ def check(ledger: str, archive: str, old: str | None = None, roster: Roster | No
     TD-421: a blocker in a repo this machine does not have is no fault of the ledger's, so its ``cross-repo`` flag is
     an ℹ note that it was not checked. TD-455: so is one whose repo is here with a ledger in a newer major than this
     ledgerboard reads, a fault of this repo's old pin. One whose repo is here and lacks the entry, has a ledger that
-    cannot be read for any other cause, or shares its name with another stays an error."""
+    cannot be read for any other cause, or shares its name with another stays an error.
+
+    TD-458: a superseded blocker, this repo's or another's, whose chain stops at an entry not checked for either cause
+    is the same note, of kind ``cross-repo`` too: nothing is there to decide. A chain that stops for any other cause
+    keeps ledgerboard's flag."""
     roster = roster or Roster()
     recs = LB.check(ledger, archive, old, roster.resolver, rank_text=rank_text, today=_today(today))
     for r in recs:
+        item, chain = "", ""
         if r["kind"] == "cross-repo":
             item = r["text"].split(": cannot resolve ", 1)[-1].split(" — ", 1)[0]
-            if item in roster.unchecked:
-                r.update(level="info", text=f"ℹ {r['id']}: {item} is not checked — {roster.unchecked[item]}; the block stays")
+        elif r["kind"] in ("cross-superseded", "blocker-superseded") and (m := CHAIN_STOPS_RE.search(r["text"])):
+            item, chain = m["path"].rsplit(" → ", 1)[-1], f"Blocked by {m['blocker']}, superseded ({m['path']}): "
+        if item in roster.unchecked:
+            r.update(level="info", kind="cross-repo",
+                     text=f"ℹ {r['id']}: {chain}{item} is not checked — {roster.unchecked[item]}; the block stays")
     return recs
 
 
