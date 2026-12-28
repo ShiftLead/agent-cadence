@@ -594,6 +594,17 @@ def repo_root(start: str) -> str | None:
     return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else None
 
 
+def pinned() -> bool:
+    """Whether the launcher runs this from a repo's pinned tree: it names the repo in CADENCE_REPO_ROOT (§9.19)."""
+    return bool(os.environ.get("CADENCE_REPO_ROOT", "").strip())
+
+
+def script_command(name: str) -> str:
+    """How a printed command names one of these scripts, for every Python script here (TD-467): a pinned repo has no
+    scripts/ copy, so the launcher's word (TD-164)."""
+    return f"agent-cadence run {name}" if pinned() else f"scripts/{name}"
+
+
 def machine_path() -> str:
     reg = os.environ.get("AGENT_CADENCE_REG_DIR")
     if not reg:

@@ -407,5 +407,15 @@ out=$(python3 "$SCRIPT" --repo "$R" --check); rc=$?
 [ "$rc" = 1 ] && grep -q "paths must be a list of glob strings" <<< "$out" && ok "18d a paths list holding a non-string is refused" || bad "18d rc=$rc $out"
 rm -f "$R/docs/cadence.toml" "$AGENT_CADENCE_REG_DIR/cadence.toml"
 
+# 19. how a printed command names a script (TD-467): the launcher's word in a pinned repo, else scripts/; a blank variable is none
+named() { env "$@" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import cadence_config as C; print(C.script_command("x.py"))' "$DC/files/scripts"; }
+[ "$(named -u CADENCE_REPO_ROOT)" = "scripts/x.py" ] && [ "$(named CADENCE_REPO_ROOT=" ")" = "scripts/x.py" ] \
+  && [ "$(named CADENCE_REPO_ROOT="$R")" = "agent-cadence run x.py" ] \
+  && ok "19 script_command: both forms" || bad "19 $(named -u CADENCE_REPO_ROOT) | $(named CADENCE_REPO_ROOT="$R")"
+# 19b. and no other Python script decides it: nudge_user_attention.py reads the variable for the board's path alone
+got=$(cd "$DC/files/scripts" && grep -cE "(environ\.get\(|environ\[|getenv\()[\"']CADENCE_REPO_ROOT[\"']|[\"']CADENCE_REPO_ROOT[\"'] (not )?in " -- *.py | grep -v ':0$' | tr '\n' ' ')
+[ "$got" = "cadence_config.py:1 nudge_user_attention.py:1 " ] \
+  && ok "19b no other Python script reads CADENCE_REPO_ROOT to decide it" || bad "19b read in: $got — name a printed command with cadence_config.script_command()"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

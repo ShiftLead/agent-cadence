@@ -273,9 +273,9 @@ def scan(commits: list[str], deadline: float | None, allowed: set[str]) -> list[
 
 def self_command() -> str:
     """This script as the repo runs it: the launcher's word in a pinned repo (TD-164), else its path."""
-    if os.environ.get("CADENCE_REPO_ROOT", "").strip():
-        return "agent-cadence run check_secrets.py"
     me = HERE / Path(__file__).name
+    if C.pinned():
+        return C.script_command(me.name)
     with contextlib.suppress(ValueError, OSError):
         return shlex.quote(str(me.relative_to(Path.cwd())))
     return shlex.quote(str(me))

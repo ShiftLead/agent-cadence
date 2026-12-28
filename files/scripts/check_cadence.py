@@ -758,10 +758,15 @@ def _ci_coming(pr: dict[str, Any], sha: str) -> str | None:
 
 
 PRECHECK = "cadence/precheck"   # parity (cadence.md §7.9): forge.py's PRECHECK, which precheck.py writes
-# the commands a hint names: a pinned repo has no scripts/ copy, so the launcher's word (TD-164)
-_RUN = "agent-cadence run " if os.environ.get("CADENCE_REPO_ROOT", "").strip() else "scripts/"
-RUN_PRECHECK = _RUN + "precheck.py"
-RUN_BOARD_EDIT = _RUN + "board_edit.py"
+
+
+def _command(script: str) -> str:
+    """The command a hint names ``script`` by. Imported where it is used, as this file's other siblings are."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import cadence_config as C
+    return C.script_command(script)
 
 
 def _precheck() -> tuple[str | None, str | None]:
@@ -1153,7 +1158,7 @@ def _row_ci(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  # n
         elif wfs:
             why = f"{', '.join(wfs)} may post check runs this token cannot see"
         elif not any(st.get("name") == PRECHECK for st in e.statuses):
-            why = f"{sha[:7]} carries no {PRECHECK} status — run {RUN_PRECHECK} --pr {pr.get('number')}"
+            why = f"{sha[:7]} carries no {PRECHECK} status — run {_command('precheck.py')} --pr {pr.get('number')}"
         if why:
             return row("ci", "unknown", f"check runs for {sha[:7]} unreadable ({e}): the token lacks "
                        f"Checks, and commit statuses alone cannot stand in — {why} (cadence.md §4.12.12)")
@@ -1201,7 +1206,7 @@ def _judge_runs(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]], requir
             return _judge(pr, sha, runs)   # with `precheck` set it asks for the status itself
         return row("ci", "unknown", f"{pr.get('base') or 'the base branch'} requires {PRECHECK} and {sha[:7]} "
                    "carries no such status — set `precheck` in docs/cadence.toml, then run "
-                   f"{RUN_PRECHECK} --pr {pr.get('number')} (cadence.md §4.12)")
+                   f"{_command('precheck.py')} --pr {pr.get('number')} (cadence.md §4.12)")
     gate = set(required) | {PRECHECK}
     other = [r for r in runs if r.get("name") not in gate]
     notes = []
@@ -1242,7 +1247,7 @@ def _judge(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]]) -> dict[str
                 return row("ci", "unknown", f"{PRECHECK} on {sha[:7]} unreadable ({e})")
         if want and not any(r.get("name") == PRECHECK for r in runs):
             return row("ci", "unknown", f"precheck is set (docs/cadence.toml) and {sha[:7]} carries no "
-                       f"{PRECHECK} status — run {RUN_PRECHECK} --pr {pr.get('number')} (cadence.md §4.12)")
+                       f"{PRECHECK} status — run {_command('precheck.py')} --pr {pr.get('number')} (cadence.md §4.12)")
     out = _judge_read(pr, sha, runs)
     # TD-331: a PR that let more pass the lint said so in a commit's `Lint-change:` trailer, and whoever
     # merges sees it here on a green run
@@ -2320,21 +2325,21 @@ def _add_decide_command(context: str, lifts: bool) -> str:
     Context names a gate, so it says which answer ends the wait."""
     lift = ' --lift "<a>"' if lifts else ""
     more = (", with a `--lift` for each answer that ends the wait" if lifts else "") + ", an apostrophe in --detail as \\u0027"
-    return (f'`{RUN_BOARD_EDIT} add --board {BOARD} --kind decide --context "{context}" '
+    return (f'`{_command("board_edit.py")} add --board {BOARD} --kind decide --context "{context}" '
             '--text "<the Ask: one question>" --due <date> --answer "<a> — <who acts>" --answer "<b> — <who acts>"'
             f"{lift} --detail '{{\"context\": [\"<what happened>\"], \"question\": \"<the question>\", "
             f"\"recommended\": \"<the answer you recommend, and why>\"}}' --no-commit`{more}")
 
 
 def _done_command(item_id: str) -> str:
-    return f'`{RUN_BOARD_EDIT} done --board {BOARD} --id {item_id} --why "<why>"`'
+    return f'`{_command("board_edit.py")} done --board {BOARD} --id {item_id} --why "<why>"`'
 
 
 def _decide_fix(it: Any, closed: bool) -> str:  # a ledgerboard BoardItem
     """The commands that write an item's Decided: anew (TD-465). `decide` replaces the one an open item has, and
     refuses a closed item, which is opened by hand first."""
     delegate = f' --delegate "{it.decided_delegate}"' if it.decided_delegate else ""
-    cmd = (f'`{RUN_BOARD_EDIT} decide --board {BOARD} --id {it.id} --answer "<answer>" --by "<person>"{delegate}` '
+    cmd = (f'`{_command("board_edit.py")} decide --board {BOARD} --id {it.id} --answer "<answer>" --by "<person>"{delegate}` '
            "(add `--own-words` where the answer is none the item offers")
     if it.context and _lb().CONTEXT_GATE_RE.search(it.context):
         cmd += "; one that lifts the gate is theirs to write, in their own session"

@@ -413,6 +413,12 @@ has "create https://gitlab.example/grp/thing/-/merge_requests/12" \
   && grep -q -- '-X POST -f source_branch=sweep/x -f target_branch=trunk -f title=a title -f description=a body' "$GLAB_LOG" \
   && ok "12f create_pr: POST merge_requests with source, target, title, description; its web_url" || bad "12f: $out | $(grep POST "$GLAB_LOG")"
 
+# 12g) TD-467: what a merge that is no squash is told names the settings script as the repo can run it
+hint() { (cd "$S" && env "$@" python3 -c 'import forge as F; print(F.GitLab(slug="gitlab.example/grp/thing").not_squash_hint)' 2>&1); }
+grep -qF "squash_option always (scripts/adopt_repo_settings.sh)" <<< "$(hint -u CADENCE_REPO_ROOT)" \
+  && grep -qF "squash_option always (agent-cadence run adopt_repo_settings.sh)" <<< "$(hint CADENCE_REPO_ROOT="$TMP")" \
+  && ok "12g the hint names the script in both forms" || bad "12g: $(hint -u CADENCE_REPO_ROOT) | $(hint CADENCE_REPO_ROOT="$TMP")"
+
 # --- 13) TD-224: how many commits an MR carried, from its commits list (paginated); a record that has the
 #     count is not asked again; an MR the forge cannot read is ForgeUnreadable, which check_cadence takes as None
 echo '[{"id":"a"},{"id":"b"}]' > "$FAKE/mrcommits_21.json"; echo '[{"id":"a"}]' > "$FAKE/mrcommits_22.json"
