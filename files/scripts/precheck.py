@@ -114,6 +114,7 @@ will not see it). Stdlib only.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import hashlib
 import os
@@ -125,7 +126,9 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import IO
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -141,6 +144,26 @@ def _stopped(signum: int, _frame: object) -> None:
     # clean worktree was left registered in the clone; raised as an exit, the `finally` removes it
     print(f"precheck: stopped by signal {signum} — removing the clean worktree", file=sys.stderr, flush=True)
     raise SystemExit(128 + signum)
+
+
+@contextlib.contextmanager
+def stops_held() -> Iterator[None]:
+    """Keep a stop that arrives inside this block until the block is over, then let it stop the run (TD-449). For
+    starting a process: a stop raised inside Popen leaves the process running and nothing to end it by. Held by a
+    Python handler, never a signal mask, which the command would inherit; an ignored signal stays ignored."""
+    held: list[int] = []
+    # SIGINT is held last and restored first: precheck's cleanup restores the other two itself
+    was = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+    try:
+        for sig, handler in was.items():
+            if handler is not signal.SIG_IGN:
+                signal.signal(sig, lambda signum, _frame: held.append(signum))
+        yield
+    finally:
+        for sig, handler in reversed(was.items()):
+            signal.signal(sig, handler)
+        if held:
+            signal.raise_signal(held[0])
 
 
 CONTEXT = F.PRECHECK   # parity (cadence.md §7.9): check_cadence.py's row_ci reads this name
@@ -725,32 +748,35 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         # name the failing tests; TD-307: it asks the OOM killer to take it first (oom_first)
         run = ["bash", "-c", cmd] if far is None else far.argv(root, sha, cmd, result, suite_max(), based, a.commit is None)
         use.start()   # before the command is: a stop may come before use.begin() (TD-413)
+        # TD-449: from here a stop ends the command, whose process is bound before one can be raised
+        p: subprocess.Popen[bytes] | None = None
         try:
-            p = subprocess.Popen(run, cwd=wt if far is None else tmp, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
-                                 preexec_fn=oom_first if far is None else None,   # a worker's run is an ssh here: ending it frees nothing (TD-417)
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        except Exception:
-            use.unstart()
-            raise
-        ended = None   # until it is known: an error of this program's own is no verdict
-        failures: list[str] = []
-
-        def tee() -> None:
-            out = sys.stdout.buffer
-            for raw in iter(p.stdout.readline, b""):
-                if out is not None:
-                    try:
-                        out.write(raw)
-                        out.flush()
-                    except OSError:   # our stdout closed (`| head`): keep draining, so the command never blocks
-                        out = None
+            with stops_held():
                 try:
-                    failures.extend(failed_names(raw.decode("utf-8", errors="replace")))
-                except Exception as e:   # noqa: BLE001 — a name we cannot read never stops the drain: the red status says so
-                    failures.insert(0, f"(an output line not read: {type(e).__name__})")   # first, so that no long list hides it
-        reader = threading.Thread(target=tee, daemon=True)
-        reader.start()
-        try:
+                    p = subprocess.Popen(run, cwd=wt if far is None else tmp, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+                                         preexec_fn=oom_first if far is None else None,   # a worker's run is an ssh here: ending it frees nothing (TD-417)
+                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                except Exception:
+                    use.unstart()
+                    raise
+            ended = None   # until it is known: an error of this program's own is no verdict
+            failures: list[str] = []
+
+            def tee(pipe: IO[bytes]) -> None:
+                out = sys.stdout.buffer
+                for raw in iter(pipe.readline, b""):
+                    if out is not None:
+                        try:
+                            out.write(raw)
+                            out.flush()
+                        except OSError:   # our stdout closed (`| head`): keep draining, so the command never blocks
+                            out = None
+                    try:
+                        failures.extend(failed_names(raw.decode("utf-8", errors="replace")))
+                    except Exception as e:   # noqa: BLE001 — a name we cannot read never stops the drain: the red status says so
+                        failures.insert(0, f"(an output line not read: {type(e).__name__})")   # first, so that no long list hides it
+            reader = threading.Thread(target=tee, args=(p.stdout,), daemon=True)
+            reader.start()
             use.begin(p.pid)
             try:
                 rc = p.wait(timeout=bound)
@@ -783,6 +809,8 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
                     pass
                 reader.join(DRAIN)
         except BaseException as e:
+            if p is None:   # it could not be started
+                raise
             try:
                 os.killpg(p.pid, signal.SIGKILL)
             except ProcessLookupError:
