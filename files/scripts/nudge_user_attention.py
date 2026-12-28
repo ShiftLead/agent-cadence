@@ -490,6 +490,11 @@ def for_a_session(item: BoardItem, today: date) -> bool:
                                                or item.kind == "watch" or bool(item.replies))
 
 
+def script_command(name: str) -> str:
+    """How a printed command names one of these scripts: a pinned repo has no scripts/ copy, so the launcher's word (TD-164)."""
+    return f"agent-cadence run {name}" if os.environ.get("CADENCE_REPO_ROOT", "").strip() else f"scripts/{name}"
+
+
 def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: list[str] | None = None,
                   moved: bool = False) -> str | None:
     """The single message for this run, whatever its length, or None if nothing to send. ``ledger``: the lines for the ledger of the
@@ -520,7 +525,8 @@ def build_message(items: list[BoardItem], today: date, weekly: bool, ledger: lis
         return None
     lines.append("")
     if on_board:
-        lines.append("Snooze: `board_edit.py snooze --to <date>` hides an item until then; its Due: stays the deadline.")
+        lines.append(f"Snooze: `{script_command('board_edit.py')} snooze --board <board> --id <id> --to <date>` hides an item until then; "
+                     "its Due: stays the deadline.")
     if moved:
         lines.append('Answer: `ledger.py answer TD-n "<answer>"`; "Not yet" with `--until <date>` puts one off.')
     return "\n".join(lines)
@@ -1458,10 +1464,8 @@ def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadenc
     off += [f"{r.name} off" for r in forge.secret_scans(got) if r.state == "drift"]
     if not off:
         return None
-    # a pinned repo has no scripts/ copy: name the launcher's word (TD-164)
-    cmd = "agent-cadence run adopt_repo_settings.sh" if os.environ.get("CADENCE_REPO_ROOT", "").strip() else "scripts/adopt_repo_settings.sh"
     return (f"⚙ repo settings differ from cadence.md §4: {', '.join(off)} — "
-            f"`{cmd} --check` for the detail (never applied from here)")
+            f"`{script_command('adopt_repo_settings.sh')} --check` for the detail (never applied from here)")
 
 
 def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None) -> list[str]:  # noqa: C901  [cadence-baseline: C901]

@@ -51,9 +51,9 @@ R3="$TMP/gamma"; mk "$R3"
 # --- 1) nudge mode --dry-run --force-weekly: weekly summary intact, the Monday
 #        /stranded-work reminder retired (TD-7; the byte-identical-vs-main check
 #        this replaced was only valid while nudge output was frozen)
-out1=$(python3 "$NEW" --board "$R1/docs/user_attention.md" --dry-run --force-weekly 2>/dev/null); rc1=$?
+out1=$(env -u CADENCE_REPO_ROOT python3 "$NEW" --board "$R1/docs/user_attention.md" --dry-run --force-weekly 2>/dev/null); rc1=$?
 if [ "$rc1" = 0 ] && echo "$out1" | grep -q "Weekly board review" \
-   && echo "$out1" | grep -qF 'Snooze: `board_edit.py snooze --to <date>` hides' \
+   && echo "$out1" | grep -qF 'Snooze: `scripts/board_edit.py snooze --board <board> --id <id> --to <date>` hides' \
    && ! echo "$out1" | grep -q "Reminder: run /stranded-work"; then
   ok "nudge dry-run: weekly summary kept, Monday reminder retired"
 else bad "nudge dry-run content (rc=$rc1): $(echo "$out1" | head -5)"; fi
@@ -496,6 +496,25 @@ mkv3() {  # $1 repo root: a v3 board, its README stamped today
 V3="$TMP/v3a"; mk "$V3"; mkv3 "$V3"
 VI1=$(lbadd "$V3/docs/user_attention.md" --kind act --text "v3 overdue thing." --due "$VLATE" --context "TD-7")
 VI2=$(lbadd "$V3/docs/user_attention.md" --kind act --text "v3 later thing." --due "$FUT")
+# TD-447: the snooze command the message prints runs as printed, only its placeholders filled: the scripts/ form in a repo
+# that has the scripts, the launcher's in a pinned one, which has none (a stub launcher runs this checkout's script)
+RC="$TMP/v3cmd"; mk "$RC"; mkv3 "$RC"
+RI=$(lbadd "$RC/docs/user_attention.md" --kind act --text "a thing to put off." --due "$VLATE" --context "TD-7")
+git -C "$RC" add docs; git -C "$RC" commit -qm "an open item"
+mkdir -p "$TMP/launcher"
+printf '#!/bin/sh\n[ "$1" = run ] || exit 2\nname=$2; shift 2\nexec "%s/$name" "$@"\n' "$ROOT/files/scripts" > "$TMP/launcher/agent-cadence"
+chmod +x "$TMP/launcher/agent-cadence"
+snooze_runs() {  # <how the command must open> <until> <env's arguments for the message's run>: run what it prints, and see its write
+  local cmd; cmd=$(env "${@:3}" python3 "$NEW" --board "$RC/docs/user_attention.md" --dry-run 2>/dev/null | sed -n 's/^Snooze: `\([^`]*\)`.*/\1/p')
+  cmd=${cmd//<board>/docs/user_attention}; cmd=${cmd//<id>/$RI}; cmd=${cmd//<date>/$2}
+  if [[ "$cmd" == "$1 snooze "* && "$cmd" != *"<"* ]] && (cd "$RC" && PATH="$TMP/launcher:$PATH" bash -c "$cmd") > "$TMP/cmd.out" 2>&1 \
+     && grep -qxF "**Hide until:** $2" "$RC/docs/user_attention/$RI.md"; then ok "TD-447 the snooze command runs as printed: $1"
+  else bad "TD-447 the snooze command as printed: ${cmd:-none found}: $(tail -n1 "$TMP/cmd.out" 2>/dev/null)"; fi
+  git -C "$RC" reset -q --hard "$(git -C "$RC" rev-list -n1 --grep='^an open item$' HEAD)"   # the item is due again
+}
+snooze_runs "agent-cadence run board_edit.py" "$FUT" CADENCE_REPO_ROOT="$RC"
+ln -s "$ROOT/files/scripts" "$RC/scripts"
+snooze_runs "scripts/board_edit.py" "$FUT2" -u CADENCE_REPO_ROOT
 out=$(python3 "$NEW" --report --board "$V3/docs/user_attention.md" 2>&1)
 grep -q "(11d overdue) v3 overdue thing\." <<< "$out" && grep -q "(due $FUT) v3 later thing\." <<< "$out" \
   && ! grep -q "never swept\|no deep sweep\|last sweep" <<< "$out" && grep -q "2 open item(s)" <<< "$out" \
