@@ -10,11 +10,17 @@
 # The cadence mandates squash merges (cadence.md §4) and recommends GitHub's
 # "Automatically delete head branches" (§4.7); on GitLab
 # the same is merge_method ff + squash_option always, the delete-source-branch
-# default and a squash_commit_template that keeps the trailers (§4.2). They live
+# default, a squash_commit_template that keeps the trailers (§4.2) and automatic_rebase_enabled
+# (*Enable automatic rebase prior to merge*), without which ff refuses a branch that is behind
+# the default one (TD-469). They live
 # only in prose, and prose is not re-read: measured 2026-08-27, auto-delete was
 # off in 2 of 4 repos on one machine's roster, and one repo still allowed
 # merge-commit and rebase merges — 83 merged heads accumulated on a remote
 # before anyone noticed. This script makes the claim checkable.
+#
+# automatic_rebase_enabled reads not-checked where GitLab does not show it (before 19.4, or to this token): look in
+# Settings, Merge requests. The other settings are judged and written all the same. --apply turns it on once
+# merge_method is ff, and says that it was not tried where that write was refused.
 #
 # A second table, *scanning*, is what the forge itself looks for (TD-327's design, section 1). On
 # GitHub: secret scanning and push protection on a public repo (free there; on any other repo they
@@ -39,7 +45,7 @@
 #             0 when clean, 2 when the forge cannot answer (not authenticated, offline,
 #             not a GitHub repo or GitLab project) or one setting cannot be read. Mutates nothing.
 #             n/a and not-checked are no drift; the last line names what was not checked.
-#   --apply   write the drifted settings: the merge settings, then the secret settings, then the
+#   --apply   write the drifted settings: the merge settings, then GitLab's automatic rebase, then the secret settings, then the
 #             alerts, then the required precheck, each tried whatever became of the one before (a refusal is printed in the
 #             forge's words, exit 2). Nothing is written while any setting cannot be read. Then re-read and
 #             confirm (a few reads, since GitHub's read can lag the write, TD-107). Idempotent:
@@ -138,13 +144,15 @@ nulls() {  # -> the settings $1 (the read_settings output) gives as null, space-
     printf '%s\n' "$1" | sed -n 's/=null$//p' | tr '\n' ' '
 }
 
-# The rows forge.py judges itself: the scanning table and the required precheck. This prints their states and
+# The rows forge.py judges itself: GitLab's automatic rebase, the scanning table and the required precheck. This prints their states and
 # counts them: ROW_WRITE (drift --apply can turn on), ROW_LEFT (drift the repo's own file cures), ROW_UNREAD
 # (unreadable) and ROW_SKIP (not checked). A reader that fails or prints nothing is unreadable.
 GATE=required_precheck
-read_rows() {  # sets SCAN_ROWS, GATE_ROW and the four lists
+REBASE=automatic_rebase_enabled
+read_rows() {  # sets REBASE_ROW (empty on GitHub, which has no such setting), SCAN_ROWS, GATE_ROW and the four lists
     local name state read_ cure here=()
     SCAN_ROWS=""; GATE_ROW=""; ROW_WRITE=(); ROW_LEFT=(); ROW_UNREAD=(); ROW_SKIP=()
+    REBASE_ROW="$(python3 -B "$FORGE" auto-rebase "$REPO")" || REBASE_ROW="$REBASE"$'\tunreadable\tforge.py could not read it'
     if [ "$NO_SCANNING" = 0 ] && { ! SCAN_ROWS="$(python3 -B "$FORGE" scanning "$REPO")" || [ -z "$SCAN_ROWS" ]; }; then
         SCAN_ROWS=$'scanning\tunreadable\tforge.py could not read it'
     fi
@@ -159,7 +167,7 @@ read_rows() {  # sets SCAN_ROWS, GATE_ROW and the four lists
             *:not-checked) ROW_SKIP+=("$name") ;;
             *) ROW_UNREAD+=("$name") ;;
         esac
-    done <<< "$SCAN_ROWS"$'\n'"$GATE_ROW"
+    done <<< "$REBASE_ROW"$'\n'"$SCAN_ROWS"$'\n'"$GATE_ROW"
 }
 print_rows() {  # $1: the rows of one table, or nothing where its flag leaves it out
     [ -n "$1" ] || return 0
@@ -183,6 +191,7 @@ fi
 echo "$REPO — merge settings vs cadence.md §4.7:"
 compare "$current"
 read_rows
+print_rows "$REBASE_ROW"
 [ "$NO_SCANNING" = 1 ] || echo "$REPO — scanning vs cadence.md §4.7:"
 print_rows "$SCAN_ROWS"
 [ "$NO_GATE" = 1 ] || echo "$REPO — the forge holding the merge gate vs cadence.md §4.7:"
@@ -259,8 +268,10 @@ if [ "$MODE" = check ]; then
     exit 1
 fi
 
-scans=(); gate=()   # the two writers' shares of ROW_WRITE
-for name in "${ROW_WRITE[@]}"; do if [ "$name" = "$GATE" ]; then gate=("$name"); else scans+=("$name"); fi; done
+scans=(); gate=(); rebase=()   # the three writers' shares of ROW_WRITE
+for name in "${ROW_WRITE[@]}"; do
+    case "$name" in "$GATE") gate=("$name") ;; "$REBASE") rebase=("$name") ;; *) scans+=("$name") ;; esac
+done
 if [ "${#gate[@]}" -gt 0 ]; then
     refuses="$(python3 -B "$FORGE" required-precheck --refuses)" && [ -n "$refuses" ] || {
         echo "cannot verify: forge.py did not say what $GATE will refuse; nothing was written" >&2; exit 2; }
@@ -280,22 +291,26 @@ if [ "$YES" = 0 ]; then
 fi
 echo "applying to $REPO: ${PAIRS[*]}${PAIRS[*]:+ }${ROW_WRITE[*]}"
 # Each write is tried whatever became of the one before; a refusal is the forge's own words.
-applied=(); refused=()
+applied=(); refused=(); untried=()
 if [ "${#PAIRS[@]}" -gt 0 ]; then
     if python3 -B "$FORGE" patch-settings "$REPO" "${PAIRS[@]}" >/dev/null; then applied+=("${DRIFT[@]}"); else refused+=("${DRIFT[@]}"); fi
 fi
 wrote_rows() {  # RC OUTPUT NAME…: what became of the rows one of forge.py's writers was given
-    local rc="$1" wrote="$2" before="${#refused[@]}" state name why; shift 2
+    local rc="$1" wrote="$2" before=$((${#refused[@]} + ${#untried[@]})) state name why; shift 2
     while IFS=$'\t' read -r state name why; do
         case "$state" in
             applied) applied+=("$name") ;;
             refused) refused+=("$name"); echo "$name: $why" >&2 ;;
+            skipped) untried+=("$name"); echo "$name: $why" >&2 ;;
         esac
     done <<< "$wrote"
     # a writer that failed and named no refusal did not say what became of these
-    [ "$rc" -ne 0 ] && [ "${#refused[@]}" -eq "$before" ] && refused+=("$@")
+    [ "$rc" -ne 0 ] && [ "$((${#refused[@]} + ${#untried[@]}))" -eq "$before" ] && refused+=("$@")
     return 0
 }
+if [ "${#rebase[@]}" -gt 0 ]; then   # after the merge settings: forge.py writes it only where merge_method is ff
+    wrote="$(python3 -B "$FORGE" set-auto-rebase "$REPO")"; wrote_rows "$?" "$wrote" "${rebase[@]}"
+fi
 if [ "${#scans[@]}" -gt 0 ]; then
     wrote="$(python3 -B "$FORGE" set-scanning "$REPO" "${scans[@]}")"; wrote_rows "$?" "$wrote" "${scans[@]}"
 fi
@@ -303,7 +318,8 @@ if [ "${#gate[@]}" -gt 0 ]; then
     wrote="$(python3 -B "$FORGE" require-precheck)"; wrote_rows "$?" "$wrote" "${gate[@]}"
 fi
 if [ "${#refused[@]}" -gt 0 ]; then
-    echo "apply failed: $REPO refused ${refused[*]} (need admin on the repo?); applied: ${applied[*]:-nothing}" >&2; exit 2
+    not_tried=""; [ "${#untried[@]}" -gt 0 ] && not_tried="; not tried: ${untried[*]}"
+    echo "apply failed: $REPO refused ${refused[*]} (need admin on the repo?)$not_tried; applied: ${applied[*]:-nothing}" >&2; exit 2
 fi
 # GitHub's read can lag its write: on a repo created minutes earlier the re-read right
 # after a PATCH that worked still showed the old values (TD-107). So read again, a few
@@ -325,7 +341,7 @@ while :; do
 done
 echo "after:"
 compare "$after"
-print_rows "$SCAN_ROWS"; print_rows "$GATE_ROW"
+print_rows "$REBASE_ROW"; print_rows "$SCAN_ROWS"; print_rows "$GATE_ROW"
 if [ -n "$blind" ]; then
     echo "cannot verify: written, but $blind could not be read back ($n reads, ${pause}s apart)" >&2; exit 2
 fi

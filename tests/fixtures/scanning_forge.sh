@@ -102,6 +102,9 @@ elif path.endswith("/security_settings"):
 elif path.endswith("/ci/lint?include_jobs=true"):
     refuse("lint"); print(json.dumps(d["lint"]))
 else:
+    d["reads"] = d.get("reads", 0) + 1; save()
+    if d["reads"] == d.get("bad_read"):   # this one read of the project fails, or answers no text
+        refuse("read"); sys.stdout.buffer.write(b"\xff\xfe"); sys.exit(0)
     print(json.dumps(repo))
 SHIM
 chmod +x "$BIN/gh"; cp "$BIN/gh" "$BIN/glab"; export PATH="$BIN:$PATH"
@@ -119,7 +122,7 @@ if sys.argv[2] == "github":
          "protection": {"enabled": False}, "rulesets": {}}
 else:
     d = {"repo": {"merge_method": "ff", "squash_option": "always", "remove_source_branch_after_merge": True,
-                  "squash_commit_template": "%{title} (%{local_reference})\n\n%{all_commits}", "auto_devops_enabled": False,
+                  "squash_commit_template": "%{title} (%{local_reference})\n\n%{all_commits}", "auto_devops_enabled": False, "automatic_rebase_enabled": True,
                   "only_allow_merge_if_pipeline_succeeds": False, "allow_merge_on_skipped_pipeline": None},
          "graphql": {"data": {"project": {"securityScanners": {"available": ["SAST", "DEPENDENCY_SCANNING"]}}}},
          "security": {"secret_push_protection_enabled": True},

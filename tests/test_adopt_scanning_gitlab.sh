@@ -92,7 +92,7 @@ check "gitlab: a refused PUT with a job still missing is exit 2, in GitLab's wor
 state 'repo["merge_method"] = "merge"; deny("merge", "glab: HTTP 403", json.dumps({"message": "you may not"}))'; run --apply --yes
 check "gitlab: a refused merge setting is in GitLab's words too" 2 <<< 'said "you may not"'
 state 'free(); jobs("test")'; run --check --no-scanning
-check "gitlab: --no-scanning reads none of it" 0 <<< '[ "$(wc -l < "$CALLS")" = 1 ] && last "clean: nothing to change"'
+check "gitlab: --no-scanning reads none of it" 0 <<< '! grep -qE "graphql|security_settings|ci/lint" "$CALLS" && last "clean: nothing to change"'
 
 echo; echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
