@@ -502,7 +502,7 @@ RC="$TMP/v3cmd"; mk "$RC"; mkv3 "$RC"
 RI=$(lbadd "$RC/docs/user_attention.md" --kind act --text "a thing to put off." --due "$VLATE" --context "TD-7")
 git -C "$RC" add docs; git -C "$RC" commit -qm "an open item"
 mkdir -p "$TMP/launcher"
-printf '#!/bin/sh\n[ "$1" = run ] || exit 2\nname=$2; shift 2\nexec "%s/files/scripts/$name" "$@"\n' "$ROOT" > "$TMP/launcher/agent-cadence"
+printf '#!/bin/sh\n[ "$1" = run ] || exit 2\nname=$2; shift 2\nexec "%s/$name" "$@"\n' "$ROOT/files/scripts" > "$TMP/launcher/agent-cadence"
 chmod +x "$TMP/launcher/agent-cadence"
 snooze_runs() {  # <how the command must open> <until> <env's arguments for the message's run>: run what it prints, and see its write
   local cmd; cmd=$(env "${@:3}" python3 "$NEW" --board "$RC/docs/user_attention.md" --dry-run 2>/dev/null | sed -n 's/^Snooze: `\([^`]*\)`.*/\1/p')
