@@ -40,6 +40,8 @@ the launcher (docs/plans/2026-10-25-pinned-not-synced.md, *Decision* 3).
                                       The board it seeds names --person on its People: line, else the
                                       repo's `git config user.name` (TD-299); with neither it refuses.
                                       With --prefix that line is the ledger's, not the board's (TD-437).
+                                      A repo whose ledger is at `Ledgerboard: 4` needs neither, and is
+                                      seeded no board where it keeps none (TD-440).
                                       --prefix SL starts the ledger with a name of the repo's own, its
                                       entries SL-001 on in place of TD-001 (cadence.md §2.2, TD-358);
                                       refused where the repo has a ledger, which `ledger.py prefix` names
@@ -58,7 +60,8 @@ nowhere): the clone must be clean and its HEAD on origin's default branch as las
 pin names origin's URL and that commit, with the tag as a comment only when HEAD is exactly at one.
 It refuses a repo that carries synced copies, an agent-cadence clone, and a repo whose own ledger or board the
 pinned readers cannot read (TD-168: `ledger.py --check`, a shape they skip, a newer format major), and one whose
-board, or ledger with --prefix, it would seed with no person to name (TD-299, TD-437: `--person`, else `git config user.name`); it seeds what is missing
+board, or ledger with --prefix, it would seed with no person to name (TD-299, TD-437: `--person`, else `git config user.name`;
+never where a ledger already here is at `Ledgerboard: 4`, TD-440); it seeds what is missing
 (sync.sh's SEED_FILES, less the repo's `[skip-seed]`, and the skill pointers, which are SEED
 once pinned — *Decision* 5 — and lose their synced-file header), appends the pin under a header
 written exactly `[agent-cadence]` (the form the shims and the SessionStart line detect), installs the
@@ -87,6 +90,7 @@ import re
 import shutil
 import sys
 import types
+from pathlib import Path
 
 TREE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PAYLOAD = os.path.join(TREE, "files")
@@ -224,7 +228,8 @@ def _cache():  # noqa: ANN202  [cadence-baseline: ANN202]
 
 
 def _nudge() -> types.ModuleType:
-    """The tree's nudge_user_attention.py, whose read_registry() is the roster's one parser (cadence.md §9.4)."""
+    """The tree's nudge_user_attention.py, whose read_registry() is the roster's one parser (cadence.md §9.4)
+    and whose declares_moved() and board_exists() say whether a repo asks its person on its ledger (§3.3) and has a board."""
     scripts = os.path.join(PAYLOAD, "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
@@ -1418,6 +1423,11 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         if LEDGER_README in skip_seed:
             return fail(f"{word} refuses {dest}: --prefix names the ledger adopt starts, and docs/cadence.toml skips that seed "
                         f"({skip_seed[LEDGER_README]}) — nothing was written")
+    # TD-440: a ledger here at `Ledgerboard: 4` is where the person is asked and named, so a missing board is no new
+    # repo's (cadence.md §3.3): none is seeded, and a README seeded into a part of one that is here has no People: line
+    nudge = _nudge()
+    on_ledger = nudge.declares_moved(Path(dest, os.path.dirname(LEDGER_README)))
+    boardless = on_ledger and not nudge.board_exists(Path(dest, BOARD_STUB))
     # TD-299: the README it seeds names a person on its People: line — checked before anything is written. TD-437: the
     # ledger's where it is seeded at `Ledgerboard: 4` (--prefix), whatever becomes of the board, else the board's
     people = None
@@ -1425,13 +1435,15 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         people, why = _seed_people(dest, person, home="ledger")
         if people is None:
             return fail(f"{word} refuses {dest}: {why} — nothing was written")
-    elif (BOARD_README in seed_files and BOARD_README not in skip_seed and BOARD_STUB not in skip_seed
+    elif (not on_ledger and BOARD_README in seed_files and BOARD_README not in skip_seed and BOARD_STUB not in skip_seed
             and not os.path.lexists(os.path.join(dest, BOARD_STUB)) and not os.path.lexists(os.path.join(dest, BOARD_README))):
         people, why = _seed_people(dest, person, migrate)
         if why:
             return fail(f"{word} refuses {dest}: {why} — nothing was written")
     elif person is not None:
-        print(f"  WARN  --person {person} is not written: the board's README is not seeded by this run (it is the repo's)")
+        print(f"  WARN  --person {person} is not written: " + (
+            f"this repo asks its person on its ledger, and who may be asked is the People: line of {LEDGER_README}" if on_ledger
+            else "the board's README is not seeded by this run (it is the repo's)"))
     print(("migrating" if migrate else "adopting") + f" {dest}: agent-cadence {source} at {ref}" + (f" ({tag})" if tag else ""))
     # every seed's body read before anything is removed, so a commit missing one fails here, not
     # half-way through a migration
@@ -1495,6 +1507,8 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             # TD-299: the readers take docs/ledger/ before a one-file ledger beside it, so none is seeded there
             v1 = next(v for v in V1_LEDGER if os.path.lexists(os.path.join(dest, v)))
             print(f"  skip  {f} (a one-file ledger is here, {v1}: kept — `ledger.py --split` converts it)")
+        elif boardless and f in (BOARD_STUB, BOARD_README):
+            print(f"  skip  {f} (this repo asks its person on its ledger and keeps no board)")
         elif f == BOARD_README and BOARD_STUB not in seeded:   # TD-263: written only where the stub is
             print(f"  skip  {f} (the board {BOARD_STUB} was kept, so its directory is not seeded beside it)")
         elif os.path.lexists(dst):
