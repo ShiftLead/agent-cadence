@@ -82,5 +82,53 @@ if ! run_guard "$T5" | grep -q "roster"; then ok "v3 board with only archived it
 printf '## open\n' > "$T5/docs/user_attention/$(date +%F)-0a1b2c3d.md"
 if run_guard "$T5" | grep -q "roster"; then ok "v3 board with an open item file -> uncovered repo warns"; else bad "v3 open item did not warn"; fi
 
+# --- 12) TD-438: a moved repo (Ledgerboard: 4) keeps what needs the person on its ledger, and may have no board.
+#         The entries are ledgerboard's own writers' (a parity pair: files/docs/parity-pairs.md).
+T6="$TMP/repo6"; mkrepo "$T6"; L6="$T6/docs/ledger"; mkdir -p "$L6/archive"
+head6() { printf '# Ledger\n\nLedgerboard: %s\nPeople: Alex\n' "$1" > "$L6/README.md"; }
+entry6() { # $1 = plain | ask | step: TD-001 as the writer leaves it
+  PYTHONPATH="$DC/files/scripts" python3 - "$1" "$L6" <<'PY'
+import sys
+from datetime import date
+from pathlib import Path
+import ledgerboard as LB
+kind, led = sys.argv[1], Path(sys.argv[2])
+day, readme = date.today().isoformat(), "# Ledger\n\nLedgerboard: 4\nPeople: Alex\n"
+text = (f"## TD-001: a title\n\n**Priority:** Low\n**Type:** debt\n**Added:** {day}\n**Status:** Open\n"
+        "**Blocked by:** TD-002\n\n**Why:** a decision (Alex) in prose is no gate.\n")
+if kind == "ask":
+    text = LB.ask_entry(text, readme, "Alex", {"ask": "Go on?", "answers": "Go (default) — I will | No — I stop",
+                                               "lifts": "Go"}, today=day)
+elif kind == "step":
+    text = LB.step_entry(text, readme, "Alex", "Press the button.", today=day)
+(led / "TD-001.md").write_text(text)
+PY
+}
+says6() { run_guard "$T6" | grep "roster"; }
+printf '%s\n' "$(realpath "$T1")" > "$REG"
+head6 4; entry6 plain; cp "$L6/TD-001.md" "$L6/archive/TD-003.md"; sed -i 's/TD-002$/decision (Alex)/; s/TD-001/TD-003/' "$L6/archive/TD-003.md"
+[ -z "$(says6)" ] && ok "moved, nothing waits (an open entry with no gate, an archived one with one) -> silent" || bad "moved, nothing waiting, warned: $(says6)"
+for k in ask step; do
+  entry6 $k; grep -qE '^\*\*Blocked by:\*\*.*(decision|step) \(Alex\)' "$L6/TD-001.md" || bad "fixture: ledgerboard's $k wrote no gate"
+  grep -q "board or ledger" <<< "$(says6)" && ok "moved, no board, a gate written by $k -> uncovered repo warns" || bad "moved, $k: did not warn"
+done
+mv "$L6/TD-001.md" "$L6/OPS-001.md"; sed -i 's/^## TD-/## OPS-/; s/^\*\*Blocked by:\*\*.*/**blocked-by:** OPS-002, Decision (Alex)/' "$L6/OPS-001.md"; head6 10
+[ -n "$(says6)" ] && ok "another prefix, the field and the gate in other spellings ledgerboard reads, a later major -> warns" || bad "other spellings: did not warn"
+rm "$L6/OPS-001.md"; entry6 ask
+head6 2; [ -z "$(says6)" ] && ok "the same entry in a ledger that has not moved -> silent, as before" || bad "not moved, warned: $(says6)"
+head6 4; printf '%s\n' "$(realpath "$T6")" > "$REG"
+[ -z "$(says6)" ] && ok "moved, a question waits, listed -> silent" || bad "moved and listed, warned: $(says6)"
+printf '%s\n' "$(realpath "$T1")" > "$REG"
+entry6 plain; mkdir "$L6/unnumbered"; echo x > "$L6/unnumbered/README.md"
+[ -z "$(says6)" ] && ok "moved, an unnumbered/ with its README alone -> silent" || bad "unnumbered README warned: $(says6)"
+printf '## a title\n' > "$L6/unnumbered/$(date +%F)-0a1b2c3d.md"
+[ -n "$(says6)" ] && ok "moved, a file with no number yet -> uncovered repo warns" || bad "unnumbered file: did not warn"
+# no roster: no Python is started for check #6, with a question waiting (its order rule)
+rm "$REG"; entry6 ask; mkdir "$TMP/pybin"; REALPY=$(command -v python3)
+printf '#!/bin/sh\n[ "$1" = - ] && [ "$2" = "%s" ] && echo ran >> "%s"\nexec "%s" "$@"\n' "$T6" "$TMP/pyran" "$REALPY" > "$TMP/pybin/python3"; chmod +x "$TMP/pybin/python3"
+PATH="$TMP/pybin:$PATH" run_guard "$T6" >/dev/null; [ ! -e "$TMP/pyran" ] && ok "moved, no roster -> check #6 starts no Python" || bad "no roster, but check #6 started Python"
+printf '%s\n' "$(realpath "$T1")" > "$REG"
+PATH="$TMP/pybin:$PATH" run_guard "$T6" >/dev/null; [ -e "$TMP/pyran" ] && ok "... and with a roster it does (the case above can fail)" || bad "the shim saw no Python with a roster"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

@@ -39,7 +39,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
   `reap_worktrees.sh --help` has each test.
 - **§1.10** **Start a session from current code, and read what waits on the person before you work: on the ledger's entries where it declares `Ledgerboard: 4`, elsewhere on the board too.** Run `git pull --ff-only`, or make the worktree fresh. In a moved repo (§3.3) the line at session start lists the ledger's questions and steps, and `/attention` gives them in full (§3.9.2). In any other, skim the board, `docs/user_attention/`, as well. If you are starting parallel work, run `git worktree list`.
-- **§1.11** **Find a past session to resume with `scripts/list_sessions.py`.** Repeat `--repo <path>` to read several repos on one machine.
+- **§1.11** **Find a past session to resume with `scripts/list_sessions.py`.** Repeat `--repo <path>` to read several repos on one machine. It marks a session that left an item on the board. In a moved repo (§3.3) it does not read the ledger, so it marks no session for a question there, and its legend says so.
 - **§1.12** **When you share the main checkout with another active session and are not its anchor, stop committing, save your work on a branch of its own, move to a worktree and tell the user.** The signs are branches that switch unexplained and *file modified on disk* warnings. Give the branch a name no other session uses. Never `git reset` shared state.
 - **§1.13** **Read `~/.claude/` as covering this machine alone; another machine sees only what you pushed: the git remote, the board and the ledger.** The live-session registry, the transcripts and any index made from them cover only the machine they are on. A session on another machine is invisible here. The anchor guard still works, since a checkout lives on one machine.
 
@@ -763,7 +763,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - Nor does it write a path the file cannot hold, one with a `#` or a line break in it, or a blank at an end: it prints a `WARN` and does the rest.
   - Add a new machine's agent-cadence clone by hand.
 - **§9.4** **Before you change the roster's form, check what reads it: the readers this rule names, and every other caller of `read_registry()`.** The readers:
-  - `check_claude_memory.sh` check #6, at session start: it warns when this repo's board has open items and the roster does not cover it.
+  - `check_claude_memory.sh` check #6, at session start: it warns when the roster does not cover this repo and something is open here: an item on its board, or in a moved repo (§3.3) a question, a step or an entry with no number yet on its ledger.
   - `nudge_user_attention.py --report`, the machine-wide view of `docs/procedures/attention.md`.
   - `list_sessions.py --roster`, the deep sweep's read of sessions that worked on a repo from another.
   - `ledger.py`, for a `<repo>#TD-NNN` blocker (§2.4.2).

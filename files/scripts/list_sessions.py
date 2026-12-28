@@ -12,7 +12,10 @@ ends with a slash command or harness noise), an ACTIVE-NOW flag from the adapter
 sessions, the directory the session ran from (the repo checkout or its worktree — this is
 what distinguishes repos in a combined index), and the session's open items on
 that repo's docs/user_attention.md (flagged, with the item text listed in the
-session's details).
+session's details). In a moved repo (its ledger declares `Ledgerboard: 4`, cadence.md §3.3)
+a question or a step for the person is on a ledger entry, which this index does not read, since
+an entry seldom names the session that asked: no session is marked for one, and the legend names
+each such repo (TD-438).
 
 The index is generated on demand from the transcripts — never maintained by
 hand — so it is always current and covers crashed/disconnected sessions too.
@@ -63,7 +66,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_sessions
 from agent_sessions import PROJECT_DIR_MAX, munge, project_dirs  # noqa: F401
 from ledgerboard import load_board  # sibling SYNC package (TD-263)
-from nudge_user_attention import read_registry  # the roster's one parser (TD-366)
+from nudge_user_attention import (
+    declares_moved,  # the one reading of what a moved repo is (TD-438)
+    read_registry,  # the roster's one parser (TD-366)
+)
 
 
 def short_path(p: Path) -> str:
@@ -260,7 +266,16 @@ def _times(s: dict) -> tuple[str, str]:
     return (s["start"] or "?")[:16].replace("T", " "), s["last"].strftime("%Y-%m-%d %H:%M")
 
 
-def print_text(sessions: list[dict], live: dict, parked: dict) -> None:
+def _unmarked(moved: list[Path]) -> str:
+    """The legend's line for the moved repos among those asked for, or "": what no flag here can say (TD-438)."""
+    if not moved:
+        return ""
+    return (f"Not marked: a question or a step waiting on the person in {', '.join(short_path(r) for r in moved)}. It is on "
+            "the repo's ledger, which this index does not read, so a session with no flag may still have asked something: "
+            "/attention lists it.")
+
+
+def print_text(sessions: list[dict], live: dict, parked: dict, moved: list[Path]) -> None:
     for s in sessions:
         started, last = _times(s)
         flags = _session_flags(s, live, parked)
@@ -285,6 +300,8 @@ def print_text(sessions: list[dict], live: dict, parked: dict) -> None:
         print(f"  resume:  {_resume(s, live)}")
         print()
     print(f"{len(sessions)} session(s) shown. Flags: ACTIVE NOW (running), PARKED ITEMS ON BOARD (on user_attention.md), ~/… (directory the session ran from — repo checkout or worktree; may since have been removed).")
+    if note := _unmarked(moved):
+        print(note)
 
 
 def _cell(text: str) -> str:
@@ -292,7 +309,7 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ") or "—"
 
 
-def print_md(sessions: list[dict], live: dict, parked: dict) -> None:
+def print_md(sessions: list[dict], live: dict, parked: dict, moved: list[Path]) -> None:
     if not sessions:
         print("_No sessions found._")
         return
@@ -310,6 +327,9 @@ def print_md(sessions: list[dict], live: dict, parked: dict) -> None:
           " directory the session ran from (repo checkout or worktree; a removed worktree's path still"
           " identifies the repo). Session ids link to the details.")
     print()
+    if note := _unmarked(moved):
+        print(note)
+        print()
     for s in sessions:
         started, last = _times(s)
         flags = _session_flags(s, live, parked)
@@ -538,8 +558,11 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     scanned = 0  # transcript files read, for the TD-050 canary below
     parked: dict[str, list[str]] = {}
     missing = []
+    moved: list[Path] = []   # the repos asked for whose questions are on the ledger (TD-438)
     blind: list[str] = []
     for repo in repos + elsewhere:
+        if repo not in elsewhere and declares_moved(repo / "docs" / "ledger"):
+            moved.append(repo)   # before the look for transcripts: a session of another repo may have asked here
         found = agent_sessions.history_dirs(repo)
         blind += [b for b in found.blind if b not in blind]
         if repo in elsewhere:
@@ -606,9 +629,9 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
 
     live = active_sessions()
     if args.format == "md":
-        print_md(sessions, live, parked)
+        print_md(sessions, live, parked, moved)
     else:
-        print_text(sessions, live, parked)
+        print_text(sessions, live, parked, moved)
     return 0
 
 

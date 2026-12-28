@@ -202,5 +202,22 @@ ids=$(python3 "$LS" --repo "$RE" --mentioning "$RH" 2>/dev/null | grep -o '^● 
 [ "$(echo $ids)" = "$W2" ] && ok "worktree signal: listed even when every --repo has no transcripts" || bad "elsewhere-only: $(echo $ids)"
 python3 "$LS" --repo "$RB" 2>&1 | grep -q "via:" && bad "via: printed without --mentioning" || ok "no via line without --mentioning"
 
+# --- 7) TD-438: a moved repo's questions are on its ledger, which the index does not read: the legend says so
+RL="$HOME/rl"; mkdir -p "$RL/docs/ledger"; DL="$P/$(py "print(L.munge(Path(sys.argv[1])))" "$RL")"; mkdir -p "$DL"
+jl "$DL/$S1.jsonl" "work in the moved repo"
+printf '# Ledger\n\nLedgerboard: 4\n' > "$RL/docs/ledger/README.md"
+for f in text md; do
+    out=$(python3 "$LS" --repo "$RL" --repo "$RB" --format $f 2>&1)
+    [ "$(grep -c '^Not marked: a question or a step waiting on the person in ~/rl\. .*which this index does not read' <<< "$out")" = 1 ] \
+        && ok "--format $f: the legend names the moved repo, and it alone, as not marked" || bad "moved legend ($f): $(grep -i 'not marked' <<< "$out")"
+done
+rm -r "$DL"
+python3 "$LS" --repo "$RL" --repo "$RB" 2>/dev/null | grep -q "^Not marked: .* in ~/rl\. " && ok "a moved repo with no transcripts of its own is named too" || bad "moved, no transcripts: not named"
+mkdir -p "$WO/docs/ledger"; cp "$RL/docs/ledger/README.md" "$WO/docs/ledger/"   # RH's worktree outside its dir (6)
+out=$(python3 "$LS" --repo "$RB" --mentioning "$RH" 2>&1)
+grep -q "$W2" <<< "$out" && ! grep -q "Not marked" <<< "$out" && ok "a mentioned repo's outside worktree is not named as a repo" || bad "outside worktree in the legend: $out"
+printf '# Ledger\n\nLedgerboard: 2\n' > "$RL/docs/ledger/README.md"
+python3 "$LS" --repo "$RL" --repo "$RB" 2>&1 | grep -q "Not marked" && bad "legend: printed with no moved repo" || ok "no such line where no repo has moved"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
