@@ -112,7 +112,7 @@ T="$TMP/t358b"; newrepo "$T"; out=$(adopt --prefix utf "$T"); rc=$?
 [ $rc -ne 0 ] && [ -z "$(git -C "$T" status --porcelain)" ] && ok "a name that cannot be one is refused, nothing written" || bad "--prefix utf rc=$rc: $out"
 
 # --- 3b1b) TD-440: adopt again, as on a second machine, in a repo whose ledger is at `Ledgerboard: 4`: with no board it is
-# seeded none and nobody need be named; a part of a board is completed with no People: line; a lower number is as before
+# seeded none and nobody need be named; a README seeded into a part of a board has no People: line; a lower number is as before
 T="$TMP/t440"; newrepo "$T"; adopt --prefix SL --person sam "$T" > /dev/null; rm -r "$T/docs/user_attention" "$T/docs/user_attention.md"
 git -C "$T" config --unset user.name; before=$(cat "$T/docs/ledger/README.md")
 out=$(adopt "$T"); rc=$?
