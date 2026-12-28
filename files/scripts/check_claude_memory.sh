@@ -407,12 +407,26 @@ board_has_open_items() {
   done
   [ -f "$BOARD" ] && grep -Eq '^[[:space:]]*-[[:space:]]*\[ \]' "$BOARD"
 }
+# The same for a moved repo's ledger, where what needs the person is (`Ledgerboard: 4` or later, cadence.md §3.3,
+# TD-438): an open entry whose Blocked by holds a person's gate, or a file with no number yet. Two greps at most and
+# no Python; the shape is ledgerboard's (a parity pair: docs/parity-pairs.md). Read loosely: a match too many only
+# leads on to the coverage test, whose warning is true whatever waits.
+LEDGER="$REPO_ROOT/docs/ledger"
+ledger_has_needs() {
+  local f
+  grep -Eqs '^Ledgerboard:[[:space:]]*([4-9]|[1-9][0-9]+)[[:space:]]*$' "$LEDGER/README.md" || return 1
+  for f in "$LEDGER"/unnumbered/*.md; do
+    [ -f "$f" ] && [ "${f##*/}" != README.md ] && return 0
+  done
+  grep -Eiqs '^\*\*Blocked[-_[:space:]]+by[[:space:]]*:\*\*.*(decision|step)[[:space:]]*\(' "$LEDGER"/[A-Z]*-[0-9]*.md
+}
 
 # 6) Machine roster coverage (plan 2026-08-10 P1): does this machine's registry
 #    ($AGENT_CADENCE_REG_DIR, else ${XDG_CONFIG_HOME:-~/.config}/agent-cadence, /repos.txt)
-#    know about this repo's board? Soft warn.
+#    know about this repo's board and ledger? Soft warn.
 #    ORDER IS A PERFORMANCE INVARIANT — the conditions short-circuit as written:
-#    registry existence, then open board items, then coverage — so a clean board
+#    registry existence, then what is open (a board item, or a moved repo's question,
+#    step or unnumbered file), then coverage — so a repo with nothing open
 #    or an unregistered machine (fresh laptop, CI, ephemeral container) never
 #    pays the git/realpath subprocess work at session start. Do not reorder.
 #    Coverage = canonical main-checkout root listed, OR origin URL matching a
@@ -425,7 +439,7 @@ board_has_open_items() {
 REGISTRY="${AGENT_CADENCE_REG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/agent-cadence}/repos.txt"   # TD-029
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [ -f "$REGISTRY" ] \
-   && board_has_open_items \
+   && { board_has_open_items || ledger_has_needs; } \
    && git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   roster_warn=$(python3 - "$REPO_ROOT" "$SCRIPT_DIR" <<'PY' 2>/dev/null
 import os, subprocess, sys, time
@@ -493,7 +507,7 @@ try:
     if _budget_hit:
         sys.exit(0)  # ran out of budget before coverage could be disproven — silence
     print(f"this machine's roster ({registry_path()}) doesn't list this repo ({mine}) — "
-          "machine-scope views (/attention, nudge --report) won't see this board. "
+          "machine-scope views (/attention, nudge --report) won't see this repo's board or ledger. "
           "Fix: add the main-checkout path to the roster, one line "
           "(`agent-cadence adopt` writes it for a repo it adopts).")
 except Exception:
