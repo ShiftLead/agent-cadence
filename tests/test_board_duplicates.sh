@@ -153,6 +153,7 @@ cases = [
     lambda: judged("an open line taken out of the archive fails", {STUB: V2 + two_open, ARCH: "# archive\n\n" + dated + "\n"},
                    {STUB: V2 + dated + f" Due: {F}.\n  - **Context:** the same.\n- [ ] {P} (n/a) — another.\n", ARCH: "# archive\n\n"}, "fail",
                    "a change no pre-split cleanup makes"),
+    lambda: judged("an exact copy of a line that carries a note is dropped", {STUB: V2 + (plain + note) * 2}, {STUB: V2 + plain + note}, "pass", "1 open copy(ies)"),
     lambda: judged("a note that says more than the copy fails", {STUB: V2 + block + answer}, {STUB: V2 + answer + note + "  - more.\n"},
                    "fail", "a change no pre-split cleanup makes"),
     lambda: judged("an open line in the archive keeps nothing", {STUB: V2 + dated + "\n" + "- [ ] a twin.\n" * 2, ARCH: "# archive\n\n" + dated + "\n"},

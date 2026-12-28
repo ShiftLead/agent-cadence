@@ -2848,6 +2848,8 @@ def _v2_only_in(dropped: tuple[str, str, tuple[str, ...]], kept: list[tuple[str,
     def held(line: str, detail: tuple[str, ...]) -> dict[str, bool]:
         it = _v2_item(line)
         return {"a Decided:": bool(it and it.decided), "a reply": bool(it and it.replies), "a detail block": bool(detail)}
+    if dropped[1:] in kept:   # an exact copy loses nothing, notes and all
+        return []
     mine = held(*dropped[1:])
     # a kept line's notes of other copies are no detail of its own, so they excuse no other loss (TD-466)
     own = [(line, tuple(itertools.takewhile(lambda ln: not ln.strip().startswith(OTHER_COPY), detail))) for line, detail in kept]
