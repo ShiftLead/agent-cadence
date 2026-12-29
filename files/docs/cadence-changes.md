@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-29 — Where your tool can start a reviewer only on your own model, that review counts, and its line says so
+Do: where `review-model` or `fact-check-model` names your own model or one your tool cannot start, use another it names, else your tool's nearest stronger model, else the nearest weaker. Only with none, or where the tool refuses it, start a fresh agent on your own, and write `<model> (its author's model)` in the `cadence-review:` line. A launcher may set `CADENCE_REVIEW_MODEL`, `CADENCE_FACT_CHECK_MODEL` and `CADENCE_SWEEP_MODEL`: take what `get` answers, never copy it into a settings file; `your-own-model` means start the agent without naming a model.
+See: cadence.md §4.8, §4.9, §9.18; procedures/cadence.md step 3; TD-464.
+
 ## 2026-12-28 — On GitLab, a pipeline that never started for want of minutes or a runner is *unknown*, not red
 Do: where the `ci` row says GitLab never started a pipeline's failed jobs, mend nothing in the merge request: tell the person what it names, compute minutes or a runner. Where it says that what failed could not be read, look at the pipeline, or use a token that may read the project's jobs and commit statuses.
 See: procedures/cadence.md, its opening; TD-470.

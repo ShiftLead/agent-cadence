@@ -349,6 +349,15 @@ comments 31 "$(c 'cadence-review: SHIP ·  · code · 0' "$BEFORE" "$BEFORE")"
 out=$(run --pr 31 --trailers "$GF"); grep -qx 'Review: unknown (SHIP)' "$GF" && ok "--trailers: an empty model field is unknown" || bad "--trailers empty model: $(cat "$GF")"
 comments 31 "$(c 'cadence-review: SHIP' "$BEFORE" "$BEFORE")"
 out=$(run --pr 31 --trailers "$GF"); grep -qx 'Review: unknown (SHIP)' "$GF" && ok "--trailers: a bare verdict is unknown" || bad "--trailers bare verdict: $(cat "$GF")"
+# TD-464: a reviewer on the author's own model is marked in the model field (cadence.md §4.9); the row passes and
+# prints the mark, and the gate file carries it whole, for a model named and for one the author could not tell.
+for m in "opus (its author's model)" "unknown (its author's model)"; do
+  comments 31 "$(c "cadence-review: SHIP · $m · code · 0 findings" "$BEFORE" "$BEFORE")"
+  out=$(run --pr 31 --trailers "$GF"); rc=$?
+  [ $rc -eq 0 ] && [ "$(rowstat "$out" review)" = PASS ] && echo "$out" | grep -qF "review    SHIP · $m · code · 0 findings" \
+    && ok "review: '$m' passes and the row prints the mark" || bad "review mark '$m': rc=$rc $out"
+  grep -qxF "Review: $m (SHIP)" "$GF" && ok "--trailers: the Review line carries '$m'" || bad "--trailers mark '$m': $(cat "$GF")"
+done
 comments 31 "$(c 'cadence-review: SHIP · sonnet · code · 0' "$BEFORE" "$BEFORE")"
 st other/ci success; printf 'ledger-ids-host = "on"\n' > "$R/docs/cadence.toml"
 out=$(run --pr 31 --trailers "$GF"); rc=$?
