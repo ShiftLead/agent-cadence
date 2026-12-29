@@ -3,14 +3,14 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-471",
+ "holder": null,
  "branch": "td-471-lost-files",
  "pr": 602,
  "entered_at": "2026-12-29T00:48:50Z",
  "counts": {},
  "moves": 0,
  "offers": 2,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -52,6 +52,66 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-29T17:56:33Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-471",
+   "to": "merge",
+   "head": "1d1c0f3bd6321c9e076e975de827f4210181f40d",
+   "run": {
+    "session": "ao-agent-cadence-build-td-471",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T17:57:44Z",
+    "ended": "2026-12-29T19:08:25Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1367783,
+      "cache_write": 78050,
+      "input": 40,
+      "output": 11528,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1287
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 1747142,
+      "cache_write": 114933,
+      "input": 44,
+      "output": 16658,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8011
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 30,
+      "output": 10402,
+      "cache_read": 940488,
+      "cache_write": 194453,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9519
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-29T19:08:25Z"
   }
  ],
  "intent": null,
@@ -74,5 +134,12 @@
    }
   }
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "last_step": null,
+ "check_waits": null,
+ "merging": {
+  "head": "1d1c0f3bd6321c9e076e975de827f4210181f40d",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
