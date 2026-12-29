@@ -75,7 +75,8 @@ person cleans ([why](docs/working-on-agent-cadence.md#trying-adopt-or-syncsh---p
   commit of nothing but the sweep's stamp lines (§4.3), and for the tool that lands the person's own answer (§4.5).
 - **Every pull request you wrote has an independent review on a cheaper model** before it merges, a documents-only one a fact-check (§4.8). Run the
   suite before you open one.
-- **Merge through the line in step 5 of `files/docs/procedures/cadence.md`, run whole as one command.** A bare `gh pr merge <n> --squash`
+- **Merge through the line in step 5 of `files/docs/procedures/cadence.md`, run whole as one command,** with `files/scripts/`
+  where it says `scripts/`: here the tools are there. A bare `gh pr merge <n> --squash`
   writes no `Merged-by:`. From a worktree never add `--delete-branch`: it merges and then fails, so a merged pull request reads as failed
   (§1.4).
 - **Every problem you put off gets a ledger entry** (§2.1), written through `ledger.py`; the Why is the point. Check an entry against the
@@ -99,4 +100,6 @@ person cleans ([why](docs/working-on-agent-cadence.md#trying-adopt-or-syncsh---p
 - **A test is offline, shares no state with another and touches nothing real.** After `set -u` its first command is
   `unset $(git rev-parse --local-env-vars)`, and its dates come from the run date
   ([the rest](docs/working-on-agent-cadence.md#tests)).
+- **What later sessions need to know goes in `docs/claude-memory/`**, whatever tool you run in: one fact per file, indexed by its `MEMORY.md`, committed
+  on your branch (§7.1, §7.2). Read that index when you start, if your tool does not load it for you.
 - **This repo is public.** The precheck's publish gate fails a pull request that adds a private name.

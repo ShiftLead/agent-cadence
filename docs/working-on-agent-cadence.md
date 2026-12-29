@@ -88,7 +88,7 @@ The gate is the local precheck, not GitHub Actions, whose minutes are one pool f
   pull requests its job is skipped (TD-192). Until TD-207, the `ci` row puts a ⚠ on every pull request here (*runs on every pull_request*),
   because it does not read a job's `if:`.
 - **An outside pull request:** read its diff and see that workflow green before you run `precheck.py --pr` on it, since the precheck runs its code
-  on this machine.
+  on this machine. For a fork's it refuses without `--fork-ok`, which is the person's to give (cadence.md §4.12.3).
 
 ## Trying `adopt` or `sync.sh --pin` by hand
 
@@ -98,7 +98,7 @@ no automatic clean-up, and only a person deletes a line. A review once put `/tmp
 variable moves only the roster, and every reader and writer honours it (cadence.md §9), so `gh` keeps its credentials; the older way, a temporary
 `XDG_CONFIG_HOME`, hid them (TD-029).
 
-Two more files of the machine's sit beside the roster: `remote_repos.txt`, an optional filter for `/attention remote`, and `secrets-asked.json`,
+Also beside the roster: `remote_repos.txt`, an optional filter for `/attention remote`, and `secrets-asked.json`,
 where `check_secrets.py --ask` records what this machine asked the person (cadence.md §7.20). `consumers.txt` is read by nothing: delete it.
 
 ## Where a decision is written
