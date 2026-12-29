@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-28 — On GitLab, a pipeline that never started for want of minutes or a runner is *unknown*, not red
-Do: where the `ci` row says GitLab never started a pipeline's failed jobs, mend nothing in the merge request: tell the person what it names, compute minutes or a runner. Where it says that what failed could not be read, look at the pipeline, or use a token that may read the project's commit statuses.
+Do: where the `ci` row says GitLab never started a pipeline's failed jobs, mend nothing in the merge request: tell the person what it names, compute minutes or a runner. Where it says that what failed could not be read, look at the pipeline, or use a token that may read the project's jobs and commit statuses.
 See: procedures/cadence.md, its opening; TD-470.
 
 ## 2026-12-28 — An item the board holds twice is settled by taking the extra copy out

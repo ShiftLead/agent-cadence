@@ -1565,7 +1565,8 @@ class GitLab(_CLI):
         jobs or statuses unreadable is red too, with `unread` saying why.
 
         The jobs endpoint lists each job's latest try and no trigger jobs. The commit's statuses hold both kinds
-        again, under the same ids (GitLab's source at 19.7: each is a CommitStatus), so those ids are left out."""
+        again, under the same ids (GitLab's source at 19.7: each is a CommitStatus), so the jobs' ids are left out;
+        a trigger job that counts has made it red by then."""
         at = f"{self.project}/pipelines/{pid}"
         try:
             jobs = self._listed(f"{at}/jobs?per_page=100")
@@ -1576,7 +1577,7 @@ class GitLab(_CLI):
                 return {"conclusion": "failure"}
             # deprecated since 19.2 for /trigger_jobs, which an older GitLab does not have
             triggers = self._listed(f"{at}/bridges?per_page=100")
-            own = {j.get("id") for j in jobs + triggers}
+            own = {j.get("id") for j in jobs}
             if (any(t["status"] == "failed" and not t.get("allow_failure") for t in triggers)
                     or any(st["conclusion"] == "failure" and st["pipeline_id"] == pid and st["id"] not in own
                            for st in self.statuses(sha))):

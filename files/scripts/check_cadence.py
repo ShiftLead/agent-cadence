@@ -1296,12 +1296,14 @@ def _judge_read(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]]) -> dic
     # GitLab (TD-470): every job that failed the pipeline never started, for want of compute minutes or a runner.
     waited = [r for r in runs if r.get("conclusion") == "not_run" and r.get("wanting")]
     if waited:
+        empty = [r.get("name", "?") for r in runs if r.get("conclusion") == "not_run" and not r.get("wanting")]
         return row(
             "ci",
             "unknown",
             f"on {sha[:7]} GitLab never started the failed jobs of "
             + ", ".join(f"{r['name']}, for want of {r['wanting']}" for r in waited) + " — "
-            "the person's to fix; that is no evidence, not a red build",
+            "the person's to fix; " + (f"{', '.join(empty)} ended failed with no jobs; " if empty else "")
+            + "that is no evidence, not a red build",
         )
     never = [r.get("name", "?") for r in runs if r.get("conclusion") == "not_run"]
     if never:

@@ -204,6 +204,8 @@ case8 "beside a job that failed on its script: red" "$RED" "$Q, $(J 2 script_fai
 case8 "another reason, never started: red" "$RED" "$(J 1 runner_system_failure null)"
 case8 "ci_quota_exceeded on a job that was running: red" "$RED" "$(J 1 ci_quota_exceeded "$RAN")"
 case8 "stuck_or_timeout_failure on a job that ran: red" "$RED" "$(J 1 stuck_or_timeout_failure "$RAN")"
+case8 "an answer that does not say whether the job started: red" "$RED" "$(sed 's/, "started_at": null//' <<< "$Q")"
+case8 "an answer that is no list of jobs: red, and the row says so" "$RED; pipeline 8 (merge_request_event): what failed on it could not be read (glab gave no list of jobs)" '{"message": "x"}'
 case8 "a failed job that may fail does not change it" "$(never "compute minutes")" "$Q, $(J 2 script_failure "$RAN" | sed 's/"allow_failure": false/"allow_failure": true/')"
 case8 "only a job that may fail failed: red, since something else failed the pipeline" "$RED" "$(sed 's/"allow_failure": false/"allow_failure": true/' <<< "$Q")"
 case8 "a retried job's earlier failure is not judged" "$(never "compute minutes")" "$(J 2 script_failure "$RAN" '"retried": true'), $Q"
@@ -225,6 +227,9 @@ for jobs in "$Q" ""; do
     done
 done
 case8 "its own jobs, listed again among the statuses, do not count against it" "$(never "compute minutes")" "$Q" "" "$(S8 1 j1 8)"
+echo '[]' > "$FAKE/jobs_9.json"; echo '[]' > "$FAKE/bridges_9.json"
+pipelines '[{"id": 8, "status": "failed", "source": "merge_request_event"}, {"id": 9, "status": "failed", "source": "push"}]'
+case8 "beside a pipeline with no jobs: both named" "$(never "compute minutes" | sed 's/fix; /&pipeline 9 (push) ended failed with no jobs; /')" "$Q"
 echo '[]' > "$FAKE/statuses_$HEAD_SHA.json"
 pipelines '[{"id": 9, "status": "running", "source": "push"}]'
 get ci <<< "$(rows 3)" | grep -q "^unknown still running on ${HEAD_SHA:0:7}: pipeline 9 (push)" && ok "4c ci row: a running pipeline" || bad "4c: $(get ci <<< "$(rows 3)")"
