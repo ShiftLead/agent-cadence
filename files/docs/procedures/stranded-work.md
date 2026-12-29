@@ -10,7 +10,7 @@ Find work that was identified, approved, or partially completed in a past sessio
 ## Modes
 
 - **Quick (default):** run the checks below inline. ~2 minutes, no agents.
-- **Deep:** additionally fan out agents on the repo's sweep model (`python3 scripts/cadence_config.py get sweep-model`; default `sonnet`, cadence §9.18) for the transcript scan and TD-ledger cross-verification described in §Deep additions — one agent for the transcript scan and one per verification candidate, each given its own instructions and started together, since none depends on another. A tool without subagents runs the same checks inline, one after another: slower, and the same report.
+- **Deep:** additionally fan out agents on the repo's sweep model (`python3 scripts/cadence_config.py get sweep-model`; default `sonnet`, cadence §9.18; where it prints `your-own-model`, start them without naming a model) for the transcript scan and TD-ledger cross-verification described in §Deep additions — one agent for the transcript scan and one per verification candidate, each given its own instructions and started together, since none depends on another. A tool without subagents runs the same checks inline, one after another: slower, and the same report.
 
 **Machine scope:** this sweep sees only the current machine — its clones, worktrees, and the session transcripts on its disk. Unpushed work on another machine is invisible; the only cross-machine traces are the pushed remote, the ledger, and in a repo that has not moved board entries citing other hosts (`session <id> on <host>`). Flag any board entry whose host isn't this machine as "verify on <host>" rather than assuming it's stale.
 

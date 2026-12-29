@@ -82,7 +82,7 @@ Each rule ships with the tool that enforces it, or the check that notices when i
   Convention changes are announced in an append-only `cadence-changes.md`, which the hook prints once per
   worktree.
 - **Branch, PR, review, squash** (§4). A pre-push hook blocks a direct push to the default branch
-  (`ALLOW_MAIN_PUSH=1` is the deliberate override). Every PR gets an independent review by a cheaper model,
+  (`ALLOW_MAIN_PUSH=1` is the deliberate override). Every PR gets an independent review by another model,
   recorded as a `cadence-review:` comment on the PR. `precheck.py` runs the repo's own test command on the PR's
   head in a clean worktree and records a `cadence/precheck` commit status, so the merge gate spends no CI
   minutes. `/cadence` (`check_cadence.py --pr N`) reads a PR against the §1–§5 rules and prints one row per rule;

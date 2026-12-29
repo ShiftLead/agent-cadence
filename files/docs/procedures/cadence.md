@@ -49,7 +49,10 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    repo's review model (`python3 scripts/cadence_config.py get review-model --first`; default
    `sonnet`, cadence §9.18; a doc-only PR's fact-check runs on `get fact-check-model`), started however your tool starts another agent on a chosen
    model (a subagent, or a separate session) and never the session that wrote the diff, reviews the diff for correctness (code) or fact-checks it
-   against the repo (docs). **Its prompt opens with the reviewer's guide (TD-319):** *read the file
+   against the repo (docs). **Where the setting names your own model, or one your tool cannot start** (cadence §4.8): use the others it
+   names (`get review-model` with no `--first` prints the list, and a fact-check tries that list too, after `fact-check-model`'s own value), else your tool's nearest model stronger than your own, else the nearest weaker. Only where your tool can start no other, or refuses the one
+   chosen, start a fresh agent on your own model, and mark the comment's line as below. `your-own-model` from `get` means
+   the same: start the agent without naming a model (cadence §9.18). **Its prompt opens with the reviewer's guide (TD-319):** *read the file
    `agent-cadence path guides/reviewer.md` prints* (with no launcher, `files/docs/guides/reviewer.md` in a
    clone of agent-cadence at the pin) *and work by it*; what follows goes after that. **Where it reads, and what it re-derives (cadence §4.8.2, §4.8.3, TD-136):** it reads
    refs (`git show`/`git diff` on the head commit) or its own detached worktree pinned to the head,
@@ -90,7 +93,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    ```
 
    (GitLab: `glab mr note <n> -m "…"`, the same body, `$sig` included.) First line exactly in that shape — `SHIP` (merge; any findings are minor, fixed
-   first, and it is not a `BLOCK`), `FIXED` (findings fixed before merge), or `BLOCK` (do not merge) — then `<reviewer model>` (the model that actually reviewed), `<code|docs>`,
+   first, and it is not a `BLOCK`), `FIXED` (findings fixed before merge), or `BLOCK` (do not merge) — then `<reviewer model>` (the model that actually reviewed; where that is your own model, you write `<model> (its author's model)`, whatever the reviewer's report says, with `unknown` for a model you cannot tell, cadence §4.9), `<code|docs>`,
    `<n> findings`, separated by ` · `. Findings in prose below, and the comment's last line signs it (cadence §4.9, TD-211): `— <AGENT_NAME> (<adapter>/<model>)`, the model the first line of `$AGENT_MODEL_FILE` else `$AGENT_MODEL` (§9.9's sources, without its checks), or `— <user.name>` from a person's shell — the forge shows only the shared account. A late evidence comment is signed the same way. **Never edit the comment
    afterwards** (an edit after the merge fails the row: the forge stamps `updated_at`). Post a
    new comment if there is more to say. The script's `REVIEW_RE` reads this line — the two

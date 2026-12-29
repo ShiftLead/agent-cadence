@@ -21,7 +21,7 @@ Each rule ships with the tool that enforces it, or the check that notices when i
 - **Never strand work.** What needs the person is written down where the next session start shows it. A periodic sweep hunts for work left in
   worktrees, branches, stashes and closed sessions' transcripts.
 - **Branch, PR, review, squash.** A git hook blocks a push to the default branch, and one that adds a key or a password. Every PR gets an
-  independent review by a cheaper model. The repo's own tests run on the PR's head on your machine, so the merge gate spends no CI minutes.
+  independent review by another model. The repo's own tests run on the PR's head on your machine, so the merge gate spends no CI minutes.
 - **Memory in the repo.** What sessions learn is kept in git, whichever tool they run in, and reviewed like any other change.
 
 [Using agent-cadence](docs/using.md#what-each-part-does) names the tool behind each. The rules are

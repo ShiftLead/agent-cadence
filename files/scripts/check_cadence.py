@@ -381,7 +381,8 @@ pair, cadence §7) has a machine-readable line, written first:
 
     cadence-review: SHIP | FIXED | BLOCK · <reviewer model> · <code|docs> · <n> findings
 
-and the findings in prose after it. The check reads that line on any line of the
+and the findings in prose after it. A reviewer on the author's own model is `<model> (its author's model)`
+there (cadence §4.9, TD-464), which the row and the gate file's `Review:` line print as written. The check reads that line on any line of the
 comment, the last one if there are several, so a report that ends with its verdict
 counts (TD-087). SHIP: merge, any findings minor and fixed first; FIXED: findings were
 fixed before merge; BLOCK: do not merge. Posted on the PR by the session (docs/procedures/cadence.md gives the command),

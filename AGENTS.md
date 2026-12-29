@@ -73,7 +73,7 @@ person cleans ([why](docs/working-on-agent-cadence.md#trying-adopt-or-syncsh---p
 
 - **Branch, pull request, squash merge; never commit to main** (cadence.md §4.1). The pre-push hook blocks it. `ALLOW_MAIN_PUSH=1` is only for a
   commit of nothing but the sweep's stamp lines (§4.3), and for the tool that lands the person's own answer (§4.5).
-- **Every pull request you wrote has an independent review on a cheaper model** before it merges, a documents-only one a fact-check (§4.8). Run the
+- **Every pull request you wrote has an independent review on another model** before it merges, a documents-only one a fact-check (§4.8). Run the
   suite before you open one.
 - **Merge through the line in step 5 of `files/docs/procedures/cadence.md`, run whole as one command,** with `files/scripts/`
   where it says `scripts/`: here the tools are there. A bare `gh pr merge <n> --squash`

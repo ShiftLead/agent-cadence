@@ -74,7 +74,7 @@ MACHINE_NAME = "cadence.toml"
 
 # key -> (default, what it is). A key lands here with the first thing that reads it.
 KEYS = {
-    "review-model": ("sonnet", "the independent reviewers' models (§4.8), in round order, comma-separated: a cheaper model than the author's first, never the author's own (TD-203)"),
+    "review-model": ("sonnet", "the independent reviewers' models (§4.8), in round order, comma-separated, the cheaper first; never the author's own, except where the author's tool can start no other (§4.8, TD-203, TD-464)"),
     # No default of its own: unset, it is the first review-model (resolve() says so in its source).
     "fact-check-model": (None, "the fact-checker's model, or <adapter>/<model> (§4.8, TD-203); unset, the first review-model"),
     "sweep-model": ("sonnet", "the model the deep sweep's agents run on (/stranded-work deep)"),
