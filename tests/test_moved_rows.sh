@@ -425,6 +425,10 @@ expect("is none here: review", "review", old_edit, "fail")
 real, C.moved_at = C.moved_at, lambda *_: 1 / 0
 expect("nor where the ledger's version cannot be read", "review", old_edit, "fail", "the ledger's version: ZeroDivisionError")
 C.moved_at = real
+real, C._asking_tree = C._asking_tree, lambda *_: None
+expect("a ledger that cannot be read for who may be asked: the board row is unknown and says so", "board", old_edit, "unknown",
+       "docs/ledger/README.md", "is unreadable")
+C._asking_tree = real
 sweep = LB.sweep_subject(TODAY, 1)
 until = {at("TD-022"): LB.lift_gate(read(at("TD-022")), f"until {AGO}", "gate-sweep", today=TODAY)}
 got = rowed("review", pr(until, title=sweep))

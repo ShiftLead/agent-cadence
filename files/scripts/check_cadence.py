@@ -412,7 +412,10 @@ import time
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from types import ModuleType
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from ledgerboard import Board, BoardItem
 
 REVIEW_RE = re.compile(
     r"^\s*cadence-review:\s*(?P<verdict>SHIP|FIXED|BLOCK)\b(?P<rest>.*)$", re.IGNORECASE
@@ -2007,7 +2010,7 @@ UNNUMBERED = f"{LEDGER_DIR}/unnumbered/"  # a moved repo's entries with no numbe
 SWEEP_STAMPS = ("Swept", "Swept-deep")  # the stamp lines a sweep writes (cadence §3); their shape is ledgerboard's
 
 
-def _lb():  # noqa: ANN202  [cadence-baseline: ANN202]
+def _lb() -> ModuleType:
     """The board format, defined once: the sibling SYNC package ledgerboard/ (ShiftLead/ledgerboard),
     imported when a board is read — as this script imports its other siblings — so the rows that
     read no board run without it."""
@@ -2056,7 +2059,7 @@ def title_entries(pr: dict[str, Any]) -> dict[int, str]:
             for m in _ids().word(_ids().here()).finditer(pr.get("title") or "") for n in [int(m["n"])]}
 
 
-def rank_file(root, pr):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def rank_file(root: str | None, pr: dict[str, Any]) -> str:
     """The rank file of the ledger the PR's commit holds (TD-170): ``docs/ledger/rank.yml`` where that
     tree has a split ledger, else v1's beside LEDGER — also when there is no root or commit to read."""
     sha = pr.get("merge_sha") if pr.get("state") == "merged" else pr.get("head_sha")
@@ -2070,7 +2073,7 @@ HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 _PR_MERGE_SHAS = set()  # merge commits of the PRs the --since listing returned
 
 
-def default_branch(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def default_branch(root: str | None) -> str:
     """The repo's default branch NAME — cadence.md §9 "Default-branch rule": the first of
     origin/HEAD's target, init.defaultBranch, main, master that exists on origin (an
     unset or dangling origin/HEAD falls through); else main. Parity: the shell default_branch() copies and the other Python scripts
@@ -2083,11 +2086,11 @@ def default_branch(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, AN
     return "main"
 
 
-def default_ref(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def default_ref(root: str | None) -> str:
     return f"origin/{default_branch(root)}"
 
 
-def _board_diff(root, sha, path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _board_diff(root: str, sha: str, path: str) -> tuple[list[str], list[tuple[int, str]]] | None:
     """(removed lines, [(new line number, added line)]) of the board (or `path`) in `sha`, or None.
     Only lines inside a hunk count: `---`/`+++` are file headers before the first `@@`, and inside a hunk
     they are a removed `--…` or an added `++…` line (TD-238)."""
@@ -2144,22 +2147,22 @@ def _show(root: str, sha: str, path: str) -> str | None:
 # items across two trees by id (TD-098's plan, *Consumers*; TD-095's plan, *Consumers*).
 
 
-def board_path(path):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def board_path(path: str) -> bool:
     """Whether a repo path is the board's: a file under BOARD_DIR, the stub, or the v2 archive."""
     return path.startswith(BOARD_DIR + "/") or path in (BOARD_STUB, BOARD_V2_ARCHIVE)
 
 
-def _tree_ls(tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _tree_ls(tree: Mapping[str, str]) -> Callable[[str], list[str] | None]:
     """A {path: text} tree's ``ls`` as load_board() takes it: the names directly under a path, each subdirectory
     once as ``<name>/``; None when no path of the tree lies under it."""
-    def ls(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def ls(path: str) -> list[str] | None:
         pre = path.rstrip("/") + "/"
         under = [k[len(pre):] for k in tree if k.startswith(pre)]
         return sorted({x.split("/", 1)[0] + "/" if "/" in x else x for x in under if x}) if under else None
     return ls
 
 
-def board_of(tree):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def board_of(tree: Mapping[str, str]) -> Board:
     """The board a {path: text} tree holds, through load_board(): at BOARD_DIR when the tree holds a file under
     it, else at the v2 path (a v2 board file, or nothing: an empty Board, form None)."""
     pre = BOARD_DIR + "/"
@@ -2213,7 +2216,7 @@ def _asking_tree(root: str, sha: str, files: Iterable[str] = ()) -> dict[str, st
     return {f"{BOARD_DIR}/{lb.BOARD_README}": "\n".join(lb._ledger_lines(readme or ""))}
 
 
-def _as_v3(board, tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _as_v3(board: Board, tree: Mapping[str, str]) -> Board | None:
     """A v2 board (form "file") as the v3 board its split gives (ledgerboard's split_board()), so a change across
     a split pairs its items by id; any other board as it is. None when the v2 board does not split."""
     if board.form != "file":
@@ -2224,10 +2227,6 @@ def _as_v3(board, tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN
     except lb.Refused:
         return None
     return board_of({f"{BOARD_DIR}/{k}": v for k, v in files.items()})
-
-
-def _item_fields(it):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
-    return it.due, it.hide_until, it.replies, (it.decided, it.decided_by, it.decided_delegate), it.closed
 
 
 def _closes(base: Any, head: Any) -> dict[str, str]:  # two ledgerboard Boards
@@ -2322,11 +2321,11 @@ def _replayed(base: str, fields: str, head: str, last: Callable[[str], str]) -> 
     return False
 
 
-def _people_check(base, head):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _people_check(base: Board, head: Board) -> list[tuple[str, str]]:
     """Rule 6: the People: line's faults fail only when the change touches that line (README.md's)."""
     lb = _lb()
 
-    def ppl(board):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def ppl(board: Board) -> list[str]:
         return [ln for ln in (board.preamble or "").splitlines() if lb.PEOPLE_RE.match(ln)]
     touched = ppl(base) != ppl(head)
     out = []
@@ -2389,7 +2388,7 @@ def _decided_check(it: Any, people: list[str] | None, what: str, board: Any = No
     return None
 
 
-def _scoped(it):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _scoped(it: BoardItem | None) -> str | None:
     """The item's `Scope` header value as written (ledgerboard v3.4), or None when its file has no such line: the
     kind of decision a delegate may answer. Read from the raw text, so a line the module reads as no name still
     counts (TD-292)."""
@@ -2555,7 +2554,7 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
 ODD_BREAK_RE = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85  ]")
 
 
-def _odd_tree(tree):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _odd_tree(tree: Mapping[str, str] | None) -> bool:
     """Whether a board tree is unreadable (None) or holds an ODD_BREAK_RE character in any file."""
     return tree is None or any(ODD_BREAK_RE.search(t) for t in tree.values())
 
@@ -2587,19 +2586,19 @@ def board_gate_answers(base: Any, head: Any) -> list[tuple[Any, Any]]:
             if h.id in was and was[h.id].raw != h.raw and gate_answer(was[h.id], h, moves)]
 
 
-def _new_items(base, head):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _new_items(base: Board, head: Board) -> list[BoardItem]:
     """The head's open items whose id no base item has."""
     ids = {it.id for it in [*base.items, *base.closed]}
     return [it for it in head.items if it.id not in ids]
 
 
-def _readme_diff_lines(root, sha):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _readme_diff_lines(root: str, sha: str) -> list[str] | None:
     """The README.md lines a commit removed and added (inside hunks), or None when the diff cannot be read."""
     got = _board_diff(root, sha, f"{BOARD_DIR}/{_lb().BOARD_README}")
     return None if got is None else got[0] + [a for _, a in got[1]]
 
 
-def _board_rel_problem(rel):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _board_rel_problem(rel: str) -> str | None:
     """Why a path under the board's directory is none a board reader reads (``README.md``, ``<id>.md`` directly
     in it, ``archive/<YYYY-MM>/<id>.md``), or None. A file elsewhere under it is read by nothing, so no check would
     judge it (TD-263's review)."""
@@ -2716,7 +2715,7 @@ def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) 
     if not files or not all(board_path(f) for f in files):
         return "fail", "touches " + (", ".join(files[:6]) + (" …" if len(files) > 6 else "") or "nothing")
     base_t, head_t = _board_tree(root, f"{sha}^", files), _board_tree(root, sha, files)
-    if _odd_tree(base_t) or _odd_tree(head_t):
+    if base_t is None or head_t is None or _odd_tree(base_t) or _odd_tree(head_t):
         return "fail", "the board holds a line break other than a newline (or is unreadable), which no carve-out reads"
     lb = _lb()
     base, head = board_of(base_t), board_of(head_t)
@@ -2832,7 +2831,7 @@ def _v2_ident(kind: str, line: str) -> tuple[str, str]:
     return kind, (it.id if it is not None and it.id is not None else _lb().item_key(line))
 
 
-def _v2_closed(line):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _v2_closed(line: str) -> tuple[str | None, str | None, str]:
     """A closed v2 line's (id, readable Closed: date or None, its words before the Closed: field)."""
     lb = _lb()
     got = lb.parse_closed_items(line)
@@ -2843,7 +2842,7 @@ def _v2_closed(line):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202
             line[: len(line) - len(text) + (c.start() if c else len(text))].rstrip())
 
 
-def _v2_first_seen(root, sha, wanted):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _v2_first_seen(root: str, sha: str, wanted: set[str]) -> dict[str, set[str]]:
     """For each line in ``wanted``, the days (UTC and the commit's own, author and committer) of the oldest commit
     in ``sha``'s history that added it to the v2 board or its archive (the day it was closed, or last edited, as
     it stands) and of the oldest that added it to the archive (the day it was archived): the days its close is
@@ -2994,13 +2993,13 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
         if day not in days | named:
             return "fail", (f"{iid}: dated Closed: {day}, but its close is on record on {'/'.join(sorted(days))} "
                             f"and names {', '.join(own) or 'no day'} — a cleanup dates a close by its evidence (cadence.md §3.4.2)")
-    def differs(gone, kept):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def differs(gone: tuple[str, tuple[str, ...]], kept: tuple[str, tuple[str, ...]]) -> str:
         """Where a dropped copy and the one kept first part: each one's text around that point."""
         a, k = "\n".join([gone[0], *gone[1]]), "\n".join([kept[0], *kept[1]])
         p = next((x for x in range(min(len(a), len(k))) if a[x] != k[x]), min(len(a), len(k)))
         cut = max(0, p - 25)
 
-        def show(s):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+        def show(s: str) -> str:
             return ("…" if cut else "") + s[cut:p + 45].replace("\n", " ⏎ ")
         return f"dropped «{show(a)}», kept «{show(k)}»"
     odd = [(i, differs(gone, twins[0])) for i, gone, twins, _ in dropped if gone not in twins]
@@ -3083,7 +3082,10 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     if base is None:
         return row("board", "unknown", f"the v2 board at {old[:7]} does not split (ledgerboard split_board())")
     moved = moved_at(root, new)
-    found = board_change_problems(base, head, board_of(_asking_tree(root, new)) if moved else None)
+    asking = _asking_tree(root, new) if moved else None
+    if moved and asking is None:
+        return row("board", "unknown", f"the ledger's {LEDGER_README} at {new[:7]}, which says who may be asked, is unreadable")
+    found = board_change_problems(base, head, board_of(asking) if asking is not None else None)
     fails = [m for st, m in found if st == "fail"]
     if moved:   # add writes nothing else there
         fails += [f"{it.path}: a moved repo's board holds notes alone (Kind: fyi) — put a question or a step on "
