@@ -3353,7 +3353,7 @@ def board_grants_changed(root: str, old: str, new: str, files: list[str]) -> lis
 
 def _gone(root: str, old: str, new: str, paths: Iterable[str]) -> list[str]:
     """Those of ``paths`` there at ``old`` and gone at ``new``: a rename shows the forge only its new name.
-    Raises Unreadable where either end cannot be read, which its row gives as unknown (TD-471)."""
+    Raises Unreadable where either end cannot be read, which row_person() gives as unknown (TD-471)."""
     return [p for p in paths if _there(root, old, p) and not _there(root, new, p)]
 
 
@@ -3383,7 +3383,10 @@ def row_person(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     files = pr.get("files") or []
     hit = [p for p in PERSON_PATHS if p in files]
     old, new, why = pr_ends(pr, root) if root and any(f.startswith("docs/") for f in files) else (None, None, None)
-    touched = _asking_touched(pr, root, old, new)
+    try:
+        touched = _asking_touched(pr, root, old, new)
+    except Unreadable as e:
+        return row("person", "unknown", f"{e}, so a change to what is the person's cannot be ruled out")
     if touched:
         whose = "the ledger's or the board's" if LEDGER_README in touched else "the board's"
         if not root:
