@@ -2166,7 +2166,7 @@ def board_of(tree):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return _lb().load_board(path, _tree_ls(tree), tree.get)
 
 
-def _board_tree(root, sha, files=()):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _board_tree(root: str, sha: str, files: Iterable[str] = ()) -> dict[str, str] | None:
     """{path: text} of the board at ``sha``: every file directly in BOARD_DIR (README.md and the open items), the
     archive/ paths ``files`` names that the tree has, and the stub and v2 archive where it has them. None when the
     commit or a file cannot be read."""
@@ -3057,8 +3057,8 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     if not root:
         return row("board", "unknown", "no clone to read the board's change from")
     old, new, why = pr_ends(pr, root)
-    if why or new is None:
-        return row("board", "unknown", why or "no head commit to read the board at")
+    if why or old is None or new is None:
+        return row("board", "unknown", why or "no base or no head commit to read the board at")
     read = [*files, *_twins_of_gone(root, new, files)]
     base_t, head_t = _board_tree(root, old, read), _board_tree(root, new, read)
     if base_t is None or head_t is None:
@@ -3523,7 +3523,7 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
     return row("reach", "fail", f"{what}: the person reads and merges this build, never a session (cadence.md §3.4.7)")
 
 
-def row_sources(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def row_sources(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     """TD-230 (ledgerboard TD-045 rule 13): on a PR that touches the ledger or log-sources.toml, ``hostlog.py
     validate --ledger`` over its head — log-sources.toml's checks, and each open entry's host-log check whose
     source no default or profile declares (a gate silent on every host). A problem fails the row (merged, a
@@ -3533,9 +3533,9 @@ def row_sources(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN
         return row("sources", "na", "the PR touches neither the ledger nor log-sources.toml")
     if not root:
         return row("sources", "unknown", "no clone to read the head from")
-    old, new, why = pr_ends(pr, root)
-    if why:
-        return row("sources", "na" if pr["state"] == "merged" and "not in this clone" in why else "unknown",
+    _, new, why = pr_ends(pr, root)
+    if not new:   # and then `why` says why
+        return row("sources", "na" if pr["state"] == "merged" and "not in this clone" in (why or "") else "unknown",
                    f"sources not checked: {why}")
     here = os.path.dirname(os.path.abspath(__file__))
     if here not in sys.path:
@@ -3656,8 +3656,8 @@ def row_lift_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | None:
     files = pr.get("files") or []
     if not root or not any(board_path(f) for f in files):
         return None
-    old, new, why = pr_ends(pr, root)
-    if why:
+    old, new, _ = pr_ends(pr, root)
+    if old is None or new is None:
         return None
     b_tree, h_tree = _board_tree(root, old, files), _board_tree(root, new, files)
     if b_tree is None or h_tree is None:
