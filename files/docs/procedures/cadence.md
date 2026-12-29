@@ -50,7 +50,7 @@ The commands are GitHub's (`gh`), with GitLab's (`glab`, a PR is a merge request
    `sonnet`, cadence §9.18; a doc-only PR's fact-check runs on `get fact-check-model`), started however your tool starts another agent on a chosen
    model (a subagent, or a separate session) and never the session that wrote the diff, reviews the diff for correctness (code) or fact-checks it
    against the repo (docs). **Where the setting names your own model, or one your tool cannot start** (cadence §4.8): use the others it
-   names, else your tool's nearest model stronger than your own, else the nearest weaker. Only where your tool can start no other, or refuses the one
+   names (`get review-model` with no `--first` prints the list, and a fact-check tries that list too, after `fact-check-model`'s own value), else your tool's nearest model stronger than your own, else the nearest weaker. Only where your tool can start no other, or refuses the one
    chosen, start a fresh agent on your own model, and mark the comment's line as below. `your-own-model` from `get` means
    the same: start the agent without naming a model (cadence §9.18). **Its prompt opens with the reviewer's guide (TD-319):** *read the file
    `agent-cadence path guides/reviewer.md` prints* (with no launcher, `files/docs/guides/reviewer.md` in a
