@@ -2112,13 +2112,19 @@ class Unreadable(ValueError):
     """What git cannot give of a commit: the commit, or a file its tree lists. Never a file that is not there."""
 
 
-def _show(root: str, sha: str, path: str) -> str | None:
-    """The text of ``path`` at ``sha``, or None where that tree has no such file. Raises Unreadable where git cannot read
-    the commit or the file, or the file is no text, so that no caller takes that for a file that is not there (TD-453)."""
+def _there(root: str, sha: str, path: str) -> bool:
+    """Whether the tree at ``sha`` lists a file at ``path``, by the listing alone: one whose object is lost is there still.
+    Raises Unreadable where git cannot read the commit, or a directory on the way (TD-471)."""
     listed = git(["ls-tree", "-z", "--full-tree", sha, "--", path], cwd=root)
     if listed is None:
         raise Unreadable(f"git cannot read the commit {sha}")
-    if listed.split()[1:2] != ["blob"]:
+    return listed.split()[1:2] == ["blob"]
+
+
+def _show(root: str, sha: str, path: str) -> str | None:
+    """The text of ``path`` at ``sha``, or None where that tree has no such file. Raises Unreadable where git cannot read
+    the commit or the file, or the file is no text, so that no caller takes that for a file that is not there (TD-453)."""
+    if not _there(root, sha, path):
         return None
     try:
         text = git(["show", f"{sha}:{path}"], cwd=root)
@@ -2174,15 +2180,12 @@ def _board_tree(root, sha, files=()):  # noqa: ANN001, ANN202  [cadence-baseline
     paths += [BOARD_STUB, BOARD_V2_ARCHIVE]
     tree = {}
     for p in dict.fromkeys(paths):
-        if git(["cat-file", "-e", f"{sha}:{p}"], cwd=root) is None:
-            continue
         try:
-            text = git(["show", f"{sha}:{p}"], cwd=root)
-        except UnicodeDecodeError:
+            text = _show(root, sha, p)
+        except Unreadable:
             return None
-        if text is None:
-            return None
-        tree[p] = text
+        if text is not None:
+            tree[p] = text
     return tree
 
 
@@ -3349,9 +3352,9 @@ def board_grants_changed(root: str, old: str, new: str, files: list[str]) -> lis
 
 
 def _gone(root: str, old: str, new: str, paths: Iterable[str]) -> list[str]:
-    """Those of ``paths`` there at ``old`` and gone at ``new``: a rename shows the forge only its new name."""
-    return [p for p in paths if git(["cat-file", "-e", f"{old}:{p}"], cwd=root) is not None
-            and git(["cat-file", "-e", f"{new}:{p}"], cwd=root) is None]
+    """Those of ``paths`` there at ``old`` and gone at ``new``: a rename shows the forge only its new name.
+    Raises Unreadable where either end cannot be read, which its row gives as unknown (TD-471)."""
+    return [p for p in paths if _there(root, old, p) and not _there(root, new, p)]
 
 
 def _asking_touched(pr: dict[str, Any], root: str | None, old: str | None, new: str | None) -> set[str]:
@@ -3538,12 +3541,10 @@ def row_sources(pr, root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN
     import ledger as L  # sibling SYNC script
     if H.tomllib is None:
         return row("sources", "unknown", "sources not checked: this Python has no tomllib (3.11+)")
-    if git(["cat-file", "-e", f"{new}:{LOG_SOURCES}"], cwd=root) is None:
-        conf = ""
-    else:
-        conf = git(["show", f"{new}:{LOG_SOURCES}"], cwd=root)
-        if conf is None:
-            return row("sources", "unknown", f"{LOG_SOURCES} at {new[:7]} is unreadable")
+    try:
+        conf = _show(root, new, LOG_SOURCES) or ""   # with no file, no source is declared
+    except Unreadable as e:
+        return row("sources", "unknown", f"sources not checked: {e}")
     text, _, damage, _ = ledger_pair_at(L, root, new)
     if damage:
         return row("sources", "unknown", f"the ledger at {new[:7]} is unreadable: {damage}")

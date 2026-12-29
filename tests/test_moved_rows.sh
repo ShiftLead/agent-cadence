@@ -3,7 +3,7 @@
 # needs the person is on its entries and no board item stands beside it: the `gates` row, the review row's
 # `person-write` carve-out (check_cadence.py row_person_write_pr), the `person`, `reach` and `board` rows, and the PR that
 # moves a repo, with what the default branch has gained since it was made (TD-452), and what is unreadable beside what is
-# not there (TD-453). Every write is made by ledgerboard's own planners, then landed as a commit the rows read.
+# not there (TD-453, TD-471). Every write is made by ledgerboard's own planners, then landed as a commit the rows read.
 # The verdicts' own cases are ledgerboard's fixtures (test_ledgerboard_fixtures.sh); a repo that has not moved is
 # test_gates_row.sh's, test_lift_pr.sh's, test_board_delegates.sh's and test_reach_row.sh's.
 # Offline: temp git repos, a stub forge, a temp HOME; dates derive from the run date (TD-24).
@@ -621,10 +621,63 @@ rootless = {"number": 5, "ref": "#5", "state": "merged", "merge_sha": FIRST, "he
 expect("a base git does not have: the reach row is unknown", "reach", {**rootless, "title": "TD-020: b"}, "unknown", "git cannot read the commit")
 expect("the review row takes no carve-out and says why", "review", rootless, "fail", "the ledger's version: Unreadable")
 expect("the person row cannot rule a change out", "person", {**rootless, "files": [LR]}, "unknown", "cannot be ruled out")
-expect("and has nothing to read where no preamble is touched", "person", {**rootless, "files": ["docs/note.md"]}, "na")
+expect("nor one that names no preamble: a rename away from it shows only the new name", "person", {**rootless, "files": ["docs/note.md"]},
+       "unknown", "git cannot read the commit")
+expect("and has nothing to read where nothing under docs/ is touched", "person", rootless, "na")
 expect("a ledger README.md that is no text: the person row is unknown", "person", odd, "unknown", "cannot be ruled out")
 got = C.classify_direct(os.getcwd(), FIRST, "x", ["docs/user_attention/README.md"])
 check("direct: a commit whose parent cannot be read fails, naming it", got[0] == "fail" and "cannot be told" in got[1], got)
+
+# a lost object of the board, of the source list and of a directory, each still listed by its tree (TD-471)
+def lose(spec):
+    """Take the loose object ``spec`` names out of the repo, as a damaged clone lacks it; gives what puts it back."""
+    oid = git("rev-parse", spec)
+    path = f".git/objects/{oid[:2]}/{oid[2:]}"
+    os.rename(path, f"{path}.lost")
+    return lambda: os.rename(f"{path}.lost", path)
+
+
+def tripped(rule, p):
+    (got,) = C._pr_rows(p, os.getcwd(), (rule,))   # which makes a row that trips unknown
+    return got
+
+
+BR, STUB, SRC, NOTE = "docs/user_attention/README.md", "docs/user_attention.md", "docs/ledger/log-sources.toml", "docs/user_attention/x.md"
+before = git("rev-parse", "origin/main")
+fresh()
+put({BR: BOARD_README + "Lost at one end.\n", STUB: "The board is a directory.\n", SRC: "# no source yet\n", NOTE: "a note\n"})
+publish("a board and a source list")
+base = git("rev-parse", "origin/main")
+whole = C._board_tree(os.getcwd(), base)
+check("the board's reader gives the files of a whole tree", {BR, STUB, NOTE} <= set(whole or {}), whole)
+for path in (BR, STUB, NOTE):
+    back = lose(f"{base}:{path}")
+    got = C._board_tree(os.getcwd(), base)
+    check(f"_board_tree: with {path}'s object lost it is None", got is None, got)
+    back()
+edit = pr({BR: BOARD_README + "Changed.\n"})
+back = lose(f"{base}:{BR}")
+expect("a board README.md whose object is lost at the base: the board row is unknown", "board", edit, "unknown", "unreadable")
+back()
+unmoved = pr({BR: BOARD_README + "Changed.\n", LR: "# Ledger\n"})   # its head's preamble is the board's
+back = lose(f"{unmoved['head_sha']}:{BR}")
+expect("and at the head: the person row is unknown", "person", unmoved, "unknown", "cannot be ruled out")
+back()
+declared = pr({SRC: "# another\n"})
+back = lose(f"{declared['head_sha']}:{SRC}")
+got = tripped("sources", declared)
+check("a source list whose object is lost: the sources row is unknown, naming it", got["status"] == "unknown" and f"{SRC} at" in got["detail"], got)
+back()
+taken = pr({SRC: None, "docs/ledger/old-sources.toml": "# no source yet, moved\n"})
+taken["files"] = ["docs/ledger/old-sources.toml"]   # as the forge lists a rename
+back = lose(f"{base}:{SRC}")
+expect("a source list taken away, its object lost at the base: seen as gone", "person", taken, "fail", SRC)
+back()
+back = lose(f"{base}:docs/ledger")
+got = tripped("person", taken)
+check("the ledger's directory lost at the base: the person row is unknown", got["status"] == "unknown" and "git cannot read" in got["detail"], got)
+back()
+git("update-ref", "refs/remotes/origin/main", before)
 
 for what, path in (("design's review record", "docs/reviews/TD-002.md"), ("build's entry", at("TD-020"))):
     before = git("rev-parse", "origin/main")
