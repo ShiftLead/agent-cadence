@@ -56,6 +56,7 @@ name = {  # endpoint → fixture file
     r"projects/[^/]+/pipelines$": "pipelines.json",
     r"projects/[^/]+/pipelines/(\d+)$": r"pipeline_\1.json",
     r"projects/[^/]+/pipelines/(\d+)/jobs$": r"jobs_\1.json",
+    r"projects/[^/]+/pipelines/(\d+)/bridges$": r"bridges_\1.json",
     r"projects/[^/]+/repository/commits/(\w+)/discussions$": r"discussion_\1.json",
     r"projects/[^/]+/repository/commits/(\w+)/statuses$": r"statuses_\1.json",
     r"projects/[^/]+/statuses/(\w+)$": "status_post.json",
@@ -80,6 +81,12 @@ for pat, f in name.items():
             if f.startswith("statuses_") and "name" in q:   # GitLab's ?name= filter
                 from urllib.parse import unquote
                 body = __import__("json").dumps([x for x in __import__("json").loads(body) if x["name"] == unquote(q["name"])])
+            if f.startswith("jobs_"):   # a retried job's earlier tries only when asked for; a page past the first only with --paginate
+                import json
+                got = [j for j in json.loads(body) if q.get("include_retried") == "true" or not j.pop("retried", False)]
+                n = int(q.get("per_page", 20))
+                pages = [got[i:i + n] for i in range(0, len(got), n)] or [[]]
+                body = "".join(json.dumps(x) for x in (pages if "--paginate" in a else pages[:1]))
             sys.stdout.write(body); sys.exit(0)
         print('{"message":"404 Not found"}glab: 404 Not found (HTTP 404)', file=sys.stderr); sys.exit(1)
 print(f"glab-shim: unhandled api {ep}", file=sys.stderr); sys.exit(64)
@@ -160,6 +167,7 @@ get pr <<< "$(rows 4)" | grep -q "^fail merge commit ${MC:0:7} has 2 parents —
 
 # 4. a pipeline that failed with no jobs never ran: unknown, not a red build; one with jobs is red
 pipelines '[{"id": 8, "status": "failed", "source": "merge_request_event"}]'; echo '[]' > "$FAKE/jobs_8.json"
+echo '[]' > "$FAKE/bridges_8.json"; echo '[]' > "$FAKE/statuses_$HEAD_SHA.json"
 get ci <<< "$(rows 3)" | grep -q "^unknown pipeline 8 (merge_request_event) on ${HEAD_SHA:0:7} ended failed with no jobs" \
     && ok "4a ci row: failed with no jobs is unknown" || bad "4a: $(get ci <<< "$(rows 3)")"
 echo '{"id": 8, "status": "failed", "yaml_errors": "jobs config should contain at least one visible job"}' > "$FAKE/pipeline_8.json"
@@ -167,6 +175,57 @@ echo '{"id": 8, "status": "failed", "yaml_errors": "jobs config should contain a
 rm "$FAKE/pipeline_8.json"
 echo '[{"id": 1, "status": "failed"}]' > "$FAKE/jobs_8.json"
 [ "$(get ci <<< "$(rows 3)")" = "fail not green on ${HEAD_SHA:0:7}: pipeline 8 (merge_request_event)" ] && ok "4b ci row: failed with jobs is red" || bad "4b: $(get ci <<< "$(rows 3)")"
+
+# 4k. TD-470: jobs that GitLab failed before any runner had them are no red build either. Each case: what the
+# pipeline's jobs, trigger jobs and statuses hold, and whether the row reads unknown or red.
+J() {  # id failure_reason started_at [more fields] → one failed job
+    printf '{"id": %s, "name": "j%s", "status": "failed", "allow_failure": false, "failure_reason": "%s", "started_at": %s%s}' "$1" "$1" "$2" "$3" "${4:+, $4}"
+}
+RAN="\"$BEFORE\""; Q=$(J 1 ci_quota_exceeded null); DONE='{"id": 5, "name": "j5", "status": "success", "allow_failure": false, "started_at": '$RAN'}'
+S8() { printf '{"id": %s, "name": "%s", "status": "failed", "allow_failure": false, "pipeline_id": %s}' "$1" "$2" "$3"; }
+RED="fail not green on ${HEAD_SHA:0:7}: pipeline 8 (merge_request_event)"
+never() { echo "unknown on ${HEAD_SHA:0:7} GitLab never started the failed jobs of pipeline 8 (merge_request_event), for want of $1 — the person's to fix; that is no evidence, not a red build"; }
+NOJOBS="unknown pipeline 8 (merge_request_event) on ${HEAD_SHA:0:7} ended failed with no jobs — it never ran (runners, or the account's CI verification); that is no evidence, not a red build"
+ci_row() {  # MR 3's ci row alone, as the gate makes it: the whole gate for each case would take a minute
+    (cd "$R" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_cadence as C
+assert C.load_forge(".") is None; r = C.row_ci(C.FORGE.pr(3), "."); print(r["status"], r["detail"])' "$S" 2>&1)
+}
+case8() {  # label want jobs [triggers] [statuses]
+    echo "[$3]" > "$FAKE/jobs_8.json"; echo "[${4:-}]" > "$FAKE/bridges_8.json"; echo "[${5:-}]" > "$FAKE/statuses_$HEAD_SHA.json"
+    local got; got=$(ci_row)
+    [ "$got" = "$2" ] && ok "4k $1" || bad "4k $1: $got"
+}
+case8 "ci_quota_exceeded, never started: unknown, for want of compute minutes" "$(never "compute minutes")" "$Q"
+for why in stuck_pending_no_matching_runners stuck_pending_with_matching_runners stuck_or_timeout_failure no_matching_runner; do
+    case8 "$why, never started: unknown, for want of a runner" "$(never "a runner")" "$(J 1 $why null)"
+done
+case8 "both wants, beside a job that passed: both named" "$(never "compute minutes and a runner")" "$Q, $(J 2 no_matching_runner null), $DONE"
+case8 "beside a job that failed on its script: red" "$RED" "$Q, $(J 2 script_failure "$RAN")"
+case8 "another reason, never started: red" "$RED" "$(J 1 runner_system_failure null)"
+case8 "ci_quota_exceeded on a job that was running: red" "$RED" "$(J 1 ci_quota_exceeded "$RAN")"
+case8 "stuck_or_timeout_failure on a job that ran: red" "$RED" "$(J 1 stuck_or_timeout_failure "$RAN")"
+case8 "a failed job that may fail does not change it" "$(never "compute minutes")" "$Q, $(J 2 script_failure "$RAN" | sed 's/"allow_failure": false/"allow_failure": true/')"
+case8 "only a job that may fail failed: red, since something else failed the pipeline" "$RED" "$(sed 's/"allow_failure": false/"allow_failure": true/' <<< "$Q")"
+case8 "a retried job's earlier failure is not judged" "$(never "compute minutes")" "$(J 2 script_failure "$RAN" '"retried": true'), $Q"
+case8 "a retried job's latest try is: red" "$RED" "$(J 1 ci_quota_exceeded null '"retried": true'), $(J 2 script_failure "$RAN")"
+many=$(for i in $(seq 1 100); do printf '%s, ' "$(J "$i" ci_quota_exceeded null)"; done)
+case8 "a real failure on the second page: red" "$RED" "$many$(J 101 script_failure "$RAN")"
+case8 "101 that never started: unknown" "$(never "compute minutes")" "$many$(J 101 ci_quota_exceeded null)"
+for jobs in "$Q" ""; do
+    with=$([ -n "$jobs" ] && echo "with jobs" || echo "with no jobs"); unread="; pipeline 8 (merge_request_event): what failed on it could not be read (glab: 403 Forbidden (HTTP 403))"
+    same=$([ -n "$jobs" ] && never "compute minutes" || echo "$NOJOBS")
+    case8 "a failed trigger job, $with: red" "$RED" "$jobs" "$(J 3 downstream_pipeline_creation_failed null)"
+    case8 "a trigger job that passed or may fail, $with: no change" "$same" "$jobs" "$DONE, $(J 4 script_failure null | sed 's/"allow_failure": false/"allow_failure": true/')"
+    case8 "a failed commit status on it, $with: red" "$RED" "$jobs" "" "$(S8 9 other/scan 8)"
+    case8 "a failed commit status on another pipeline, $with: no change" "$same" "$jobs" "" "$(S8 9 other/scan 77)"
+    for f in jobs_8 bridges_8 "statuses_$HEAD_SHA"; do
+        echo 'glab: 403 Forbidden (HTTP 403)' > "$FAKE/$f.json.err"
+        case8 "${f%%_*} unreadable, $with: red, and the row says so" "$RED$unread" "$jobs"
+        rm "$FAKE/$f.json.err"
+    done
+done
+case8 "its own jobs, listed again among the statuses, do not count against it" "$(never "compute minutes")" "$Q" "" "$(S8 1 j1 8)"
+echo '[]' > "$FAKE/statuses_$HEAD_SHA.json"
 pipelines '[{"id": 9, "status": "running", "source": "push"}]'
 get ci <<< "$(rows 3)" | grep -q "^unknown still running on ${HEAD_SHA:0:7}: pipeline 9 (push)" && ok "4c ci row: a running pipeline" || bad "4c: $(get ci <<< "$(rows 3)")"
 pipelines '[]'
@@ -183,10 +242,10 @@ mr 6 opened '""' '""' main null; notes 6 "cadence-review: SHIP · sonnet · code
 printf 'precheck = "./run_tests.sh"\n' > "$R/docs/cadence.toml"
 pipelines '[{"id": 2948924545, "status": "success", "source": "external"}]'; st success 2948924545
 [ "$(get ci <<< "$(rows 6)")" = "pass 1 check run(s) green on ${HEAD_SHA:0:7}" ] && ok "4e ci row: a precheck status in its external pipeline is read as the status, once" || bad "4e: $(get ci <<< "$(rows 6)")"
-pipelines '[{"id": 2945092541, "status": "success", "source": "push"}]'; echo '[]' > "$FAKE/jobs_2945092541.json"
+pipelines '[{"id": 2945092541, "status": "success", "source": "push"}]'; echo '[]' > "$FAKE/jobs_2945092541.json"; echo '[]' > "$FAKE/bridges_2945092541.json"
 [ "$(get ci <<< "$(rows 6)")" = "pass 2 check run(s) green on ${HEAD_SHA:0:7}" ] && ok "4f ci row: a precheck status that joined a push pipeline is found by name" || bad "4f: $(get ci <<< "$(rows 6)")"
 pipelines '[{"id": 2945092541, "status": "failed", "source": "push"}]'; st failed 2945092541
-get ci <<< "$(rows 6)" | grep -q "^fail not green on ${HEAD_SHA:0:7}: cadence/precheck" && ok "4g ci row: a failed precheck is red, though its no-jobs pipeline reads never-ran" || bad "4g: $(get ci <<< "$(rows 6)")"
+get ci <<< "$(rows 6)" | grep -q "^fail not green on ${HEAD_SHA:0:7}: pipeline 2945092541 (push), cadence/precheck" && ok "4g ci row: a failed precheck is red, and so is the no-jobs pipeline it joined" || bad "4g: $(get ci <<< "$(rows 6)")"
 rm "$FAKE/statuses_$HEAD_SHA.json"; echo '[]' > "$FAKE/statuses_$HEAD_SHA.json"
 get ci <<< "$(rows 6)" | grep -q "^unknown precheck is set (docs/cadence.toml) and ${HEAD_SHA:0:7} carries no cadence/precheck status" && ok "4h ci row: no precheck status is unknown" || bad "4h: $(get ci <<< "$(rows 6)")"
 rm "$R/docs/cadence.toml"
