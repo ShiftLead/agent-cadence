@@ -10,8 +10,8 @@
 # runs agent-cadence from its pin (cadence.md §9.19), so the copy mode, `--verify`, the
 # docs/cadence-sync.lock it wrote and its roster registration are gone, and so is sync-all.sh.
 # A new repo is adopted by `agent-cadence -C <clone> adopt <repo>`. What stays is the three lists
-# below, which `adopt` reads (launcher/words.py _sh_array) and README's file-class table mirrors
-# (tests/test_readme_sync_table.sh):
+# below, which `adopt` reads (launcher/words.py _sh_array) and the file-class table of docs/working-on-agent-cadence.md mirrors
+# (tests/test_file_classes.sh):
 #   SYNC  — the files a synced repo carried as copies; `--pin` removes each one still matching its
 #           lock hash, and `adopt` refuses a repo that still carries one.
 #   SEED  — skeletons `adopt` creates only if missing; never overwritten (they hold the repo's own

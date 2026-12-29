@@ -9,7 +9,7 @@
 #   - no rule's page is over 2,500 characters: a rule that outgrows it is divided into sub-rules
 #   - the numbering has no problem (`--check`: no number twice, each in its own section, each
 #     sub-rule after its parent)
-#   - every §N.M or §N.M.K written in files/, launcher/, README.md and CLAUDE.md names a rule,
+#   - every §N.M or §N.M.K written in files/, launcher/, README.md, AGENTS.md and the documents they moved text to names a rule,
 #     but for the exceptions below (another document's sections)
 #   - the guides (TD-319, decisions 4 and 5): each rule line is its rule's lead, each guide is within
 #     4,000 characters and holds its four parts and nothing else, and guides/README.md lists each
@@ -71,7 +71,7 @@ over=$(awk -v m="$LIMIT" '$2 > m {print "§" $1 " (" $2 ")"}' "$TMP/sizes")
 # citations: every §N.M and §N.M.K names a rule (decision 7). An exception is a path and a
 # number, for a reference to another document's section.
 EXCEPT=$'files/scripts/ledgerboard/board.py 6.2'   # ledgerboard's target design §6.2, not cadence.md's
-( cd "$DC" && grep -rnoIE '§[0-9A]+(\.[0-9]+)+' files launcher README.md CLAUDE.md ) > "$TMP/cites"
+( cd "$DC" && grep -rnoIE '§[0-9A]+(\.[0-9]+)+' files launcher README.md AGENTS.md docs/adopting.md docs/using.md docs/working-on-agent-cadence.md ) > "$TMP/cites"
 python3 - "$TMP/cites" "$TMP/numbers" "$EXCEPT" > "$TMP/cbad" <<'PY'
 import sys
 nums = set(open(sys.argv[2]).read().split())
@@ -82,7 +82,7 @@ for l in open(sys.argv[1]):
     if num not in nums and (path, num) not in exc:
         print(f"{path}:{line}: §{num} names no rule of cadence.md")
 PY
-[ ! -s "$TMP/cbad" ] && ok "every § citation in files/, launcher/, README.md and CLAUDE.md names a rule ($(wc -l < "$TMP/cites") read)" \
+[ ! -s "$TMP/cbad" ] && ok "every § citation in files/, launcher/, README.md, AGENTS.md and the documents they moved text to names a rule ($(wc -l < "$TMP/cites") read)" \
   || bad "citations: $(cat "$TMP/cbad")"
 [ "$(wc -l < "$TMP/cites")" -gt 500 ] && ok "the citation scan reads the payload" || bad "only $(wc -l < "$TMP/cites") citations read"
 

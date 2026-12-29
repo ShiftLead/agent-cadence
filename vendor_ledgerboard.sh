@@ -7,7 +7,7 @@
 # and writes tests/ledgerboard.MANIFEST (the tag, its commit, a sha256 per file) beside the fixtures, whose own
 # MANIFEST (v2.5) is the release's and is kept as shipped. Refuses a
 # package file whose release header is not <tag>'s or not intact, and a package file that is not in
-# sync.sh's SYNC_FILES (a new one is added there and to the README's table in the same PR). Commit the
+# sync.sh's SYNC_FILES (a new one is added there and to the table in docs/working-on-agent-cadence.md in the same PR). Commit the
 # result and PR it; a consumer takes it by its next pin bump. Tooling at the repo root, beside sync.sh.
 #
 # LEDGERBOARD_SRC=<path to a ledgerboard clone> reads the tag from that clone instead of a
@@ -33,7 +33,7 @@ for f in "$TMP"/ledgerboard/*.py; do
     head -1 "$f" | grep -q "^# ledgerboard $tag sha256:" \
         || { echo "ledgerboard/$(basename "$f") at $tag does not carry the $tag release header" >&2; exit 1; }
     grep -qxF "    \"scripts/ledgerboard/$(basename "$f")\"" "$DC/sync.sh" \
-        || { echo "ledgerboard/$(basename "$f") is not in sync.sh's SYNC_FILES — add it there and to README's table" >&2; exit 1; }
+        || { echo "ledgerboard/$(basename "$f") is not in sync.sh's SYNC_FILES — add it there and to the table in docs/working-on-agent-cadence.md" >&2; exit 1; }
 done
 python3 "$TMP/fixtures/run.py" --check-header --module "$TMP/ledgerboard"
 rm -rf "$DC/files/scripts/ledgerboard" "$DC/files/scripts/ledgerboard.py"

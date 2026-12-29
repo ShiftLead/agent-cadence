@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The README's SYNC and SEED rows must list exactly the files sync.sh installs.
+# The SYNC, SEED and RETIRED rows of the table of file classes (docs/working-on-agent-cadence.md) must list exactly the files sync.sh installs.
 #
 # WHY THIS IS A TEST AND NOT A CONVENTION
 # ---------------------------------------
@@ -10,7 +10,7 @@
 # that lists what a tool installs is a claim about that tool, and cadence.md §7
 # says a claim nothing checks is a claim that rots. Adding a SYNC file is exactly
 # the moment the table goes stale, and exactly the moment nobody is thinking
-# about the README.
+# about the table.
 #
 # Deliberately basename-only: the table is prose for humans, so it writes
 # `git-hooks/pre-push` and `check_anchor.py` rather than full `scripts/` paths,
@@ -60,7 +60,7 @@ cls, arr = sys.argv[1], sys.argv[2]
 src = open("sync.sh").read()
 m = re.search(rf"^{arr}=\((.*?)^\)", src, re.S | re.M)
 files = re.findall(r'"([^"]+)"', m.group(1)) if m else []
-row = next((l for l in open("README.md") if l.startswith(f"| {cls} |")), None)
+row = next((l for l in open("docs/working-on-agent-cadence.md") if l.startswith(f"| {cls} |")), None)
 if not files or row is None:
     print(f"ERR could not read {arr} from sync.sh or the | {cls} | row"); sys.exit()
 cells = row.split("|")
@@ -95,10 +95,10 @@ print("EXTRA " + " ".join(extra) if extra else "OK-REV")
 PY2
 )
     case "$out" in ERR*) bad "$out"; return ;; esac
-    grep -qx "OK-FWD" <<< "$out" && ok "README $1 row lists every file in sync.sh's $2" \
-        || bad "README $1 row is missing: $(grep ^MISSING <<< "$out" | cut -d' ' -f2-)"
-    grep -qx "OK-REV" <<< "$out" && ok "README $1 row lists nothing that is not in $2" \
-        || bad "README $1 row lists files not in $2 (retired, or the wrong class): $(grep ^EXTRA <<< "$out" | cut -d' ' -f2-)"
+    grep -qx "OK-FWD" <<< "$out" && ok "the $1 row lists every file in sync.sh's $2" \
+        || bad "the $1 row is missing: $(grep ^MISSING <<< "$out" | cut -d' ' -f2-)"
+    grep -qx "OK-REV" <<< "$out" && ok "the $1 row lists nothing that is not in $2" \
+        || bad "the $1 row lists files not in $2 (retired, or the wrong class): $(grep ^EXTRA <<< "$out" | cut -d' ' -f2-)"
 }
 check_row SYNC SYNC_FILES
 # RETIRED (TD-057): the row lists exactly RETIRED_FILES; while that array is empty the row
@@ -107,7 +107,7 @@ ret=$(python3 - <<'PY3'
 import re
 src = open("sync.sh").read()
 m = re.search(r"^RETIRED_FILES=\((.*?)^\)", src, re.S | re.M)
-row = next((l for l in open("README.md") if l.startswith("| RETIRED |")), None)
+row = next((l for l in open("docs/working-on-agent-cadence.md") if l.startswith("| RETIRED |")), None)
 if m is None or row is None:
     print("ERR"); raise SystemExit
 files = sorted(re.findall(r'"([^"]+)"', m.group(1)))
@@ -116,7 +116,7 @@ short = sorted(f.split("/", 1)[1] if f.startswith(("scripts/", "docs/")) else f 
 print("OK" if listed in (files, short) else f"DIFF files={files} row={listed}")
 PY3
 )
-[ "$ret" = OK ] && ok "README RETIRED row lists exactly sync.sh's RETIRED_FILES" || bad "README RETIRED row: $ret"
+[ "$ret" = OK ] && ok "the RETIRED row lists exactly sync.sh's RETIRED_FILES" || bad "the RETIRED row: $ret"
 check_row SEED SEED_FILES
 
 echo "---- $PASS passed, $FAIL failed"
