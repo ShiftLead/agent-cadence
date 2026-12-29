@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # This repo's own boundary (cadence.md §7.10.1, TD-373): its scripts are standard library only, so that a
-# session can read, run and patch them on the spot (CLAUDE.md, "Conventions this repo enforces on itself").
+# session can read, run and patch them on the spot (AGENTS.md, "Conventions this repo enforces on itself").
 #
 # Held here: the `*.py` files git tracks under files/scripts and launcher import nothing but the standard
 # library and this repo's own modules, inside a function too.
@@ -24,7 +24,7 @@ cat > "$TMP/check.py" <<'PY'
 import ast, subprocess, sys
 from pathlib import Path
 
-RULE = "the scripts are standard library only (CLAUDE.md, Conventions this repo enforces on itself)"
+RULE = "the scripts are standard library only (AGENTS.md, Conventions this repo enforces on itself)"
 DIRS = ("files/scripts", "launcher")
 root = Path(sys.argv[1])
 files = []
@@ -71,7 +71,7 @@ breaks() { # $1 file, $2 the text appended, $3 the line of it that breaks the ru
   at=$(( $(wc -l < "$TMP/c/$1") + $3 ))
   printf "$2" >> "$TMP/c/$1"
   out=$(python3 "$TMP/check.py" "$TMP/c" 2>"$TMP/err"); rc=$?
-  [ $rc -eq 1 ] && [ "$out" = "$1:$at: imports $4: the scripts are standard library only (CLAUDE.md, Conventions this repo enforces on itself)" ] \
+  [ $rc -eq 1 ] && [ "$out" = "$1:$at: imports $4: the scripts are standard library only (AGENTS.md, Conventions this repo enforces on itself)" ] \
     && ok "caught, with its file, line and rule: ${2//\\n/ / }" || bad "${2//\\n/ / }: rc=$rc, wanted $1:$at $4: $out $(cat "$TMP/err")"
 }
 breaks files/scripts/forge.py             'import yaml\n' 1 yaml

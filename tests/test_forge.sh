@@ -142,7 +142,7 @@ gh_calls() { # $1 a checkout: its lines that run gh; "nothing read" when it trac
   (cd "$1" && grep -HnE "^[^#]*([\"']gh[\"']|\\bgh (-|(pr|api|auth|repo|run|issue|release|workflow|label|search|secret|variable|ruleset|status|browse|gist|cache|config|extension|alias)\\b)|command -v gh\\b)" "${files[@]}")
 }
 hits=$(gh_calls "$DC")
-[ -z "$hits" ] && ok "5 no gh call outside forge.py (files/scripts)" || bad "5 only forge.py runs gh (CLAUDE.md, Conventions this repo enforces on itself): $hits"
+[ -z "$hits" ] && ok "5 no gh call outside forge.py (files/scripts)" || bad "5 only forge.py runs gh (AGENTS.md, Conventions this repo enforces on itself): $hits"
 G5="$TMP/g5"; mkdir -p "$G5/files/scripts/git-hooks" "$G5/files/scripts/ledgerboard"; git init -q "$G5"
 [ "$(gh_calls "$G5")" = "nothing read under files/scripts" ] && ok "5 a tree with no scripts is no pass" || bad "5 an empty tree passed"
 printf 'gh pr view 1\n' > "$G5/files/scripts/git-hooks/pre-push"; printf 'run(["gh", "x"])\n' > "$G5/files/scripts/ledgerboard/board.py"

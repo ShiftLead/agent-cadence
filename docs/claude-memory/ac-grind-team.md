@@ -9,4 +9,4 @@ agent-cadence has an unattended ShiftLead team (the orchestrator was agentorc un
 
 **Why:** the design review filed 21 entries; the team is how they get worked without a person at the keyboard.
 
-**How to apply:** each stage's session is briefed by ShiftLead's flow, so a rule for it goes in CLAUDE.md. An agent promote does not upgrade running records — after one, `ao team stop ac-grind --close` then `ao team start ac-grind` (a restart on 2026-09-22 was needed for the crash-restart supervision). Never `git add -A` in the main checkout while seats' worktrees exist unless `.claude/worktrees/` is gitignored (it is, since PR agent-cadence #96).
+**How to apply:** each stage's session is briefed by ShiftLead's flow, so a rule for it goes in AGENTS.md. An agent promote does not upgrade running records — after one, `ao team stop ac-grind --close` then `ao team start ac-grind` (a restart on 2026-09-22 was needed for the crash-restart supervision). Never `git add -A` in the main checkout while seats' worktrees exist unless `.claude/worktrees/` is gitignored (it is, since PR agent-cadence #96).
