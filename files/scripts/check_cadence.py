@@ -1277,7 +1277,8 @@ def _judge_read(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]]) -> dic
         if r.get("conclusion") not in OK_CONCLUSIONS
     ]
     if bad:
-        return row("ci", "fail", f"not green on {sha[:7]}: {', '.join(bad)}")
+        unread = "".join(f"; {r['name']}: what failed on it could not be read ({r['unread']})" for r in runs if r.get("unread"))
+        return row("ci", "fail", f"not green on {sha[:7]}: {', '.join(bad)}{unread}")
     # GitLab (TD-104): a pipeline that ended failed with no jobs and no yaml_errors never
     # ran — a runner or an account setting, not a red build (a broken .gitlab-ci.yml has
     # yaml_errors and is red above) — so it is no evidence either way, never a pass.
@@ -1291,6 +1292,18 @@ def _judge_read(pr: dict[str, Any], sha: str, runs: list[dict[str, Any]]) -> dic
             f"{', '.join(r.get('name', '?') for r in refused)} on {sha[:7]} never ran — "
             f"GitHub did not start the job: {refused[0]['why'].split('. ')[0]} (the account's "
             "billing or spending limit, the person's to fix); that is no evidence, not a red build",
+        )
+    # GitLab (TD-470): every job that failed the pipeline never started, for want of compute minutes or a runner.
+    waited = [r for r in runs if r.get("conclusion") == "not_run" and r.get("wanting")]
+    if waited:
+        empty = [r.get("name", "?") for r in runs if r.get("conclusion") == "not_run" and not r.get("wanting")]
+        return row(
+            "ci",
+            "unknown",
+            f"on {sha[:7]} GitLab never started the failed jobs of "
+            + ", ".join(f"{r['name']}, for want of {r['wanting']}" for r in waited) + " — "
+            "the person's to fix; " + (f"{', '.join(empty)} ended failed with no jobs; " if empty else "")
+            + "that is no evidence, not a red build",
         )
     never = [r.get("name", "?") for r in runs if r.get("conclusion") == "not_run"]
     if never:

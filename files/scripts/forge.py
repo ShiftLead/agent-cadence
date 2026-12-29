@@ -1205,6 +1205,13 @@ _PIPELINE = {"success": ("completed", "success"), "failed": ("completed", "failu
              "manual": ("completed", "action_required")}
 
 
+# Why GitLab failed a job that no runner ever ran, and what was wanting (TD-470; the names read in its source at
+# 19.0 and 19.7). The first and the fourth are also given to a job that did run, which has a `started_at`.
+_NEVER_STARTED = {"ci_quota_exceeded": "compute minutes", "stuck_pending_no_matching_runners": "a runner",
+                  "stuck_pending_with_matching_runners": "a runner", "stuck_or_timeout_failure": "a runner",
+                  "no_matching_runner": "a runner"}
+
+
 # A GitLab commit status's state in check-run shape (TD-118); pending, running and created
 # are still running.
 _STATUS = {"success": ("completed", "success"), "failed": ("completed", "failure"),
@@ -1543,12 +1550,55 @@ class GitLab(_CLI):
 
     # -- CI: pipelines -------------------------------------------------------------------
 
+    def _listed(self, endpoint: str) -> list[dict]:
+        """Every page of a list of jobs; ForgeUnreadable for an answer that is no such list."""
+        got = self._get(endpoint, paginate=True)
+        if not all(isinstance(x, dict) and "status" in x for x in got):
+            raise ForgeUnreadable(f"{self.cli} gave no list of jobs")
+        return got
+
+    def _failed_pipeline(self, pid: int, sha: str) -> dict[str, str]:
+        """What a failed pipeline's run says beside its name and status (TD-470): `conclusion` "not_run" when
+        nothing on it ran and failed, else "failure". It is "not_run" with `wanting` (compute minutes, a runner)
+        when each failed job that may not fail never started for want of it, and without when there are no
+        jobs and no yaml_errors; a trigger job or a commit status that failed makes either red. The jobs, trigger
+        jobs or statuses unreadable is red too, with `unread` saying why.
+
+        The jobs endpoint lists each job's latest try and no trigger jobs. The commit's statuses hold both kinds
+        again, under the same ids (GitLab's source at 19.7: each is a CommitStatus), so the jobs' ids are left out;
+        a trigger job that counts has made it red by then."""
+        at = f"{self.project}/pipelines/{pid}"
+        try:
+            jobs = self._listed(f"{at}/jobs?per_page=100")
+            failed = [j for j in jobs if j["status"] == "failed" and not j.get("allow_failure")]
+            wanting = {_NEVER_STARTED.get(str(j.get("failure_reason"))) if j.get("started_at", "") is None else None
+                       for j in failed}
+            if None in wanting or (jobs and not failed):
+                return {"conclusion": "failure"}
+            # deprecated since 19.2 for /trigger_jobs, which an older GitLab does not have
+            triggers = self._listed(f"{at}/bridges?per_page=100")
+            own = {j.get("id") for j in jobs}
+            if (any(t["status"] == "failed" and not t.get("allow_failure") for t in triggers)
+                    or any(st["conclusion"] == "failure" and st["pipeline_id"] == pid and st["id"] not in own
+                           for st in self.statuses(sha))):
+                return {"conclusion": "failure"}
+        except ForgeUnreadable as e:
+            return {"conclusion": "failure", "unread": str(e)}
+        if jobs:
+            return {"conclusion": "not_run", "wanting": " and ".join(sorted(filter(None, wanting), reverse=True))}
+        try:
+            whole = self._get(at)
+        except ForgeUnreadable:
+            whole = None
+        return {"conclusion": "failure" if isinstance(whole, dict) and whole.get("yaml_errors") else "not_run"}
+
     def check_runs(self, sha: str) -> list[dict]:
         """[{name, status, conclusion}], one per pipeline on sha (the push's and the MR's).
-        A pipeline that failed with no jobs never ran (a new gitlab.com account's runner
-        verification read this way, 2026-10-13): its conclusion is "not_run", which the ci
-        row names as no evidence, never as a red build. A broken .gitlab-ci.yml also fails
-        with no jobs, so the pipeline's own yaml_errors is read first: set, it stays red."""
+        A failed pipeline that never ran has the conclusion "not_run", which the ci row names as
+        no evidence, never as a red build: one with no jobs (a new gitlab.com account's runner
+        verification read this way, 2026-10-13), or one whose failed jobs never started for want
+        of compute minutes or a runner, which its `wanting` names (TD-470). A broken .gitlab-ci.yml
+        also fails with no jobs, so the pipeline's own yaml_errors is read: set, it stays red."""
         out, external = [], {}
         for p in self._get(f"{self.project}/pipelines?sha={sha}&per_page=100"):
             if p.get("source") == "external":
@@ -1558,15 +1608,8 @@ class GitLab(_CLI):
                 external[p.get("id")] = p
                 continue
             status, conclusion = _PIPELINE.get(p.get("status"), (p.get("status"), None))
-            if p.get("status") == "failed" and not self._get(
-                    f"{self.project}/pipelines/{p.get('id')}/jobs?include_retried=true&per_page=1"):
-                try:
-                    broken = self._get(f"{self.project}/pipelines/{p.get('id')}").get("yaml_errors")
-                except (ForgeUnreadable, AttributeError):
-                    broken = None
-                conclusion = "failure" if broken else "not_run"
-            out.append({"name": f"pipeline {p.get('id')} ({p.get('source')})",
-                        "status": status, "conclusion": conclusion})
+            out.append({"name": f"pipeline {p.get('id')} ({p.get('source')})", "status": status, "conclusion": conclusion,
+                        **(self._failed_pipeline(p["id"], sha) if p.get("status") == "failed" else {})})
         if external:
             held = [st for st in self.statuses(sha) if st.get("pipeline_id") in external]
             out += held
@@ -1584,19 +1627,20 @@ class GitLab(_CLI):
         return f"refs/merge-requests/{int(n)}/head"
 
     def statuses(self, sha: str, name: str | None = None) -> list[dict]:
-        """[{name, status, conclusion, kind, pipeline_id}] — the latest commit status per name on
+        """[{id, name, status, conclusion, kind, pipeline_id}] — the latest commit status per name on
         sha (GitLab's default; `all=true` would list each post), only `name`'s when given, in
         check-run shape (TD-118). Read on the probe project, 2026-10-15: a status posted to a
         commit with no pipeline opens one of `source: external` holding it; posted to a commit
         whose ref already has a pipeline, it joins that pipeline (whose status then follows it)
-        and is listed by neither pipeline's jobs."""
+        and is listed by neither pipeline's jobs. The list holds a pipeline's own jobs and trigger
+        jobs too, under their own ids (TD-470)."""
         q = f"&name={quote(name, safe='')}" if name else ""
         out = []
         for st in self._get(f"{self.project}/repository/commits/{sha}/statuses?per_page=100{q}", paginate=True):
             status, conclusion = _STATUS.get(st.get("status"), ("in_progress", None))
             if conclusion == "failure" and st.get("allow_failure"):
                 conclusion = "neutral"
-            out.append({"name": st.get("name"), "kind": "status", "status": status,
+            out.append({"id": st.get("id"), "name": st.get("name"), "kind": "status", "status": status,
                         "conclusion": conclusion, "description": st.get("description"),
                         "pipeline_id": st.get("pipeline_id")})
         return out

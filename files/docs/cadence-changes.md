@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-28 — On GitLab, a pipeline that never started for want of minutes or a runner is *unknown*, not red
+Do: where the `ci` row says GitLab never started a pipeline's failed jobs, mend nothing in the merge request: tell the person what it names, compute minutes or a runner. Where it says that what failed could not be read, look at the pipeline, or use a token that may read the project's jobs and commit statuses.
+See: procedures/cadence.md, its opening; TD-470.
+
 ## 2026-12-28 — An item the board holds twice is settled by taking the extra copy out
 Do: where the attention report names a *duplicate*, never run `board_edit.py done` on it: it is refused. On the board's directory, `git rm` every file named but the one read, once what only they hold is written again. On a one-file board, delete the extra line, open or closed, with its detail lines, noting under the one kept what only the other holds, in a pull request that does no more.
 See: cadence.md §3.4.2, §3.4.9; TD-466.
