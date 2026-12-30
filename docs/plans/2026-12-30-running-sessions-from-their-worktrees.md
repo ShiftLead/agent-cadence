@@ -66,7 +66,7 @@ These need sessions and not any process: a person's shell in the main checkout i
 
   One with no row whose child is Claude Code in the same directory is a wrapper script, and is not counted.
 
-  The walk that finds *this* session among its ancestors uses the same three, so that an install whose `comm` is `node` finds itself. Where the hook at session start runs before the row is written, the anchor guard says *cannot see* once, and removes nothing.
+  The walk that finds *this* session among its ancestors uses the same three, and looks at process 1 too, which a container's Claude Code can be, so that an install whose `comm` is `node` finds itself. Where the hook at session start runs before the row is written, the anchor guard says *cannot see* once, and removes nothing.
 - **The register gives the rest.** Where there is such a row, the item has the row's id and start time. Otherwise its id is `claude:<pid>`, as Gemini CLI's is `gemini:<pid>`, and its start time is the process's. The working directory is always the process's.
 - **The anchor guard** thus warns of a session of any login. A helper that runs as `claude` in the checkout (`claude mcp serve`) reads as a session, which warns once too often and never too seldom.
 - **The session list** marks a session as running by its id, which only a register gives. For a running Claude Code in a listed repo or its worktrees with no row, it says on stderr that one is running there and that it cannot tell which.
@@ -87,7 +87,7 @@ These need sessions and not any process: a person's shell in the main checkout i
 
 - `/proc/self` gives another number than the process's own: the `/proc` is of another set of process numbers;
 - process 1 is `bwrap`;
-- `CLAUDECODE` is set, which Claude Code does for what it runs, and none of the script's ancestors is Claude Code. This needs no knowledge of how the sandbox is made. It also holds for a shell that inherited the variable and outlived its session, as in a `tmux` server started from one. There the reaper removes nothing, and its reason names the variable to unset.
+- `CLAUDECODE` is set, which Claude Code does for what it runs, and none of the script's ancestors is Claude Code. All of them are asked, process 1 too, and past a Codex, which inherits the variable when Claude Code starts it. This needs no knowledge of how the sandbox is made. It also holds for a shell that inherited the variable and outlived its session, as in a `tmux` server started from one. There the reaper removes nothing, and its reason names the variable to unset.
 
 A container is not such a case: a session in one has its Claude Code there with it.
 
