@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# TD-479: the cadence check where git lists a ledger file and cannot read it, its object lost or damaged: that is not a
+# ledger that is not there. The `ledger` and `sources` rows are unknown, for a one-file ledger and for a split one; so is
+# the name a repo gives its entries (check_cadence.py ledger_names); the rank file is found by the listing (rank_file).
+# And ledger.py's git_io(), which they read through: one lost file never hides another beside it.
+# Offline: temp git repos, a stub forge, a temp HOME; no date is judged (TD-24).
+set -u
+unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
+export TZ=UTC PYTHONDONTWRITEBYTECODE=1
+DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$AGENT_CADENCE_REG_DIR"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+unset SHIFTLEAD_SESSION CADENCE_REPO_ROOT CADENCE_FORGE
+
+python3 - "$DC/files/scripts" "$TMP" <<'PY'
+import contextlib
+import io
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+scripts, tmp = sys.argv[1:]
+sys.path.insert(0, scripts)
+import check_cadence as C
+import ledger as L
+import ledger_next_id as X
+
+passed = failed = 0
+
+
+def check(what, good, got=""):
+    global passed, failed
+    passed, failed = passed + bool(good), failed + (not good)
+    print(f"{'PASS' if good else 'FAIL'}: {what}" + ("" if good else f": {got}"))
+
+
+class Stub:
+    cli, name = "gh", "github"
+
+    def ref(self, n):
+        return f"#{n}"
+
+    def missing(self):
+        return None
+
+
+C.load_forge(tmp)   # imports forge.py; what forge it finds is replaced
+C.FORGE = Stub()
+X.read_prs = lambda *_a, **_k: ({}, [])   # no other open PR
+X.counter_takes = lambda _r: ({}, "")   # and no counter
+
+
+def git(*args, cwd=None):
+    r = subprocess.run(["git", *args], cwd=cwd or os.getcwd(), capture_output=True, text=True, check=False)
+    assert r.returncode == 0, (args, r.stderr)
+    return r.stdout.strip()
+
+
+def commit(changes, on=None):
+    if on:
+        git("checkout", "-q", "-f", "--detach", on)
+    for path, text in changes.items():
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        Path(path).write_text(text)
+    git("add", "-A")
+    git("commit", "-qm", "c")
+    return git("rev-parse", "HEAD")
+
+
+def repo(name, files):
+    """A repo whose origin/main holds ``files``; the process then works in it."""
+    root = os.path.join(tmp, name)
+    git("init", "-q", "-b", "main", root, cwd=tmp)
+    os.chdir(root)
+    C._FETCHED, C._UNFETCHED = {root}, {}
+    base = commit(files)
+    git("update-ref", "refs/remotes/origin/main", base)
+    return base
+
+
+@contextlib.contextmanager
+def broken(spec, damaged=False):
+    """The loose object ``spec`` names taken out of the repo, or with ``damaged`` left there and no longer readable."""
+    oid = git("rev-parse", spec)
+    path = Path(f".git/objects/{oid[:2]}/{oid[2:]}")
+    kept = path.with_suffix(".kept")
+    path.rename(kept)
+    if damaged:
+        path.write_bytes(b"not an object")
+    try:
+        yield
+    finally:
+        path.unlink(missing_ok=True)
+        kept.rename(path)
+
+
+def pull(sha, title="tidy", state="open", files=None):
+    files = files or git("diff", "--name-only", "origin/main", sha).splitlines()
+    return {"number": 5, "ref": "#5", "url": "u", "state": state, "head_sha": sha, "merge_sha": sha, "files": files, "title": title}
+
+
+def rowed(rule, p):
+    (got,) = C._pr_rows(p, os.getcwd(), (rule,))   # which makes a row that trips unknown
+    return got
+
+
+def expect(what, rule, p, status, *words):
+    got = rowed(rule, p)
+    check(what, got["status"] == status and all(w in got["detail"] for w in words), got)
+
+
+def entry(tid, more="", body=""):
+    return (f"## {tid}: entry\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-01\n**Status:** Open\n{more}"
+            f"**Location:** x\n\n**Why:** y\n{body}\n")
+
+
+GATED = entry("TD-002", "**Blocked by:** event (paged)\n", '\n**Event (paged):** it pages.\ncheck: host-log pager "page"\n')
+V1, ARCH, V2 = "docs/technical_debt.md", "docs/technical_debt_archive.md", "docs/ledger"
+
+# --- 1. a one-file ledger
+base = repo("onefile", {V1: "# ledger\n\nPrefix: SL\n\n" + entry("SL-001"), ARCH: "# archive\n", "docs/a.md": "a\n", "docs/z.md": "z\n"})
+head = commit({V1: Path(V1).read_text() + GATED, ARCH: "# archive\n\nmore\n", "docs/a.md": "aa\n"})
+p = pull(head)
+expect("whole: the sources row fails a gate whose source nothing declares", "sources", p, "fail", "names source pager")
+expect("whole: the ledger row has read the ledger", "ledger", p, "fail", "TD-002: its event (paged) gate")
+for how in (False, True):
+    said = "damaged" if how else "lost"
+    with broken(f"{head}:{V1}", how):
+        expect(f"the ledger {said} at the head: the sources row is unknown, naming it", "sources", p, "unknown", f"git cannot read {V1} at {head}")
+        expect(f"the ledger {said} at the head: the ledger row too", "ledger", p, "unknown", f"git cannot read {V1} at {head}")
+    with broken(f"{head}:docs/a.md", how):
+        expect(f"another file of docs/ {said}: the ledger is read still", "sources", p, "fail", "names source pager")
+with broken(f"{base}:{V1}"):
+    expect("the ledger lost at the base: the ledger row is unknown", "ledger", p, "unknown", f"git cannot read {V1} at {base}")
+with broken(f"{head}:{ARCH}"):
+    expect("the archive lost: the ledger row is unknown", "ledger", p, "unknown", f"git cannot read {ARCH} at {head}")
+with broken(f"{head}:docs"):
+    for rule in ("sources", "ledger"):
+        expect(f"docs/ itself lost: the {rule} row is unknown", rule, {**p, "files": [V1]}, "unknown", "git cannot")
+ahead = commit({V1: Path(V1).read_text() + "\nOn main alone.\n"}, on=base)
+git("update-ref", "refs/remotes/origin/main", ahead)
+with broken(f"{ahead}:{V1}"):
+    expect("the ledger lost on the default branch alone: whether a new id is there already is unknown", "ledger", p, "unknown",
+           f"git cannot read {V1} at origin/main")
+git("update-ref", "refs/remotes/origin/main", base)
+git("checkout", "-q", "-f", "--detach", base)
+git("rm", "-q", "-r", "docs")
+none = commit({"b.md": "b\n"})
+gone = pull(none, files=[V1, ARCH])
+check("a ledger the head does not have is one that is not there", rowed("ledger", gone)["status"] == "na"
+      and rowed("sources", gone)["status"] == "pass", (rowed("ledger", gone), rowed("sources", gone)))
+
+# the repo's own name for its entries
+root = os.getcwd()
+check("ledger_names: a whole ledger gives its prefix", C.ledger_names(root, head) == ("SL", "TD"), C.ledger_names(root, head))
+check("a ref this clone does not have gives TD alone", C.ledger_names(root, "0" * 40) == ("TD",), C.ledger_names(root, "0" * 40))
+with broken(f"{head}:{V1}"):
+    try:
+        got = C.ledger_names(root, head)
+    except C.Unreadable as e:
+        got = str(e)
+    check("a ledger that is lost gives no name, and says so", got == f"git cannot read {V1} at {head}", got)
+    real, C.pr_at = C.pr_at, lambda *_: (pull(head, "SL-001: work", files=["x.py"]), None)
+    try:
+        got = C.check_pr(5, root, ("ledger",))
+    finally:
+        C.pr_at = real
+    check("so a PR whose title names an entry is unknown, not one that names none", got["verdict"] == "unknown"
+          and "the repo's name for its entries was not read" in got["rows"][0]["detail"], got)
+with broken(f"{base}:{V1}"):
+    err, argv, real = io.StringIO(), sys.argv, C.select_prs
+    sys.argv, C.select_prs = ["check_cadence.py", "--since", "7d"], lambda _a: []
+    load, C.load_forge = C.load_forge, lambda _r: None
+    try:
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            rc = C.main()
+    finally:
+        sys.argv, C.select_prs, C.load_forge = argv, real, load
+    check("the week's check cannot check, exit 2", rc == 2 and f"git cannot read {V1}" in err.getvalue(), (rc, err.getvalue()))
+check("rank_file: a one-file ledger's", C.rank_file(root, p) == "docs/technical_debt_rank.yml", C.rank_file(root, p))
+
+# --- 2. a split ledger
+base = repo("split", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 2\nPrefix: SL\n", f"{V2}/SL-001.md": entry("SL-001"),
+                      f"{V2}/archive/SL-003.md": entry("SL-003"), "docs/z.md": "z\n"})
+head, root = commit({f"{V2}/SL-001.md": entry("SL-001") + "\nMore.\n"}), os.getcwd()
+p = pull(head)
+expect("a split ledger, whole: the sources row passes", "sources", p, "pass")
+for path in ("README.md", "SL-001.md", "archive/SL-003.md"):
+    with broken(f"{head}:{V2}/{path}"):
+        for rule in ("sources", "ledger"):
+            expect(f"a split ledger's {path} lost: the {rule} row is unknown", rule, p, "unknown", f"git cannot read {V2}/{path} at {head}")
+with broken(f"{head}:{V2}/README.md"):
+    try:
+        got = C.ledger_names(root, head)
+    except C.Unreadable as e:
+        got = str(e)
+    check("its README.md lost: no name either", got == f"git cannot read {V2}/README.md at {head}", got)
+with broken(f"{head}:{V2}"):
+    check("rank_file: docs/ledger/ lost is a split ledger still", C.rank_file(root, p) == f"{V2}/rank.yml", C.rank_file(root, p))
+elsewhere = {**p, "head_sha": "0" * 40}
+got = C.pr_ids(elsewhere, root)
+check("pr_ids: a commit this clone does not have is passed over, and the default branch's names stand", got == (("SL", "TD"), {1: "SL-001", 3: "SL-003"}), got)
+new = f"{V2}/unnumbered/2026-01-01-0123abcd.md"
+held = commit({new: "# no number yet\n"})
+with broken(f"{held}:{new}"):
+    expect("an entry with no number yet lost: the ledger row is unknown", "ledger", pull(held), "unknown", f"git cannot read {new} at {held}")
+
+# --- 3. git_io(): what one lost file does to the others of its directory
+repo("dir", {f"d/{n}.md": f"{n}\r\n" for n in "abcde"} | {"d/empty.md": ""})
+whole = {f"d/{n}.md": f"{n}\n" for n in "abcde"} | {"d/empty.md": ""}
+for how in (False, True):
+    for bad in (("b",), ("a", "c", "e")):
+        with contextlib.ExitStack() as stack:
+            for n in bad:
+                stack.enter_context(broken(f"HEAD:d/{n}.md", how))
+            want = {k: None if k[2:-3] in bad else v for k, v in whole.items()}
+            for first in whole:   # whichever is asked for first
+                read = L.git_io(Path.cwd(), "HEAD", "d")[1]
+                got = {first: read(first)} | {k: read(k) for k in whole if k != first}
+                if got != want:
+                    break
+            check(f"git_io: {', '.join(bad)} {'damaged' if how else 'lost'}, and the rest are read", got == want, (first, got))
+asked, real = [], L._blob_texts
+L._blob_texts = lambda _root, oids: asked.append(len(oids))   # git that does not end in time
+read = L.git_io(Path.cwd(), "HEAD", "d")[1]
+got = [read(k) for k in whole]
+L._blob_texts = real
+check("git_io: a git that does not answer is asked once, and no file is read", got == [None] * 6 and asked == [6], (got, asked))
+oids = [git("rev-parse", f"HEAD:d/{n}.md") for n in "ab"]
+run = subprocess.run
+answer = run(["git", "cat-file", "--batch"], input="".join(f"{x}\n" for x in oids).encode(), capture_output=True, check=True).stdout
+for cut in (1, 2, 4):   # the last newline, and into the text
+    L.subprocess.run = lambda *_a, _n=cut, **_k: subprocess.CompletedProcess([], 128, answer[:-_n], b"")
+    try:
+        got = L._blob_texts(Path.cwd(), oids)
+    finally:
+        L.subprocess.run = run
+    check(f"_blob_texts: an answer cut {cut} short gives the whole files alone", got == ["a\n"], got)
+
+print(f"test_lost_ledger.sh: {passed} passed, {failed} failed")
+sys.exit(failed > 0)
+PY
