@@ -146,7 +146,7 @@ Filed when the person has said Go, as TD-494 says.
 
 ## Consequences
 
-- With no file, what changes is small: the default home and the variable's are both read for every tool; a relative variable is *cannot see* for Codex and Grok Build too; a variable that names a missing home is *cannot see* for Claude Code and Gemini CLI too; a default that is missing, or for Gemini CLI has no `tmp/`, says nothing where another home has one; and the resume line, the format warnings and `check_tmp.py` change as section 5 says.
+- With no file, what changes is small: the default home and the variable's are both read for every tool; a relative variable is *cannot see* for Gemini CLI, Codex and Grok Build too; a variable that names a missing home is *cannot see* for Claude Code and Gemini CLI too; a default that is missing, or for Gemini CLI has no `tmp/`, says nothing where another home has one; and the resume line, the format warnings and `check_tmp.py` change as section 5 says.
 - Until ShiftLead's half is built, the 196 Grok Build sessions still need `grok-homes`, and the Gemini CLI ones are seen only from a session of their own login.
 - One launcher owns the file. Two on one machine would overwrite each other.
 - A stale file can outlive its launcher. Where a folder it names is later deleted, past sessions are *cannot see* until the file is deleted, and the line names it.
