@@ -78,7 +78,8 @@ decision holder's name, decision (<who>), an **Answers:** line — with no **Ask
 open entry with an **Ask:** or an Owner who is the person, and no ``decision (<who>)`` in its Blocked by — an error
 with ``--since`` (standing where REF flagged it or carried a decision), ℹ without, refused by ``new`` and ``set``), and the ids' id-untaken, id-take, id-before-counter,
 id-no-take, id-by-unhashed, id-counter; with ``--since``, archive-loss (an id archived at REF that is now in
-neither the ledger nor the archive, TD-179), archive-reopened (ℹ: one back in the ledger) and, in a v2
+neither the ledger nor the archive, TD-179), archive-reopened (ℹ: one back in the ledger), open-loss (TD-499: an
+entry open at REF that is now in neither, and that no entry new since has the title of) and, in a v2
 ledger, not-canonical (TD-201: an entry file that differs from the merge-base's, or is new, and is not in
 ledgerboard's canonical form — it names ``ledger.py fmt TD-n``, or the hand fix for one ``canonical()`` refuses), and left-behind (TD-457: the ledger declares
 a newer format than at REF, and a repo on this machine's roster waits on it with a pin that does not read that format,
@@ -184,7 +185,7 @@ never a gate (cadence.md §7): ``--check`` is what lets a caller choose to gate 
 (``ledgerboard.ledger``'s ``run_report``, TD-216): this script finds the ledger and resolves the
 ``<repo>#TD-n`` ids the package names (its exit 3, ``needs:``) through the roster, as its ``--resolved``
 file, until none is needed. Their ``--json`` is one line. ``--check`` stays this script's: its ``--since``
-reads a git ref, and it adds the prose-wait, Ask, archive-loss, canonical-form and id flags to the package's.
+reads a git ref, and it adds the prose-wait, Ask, archive-loss, open-loss, canonical-form and id flags to the package's.
 The reports, ``fmt``, ``set``, ``note``, ``edit``, ``archive``, ``reopen``, ``new`` and ``renumber`` (TD-188) exit by the
 package's table: 0 ok, 1 refused, 2 usage or unreadable, 3 needs (an id the run could not resolve, or an archive's
 cross-repo successor), 4 a write failed, every file restored. ``--check`` exits 1 when an error flag stands.
@@ -240,6 +241,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from io import StringIO
@@ -927,6 +929,38 @@ def archive_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_ar
         out.append({"level": "info", "id": None, "field": None, "kind": "archive-reopened", "standing": False,
                     "text": f"ℹ {ids(back)} left the archive for the ledger: reopened, not lost"})
     return out
+
+
+OPEN_LOST = "⚠ the ledger lost "   # how open_loss_flags()'s error opens; check_cadence.py's row reads it
+
+
+def open_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archive: str | None) -> list[dict]:
+    """TD-499: an entry leaves the ledger only for the archive (cadence.md §2.8). Each one open at REF that is now in
+    neither is lost: one error (kind open-loss) names them all, one with no number yet by its file. Read by number, not
+    by file, so a ``--split`` loses nothing. A renumber, and a number given to an entry with none, leave no line that says
+    so: each is known by the title it keeps, on an entry whose number REF does not hold, one such entry for each.
+    Another entry written under the number of one that went is not told from an edit of it: that is review's."""
+    held = LB.heading_nums(old_ledger) | LB.heading_nums(old_archive)
+    here = LB.heading_nums(ledger) | LB.heading_nums(archive)
+    if LB.format_major(ledger) == 1:   # a one-file archive may hold an entry as a row of its table alone
+        here |= {_num(x["id"]) for x in LB.rows(archive)}
+    files = {m["file"] for m in LB.UNNUMBERED_RE.finditer(ledger)}
+    gone = [(e["id"], e["title"]) for e in LB.entries(old_ledger or "") if _num(e["id"]) not in here]
+    gone += [(m["file"], m["title"].strip()) for m in LB.UNNUMBERED_RE.finditer(old_ledger or "") if m["file"] not in files]
+    came = Counter(e["title"] for t in (ledger, archive) for e in LB.entries(t) if _num(e["id"]) not in held)
+    lost = []
+    for name, title in gone:
+        if came[title] > 0:
+            came[title] -= 1
+        else:
+            lost.append(name)
+    if not lost:
+        return []
+    first = "" if all(I.shaped(n) for n in lost) else ", once it has a number"
+    return [{"level": "error", "id": None, "field": None, "kind": "open-loss", "standing": False,
+             "text": f"{OPEN_LOST}{', '.join(lost)}: an open entry is never deleted, so restore it from the ref the edit "
+                     f"started at, and close it with `ledger.py archive`{first} (`--dropped` where it is not to be done); one "
+                     "given another number keeps its title in that pull request (cadence.md §2.8)"}]
 
 
 def _rel(ledger: Path) -> tuple[Path | None, str, str]:
@@ -3284,7 +3318,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             if was is None:   # never judged against REF's tip in its place: that would name another edit's loss, or none
                 print(f"ledger: --since: {why}, where this edit started", file=sys.stderr)
                 return 2
-            recs += archive_loss_flags(text, arch, *was)
+            recs += archive_loss_flags(text, arch, *was) + open_loss_flags(text, arch, *was)   # no writer deletes one
             if v2 and root:   # judged against where the edit started, as the archive is (TD-201)
                 at = (lambda p: io[0](str(root / p))), (lambda p: io[1](str(root / p)))
                 start = git_io(root, (fork or a.since).strip())

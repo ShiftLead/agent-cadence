@@ -3,7 +3,8 @@
 # the cadence check's `ledger` row fails, naming the ids — in both layouts: a `## TD-NNN:` heading cut
 # from a v1 archive, an `archive/TD-NNN.md` deleted or emptied in a v2 one. A `--split` between REF
 # and the head loses nothing; an id moved from the archive back into the ledger is a reopen, named
-# but never failed. (tests/test_ledger_archive.sh is this repo's own archive; this is the check every
+# but never failed. TD-499: the same two fail an edit that takes an open entry away, deleted or moved out, and pass a
+# split, a renumber and a number given to an entry with none. (tests/test_ledger_archive.sh is this repo's own archive; this is the check every
 # repo runs.) Offline, fixture-driven: temp repos, no origin, HOME/XDG and the roster in a temp dir.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
@@ -131,6 +132,76 @@ git -C "$V" checkout -q split && git -C "$V" checkout -q -b v2empty
 out=$(row "$V" docs/ledger/archive/TD-003.md)
 [ "${out%%|*}" = fail ] && grep -q "the archive lost TD-003" <<<"$out" && grep -q "not read" <<<"$out" \
   && ok "v2: an emptied archive file fails the row, naming the lost id and the faulted file" || bad "v2 empty row: $out"
+
+# 6b. v1: an entry archived as a row of the archive's table alone is not lost (TD-499); one with no row is
+git -C "$V" checkout -q main; { sed '/^## TD-002/,$d' "$V/docs/technical_debt.md" | grep -v '^| TD-002'; } > "$TMP/l"; cp "$TMP/l" "$V/docs/technical_debt.md"
+git -C "$V" commit -qam cut; out=$(row "$V" docs/technical_debt.md)
+[ "${out%%|*}" = fail ] && grep -q "the ledger lost TD-002:" <<<"$out" && ok "v1: an open entry cut from the ledger fails the row" || bad "v1 cut: $out"
+printf '\n| TD-002 | open | Low | done |\n' >> "$V/docs/technical_debt_archive.md"; git -C "$V" commit -qa --amend -m row
+out=$(row "$V" docs/technical_debt.md docs/technical_debt_archive.md)
+[ "${out%%|*}" = pass ] && ok "v1: ... archived as a table row passes" || bad "v1 table row: $out"
+
+# 7. TD-499: an open entry taken away. Each case is one commit on `held`, judged by the command and by the row
+O=$TMP/open; one() { ent "$@" | sed '$d'; }   # an entry file, in canonical form
+mkdir -p "$O/docs/ledger/archive" "$O/docs/ledger/unnumbered"; git init -q -b main "$O"
+printf '# Ledger\n\nLedgerboard: 4\nPeople: Pat\n' > "$O/docs/ledger/README.md"
+one TD-001 one "Resolved $TODAY" > "$O/docs/ledger/archive/TD-001.md"
+{ one TD-002 "two things" Open | sed '/^\*\*Status/a **Blocked by:** decision (Pat)'
+  printf '\n**Ask:** Shall we?\n\n**Answers:** Go | No\n'; } > "$O/docs/ledger/TD-002.md"
+one TD-003 three Open > "$O/docs/ledger/TD-003.md"
+NOID=unnumbered/$TODAY-0a1b2c3d.md
+one TD-000 "no number yet" Open | sed '1s/TD-000: //' > "$O/docs/ledger/$NOID"
+git -C "$O" add -A; git -C "$O" commit -qm base; git -C "$O" branch held
+# judged PASS|FAIL WORDS LABEL FILE… — commit what the case did, and hold both to it: WORDS is what they say was lost
+judged() { local want=$1 words=$2 label=$3 out rc r; shift 3
+  git -C "$O" add -A; git -C "$O" commit -qm case
+  out=$(lp "$O" --check --since held 2>&1); rc=$?; r=$(row "$O" "$@")
+  if [ "$want" = FAIL ]; then
+    [ $rc = 1 ] && grep -qF "⚠ the ledger lost $words:" <<<"$out" && [ "${r%%|*}" = fail ] && grep -qF "this PR loses entries: the ledger lost $words:" <<<"$r"
+  else
+    [ $rc = 0 ] && ! grep -q "ledger lost" <<<"$out$r" && [ "${r%%|*}" != fail ] && grep -q "ledger fields checked" <<<"$r"
+  fi && ok "open entry: $label" || bad "open entry: $label: rc=$rc $out / $r"
+  git -C "$O" checkout -q -B main held; }
+# planned CALL — a ledgerboard writer's plan over the case's tree, applied: what `renumber` and the gate sweep write
+planned() { (cd "$O" && PYTHONPATH="$DC/files/scripts" python3 -c "
+import ledgerboard.ledger as W
+led = W.Ledger.open('docs/ledger'); W.apply($1)") || bad "planned $1"; }
+D=docs/ledger
+git -C "$O" rm -q $D/TD-002.md; judged FAIL TD-002 "one that waits on the person, deleted, is named" $D/TD-002.md
+mkdir -p "$O/old"; git -C "$O" mv $D/TD-002.md old/note.md
+judged FAIL TD-002 "one moved out of the ledger, which the forge lists by its new name alone" old/note.md
+git -C "$O" rm -q $D/TD-002.md $D/TD-003.md $D/$NOID
+judged FAIL "TD-002, TD-003, $NOID" "every one that went is named, one with no number by its file" $D/TD-002.md $D/TD-003.md $D/$NOID
+git -C "$O" rm -q $D/TD-002.md; one TD-004 "another thing" Open > "$O/$D/TD-004.md"
+judged FAIL TD-002 "a new entry of another title does not stand for it" $D/TD-002.md $D/TD-004.md
+sed -i '1s/three/two things/' "$O/$D/TD-003.md"; git -C "$O" rm -q $D/TD-002.md
+judged FAIL TD-002 "nor does one that was there before, given its title" $D/TD-002.md $D/TD-003.md
+planned "W.plan_renumber(led, 'TD-002', 'TD-007')"
+[ -f "$O/$D/TD-007.md" ] && [ ! -e "$O/$D/TD-002.md" ] || bad "renumber fixture"
+judged PASS "" "a renumber passes" $D/TD-002.md $D/TD-007.md
+planned "W.plan_number(led, [('$NOID', 'TD-008', None)])"
+[ -f "$O/$D/TD-008.md" ] && [ ! -e "$O/$D/$NOID" ] || bad "number fixture"
+judged PASS "" "a number given to an entry with none passes" $D/$NOID $D/TD-008.md
+planned "W.plan_archive(led, 'TD-003', 'done')"
+judged PASS "" "one archived passes" $D/TD-003.md $D/archive/TD-003.md
+planned "W.plan_renumber(led, 'TD-003', 'TD-009')"; planned "W.plan_archive(led, 'TD-009', 'done')"
+judged PASS "" "one renumbered and archived in one edit passes" $D/TD-003.md $D/archive/TD-009.md
+planned "W.plan_reopen(led, 'TD-001', 'again')"; sed -i '1s/one/three/' "$O/$D/TD-001.md"; git -C "$O" rm -q $D/TD-003.md
+judged FAIL TD-003 "one reopened does not stand for it, given its title" $D/TD-003.md $D/TD-001.md $D/archive/TD-001.md
+mkdir -p "$O/old"; git -C "$O" mv $D old/ledger; git -C "$O" commit -qm whole; r=$(row "$O" old/ledger/README.md); git -C "$O" checkout -q -B main held
+[ "${r%%|*}" = fail ] && grep -qF "the ledger lost TD-002, TD-003, $NOID: " <<<"$r" && grep -qF "archive\`, once it has a number" <<<"$r" \
+  && ok "open entry: the whole ledger moved away fails the row, naming each" || bad "whole ledger: $r"
+git -C "$O" rm -q $D/TD-002.md $D/TD-003.md $D/$NOID; git -C "$O" commit -qm "none open"; mkdir -p "$O/old"
+git -C "$O" mv $D old/ledger; git -C "$O" commit -qm whole; r=$(row "$O" $D/README.md); git -C "$O" checkout -q -B main held
+[ "${r%%|*}" = pass ] && ok "open entry: the whole ledger taken out with none open passes" || bad "whole, none open: $r"
+# two of one title, one of them renumbered: the other is still lost
+one TD-005 three Open > "$O/$D/TD-005.md"; git -C "$O" add -A; git -C "$O" commit -qm twin; git -C "$O" branch -f held
+planned "W.plan_renumber(led, 'TD-003', 'TD-009')"; git -C "$O" rm -q $D/TD-005.md
+judged FAIL TD-005 "one new entry stands for one that went, not for two of its title" $D/TD-003.md $D/TD-005.md $D/TD-009.md
+# opened on REF after the branch forked: not this edit's loss
+git -C "$O" checkout -q -b later held; one TD-006 six Open > "$O/$D/TD-006.md"; git -C "$O" add -A; git -C "$O" commit -qm later
+git -C "$O" checkout -q main; out=$(lp "$O" --check --since later 2>&1); rc=$?
+[ $rc = 0 ] && ! grep -q "ledger lost" <<<"$out" && ok "open entry: one opened on REF after the branch forked is not lost" || bad "open stale: rc=$rc $out"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

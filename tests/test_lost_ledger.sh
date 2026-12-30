@@ -154,7 +154,8 @@ git("checkout", "-q", "-f", "--detach", base)
 git("rm", "-q", "-r", "docs")
 none = commit({"b.md": "b\n"})
 gone = pull(none, files=[V1, ARCH])
-check("a ledger the head does not have is one that is not there", rowed("ledger", gone)["status"] == "na"
+check("a ledger the head does not have is one that is not there, so what it held open is lost (TD-499)",
+      rowed("ledger", gone)["status"] == "fail" and "the ledger lost SL-001:" in rowed("ledger", gone)["detail"]
       and rowed("sources", gone)["status"] == "pass", (rowed("ledger", gone), rowed("sources", gone)))
 
 # the repo's own name for its entries
