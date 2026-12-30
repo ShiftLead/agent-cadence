@@ -368,6 +368,8 @@ unsaid "each once, and by name" 'import os  # noqa: T201, E711, T201. debug' 'im
 unsaid "one that the new excuse names is not lost" 'import os  # noqa: F401. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' ""
 unsaid "one that stays in the reason is not lost" 'import os  # noqa: S3Client is slow' 'import os  # noqa: F401 - S3Client is slow [cadence-baseline: F401]' ""
 unsaid "after a bare one too" 'import os  # noqa T201 debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "T201 1"
-unsaid "where the whole excuse goes, less what its marker names" 'X = 1  # noqa: T201, F401. debug [cadence-baseline: F401]' 'X = 1' "T201 1" --fix-stale
+unsaid "where the whole excuse goes, what its void marker names too" 'X = 1  # noqa: T201, F401. debug [cadence-baseline: F401]' 'X = 1' "F401 1, T201 1" --fix-stale
+unsaid "where a bare one goes whole" 'X = 1  # noqa T201 debug' 'X = 1' "T201 1, a bare \`noqa\` 1" --fix-stale
+unsaid "one named in the excuse and its reason counts once" 'import os  # noqa: F841 [cadence-baseline: F401] F841' 'import os  # noqa: F401  [cadence-baseline: F401]' "F841 1"
 
 finish

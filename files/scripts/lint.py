@@ -520,9 +520,10 @@ class Excuse:
         return set(self.codes) - set(self.marked) if self.codes else {"" if self.blanket else VOID}
 
     def unsaid(self, codes: list[str]) -> set[str]:
-        """The codes its reason opens with, which ruff did not obey, that rewritten() to these codes takes away."""
+        """The codes its reason opens with, which ruff did not obey, that rewritten() to these codes takes away. One that its
+        marker alone names is among them: such a marker is void, so the record does not count it."""
         m = LEADING_RE.match(self.parts()[1])
-        return set(CODES_RE.findall(m[0])) - {*codes, *self.marked} if m else set()
+        return set(CODES_RE.findall(m[0])) - {*codes, *self.codes} if m else set()
 
     def rewritten(self, codes: list[str], marked: list[str]) -> str:
         """The whole line, excusing these codes. With none left the reason goes too, up to a next comment, as in ruff."""
