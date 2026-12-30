@@ -308,9 +308,9 @@ never a fake pass):
               line, a first such line included (TD-433; their case, spacing, final period and order
               aside). A Swept: stamp is none of these. Merged: a ⚠. A preamble change
               it cannot read: unknown (TD-230, TD-292), and so is an open PR that touches docs/,
-              lists none of these files and whose commits it cannot find (TD-480). In a moved repo the three lines are the
-              ledger's README.md's, and the PR that moves it fails where they differ from what the
-              board's said (TD-395). cadence §3.4.5.
+              lists none of these files and whose commits it cannot find (TD-480). In a moved
+              repo the three lines are the ledger's README.md's, and the PR that moves it fails
+              where they differ from what the board's said (TD-395). cadence §3.4.5.
     reach     an open PR fails whose title names a build, an entry `Part of:` a design whose
               review record has a Reach: line, when it changes a file a [far-reaching] glob
               matches and the record's Go by: names nobody on the board's People: (a moved repo's
@@ -3412,7 +3412,8 @@ def row_person(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     changes the board's `Delegates:` grants, its `People:` or its `Not answers:` (board_grants_changed()) — who may
     answer for the person, and which answers count, are the person's to change; a PR touching the board's preamble whose change
     cannot be read is unknown, and so is one touching docs/ that lists none of these and whose commits
-    cannot be found (TD-480; merged, _no_ends_status()). In a moved repo those lines are in the ledger's README.md, and are guarded there (TD-395)."""
+    cannot be found (TD-480; merged, _no_ends_status()). In a moved repo those lines are in the ledger's README.md, and
+    are guarded there (TD-395)."""
     files = pr.get("files") or []
     hit = [p for p in PERSON_PATHS if p in files]
     old, new, why = pr_ends(pr, root) if root and any(f.startswith("docs/") for f in files) else (None, None, None)
