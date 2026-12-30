@@ -257,7 +257,8 @@ never a fake pass):
               judged as a new item (TD-275), so open and merged read alike. A close also rewrites
               links: the closed file's own, and each link to it in another item's file, open or
               archived, is accepted as ledgerboard's relink() writes it (TD-346). An item deleted, open or
-              archived, fails, unless another file keeps its id (TD-475). A file moved out of the
+              archived, fails, unless another file keeps its id (TD-475), or a moved repo takes its
+              whole board out with no item open (cadence §3.4.10, TD-486). A file moved out of the
               board is one deleted, though the forge lists it by its new name alone: this row, and
               ledger, gates and sources, ask git what went before they answer na. Where the PR's
               commits cannot be found and its list names none of the row's files, the row says it was
@@ -2513,7 +2514,8 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
     names who answered (rule 3); an open item gone from the head was deleted (the board closes, never deletes);
     an archived item never changes, but for its links to an item the change closes. Each item is judged with the
     links that the change's closes rewrite (_closes(), TD-346). An archived item gone from the head was deleted
-    too, unless another file there keeps its id (§3.4.9, TD-475). That is true only of Boards that hold the archived
+    too, unless another file there keeps its id (§3.4.9, TD-475); a moved repo's whole board taken out never comes here
+    from row_board() (_board_taken_out()). That is true only of Boards that hold the archived
     files the change touches and every file that keeps the id of one taken out, as row_board() reads them
     (_docs_gone(), _twins_of()), or that hold every file. classify_direct() reads the changed files alone, so an extra
     copy taken out may read as deleted there: no class it gives lets a deletion through in any case.
@@ -3126,12 +3128,56 @@ def _dropped_twins(base: Any, base_t: dict[str, str], head_t: dict[str, str]) ->
     return out
 
 
+def _board_files(root: str, sha: str) -> list[str]:
+    """Every file of the board at ``sha``, at any depth, the stub and a v2 archive included, and whatever else stands at
+    the directory's own path. Raises Unreadable where git cannot list them."""
+    got = git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", sha, "--", BOARD_DIR, BOARD_STUB, BOARD_V2_ARCHIVE], cwd=root)
+    if got is None:
+        raise Unreadable(f"git cannot list the board's files at {sha[:12]}")
+    return [p for p in got.split("\0") if p]
+
+
+def _board_taken_out(root: str, old: str, new: str, is_open: bool) -> tuple[str, str] | None:
+    """(status, detail) for a change by which a moved repo stops keeping a board (cadence.md §3.4.10, TD-486), or None
+    where it is no such change and each item is judged as ever: a repo that is not moved at both ends, or one whose
+    ``new`` still holds something at the board's directory. It passes where every item file was where a close puts it
+    or says it is closed, whatever a reader makes of another, and nothing of the board is left, the stub included. An open PR is held to what
+    the default branch's board has gained since, which merging would leave there alone."""
+    was, left = _board_files(root, old), _board_files(root, new)
+    pre = BOARD_DIR + "/"
+    if (not any(p.startswith(pre) for p in was) or any(p == BOARD_DIR or p.startswith(pre) for p in left)
+            or not (moved_at(root, old) and moved_at(root, new))):
+        return None
+    items = [p for p in was if p.startswith(pre) and p.endswith(".md") and p != pre + _lb().BOARD_README]
+
+    def closed(p: str) -> bool:
+        if p.startswith(f"{pre}{_lb().BOARD_ARCHIVE}/"):
+            return _board_rel_problem(p[len(pre):]) is None
+        it = _lb().parse_item(_show(root, old, p) or "", p[len(pre):])   # one closed by hand and never moved, which no writer moves
+        return it is not None and it.closed is not None
+    shut = [p for p in items if closed(p)]
+    if still := [p for p in items if p not in shut]:
+        more = f" (+{len(still) - 3} more)" if len(still) > 3 else ""
+        return "fail", (f"the board is taken out with {', '.join(still[:3])}{more} open, or where no closed item goes: settle each "
+                        "first, an open one with board_edit.py done, an extra copy by §3.4.9, any other file with git mv out of the board, in a pull request that "
+                        "merges before this one (cadence.md §3.4.10)")
+    if left:
+        return "fail", f"the board's directory is taken out and {', '.join(left)} is left: take that out too (cadence.md §3.4.10)"
+    if is_open:
+        if why := fetch_once(root):
+            raise Unreadable(f"the default branch as it stands was not read, since git fetch origin failed ({why}): run it again")
+        if came := sorted(set(_board_files(root, default_ref(root))) - set(was)):
+            return "fail", f"the default branch's board has gained {came[0]} since, which would be left there: rebase, and settle it (cadence.md §3.4.10)"
+    return "pass", f"a moved repo takes its board out whole, no item open: {len(shut)} closed one(s) stay in git's history (cadence.md §3.4.10)"
+
+
 def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
     """TD-206, cadence §3.4: the board row. On a PR that changes the board, each item's net change across it —
     an open PR's merge-base against its head, a merged PR's merge commit against its parent — by the writers'
     rules (board_change_problems), items paired by id (ledgerboard v3.0, TD-263). A change across the board's
     split (a v2 file at the base, the directory at the head) reads the base as its split gives it. A board still
-    a v2 file at the head is not replayed: open, the row fails (split first); merged, a ⚠. A hard failure."""
+    a v2 file at the head is not replayed: open, the row fails (split first); merged, a ⚠. A moved repo that takes its
+    board out whole is _board_taken_out()'s to judge. A hard failure."""
     files = pr.get("files") or []
     if other := _untouched("board", pr, root, board_path, "the PR does not change the board"):
         return other
@@ -3147,6 +3193,8 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     base_t, head_t = _board_tree(root, old, read), _board_tree(root, new, read)
     if base_t is None or head_t is None:
         return row("board", "unknown", f"the board at {old[:7]} or {new[:7]} is unreadable")
+    if taken := _board_taken_out(root, old, new, pr["state"] != "merged"):
+        return row("board", *taken)
     base, head = board_of(base_t), board_of(head_t)
     if head.form == "file" and base.form == "file":
         got = v2_cleanup(root, old, base_t, head_t, files)
