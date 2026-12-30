@@ -254,6 +254,20 @@ for path in (f"{V2}/TD-001.md", new):   # one it is judged against, and its own
         got = C.classify_direct(os.getcwd(), filed, "bot: file", [new])
         check(f"a direct commit of an entry with no number yet, {path} lost: it fails, naming it", got[0] == "fail" and f"git cannot read {path} at " in got[1], got)
 
+# the tree the verdicts read, walked whole
+repo("tree", {"docs/a.md": "a\n", "docs/b.md": "b\n"})
+git("update-index", "--add", "--cacheinfo", f"160000,{git('rev-parse', 'HEAD')},docs/theme")
+git("commit", "-qm", "a submodule")
+sha = git("rev-parse", "HEAD")
+got = C._DocsTree(os.getcwd(), sha).items()
+check("a submodule under docs/ is no file that is lost", got == [("docs/a.md", "a\n"), ("docs/b.md", "b\n")], got)
+with broken(f"{sha}:docs/b.md"):
+    try:
+        got = C._DocsTree(os.getcwd(), sha).items()
+    except C.Unreadable as e:
+        got = str(e)
+    check("a walk of the whole tree gives no lost file as one with no text", got == f"git cannot read docs/b.md at {sha}", got)
+
 # --- 4. git_io(): what one lost file does to the others of its directory
 repo("dir", {f"d/{n}.md": f"{n}\r\n" for n in "abcde"} | {"d/empty.md": ""})
 whole = {f"d/{n}.md": f"{n}\n" for n in "abcde"} | {"d/empty.md": ""}

@@ -3256,13 +3256,14 @@ class _DocsTree(dict):
         import ledger as L  # sibling SYNC script
         self.ok, self._sha = True, sha
         io = L.git_io(Path(root), sha, "docs")
-        names = git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", sha, "docs"], cwd=root)
-        if io is None or names is None:
+        listed = git(["ls-tree", "-r", "-z", "--full-tree", sha, "docs"], cwd=root)
+        if io is None or listed is None:
             self.ok = False
             return
         self._read = io[1]
-        for path in names.split("\0"):
-            if path:
+        for rec in listed.split("\0"):
+            meta, _, path = rec.partition("\t")
+            if meta.split()[1:2] == ["blob"]:   # a submodule is no file, so it is never one git lost
                 dict.__setitem__(self, path, None)
 
     def __getitem__(self, path: str) -> str:
