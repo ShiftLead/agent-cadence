@@ -109,7 +109,7 @@ A test's worktrees are in its own temporary directory, so no real session is in 
 
 ### 7. The build
 
-**TD-493**, one pull request: `agent_sessions.py`, `check_anchor.py`, `reap_worktrees.sh` and its header, `list_sessions.py`, the suites, cadence.md §1.9 (*no live session is in it* becomes *no process works in it*), §1.13 (a running session is seen whatever folder its login has; the names matter for past ones) and §9.18.3 (what *cannot see* means for `agents`), the rationale of §1.6, §1.7 and §1.9, §A.3 and its rationale (a shared register no longer raises false warnings on Linux), `docs/using.md`, the post-merge hook's comment, and `cadence-changes.md`. It needs nothing from TD-494 or TD-507. It meets TD-508 in `reap_worktrees.sh`, in other lines.
+**TD-493**, one pull request: `agent_sessions.py`, `check_anchor.py`, `reap_worktrees.sh` and its header, `list_sessions.py`, the suites, cadence.md §1.9 (*no live session is in it* becomes *no process works in it*), §1.13 (a running session is seen whatever folder its login has; the names matter for past ones) and §9.18.3 (what *cannot see* means for `agents`), the rationale of §1.6, §1.7 and §1.9, `docs/using.md`, the post-merge hook's comment, and `cadence-changes.md`. It needs nothing from TD-494 or TD-507. It meets TD-508 in `reap_worktrees.sh`, in other lines.
 
 ## Consequences
 
