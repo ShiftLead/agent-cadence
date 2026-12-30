@@ -69,7 +69,7 @@ One function answers for all four tools: the homes to read, each once (links res
 3. the file's;
 4. Claude Code's `~/.claude-*`, and Grok Build's `grok-homes` and running processes' homes.
 
-For Claude Code this function is #613's `claude_homes()`, which keeps its name and returns the file's homes too, so whatever asks it is given them. A folder that is not there is not among the homes; it is in the reason the answer may be short.
+#613's `claude_homes()` stays as it is to its callers, a list of paths with `~/.claude` first even where it is not there, and takes its paths from this function, so whatever asks it is given the file's homes too. Any other folder that is not there is left out of the homes, for every tool, and named in the reason the answer may be short, which this function gives and `claude_homes()` does not.
 
 **The pattern is still read where the file is there.** A login made by hand is in no launcher's list. The price is what #613 accepted: a copy of a home kept under such a name is read as a home, and §1.14 says to name a copy otherwise.
 
@@ -93,7 +93,7 @@ As today, only for a tool the repo's `agents` lists, and what was found in other
 | none of a tool's homes is there, or for Claude Code none has the `projects/` or `sessions/` asked for | *cannot see*, as today | *cannot see*, as today |
 
 - **Why live differs.** Claude Code's live sessions are known only from its homes, so a list that cannot be read may hide one, and the reaper then removes nothing. The other three are found in `/proc`, whatever home they use, once one home of the tool is there (section 5); where none is, the last row says *cannot see*.
-- **A `~/.claude` with no `projects/` or no `sessions/` in it** is *cannot see* in #613, whatever another home has. That stands where there is no file, or the file lists no Claude Code home. Where the file lists one that was read, such a `~/.claude` is empty: the launcher has said where the logins are. The container above is this case, and would otherwise say *cannot see* for ever.
+- **A `~/.claude` with no `projects/` or no `sessions/` in it** is *cannot see* in #613, whatever another home has. That stands where there is no file, or the file lists no Claude Code home but `~/.claude` itself. Where it lists another, and that one has the folder asked for, such a `~/.claude` is empty: the launcher has said where the logins are. The container above is this case, and would otherwise say *cannot see* for ever.
 - **The line names the file, its `written_by` and the folder**, so that the person knows which program to put right. The reaper's warning today says only that the register could not be read; it prints the reason too.
 - **A `tool` that is not one of ours** is skipped and is no fault, since a launcher may know a tool that this version does not. `--homes` (section 5) shows it as *no backend*, which is how a misspelled name is found.
 
