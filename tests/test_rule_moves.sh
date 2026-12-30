@@ -306,7 +306,7 @@ with none the stamp names no host, never the machine's own name
 P
 holds "reap_worktrees.sh --help: what counts as reapable (§1.9)" "$TMP/reap" <<'P'
 no modified, no untracked AND no ignored files
-no live Claude session has its cwd inside the worktree
+no process works in it: a session of any tool and any login
 nothing inside it belonging to ANOTHER repo holds unsaved work
 P
 holds "nudge_user_attention.py --help: the layers section (§9.18.10)" "$TMP/nudge" <<'P'
