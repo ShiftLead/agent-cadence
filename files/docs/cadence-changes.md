@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A worktree is in use while any process works in it, whatever login its session has
+Do: where `reap_worktrees.sh` keeps a landed worktree with a line `in use by: <name> (pid <n>)`, leave it while that process is wanted, and close a shell or server left behind, by its pid. Where it warns that it cannot see every running process, run it outside the sandbox, or unset `CLAUDECODE` in a shell that outlived its session.
+See: cadence.md §1.9, §1.13, §9.18.3; `reap_worktrees.sh --help`; TD-493.
+
 ## 2026-12-30 — A build that moves a file out of a far-reaching path waits for the person, as one that edits it does
 Do: leave the merge to the person where the `reach` row fails a build that moves a file a `[far-reaching]` glob matches to any other place. Where the row reads *unknown* since git cannot find or compare the pull request's commits, fetch its branch and run the check again.
 See: cadence.md §3.4.7; `check_cadence.py --help`; TD-500.

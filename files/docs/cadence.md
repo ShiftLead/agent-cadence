@@ -34,7 +34,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - `scripts/open_worktree.sh <topic>` opens an editor window for one topic. It is the person's (§1.1).
 - **§1.9** **Find the worktrees whose work has landed with `scripts/reap_worktrees.sh`; its `--reap` removes only those with nothing left to lose.** With no option it only reports, which the post-merge hook has it do; a report that ran out of the hook's time says how many worktrees and branches it did not look at. `--reap` removes a worktree whose work has landed when all of these hold too:
   - it is clean, untracked and ignored files included, and so is every checked-out submodule, whose commits must be on a remote;
-  - no live session is in it, and it is not locked;
+  - no process works in it, and it is not locked: a session of any login, a shell or an editor open in it keeps it, and the report names the process;
   - in a constellation, no repo nested in it holds unsaved work.
 
   `reap_worktrees.sh --help` has each test.
@@ -43,9 +43,9 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 - **§1.12** **When you share the main checkout with another active session and are not its anchor, stop committing, save your work on a branch of its own, move to a worktree and tell the user.** The signs are branches that switch unexplained and *file modified on disk* warnings. Give the branch a name no other session uses. Never `git reset` shared state.
 - **§1.13** **Read `~/.claude/` as covering this machine alone; another machine sees only what you pushed: the git remote, the board and the ledger.** The live-session registry, the transcripts and any index made from them cover only the machine they are on. A session on another machine is invisible here. The anchor guard still works, since a checkout lives on one machine.
 
-  **Another login's own folder counts too.** Claude Code run with `CLAUDE_CONFIG_DIR` set, as a second account or an API key's login is, keeps its registry and transcripts in that folder. The scripts read `~/.claude`, the folder `CLAUDE_CONFIG_DIR` names and every `~/.claude-*`; name a new one that way, since one anywhere else is seen only from a session that runs in it. The memory check looks for stray notes in the same folders (§7.2).
+  **Another login's own folder counts too.** Claude Code run with `CLAUDE_CONFIG_DIR` set, as a second account or an API key's login is, keeps its registry and transcripts in that folder. A running session is seen whatever folder its login has, since its process says where it works. Past ones are read from `~/.claude`, the folder `CLAUDE_CONFIG_DIR` names and every `~/.claude-*`; name a new one that way, since the transcripts and session ids of one anywhere else are read only from a session that runs in it. The memory check looks for stray notes in the same folders (§7.2).
 
-  Every script reads this state through `scripts/agent_sessions.py`, which can read Claude Code, Gemini CLI, Codex and Grok Build. A tool the `agents` setting lists (§9.18.3) whose state it cannot read is reported as **cannot see <tool>**: never take that as nobody here.
+  Every script reads this state through `scripts/agent_sessions.py`, which can read Claude Code, Gemini CLI, Codex and Grok Build. A tool the `agents` setting lists (§9.18.3) whose state it cannot read is reported as **cannot see <tool>**, and a sandbox that shows a script only part of the machine's processes as **cannot see every running process**: never take either as nobody here.
 - **§1.14** **Give `~/.claude` durable storage before relying on §3's safety nets — but never restore `~/.claude/sessions/` from a backup.** The same goes for every other login's folder (§1.13); keep a copy of one under a name that is not `~/.claude-*`, or its sessions are listed twice. How is in the [appendix](#appendix-containers-and-claude-durability), §A.1 and §A.3.
 
 ## 2. Work tracking — the technical-debt ledger
@@ -884,7 +884,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
   The other keys are §9.18.3's.
 - **§9.18.3** **Set with these keys whose sessions are seen, when work counts as late, how big a board may grow, what the attention line lists, where worktrees go and which forge is used.**
-  - `agents` (default `claude`): the tools whose sessions the safety nets must see, comma-separated, from `claude`, `gemini`, `codex` and `grok`. Any other, or one with no state on the machine, reads as *cannot see* (§1.13). Without `claude` the memory check skips its Claude Code checks (§7.2).
+  - `agents` (default `claude`): the tools whose sessions the safety nets must see, comma-separated, from `claude`, `gemini`, `codex` and `grok`. Any other reads as *cannot see* (§1.13). So does a listed one whose running sessions cannot be found (there is no `/proc`, or one of its processes hides its directory), and, where past sessions are asked for, one with no history on the machine. Without `claude` the memory check skips its Claude Code checks (§7.2).
   - `sweep-every` (§3.10, default `10`) and `deep-sweep-every` (default `30`): days before a quick and a deep sweep are stale.
   - `pr-stale-days` (§3.9.1, default `2`): days before an open PR is named at session start.
   - `escalate-overdue-days` (§3.3.4, default `14`): days overdue before a board item goes to the ledger. A moved repo (§3.3) has none to move.

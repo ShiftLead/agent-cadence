@@ -13,7 +13,7 @@
 # never touched.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
+unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)
@@ -58,7 +58,7 @@ R="$TMP/rr"; git init -q --bare -b main "$R.git"; git clone -q "$R.git" "$R" 2>/
   ( cd .claude/worktrees/wt && echo w >> b.txt && git commit -qam w )
   git merge -q --squash wt && git commit -qm "wt (#1)" && git push -q origin main && git fetch -q origin )
 out=$(cd "$R" && scripts/reap_worktrees.sh --reap 2>&1)
-grep -q "idle=?" <<< "$out" && grep -q "could not read the live-session registry" <<< "$out" && [ -d "$R/.claude/worktrees/wt" ] \
+grep -q "idle=?" <<< "$out" && grep -q "warn: cannot see .*there is no /proc.* not reaping anything" <<< "$out" && [ -d "$R/.claude/worktrees/wt" ] \
     && ok "no procfs: the reaper reports idle=?, reaps nothing" || bad "reaper without procfs: $out"
 
 # --- 3) git failures other than "not a repo": one line, not silence
@@ -97,13 +97,15 @@ out=$(cd "$TMP/plain" && echo '{"cwd":"'"$TMP/plain"'"}' | python3 "$S/check_anc
 
 # --- 4) list_sessions asks check_anchor: a live pid whose procStart does not match is
 #        a REUSED pid, not the session — the naive /proc/<pid> test called it active
-sleep 300 & SP=$!; PIDS="$SP"
+(cd "$REPO" && exec sleep 300) & SP=$!; PIDS="$SP"
+# /proc is the machine's, so only this run's directories count
+active() { PYTHONPATH="$S" python3 -c 'import sys, list_sessions as L; print(sorted(i for i, cwd in L.active_sessions().items() if cwd.startswith(sys.argv[1])))' "$TMP" 2>&1; }
 printf '{"sessionId":"reused","pid":%s,"procStart":"1","cwd":"%s"}\n' "$SP" "$REPO" > "$REG/$SP.json"
-out=$(PYTHONPATH="$S" python3 -c 'import list_sessions as L; print(sorted(L.active_sessions()))' 2>&1)
+out=$(active)
 [ "$out" = "[]" ] && ok "list_sessions: a reused pid is not an active session" || bad "list_sessions active: $out"
 real=$(awk '{print $22}' "/proc/$SP/stat" 2>/dev/null)
 printf '{"sessionId":"real","pid":%s,"procStart":"%s","cwd":"%s"}\n' "$SP" "$real" "$REPO" > "$REG/$SP.json"
-out=$(PYTHONPATH="$S" python3 -c 'import list_sessions as L; print(sorted(L.active_sessions()))' 2>&1)
+out=$(active)
 [ "$out" = "['real']" ] && ok "list_sessions: a corroborated pid is active" || bad "list_sessions corroborated: $out"
 
 echo "---- $PASS passed, $FAIL failed"

@@ -14,7 +14,7 @@
 # is never read or written, and the "live process" stand-ins are spawned here.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
+unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$DC/files/scripts/check_anchor.py"
 [ -f "$GUARD" ] || GUARD="$DC/scripts/check_anchor.py"   # consumer layout
@@ -38,6 +38,8 @@ git init -q -b main "$REPO"
 git -C "$REPO" -c user.email=test@example.invalid -c user.name=test \
     commit -q --allow-empty -m init
 
+# Both work in the checkout: a session is where its process is, not where its entry says (TD-493).
+cd "$REPO" || exit 1
 # A live process whose comm is NOT in the guard's allowlist...
 sleep 300 & SLEEP_PID=$!; PIDS="$SLEEP_PID"
 # ...and one whose comm IS ("node"), a symlink named `node` to python3 so the test

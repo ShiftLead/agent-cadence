@@ -7,18 +7,19 @@
 # never pushed. So each case asserts the verdict AND, for the reap path, that
 # the worktree and branch still exist afterwards.
 #
-# Isolation: HOME points into the tmpdir so the session-registry probe can be
-# driven deterministically and never reads the real one. Repos are built with a
+# Isolation: HOME points into the tmpdir so no real session registry is read, and
+# every worktree is in it too, so no process but this suite's own works in one. Repos are built with a
 # real bare origin, because `landed` is defined against origin/main and a
 # fixture without a remote would test a different function.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
+unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/reap_worktrees.sh"
 ANCHOR="$DC/files/scripts/check_anchor.py"
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+AT=""
+trap '[ -n "$AT" ] && kill "$AT" 2>/dev/null; rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"
 mkdir -p "$HOME/.claude/sessions" "$TMP/emptybin"
 
@@ -161,22 +162,30 @@ else
     bad "uncommitted edit did not block reaping: $(verdict_for "$out" dirty)"
 fi
 
-# --- 7. a live session inside the worktree blocks reaping -------------------
-# Registry entry must corroborate: pid alive AND procStart matching /proc, or
-# check_anchor drops it as a fossil. Use this shell, whose pid is certainly live.
+# $1 = a directory -> starts a process working in it, its pid in AT, once it is there
+at() {
+    (cd "$1" && exec sleep 300) & AT=$!
+    for _ in {1..100}; do [ "$(cat "/proc/$AT/comm" 2>/dev/null)" = sleep ] && break; sleep 0.1; done
+}
+gone() { kill "$AT" 2>/dev/null; wait "$AT" 2>/dev/null; }
+
+# --- 7. a process inside the worktree blocks reaping -------------------------
+# Any process counts, whoever runs it and whatever no registry knows of it (TD-493).
 mkrepo r7
 mkwt r7 busy 'echo work >> base.txt; git commit -qam "real work"'
 squash r7 busy
-ps_start=$(awk '{print $22}' "/proc/$$/stat")
-cat > "$HOME/.claude/sessions/$$.json" <<EOF
-{"sessionId":"test-session","pid":$$,"cwd":"$TMP/r7/.claude/worktrees/busy","procStart":$ps_start}
-EOF
+mkdir -p "$TMP/r7/.claude/worktrees/busy/sub"
+at "$TMP/r7/.claude/worktrees/busy/sub"
 out=$(report r7 --reap)
-if grep -q "idle=no" <<< "$(verdict_for "$out" busy)" && [ -d "$TMP/r7/.claude/worktrees/busy" ]; then
-    ok "live session cwd inside: idle=no, worktree survives --reap"
+if grep -q "idle=no" <<< "$(verdict_for "$out" busy)" && [ -d "$TMP/r7/.claude/worktrees/busy" ] \
+    && [ "$(grep -A1 "^  busy " <<< "$out" | tail -1)" = "      in use by: sleep (pid $AT)" ]; then
+    ok "a process working inside: idle=no, named under the row, worktree survives --reap"
 else
-    bad "live session did not block reaping: $(verdict_for "$out" busy)"
+    bad "a process inside did not block reaping: $out"
 fi
+out=$(report r7 --quiet)
+[ -z "$out" ] && ok "--quiet with only a worktree in use: no output" || bad "--quiet printed for a worktree in use: $out"
+gone
 
 # --- 8. sibling topics whose names prefix each other -------------------------
 # The idle check compares realpath'd paths; without trailing-slash anchoring a
@@ -186,20 +195,19 @@ fi
 # SHORTER name and checked the LONGER one, which cannot collide even with the
 # anchor removed (`busy` can never satisfy a pattern demanding the extra `-2`),
 # so it stayed green under the very mutation it claimed to pin — a vacuous test
-# that manufactured confidence in the fix. The live session must sit in the
+# that manufactured confidence in the fix. The process must sit in the
 # LONGER sibling, so the shorter one's pattern is the one at risk of matching it.
 mkwt r7 busy-2 'echo other >> base.txt; git commit -qam "other work"'
-rm -f "$HOME/.claude/sessions/$$.json"
-cat > "$HOME/.claude/sessions/$$.json" <<EOF
-{"sessionId":"test-session","pid":$$,"cwd":"$TMP/r7/.claude/worktrees/busy-2","procStart":$ps_start}
-EOF
+at "$TMP/r7/.claude/worktrees/busy-2"
 out=$(report r7)
 if grep -q "idle=no" <<< "$(verdict_for "$out" busy-2)" && grep -q "idle=yes" <<< "$(verdict_for "$out" busy)"; then
-    ok "prefix-sibling topics: a session in busy-2 does not mark busy non-idle"
+    ok "prefix-sibling topics: a process in busy-2 does not mark busy non-idle"
 else
     bad "prefix collision in idle check: busy=$(verdict_for "$out" busy)"
 fi
-rm -f "$HOME/.claude/sessions/$$.json"
+grep -q "in use by" <<< "$out" && bad "work that has not landed: the process is named all the same: $out" \
+    || ok "a worktree whose work has not landed is kept anyway: its process is not named"
+gone
 
 # --- 9. a locked worktree is never reaped -----------------------------------
 mkrepo r9
@@ -214,26 +222,29 @@ else
 fi
 git -C "$TMP/r9" worktree unlock "$TMP/r9/.claude/worktrees/locked"
 
-# --- 10. an unreadable session registry disables reaping, loudly ------------
-# live_sessions() returns [] for a MISSING registry exactly as for an empty one,
-# so without this the sole liveness signal vanishes silently.
+# --- 10. a missing session registry stops nothing: the processes answer (TD-493)
+# In a container whose logins are kept elsewhere there is no ~/.claude/sessions/, and
+# the reaper that took that for "cannot see" removed nothing, for ever.
+mkrepo r10m
+mkwt r10m nohome 'echo work >> base.txt; git commit -qam "real work"'
+squash r10m nohome
+out=$(HOME="$TMP/nonexistent-home" report r10m --reap)
+if ! grep -q "warn:" <<< "$out" && [ ! -d "$TMP/r10m/.claude/worktrees/nohome" ]; then
+    ok "no ~/.claude/sessions/ and nobody in the worktree: reaped"
+else
+    bad "a missing registry still stops the reaper: $out"
+fi
 mkrepo r10
 mkwt r10 noreg 'echo work >> base.txt; git commit -qam "real work"'
 squash r10 noreg
-out=$(HOME="$TMP/nonexistent-home" report r10 --reap)
-if grep -q "warn: could not read the live-session registry" <<< "$out" && [ -d "$TMP/r10/.claude/worktrees/noreg" ]; then
-    ok "missing session registry: warns and refuses to reap"
-else
-    bad "missing registry did not disable reaping"
-fi
 
 # --- 11. python3 present but failing disables reaping -----------------------
 # The heredoc's try/except cannot catch the interpreter itself failing, so this
-# pins the `|| LIVE_CWDS=__UNKNOWN__` fallback around the substitution.
+# pins the `|| IN_USE=__UNKNOWN__` fallback around the substitution.
 mkdir -p "$TMP/fakebin"
 printf '#!/bin/sh\nexit 127\n' > "$TMP/fakebin/python3"; chmod +x "$TMP/fakebin/python3"
 out=$( cd "$TMP/r10" && PATH="$TMP/fakebin:$PATH" ./reap_worktrees.sh --reap 2>&1 )
-if grep -q "warn: could not read the live-session registry" <<< "$out" && [ -d "$TMP/r10/.claude/worktrees/noreg" ]; then
+if grep -q "^warn: python3 did not run, so whether a worktree is in use is unknown — not reaping anything" <<< "$out" && [ -d "$TMP/r10/.claude/worktrees/noreg" ]; then
     ok "python3 fails at runtime: warns and refuses to reap"
 else
     bad "python3 runtime failure did not disable reaping"
@@ -253,18 +264,16 @@ for c in env bash git realpath grep awk sed basename dirname cat rm; do
     src="$(command -v "$c" 2>/dev/null)" && ln -sf "$src" "$TMP/emptybin/$c"
 done
 out=$( cd "$TMP/r10" && PATH="$TMP/emptybin" ./reap_worktrees.sh --reap 2>&1 )
-if grep -q "warn: could not read the live-session registry" <<< "$out" && [ -d "$TMP/r10/.claude/worktrees/noreg" ]; then
+if grep -q "^warn: python3 did not run, so whether a worktree is in use is unknown — not reaping anything" <<< "$out" && [ -d "$TMP/r10/.claude/worktrees/noreg" ]; then
     ok "python3 absent from PATH: warns and refuses to reap"
 else
     bad "python3 absence did not disable reaping"
 fi
 
 # --- 11c. registry PRESENT but UNREADABLE ----------------------------------
-# The nastiest of the three, and the one that reaped a live worktree in review:
-# is_dir() only needs the parent searchable, so an unreadable sessions dir
-# returns True, and pathlib's glob() swallows the PermissionError and yields
-# nothing — live_sessions() then reports an empty registry with no exception.
-# Indistinguishable from "nobody is live" unless the probe actually reads it.
+# It once stood between the reaper and a live worktree. The reaper has seen where every
+# process works, so it goes on (TD-493); the anchor guard still says it cannot see
+# (tests/test_agent_sessions.sh, 5).
 mkrepo r11
 mkwt r11 unreadable 'echo work >> base.txt; git commit -qam "real work"'
 squash r11 unreadable
@@ -274,10 +283,10 @@ echo '{}' > "$UNREAD_HOME/.claude/sessions/x.json"
 chmod 000 "$UNREAD_HOME/.claude/sessions"
 out=$(HOME="$UNREAD_HOME" report r11 --reap)
 chmod 755 "$UNREAD_HOME/.claude/sessions"
-if grep -q "warn: could not read the live-session registry" <<< "$out" && [ -d "$TMP/r11/.claude/worktrees/unreadable" ]; then
-    ok "unreadable session registry: warns and refuses to reap"
+if ! grep -q "warn:" <<< "$out" && [ ! -d "$TMP/r11/.claude/worktrees/unreadable" ]; then
+    ok "unreadable session registry, nobody in the worktree: reaped"
 else
-    bad "unreadable registry did not disable reaping: $(verdict_for "$out" unreadable)"
+    bad "an unreadable registry still stops the reaper: $out"
 fi
 
 # --- 12. report-only mode never removes anything ----------------------------
@@ -312,15 +321,15 @@ else
     bad "moved-away dir misjudged: $line"
 fi
 
-# --- 12c. unknown registry renders idle=?, not a confident idle=yes ---------
+# --- 12c. processes it cannot see render idle=?, not a confident idle=yes ----
 # TD-27: reaping is already disabled (case 10 pins that), but the report field
 # claimed knowledge the script does not have — the sentinel never matches any
 # realpath, so every row read idle=yes.
-out=$(HOME="$TMP/nonexistent-home" report r10)
+out=$(CADENCE_AGENTS=othertool report r10)
 if grep -q "idle=?" <<< "$(verdict_for "$out" noreg)"; then
-    ok "unknown registry: report shows idle=? per worktree"
+    ok "a tool it cannot see: report shows idle=? per worktree"
 else
-    bad "unknown registry still prints a confident idle field: $(verdict_for "$out" noreg)"
+    bad "a tool it cannot see still prints a confident idle field: $(verdict_for "$out" noreg)"
 fi
 
 # --- 12b. TD-164: the closing line names the command a reader can run ---------

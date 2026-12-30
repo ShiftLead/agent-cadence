@@ -5,7 +5,7 @@
 # looked at, never "nobody here". Offline: HOME is a temp dir; no real registry is read.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
+unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)
@@ -20,15 +20,18 @@ bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
 R="$TMP/repo"; git init -q -b main "$R"; git -C "$R" commit -q --allow-empty -m init
 hook() { (cd "$R" && echo '{"session_id":"me","cwd":"'"$R"'"}' | python3 "$S/check_anchor.py" --hook 2>&1); }
-seen() { (cd "$R" && PYTHONPATH="$S" python3 -c 'import agent_sessions as A; s = A.live(); print(len(s.items), "|", "; ".join(s.blind))' 2>&1); }
+# /proc is the machine's: a real session elsewhere is in live() too, so only this run's directories count
+seen() { (cd "$R" && PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; s = A.live(); print(len([i for i in s.items if i["cwd"].startswith(sys.argv[1])]), "|", "; ".join(s.blind))' "$TMP" 2>&1); }
 
-# --- 1) no Claude state at all, agents = claude (the default): cannot see, never "the anchor"
+# --- 1) no Claude state at all: the processes answer, so nobody here is an answer (TD-493)
 out=$(hook)
-grep -q "anchor check: cannot see claude sessions: no .*/.claude/sessions" <<< "$out" \
-    && ok "anchor guard, no registry: says it cannot see" || bad "no registry: '$out'"
+[ -z "$out" ] && ok "anchor guard, no registry: silent, since the processes answered" || bad "no registry: '$out'"
 out=$(cd "$R" && python3 "$S/check_anchor.py" 2>&1)
-grep -q "cannot see claude sessions" <<< "$out" && ! grep -q "this session is the anchor" <<< "$out" \
-    && ok "standalone, no registry: no 'you are the anchor'" || bad "standalone: '$out'"
+grep -q "this session is the anchor" <<< "$out" && ok "standalone, no registry: this session is the anchor" || bad "standalone: '$out'"
+# ... but a listed tool with no backend is never "you are the anchor"
+out=$(cd "$R" && CADENCE_AGENTS="claude, othertool" python3 "$S/check_anchor.py" 2>&1)
+grep -q "cannot see othertool sessions" <<< "$out" && ! grep -q "this session is the anchor" <<< "$out" \
+    && ok "standalone, a tool it cannot see: no 'you are the anchor'" || bad "standalone, unseen: '$out'"
 
 # --- 2) an empty registry is a real answer: nobody else here, and the hook stays silent
 mkdir -p "$HOME/.claude/sessions"
@@ -86,7 +89,7 @@ W="$TMP/rr"; git init -q --bare -b main "$W.git"; git clone -q "$W.git" "$W" 2>/
   ( cd .claude/worktrees/wt && echo w >> b.txt && git commit -qam w )
   git merge -q --squash wt >/dev/null && git commit -qm "wt (#1)" && git push -q origin main && git fetch -q origin )
 out=$(cd "$W" && CADENCE_AGENTS="claude, othertool" scripts/reap_worktrees.sh --reap 2>&1)
-grep -q "could not read the live-session registry" <<< "$out" && [ -d "$W/.claude/worktrees/wt" ] \
+grep -q "warn: cannot see othertool sessions: no backend for othertool.* not reaping anything" <<< "$out" && [ -d "$W/.claude/worktrees/wt" ] \
     && ok "the reaper with an unseen tool: warns, reaps nothing" || bad "reaper unseen: $out"
 out=$(cd "$W" && scripts/reap_worktrees.sh --reap 2>&1)
 [ ! -d "$W/.claude/worktrees/wt" ] && ok "the same worktree with every listed tool seen: reaped" || bad "reaper seen: $out"
@@ -132,9 +135,11 @@ rm -r "$HOME/.claude-shares"; touch "$HOME/.claude-file"
 [ "$(cq)" = "True [('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8d4 a ~/.claude-* that is a file is no home" || bad "8d4: $(cq)"
 rm "$HOME/.claude-file"
 grep -q "^True .*claude transcripts: CLAUDE_CONFIG_DIR is a relative path (rel)" <<< "$(CLAUDE_CONFIG_DIR=rel cq)" && ok "8d5 a relative CLAUDE_CONFIG_DIR: cannot see, by name" || bad "8d5: $(CLAUDE_CONFIG_DIR=rel cq)"
-# ~/.claude there without its registry is blind, whatever empty folder another home has (a backup's)
+# ~/.claude there without its registry: blind only where there is no /proc to ask, whatever empty folder another home has
 mkdir -p "$ALT/sessions"; mv "$HOME/.claude/sessions" "$TMP/sessions.off"
-grep -q "claude sessions: no .*/.claude/sessions" <<< "$(seen)" && ok "8d6 ~/.claude without sessions/: blind, beside another home's empty one" || bad "8d6: $(seen)"
+noproc() { (cd "$R" && PYTHONPATH="$S" python3 -c 'import agent_sessions as A; A.procfs_available = lambda: False; print(A.live().blind)' 2>&1); }
+[ "$(seen)" = "0 | " ] && grep -q "claude sessions: no .*/.claude/sessions" <<< "$(noproc)" \
+    && ok "8d6 ~/.claude without sessions/: seen by the processes; with no /proc, blind beside another home's empty one" || bad "8d6: $(seen) / $(noproc)"
 mv "$TMP/sessions.off" "$HOME/.claude/sessions"
 # a home under a directory that cannot be searched: named, never a crash (root can search any)
 if [ "$(id -u)" != 0 ]; then
@@ -155,14 +160,15 @@ rm -rf "$HOME/.claude-bad"
 ( cd "$W" && git worktree add -q -b wt2 .claude/worktrees/wt2 origin/main
   ( cd .claude/worktrees/wt2 && echo v >> b.txt && git commit -qam v )
   git merge -q --squash wt2 >/dev/null && git commit -qm "wt2 (#2)" && git push -q origin main && git fetch -q origin )
-sleep 300 & LP=$!
+# the process works there: a row that names a directory its process is not in says nothing (TD-493)
+at() { (cd "$1" && exec sleep 300) & LP=$!; for _ in {1..100}; do [ "$(cat "/proc/$LP/comm" 2>/dev/null)" = sleep ] && break; sleep 0.1; done; }
 mkdir -p "$ALT/sessions"
 reg() { printf '{"pid":%s,"sessionId":"eeee","cwd":"%s","procStart":"%s","startedAt":%s000}\n' "$LP" "$1" "$(awk '{print $22}' "/proc/$LP/stat")" "$(date +%s)" > "$ALT/sessions/$LP.json"; }
 if [ -r /proc/self/stat ]; then
-    reg "$W/.claude/worktrees/wt2"
+    at "$W/.claude/worktrees/wt2"; reg "$W/.claude/worktrees/wt2"
     out=$(cd "$W" && scripts/reap_worktrees.sh --reap 2>&1)
     [ -d "$W/.claude/worktrees/wt2" ] && grep -q "wt2.*idle=no" <<< "$out" && ok "8f the reaper keeps a worktree the second login's session is in" || bad "8f: $out"
-    reg "$R"
+    kill "$LP"; wait "$LP" 2>/dev/null; at "$R"; reg "$R"
     grep -q "eeee" <<< "$(hook)" && ok "8f' the anchor guard names it" || bad "8f': $(hook)"
     mkdir -p "$HOME/.claude-bad"; touch "$HOME/.claude-bad/sessions"
     grep -q "^1 | claude sessions: .*/.claude-bad/sessions unreadable" <<< "$(seen)" && ok "8f'' and another home unread does not hide it" || bad "8f'': $(seen)"
@@ -247,8 +253,9 @@ out=$(cd "$W" && CADENCE_AGENTS="claude,gemini" scripts/reap_worktrees.sh --reap
     && ok "9g' the reaper holds off a worktree a Gemini session is in" || bad "9g': $out"
 kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 mv "$G" "$G.off"
-grep -q "gemini sessions: no .*/.gemini" <<< "$(cd "$R" && CADENCE_AGENTS="claude,gemini" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(A.live().blind)')" \
-    && ok "9h agents lists gemini and there is no ~/.gemini: cannot see" || bad "9h: $(cd "$R" && CADENCE_AGENTS="claude,gemini" PYTHONPATH="$S" python3 -c "import agent_sessions as A; print(A.live().blind)" 2>&1)"
+out=$(cd "$R" && CADENCE_AGENTS="claude,gemini" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(A.live().blind, A.history_dirs(".").blind)' 2>&1)
+grep -q "^\[\] .*gemini transcripts: no .*/.gemini" <<< "$out" \
+    && ok "9h agents lists gemini and there is no ~/.gemini: cannot see its past sessions; the processes show the live ones" || bad "9h: $out"
 [ "$(PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(A.resume_hint("u", "gemini"))')" = "gemini --resume u" ] \
     && ok "9i resume_hint: gemini's" || bad "9i"
 mv "$G.off" "$G"
@@ -354,8 +361,8 @@ out=$(cd "$W" && CADENCE_AGENTS="claude,codex" scripts/reap_worktrees.sh --reap 
 kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 mv "$CODEX_HOME" "$CODEX_HOME.off"
 out=$(cd "$R" && CADENCE_AGENTS="claude,codex" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(A.live().blind, A.history_dirs(".").blind)')
-grep -q "codex sessions: no .*/codexhome" <<< "$out" && grep -q "codex transcripts: no .*/codexhome" <<< "$out" \
-    && ok "10j agents lists codex and there is no CODEX_HOME: cannot see" || bad "10j: $out"
+grep -q "^\[\] .*codex transcripts: no .*/codexhome" <<< "$out" \
+    && ok "10j agents lists codex and there is no CODEX_HOME: cannot see its past sessions; the processes show the live ones" || bad "10j: $out"
 mkdir -p "$CODEX_HOME"
 out=$(cd "$R" && CADENCE_AGENTS="claude,codex" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; h = A.history_dirs("."); print(h.blind, [i for i in h.items if i[0] == "codex"])')
 [ "$out" = "[] []" ] && ok "10k a CODEX_HOME with no sessions/ yet: empty, not blind" || bad "10k: $out"
@@ -579,8 +586,8 @@ out=$(cd "$W" && CADENCE_AGENTS="claude,grok" scripts/reap_worktrees.sh --reap 2
 kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 mv "$GROK_HOME" "$GROK_HOME.off"
 out=$(cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(A.live().blind, A.history_dirs(".").blind)')
-grep -q "grok sessions: no .*/grokhome" <<< "$out" && grep -q "grok transcripts: no .*/grokhome" <<< "$out" \
-    && ok "11i agents lists grok and there is no GROK_HOME: cannot see" || bad "11i: $out"
+! grep -q "grok sessions: no " <<< "$out" && grep -q "grok transcripts: no .*/grokhome" <<< "$out" \
+    && ok "11i agents lists grok and there is no GROK_HOME: cannot see its past sessions; the processes show the live ones" || bad "11i: $out"
 mkdir -p "$GROK_HOME"
 out=$(cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import agent_sessions as A; h = A.history_dirs("."); print(h.blind, [i for i in h.items if i[0] == "grok"])')
 [ "$out" = "[] []" ] && ok "11j a GROK_HOME with no sessions/ yet: empty, not blind" || bad "11j: $out"

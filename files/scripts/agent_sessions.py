@@ -11,14 +11,19 @@ here, never a tool's files directly. Every answer says what it saw AND which too
 not look at (`Seen.blind`): a tool whose state is absent or unreadable is "cannot see",
 never "nobody here" — for a detector an empty disk is not evidence (cadence.md §7).
 
-Which tools: every backend whose state is on this machine is asked, and the `agents`
-setting (cadence_config.py, default "claude") names the ones that MUST be seen — a listed
-tool with no backend, or no readable state, goes into `blind`.
+Who is running comes from the processes (TD-493, docs/plans/2026-12-30-running-sessions-from-their-worktrees.md
+in agent-cadence): one look at /proc says which process works in which directory. The reaper asks
+working(), where any process counts; the anchor guard and the session index ask live(), where a coding
+tool's sessions do. A login's own folder is read for what a process does not show.
 
-Backends: claude (the live registry sessions/*.json and the transcripts under
-projects/<munged path>/ in each home claude_homes() names — ~/.claude, $CLAUDE_CONFIG_DIR
-and every ~/.claude-*, a login's own folder — both undocumented Claude Code internals;
-TD-050's canary watches the registry); gemini (TD-109: ~/.gemini's projects.json and its
+Which tools: every backend is asked, and the `agents` setting (cadence_config.py, default "claude")
+names the ones that MUST be seen — a listed tool with no backend goes into `blind`, and so does one
+whose past sessions' home is not there, for the questions about those.
+
+Backends: claude (its processes, with the live registry sessions/*.json for their ids, and the
+transcripts under projects/<munged path>/, in each home claude_homes() names — ~/.claude,
+$CLAUDE_CONFIG_DIR and every ~/.claude-*, a login's own folder — both undocumented Claude Code
+internals; TD-050's canary watches the registry); gemini (TD-109: ~/.gemini's projects.json and its
 tmp/<slug>/chats/*.jsonl, liveness from /proc — Gemini CLI keeps no live registry); codex
 (TD-102: the rollouts under ${CODEX_HOME:-~/.codex}/sessions/, found by the cwd their first
 record names, liveness from /proc — the process holds its rollout open, which names it); grok
@@ -105,9 +110,9 @@ def _maybe_dir(p: Path) -> bool:
 def claude_homes() -> list[Path]:
     """The Claude Code homes to read, each once: ~/.claude first, then $CLAUDE_CONFIG_DIR, then every
     ~/.claude-* directory. A second login (another account, an API key) gets a folder of its own through
-    CLAUDE_CONFIG_DIR, and its sessions work the same repos: read from ~/.claude alone, they are nobody
-    to the anchor guard and the reaper, and no history to the sweep. A home anywhere else is seen only
-    from a session that runs in it. A relative CLAUDE_CONFIG_DIR means another folder in every directory, so
+    CLAUDE_CONFIG_DIR, and its sessions work the same repos: read from ~/.claude alone, they are no
+    history to the sweep. A home anywhere else is read only from a session that runs in it; its running
+    sessions are seen all the same, by their processes (TD-493), without their ids. A relative CLAUDE_CONFIG_DIR means another folder in every directory, so
     it is not read: _claude_dirs() says so. Parity (§7.9): check_claude_memory.sh's CLAUDE_HOMES glob, for no python3."""
     env = os.environ.get("CLAUDE_CONFIG_DIR")
     out, seen = [], set()
@@ -129,10 +134,10 @@ def claude_user_settings() -> "Path | None":
     return Path(env or Path.home() / ".claude") / "settings.json"
 
 
-def _claude_dirs(part: str) -> "tuple[list[Path], str | None]":
+def _claude_dirs(part: str, *, missing_ok: bool = False) -> "tuple[list[Path], str | None]":
     """The `part` ("sessions", "projects") of every Claude home that has one, each once, and why the
-    answer may be short: one is unreadable, ~/.claude is there without one, or no home has one. What was
-    read stands beside a why."""
+    answer may be short: one is unreadable, ~/.claude is there without one, or no home has one (the last
+    two not where `missing_ok`). What was read stands beside a why."""
     out: list[Path] = []
     seen: set[str] = set()
     why = missing = None
@@ -144,6 +149,8 @@ def _claude_dirs(part: str) -> "tuple[list[Path], str | None]":
         d = home / part
         bad = _unreadable(d)
         if bad == f"no {d}":  # a home where nothing has run yet
+            if missing_ok:
+                continue
             missing = missing or bad
             if home == main and _maybe_dir(home):  # another home's empty folder is no answer for this one
                 why = why or bad
@@ -172,43 +179,62 @@ def _unreadable(d: Path) -> "str | None":
 # The neutral operations
 # ----------------------------------------------------------------------------------------
 
-def live(repo: "Path | str | None" = None) -> Seen:  # noqa: C901  [cadence-baseline: C901]
-    """Live sessions on this machine: items are dicts with at least tool, id, pid, cwd
-    (Claude's own registry keys — sessionId, startedAt, procStart — are kept alongside)."""
+NO_PROC = "no /proc to find its processes by"
+
+
+def live(repo: "Path | str | None" = None) -> Seen:
+    """Live sessions on this machine: items are dicts with at least tool, id, pid, cwd (for Claude Code,
+    the registry's keys too — sessionId, startedAt, procStart — where a row names the process). With no
+    /proc (macOS) Claude Code's come from the registry alone, and no other tool's can be found."""
     out, want = Seen(), wanted(repo)
+    seen_procs = procfs_available()
+    procs: list[Proc] = []
+    if seen_procs:
+        procs, out.blind = look()
     for tool in sorted(set(BACKENDS) | set(want)):
-        if tool == "claude":
-            why = _claude_dirs("sessions")[1]
+        if tool not in BACKENDS:
+            out.blind.append(_blind_line(tool, "sessions"))
+        elif tool == "claude":
+            why = _claude_dirs("sessions", missing_ok=seen_procs)[1]
             if why and tool in want:
                 out.blind.append(f"claude sessions: {why}")
             # one home unread hides no other home's sessions
-            out.items += [{**s, "tool": "claude", "id": s.get("sessionId")} for s in live_sessions()]
-        elif tool == "gemini":
-            why = _unreadable(_gemini_dir()) or (None if procfs_available() else "no /proc to find its processes by")
-            if why:
-                if tool in want:
-                    out.blind.append(f"gemini sessions: {why}")
-                continue
-            out.items += gemini_live()
-        elif tool == "codex":
-            why = _unreadable(_codex_dir()) or (None if procfs_available() else "no /proc to find its processes by")
-            if why:
-                if tool in want:
-                    out.blind.append(f"codex sessions: {why}")
-                continue
-            out.items += codex_live()
-        elif tool == "grok":
-            why = _unreadable(_grok_dir()) or (None if procfs_available() else "no /proc to find its processes by")
-            if why:
-                if tool in want:
-                    out.blind.append(f"grok sessions: {why}")
-                continue
-            items, partial = grok_live()
+            if seen_procs:
+                items, hidden = claude_live(procs)
+                out.items += items
+                out.blind += hidden
+            else:
+                out.items += [{**s, "tool": "claude", "id": s.get("sessionId")} for s in live_sessions()]
+        elif seen_procs:
+            items, partial = _PROC_BACKENDS[tool](procs)
             out.items += items
-            if tool in want:
-                out.blind += partial
-        else:
+            out.blind += partial if tool in want else []
+        elif tool in want:
+            out.blind.append(f"{tool} sessions: {NO_PROC}")
+    return out
+
+
+def working(repo: "Path | str | None" = None) -> Seen:
+    """What works in which directory, for the reaper: items are dicts with name (the process's comm), pid
+    and cwd, one for every process whose directory can be read, whoever runs it — a shell and an editor as
+    much as a session — and one for each session that only its tool's own state places (a Grok Build row, a
+    Claude Code row whose process hides its directory). Anything in `blind` means a directory with nothing
+    in it cannot be told from one that is in use, so nothing may be removed."""
+    out, want = Seen(), wanted(repo)
+    if not procfs_available():
+        out.blind.append("which process works where: there is no /proc")
+        return out
+    procs, out.blind = look()
+    out.items = [{"name": p.comm, "pid": p.pid, "cwd": p.cwd} for p in procs if p.cwd]
+    hidden = [p for p in procs if not p.cwd]  # the others have said where they are
+    for tool in sorted(set(BACKENDS) | set(want)):
+        if tool not in BACKENDS:
             out.blind.append(_blind_line(tool, "sessions"))
+            continue
+        items, partial = claude_live(hidden) if tool == "claude" else _PROC_BACKENDS[tool](hidden)
+        known = {(i["pid"], i["cwd"]) for i in out.items}
+        out.items += [{"name": tool, "pid": i["pid"], "cwd": i["cwd"]} for i in items if (i["pid"], i["cwd"]) not in known]
+        out.blind += partial if tool == "claude" or tool in want else []
     return out
 
 
@@ -345,6 +371,140 @@ def format_canary() -> "str | None":
 
 
 # ----------------------------------------------------------------------------------------
+# The look at the processes (TD-493)
+# ----------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Proc:
+    """One running process. `cwd` is None where its directory cannot be read."""
+    pid: int
+    ppid: int
+    comm: str
+    cwd: "str | None"
+
+
+def _proc_stat(pid: int) -> "tuple[str, list[str]] | None":
+    """/proc/<pid>/stat as (comm, the fields after it: state, ppid, …), or None. comm is in parentheses and may
+    itself hold spaces and parentheses, so it ends at the LAST one."""
+    try:
+        text = Path(f"/proc/{pid}/stat").read_bytes().decode("utf-8", "replace")
+        end = text.rindex(")")
+        return text[text.index("(") + 1:end], text[end + 2:].split()
+    except (OSError, ValueError):
+        return None
+
+
+def _proc_cwd(pid: int) -> str:
+    """The directory pid works in, links resolved by the kernel; OSError where it cannot be read or has ended."""
+    return os.readlink(f"/proc/{pid}/cwd")
+
+
+def processes() -> list[Proc]:
+    """Every running process, whoever runs it, each read once. One that has ended is left out, a zombie too.
+    OSError when /proc itself cannot be listed: never an empty list."""
+    out = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        pid, stat_ = int(name), _proc_stat(int(name))
+        if stat_ is None or len(stat_[1]) < 2 or stat_[1][0] in ("Z", "X"):
+            continue
+        cwd: "str | None" = None
+        try:
+            cwd = _proc_cwd(pid)
+        except (FileNotFoundError, ProcessLookupError):
+            continue  # ended since it was listed
+        except OSError:
+            pass  # it hides its directory: the backends say what that means for a tool's own
+        out.append(Proc(pid, int(stat_[1][1]), stat_[0], cwd))
+    return out
+
+
+def look() -> "tuple[list[Proc], list[str]]":
+    """The running processes, and why they may not be all of the machine's."""
+    try:
+        procs = processes()
+    except OSError as e:
+        return [], [f"the running processes: /proc unreadable ({e.strerror or e})"]
+    why = _partial_view()
+    return procs, [f"every running process: {why}"] if why else []
+
+
+def _proc_self() -> str:
+    """The number /proc gives this process."""
+    return os.readlink("/proc/self")
+
+
+def _partial_view() -> "str | None":
+    """Why this script sees only part of the machine's processes, as in a sandbox, or None. The last sign
+    needs no knowledge of how a sandbox is made: Claude Code sets CLAUDECODE for what it runs, so one of the
+    ancestors is Claude Code, unless it is hidden or has ended."""
+    try:
+        me = _proc_self()
+    except OSError as e:
+        return f"/proc/self cannot be read ({e.strerror or e})"
+    if me != str(os.getpid()):
+        return f"/proc is of another set of process numbers (it gives {me} for {os.getpid()})"
+    if _comm(1) == "bwrap":
+        return "process 1 is bwrap, a sandbox"
+    if os.environ.get("CLAUDECODE"):
+        rows = _claude_rows()
+        if not any(_is_claude(pid, _comm(pid), rows) for pid in _ancestors()[1:]):
+            return ("CLAUDECODE is set and no ancestor of this process is Claude Code: this is a sandbox, or a shell "
+                    "that outlived its session (there, unset CLAUDECODE)")
+    return None
+
+
+def _comm(pid: int) -> str:
+    """The process's name, "" where it cannot be read."""
+    try:
+        return Path(f"/proc/{pid}/comm").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def _argv(pid: int) -> list[str]:
+    """The process's command line, [] where it has none or it cannot be read."""
+    try:
+        return [a for a in Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace").split("\0") if a]
+    except OSError:
+        return []
+
+
+def _ppid(pid: int) -> "int | None":
+    stat_ = _proc_stat(pid)
+    return int(stat_[1][1]) if stat_ and len(stat_[1]) > 1 else None
+
+
+def _ancestors() -> list[int]:
+    """This process, its parent and so on, process 1 too (a container's Claude Code can be that one)."""
+    out: list[int] = []
+    pid = os.getpid()
+    while pid and pid not in out and len(out) < 64:
+        out.append(pid)
+        pid = _ppid(pid) or 0
+    return out
+
+
+def _is_mine(pid: int) -> bool:
+    """Whether this user runs pid. /proc/<pid>'s owner does not say: it is root's for a process that hides
+    its directory, which is when this is asked. One that has ended is nobody's; one that cannot be asked is mine."""
+    try:
+        text = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace")
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    except OSError:
+        return True
+    m = re.search(r"^Uid:\s*(\d+)", text, re.MULTILINE)
+    return m is None or int(m.group(1)) == os.getuid()
+
+
+def _hidden(tool: str, pid: int) -> list[str]:
+    """The blind line for a tool's process whose directory nothing names: none where another user runs it."""
+    return [f"{tool} sessions: the directory of {_comm(pid) or tool} (pid {pid}) cannot be read"] if _is_mine(pid) else []
+
+
+# ----------------------------------------------------------------------------------------
 # The Gemini CLI backend (TD-109), on the facts read off Gemini CLI 0.64.0 on 2026-10-13
 # (docs/plans/2026-10-12-session-introspection-adapter.md in agent-cadence, *Gemini CLI, as
 # read*): ~/.gemini/projects.json maps an absolute path to a slug (the basename,
@@ -403,55 +563,40 @@ def gemini_chat_dirs(repo: "Path | str") -> list[tuple[Path, "str | None"]]:
     return out
 
 
-def _gemini_argv(pid: int) -> "list[str] | None":
-    """The pid's argv when it is a Gemini CLI process, else None."""
-    try:
-        comm = Path(f"/proc/{pid}/comm").read_text(encoding="ascii", errors="replace").strip()
-        if comm not in GEMINI_COMMS:
-            return None
-        argv = [a for a in Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace").split("\0") if a]
-    except OSError:
-        return None
+def _is_gemini(p: Proc) -> bool:
+    if p.comm not in GEMINI_COMMS:
+        return False
+    argv = _argv(p.pid)
     if not argv:
-        return None
+        return False
     if os.path.basename(argv[0]) == "gemini":
-        return argv
+        return True
     script = next((a for a in argv[1:] if not a.startswith("-")), "")
-    return argv if script.endswith("/bin/gemini") or script == "gemini" else None
+    return script.endswith("/bin/gemini") or script == "gemini"
 
 
-def _ppid(pid: int) -> "int | None":
-    try:
-        stat = Path(f"/proc/{pid}/stat").read_text(encoding="ascii", errors="replace")
-        return int(stat[stat.rindex(")") + 2:].split()[1])
-    except (OSError, ValueError, IndexError):
-        return None
-
-
-def gemini_live() -> list[dict]:
-    """Running Gemini CLI sessions, from /proc: one per process pair (the npm shim relaunches
-    itself as a child, so a gemini process whose parent is one is the same session and is
-    left out). The session id is not knowable from the process — no live registry, and the
-    chat file names no pid — so `id` is gemini:<pid>, which never matches a transcript."""
-    pids = set()
-    try:
-        for name in os.listdir("/proc"):
-            if name.isdigit() and _gemini_argv(int(name)) is not None:
-                pids.add(int(name))
-    except OSError:
-        return []
-    out = []
-    for pid in sorted(pids):
-        if _ppid(pid) in pids:
+def gemini_live(procs: list[Proc]) -> "tuple[list[dict], list[str]]":
+    """The Gemini CLI sessions among the processes, and the ones whose directory cannot be read: one per
+    process pair (the npm shim relaunches itself as a child, so a gemini process whose parent is one is the
+    same session and is left out). The session id is not knowable from the process — no live registry, and
+    the chat file names no pid — so `id` is gemini:<pid>, which never matches a transcript."""
+    mine = {p.pid: p for p in procs if _is_gemini(p)}
+    out: list[dict] = []
+    blind: list[str] = []
+    for pid, p in sorted(mine.items()):
+        if p.ppid in mine:
             continue
-        try:
-            cwd = os.readlink(f"/proc/{pid}/cwd")
-        except OSError:
-            cwd = ""
-        started = _proc_start_epoch(pid)
-        out.append({"tool": "gemini", "id": f"gemini:{pid}", "pid": pid, "cwd": cwd,
-                    **({"startedAt": started * 1000} if started is not None else {})})
-    return out
+        if p.cwd is None:
+            blind += _hidden("gemini", pid)
+            continue
+        out.append({"tool": "gemini", "id": f"gemini:{pid}", "pid": pid, "cwd": p.cwd, **_started(pid)})
+    return out, blind
+
+
+def _started(pid: int) -> dict:
+    """An item's startedAt (epoch ms), from the process."""
+    started = _proc_start_epoch(pid)
+    return {} if started is None else {"startedAt": started * 1000}
 
 
 def _gemini_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
@@ -637,13 +782,6 @@ def _codex_cwds(repo: "Path | str") -> list[tuple[str, "str | None"]]:
     return out
 
 
-def _codex_comm(pid: int) -> str:
-    try:
-        return Path(f"/proc/{pid}/comm").read_text(encoding="ascii", errors="replace").strip()
-    except OSError:
-        return ""
-
-
 def _codex_open_rollout(pid: int) -> "str | None":
     """The session id of the rollout pid holds open (the oldest, when its sub-agents hold
     their own too); None when its fds cannot be read."""
@@ -661,34 +799,24 @@ def _codex_open_rollout(pid: int) -> "str | None":
     return min(ids)[1] if ids else None
 
 
-def codex_live() -> list[dict]:
-    """Running Codex sessions, from /proc: each process whose comm is codex (the native
-    binary — the npm install's node shim is its parent and is not counted), a codex child
-    of a codex in the same cwd folded into it (one in another cwd is a session of its own).
+def codex_live(procs: list[Proc]) -> "tuple[list[dict], list[str]]":
+    """The Codex sessions among the processes, and the ones whose directory cannot be read: each process
+    whose comm is codex (the native binary — the npm install's node shim is its parent and is not counted), a
+    codex child of a codex in the same cwd folded into it (one in another cwd is a session of its own).
     The id is the rollout it holds open, else codex:<pid>.
     comm alone is the identity test, so another program named codex reads as a session:
     the guard then warns once too often, never too seldom."""
-    pids = set()
-    try:
-        for name in os.listdir("/proc"):
-            if name.isdigit() and _codex_comm(int(name)) == CODEX_COMM:
-                pids.add(int(name))
-    except OSError:
-        return []
-    def cwd_of(pid: int) -> str:
-        try:
-            return os.readlink(f"/proc/{pid}/cwd")
-        except OSError:
-            return ""
-    out = []
-    for pid in sorted(pids):
-        cwd, parent = cwd_of(pid), _ppid(pid)
-        if parent in pids and cwd_of(parent) == cwd:
+    mine = {p.pid: p for p in procs if p.comm == CODEX_COMM}
+    out: list[dict] = []
+    blind: list[str] = []
+    for pid, p in sorted(mine.items()):
+        if p.ppid in mine and mine[p.ppid].cwd == p.cwd:
             continue
-        started = _proc_start_epoch(pid)
-        out.append({"tool": "codex", "id": _codex_open_rollout(pid) or f"codex:{pid}", "pid": pid, "cwd": cwd,
-                    **({"startedAt": started * 1000} if started is not None else {})})
-    return out
+        if p.cwd is None:
+            blind += _hidden("codex", pid)
+            continue
+        out.append({"tool": "codex", "id": _codex_open_rollout(pid) or f"codex:{pid}", "pid": pid, "cwd": p.cwd, **_started(pid)})
+    return out, blind
 
 
 def _codex_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
@@ -844,7 +972,7 @@ def _grok_proc_home(pid: int) -> "Path | None":
         home = os.fsdecode(env[b"GROK_HOME"])
         if not home.startswith("/"):
             try:
-                home = os.path.join(os.readlink(f"/proc/{pid}/cwd"), home)
+                home = os.path.join(_proc_cwd(pid), home)
             except OSError:
                 return None
         return Path(os.path.normpath(home))
@@ -960,7 +1088,7 @@ def _grok_is(pid: int) -> bool:
     """Whether pid is a Grok Build process. comm is the name it was started by, cut to 15
     characters: grok through the install's link, grok-linux-x86_ by the binary's own path,
     agent through the install's other link (bin/agent) — so the binary itself is asked too."""
-    comm = _codex_comm(pid)
+    comm = _comm(pid)
     if comm == GROK_COMM or comm.startswith("grok-"):
         return True
     try:
@@ -973,11 +1101,7 @@ def _grok_argv(pid: int) -> "list[str] | None":
     """The pid's argv when it is a Grok Build process, else None."""
     if not _grok_is(pid):
         return None
-    try:
-        argv = [a for a in Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace").split("\0") if a]
-    except OSError:
-        return None
-    return argv or None
+    return _argv(pid) or None
 
 
 def _grok_role(argv: list[str]) -> str:
@@ -994,7 +1118,7 @@ def _grok_role(argv: list[str]) -> str:
 def _grok_cwd(pid: int, argv: list[str]) -> str:
     """The session's working directory: `--cwd <dir>` where the command line names one, else the process's."""
     try:
-        here = os.readlink(f"/proc/{pid}/cwd")
+        here = _proc_cwd(pid)
     except OSError:
         here = ""
     for i, a in enumerate(argv):
@@ -1033,7 +1157,8 @@ def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-basel
     row names that directory. comm and the binary are the identity test, so another program
     named grok reads as a session: the guard then warns once too often, never too seldom.
     A running leader may hold sessions whose clients have quit, in directories /proc does not
-    show, and a row naming a process /proc does not show running means the same: both are blind."""
+    show, and a row naming a process /proc does not show running means the same: both are blind. So is
+    a process whose directory neither a row, its command line nor /proc names (this user's alone)."""
     found = _grok_procs()
     if found is None:
         return [], ["grok sessions: /proc unreadable"]
@@ -1074,10 +1199,14 @@ def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-basel
                 named.append((sid, cwd))
         if not held or here and _codex_key(here) not in {cwd for _, cwd in named}:
             named.append((f"grok:{root}", here))  # the directory /proc shows is never dropped
-        started = _proc_start_epoch(root)
-        out += [{"tool": "grok", "id": sid, "pid": root, "cwd": cwd,
-                 **({"startedAt": started * 1000} if started is not None else {})} for sid, cwd in named]
+        if not all(cwd for _, cwd in named):
+            blind += _hidden("grok", root)
+        out += [{"tool": "grok", "id": sid, "pid": root, "cwd": cwd, **_started(root)} for sid, cwd in named if cwd]
     return out, blind
+
+
+# The tools whose sessions the processes alone name, each asked with the look; Grok Build reads its own.
+_PROC_BACKENDS = {"codex": codex_live, "gemini": gemini_live, "grok": lambda _procs: grok_live()}
 
 
 def _grok_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
@@ -1194,7 +1323,8 @@ def grok_format_note() -> "str | None":
 # its job is only to reject the obvious impostors a recycled pid produces (bash,
 # python, vite, sleep). Widen it rather than narrowing it: a name missing here
 # resurrects the false-conflict bug this filter exists to kill.
-SESSION_COMMS = {"claude", "node"}
+CLAUDE_COMM = "claude"
+SESSION_COMMS = {CLAUDE_COMM, "node"}
 
 # Clock skew allowance between the entry's startedAt (wall clock, written by the
 # session process) and the process start derived from /proc. Both come from the
@@ -1205,15 +1335,14 @@ START_SKEW_SEC = 120
 def _proc_start_ticks(pid: int) -> int | None:
     """Field 22 of /proc/<pid>/stat — process start in clock ticks since boot.
 
-    The comm field is parenthesized and may itself contain spaces or parens, so
-    split after the LAST ')'. Raw ticks, deliberately unconverted: this is the
-    unit the registry records, and comparing raw values avoids every rounding
-    and clock-correction question that converting to wall-clock introduces.
+    Raw ticks, deliberately unconverted: this is the unit the registry records,
+    and comparing raw values avoids every rounding and clock-correction question
+    that converting to wall-clock introduces.
     """
+    stat_ = _proc_stat(pid)
     try:
-        stat = Path(f"/proc/{pid}/stat").read_text(encoding="ascii", errors="replace")
-        return int(stat[stat.rindex(")") + 2:].split()[19])
-    except (OSError, ValueError, IndexError):
+        return int(stat_[1][19]) if stat_ else None
+    except (ValueError, IndexError):
         return None
 
 
@@ -1306,6 +1435,7 @@ def procfs_available() -> bool:
 
 
 def live_sessions() -> list[dict]:
+    """The registry's rows, in every home, whose process is not shown to have ended."""
     out = []
     for f in (f for reg in _claude_dirs("sessions")[0] for f in reg.glob("*.json")):
         try:
@@ -1320,14 +1450,60 @@ def live_sessions() -> list[dict]:
     return out
 
 
+def _claude_rows() -> dict[int, dict]:
+    """The live registry rows by pid. Where two homes hold one for a pid, the one whose procStart is the
+    process's wins: only that is exact (_pid_is_dead())."""
+    out: dict[int, dict] = {}
+    for row in live_sessions():
+        pid = _entry_pid(row)
+        if pid is not None and (pid not in out or _entry_proc_start(out[pid]) is None):
+            out[pid] = row
+    return out
+
+
+# argv[0] of a Claude Code started by its versioned path, whose comm is then the version. It runs the same
+# program as a search tool under that tool's name, which this does not match.
+CLAUDE_BY_VERSION_RE = re.compile(r"/claude/versions/[^/]+$")
+
+
+def _is_claude(pid: int, comm: str, rows: dict[int, dict]) -> bool:
+    """Whether a process is Claude Code: by its name, by a live registry row (an install whose comm is node),
+    or by the path it was started by."""
+    return comm == CLAUDE_COMM or pid in rows or bool(CLAUDE_BY_VERSION_RE.search((_argv(pid) or [""])[0]))
+
+
+def claude_live(procs: list[Proc]) -> "tuple[list[dict], list[str]]":
+    """The Claude Code sessions among the processes, and the ones whose directory cannot be read. The
+    process says where it works; its registry row, where it has one, gives the id and the start time, and
+    the directory of a process that hides its own. With no row the id is claude:<pid>, and a process whose
+    child is Claude Code in the same directory is a wrapper script, not a session."""
+    rows = _claude_rows()
+    mine = {p.pid: p for p in procs if _is_claude(p.pid, p.comm, rows)}
+    wrappers = {p.ppid for p in mine.values()
+                if p.ppid in mine and p.ppid not in rows and p.cwd is not None and mine[p.ppid].cwd == p.cwd}
+    out: list[dict] = []
+    blind: list[str] = []
+    for pid, p in sorted(mine.items()):
+        if pid in wrappers:
+            continue
+        row = rows.get(pid, {})
+        cwd = p.cwd or row.get("cwd")
+        if not (isinstance(cwd, str) and cwd):
+            blind += _hidden("claude", pid)
+            continue
+        out.append({**_started(pid), **row, "tool": "claude", "id": row.get("sessionId") or f"claude:{pid}", "pid": pid, "cwd": cwd})
+    return out, blind
+
+
 REGISTRY_SETTLE_S = 5  # a registry file younger than this may still be being written
 
 
 def registry_format_note() -> str | None:
     """TD-050 canary: the session registry is an undocumented Claude Code internal
     (verified against Claude Code 2.1.280). When the NEWEST settled entry does not parse as
-    a session, the format moved — and the anchor guard, the reaper's idle gate and
-    list_sessions all degrade to "nobody is here" without a word. Judged on the newest
+    a session, the format moved — and a session's id, the directory of a process that hides
+    its own and a session whose process is named node are lost without a word (with no /proc,
+    every session is). Judged on the newest
     file older than REGISTRY_SETTLE_S, never on this session's own entry (written as the
     session starts, racing the hooks) and never on "any file parses" (one stale entry in the
     old format would mask a change forever); a file younger than that may be mid-write. Each
@@ -1352,43 +1528,32 @@ def _registry_note(reg: Path) -> str | None:
     except (json.JSONDecodeError, OSError):
         pass
     return (f"⚠ the newest entry in Claude Code's session registry ({newest}) does not read as a "
-            "session — its format may have changed (verified against 2.1.280). Until the scripts "
-            "are updated, the anchor guard, the reaper's idle gate and list_sessions see no sessions.")
+            "session — its format may have changed (verified against 2.1.280). Until the scripts are updated, "
+            "the anchor guard and list_sessions cannot name a session's id, or see one whose process is named node; "
+            "on a machine with no /proc they see none.")
 
 
 def _ancestor_pids() -> set[int]:
-    """Pids identifying THIS session: us up to our own claude process, via /proc.
+    """Pids identifying THIS session: us up to our own Claude Code process, via /proc.
 
-    The hook runs as a descendant of the claude process, so the session that
+    The hook runs as a descendant of that process, so the session that
     spawned it is always an ancestor. The walk stops at (and includes) the
-    first ancestor whose comm is "claude" (or "codex", TD-102) — that one is our session; anything
-    ABOVE it is foreign, possibly a different claude session that spawned the
+    first ancestor that is Claude Code by live()'s own test (or codex, TD-102) — that one is
+    our session; anything ABOVE it is foreign, possibly a different session that spawned the
     shell this one was started from, and excluding it would silently suppress
-    a genuine conflict. If no claude ancestor is identifiable (no /proc, or a
-    wrapper changes comm), the walk runs to the top — over-inclusive fallback,
-    trading the rare nested-session false negative for never regressing the
-    /resume fix. On systems without /proc entirely the walk stops at the first
-    miss and returns whatever it collected (worst case just our own pid — the
-    pre-fix behavior, never worse).
+    a genuine conflict. If no such ancestor is identifiable (no /proc, or a hook run
+    before a node install's registry row is written), the walk runs to the top — over-inclusive
+    fallback, trading the rare nested-session false negative for never regressing the
+    /resume fix. On systems without /proc entirely it is just our own pid — the
+    pre-fix behavior, never worse.
     """
+    rows = _claude_rows()
     pids: set[int] = set()
-    pid = os.getpid()
-    while pid > 1 and pid not in pids and len(pids) < 64:
+    for pid in _ancestors():
         pids.add(pid)
-        try:
-            comm = Path(f"/proc/{pid}/comm").read_text(encoding="ascii", errors="replace").strip()
-        except OSError:
-            comm = ""
-        if comm in ("claude", CODEX_COMM) and pid != os.getpid():
+        comm = _comm(pid)
+        if pid != os.getpid() and (comm == CODEX_COMM or _is_claude(pid, comm, rows)):
             break  # our own session process — its ancestors are not us
-        try:
-            status = Path(f"/proc/{pid}/status").read_text(encoding="ascii", errors="replace")
-        except OSError:
-            break
-        m = re.search(r"^PPid:\s*(\d+)", status, re.MULTILINE)
-        if not m:
-            break
-        pid = int(m.group(1))
     return pids
 
 

@@ -30,9 +30,24 @@
 #            be reaped), bar a short allowlist of derived paths — see IGNORED;
 #            the same inside every checked-out submodule, whose commits must all
 #            be on a remote — see SUBMODULES
-#   idle     no live Claude session has its cwd inside the worktree
+#   idle     no process works in it: a session of any tool and any login, a shell, an
+#            editor, a server — see IN USE
 #   unlocked Claude Code locks worktrees it created; a lock means someone owns it
 #   nested   nothing inside it belonging to ANOTHER repo holds unsaved work
+#
+# IN USE (TD-493)
+# ---------------
+# A worktree is in use when a process's working directory is that worktree or inside
+# it, whoever runs the process. /proc says so for all of them at once, so no login's
+# folder is asked and no session is one this script cannot name. A session that stays
+# in its own directory and works in a second worktree is seen there only while one of
+# its commands runs. Under a worktree whose work has landed and that is clean, the report
+# names each process, `in use by: node (pid 4242)`: one left behind by a session that has
+# ended keeps the worktree until it stops. Never its command line, which can hold a secret.
+#
+# Where the processes cannot answer — no /proc (macOS), a sandbox that shows only part
+# of them, a session whose directory cannot be read — nothing is removed, and the
+# warning says why (agent_sessions.py, working()).
 #
 # THE `nested` CHECK, AND WHY `clean` COULD NOT COVER IT
 # ------------------------------------------------------
@@ -228,7 +243,7 @@ cd "$CLONE_ROOT" || exit 0
 # logic. So: $CLONE_ROOT/scripts/<name> first — exactly what a consumer always
 # used — then the main checkout's copy at THIS script's repo-relative directory
 # (files/scripts/ in agent-cadence itself, where scripts/ does not exist and a
-# hardcoded path left the reaper blind to hydrate and the registry, TD-038),
+# hardcoded path left the reaper blind to hydrate and the sessions, TD-038),
 # and only then the copy beside this one.
 REL=""
 case "$HERE/" in "${TOP:-/nonexistent}"/*) REL="${HERE#"$TOP"}"; REL="${REL#/}" ;; esac
@@ -241,7 +256,7 @@ sibling() {
 }
 HYDRATE="$(sibling hydrate_worktree.sh)"
 CADENCE_PY="$(sibling check_cadence.py)"
-ANCHOR_DIR="$(dirname "$(sibling check_anchor.py)")"
+ADAPTER_DIR="$(dirname "$(sibling agent_sessions.py)")"
 
 # Default branch — cadence.md §9 "Default-branch rule". Parity: this function is copied
 # verbatim into pre-push, reap_worktrees.sh, open_worktree.sh and hydrate_worktree.sh,
@@ -270,15 +285,17 @@ LOCKED="$(git worktree list --porcelain | awk '
     /^locked/     { print p }
 ')"
 
-# Live-session cwds, reusing the anchor guard rather than re-deriving liveness —
-# it corroborates each registry pid against /proc procStart, which is the subtle
-# part.
+# Which process works in which directory (header: IN USE), from the session adapter,
+# one look for the whole run: a line `<pid>\t<name>\t<directory>/` for each. The
+# directory is last and ends in a slash, so a tab or a space in it is not lost to
+# `read`. A newline in it, and any control character in the name, is a `?`.
 #
 # EVERY failure here must produce the __UNKNOWN__ sentinel, because the fallback
-# for "I don't know who's live" has to be "don't delete anything". The two
+# for "I don't know who's there" has to be "don't delete anything". The two
 # halves that guarantee it:
-#   - the `except Exception` inside, for anything the python raises;
-#   - the `|| LIVE_CWDS=__UNKNOWN__` outside, for the interpreter not running at
+#   - the `except Exception` inside, for anything the python raises, whose reason
+#     follows the sentinel;
+#   - the `|| IN_USE=__UNKNOWN__` outside, for the interpreter not running at
 #     all. Without it the substitution yields an empty string with stderr
 #     swallowed, no sentinel appears, and every worktree reads idle=yes —
 #     including ones with a live session in them.
@@ -286,35 +303,27 @@ LOCKED="$(git worktree list --porcelain | awk '
 # genuinely redundant — mutation testing showed the `||` already covers the
 # missing-interpreter case, and an unreachable branch no test can pin is a
 # liability rather than defence in depth.
-LIVE_CWDS="$(ANCHOR_DIR="$ANCHOR_DIR" python3 - <<'PY' 2>/dev/null
+IN_USE="$(ADAPTER_DIR="$ADAPTER_DIR" python3 - <<'PY' 2>/dev/null
 import os, sys
-sys.path.insert(0, os.environ["ANCHOR_DIR"])
+sys.path.insert(0, os.environ["ADAPTER_DIR"])
+def plain(b):
+    return bytes(c if c >= 32 and c != 127 else 63 for c in b)
 try:
-    # A MISSING or UNREADABLE registry is not the same fact as an EMPTY one:
-    # empty means "nobody is working", the other two "this machine cannot tell
-    # you". The session adapter (agent_sessions.py, TD-100) keeps them apart —
-    # a tool the repo lists that it cannot look at comes back in `blind`, never
-    # as an empty list — and its listdir probe is the one that caught chmod 000
-    # on a populated registry reading as empty, which reaped a live worktree in
-    # review. Any blind tool turns into the sentinel: nothing is reaped.
-    from agent_sessions import live, procfs_available
-    # No procfs: liveness is undeterminable, so idleness is too (TD-043).
-    if not procfs_available():
-        raise RuntimeError("no procfs")
-    seen = live(os.getcwd())
+    from agent_sessions import cannot_see, working
+    # What could not be looked at is not the same fact as nobody there: anything in
+    # `blind` turns into the sentinel, and nothing is reaped.
+    seen = working(os.getcwd())
     if seen.blind:
-        raise RuntimeError("; ".join(seen.blind))
-    for s in seen.items:
-        cwd = s.get("cwd")
-        if cwd:
-            print(cwd)
-except Exception:
-    print("__UNKNOWN__")
+        raise RuntimeError(cannot_see(seen))
+    out = [b"%d\t%s\t%s/" % (s["pid"], plain(os.fsencode(s["name"])) or b"?", os.fsencode(os.path.realpath(s["cwd"])).replace(b"\n", b"?")) for s in seen.items]
+except Exception as e:
+    out = [b"__UNKNOWN__ " + plain(str(e).encode("utf-8", "replace"))]
+sys.stdout.buffer.write(b"\n".join(out))
 PY
-)" || LIVE_CWDS="__UNKNOWN__"
+)" || IN_USE="__UNKNOWN__ python3 did not run"
 
-if [[ "$LIVE_CWDS" == *__UNKNOWN__* ]]; then
-    echo "warn: could not read the live-session registry — not reaping anything" >&2
+if [[ "$IN_USE" == __UNKNOWN__* ]]; then
+    echo "warn: ${IN_USE#__UNKNOWN__ }, so whether a worktree is in use is unknown — not reaping anything" >&2
     REAP=0
 fi
 
@@ -473,12 +482,12 @@ reapable_subs=()
 report=""
 unseen=0          # worktrees not looked at, or not to the end, when the time ran out
 
-# Resolved once, not once for each worktree (TD-362: a process per live session per worktree).
 ROOT_REAL="$(realpath "$CLONE_ROOT")"
-LIVE_REAL=()
-while read -r c; do
-    [[ -n "$c" ]] && LIVE_REAL+=("$(realpath "$c" 2>/dev/null)/")
-done <<< "$LIVE_CWDS"
+USE_DIR=()        # the directory a process works in, resolved, with a slash at its end
+USE_NAME=()       # and what the report calls that process
+while IFS=$'\t' read -r pid name dir; do
+    [[ -n "$dir" ]] && { USE_DIR+=("$dir"); USE_NAME+=("$name (pid $pid)"); }
+done <<< "$IN_USE"
 
 # at_of <worktree>: the commit and the branch it is on, one word each.
 at_of() { git -C "$1" rev-parse HEAD --abbrev-ref HEAD 2>/dev/null | tr '\n' ' '; }
@@ -486,7 +495,7 @@ at_of() { git -C "$1" rev-parse HEAD --abbrev-ref HEAD 2>/dev/null | tr '\n' ' '
 # judge <n>: every check but landed on the n-th worktree, and its row and verdict.
 wt_path=(); wt_real=(); wt_branch=(); wt_landed=(); wt_at=(); rows=()
 judge() {
-    local i="$1" n b c row="" blockers subblockers clean idle unlocked nested nested_pid verdict dirt ask
+    local i="$1" n b row="" in_use="" blockers subblockers clean idle unlocked nested nested_pid verdict dirt ask
     path="${wt_path[$i]}"; path_real="${wt_real[$i]}"; branch="${wt_branch[$i]}"; landed="${wt_landed[$i]}"
 
     # clean: untracked scratch counts, because reaping it destroys it.
@@ -536,17 +545,17 @@ judge() {
         clean="gone"
     fi
 
-    # When the registry could not be read, idleness is UNKNOWN, not yes — a
+    # When the processes could not be read, idleness is UNKNOWN, not yes — a
     # field that reads confident over a dead signal is the same shape as the
     # clean=yes lie the `gone` state exists to prevent. Reaping is already
     # disabled in that state; `?` also fails the reapable gate below.
-    if [[ "$LIVE_CWDS" == *__UNKNOWN__* ]]; then
+    if [[ "$IN_USE" == __UNKNOWN__* ]]; then
         idle="?"
     else
         idle="yes"
-        for c in ${LIVE_REAL[@]+"${LIVE_REAL[@]}"}; do
-            case "$c" in
-                "$path_real"/*) idle="no" ;;
+        for n in "${!USE_DIR[@]}"; do
+            case "${USE_DIR[$n]}" in
+                "$path_real"/*) idle="no"; in_use+="${in_use:+, }${USE_NAME[$n]}" ;;
             esac
         done
     fi
@@ -603,6 +612,9 @@ judge() {
         while IFS= read -r b; do
             row+="      submodule, would be destroyed: $b"$'\n'
         done <<< "$subblockers"
+    fi
+    if [[ -n "$in_use" && "$clean" == "yes" && ( "$landed" == "yes" || "$landed" == "since" ) ]]; then
+        row+="      in use by: $in_use"$'\n'
     fi
     rows[i]="$row"
 }
