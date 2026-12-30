@@ -6,47 +6,15 @@
  "holder": null,
  "branch": "build-td-492",
  "pr": 615,
- "entered_at": "2026-12-30T04:23:25Z",
+ "entered_at": "2026-12-30T17:54:43Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Split it": "build",
-  "Go on both as they stand": "build",
-  "Running sessions only": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "165e4e85740d-60297ef81dc765a7",
-  "ask": "Shall we split this design in two, and settle how running sessions are found before the list of past ones?",
-  "context": "The design is written and reviewed in four rounds (#615); the counted verdict is Hold: split or narrow, confirmed by an independent judge, and the Go is the person's",
-  "answers": {
-   "Split it \u2014 a session makes running sessions a design of its own, has it reviewed, and asks you again; the list follows": "build",
-   "Go on both as they stand \u2014 a session records your Go and lands the design, and sessions build both parts and check the two unreviewed fixes": "build",
-   "Running sessions only \u2014 a session takes the list out of the design, has the rest reviewed, and asks you again": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A second login of a coding tool keeps its sessions in its own folder, so our checks can miss them and the clean-up can remove a worktree in use. The design asks each running session for its folder, and has ShiftLead list the folders of past ones. You asked whether such a list should exist. The design says yes.",
-   "rounds": [],
-   "open": "Two late fixes have had no design review. The list needs a piece of work in ShiftLead, not asked for yet. Everything builds on pull request",
-   "links": [
-    "[Pull request #615](https://github.com/ShiftLead/agent-cadence/pull/615)"
-   ],
-   "full": "The design is written and reviewed in four rounds (#615); the counted verdict is Hold: split or narrow, confirmed by an independent judge, and the Go is the person's",
-   "recommend": "Split it",
-   "because": "The part on running sessions protects work in use and was changed in every review round, while the list is less urgent.",
-   "by": "ao-agent-cadence-build-td-492"
-  },
-  "at": "2026-12-30T04:59:38Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Something else: Split it. For running sessions, start from `git worktree list` and check whether any process is working in each worktree, and use login folders only where that cannot answer. The list of past sessions follows separately.",
  "verdicts": {},
  "history": [
   {
@@ -96,6 +64,15 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-30T04:59:38Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Something else: Split it. For running sessions, start from `git worktree list` and check whether any process is working in each worktree, and use login folders only where that cannot answer. The list of past sessions follows separately.",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-30T17:54:43Z"
   }
  ],
  "intent": null,
@@ -107,5 +84,7 @@
   "ao-agent-cadence-build-td-492": {}
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
