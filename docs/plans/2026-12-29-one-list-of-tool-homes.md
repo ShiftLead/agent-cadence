@@ -35,17 +35,17 @@ Chosen: **2 for live sessions and 6 for past ones.** Option 2 alone is worth hav
 
 ## Decision
 
-Proposed: **yes, there is a list, and it is for past sessions.** What is live is never judged from it, so no fault in it can let a live worktree be removed or keep the reaper from its work. It is read beside today's defaults, pattern and setting and never in place of them, so no session found without the file is lost with it.
+Proposed: **yes, there is a list, and it is for past sessions.** For live sessions it can only add one: nothing wrong with it hides a session that the processes show, or makes the answer *cannot see*, which would keep the reaper from its work. It is read beside today's defaults, pattern and setting and never in place of them, so no session found without the file is lost with it. Two answers change with no file, both for Codex and Grok Build (section 3, rows for the variable).
 
 **A tool's home**, below, is the folder that holds its files: the variable's folder, and for Gemini CLI the `.gemini` in it. *There*, *missing* and *each once* are always said of that folder, links resolved.
 
 ### 1. Live sessions
 
-- **Claude Code** gains the homes of its running processes: for each process of this user whose command is one of `SESSION_COMMS`, the `CLAUDE_CONFIG_DIR` in its environment, where that is an absolute path. Its register is read like any other home's.
-  - Only a process whose `HOME` is this script's own `HOME` counts. That keeps the machine's real sessions out of a test, which sets a `HOME` of its own; #613 left processes out for that reason.
-  - A home that is not there is passed over. On a host this is what a container's process looks like: its path is one inside the container.
+- **Claude Code** gains the homes of its running processes: for each process of this user whose command is one of `SESSION_COMMS`, the `CLAUDE_CONFIG_DIR` in its environment, a relative one taken from the process's working directory, as Grok Build's is today. Its register is read like any other home's.
+  - Only a process whose `HOME` is this script's own `HOME` counts. That keeps the machine's real sessions out of a test, which sets a `HOME` of its own; #613 left processes out for that reason. (It also has the suites unset `CLAUDE_CONFIG_DIR`, which a test's own stand-in process would inherit.)
+  - A home that is not there is passed over. A container's process, seen from the host, is dropped by one rule or the other: its `HOME` and its paths are those inside the container.
   - A process of this user that is still running and whose environment cannot be read makes Claude Code's live sessions *cannot see*.
-- **Claude Code's registers in listed homes** (section 2) are read too. That helps a script run under a changed `HOME`, as ShiftLead's Grok Build sessions are. Nothing about the list makes the answer *cannot see*.
+- **Claude Code's registers in listed homes** (section 2) are read too. That helps a script run under a changed `HOME`, as ShiftLead's Grok Build sessions are. A register that cannot be read, in a home known from the list alone, is passed over, since a session running there names the home itself and then it is *cannot see*. So nothing about the list makes the live answer *cannot see*.
 - **Gemini CLI, Codex and Grok Build** are found in `/proc` as today, but where **any** of the tool's homes is there, the listed ones included, and not only the default. Where none is, it is *cannot see* as today.
 - **Grok Build's register of open sessions** is read in the homes it is read in today, and in none known from the list alone. A row left by a crash is *cannot see* until someone removes it, and a home nobody uses would keep the reaper from its work for good. A running Grok Build names its own home.
 - **The reaper's warning** prints why it could not see. Today it says only that the register could not be read.
@@ -85,7 +85,7 @@ Proposed: **yes, there is a list, and it is for past sessions.** What is live is
 One function answers for all four tools: the homes to read, each once, where each was named, and why the answer may be short. In order:
 
 1. the default, always. Today Codex's is read only where the variable is unset, and so is Grok Build's unless a running process or `grok-homes` names it;
-2. the folder the tool's variable names in this process. Gemini CLI's is new. A relative value is not read and is *cannot see*, as #613 has it;
+2. the folder the tool's variable names in this process. Gemini CLI's is new. A relative value is not read and is *cannot see*, as #613 has it (Codex's and Grok Build's is read today, from whatever directory the script is in);
 3. the running processes' homes, for Claude Code (section 1) and Grok Build;
 4. the file's;
 5. Claude Code's `~/.claude-*`, and Grok Build's `grok-homes`.
@@ -105,12 +105,12 @@ One function answers for all four tools: the homes to read, each once, where eac
 | an entry's `folder` is missing or no absolute path | *cannot see*, for its tool; the others are read |
 | an entry's `tool` is not one of ours | skipped, and no fault, since a launcher may know a tool this version does not; `--homes` shows it as *no backend*, which is how a misspelled name is found |
 | a listed home is missing | *cannot see*, for its tool; if `forgotten`, nothing |
-| any home is there and cannot be opened | *cannot see*, for its tool |
+| a home is there, and it or its session folder (`projects/`, `.gemini/tmp/`, `sessions/`), or a folder or file in that which today makes the answer short, cannot be read | *cannot see*, for its tool, whatever the other homes give |
 | a home is there and holds no sessions yet | nothing: it is empty, but for the two rows below |
 | `~/.claude` is there with no `projects/` | *cannot see*, as in #613; but nothing where the file lists another Claude Code home that has one and does not list `~/.claude` |
 | no home of Claude Code has a `projects/`, or none of Gemini CLI's a `tmp/` | *cannot see*, as today |
 | no home of the tool is there | *cannot see*, as today |
-| any other home is missing: a default, a variable's, a process's | nothing; `grok-homes` as today |
+| any other home is missing: a default, a variable's, a process's | nothing (Codex's and Grok Build's variable's is *cannot see* today); `grok-homes` as today |
 
 - The container above is why `~/.claude` has its exception: ShiftLead's logins are elsewhere there, and it would say *cannot see* for ever. Where the file does list `~/.claude`, an empty one is a fault.
 - **The line names the file, its `written_by` and the folder.** For a higher `format` it says to move the repo's pin, since the file is right and the reader old.
@@ -143,7 +143,7 @@ The file speaks for the machine it is on, as `~/.config` does (§9.10 says never
 - One launcher owns the file. Two on one machine would overwrite each other.
 - A stale file can outlive its launcher. Where a folder it names is later deleted, past sessions are *cannot see* until the file is deleted, and the line names it.
 - A login missing from the file, by a launcher's fault, has its past sessions as unseen as today, and nothing says so. Its live ones are seen.
-- A script run under a changed `HOME` sees no running process's home, and goes by the list and the other sources.
+- A script run under a changed `HOME` sees no running Claude Code's home, and goes by the list and the other sources. Grok Build's are read whatever the `HOME`, as today.
 - More homes are read, so the index takes longer: Codex's store most, since the first line of every session file is read.
 
 ## Revisit triggers
