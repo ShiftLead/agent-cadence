@@ -69,7 +69,12 @@ has "1f every ending of a Markdown file has the general limit" "a.markdown — 5
 new; printf '\xef\xbb\xbf# Big\r\n\r\nx y\r\n' | put a.md; echo x | put gone.md; printf 'a\0b a.md' | put blob; conf '[docs.section-words]' '"*.md" = 1'
 git -C "$R" add -A; rm "$R/gone.md"; out=$(PATH="$TMP/bin:$PATH" python3 "$SCRIPT" --repo "$R" 2>&1); rc=$?
 has "1g a byte order mark and CRLF hide no heading; a deleted file is passed over; a file that is no text names nothing" 'a.md:1 — 4 words, limit 1: section "Big"' "Named nowhere: 1 document and 1 section"
+printf 'Older\r\n-----\r\nx y z\r\n' | put a.md; git -C "$R" add -A; out=$(PATH="$TMP/bin:$PATH" python3 "$SCRIPT" --repo "$R" 2>&1); rc=$?
+has "1g2 nor does CRLF hide one of the older form" 'a.md:1 — 5 words, limit 1: section "Older"'
 lacks "1h and the deleted file is in no list" "gone.md"
+
+conf '[docs.words]' '"**/*.md" = 9'; { echo '# M'; words 50; } | put a.markdown; run
+has "1i and a repo's line for .md moves it for the others" "a.markdown — 52 words, limit 9"
 
 # 2. whose line wins
 new; for f in docs/a.md docs/deep/b.md docs/c.md docs/d.md; do { echo '# T'; words 100; } | put "$f"; done
@@ -167,8 +172,9 @@ lacks "5a a link, a path from the root, in a program or an address, names one" n
 new; conf '[docs.section-words]' '"docs/d.md" = 500'
 printf '# D\n## 3 Kept\nSome **words that stay** here. §3 *Gone from here*\n\n| Page | **a control** |\n' | put docs/d.md
 printf '§3 *Kept* §3 *Words that stay* §3 *Page: a control* §3 *Gone away* §3 *Words that stay.* §3 *Words that…* §9 *Not a section*\n`§3 *In code*`\n\na stray ` here\n\n§3 *After a stray*\n\nand ` there\n' | put docs/o.md
+printf '```\ncode\n\nmore\n```\n§3 *Between blocks*\n```\nx\n```\n' | put docs/p.md
 printf '# §3 *Gone\n# too*\n' | put src/a.py; echo '§3 *A record*' | put docs/ledger/TD-1.md; run
-has "6 a title that the document with that number does not hold is dead" "Dead references: 4" "docs/o.md:6: §3 *After a stray*" "docs/o.md:1: §3 *Gone away*: no such title in docs/d.md" \
+has "6 a title that the document with that number does not hold is dead" "Dead references: 5" "docs/p.md:6: §3 *Between blocks*" "docs/o.md:6: §3 *After a stray*" "docs/o.md:1: §3 *Gone away*: no such title in docs/d.md" \
   "src/a.py:1: §3 *Gone too*" "docs/d.md:3: §3 *Gone from here*"
 lacks "6a not one it holds anywhere, a number of no section, one in code, or one in the ledger" "*Kept*" "stay*" "control*" "*Not a" "*In code*" "*A record*"
 
