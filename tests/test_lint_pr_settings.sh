@@ -161,7 +161,9 @@ def wide(comment):
 # the first `noqa` over a file decides, even one ruff cannot read, and none of these spaces is one to ruff (tried on 0.16.3, TD-483)
 whole = {"# ruff: noqa- # ruff: noqa": set(), "# ruff: noqa: F401. # ruff: noqa: F401": set(), "# flake8: noqa- # ruff: noqa": set(), "# ruff: noqa: F811 # ruff: noqa: F401": {"F811"},
          "# noqa- # ruff: noqa": {""}, "# ruff: x # ruff: noqa": {""}, "# ruff: noqa # ruff: noqa-": {""}, "#\x1cruff: noqa # ruff: noqa": {""},
-         "#\x1cruff: noqa": set(), "# ruff\x1c: noqa": set(), "# ruff:\x1cnoqa: F401": set(), "# ruff: file-ignore\x1c[F401]": set(), "# ruff:\x1fignore[F401]": set(), "# ruff: ignore[F401\x1c]": set(), "# ruff: ignore[F401]": F}
+         "#\x1cruff: noqa": set(), "# ruff\x1c: noqa": set(), "# ruff:\x1cnoqa: F401": set(), "# ruff: file-ignore\x1c[F401]": set(), "# ruff:\x1fignore[F401]": set(), "# ruff: ignore[F401\x1c]": set(), 
+         "#\x1cruff: file-ignore[F401]": set(), "# ruff\x1c: disable[F401]": set(), "# ruff:\x1cfile-ignore[F401]": set(), "#\x1cruff: ignore[F401]": set(), "# ruff\x1c: ignore[F401]": set(),
+         "# ruff\x1c: noqa # ruff: noqa": {""}, "# ruff:\x1cnoqa # ruff: noqa": {""}, "# ruff: ignore[F401]": F}
 wrong += [c for c, want in whole.items() if wide(c) != want]
 sys.exit(f"read wrongly: {wrong}" if wrong else 0)
 P
