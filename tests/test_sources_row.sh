@@ -104,6 +104,14 @@ st=$(lost merged "$MOVED"); [ "${st%% *}" = na ] && grep -q "not checked: 000000
 st=$(lost merged "$MOVED" no-commit); [ "${st%% *}" = unknown ] && grep -q "gave no commit" <<< "$st" \
   && ok "3k merged, the forge giving no commit: unknown" || bad "3k: $st"
 
+# TD-485: the sources row looks for what went too, since a source list moved out of docs/ is listed by its new name alone
+topic; entry 2 "event (paged)" "$GATE"; commit; WAS=$(git -C "$R" rev-parse origin/main)
+git -C "$R" push -q origin topic:main 2>/dev/null; git -C "$R" fetch -q origin
+topic; mkdir -p "$R/old"; git -C "$R" mv docs/ledger/log-sources.toml old/sources.toml; commit "move away"
+st=$(row sources open); [ "${st%% *}" = fail ] && grep -q "TD-002: event (paged) names source pager" <<< "$st" \
+  && ok "3l the source list moved out of docs/: the sources row fails the gate it leaves undeclared" || bad "3l: $st"
+git -C "$R" push -q -f origin "$WAS:main" 2>/dev/null; git -C "$R" fetch -q origin
+
 topic; printf '[repos."*"]\n' >> "$R/docs/ledger/log-sources.toml"; commit
 st=$(row sources open); [ "${st%% *}" = fail ] && grep -q "host-only key" <<< "$st" \
   && ok "4a a host-only key in log-sources.toml: refused, the row fails" || bad "4a: $st"

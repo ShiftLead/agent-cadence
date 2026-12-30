@@ -36,14 +36,14 @@ reads() { mkdir -p "$TMP/cache/agent-cadence/trees/$1/files/scripts/ledgerboard"
 OLD=$(printf 'a%.0s' {1..40}); NEW=$(printf 'b%.0s' {1..40}); GONE=$(printf 'c%.0s' {1..40}); reads "$OLD" 2; reads "$NEW" 4
 
 chk() { (cd "$M" && python3 "$S/ledger.py" --check --since origin/main "$@" 2>&1); }
-row() {  # row <open|merged> <sha>: "<status>|<detail>", then a line for each clone fetched
+row() {  # row <open|merged> <sha>: "<status>|<detail>", then a line of the other repos' clones fetched (its own is, for its base, TD-485)
   (cd "$M" && python3 - "$S" "$1" "$2" 2>&1 <<'PY'
 import os, sys
 sys.path.insert(0, sys.argv[1])
 import check_cadence as C
 real, fetched = C.run, []
 def run(cmd, cwd=None, env=None):
-    if "fetch" in cmd:
+    if "fetch" in cmd and os.path.realpath(cwd) != os.path.realpath(os.getcwd()):
         fetched.append(os.path.basename(cwd))
     return real(cmd, cwd=cwd, env=env)
 C.run = run
