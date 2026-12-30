@@ -290,7 +290,8 @@ down "$P"; rm -rf "$HOME/.claude"
 f9=0
 mkdir -p "$TMP/npm/bin"; cp "$idle" "$TMP/npm/bin/gemini"
 for t in codex gemini grok; do
-    if [ "$t" = gemini ]; then up "$R" "$TMP/bin/node" "$TMP/npm/bin/gemini"; else up "$R" "$TMP/bin/$t" "$idle"; fi
+    if [ "$t" = gemini ]; then up "$R" "$TMP/bin/node" "$TMP/npm/bin/gemini";
+    else GROK_HOME="$TMP/quiet-grok" up "$R" "$TMP/bin/$t" "$idle"; fi  # a home of its own: every run on the machine that lists grok reads a running one's
     for q in live working; do
         out=$(CADENCE_AGENTS="claude,$t" ask $q "hide($P)")
         has "$out" "^blind: $t sessions: the directory of .* (pid $P) cannot be read" || { bad "9 $t listed, $q(): $out"; f9=1; }
@@ -342,10 +343,10 @@ A.processes = none'
 few='def few(pid): raise OSError(24, "Too many open files")
 A.%s = few'
 for f in _read_stat _proc_cwd; do
-    has "$(ask working "$(printf "$few" $f)")" "^blind: the running processes: /proc unreadable (Too many open files)" \
+    has "$(ask working "$(printf "$few" $f)")" "^blind: the running processes: /proc cannot be read (Too many open files" \
         && ok "13a $f() out of file descriptors: cannot see" || bad "13a $f: $(ask working "$(printf "$few" $f)")"
 done
-has "$(ask working "$lost")" "^blind: the running processes: /proc unreadable" && has "$(ask live "$lost")" "^blind: the running processes: /proc unreadable" \
+has "$(ask working "$lost")" "^blind: the running processes: /proc cannot be read" && has "$(ask live "$lost")" "^blind: the running processes: /proc cannot be read" \
     && ok "13 /proc that cannot be listed: cannot see" || bad "13: $(ask working "$lost")"
 
 echo "---- $PASS passed, $FAIL failed"

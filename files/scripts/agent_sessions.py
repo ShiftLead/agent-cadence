@@ -417,7 +417,7 @@ def processes() -> list[Proc]:
         try:
             comm, fields = _read_stat(pid)
         except (FileNotFoundError, ProcessLookupError, PermissionError, ValueError):
-            continue
+            continue  # ended, or another user's
         if len(fields) < 2 or fields[0] in ("Z", "X"):
             continue
         cwd: "str | None" = None
@@ -427,6 +427,8 @@ def processes() -> list[Proc]:
             continue  # ended since it was listed
         except PermissionError:
             pass  # it hides its directory: the backends say what that means for a tool's own
+        except OSError as e:
+            raise OSError(e.errno, f"{e.strerror}, for {comm}, pid {pid}") from e
         out.append(Proc(pid, int(fields[1]), comm, cwd))
     return out
 
@@ -436,7 +438,7 @@ def look() -> "tuple[list[Proc], list[str]]":
     try:
         procs = processes()
     except OSError as e:
-        return [], [f"the running processes: /proc unreadable ({e.strerror or e})"]
+        return [], [f"the running processes: /proc cannot be read ({e.strerror or e})"]
     why = _partial_view()
     return procs, [f"every running process: {why}"] if why else []
 
