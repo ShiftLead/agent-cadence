@@ -113,13 +113,35 @@ grep -q "started: from the second login" <<< "$out" && grep -q "resume: *CLAUDE_
     && ok "8c list_sessions shows it, and resumes it in its own home" || bad "8c: $out"
 csession "$HOME/.claude/projects/$MD" cccc "from the first login"
 grep -q "resume: *claude --resume cccc" <<< "$(python3 "$S/list_sessions.py" --repo "$CH" 2>&1)" && ok "8c' one in ~/.claude is resumed as before" || bad "8c'"
+grep -q "resume: *env -u CLAUDE_CONFIG_DIR claude --resume cccc" <<< "$(CLAUDE_CONFIG_DIR="$ALT" python3 "$S/list_sessions.py" --repo "$CH" 2>&1)" && ok "8c'' and from a shell on the second login, without its CLAUDE_CONFIG_DIR" || bad "8c''"
+hint() { PYTHONPATH="$S" python3 -c 'import sys, pathlib, agent_sessions as A; print(A.resume_hint("u", "claude", pathlib.Path(sys.argv[1])))' "$1/projects/p/u.jsonl"; }
+ln -s "$HOME/.claude" "$TMP/mainlink"
+[ "$(hint "$TMP/a b")" = "CLAUDE_CONFIG_DIR='$TMP/a b' claude --resume u" ] && [ "$(hint "$TMP/mainlink")" = "claude --resume u" ] \
+    && ok "8c3 a home with a space is quoted, and a link to ~/.claude is ~/.claude" || bad "8c3: $(hint "$TMP/a b") / $(hint "$TMP/mainlink")"
 rm -rf "$HOME/.claude/projects/$MD"
 # CLAUDE_CONFIG_DIR anywhere else is read by a session that runs in it; one that names a ~/.claude-* home, or a link to it, once
 csession "$ELSE/projects/$MD" dddd "from elsewhere"
 [ "$(CLAUDE_CONFIG_DIR="$ELSE" cq)" = "True [('$ELSE', None), ('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8d \$CLAUDE_CONFIG_DIR is a home" || bad "8d: $(CLAUDE_CONFIG_DIR="$ELSE" cq)"
 ln -s "$ALT" "$HOME/.claude-link"
 [ "$(CLAUDE_CONFIG_DIR="$ALT" cq)" = "True [('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8d' a home named twice is read once" || bad "8d': $(CLAUDE_CONFIG_DIR="$ALT" cq)"
+[ "$(PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(len(A.claude_homes()))')" = 2 ] && ok "8d'' a link to a home is that home" || bad "8d''"
 rm "$HOME/.claude-link"
+mkdir "$HOME/.claude-shares"; ln -s "$ALT/projects" "$HOME/.claude-shares/projects"
+[ "$(cq)" = "True [('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8d3 two homes that share one projects/ are read once" || bad "8d3: $(cq)"
+rm -r "$HOME/.claude-shares"; touch "$HOME/.claude-file"
+[ "$(cq)" = "True [('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8d4 a ~/.claude-* that is a file is no home" || bad "8d4: $(cq)"
+rm "$HOME/.claude-file"
+grep -q "^True .*claude transcripts: CLAUDE_CONFIG_DIR is a relative path (rel)" <<< "$(CLAUDE_CONFIG_DIR=rel cq)" && ok "8d5 a relative CLAUDE_CONFIG_DIR: cannot see, by name" || bad "8d5: $(CLAUDE_CONFIG_DIR=rel cq)"
+# ~/.claude there without its registry is blind, whatever empty folder another home has (a backup's)
+mkdir -p "$ALT/sessions"; mv "$HOME/.claude/sessions" "$TMP/sessions.off"
+grep -q "claude sessions: no .*/.claude/sessions" <<< "$(seen)" && ok "8d6 ~/.claude without sessions/: blind, beside another home's empty one" || bad "8d6: $(seen)"
+mv "$TMP/sessions.off" "$HOME/.claude/sessions"
+# a home under a directory that cannot be searched: named, never a crash (root can search any)
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$TMP/shut/h"; ln -s "$TMP/shut/h" "$HOME/.claude-shut"; chmod 000 "$TMP/shut"
+    grep -q "^True .*claude transcripts: .*/.claude-shut/projects unreadable" <<< "$(cq)" && ok "8d7 a home that cannot be reached: cannot see" || bad "8d7: $(cq)"
+    chmod 755 "$TMP/shut"; rm "$HOME/.claude-shut"
+fi
 # no ~/.claude at all, but another home: seen, not blind. One home unreadable: blind by name, the others still read.
 mv "$HOME/.claude" "$TMP/claude.off"
 [ "$(cq)" = "True [('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8e no ~/.claude: the other home answers" || bad "8e: $(cq)"
@@ -142,6 +164,9 @@ if [ -r /proc/self/stat ]; then
     [ -d "$W/.claude/worktrees/wt2" ] && grep -q "wt2.*idle=no" <<< "$out" && ok "8f the reaper keeps a worktree the second login's session is in" || bad "8f: $out"
     reg "$R"
     grep -q "eeee" <<< "$(hook)" && ok "8f' the anchor guard names it" || bad "8f': $(hook)"
+    mkdir -p "$HOME/.claude-bad"; touch "$HOME/.claude-bad/sessions"
+    grep -q "^1 | claude sessions: .*/.claude-bad/sessions unreadable" <<< "$(seen)" && ok "8f'' and another home unread does not hide it" || bad "8f'': $(seen)"
+    rm -r "$HOME/.claude-bad"
 fi
 kill "$LP" 2>/dev/null; wait "$LP" 2>/dev/null
 # the format canary judges each home's registry

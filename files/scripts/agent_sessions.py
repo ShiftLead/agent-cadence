@@ -34,6 +34,7 @@ import json
 import os
 import re
 import shlex
+import stat
 import subprocess
 import sys
 import time
@@ -91,17 +92,28 @@ def _codex_dir(*parts: str) -> Path:
     return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").joinpath(*parts)
 
 
+def _maybe_dir(p: Path) -> bool:
+    """Whether p is a directory, or cannot be asked (then _unreadable() names it): never a plain file, never nothing."""
+    try:
+        return stat.S_ISDIR(os.stat(p).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
+
+
 def claude_homes() -> list[Path]:
     """The Claude Code homes to read, each once: ~/.claude first, then $CLAUDE_CONFIG_DIR, then every
     ~/.claude-* directory. A second login (another account, an API key) gets a folder of its own through
     CLAUDE_CONFIG_DIR, and its sessions work the same repos: read from ~/.claude alone, they are nobody
     to the anchor guard and the reaper, and no history to the sweep. A home anywhere else is seen only
-    from a session that runs in it."""
+    from a session that runs in it. A relative CLAUDE_CONFIG_DIR means another folder in every directory, so
+    it is not read: _claude_dirs() says so."""
     env = os.environ.get("CLAUDE_CONFIG_DIR")
     out, seen = [], set()
-    for home in [Path.home() / ".claude", *([Path(env)] if env else []), *sorted(Path.home().glob(".claude-*"))]:
+    for home in [Path.home() / ".claude", *([Path(env)] if env and os.path.isabs(env) else []), *sorted(Path.home().glob(".claude-*"))]:
         real = os.path.realpath(home)
-        if real not in seen and (not out or home.is_dir()):  # ~/.claude is asked for even when it is not there
+        if real not in seen and (not out or _maybe_dir(home)):  # ~/.claude is asked for even when it is not there
             seen.add(real)
             out.append(home)
     return out
@@ -109,15 +121,22 @@ def claude_homes() -> list[Path]:
 
 def _claude_dirs(part: str) -> "tuple[list[Path], str | None]":
     """The `part` ("sessions", "projects") of every Claude home that has one, each once, and why the
-    answer may be short: one is unreadable, or no home has one. What was read stands beside a why."""
+    answer may be short: one is unreadable, ~/.claude is there without one, or no home has one. What was
+    read stands beside a why."""
     out: list[Path] = []
     seen: set[str] = set()
     why = missing = None
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    if env and not os.path.isabs(env):
+        why = f"CLAUDE_CONFIG_DIR is a relative path ({env})"
+    main = Path.home() / ".claude"
     for home in claude_homes():
         d = home / part
         bad = _unreadable(d)
         if bad == f"no {d}":  # a home where nothing has run yet
             missing = missing or bad
+            if home == main and _maybe_dir(home):  # another home's empty folder is no answer for this one
+                why = why or bad
         elif bad:
             why = why or bad
         elif os.path.realpath(d) not in seen:  # two homes may share one through a link
@@ -276,10 +295,14 @@ def ever_ran(repo: Path) -> "bool | None":  # noqa: C901  [cadence-baseline: C90
 
 def resume_hint(session_id: str, tool: str = "claude", transcript: "Path | None" = None) -> str:
     """The command that resumes a session. A Claude session is found only from its own home, so one whose
-    `transcript` (<home>/projects/<dir>/<id>.jsonl) is outside ~/.claude names that home first."""
+    `transcript` (<home>/projects/<dir>/<id>.jsonl) is outside ~/.claude names that home first, and one in
+    ~/.claude drops a CLAUDE_CONFIG_DIR that names another."""
     if tool == "claude" and transcript is not None:
-        home = transcript.parents[2]
-        if os.path.realpath(home) != os.path.realpath(Path.home() / ".claude"):
+        home, main, env = transcript.parents[2], os.path.realpath(Path.home() / ".claude"), os.environ.get("CLAUDE_CONFIG_DIR")
+        if os.path.realpath(home) == main:
+            if env and os.path.realpath(env) != main:
+                return f"env -u CLAUDE_CONFIG_DIR claude --resume {session_id}"
+        else:
             return f"CLAUDE_CONFIG_DIR={shlex.quote(str(home))} claude --resume {session_id}"
     # gemini --resume <uuid> resumed that session when read (TD-109), though its --help names
     # only `latest` and an index; it is per project, so it runs in the session's directory
