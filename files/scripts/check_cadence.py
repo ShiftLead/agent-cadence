@@ -3072,7 +3072,8 @@ def _files_gone(root: str, old: str, new: str, under: str = "docs/") -> list[str
     """The files under ``under`` at ``old`` and not at ``new``, as git tells them: the forge names a file it takes for
     renamed by its new name alone, and one item's file is much like another's (TD-475). None when git cannot compare
     the two."""
-    out = git(["diff", "--no-renames", "--diff-filter=D", "--name-only", "-z", old, new, "--", under], cwd=root)
+    out = git(["diff", "--no-renames", "--ignore-submodules=none", "--diff-filter=D", "--name-only", "-z", old, new, "--", under],
+              cwd=root)
     return None if out is None else [p for p in out.split("\0") if p]
 
 
