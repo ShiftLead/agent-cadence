@@ -61,7 +61,7 @@ import signal
 import subprocess
 import sys
 import time
-from typing import NotRequired, TypedDict
+from typing import TypedDict
 
 CHANGES = "docs/cadence-changes.md"
 MARKER = "cadence-changes-seen"
@@ -69,14 +69,17 @@ RECENT_DAYS = 14
 HEADING_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2}) — (.+?)\s*$")
 
 
-class Entry(TypedDict):
+class EntryRead(TypedDict):
     """One convention change, as the changes file holds it."""
 
     heading: str
     date: str
     title: str
     body: str
-    landed: NotRequired[str | None]  # the commit time on origin, where it was asked for
+
+
+class Entry(EntryRead, total=False):  # not NotRequired, Python 3.11's: an older one must still start this hook
+    landed: str | None  # the commit time on origin, where it was asked for
 
 
 def git(args: list[str], cwd: str | None = None, timeout: float = 5) -> str | None:
