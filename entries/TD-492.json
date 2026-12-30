@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-492",
+ "holder": null,
  "branch": "build-td-492",
  "pr": 615,
  "entered_at": "2026-12-30T17:54:43Z",
@@ -14,7 +14,7 @@
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: Split it. For running sessions, start from `git worktree list` and check whether any process is working in each worktree, and use login folders only where that cannot answer. The list of past sessions follows separately.",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -73,9 +73,110 @@
    "to": "build",
    "head": null,
    "at": "2026-12-30T17:54:43Z"
+  },
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "The design for running sessions is written as the person directed and reviewed (#615); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
+   "by": "ao-agent-cadence-build-td-492",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-agent-cadence-build-td-492",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T18:32:46Z",
+    "ended": "2026-12-30T18:53:20Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 5697606,
+      "cache_write": 201886,
+      "input": 82,
+      "output": 49253,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.74
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 4886863,
+      "cache_write": 454890,
+      "input": 100,
+      "output": 84013,
+      "turns": 45,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1486
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 142,
+      "output": 78742,
+      "cache_read": 13486866,
+      "cache_write": 313948,
+      "turns": 54,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.7844
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 190,
+      "output": 168757,
+      "cache_read": 8893166,
+      "cache_write": 911169,
+      "turns": 85,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.2219
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-30T18:53:20Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "Paul",
+  "ask": "Shall we build the check that keeps a worktree while any program is working in it, as the reviewed design describes?",
+  "context": "The design for running sessions is written as the person directed and reviewed (#615); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
+  "answers": {
+   "Go \u2014 a session records your Go and lands the design, and another then builds the check": "build",
+   "Change something first \u2014 you say what in your answer, and a session changes the design and asks you again": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Drop it \u2014 the home closes the entry and its pull request, and running sessions are looked for as today; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The clean-up of old worktrees can remove one that a session is using, when that session's login keeps its files in an unusual folder. As you asked, the design starts from git's list of worktrees and looks for a program working in each. It costs sessions no wait and no tokens. Past sessions are now TD-494.",
+   "rounds": [],
+   "open": "A terminal or editor left open in a worktree will keep it too. A session that works in a second worktree from its own folder is seen there only while a command runs; TD-507 is about that. Claude Code's own sandbox could not be tried here.",
+   "links": [
+    "[Pull request #615](https://github.com/ShiftLead/agent-cadence/pull/615)"
+   ],
+   "full": "The design for running sessions is written as the person directed and reviewed (#615); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
+   "recommend": "Go",
+   "because": "It follows your direction, the last design review found only minor points, and an independent judge agreed it is ready.",
+   "by": "ao-agent-cadence-build-td-492"
+  },
+  "at": "2026-12-30T18:53:20Z",
+  "nonce": "8941a99489bf-8de3e24774b8822a",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
