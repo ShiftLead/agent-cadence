@@ -153,6 +153,16 @@ def read(tail):
     m = lint.WIDE_RE.search(f"# `# ruff: noqa{tail}")
     return m and (set(lint.CODES_RE.findall(m["codes"] or "")) or {""})
 wrong = [t for t, want in reads.items() if read(t) != want]
+def wide(comment):
+    tool = lint.Ruff("/", {"rule": {}}, {"drops": [], "tiers": []})
+    tool.excuses, tool.wide, tool.wide_at, tool.wide_quotes, tool.said = {}, lint.Counter(), {}, [], {}
+    tool.scan_comment("a.py", 1, "", comment)
+    return {code for _, code in tool.wide}
+# the first `noqa` over a file decides, even one ruff cannot read, and none of these spaces is one to ruff (tried on 0.16.3, TD-483)
+whole = {"# ruff: noqa- # ruff: noqa": set(), "# ruff: noqa: F401. # ruff: noqa: F401": set(), "# flake8: noqa- # ruff: noqa": set(), "# ruff: noqa: F811 # ruff: noqa: F401": {"F811"},
+         "# noqa- # ruff: noqa": {""}, "# ruff: x # ruff: noqa": {""}, "# ruff: noqa # ruff: noqa-": {""}, "#\x1cruff: noqa # ruff: noqa": {""},
+         "#\x1cruff: noqa": set(), "# ruff\x1c: noqa": set(), "# ruff:\x1cnoqa: F401": set(), "# ruff: file-ignore\x1c[F401]": set(), "# ruff:\x1fignore[F401]": set(), "# ruff: ignore[F401\x1c]": set(), "# ruff: ignore[F401]": F}
+wrong += [c for c, want in whole.items() if wide(c) != want]
 sys.exit(f"read wrongly: {wrong}" if wrong else 0)
 P
 g reset -q --hard "$(g rev-list --max-parents=0 HEAD)"; g update-ref refs/remotes/origin/main HEAD

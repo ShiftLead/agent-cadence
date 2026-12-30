@@ -326,7 +326,7 @@ put src/a.py <<< 'import os  # noqa: F401F811 why'; run --fix-stale
 is src/a.py 'import os  # noqa: F401 why' "11k of two codes joined to one another the stale one alone goes"
 
 # 11l. one ruff cannot read voids those after it, so an excuse goes ahead of it, and leaves the author's words when it goes (TD-483)
-for c in '# noqa- see # noqa: F401' '# noqax' '# Why. # noqa, F401 # noqa'; do
+for c in '# noqa- see # noqa: F401' '# noqax' '# Why. # noqa, F401 # noqa' '# noqa,' '# Why. # noqa'$'\x1c'; do   # the last two, less their last character, would excuse every rule
   ahead=${c%%# noqa*}; ahead=${ahead:+${ahead% }  }; void="# noqa${c#*# noqa}"
   put src/a.py <<< "import os  $c"; run --baseline
   is src/a.py "import os  $ahead# noqa: F401 $void [cadence-baseline: F401]" "11l the fault beside $c is recorded ahead of what voids it"; passes "11l1 and passes"
@@ -334,6 +334,9 @@ for c in '# noqa- see # noqa: F401' '# noqax' '# Why. # noqa, F401 # noqa'; do
 done
 put src/a.py <<< 'import os  # noqa- see # noqa: F401  [cadence-baseline: F401]'; run --baseline
 is src/a.py 'import os  # noqa: F401 # noqa- see # noqa: F401 [cadence-baseline: F401]' "11m a marker behind one, which records nothing there, is written anew"
+
+printf 'import os  # noqa: \xc2\x85\xe3\x80\x80F4F\n' | put src/a.py; run --baseline
+is src/a.py 'import os  # noqa: F401 - F4F [cadence-baseline: F401]' "11n any space ruff knows ahead of a reason that opens like a code goes"
 
 # 12. what goes from an excuse with no marker is said (TD-388)
 put src/a.py <<'P'

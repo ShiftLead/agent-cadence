@@ -455,13 +455,14 @@ NOQA_RE = re.compile(rf"#[{SPACE}]*(?i:noqa)(?:{NOQA_CODES}|(?P<broken>[{SPACE}]
 VOID = "void"                            # in place of a code, for an excuse that ruff cannot read: at a merge-base it spares no excuse that ruff obeys
 MARKER_RE = re.compile(r"\[cadence-baseline: ([A-Z]+[0-9]+(?:, [A-Z]+[0-9]+)*)\]")   # what --baseline writes after it
 OPENS_RE = re.compile(rf"#[{SPACE}]*(?i:noqa)")    # the first of a line decides, even one ruff cannot read: it voids what follows
-MARKER_LIKE_RE = re.compile(r"\s*\[cadence-baseline\b[^\]]*\]?")
+MARKER_LIKE_RE = re.compile(rf"[{SPACE}]*\[cadence-baseline\b[^\]]*\]?")
 # A comment that excuses more than its line, as ruff reads one, and the `enable` that ends a `disable`.
 # `file-ignore`, `disable` and `enable` count only where they open the comment; obeyed() tells the other places ruff obeys none in.
 WIDE_RE = re.compile(rf"#[{SPACE}]*(?P<noqa>(?:ruff|flake8)[{SPACE}]*:[{SPACE}]*(?i:noqa))"
                      rf"(?:{NOQA_CODES}|(?=[{SPACE}#]|$)(?![{SPACE}]*:))"
                      rf"|(?:^#[{SPACE}]*ruff[{SPACE}]*:[{SPACE}]*(?=file-ignore|disable|enable)|#[{SPACE}]*ruff[{SPACE}]*:[{SPACE}]*(?=ignore))"
                      rf"(?P<form>(?:file-)?ignore|disable|enable)[{SPACE}]*\[(?P<list>[^\]\x1c-\x1f]*)\]")
+WIDE_OPENS_RE = re.compile(rf"#[{SPACE}]*(?:ruff|flake8)[{SPACE}]*:[{SPACE}]*(?i:noqa)")   # of these too the first of a comment decides
 HAS_EXCUSE = r"noqa|cadence-baseline|ruff[[:space:]]*:"   # in git's regex: every file one of the above can be in
 HAS_EXCUSE_RE = re.compile(HAS_EXCUSE.replace("[[:space:]]", r"\s"), re.I)
 PASSES = 5                               # how often --baseline writes and formats before it gives up
@@ -497,8 +498,9 @@ class Excuse:
         start, m = deciding(self.comment)
         if not m:
             cut = start if start >= 0 else len(self.comment)
-            return MARKER_LIKE_RE.sub("", self.comment[:cut]).rstrip(), MARKER_LIKE_RE.sub("", self.comment[cut:]).rstrip()
-        return self.comment[:m.start()].rstrip(), MARKER_LIKE_RE.sub("", self.comment[m.end():]).strip(" \t,")
+            return MARKER_LIKE_RE.sub("", self.comment[:cut]).rstrip(), MARKER_LIKE_RE.sub("", self.comment[cut:])
+        # nothing comes off the end but the marker: `# noqa,` less its comma would excuse every rule
+        return self.comment[:m.start()].rstrip(), re.sub(rf"^[{SPACE},]+", "", MARKER_LIKE_RE.sub("", self.comment[m.end():]))
 
     def quote(self) -> str:
         """What becomes of an excuse the comment only quotes: "read" where ruff obeys it, "unread" where ruff cannot read
@@ -568,11 +570,14 @@ def quotes_added(more: Counter[tuple[str, str]], now: list[WideQuote], was: list
 
 def obeyed(m: re.Match[str], before: str) -> bool:
     """Whether ruff obeys this match of WIDE_RE, with `before` ahead of its comment on the line (each place tried on 0.16.3).
-    A `noqa` form wants a line with no code, and `disable` that too; `file-ignore` wants the line's first column; `ignore`
+    A `noqa` form wants a line with no code, and to be the first of its comment, even after one ruff cannot read; `disable` wants no code too; `file-ignore` wants the line's first column; `ignore`
     may trail code, and stands after another comment only there. Where ruff obeys one in some such places alone (an indented
     `disable` inside brackets), this says yes: a no would hide a fault with nobody asked why."""
     code = bool(before.strip())
-    if m["noqa"] or m["form"] == "disable":
+    if m["noqa"]:
+        first = WIDE_OPENS_RE.search(m.string)
+        return not code and first is not None and first.start() == m.start()
+    if m["form"] == "disable":
         return not code
     if m["form"] == "file-ignore":
         return not before
