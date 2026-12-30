@@ -415,7 +415,8 @@ def _listed(path: str, io: tuple[LB.Ls, LB.Read]) -> bool:
 
 def lost_files(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read]) -> list[str]:
     """The files of the ledger ``read_pair()`` reads that the tree ``io`` reads lists and cannot give: each reads there
-    as a file that is not there, so a caller that must tell the two apart asks here first (TD-479)."""
+    as a file that is not there, so a caller that must tell the two apart asks here first (TD-479). The gate sweep has its
+    own (``gate_sweep.ledger_texts()``), over every file of these directories: a folder added here is added there."""
     ls, read = io
     if ls(ledger) is None:
         paths = [p for p in (ledger, archive or LB.archive_path(ledger)) if _listed(p, io)]

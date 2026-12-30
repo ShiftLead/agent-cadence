@@ -201,6 +201,13 @@ with broken(f"{head}:{V2}/README.md"):
     check("its README.md lost: no name either", got == f"git cannot read {V2}/README.md at {head}", got)
 with broken(f"{head}:{V2}"):
     check("rank_file: docs/ledger/ lost is a split ledger still", C.rank_file(root, p) == f"{V2}/rank.yml", C.rank_file(root, p))
+elsewhere = {**p, "head_sha": "0" * 40}
+got = C.pr_ids(elsewhere, root)
+check("pr_ids: a commit this clone does not have is passed over, and the default branch's names stand", got == (("SL", "TD"), {1: "SL-001", 3: "SL-003"}), got)
+new = f"{V2}/unnumbered/2026-01-01-0123abcd.md"
+held = commit({new: "# no number yet\n"})
+with broken(f"{held}:{new}"):
+    expect("an entry with no number yet lost: the ledger row is unknown", "ledger", pull(held), "unknown", f"git cannot read {new} at {held}")
 
 # --- 3. git_io(): what one lost file does to the others of its directory
 repo("dir", {f"d/{n}.md": f"{n}\r\n" for n in "abcde"} | {"d/empty.md": ""})
@@ -223,6 +230,16 @@ read = L.git_io(Path.cwd(), "HEAD", "d")[1]
 got = [read(k) for k in whole]
 L._blob_texts = real
 check("git_io: a git that does not answer is asked once, and no file is read", got == [None] * 6 and asked == [6], (got, asked))
+oids = [git("rev-parse", f"HEAD:d/{n}.md") for n in "ab"]
+run = subprocess.run
+answer = run(["git", "cat-file", "--batch"], input="".join(f"{x}\n" for x in oids).encode(), capture_output=True, check=True).stdout
+for cut in (1, 2, 4):   # the last newline, and into the text
+    L.subprocess.run = lambda *_a, _n=cut, **_k: subprocess.CompletedProcess([], 128, answer[:-_n], b"")
+    try:
+        got = L._blob_texts(Path.cwd(), oids)
+    finally:
+        L.subprocess.run = run
+    check(f"_blob_texts: an answer cut {cut} short gives the whole files alone", got == ["a\n"], got)
 
 print(f"test_lost_ledger.sh: {passed} passed, {failed} failed")
 sys.exit(failed > 0)

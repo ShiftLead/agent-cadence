@@ -204,7 +204,8 @@ def board_of(root: Path) -> tuple[tuple | None, str]:
 
 def ledger_texts(root: Path, io: tuple[LB.Ls, LB.Read]) -> tuple[str, str | None, str]:
     """(where, the ledger's text or None for no ledger, its archive's) of the repo ``io`` reads. Unreadable when a
-    file of either is there and cannot be read: an entry file that failed is never a missing entry."""
+    file of either is there and cannot be read: an entry file that failed is never a missing entry. ``ledger.lost_files()``
+    walks the same directories for the cadence check, its ledger files alone: a folder added here is added there."""
     rel = L.ledger_at(root, io)
     if rel == L.LEDGER_REL:
         read(io, rel, root.name)
