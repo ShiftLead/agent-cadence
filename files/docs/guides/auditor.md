@@ -39,7 +39,7 @@ You look for problems and file each one so that another session can fix it; you 
 - you run the stranded-work sweep: §3.11, §3.10, §4.3
 - you audit code: §4.12.15
 - you audit tests or checks: §7.10, §7.10.1, §7.11, §7.12, §7.14
-- you audit documents or memories: §7.3, §7.4, §7.8, §7.13
+- you audit documents or memories: §7.3, §7.4, §7.8, §7.13, §7.22
 - what you found must be looked at again later: §6.1
 - you start another agent: §8.1
 

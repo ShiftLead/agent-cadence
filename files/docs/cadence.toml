@@ -153,6 +153,22 @@
 # "docs/claude-memory/MEMORY.md" = "docs/decisions/0001-….md"
 #     that SEED file is never created (one that exists is left alone — it is yours).
 
+# --- how long a document may grow (agent-cadence#TD-478, cadence.md §7.22): read from this file only. `agent-cadence run
+# doc_check.py` lists the Markdown documents past their limit, in words, what nothing refers to and the dead references; its --help
+# has the rest. The limits below are the defaults. A line here comes before them, and in a table the last line that matches a file wins.
+# A glob is a path from the root. 0 is no limit. A document that a [docs.section-words] line matches is judged by each of its sections.
+#
+#   [docs]
+#   skip = ["docs/archive"]    # never listed, beside the ledger, the board, history, reviews, vendored code and tests
+#   [docs.words]
+#   "**/*.md" = 5000
+#   "README.md" = 1500
+#   "AGENTS.md" = 2000
+#   "CLAUDE.md" = 2000
+#   "docs/decisions/**" = 0
+#   [docs.section-words]
+#   "docs/design/**" = 3000    # an example: no default names one
+
 # --- the recommended lint rules this repo takes (agent-cadence#TD-335, cadence.md §4.12.13): read from this file
 # only. `set` names the rules by the month they were released, and a bump never changes it. `agent-cadence run
 # lint.py` runs them, in `precheck` before the tests; its --help gives each key, and `exempt`, `skip` and [lint.drop] beside

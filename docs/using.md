@@ -15,6 +15,7 @@ settings, upgrading, and what each part of the tooling does.
 | Is someone already on TD-NNN? | `agent-cadence run forge.py in-flight TD-NNN` |
 | A new ledger id | `agent-cadence run ledger_next_id.py` |
 | Which session holds this checkout? | `agent-cadence run check_anchor.py` |
+| Which documents have grown too long, and which references are dead? | `agent-cadence run doc_check.py` |
 | Clean up landed worktrees | `agent-cadence run reap_worktrees.sh [--reap]` |
 | Carry memories' process rules into your own rules | `/memory-harvest` |
 | Move to a newer agent-cadence | `agent-cadence bump [<tag or commit>]` |
