@@ -8,6 +8,7 @@
 # the kill line is exercised at 1 s.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
+unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
 unset CADENCE_POST_MERGE_TIMEOUT
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)

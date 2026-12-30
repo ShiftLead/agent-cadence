@@ -455,6 +455,7 @@ expect("their order and case are no change", "person", pr(readme("Pat, Robin", "
 expect("another line of the README is not the person's", "person", pr(readme("Words.", "Other words.")), "na")
 expect("the board's README there says nothing of it", "person", pr({"docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\nPeople: Lee\n"}), "na")
 expect("a ledger README renamed away fails", "person", pr({"docs/ledger/README.md": None, "docs/ledger/old.md": README}), "fail", "People:")
+expect("and one moved out of docs/ whole", "person", pr({"docs/ledger/README.md": None, "old.md": README}), "fail", "People:")
 
 # --- 7. the board row: notes alone
 ((path, text),) = item("fyi", text="The cache is warm").items()
@@ -627,7 +628,7 @@ expect("the review row takes no carve-out and says why", "review", rootless, "fa
 expect("the person row cannot rule a change out", "person", {**rootless, "files": [LR]}, "unknown", "cannot be ruled out")
 expect("nor one that names no preamble: a rename away from it shows only the new name", "person", {**rootless, "files": ["docs/note.md"]},
        "unknown", "git cannot read the commit")
-expect("and has nothing to read where nothing under docs/ is touched", "person", rootless, "na")
+expect("nor one that lists nothing under docs/", "person", rootless, "unknown", "git cannot read the commit")
 expect("a ledger README.md that is no text: the person row is unknown", "person", odd, "unknown", "cannot be ruled out")
 got = C.classify_direct(os.getcwd(), FIRST, "x", ["docs/user_attention/README.md"])
 check("direct: a commit whose parent cannot be read fails, naming it", got[0] == "fail" and "cannot be told" in got[1], got)
@@ -947,7 +948,7 @@ class Unread(C._DocsTree):
 
 real, C._DocsTree = C._DocsTree, Unread
 for what, p in (("a move", done), ("a pull request below 4", stale)):
-    expect(f"{what}: a default branch whose files cannot be read is not taken for one with none", "gates", p, "unknown", "unreadable at" if p is done else "is unreadable")
+    expect(f"{what}: a default branch whose files cannot be read is not taken for one with none", "gates", p, "unknown", "git cannot read docs/", "at origin/main")
 C._DocsTree = real
 lands(base)
 expect("and passes where the fetch brings nothing", "gates", done, "pass")
@@ -990,6 +991,95 @@ git("commit", "-qm", P("answer TD-002"))
 sha = git("rev-parse", "HEAD")
 both_ways = {"number": 5, "ref": "#5", "state": "open", "head_sha": sha, "files": [at("TD-002")], "title": P("answer TD-002"), "created_at": NOW.isoformat()}
 expect("a submodule moved beside it, ignored by .gitmodules: review", "review", both_ways, "fail", "sub ")
+
+# --- 11. a moved repo takes its board out (TD-486, cadence.md §3.4.10)
+D, STUB_AT = "docs/user_attention", "docs/user_attention.md"
+note = LB.item_file("**The disk was full.** It is not now.", None, OLD, None, None, None, kind="fyi")
+shut = LB.edit_item(note, "done", today=NOW.date(), why="read")
+IDS = [f"{OLD}-0000000{n}" for n in (1, 2, 3)]
+OPEN_AT = f"{D}/{LB.item_path(IDS[2])}"
+SHUT_AT = [f"{D}/{LB.item_path(i, TODAY)}" for i in IDS[:2]]
+KEPT = {"docs/ledger/README.md": README, at("TD-001"): entry("TD-001"), STUB_AT: LB.board_stub("Board", "user_attention"),
+        f"{D}/README.md": "# Board\n\nLedgerboard: 3\n", **dict.fromkeys(SHUT_AT, shut)}
+UNMOVED = README.replace("Ledgerboard: 4", "Ledgerboard: 2")
+assert UNMOVED != README
+
+
+def out(files, but=()):
+    """The change that takes out every board file of ``files``, but those of ``but``."""
+    return {p: None for p in files if C.board_path(p) and p not in but}
+
+
+repo("board-out", KEPT)
+whole = pr(out(KEPT))
+expect("a moved repo's board with closed items, taken out whole, passes the board row", "board", whole, "pass", "2 closed one(s)")
+expect("and the gates row", "gates", whole, "pass")
+expect("and the person row", "person", whole, "na")
+expect("and once merged", "board", pr(out(KEPT), state="merged"), "pass", "takes its board out whole")
+expect("... and where the code host lists one of its files alone", "board", {**whole, "files": [STUB_AT]}, "pass", "2 closed one(s)")
+expect("one closed item left in the archive: the other is deleted", "board", pr(out(KEPT, SHUT_AT[:1])), "fail", SHUT_AT[1].removeprefix(D + "/"), "archived item deleted")
+expect("the README.md left: both are", "board", pr(out(KEPT, [f"{D}/README.md"])), "fail", "archived item deleted")
+expect("the stub left: it is named", "board", pr(out(KEPT, [STUB_AT])), "fail", f"{STUB_AT} is left")
+expect("a file of no reader's left under the board: the items are deleted", "board", pr({**out(KEPT), f"{D}/archive/kept.txt": "x\n"}), "fail", "kept.txt")
+expect("a pull request that takes the move back with it fails", "board", pr({**out(KEPT), "docs/ledger/README.md": UNMOVED}), "fail", "archived item deleted")
+repo("board-out-open", {**KEPT, OPEN_AT: note})
+expect("one with an open item fails", "board", pr(out({**KEPT, OPEN_AT: note})), "fail", IDS[2], "board_edit.py done")
+repo("board-out-unread", {**KEPT, f"{D}/a-question.md": note})
+expect("one with a file that may be an open item fails", "board", pr(out({**KEPT, f"{D}/a-question.md": note})), "fail", "a-question.md")
+for where, what in ((f"{D}/later/{IDS[2]}.md", "in a directory no reader reads"), (f"{D}/archive/{IDS[2]}.md", "directly in the archive"),
+                    (f"{D}/{IDS[0]}.md", "open beside its archived copy")):
+    files = {**KEPT, where: note}
+    repo("board-out-stray-" + what.split()[0], files)
+    expect(f"one with an item {what} fails", "board", pr(out(files)), "fail", where)
+files = {**KEPT, OPEN_AT: shut}
+repo("board-out-closed-in-place", files)
+expect("an item closed by hand where it lay, which no writer moves, goes with the board", "board", pr(out(files)), "pass", "3 closed one(s)")
+files = {**KEPT, f"{D}/archive/{TODAY[:7]}/notes.md": "words\n"}
+repo("board-out-notes", files)
+expect("a file that is no item: the row says to move it out", "board", pr(out(files)), "fail", "notes.md", "git mv")
+files = {"docs/ledger/README.md": README, at("TD-001"): entry("TD-001"), STUB_AT: f"# Board\n\nLedgerboard: 2\n\n- [ ] ({OLD}) Turn the key. Due: {TODAY}.\n"}
+repo("board-out-one-file", files)
+gone_file = rowed("board", pr(out(files)))
+check("a one-file board with an open item never passes", gone_file["status"] != "pass", gone_file)
+V2_ARCHIVE = "docs/user_attention_archive.md"
+repo("board-out-v2-archive", {**KEPT, V2_ARCHIVE: "# Archive\n"})
+expect("an old one-file board's archive left: it is named", "board", pr(out(KEPT)), "fail", f"{V2_ARCHIVE} is left")
+expect("... and taken out too, it passes", "board", pr(out({**KEPT, V2_ARCHIVE: ""})), "pass")
+repo("board-out-link", KEPT)
+fresh()
+put(out(KEPT))
+git("add", "-A")
+if os.path.isdir(D):   # put() leaves the empty directories
+    for at_dir, _, _ in os.walk(D, topdown=False):
+        os.rmdir(at_dir)
+os.symlink("ledger", D)
+expect("a link put at the board's path is no board taken out", "board", commit("x"), "fail", "archived item deleted")
+repo("board-out-behind", KEPT)
+behind = pr(out(KEPT))
+git("checkout", "-q", "-f", "--detach", "origin/main")
+put({OPEN_AT: note})
+publish("a note")
+expect("a note that came to the default branch since fails the open one", "board", behind, "fail", OPEN_AT, "rebase")
+expect("... and a merged one is not held to what came after it", "board", {**behind, "state": "merged"}, "pass")
+C._UNFETCHED[os.getcwd()] = "no route"
+try:
+    said = rowed("board", behind)
+except C.Unreadable as e:
+    said = str(e)
+check("and where the default branch cannot be fetched nothing passes", "was not read" in str(said), said)
+repo("board-out-unlisted", KEPT)
+unlisted, real_git = pr(out(KEPT)), C.git
+C.git = lambda args, **kw: None if {"ls-tree", unlisted["head_sha"], C.BOARD_STUB, C.BOARD_DIR} <= set(args) else real_git(args, **kw)
+try:
+    said = rowed("board", unlisted)
+except C.Unreadable as e:
+    said = str(e)
+finally:
+    C.git = real_git
+check("a board git cannot list is never one taken out", "cannot list" in str(said), said)
+repo("board-out-unmoved", {**KEPT, "docs/ledger/README.md": UNMOVED})
+expect("a repo that has not moved may not", "board", pr(out(KEPT)), "fail", "archived item deleted")
+expect("nor in the pull request that moves it", "board", pr({**out(KEPT), "docs/ledger/README.md": README}), "fail", "archived item deleted")
 
 print(f"test_moved_rows.sh: {passed} passed, {failed} failed")
 sys.exit(failed > 0)

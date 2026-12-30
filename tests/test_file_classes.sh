@@ -12,10 +12,9 @@
 # the moment the table goes stale, and exactly the moment nobody is thinking
 # about the table.
 #
-# Deliberately basename-only: the table is prose for humans, so it writes
-# `git-hooks/pre-push` and `check_anchor.py` rather than full `scripts/` paths,
-# and pinning the exact rendering would make the test a formatting police
-# officer instead of a completeness check.
+# The table is prose for humans, so it may write `git-hooks/pre-push` and
+# `check_anchor.py` rather than full `scripts/` paths: pinning the exact rendering
+# would make the test a formatting police officer instead of a completeness check.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,92 +31,121 @@ PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
-# The SYNC_FILES array as sync.sh actually defines it, read from the source of
-# truth rather than restated here — a second hand-maintained list would have the
-# same rot problem this test exists to catch.
-mapfile -t sync_files < <(
-    awk '/^SYNC_FILES=\(/{f=1; next} f && /^\)/{exit} f {gsub(/[" \t]/,""); if ($0 != "") print}' sync.sh
-)
-
-if [ "${#sync_files[@]}" -eq 0 ]; then
-    bad "could not parse SYNC_FILES out of sync.sh — this test is not checking anything"
-else
-    ok "parsed ${#sync_files[@]} SYNC files from sync.sh"
-fi
-
-# Both rows, both directions, exact tokens (TD-046). The old check was a substring
-# match of each SYNC basename against the SYNC row: it could not see a retired file
-# still listed, the SEED row at all, or `cadence.md` satisfied by `docs/cadence.md`
-# when only `cadence-changes.md` was meant. A row's files are its backticked tokens;
-# a token may drop a leading `scripts/` or `docs/` (the table is prose). Skills are
-# named in "a + b + c skills" (one name covers its .claude and .agents pointers), and
-# "<x>.md + archive" names <x>_archive.md.
-check_row() { # $1 class (SYNC|SEED), $2 array name in sync.sh
-    local out
-    out=$(python3 - "$1" "$2" <<'PY2'
+# Every row, both directions, exact tokens (TD-046). A row's files are its backticked tokens
+# outside brackets: what stands in brackets describes a file, so a name in there lists nothing
+# (TD-481). Outside them a file is named once, so taking any one out is reported. A token may
+# drop a leading `scripts/` or `docs/` (the table is prose). Skills are named in "a + b + c
+# skills" (one name covers its .claude and .agents pointers). RETIRED_FILES may be empty, and
+# its row then lists no file.
+cat > "$TMP/rows.py" <<'PY'
 import re, sys
-cls, arr = sys.argv[1], sys.argv[2]
-src = open("sync.sh").read()
-m = re.search(rf"^{arr}=\((.*?)^\)", src, re.S | re.M)
-files = re.findall(r'"([^"]+)"', m.group(1)) if m else []
-row = next((l for l in open("docs/working-on-agent-cadence.md") if l.startswith(f"| {cls} |")), None)
-if not files or row is None:
-    print(f"ERR could not read {arr} from sync.sh or the | {cls} | row"); sys.exit()
-cells = row.split("|")
-listed = cells[3] if len(cells) > 3 else ""
-tokens = re.findall(r"`([^`]+)`", listed)
-sk = re.search(r"([\w-]+(?:\s*\+\s*[\w-]+)*)\s+skills?\b", re.sub(r"`[^`]*`", "", listed))
-skills = set(re.split(r"\s*\+\s*", sk.group(1))) if sk else set()
-archived = {t[:-3] + "_archive.md" for t in re.findall(r"`([^`]+\.md)`\s*\+\s*archive", listed)}
+
+TABLE = "docs/working-on-agent-cadence.md"
+SKILL = re.compile(r"\.(claude|agents)/skills/([^/]+)/SKILL\.md$")
+SKILLS = re.compile(r"([\w-]+(?:\s*\+\s*[\w-]+)*)\s+skills?\b")
+
+
+def outside_brackets(cell):
+    """The cell with every bracketed part taken out, nested ones too."""
+    while True:
+        out = re.sub(r"\([^()]*\)", "", cell)
+        if out == cell:
+            return out
+        cell = out
+
+
 def forms(f):
-    out = {f}
-    for pre in ("scripts/", "docs/"):
-        if f.startswith(pre):
-            out.add(f[len(pre):])
-    return out
-missing, used = [], set()
-for f in files:
-    sm = re.match(r"\.(claude|agents)/skills/([^/]+)/SKILL\.md$", f)
-    if sm:   # an .agents pointer (TD-127) also needs the row to say the set exists
-        ok = sm.group(2) in skills and (sm.group(1) == "claude" or ".agents/skills" in listed)
-        (used.add("skill:" + sm.group(2)) if ok else missing.append(f))
-        continue
-    hit = [t for t in tokens if t in forms(f)]
-    if hit:
+    return {f} | {f[len(pre):] for pre in ("scripts/", "docs/") if f.startswith(pre)}
+
+
+def problems(files, cell):
+    """What is wrong with a row's cell, one line each; none when it lists exactly `files`."""
+    listed = outside_brackets(cell)
+    if "(" in listed or ")" in listed:
+        return ["ERR a bracket without its pair, so what is listed cannot be told"]
+    tokens = re.findall(r"`([^`]+)`", listed)
+    runs = SKILLS.findall(re.sub(r"`[^`]*`", "", listed))
+    skills = [s for run in runs for s in re.split(r"\s*\+\s*", run)]
+    missing, twice, used = [], [], set()
+    for f in files:
+        sm = SKILL.match(f)
+        if sm:  # an .agents pointer (TD-127) also needs the row to say the set exists
+            hit = [s for s in skills if s == sm.group(2)]
+            if sm.group(1) == "agents" and ".agents/skills" not in cell:
+                hit = []
+        else:
+            hit = [t for t in tokens if t in forms(f)]
         used.update(hit)
-    elif any(forms(f) & {a, "docs/" + a} for a in archived):
-        pass
-    else:
-        missing.append(f)
-extra = [t for t in tokens if t not in used] + [s for s in skills if "skill:" + s not in used]
-print("MISSING " + " ".join(missing) if missing else "OK-FWD")
-print("EXTRA " + " ".join(extra) if extra else "OK-REV")
-PY2
-)
-    case "$out" in ERR*) bad "$out"; return ;; esac
-    grep -qx "OK-FWD" <<< "$out" && ok "the $1 row lists every file in sync.sh's $2" \
-        || bad "the $1 row is missing: $(grep ^MISSING <<< "$out" | cut -d' ' -f2-)"
-    grep -qx "OK-REV" <<< "$out" && ok "the $1 row lists nothing that is not in $2" \
-        || bad "the $1 row lists files not in $2 (retired, or the wrong class): $(grep ^EXTRA <<< "$out" | cut -d' ' -f2-)"
+        if not hit:
+            missing.append(f)
+        elif len(hit) > 1:
+            twice.append(f)
+    extra = [t for t in tokens + skills if t not in used]
+    return [f"{word} {' '.join(names)}" for word, names in
+            (("MISSING", missing), ("TWICE", twice), ("EXTRA", extra)) if names]
+
+
+def read(cls, arr):
+    m = re.search(rf"^{arr}=\((.*?)^\)", open("sync.sh").read(), re.S | re.M)
+    row = next((line for line in open(TABLE) if line.startswith(f"| {cls} |")), None)
+    if m is None or row is None or len(row.split("|")) != 5:
+        sys.exit(f"could not read {arr} from sync.sh or the | {cls} | row of {TABLE}")
+    files = [f.strip('"') for f in m.group(1).split()]
+    if not files and cls != "RETIRED":
+        sys.exit(f"{arr} in sync.sh is empty")
+    return files, row.split("|")[3]
+
+
+def main():
+    mode, cls, arr = sys.argv[1:4]
+    files, cell = read(cls, arr)
+    if mode == "check":
+        out = problems(files, cell)
+    else:  # edit OLD NEW: the row with OLD, which it must hold once, put as NEW
+        old, new = sys.argv[4:6]
+        if cell.count(old) != 1:
+            sys.exit(f"the {cls} row does not hold {old!r} once")
+        out = problems(files, cell.replace(old, new))
+    print("\n".join(out) or "OK")
+
+
+if __name__ == "__main__":
+    main()
+PY
+rows() { python3 "$TMP/rows.py" "$@" 2>&1; }
+
+for pair in "SYNC SYNC_FILES" "RETIRED RETIRED_FILES" "SEED SEED_FILES"; do
+    read -r cls arr <<< "$pair"
+    out=$(rows check "$cls" "$arr")
+    [ "$out" = OK ] && ok "the $cls row lists exactly sync.sh's $arr, each file once" \
+        || bad "the $cls row and sync.sh's $arr differ (EXTRA: retired, the wrong class, or a description outside brackets): $out"
+done
+
+# What the reader says of the live SYNC row with one edit made to it.
+edit() { # $1 what it shows, $2 the text of the SYNC row, $3 what replaces it, $4 what is reported
+    local out
+    out=$(rows edit SYNC SYNC_FILES "$2" "$3")
+    [ "$out" = "$4" ] && ok "$1" || bad "$1: got: $out"
 }
-check_row SYNC SYNC_FILES
-# RETIRED (TD-057): the row lists exactly RETIRED_FILES; while that array is empty the row
-# lists no file at all.
-ret=$(python3 - <<'PY3'
-import re
-src = open("sync.sh").read()
-m = re.search(r"^RETIRED_FILES=\((.*?)^\)", src, re.S | re.M)
-row = next((l for l in open("docs/working-on-agent-cadence.md") if l.startswith("| RETIRED |")), None)
-if m is None or row is None:
-    print("ERR"); raise SystemExit
-files = sorted(re.findall(r'"([^"]+)"', m.group(1)))
-listed = sorted(re.findall(r"`([^`]+)`", row.split("|")[3]))
-short = sorted(f.split("/", 1)[1] if f.startswith(("scripts/", "docs/")) else f for f in files)
-print("OK" if listed in (files, short) else f"DIFF files={files} row={listed}")
-PY3
-)
-[ "$ret" = OK ] && ok "the RETIRED row lists exactly sync.sh's RETIRED_FILES" || bad "the RETIRED row: $ret"
-check_row SEED SEED_FILES
+edit "a file that only a description names is missing (TD-481)" \
+    '`docs/cadence.md`, ' '' "MISSING docs/cadence.md"
+edit "a file that only a description inside a description names is missing" \
+    '`docs/cadence.md`, ' '(a (`docs/cadence.md`) b), ' "MISSING docs/cadence.md"
+edit "a skill taken out is missing, both its pointers" \
+    ' + attention + ' ' + ' "MISSING .claude/skills/attention/SKILL.md .agents/skills/attention/SKILL.md"
+edit "a row that no longer says the .agents pointers exist lacks them" \
+    'under .agents/skills for' 'for' \
+    "MISSING .agents/skills/stranded-work/SKILL.md .agents/skills/attention/SKILL.md .agents/skills/cadence/SKILL.md .agents/skills/memory-harvest/SKILL.md"
+edit "a skill that sync.sh does not install is reported" ' + attention + ' ' + attention + gone + ' "EXTRA gone"
+edit "a skill listed again further on is reported" \
+    '`docs/cadence.md`, ' '`docs/cadence.md`, attention skill, ' \
+    "TWICE .claude/skills/attention/SKILL.md .agents/skills/attention/SKILL.md"
+edit "a file listed twice is reported, since one could go and nothing say so" \
+    '`docs/cadence.md`, ' '`docs/cadence.md`, `cadence.md`, ' "TWICE docs/cadence.md"
+edit "a listed file that sync.sh does not install is reported" \
+    '`docs/cadence.md`, ' '`docs/cadence.md`, `gone.sh`, ' "EXTRA gone.sh"
+edit "a bracket without its pair is reported" \
+    '`docs/cadence.md`, ' '`docs/cadence.md` (, ' "ERR a bracket without its pair, so what is listed cannot be told"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

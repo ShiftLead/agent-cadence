@@ -12,6 +12,30 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A pull request that moves the source list or the `People:` file anywhere is the person's to merge
+Do: leave the merge to the person where the `person` row fails a pull request that moves `docs/ledger/log-sources.toml`, or the `README.md` with the `People:` line, to any other place, out of `docs/` included.
+See: cadence.md §3.4.5; `check_cadence.py --help`; TD-495.
+
+## 2026-12-30 — The memory check finds a note that a second Claude Code login left outside the repo
+Do: where it names a folder under `~/.claude-<name>` or `CLAUDE_CONFIG_DIR`, move the notes into your worktree's `docs/claude-memory` with `mv -n`, merge `MEMORY.md` by hand and delete the copy left behind. In the sweep's step 5, read the user settings from `CLAUDE_CONFIG_DIR` where it is set.
+See: cadence.md §7.2, §1.13; procedures/stranded-work.md step 5; TD-491.
+
+## 2026-12-30 — A repo that asks its person on its ledger may take its whole board out, closed items included
+Do: only where the default branch's ledger declares `Ledgerboard: 4` and you want no board: close every open item with `board_edit.py done` and merge that, then `git rm -r docs/user_attention docs/user_attention.md` in a later pull request, mending links to them. The `board` row passes it whole, never in part.
+See: cadence.md §3.4.10; TD-486.
+
+## 2026-12-30 — A pull request that moves a file out of the board or the ledger is judged by the cadence check
+Do: leave the board's and the ledger's files in their folders: an item or an archived entry moved out fails as one deleted. Where `board`, `gates` or `sources` reads *unknown* since the pull request's commits are not in this clone, fetch its branch and run the check again.
+See: cadence.md §3.4.1; `check_cadence.py --help`; TD-485.
+
+## 2026-12-30 — A document has a length to stay under, and a script lists what is too long, unnamed or dead
+Do: count nothing for a pull request. Auditing documents or running the sweep, run `agent-cadence run doc_check.py`, and file a document past its limit as the sweep's check 4 says, at most two open at once. A repo moves its limits in `[docs]` of `docs/cadence.toml`, and may put `doc_check.py --links` in its `precheck`.
+See: cadence.md §7.22; `procedures/stranded-work.md` check 4; `doc_check.py --help`; TD-478.
+
+## 2026-12-29 — Sessions of a second Claude Code login are seen: every `~/.claude-*` folder is read beside `~/.claude`
+Do: name a folder you give `CLAUDE_CONFIG_DIR` `~/.claude-<name>`; one anywhere else is seen only from a session that runs in it. In a deep sweep, scan the transcripts in all of them, and flag a session whose last prompt got only an error for a reply. Resume such a session with the `CLAUDE_CONFIG_DIR=…` that `list_sessions.py` now prints.
+See: cadence.md §1.13; procedures/stranded-work.md, Deep additions.
+
 ## 2026-12-29 — A pull request that deletes a closed item from the board's archive fails the `board` row
 Do: leave every file under `docs/user_attention/archive/` where it is; where the row names one as deleted, put it back as it was. Only an extra copy of an item that another file still holds may be taken out.
 See: cadence.md §3.4.1, §3.4.9; TD-475.

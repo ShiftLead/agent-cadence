@@ -105,6 +105,7 @@ idle "a disable that trails code" "import os  # ruff: disable[F401]\n$E\n"
 idle "a disable that trails the line before" "X = 1  # ruff: disable[F401]\nimport os\n$E\n"
 idle "an ignore after another comment on a line with no code" '# a word  # ruff: ignore[F401]\nimport os\n'
 idle "an indented one" 'if 1:\n    # a word  # ruff: ignore[F401]\n    import os\n'
+holds "an ignore after one whose list ruff cannot read" ignore 'import os  # ruff: ignore[F401.]  # ruff: ignore[F401]\n'
 holds "a file-ignore below the code" file-ignore 'import os\n# ruff: file-ignore[F401]\n'
 holds "one inside brackets, in the first column" file-ignore 'from os import (\n# ruff: file-ignore[F401]\n    path,\n)\n'
 holds "an indented disable" disable "if 1:\n    # ruff: disable[F401]\n    import os\n    $E\n"
@@ -147,13 +148,58 @@ sys.path.insert(0, sys.argv[1])
 import lint
 F, B = {"F401"}, {"F401", "E711"}   # as tried on ruff 0.16.3 (TD-463); {""}: every rule
 reads = {"": {""}, " why": {""}, "#": {""}, " `": {""}, ": F401": F, ":F401 why": F, ":,F401": F, ": F401, why": F, ": F401#": F, " : F401": F, ": F401, E711": B, ": F401 E711 `": B, ": F401E711": B, ": F401, F401E711": B, ":, F401E711, E711": B,
-         "`": None, ",": None, ".": None, ":": None, " :": None, ": why": None, ": F401`": None, ": F401.": None, ": F401, E711`": None, ": F401 E711x": None, ": F401, E711, E711`": None}
+         "`": None, ",": None, ".": None, ":": None, " :": None, ": why": None, ": F401`": None, ": F401.": None, ": F401, E711`": None, ": F401 E711x": None, ": F401, E711, E711`": None,
+         "\x1c": None, ":\x1fF401": None, ": F401\x1c": None}   # which Python takes for space, and ruff does not (TD-483)
 def read(tail):
     m = lint.WIDE_RE.search(f"# `# ruff: noqa{tail}")
     return m and (set(lint.CODES_RE.findall(m["codes"] or "")) or {""})
 wrong = [t for t, want in reads.items() if read(t) != want]
+def wide(comment):
+    tool = lint.Ruff("/", {"rule": {}}, {"drops": [], "tiers": []})
+    tool.excuses, tool.wide, tool.wide_at, tool.wide_quotes, tool.said = {}, lint.Counter(), {}, [], {}
+    tool.scan_comment("a.py", 1, "", comment)
+    return {code for _, code in tool.wide}
+# the first `noqa` over a file decides, even one ruff cannot read, and none of these spaces is one to ruff (tried on 0.16.3, TD-483)
+whole = {"# ruff: noqa- # ruff: noqa": set(), "# ruff: noqa: F401. # ruff: noqa: F401": set(), "# flake8: noqa- # ruff: noqa": set(), "# ruff: noqa: F811 # ruff: noqa: F401": {"F811"},
+         "# noqa- # ruff: noqa": {""}, "# ruff: x # ruff: noqa": {""}, "# ruff: noqa # ruff: noqa-": {""}, "#\x1cruff: noqa # ruff: noqa": {""},
+         "#\x1cruff: noqa": set(), "# ruff\x1c: noqa": set(), "# ruff:\x1cnoqa: F401": set(), "# ruff: file-ignore\x1c[F401]": set(), "# ruff:\x1fignore[F401]": set(), "# ruff: ignore[F401\x1c]": set(), 
+         "#\x1cruff: file-ignore[F401]": set(), "# ruff\x1c: disable[F401]": set(), "# ruff:\x1cfile-ignore[F401]": set(), "#\x1cruff: ignore[F401]": set(), "# ruff\x1c: ignore[F401]": set(),
+         "# ruff\x1c: noqa # ruff: noqa": {""}, "# ruff:\x1cnoqa # ruff: noqa": {""}, "# ruff: ignore[F401]": F}
+wrong += [c for c, want in whole.items() if wide(c) != want]
 sys.exit(f"read wrongly: {wrong}" if wrong else 0)
 P
+# 5k. an excuse in brackets counts where ruff can read its whole list, for the items that are codes: each form and list by both (TD-497)
+out=$(python3 - "$DC/files/scripts" "$TMP/lists" <<'P'
+import json, os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import lint
+root = sys.argv[2]
+os.mkdir(root)
+F, B, E = {"F401"}, {"F401", "E711"}, {"E711"}
+lists = {"F401": F, "F401,": F, "F401 ,": F, " F401\t,\x0b": F, "F401\xa0,\u2003E711": B, "F401,E711,": B, "F401, e711": F, "F401, \xe9": F, "F401, \u0915\u0940": F, "F401, \u24d0": F, "F401, a:b-c_9": F, "F401, no-such-rule": F, "F401, F401:": F, "F401:, E711": E, "F401-, E711": E}
+lists |= dict.fromkeys(["F401.", "F401:", "F401-", "F401_", "F401\xe9", "F401E711", "F401 E711", "F401, E711.", "F401,,E711", "F401,,", ",F401", "", ",", "F401;E711", "F401/E711", "F401 why", "F401 # why", "F401, 'E711'", "F401, (E711)",
+                        "F401, E*", "F401, 9", "F401, _a", "F401, -a", "F401, :a", "[F401", "F401\u200b"], set())
+cases = []
+for said, want in lists.items():
+    for form, text in {"ignore": "import os  # ruff: ignore[{0}]\nY = X == None  # ruff: ignore[{0}]\n", "file-ignore": "# ruff: file-ignore[{0}]\nimport os\nY = X == None\n",
+                       "disable": "# ruff: disable[{0}]\nimport os\nY = X == None\n# ruff: enable[{0}]\n"}.items():
+        name = f"f{len(cases)}.py"
+        with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+            f.write(text.format(said))
+        cases.append((name, form, said, want))
+p = subprocess.run(["ruff", "check", "--isolated", "--no-cache", "--select", "F401,E711", "--output-format", "json", root], capture_output=True, text=True)
+left = {(os.path.basename(d["filename"]), d["code"]) for d in json.loads(p.stdout)}
+tool = lint.Ruff(root, {"rule": {}}, {"drops": [], "tiers": []})
+wrong = []
+for name, form, said, want in cases:
+    unread, ruff = tool.scan([name]), {c for c in B if (name, c) not in left}
+    read = {c for _, c in tool.wide}
+    if unread or not ruff == read == want:
+        wrong.append(f"{form}[{said!a}]: ruff obeys {sorted(ruff)}, lint.py reads {sorted(read)}, the test wants {sorted(want)}")
+subprocess.run([sys.executable, "-c", "import lint; lint.WIDE_RE.search('# ruff: ignore[' + '\\xe9' * 5000 + '.]')"], cwd=sys.argv[1], timeout=60, check=True)   # a long item ruff cannot read ends
+print("\n".join(wrong) or "OK")
+P
+); rc=$?; [ "$out" = OK ] && ok "5k each list in brackets is read as ruff reads it, in each form" || bad "5k"
 g reset -q --hard "$(g rev-list --max-parents=0 HEAD)"; g update-ref refs/remotes/origin/main HEAD
 printf '# ruff: noqa: F401\nimport os\n' | put src/b.py
 save x -m "Lint-change: a made file"; passes "5b with the trailer it passes"; g update-ref refs/remotes/origin/main HEAD
@@ -187,6 +233,10 @@ for c in '`# noqa F401` here' '"# noqa: F401 "' '`# noqa: F401, E711 `' '`# noqa
 done
 put src/n.py <<< 'import os  # noqa: why'; fails "6k one ruff cannot read that is no quote is still asked for its rule" "it names no rule" "say why after its codes"
 put src/n.py <<< 'X = 1  # noqa: F401, E711. A plugin reads it'; fails "6k1 nor is one of two codes, the last of them unreadable, taken for one of the first (TD-474)" "src/n.py:1:" "it names no rule"
+for c in '# noqa- see # noqa: F401' '# noqax # noqa' '# noqa, F401 # noqa: F401 why'; do   # the first decides, and ruff cannot read it (TD-483)
+  put src/n.py <<< "X = 1  $c"; passes "6k3 $c excuses nothing, and is asked for no reason"
+  put src/n.py <<< "import os  $c"; fails "6k4 and the fault beside it is reported" "imported but unused" "failed: 1 to cure"
+done
 put src/n.py <<< 'import os; import os  # noqa: F401F811 a plugin reads it'; run; says "names no rule" && bad "6k2" || ok "6k2 one of two codes joined to one another names them"
 put src/n.py <<< 'X = 1  # as in `# noqa: F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
 put src/n.py <<< 'X = 1  # noqa'; fails "6l a quote that excused nothing at the merge-base spares no excuse on its line" "src/n.py:1: \`# noqa\` gives no reason (it names no rule)"

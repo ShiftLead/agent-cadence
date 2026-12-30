@@ -78,6 +78,70 @@ topic; git -C "$R" mv docs/ledger/log-sources.toml docs/ledger/sources-old.toml;
 st=$(row person open); [ "${st%% *}" = fail ] && grep -q "log-sources.toml is the person's" <<< "$st" \
   && ok "3e a rename (the forge lists only the new name): the person row still fails" || bad "3e: $st"
 
+topic; git -C "$R" rm -q docs/ledger/log-sources.toml; commit "delete"
+st=$(row person open); [ "$(grep -o "docs/ledger/log-sources.toml" <<< "$st" | wc -l)" = 1 ] && [ "${st%% *}" = fail ] \
+  && ok "3p one deleted, which the forge lists: fails, named once" || bad "3p: $st"
+
+# TD-480: a PR whose commits cannot be found is not judged by the forge's list alone, which has a rename's new name only
+lost() {  # lost <state> <files, comma-separated> [no-base | no-commit]: the person row on a commit this clone does not have,
+          # on one with no merge-base with the default branch, or on none given
+  python3 - "$R" "$1" "$2" "${3:-}" "$S" <<'EOF'
+import sys
+root, state, files, how, s = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+sha = {"no-commit": None, "no-base": (C.git(["commit-tree", "-m", "apart", "HEAD^{tree}"], cwd=root) or "").strip()}.get(how, "0" * 40)
+r = C.row_person({"state": state, "head_sha": sha, "merge_sha": sha, "files": files.split(",")}, root)
+print(r["status"], r["detail"])
+EOF
+}
+MOVED=docs/ledger/sources-old.toml
+st=$(lost open "$MOVED"); [ "${st%% *}" = unknown ] && grep -q "0000000 is not in this clone" <<< "$st" \
+  && ok "3f open, its head not in the clone, no path of the person's listed: unknown, saying why" || bad "3f: $st"
+st=$(lost open "$MOVED" no-base); [ "${st%% *}" = unknown ] && grep -q "no merge-base of" <<< "$st" \
+  && ok "3g open, with no merge-base: unknown, saying why" || bad "3g: $st"
+st=$(lost open "$MOVED,docs/ledger/log-sources.toml"); [ "${st%% *}" = fail ] && grep -q "log-sources.toml is the person's" <<< "$st" \
+  && ok "3h ... one that lists a path of the person's still fails" || bad "3h: $st"
+st=$(lost open other.txt); [ "${st%% *}" = na ] && grep -q "not checked: 0000000 is not in this clone" <<< "$st" \
+  && ok "3i ... one that lists nothing under docs/ is na, saying it was not checked" || bad "3i: $st"
+st=$(lost merged "$MOVED"); [ "${st%% *}" = na ] && grep -q "not checked: 0000000 is not in this clone" <<< "$st" \
+  && ok "3j merged and out of reach: na, saying it was not checked" || bad "3j: $st"
+st=$(lost merged "$MOVED" no-commit); [ "${st%% *}" = unknown ] && grep -q "gave no commit" <<< "$st" \
+  && ok "3k merged, the forge giving no commit: unknown" || bad "3k: $st"
+
+# TD-485: the sources row looks for what went too, since a source list moved out of docs/ is listed by its new name alone
+topic; entry 2 "event (paged)" "$GATE"; commit; WAS=$(git -C "$R" rev-parse origin/main)
+git -C "$R" push -q origin topic:main 2>/dev/null; git -C "$R" fetch -q origin
+topic; mkdir -p "$R/old"; git -C "$R" mv docs/ledger/log-sources.toml old/sources.toml; commit "move away"
+st=$(row sources open); [ "${st%% *}" = fail ] && grep -q "TD-002: event (paged) names source pager" <<< "$st" \
+  && ok "3l the source list moved out of docs/: the sources row fails the gate it leaves undeclared" || bad "3l: $st"
+git -C "$R" push -q -f origin "$WAS:main" 2>/dev/null; git -C "$R" fetch -q origin
+
+# TD-495: the person row looks for the source list gone whatever the PR lists, in the ledger's folder or not, under docs/ or not
+for to in docs/note.toml elsewhere.toml; do
+  topic; git -C "$R" mv docs/ledger/log-sources.toml "$to"; commit "move to $to"
+  st=$(row person open); [ "${st%% *}" = fail ] && grep -q "log-sources.toml is the person's" <<< "$st" \
+    && ok "3m the source list moved to $to: the person row fails" || bad "3m $to: $st"
+done
+git -C "$R" switch -q main; git -C "$R" merge -q --squash topic >/dev/null 2>&1; git -C "$R" commit -qm "moved (#4)"
+st=$(row person merged); [ "${st%% *}" = pass ] && grep -q "⚠ docs/ledger/log-sources.toml is the person's" <<< "$st" \
+  && ok "3n ... merged: a ⚠" || bad "3n: $st"
+# what the default branch took away since is not the PR's, though the clone's origin/main is behind
+WAS=$(git -C "$R" rev-parse origin/main); git -C "$R" push -q origin main 2>/dev/null
+git -C "$R" switch -q -C topic main; echo z >> "$R/other.txt"; commit
+git -C "$R" update-ref refs/remotes/origin/main "$WAS"
+st=$(python3 - "$R" "$S" <<'EOF'
+import sys
+root, s = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+r = C.row_person({"state": "open", "head_sha": C.git(["rev-parse", "HEAD"], cwd=root).strip(), "files": ["other.txt"]}, root)
+print(r["status"], r["detail"])
+EOF
+)
+[ "${st%% *}" = na ] && ok "3o a source list the default branch took away since is not the PR's" || bad "3o: $st"
+git -C "$R" push -q -f origin "$WAS:main" 2>/dev/null; git -C "$R" fetch -q origin; git -C "$R" switch -q main; git -C "$R" reset -q --hard origin/main
+
 topic; printf '[repos."*"]\n' >> "$R/docs/ledger/log-sources.toml"; commit
 st=$(row sources open); [ "${st%% *}" = fail ] && grep -q "host-only key" <<< "$st" \
   && ok "4a a host-only key in log-sources.toml: refused, the row fails" || bad "4a: $st"

@@ -151,7 +151,7 @@ cmp -s "$R/src/a.py" "$TMP/a.py" && ok "8g with the dead tier off an author's ex
 
 # 9. an excuse is read as ruff reads it: each form, with F401 on the line, excused or not
 repo; i=0; forms=()
-while IFS= read -r c; do i=$((i+1)); forms[i]=$c; printf 'import os  %s\n' "$c" > "$R/f$i.py"; done <<'F'
+while IFS= read -r c; do i=$((i+1)); c=$(printf %b "$c"); forms[i]=$c; printf 'import os  %s\n' "$c" > "$R/f$i.py"; done <<'F'
 # noqa
 #noqa
 # NOQA
@@ -179,6 +179,24 @@ while IFS= read -r c; do i=$((i+1)); forms[i]=$c; printf 'import os  %s\n' "$c" 
 # noqa: E711, F401E501
 # noqa: E501E711
 # noqa: F401, E711 `
+# noqa- see # noqa: F401
+# noqa- see # noqa
+# noqax # noqa: F401
+# noqa, F401 # noqa: F401 why
+# noqa(F401)# noqa: F401
+# noqa. # noqa: F401  [cadence-baseline: F401]
+# noqa: why # noqa: F401
+# noqa: E501 # noqa- # noqa: F401
+# noqa: F401 # noqa- see
+# hi noqa- # noqa: F401
+# noqa\x1c
+#\x1cnoqa
+#\x1fnoqa # noqa: F401
+# noqa\x1d: F401
+# noqa:\x1eF401
+# noqa: E501\x1fF401
+# noqa: F401\x1c
+#\xc2\xa0noqa\xc2\x85:\xe3\x80\x80F401
 F
 (cd "$R" && ruff check --isolated --no-cache -q --select F401 --output-format json f*.py) > "$TMP/said.json"
 out=$(python3 - "$DC/files/scripts" "$R" "$TMP/said.json" "$i" <<'P'
@@ -221,6 +239,7 @@ same "a stale excuse of the line beside it goes" 'X = 1  # noqa: F811  # ruff: i
 same "one that holds stays as it is" 'import os  # NOQA:F401 why  # ruff: ignore[F811]\n' 'import os  # NOQA:F401 why\n'
 wide "a fault on its own line" 'import os  # ruff: ignore[F811]\n' 'import os\n' "import os$F401\n"
 same "a comma after the last code" 'import os  # ruff: ignore[F811, F401,]\nX = 1  # ruff: ignore[F811,]\n' 'import os  # ruff: ignore[F401]\nX = 1\n'
+same "beside an item that names no rule, which stays" 'X = 1  # ruff: ignore[F401:, F811] why\n' 'X = 1  # ruff: ignore[F401:] why\n'
 same "two of them on a line" '# ruff: file-ignore[F811]  # ruff: noqa: F841\nX = 1\n' 'X = 1\n'
 same "a code named twice that holds stays" '# ruff: noqa: F401, F401\nimport os\n' '# ruff: noqa: F401\nimport os\n'
 same "line ends are kept" 'X = 1\r\n# ruff: noqa: F811\r\nY = 1\r\n' 'X = 1\r\nY = 1\r\n'
@@ -307,7 +326,88 @@ is src/a.py 'import os  # noqa: F401 A plugin reads it [cadence-baseline: F401]'
 put src/a.py <<< 'import os  # noqa: F401F811 why'; run --fix-stale
 is src/a.py 'import os  # noqa: F401 why' "11k of two codes joined to one another the stale one alone goes"
 
+# 11l. one ruff cannot read voids those after it, so an excuse goes ahead of it, and leaves the author's words when it goes (TD-483)
+for c in '# noqa- see # noqa: F401' '# noqax' '# Why. # noqa, F401 # noqa' '# noqa,' '# Why. # noqa'$'\x1c'; do   # the last two, less their last character, would excuse every rule
+  ahead=${c%%# noqa*}; ahead=${ahead:+${ahead% }  }; void="# noqa${c#*# noqa}"
+  put src/a.py <<< "import os  $c"; run --baseline
+  is src/a.py "import os  $ahead# noqa: F401 $void [cadence-baseline: F401]" "11l the fault beside $c is recorded ahead of what voids it"; passes "11l1 and passes"
+  sed -i 's/import os/X = 1/' "$R/src/a.py"; run --fix-stale; is src/a.py "X = 1  $ahead$void" "11l2 and once cured leaves $c"
+done
+put src/a.py <<< 'import os  # noqa- see # noqa: F401  [cadence-baseline: F401]'; run --baseline
+is src/a.py 'import os  # noqa: F401 # noqa- see # noqa: F401 [cadence-baseline: F401]' "11m a marker behind one, which records nothing there, is written anew"
+
+printf 'import os  # noqa: \xc2\x85\xe3\x80\x80F4F\n' | put src/a.py; run --baseline
+is src/a.py 'import os  # noqa: F401 - F4F [cadence-baseline: F401]' "11n any space ruff knows ahead of a reason that opens like a code goes"
+
+# 11o. an excuse that lay idle behind the one that goes does not come to life (TD-498). ruff obeys only the first `noqa` of a
+# comment, and some forms only where they open it. One run settles every form, each in a file of its own, and ruff itself then
+# has to see a fault put on each line, or on the next one.
+repo 'tiers = "bug, dead"'; save x; names=(); wants=()
+idle() {   # idle NAME LINE AFTER [NEXT]: the stale excuse of LINE goes and leaves AFTER; NEXT is a line below it
+  put "src/i${#names[@]}.py" <<< "$2${4:+$'\n'$4}"; names+=("$1"); wants+=("$3${3:+${4:+$'\n'}}${4:-}")
+}
+settled() {   # every file as it is wanted, and a new fault in each seen
+  local i; run --fix-stale; [ "$rc" = 0 ] && ok "11o --fix-stale settles ${#names[@]} forms at once" || bad "11o --fix-stale"
+  for i in "${!names[@]}"; do is "src/i$i.py" "${wants[i]}" "11o ${names[i]}"; done
+  sed -i 's/^X = 1/import os/' "$R"/src/i*.py
+  out=$(cd "$R" && ruff check --isolated --no-cache -q --select F401 --output-format concise src)
+  for i in "${!names[@]}"; do says "src/i$i.py:" && ok "11o ${names[i]}: a new fault is seen" || bad "11o ${names[i]}: a new fault is hidden"; done
+}
+forms=('why # noqa' 'F401. # noqa' 'F401. # noqa: F401' '# noqa')
+for i in "${!forms[@]}"; do put "src/i$i.py" <<< "import os  # noqa: ${forms[i]}"; done
+run --baseline; passes "11o --baseline makes each of ${#forms[@]} faults pass"; sed -i 's/import os/X = 1/' "$R"/src/i*.py
+for i in "${!forms[@]}"; do idle "once '# noqa: ${forms[i]}' is cured nothing is left" "$(cat "$R/src/i$i.py")" 'X = 1'; done
+idle "every one behind it goes" 'X = 1  # noqa: F841 # noqa: F401 a # noqa' 'X = 1'
+idle "a bare one goes with one behind it" 'X = 1  # noqa # noqa: F401 why' 'X = 1'
+idle "a comment behind both stays" 'X = 1  # Say. # noqa: F841 # noqa # And this.' 'X = 1  # Say.  # And this.'
+idle "one that is quoted keeps its words" 'X = 1  # noqa: F841 # as in `# noqa: F401 why` here' 'X = 1  # as in `noqa: F401 why` here'
+idle "one that a void one holds idle stays" 'X = 1  # noqa: F841 # noqa- see # noqa: F401' 'X = 1  # noqa- see # noqa: F401'
+for c in 'ruff: disable[F401]' 'ruff: file-ignore[F401]' 'ruff: ignore[F401] why'; do
+  idle "a '# $c' that a noqa held idle goes" "# noqa: F841 # $c" '' 'X = 1'
+done
+for c in 'ruff: noqa: F841 # ruff: noqa' 'ruff: noqa: F841 # flake8: noqa: F401' 'ruff: file-ignore[F841] # ruff: file-ignore[F401]' 'ruff: disable[F841] # ruff: disable[F401]' 'ruff: ignore[F841] # ruff: ignore[F401]'; do
+  idle "of '# $c' neither is left" "# $c" '' 'X = 1'
+done
+idle "one that excuses nothing where it stands is left" 'X = 1  # noqa: F841 # ruff: noqa: F401' 'X = 1  # ruff: noqa: F401'
+idle "a control character that ruff takes for no space stays" $'X = 1  # noqa\x1c # ruff: ignore[F841]' $'X = 1  # noqa\x1c'
+idle "and ahead of the one that goes" $'# ruff: noqa\x1c # noqa: F841' $'# ruff: noqa\x1c' 'X = 1'
+idle "nor a control character ahead of two that go" $'# ruff: noqa\x1c # noqa: F841 # noqa' $'# ruff: noqa\x1c' 'X = 1'
+settled
+put src/i0.py <<< $'# noqa: F841 # ruff: noqa: F401 why\nimport os'; rm "$R"/src/i[1-9]*.py; run --fix-stale
+is src/i0.py $'# ruff: noqa: F401 why\nimport os' "11p one that held before stays"; passes "11p and passes"
+counted() {   # counted NAME TEXT SAID: --fix-stale takes this away from excuses with no marker
+  put src/i0.py <<< "$2"; run --fix-stale; says "with no marker: $3" && ok "11q $1" || bad "11q $1"
+}
+counted "what the idle ones named is said" $'X = 1  # noqa: F841 # noqa: F401 a # noqa\nX = 1  # noqa # noqa: F401 why' "F401 2, F841 1, a bare \`noqa\` 2, at src/i0.py:1, src/i0.py:2"
+counted "one of the same code as the excuse ahead of it too" 'X = 1  # noqa: F401 # noqa: F401 words' "F401 2, at"
+counted "each of two of the same code" 'X = 1  # noqa: F841 # noqa: F401 # noqa: F401' "F401 2, F841 1, at"
+counted "and behind a marker" 'X = 1  # noqa: F401  [cadence-baseline: F401] # noqa: F401 words' "F401 1, at"
+counted "behind one of the whole file" $'# ruff: noqa: F811 # flake8: noqa: F401 why\nX = 1' "F401 1, F811 1, at"
+counted "with a stale one of the line beside them" $'# ruff: noqa: F811 # flake8: noqa: F401 # noqa: F841\nX = 1' "F401 1, F811 1, F841 1, at"
+counted "and an enable, which excuses nothing, is not" $'# noqa: F841 # ruff: enable[F401]\nX = 1' "F841 1, at"
+
+# 11r. what lay idle and is quoted cannot go where it would open the comment: less its `#` it would be code (TD-498)
+for line in 'X = 1  # noqa: F841 see `# noqa: F401 here`' '# noqa: F841 see `# noqa: F401 y`' 'X = 1  # noqa see `# noqa: F401 here`'; do
+  put src/i0.py <<< "$line"$'\ny = [ 1,2 ]'; cp "$R/src/i0.py" "$TMP/a.py"
+  for how in --baseline --fix-stale; do
+    run $how; [ "$rc" = 2 ] && says "src/i0.py:1: the comment quotes an excuse" && says "nothing was written" && cmp -s "$R/src/i0.py" "$TMP/a.py" && ok "11r $how refuses $line" || { out="$out$(cat "$R/src/i0.py")"; bad "11r $how $line"; }
+  done
+done
+
+put src/i0.py <<< $'X = 1  # noqa: F841 see `# noqa: F401 here`\nY = 1\nZ = 1  # noqa: F841 see `# noqa: F401 here`'; run --fix-stale
+says "src/i0.py:1, src/i0.py:3: the comment quotes an excuse" && ok "11r every such line is named at once" || bad "11r every line"
+put src/i0.py <<< $'# ruff: noqa\x1c [cadence-baseline: F401]\nX = 1'; run --fix-stale; says "taken away: none" && grep -q $'^# ruff: noqa\x1c$' "$R/src/i0.py" && ok "11r2 a comment ruff does not obey stays where its marker goes" || bad "11r2"
+
+# 11s. nor does a comment that hides the order of the imports come to life
+for c in 'isort: skip_file' 'isort:skip_file' 'isort: off' 'ruff: isort: skip_file' 'ruff: isort: off'; do
+  put "src/s$((++i)).py" <<< "# noqa: F841 # $c"$'\nimport sys\nimport os'
+done
+rm "$R/src/i0.py"; run --baseline; sed -i 's/  # noqa: F401.*//' "$R"/src/s*.py
+out=$(cd "$R" && ruff check --isolated --no-cache -q --select I001 --output-format concise src; grep -r isort src)
+[ "$(grep -c I001 <<< "$out")" = 5 ] && ! says "isort: " && ok "11s of five forms" || bad "11s"
+
 # 12. what goes from an excuse with no marker is said (TD-388)
+repo 'tiers = "bug, dead"'; run --baseline; save x
 put src/a.py <<'P'
 # ruff: noqa: F811
 import os  # noqa: F401, E711 mine
@@ -325,5 +425,20 @@ printf 'import os  # noqa\nX = 1  # noqa: F841\n' | put src/a.py; run --fix-stal
 says "with no marker: F841 1, at src/a.py:2" && ok "12e nor is a bare one that holds" || bad "12e"
 for i in 1 2 3 4 5 6 7; do echo 'X = 1  # noqa: F841'; done | put src/a.py; run --fix-stale
 says "F841 7, at src/a.py:1, src/a.py:2, src/a.py:3, src/a.py:4, src/a.py:5, src/a.py:6, src/a.py:7" && ok "12f every line is named, however many" || bad "12f"
+
+# 12g. a code of an excuse that ruff cannot read goes unobeyed, and is said all the same (TD-484)
+unsaid() {   # unsaid NAME LINE AFTER SAID [COMMAND]: the line becomes AFTER, and what went from it is SAID, or nothing where that is empty
+  put src/a.py <<< "$2"; run "${5:---baseline}"
+  is src/a.py "$3" "12g $1: the line"
+  if [ -n "$4" ]; then says "with no marker: $4, at src/a.py:1"; else ! says "no marker"; fi && ok "12g $1: what is said" || bad "12g $1: what is said"
+}
+unsaid "the first of two codes" 'import os  # noqa: T201, F401. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "T201 1"
+unsaid "each once, and by name" 'import os  # noqa: T201, E711, T201. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "E711 1, T201 1"
+unsaid "one that the new excuse names is not lost" 'import os  # noqa: F401. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' ""
+unsaid "one that stays in the reason is not lost" 'import os  # noqa: S3Client is slow' 'import os  # noqa: F401 - S3Client is slow [cadence-baseline: F401]' ""
+unsaid "after a bare one too" 'import os  # noqa T201 debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "T201 1"
+unsaid "where the whole excuse goes, what its void marker names too" 'X = 1  # noqa: T201, F401. debug [cadence-baseline: F401]' 'X = 1' "F401 1, T201 1" --fix-stale
+unsaid "where a bare one goes whole" 'X = 1  # noqa T201 debug' 'X = 1' "T201 1, a bare \`noqa\` 1" --fix-stale
+unsaid "one named in the excuse and its reason counts once" 'import os  # noqa: F841 [cadence-baseline: F401] F841' 'import os  # noqa: F401  [cadence-baseline: F401]' "F841 1"
 
 finish

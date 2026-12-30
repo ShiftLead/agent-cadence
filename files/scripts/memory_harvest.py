@@ -32,8 +32,8 @@ WHAT IT READS
 The roster, through nudge_user_attention.read_registry() (§9.4: imported, never re-typed). For
 each repo, the memory directory the way check_claude_memory.sh and stranded-work step 5 resolve
 it: `autoMemoryDirectory` from the repo's .claude/settings.local.json, then .claude/settings.json,
-then ~/.claude/settings.json — the first that parses and carries a top-level non-empty string, `~`
-expanded; a relative one is ignored as Claude Code ignores it, and the default stands — only while
+then the user's settings.json, in $CLAUDE_CONFIG_DIR where that is set (a second login's own folder,
+§1.13), else in ~/.claude — the first that parses and carries a top-level non-empty string, `~` expanded; a relative one is ignored as Claude Code ignores it, and the default stands — only while
 the repo's `agents` setting lists claude; else docs/claude-memory. A directory shared by
 several repos (a constellation, §9.16) is read once, under the first repo that names it, and
 against the origin of the git repo the directory is in (a nested docs repo has its own).
@@ -99,6 +99,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cadence_config
 import cadence_layer
+from agent_sessions import claude_user_settings
 from nudge_user_attention import (
     HARVEST_RE,
     default_branch,
@@ -152,7 +153,8 @@ def claude_listed(root: Path) -> bool:
 def memory_dir(root: Path) -> tuple[Path, str]:
     """(the directory, where the answer came from)."""
     if claude_listed(root):
-        for f in [root / s for s in SETTINGS] + [Path.home() / ".claude/settings.json"]:
+        user = claude_user_settings()
+        for f in [root / s for s in SETTINGS] + ([user] if user else []):
             try:
                 d = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
@@ -165,6 +167,8 @@ def memory_dir(root: Path) -> tuple[Path, str]:
             if not os.path.isabs(v):   # Claude Code ignores it, and the guard falls back, not on
                 return root / "docs/claude-memory", f"default (the relative autoMemoryDirectory in {f} is ignored)"
             return Path(v), f"autoMemoryDirectory in {f}"
+        if user is None:
+            return root / "docs/claude-memory", "default (CLAUDE_CONFIG_DIR is a relative path, so no user settings were read)"
     return root / "docs/claude-memory", "default"
 
 

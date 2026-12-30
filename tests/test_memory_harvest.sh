@@ -13,6 +13,7 @@
 # roster repo's checkout, clone names the layer clone and refuses one off its default branch or dirty.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
+unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real folder there would be read
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/memory_harvest.py"
 TMP=$(mktemp -d)
@@ -224,7 +225,20 @@ printf '{"autoMemoryDirectory": "rel/mem"}\n' > "$E/.claude/settings.local.json"
   && [ "$s3" = "autoMemoryDirectory in $HOME/.claude/settings.json => $HOME/hm" ] && [ "$s4" = "$s3" ] \
   && [ "$s5" = "default (the relative autoMemoryDirectory in $E/.claude/settings.local.json is ignored) => $E/docs/claude-memory" ] \
   && ok "24 local > project > home; ~ expanded; not-JSON skipped; relative ignored, the default stands" || bad "24 [$s1] [$s2] [$s3] [$s4] [$s5]"
-rm -f "$E/.claude/settings.local.json" "$HOME/.claude/settings.json"
+rm -f "$E/.claude/settings.local.json"
+
+# 24b. the user settings are this login's own, $CLAUDE_CONFIG_DIR's in place of ~/.claude's (TD-491), and the guard
+# (check_claude_memory.sh) resolves the same directory in each case: the two are kept alike
+mkdir -p "$TMP/login" "$TMP/bare" "$TMP/am"; cp "$TMP/lm/feedback_where.md" "$TMP/am/"
+printf '{"autoMemoryDirectory": "%s"}\n' "$TMP/am" > "$TMP/login/settings.json"
+for c in "|$HOME/hm|autoMemoryDirectory in $HOME/.claude/settings.json" "$TMP/login|$TMP/am|autoMemoryDirectory in $TMP/login/settings.json" \
+         "$TMP/bare|$E/docs/claude-memory|default" "rel/login|$E/docs/claude-memory|default (CLAUDE_CONFIG_DIR is a relative path, so no user settings were read)"; do
+  IFS='|' read -r dir want why <<< "$c"
+  h=$(export CLAUDE_CONFIG_DIR="$dir"; src); g=$(CLAUDE_CONFIG_DIR="$dir" CLAUDE_PROJECT_DIR="$E" bash "$DC/files/scripts/check_claude_memory.sh" 2>&1)
+  [ "$h" = "$why => $want" ] && grep -qF "Memory index missing: $want/MEMORY.md" <<< "$g" \
+    && ok "24b CLAUDE_CONFIG_DIR='$dir': the harvest and the guard read $want" || bad "24b '$dir': [$h] [$g]"
+done
+rm -f "$HOME/.claude/settings.json"
 
 # 25. a BOM before the frontmatter; two roster repos sharing a name are not read, and record refuses
 printf '\xef\xbb\xbf---\nname: bom\ntype: feedback\n---\nb\n' > "$E/docs/claude-memory/feedback_bom.md"

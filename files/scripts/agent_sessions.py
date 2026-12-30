@@ -15,9 +15,10 @@ Which tools: every backend whose state is on this machine is asked, and the `age
 setting (cadence_config.py, default "claude") names the ones that MUST be seen — a listed
 tool with no backend, or no readable state, goes into `blind`.
 
-Backends: claude (the live registry ~/.claude/sessions/*.json and the transcripts under
-~/.claude/projects/<munged path>/, both undocumented Claude Code internals — TD-050's
-canary watches the registry); gemini (TD-109: ~/.gemini's projects.json and its
+Backends: claude (the live registry sessions/*.json and the transcripts under
+projects/<munged path>/ in each home claude_homes() names — ~/.claude, $CLAUDE_CONFIG_DIR
+and every ~/.claude-*, a login's own folder — both undocumented Claude Code internals;
+TD-050's canary watches the registry); gemini (TD-109: ~/.gemini's projects.json and its
 tmp/<slug>/chats/*.jsonl, liveness from /proc — Gemini CLI keeps no live registry); codex
 (TD-102: the rollouts under ${CODEX_HOME:-~/.codex}/sessions/, found by the cwd their first
 record names, liveness from /proc — the process holds its rollout open, which names it); grok
@@ -32,6 +33,8 @@ Stdlib only; imported by the scripts beside it.
 import json
 import os
 import re
+import shlex
+import stat
 import subprocess
 import sys
 import time
@@ -89,8 +92,67 @@ def _codex_dir(*parts: str) -> Path:
     return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").joinpath(*parts)
 
 
-def _claude_dir(*parts: str) -> Path:
-    return Path.home().joinpath(".claude", *parts)
+def _maybe_dir(p: Path) -> bool:
+    """Whether p is a directory, or cannot be asked (then _unreadable() names it): never a plain file, never nothing."""
+    try:
+        return stat.S_ISDIR(os.stat(p).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
+
+
+def claude_homes() -> list[Path]:
+    """The Claude Code homes to read, each once: ~/.claude first, then $CLAUDE_CONFIG_DIR, then every
+    ~/.claude-* directory. A second login (another account, an API key) gets a folder of its own through
+    CLAUDE_CONFIG_DIR, and its sessions work the same repos: read from ~/.claude alone, they are nobody
+    to the anchor guard and the reaper, and no history to the sweep. A home anywhere else is seen only
+    from a session that runs in it. A relative CLAUDE_CONFIG_DIR means another folder in every directory, so
+    it is not read: _claude_dirs() says so. Parity (§7.9): check_claude_memory.sh's CLAUDE_HOMES glob, for no python3."""
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    out, seen = [], set()
+    for home in [Path.home() / ".claude", *([Path(env)] if env and os.path.isabs(env) else []), *sorted(Path.home().glob(".claude-*"))]:
+        real = os.path.realpath(home)
+        if real not in seen and (not out or _maybe_dir(home)):  # ~/.claude is asked for even when it is not there
+            seen.add(real)
+            out.append(home)
+    return out
+
+
+def claude_user_settings() -> "Path | None":
+    """The user settings file Claude Code reads in this environment: the login's own, in $CLAUDE_CONFIG_DIR
+    where that is set, in place of ~/.claude's. None where the variable is relative, which names another
+    file in every directory. Parity (§7.9): check_claude_memory.sh's USER_HOME, which must work with no python3."""
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    if env and not os.path.isabs(env):
+        return None
+    return Path(env or Path.home() / ".claude") / "settings.json"
+
+
+def _claude_dirs(part: str) -> "tuple[list[Path], str | None]":
+    """The `part` ("sessions", "projects") of every Claude home that has one, each once, and why the
+    answer may be short: one is unreadable, ~/.claude is there without one, or no home has one. What was
+    read stands beside a why."""
+    out: list[Path] = []
+    seen: set[str] = set()
+    why = missing = None
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    if env and not os.path.isabs(env):
+        why = f"CLAUDE_CONFIG_DIR is a relative path ({env})"
+    main = Path.home() / ".claude"
+    for home in claude_homes():
+        d = home / part
+        bad = _unreadable(d)
+        if bad == f"no {d}":  # a home where nothing has run yet
+            missing = missing or bad
+            if home == main and _maybe_dir(home):  # another home's empty folder is no answer for this one
+                why = why or bad
+        elif bad:
+            why = why or bad
+        elif os.path.realpath(d) not in seen:  # two homes may share one through a link
+            seen.add(os.path.realpath(d))
+            out.append(d)
+    return out, why or (None if out else missing)
 
 
 def _unreadable(d: Path) -> "str | None":
@@ -116,11 +178,10 @@ def live(repo: "Path | str | None" = None) -> Seen:  # noqa: C901  [cadence-base
     out, want = Seen(), wanted(repo)
     for tool in sorted(set(BACKENDS) | set(want)):
         if tool == "claude":
-            why = _unreadable(_claude_dir("sessions"))
-            if why:
-                if tool in want:
-                    out.blind.append(f"claude sessions: {why}")
-                continue
+            why = _claude_dirs("sessions")[1]
+            if why and tool in want:
+                out.blind.append(f"claude sessions: {why}")
+            # one home unread hides no other home's sessions
             out.items += [{**s, "tool": "claude", "id": s.get("sessionId")} for s in live_sessions()]
         elif tool == "gemini":
             why = _unreadable(_gemini_dir()) or (None if procfs_available() else "no /proc to find its processes by")
@@ -159,11 +220,9 @@ def history_dirs(repo: Path) -> Seen:  # noqa: C901  [cadence-baseline: C901]
     out, want = Seen(), wanted(repo)
     for tool in sorted(set(BACKENDS) | set(want)):
         if tool == "claude":
-            why = _unreadable(_claude_dir("projects"))
-            if why:
-                if tool in want:
-                    out.blind.append(f"claude transcripts: {why}")
-                continue
+            why = _claude_dirs("projects")[1]
+            if why and tool in want:
+                out.blind.append(f"claude transcripts: {why}")
             for d in project_dirs(repo):
                 wt = d.name.split(WORKTREE_MARKER, 1)[1] if WORKTREE_MARKER in d.name else None
                 out.items.append(("claude", d, wt))
@@ -202,13 +261,12 @@ def ever_ran(repo: Path) -> "bool | None":  # noqa: C901  [cadence-baseline: C90
     blind, want = False, wanted(repo)
     for tool in sorted(set(BACKENDS) | set(want)):
         if tool == "claude":
-            base = _claude_dir("projects")
-            if _unreadable(base):
+            bases, why = _claude_dirs("projects")
+            if why:  # a session found in another home still says "ran"
                 blind = blind or tool in want
-                continue
             me = munge(repo)
             try:
-                if any(any(d.glob("*.jsonl")) for d in base.iterdir()
+                if any(any(d.glob("*.jsonl")) for base in bases for d in base.iterdir()
                        if d.is_dir() and (d.name == me or d.name.startswith(me + "-"))):
                     return True
             except OSError:
@@ -245,7 +303,17 @@ def ever_ran(repo: Path) -> "bool | None":  # noqa: C901  [cadence-baseline: C90
     return None if blind else False
 
 
-def resume_hint(session_id: str, tool: str = "claude") -> str:
+def resume_hint(session_id: str, tool: str = "claude", transcript: "Path | None" = None) -> str:
+    """The command that resumes a session. A Claude session is found only from its own home, so one whose
+    `transcript` (<home>/projects/<dir>/<id>.jsonl) is outside ~/.claude names that home first, and one in
+    ~/.claude drops a CLAUDE_CONFIG_DIR that names another."""
+    if tool == "claude" and transcript is not None:
+        home, main, env = transcript.parents[2], os.path.realpath(Path.home() / ".claude"), os.environ.get("CLAUDE_CONFIG_DIR")
+        if os.path.realpath(home) == main:
+            if env and os.path.realpath(env) != main:
+                return f"env -u CLAUDE_CONFIG_DIR claude --resume {session_id}"
+        else:
+            return f"CLAUDE_CONFIG_DIR={shlex.quote(str(home))} claude --resume {session_id}"
     # gemini --resume <uuid> resumed that session when read (TD-109), though its --help names
     # only `latest` and an index; it is per project, so it runs in the session's directory
     return {"claude": f"claude --resume {session_id}",
@@ -1238,11 +1306,8 @@ def procfs_available() -> bool:
 
 
 def live_sessions() -> list[dict]:
-    reg = Path.home() / ".claude" / "sessions"
-    if not reg.is_dir():
-        return []
     out = []
-    for f in reg.glob("*.json"):
+    for f in (f for reg in _claude_dirs("sessions")[0] for f in reg.glob("*.json")):
         try:
             obj = json.loads(f.read_text(encoding="utf-8", errors="replace"))
         except (json.JSONDecodeError, OSError):
@@ -1265,8 +1330,12 @@ def registry_format_note() -> str | None:
     list_sessions all degrade to "nobody is here" without a word. Judged on the newest
     file older than REGISTRY_SETTLE_S, never on this session's own entry (written as the
     session starts, racing the hooks) and never on "any file parses" (one stale entry in the
-    old format would mask a change forever); a file younger than that may be mid-write."""
-    reg = Path.home() / ".claude" / "sessions"
+    old format would mask a change forever); a file younger than that may be mid-write. Each
+    home's registry is judged by itself: the logins may run different versions."""
+    return next((n for n in map(_registry_note, _claude_dirs("sessions")[0]) if n), None)
+
+
+def _registry_note(reg: Path) -> str | None:
     now = time.time()
     try:
         settled = sorted(((f.stat().st_mtime, f) for f in reg.glob("*.json")
@@ -1378,17 +1447,14 @@ def munge(path: Path) -> str:
 
 
 def project_dirs(repo: Path) -> list[Path]:
-    """The repo's own project dir plus worktree-variant dirs."""
-    base = Path.home() / ".claude" / "projects"
-    if not base.is_dir():
-        return []
+    """The repo's own project dir plus worktree-variant dirs, in every Claude home."""
+    me = munge(repo)
     dirs = []
-    exact = base / munge(repo)
-    if exact.is_dir():
-        dirs.append(exact)
-    # worktrees live under <repo>/.claude/worktrees/<name> → munged prefix match
-    wt_prefix = munge(repo) + WORKTREE_MARKER
-    dirs += [d for d in base.iterdir() if d.is_dir() and d.name.startswith(wt_prefix)]
+    for base in _claude_dirs("projects")[0]:
+        if (base / me).is_dir():
+            dirs.append(base / me)
+        # worktrees live under <repo>/.claude/worktrees/<name> → munged prefix match
+        dirs += [d for d in base.iterdir() if d.is_dir() and d.name.startswith(me + WORKTREE_MARKER)]
     return dirs
 
 # Claude Code's own worktree layout, <repo>/.claude/worktrees/<name>, munged

@@ -141,5 +141,17 @@ out=$(crash); rc=$?
 out=$(PYTHONIOENCODING=latin-1 crash); rc=$?
 [ "$out" = "\\u26a0 cadence-changes check did not run: KeyError: 'heading'" ] && [ $rc -eq 0 ] && ok "  ... on an output that cannot take the sign too" || bad "hook crash latin-1: rc=$rc $out"
 
+# --- TD-496: an entry's body is its own lines, trailing space and blank lines gone, one newline between
+out=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import cadence_changes as C
+print([e["body"] for e in C.parse("# Changes\nabove\n## 2026-01-02 — b\nDo: b.  \n\n  See: b.\n## 2026-01-01 — a\nDo: a.\n\nSee: a.\n## 2026-01-01 — none\n")])' "$DC/files/scripts" 2>&1)
+[ "$out" = "['Do: b.\\n  See: b.', 'Do: a.\\nSee: a.', '']" ] && ok "each entry keeps its own body, line by line" || bad "bodies: $out"
+# --- and a Python with no typing.NotRequired (before 3.11) still starts the hook: no traceback at a session's start
+out=$(cd "$TMP" && python3 -c 'import sys, types, typing
+old = types.ModuleType("typing"); vars(old).update({k: v for k, v in vars(typing).items() if k != "NotRequired"})
+sys.modules["typing"] = old  # a copy: typing itself reads the name
+sys.path.insert(0, sys.argv[1]); import cadence_changes as C
+sys.exit(C.main(["--hook"]))' "$DC/files/scripts" 2>&1); rc=$?
+[ -z "$out" ] && [ $rc -eq 0 ] && ok "the hook starts on a Python older than NotRequired" || bad "old typing: rc=$rc $out"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
