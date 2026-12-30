@@ -133,6 +133,14 @@ out=$(row "$V" docs/ledger/archive/TD-003.md)
 [ "${out%%|*}" = fail ] && grep -q "the archive lost TD-003" <<<"$out" && grep -q "not read" <<<"$out" \
   && ok "v2: an emptied archive file fails the row, naming the lost id and the faulted file" || bad "v2 empty row: $out"
 
+# 6b. v1: an entry archived as a row of the archive's table alone is not lost (TD-499); one with no row is
+git -C "$V" checkout -q main; { sed '/^## TD-002/,$d' "$V/docs/technical_debt.md" | grep -v '^| TD-002'; } > "$TMP/l"; cp "$TMP/l" "$V/docs/technical_debt.md"
+git -C "$V" commit -qam cut; out=$(row "$V" docs/technical_debt.md)
+[ "${out%%|*}" = fail ] && grep -q "the ledger lost TD-002:" <<<"$out" && ok "v1: an open entry cut from the ledger fails the row" || bad "v1 cut: $out"
+printf '\n| TD-002 | open | Low | done |\n' >> "$V/docs/technical_debt_archive.md"; git -C "$V" commit -qa --amend -m row
+out=$(row "$V" docs/technical_debt.md docs/technical_debt_archive.md)
+[ "${out%%|*}" = pass ] && ok "v1: ... archived as a table row passes" || bad "v1 table row: $out"
+
 # 7. TD-499: an open entry taken away. Each case is one commit on `held`, judged by the command and by the row
 O=$TMP/open; one() { ent "$@" | sed '$d'; }   # an entry file, in canonical form
 mkdir -p "$O/docs/ledger/archive" "$O/docs/ledger/unnumbered"; git init -q -b main "$O"
@@ -183,6 +191,9 @@ judged FAIL TD-003 "one reopened does not stand for it, given its title" $D/TD-0
 mkdir -p "$O/old"; git -C "$O" mv $D old/ledger; git -C "$O" commit -qm whole; r=$(row "$O" old/ledger/README.md); git -C "$O" checkout -q -B main held
 [ "${r%%|*}" = fail ] && grep -qF "the ledger lost TD-002, TD-003, $NOID: " <<<"$r" && grep -qF "archive\`, once it has a number" <<<"$r" \
   && ok "open entry: the whole ledger moved away fails the row, naming each" || bad "whole ledger: $r"
+git -C "$O" rm -q $D/TD-002.md $D/TD-003.md $D/$NOID; git -C "$O" commit -qm "none open"; mkdir -p "$O/old"
+git -C "$O" mv $D old/ledger; git -C "$O" commit -qm whole; r=$(row "$O" $D/README.md); git -C "$O" checkout -q -B main held
+[ "${r%%|*}" = pass ] && ok "open entry: the whole ledger taken out with none open passes" || bad "whole, none open: $r"
 # two of one title, one of them renumbered: the other is still lost
 one TD-005 three Open > "$O/$D/TD-005.md"; git -C "$O" add -A; git -C "$O" commit -qm twin; git -C "$O" branch -f held
 planned "W.plan_renumber(led, 'TD-003', 'TD-009')"; git -C "$O" rm -q $D/TD-005.md

@@ -942,6 +942,8 @@ def open_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archi
     Another entry written under the number of one that went is not told from an edit of it: that is review's."""
     held = LB.heading_nums(old_ledger) | LB.heading_nums(old_archive)
     here = LB.heading_nums(ledger) | LB.heading_nums(archive)
+    if LB.format_major(ledger) == 1:   # a one-file archive may hold an entry as a row of its table alone
+        here |= {_num(x["id"]) for x in LB.rows(archive)}
     files = {m["file"] for m in LB.UNNUMBERED_RE.finditer(ledger)}
     gone = [(e["id"], e["title"]) for e in LB.entries(old_ledger or "") if _num(e["id"]) not in here]
     gone += [(m["file"], m["title"].strip()) for m in LB.UNNUMBERED_RE.finditer(old_ledger or "") if m["file"] not in files]
