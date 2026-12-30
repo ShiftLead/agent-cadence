@@ -103,6 +103,8 @@ st=$(person open); [ "${st%% *}" = fail ] && grep -q "Delegates: grants" <<< "$s
   && ok "2i a PR clearing a fault in the Delegates: line (the same grants, now live): fails" || bad "2i: $st"
 topic; git -C "$R" mv docs/user_attention/README.md docs/elsewhere.md; commit "rename"
 st=$(person open); [ "${st%% *}" = fail ] && ok "2j the board's README.md renamed away (the forge lists only the new name): fails" || bad "2j: $st"
+topic; git -C "$R" mv docs/user_attention/README.md elsewhere.md; commit "rename out of docs"
+st=$(person open); [ "${st%% *}" = fail ] && ok "2t ... moved out of docs/ whole (TD-495): fails" || bad "2t: $st"
 git -C "$R" switch -q main; readme "$GRANT"; commit "good"; git -C "$R" push -q origin main 2>/dev/null
 topic; add >/dev/null
 st=$(person open); [ "${st%% *}" = na ] && ok "2h a PR adding an item alone: na" || bad "2h: $st"

@@ -455,6 +455,7 @@ expect("their order and case are no change", "person", pr(readme("Pat, Robin", "
 expect("another line of the README is not the person's", "person", pr(readme("Words.", "Other words.")), "na")
 expect("the board's README there says nothing of it", "person", pr({"docs/user_attention/README.md": "# Board\n\nLedgerboard: 3\nPeople: Lee\n"}), "na")
 expect("a ledger README renamed away fails", "person", pr({"docs/ledger/README.md": None, "docs/ledger/old.md": README}), "fail", "People:")
+expect("and one moved out of docs/ whole", "person", pr({"docs/ledger/README.md": None, "old.md": README}), "fail", "People:")
 
 # --- 7. the board row: notes alone
 ((path, text),) = item("fyi", text="The cache is warm").items()
@@ -627,7 +628,7 @@ expect("the review row takes no carve-out and says why", "review", rootless, "fa
 expect("the person row cannot rule a change out", "person", {**rootless, "files": [LR]}, "unknown", "cannot be ruled out")
 expect("nor one that names no preamble: a rename away from it shows only the new name", "person", {**rootless, "files": ["docs/note.md"]},
        "unknown", "git cannot read the commit")
-expect("and has nothing to read where nothing under docs/ is touched", "person", rootless, "na")
+expect("nor one that lists nothing under docs/", "person", rootless, "unknown", "git cannot read the commit")
 expect("a ledger README.md that is no text: the person row is unknown", "person", odd, "unknown", "cannot be ruled out")
 got = C.classify_direct(os.getcwd(), FIRST, "x", ["docs/user_attention/README.md"])
 check("direct: a commit whose parent cannot be read fails, naming it", got[0] == "fail" and "cannot be told" in got[1], got)
