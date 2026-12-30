@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-494",
+ "holder": null,
  "branch": "build-td-494",
  "pr": 645,
  "entered_at": "2026-12-30T22:02:29Z",
@@ -16,8 +16,87 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "The design is written and reviewed (#645); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
+   "by": "ao-agent-cadence-build-td-494",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-agent-cadence-build-td-494",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T22:02:29Z",
+    "ended": "2026-12-30T22:37:49Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 8272888,
+      "cache_write": 215717,
+      "input": 110,
+      "output": 37748,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1357
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 2964571,
+      "cache_write": 575705,
+      "input": 96,
+      "output": 80039,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3999
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-30T22:37:49Z"
+  }
+ ],
+ "intent": {
+  "person": "Paul",
+  "ask": "Shall ShiftLead keep a list of every login's folder, so that our scripts find the past sessions of all of them?",
+  "context": "The design is written and reviewed (#645); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
+  "answers": {
+   "Go \u2014 a session records your Go, lands the design, and files the two pieces of work, one here and one in ShiftLead": "build",
+   "Change something first \u2014 you say what in your answer, and a session changes the design and asks you again": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Drop it \u2014 the home closes the entry and its pull request, and past sessions are looked for in the same folders as today; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Each login keeps its past sessions in its own folder, and our scripts can only guess at the folders. On this machine they miss 382 past sessions of Gemini and Grok. ShiftLead knows every folder, so it would write a small list for our scripts to read. The folders read today stay. Pull request",
+   "rounds": [],
+   "open": "Nothing is found until ShiftLead's part is built too. A login that ShiftLead leaves off the list by mistake stays unseen, and nothing says so. A container's past sessions are still not seen from outside it.",
+   "links": [
+    "[Pull request #645](https://github.com/ShiftLead/agent-cadence/pull/645)"
+   ],
+   "full": "The design is written and reviewed (#645); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
+   "recommend": "Go",
+   "because": "The last design review found only one minor point, every fix that mattered was reviewed, and an independent judge agreed it is ready.",
+   "by": "ao-agent-cadence-build-td-494"
+  },
+  "at": "2026-12-30T22:37:49Z",
+  "nonce": "6a913e361bc3-f9f5aa5d9c3ae318",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
@@ -25,5 +104,6 @@
  "spent_before": {
   "ao-agent-cadence-build-td-494": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "check_waits": null
 }
