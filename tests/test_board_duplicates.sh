@@ -101,6 +101,18 @@ def judged(name, files, head, want, needle, renames=False):
     st, why = row(root, renames)
     return st == want and needle in why, name, f"{st} {why}"
 
+def git_cannot_compare():
+    root = repo("git cannot compare", {**v3, a: done}); git(root, "rm", "-q", a)
+    real = C.git
+    def broken(args, **kw):
+        return None if args[0] == "diff" and "--diff-filter=D" in args and kw.get("cwd") == str(root) else real(args, **kw)
+    C.git = broken   # the other cases, in their own repos, read as before
+    try:
+        st, why = row(root)
+    finally:
+        C.git = real
+    return st == "unknown" and "git cannot say" in why, "TD-475: where git cannot say what went, the row is unknown, never a pass", f"{st} {why}"
+
 def advice_only_for_duplicates():
     root = repo("other problem", {**v3, f"{D}/{iid}.md": "no item\n"})
     line = note_of(root)
@@ -177,6 +189,8 @@ cases = [
                    {STUB: V2 + "- [ ] a twin.\n"}, "fail", "a change no pre-split cleanup makes"),
     lambda: judged("the copy that is read taken out fails", {**v3, a: done, b: before}, {**v3, b: before}, "fail", "an archived item changed"),
     lambda: judged("TD-475: an archived item no other file holds taken out fails", {**v3, a: done}, v3, "fail", "an archived item deleted"),
+    lambda: judged("TD-475: ... and the row says to put the file back", {**v3, a: done}, v3, "fail", "put its file back as it was"),
+    lambda: git_cannot_compare(),
     lambda: judged("TD-475: both files of an item held twice taken out fails", {**v3, o: item, a: done}, v3, "fail", "an archived item deleted"),
     lambda: judged("TD-475: every archived copy of an item taken out fails", {**v3, a: done, b: before}, v3, "fail", "an archived item deleted"),
     lambda: judged("TD-475: an archived item the change leaves alone is not read as deleted", {**v3, a: done, o2: item}, {**v3, a: done, o2: said}, "pass", "every changed"),

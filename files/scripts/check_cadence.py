@@ -2477,8 +2477,10 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
     names who answered (rule 3); an open item gone from the head was deleted (the board closes, never deletes);
     an archived item never changes, but for its links to an item the change closes. Each item is judged with the
     links that the change's closes rewrite (_closes(), TD-346). An archived item gone from the head was deleted
-    too, unless another file there keeps its id (§3.4.9, TD-475): so each Board holds the archived files the change
-    touches and every file that keeps the id of one taken out (_board_gone(), _twins_of()), or both hold them all.
+    too, unless another file there keeps its id (§3.4.9, TD-475). That is true only of Boards that hold the archived
+    files the change touches and every file that keeps the id of one taken out, as row_board() reads them
+    (_board_gone(), _twins_of()), or that hold every file. classify_direct() reads the changed files alone, so an extra
+    copy taken out may read as deleted there: no class it gives lets a deletion through in any case.
     ``asking`` is the Board of _asking_tree() at the head, given in a moved repo alone, whose lines say who may
     answer; without one ``head`` says it."""
     lb = _lb()
