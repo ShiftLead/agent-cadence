@@ -172,11 +172,11 @@ lacks "5a a link, a path from the root, in a program or an address, names one" n
 new; conf '[docs.section-words]' '"docs/d.md" = 500'
 printf '# D\n## 3 Kept\nSome **words that stay** here. §3 *Gone from here*\n\n| Page | **a control** |\n' | put docs/d.md
 printf '§3 *Kept* §3 *Words that stay* §3 *Page: a control* §3 *Gone away* §3 *Words that stay.* §3 *Words that…* §9 *Not a section*\n`§3 *In code*`\n\na stray ` here\n\n§3 *After a stray*\n\nand ` there\n' | put docs/o.md
-printf '```\ncode\n\nmore\n```\n§3 *Between blocks*\n```\nx\n```\n' | put docs/p.md
+printf '```\ncode\n\nmore\n```\n§3 *Between blocks*\n```\nx\n```\n`§3 *In code too*` §3 *After code*\n' | put docs/p.md
 printf '# §3 *Gone\n# too*\n' | put src/a.py; echo '§3 *A record*' | put docs/ledger/TD-1.md; run
-has "6 a title that the document with that number does not hold is dead" "Dead references: 5" "docs/p.md:6: §3 *Between blocks*" "docs/o.md:6: §3 *After a stray*" "docs/o.md:1: §3 *Gone away*: no such title in docs/d.md" \
+has "6 a title that the document with that number does not hold is dead" "Dead references: 6" "docs/p.md:10: §3 *After code*" "docs/p.md:6: §3 *Between blocks*" "docs/o.md:6: §3 *After a stray*" "docs/o.md:1: §3 *Gone away*: no such title in docs/d.md" \
   "src/a.py:1: §3 *Gone too*" "docs/d.md:3: §3 *Gone from here*"
-lacks "6a not one it holds anywhere, a number of no section, one in code, or one in the ledger" "*Kept*" "stay*" "control*" "*Not a" "*In code*" "*A record*"
+lacks "6a not one it holds anywhere, a number of no section, one in code, or one in the ledger" "*Kept*" "stay*" "control*" "*Not a" "*In code*" "*In code too*" "*A record*"
 
 # 7. at most ten rows of each, with the total; --json has them all; what cannot be read
 new; conf '[docs.words]' '"docs/**" = 5' '[docs.section-words]' '"many.md" = 5'

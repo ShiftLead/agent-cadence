@@ -41,7 +41,7 @@ The limits are the repo's, in docs/cadence.toml, over these defaults:
 
 The repo's lines come before the defaults, and within a table the last line that matches a file wins. A file that lines of the repo's in both
 tables match goes by its [docs.words] one. In [docs.section-words] a 0 sets no limit, and what names each section is still looked for.
-A glob is a path from the repo's root with no `/` or `./` before it, as ruff reads one: `*` crosses `/`, a `.md` covers `.markdown` and `.MD` too, `**/` takes no folder too, and `README.md` is the root's alone. In
+A glob is a path from the repo's root with no `/` or `./` before it, as ruff reads one: `*` crosses `/`, in the two tables of limits a `.md` covers `.markdown` and `.MD` too, `**/` takes no folder too, and `README.md` is the root's alone. In
 `skip`, as in [lint]'s, a folder's name covers all it holds, and a name with no `/` is one at any depth.
 The default `skip` is what is a record, is written elsewhere, or is a test's (what a skipped file names is named all the same): the ledger, the board, docs/history/, docs/reviews/, the skill
 pointers `adopt` seeds, CHANGELOG.md, and folders named vendor, vendored, third_party, node_modules, test, tests, testdata or fixtures.
@@ -49,7 +49,7 @@ pointers `adopt` seeds, CHANGELOG.md, and folders named vendor, vendored, third_
 Links are checked by rumdl (https://rumdl.dev), its rules MD051 and MD057 alone and the repo's own rumdl settings left out, found on PATH.
 With none, or one that fails, the report says *links not checked* and why. A reference link whose label is defined nowhere is not looked for, nor a
 missing file whose link starts with `/`, nor anything a `<!-- rumdl-disable -->` or `<!-- markdownlint-disable -->` in the document turns off.
-rumdl is given the skipped files too, so that a link to a heading of one is checked: one that it cannot read, or more paths than a command
+rumdl is given the skipped files too, so that a link to a heading of one is checked: one that it cannot read, a name that is not UTF-8, or more paths than a command
 line holds (about 2 MB), is a run that failed.
 
 Exit codes: 0 printed, or with --links no dead link; 1 with --links, a dead one; 2 not looked: no git repo, a setting that cannot be read, a
