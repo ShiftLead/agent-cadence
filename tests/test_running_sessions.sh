@@ -346,6 +346,7 @@ for f in _read_stat _proc_cwd; do
     has "$(ask working "$(printf "$few" $f)")" "^blind: the running processes: /proc cannot be read (Too many open files" \
         && ok "13a $f() out of file descriptors: cannot see" || bad "13a $f: $(ask working "$(printf "$few" $f)")"
 done
+has "$(ask working "$(printf "$few" _proc_cwd)")" "open files, for .*, pid [0-9]*)" && ok "13b it names the process" || bad "13b: $(ask working "$(printf "$few" _proc_cwd)")"
 has "$(ask working "$lost")" "^blind: the running processes: /proc cannot be read" && has "$(ask live "$lost")" "^blind: the running processes: /proc cannot be read" \
     && ok "13 /proc that cannot be listed: cannot see" || bad "13: $(ask working "$lost")"
 
