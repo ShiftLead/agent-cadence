@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-30 — The memory check finds a note that a second Claude Code login left outside the repo
-Do: where it names a folder under `~/.claude-<name>` or `CLAUDE_CONFIG_DIR`, move the notes into your worktree's `docs/claude-memory` with `mv -n` and merge `MEMORY.md` by hand. In the sweep's step 5, read the user settings from `CLAUDE_CONFIG_DIR` where it is set.
+Do: where it names a folder under `~/.claude-<name>` or `CLAUDE_CONFIG_DIR`, move the notes into your worktree's `docs/claude-memory` with `mv -n`, merge `MEMORY.md` by hand and delete the copy left behind. In the sweep's step 5, read the user settings from `CLAUDE_CONFIG_DIR` where it is set.
 See: cadence.md §7.2, §1.13; procedures/stranded-work.md step 5; TD-491.
 
 ## 2026-12-30 — A repo that asks its person on its ledger may take its whole board out, closed items included

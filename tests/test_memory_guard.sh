@@ -355,12 +355,24 @@ says "$FAR" 2 && says "$ALT" 1 && says "$H/.claude" 1 && [ "$(grep -c "default f
   && ok "TD-491: with no python3, the same folders" || bad "td491 no python3: $out"
 rm "$H/.claude-link"
 if [ "$(id -u)" != 0 ]; then
-  for d in "$ALT/projects/$ENC/memory" "$ALT/projects"; do
-    chmod 000 "$d"; out=$(g491 A=1); chmod 755 "$d"
-    grep -qF "$d cannot be read, so this check cannot tell" <<< "$out" && says "$H/.claude" 1 \
-      && ok "TD-491: a login's folder that cannot be read is named, never taken for empty" || bad "td491 unreadable $d: $out"
+  A="$ALT/projects/$ENC/memory"
+  for c in "000 $A" "111 $A" "444 $A" "000 $ALT/projects" "000 $ALT"; do
+    d="${c#* }"; chmod "${c%% *}" "$d"; out=$(g491 A=1); chmod 755 "$d"
+    grep -qF "$A cannot be read, so this check cannot tell" <<< "$out" && says "$H/.claude" 1 \
+      && ok "TD-491: a login's folder that cannot be read is named, never taken for empty (${c%% *} ${d#"$H"/})" || bad "td491 unreadable $c: $out"
   done
+  mkdir -p "$TMP/locked/login/projects/$ENC/memory"; echo l > "$TMP/locked/login/projects/$ENC/memory/l.md"; chmod 000 "$TMP/locked"
+  out=$(g491 CLAUDE_CONFIG_DIR="$TMP/locked/login"); chmod 755 "$TMP/locked"
+  grep -qF "$TMP/locked/login/projects/$ENC/memory cannot be read" <<< "$out" && ok "TD-491: nor one behind a parent that cannot be searched" || bad "td491 locked parent: $out"
 fi
+# a memory folder that is itself a link is looked in
+mkdir -p "$H/.claude-ln/projects/$ENC" "$TMP/linked"; echo k > "$TMP/linked/k.md"; ln -s "$TMP/linked" "$H/.claude-ln/projects/$ENC/memory"
+out=$(g491 A=1); says "$H/.claude-ln" 1 && ok "TD-491: a memory folder that is a link" || bad "td491 linked: $out"
+rm -r "$H/.claude-ln"
+# where memory goes with an unloadable setting: this login's fallback, not ~/.claude's
+mkdir -p "$R/.claude"; printf '{"autoMemoryDirectory": "/x",}\n' > "$R/.claude/settings.local.json"
+out=$(g491 CLAUDE_CONFIG_DIR="$FAR"); rm -r "$R/.claude"
+grep -qF "going to the default fallback ($FAR/projects/$ENC/memory)" <<< "$out" && ok "TD-491: the fallback a warning names is this login's" || bad "td491 fallback name: $out"
 # the user settings: this login's own, in place of ~/.claude's
 rm -r "$H/.claude/projects" "$ALT/projects" "$FAR/projects"
 printf '{"autoMemoryDirectory": "%s"}\n' "$TMP/home-mem" > "$H/.claude/settings.json"

@@ -184,7 +184,7 @@ FALLBACK="$USER_HOME/projects/${ENCODED}/memory"   # this login's; check #2 look
 # wanted() — the one reader. Fail-safe: no python3, no adapter, or an unreadable
 # setting ("!" entry) all mean Claude is listed, so the guard never goes quiet by error.
 # The same spawn prints, after the tools, every login's folder: claude_homes(), the one list of them (cadence.md
-# §1.13). Only where it cannot run do the globs below stand in for it.
+# §1.13). Only where it cannot run does the glob below stand in for it (parity: change the two together).
 CLAUDE_LISTED=1; CLAUDE_HOMES=""
 _as_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 if command -v python3 >/dev/null 2>&1 && [ -f "$_as_dir/agent_sessions.py" ]; then
@@ -274,18 +274,18 @@ if [ "$CLAUDE_LISTED" = 1 ]; then
   while IFS= read -r home; do
     case "$home" in /*) ;; *) continue ;; esac   # a relative CLAUDE_CONFIG_DIR: said in #0
     fb="$home/projects/$ENCODED/memory"
-    for d in "$home" "$home/projects" "${fb%/memory}" "$fb"; do   # a folder that cannot be read is not an empty one
-      if [ -d "$d" ] && { [ ! -x "$d" ] || { [ "$d" = "$fb" ] && [ ! -r "$d" ]; }; }; then
-        warns+=("$d cannot be read, so this check cannot tell whether stray memory is in $fb. Make it readable, or look there by hand.")
-        continue 2
-      fi
-    done
-    real=$(cd "$fb" 2>/dev/null && pwd -P) || continue
+    if [ ! -d "$fb" ] || [ ! -r "$fb" ] || [ ! -x "$fb" ]; then   # not there, or it cannot be asked: never the one for the other
+      why=$(LC_ALL=C ls "$fb/" 2>&1 >/dev/null)
+      case "$why" in *"No such file or directory"*|*"Not a directory"*) continue ;; esac
+      warns+=("$fb cannot be read, so this check cannot tell whether stray memory is there. Make it readable, or look there by hand.")
+      continue
+    fi
+    real=$(cd "$fb" 2>/dev/null && pwd -P) || real="$fb"
     case "$seen_fb" in *$'\n'"$real"$'\n'*) continue ;; esac
     seen_fb+="$real"$'\n'
     stray=$(find "$fb/" -maxdepth 1 -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
     if [ "$stray" -gt 0 ]; then
-      warns+=("$stray memory file(s) in the default fallback $fb are NOT in the repo. autoMemoryDirectory likely wasn't active in the session that wrote them (restart it, or set it in .claude/settings.local.json). Migrate: mv -n \"$fb\"/*.md \"$MEM_DIR\"/, merge by hand what stays behind (a file of that name is there already, as MEMORY.md is), && commit.")
+      warns+=("$stray memory file(s) in the default fallback $fb are NOT in the repo. autoMemoryDirectory likely wasn't active in the session that wrote them (restart it, or set it in .claude/settings.local.json). Migrate: mv -n \"$fb\"/*.md \"$MEM_DIR\"/, then merge by hand and delete what stays behind (a file of that name is there already, as MEMORY.md is), and commit.")
     fi
   done <<< "$CLAUDE_HOMES"
 fi
