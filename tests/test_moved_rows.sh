@@ -1030,6 +1030,16 @@ for where, what in ((f"{D}/later/{IDS[2]}.md", "in a directory no reader reads")
     files = {**KEPT, where: note}
     repo("board-out-stray-" + what.split()[0], files)
     expect(f"one with an item {what} fails", "board", pr(out(files)), "fail", where)
+files = {**KEPT, OPEN_AT: shut}
+repo("board-out-closed-in-place", files)
+expect("an item closed by hand where it lay, which no writer moves, goes with the board", "board", pr(out(files)), "pass", "3 closed one(s)")
+files = {**KEPT, f"{D}/archive/{TODAY[:7]}/notes.md": "words\n"}
+repo("board-out-notes", files)
+expect("a file that is no item: the row says to move it out", "board", pr(out(files)), "fail", "notes.md", "git mv")
+files = {"docs/ledger/README.md": README, at("TD-001"): entry("TD-001"), STUB_AT: f"# Board\n\nLedgerboard: 2\n\n- [ ] ({OLD}) Turn the key. Due: {TODAY}.\n"}
+repo("board-out-one-file", files)
+gone_file = rowed("board", pr(out(files)))
+check("a one-file board with an open item never passes", gone_file["status"] != "pass", gone_file)
 V2_ARCHIVE = "docs/user_attention_archive.md"
 repo("board-out-v2-archive", {**KEPT, V2_ARCHIVE: "# Archive\n"})
 expect("an old one-file board's archive left: it is named", "board", pr(out(KEPT)), "fail", f"{V2_ARCHIVE} is left")
@@ -1049,6 +1059,7 @@ git("checkout", "-q", "-f", "--detach", "origin/main")
 put({OPEN_AT: note})
 publish("a note")
 expect("a note that came to the default branch since fails the open one", "board", behind, "fail", OPEN_AT, "rebase")
+expect("... and a merged one is not held to what came after it", "board", {**behind, "state": "merged"}, "pass")
 C._UNFETCHED[os.getcwd()] = "no route"
 try:
     said = rowed("board", behind)

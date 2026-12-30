@@ -3140,8 +3140,8 @@ def _board_files(root: str, sha: str) -> list[str]:
 def _board_taken_out(root: str, old: str, new: str, is_open: bool) -> tuple[str, str] | None:
     """(status, detail) for a change by which a moved repo stops keeping a board (cadence.md §3.4.10, TD-486), or None
     where it is no such change and each item is judged as ever: a repo that is not moved at both ends, or one whose
-    ``new`` still holds something at the board's directory. It passes where every item file was where a close puts it,
-    whatever a reader makes of another, and nothing of the board is left, the stub included. An open PR is held to what
+    ``new`` still holds something at the board's directory. It passes where every item file was where a close puts it
+    or says it is closed, whatever a reader makes of another, and nothing of the board is left, the stub included. An open PR is held to what
     the default branch's board has gained since, which merging would leave there alone."""
     was, left = _board_files(root, old), _board_files(root, new)
     pre = BOARD_DIR + "/"
@@ -3149,11 +3149,17 @@ def _board_taken_out(root: str, old: str, new: str, is_open: bool) -> tuple[str,
             or not (moved_at(root, old) and moved_at(root, new))):
         return None
     items = [p for p in was if p.startswith(pre) and p.endswith(".md") and p != pre + _lb().BOARD_README]
-    shut = [p for p in items if p.startswith(f"{pre}{_lb().BOARD_ARCHIVE}/") and _board_rel_problem(p[len(pre):]) is None]
+
+    def closed(p: str) -> bool:
+        if p.startswith(f"{pre}{_lb().BOARD_ARCHIVE}/"):
+            return _board_rel_problem(p[len(pre):]) is None
+        it = _lb().parse_item(_show(root, old, p) or "", p[len(pre):])   # one closed by hand and never moved, which no writer moves
+        return it is not None and it.closed is not None
+    shut = [p for p in items if closed(p)]
     if still := [p for p in items if p not in shut]:
         more = f" (+{len(still) - 3} more)" if len(still) > 3 else ""
         return "fail", (f"the board is taken out with {', '.join(still[:3])}{more} open, or where no closed item goes: settle each "
-                        "first, an open one with board_edit.py done and an extra copy by §3.4.9, in a pull request that "
+                        "first, an open one with board_edit.py done, an extra copy by §3.4.9, any other file with git mv out of the board, in a pull request that "
                         "merges before this one (cadence.md §3.4.10)")
     if left:
         return "fail", f"the board's directory is taken out and {', '.join(left)} is left: take that out too (cadence.md §3.4.10)"
