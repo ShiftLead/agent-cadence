@@ -445,7 +445,7 @@ SETTLED = ("select", "ignore", "extend-ignore", "extend-select")   # what check_
 ENABLED_RE = re.compile(r"linter\.rules\.enabled = \[(.*?)\]", re.S)
 TARGET_RE = re.compile(r"^analyze\.target_version = (\d+)\.(\d+)$", re.M)   # the linter's own line says `none` for ruff's default
 CODE_RE = re.compile(r"\b[A-Z]+[0-9]+\b")
-CODES_RE = re.compile(r"[A-Z]+[0-9]+")   # in the codes NOQA_RE or WIDE_RE read, which ruff takes joined too (`F401E711`)
+CODES_RE = re.compile(r"[A-Z]+[0-9]+")   # in the codes of a `noqa` that NOQA_RE or WIDE_RE read, which ruff takes joined too (`F401E711`)
 UNREAD = ["*.ipynb"]                     # what the set never reads; the format check leaves *.md out too
 SPACE = r"\t-\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000"   # what ruff takes for space, in a [class]: Python's `\s` less \x1c to \x1f
 # The codes of a `noqa` as ruff reads them: parted by commas or spaces, or joined, a comma ahead of the first too. One that it cannot
@@ -459,12 +459,17 @@ OPENS_RE = re.compile(rf"#[{SPACE}]*(?i:noqa)")    # the first of a line decides
 # The codes a reason opens with (`F401`, `F401:why`), which ruff would read as more of the excuse's own once one stands ahead of them.
 LEADING_RE = re.compile(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+")
 MARKER_LIKE_RE = re.compile(rf"[{SPACE}]*\[cadence-baseline\b[^\]]*\]?")
+# A list in brackets as ruff reads one: its items parted by single commas, one after the last allowed, and one it cannot read voids them all.
+# An item it can read may still name no rule: `F401:` and `F401-` excuse nothing, and void nothing beside them (tried on 0.16.3).
+# Which others ruff takes for letters Python cannot say, so any outside ASCII passes: a no would hide an excuse that ruff obeys.
+ITEM = rf"(?:[A-Za-z]|[^\x00-\x7f{SPACE}])(?:[A-Za-z0-9_:-]|[^\x00-\x7f{SPACE}])*"   # no character in both halves: a long list would never end
+ITEMS = rf"[{SPACE}]*{ITEM}(?:[{SPACE}]*,[{SPACE}]*{ITEM})*[{SPACE}]*(?:,[{SPACE}]*)?"
 # A comment that excuses more than its line, as ruff reads one, and the `enable` that ends a `disable`.
 # `file-ignore`, `disable` and `enable` count only where they open the comment; obeyed() tells the other places ruff obeys none in.
 WIDE_RE = re.compile(rf"#[{SPACE}]*(?P<noqa>(?:ruff|flake8)[{SPACE}]*:[{SPACE}]*(?i:noqa))"
                      rf"(?:{NOQA_CODES}|(?=[{SPACE}#]|$)(?![{SPACE}]*:))"
                      rf"|(?:^#[{SPACE}]*ruff[{SPACE}]*:[{SPACE}]*(?=file-ignore|disable|enable)|#[{SPACE}]*ruff[{SPACE}]*:[{SPACE}]*(?=ignore))"
-                     rf"(?P<form>(?:file-)?ignore|disable|enable)[{SPACE}]*\[(?P<list>[^\]\x1c-\x1f]*)\]")
+                     rf"(?P<form>(?:file-)?ignore|disable|enable)[{SPACE}]*\[(?P<list>{ITEMS})\]")
 WIDE_OPENS_RE = re.compile(rf"#[{SPACE}]*(?:ruff|flake8)[{SPACE}]*:[{SPACE}]*(?i:noqa)")   # of these too the first of a comment decides
 HAS_EXCUSE = r"noqa|cadence-baseline|ruff[[:space:]]*:"   # in git's regex: every file one of the above can be in
 HAS_EXCUSE_RE = re.compile(HAS_EXCUSE.replace("[[:space:]]", r"\s"), re.I)
@@ -593,6 +598,11 @@ def obeyed(m: re.Match[str], before: str) -> bool:
     return code or m.start() == 0
 
 
+def listed(m: re.Match[str]) -> list[str]:
+    """What this match of WIDE_RE lists, as written: the codes of a `noqa` form, or the items in brackets, which may name no rule."""
+    return [c.strip() for c in m["list"].split(",") if c.strip()] if m["form"] else CODES_RE.findall(m["codes"] or "")
+
+
 def narrowed(comment: str, start: int, gone: set[str]) -> str:
     """The comment, the excuse of more than a line that opens at `start` less these codes. With none left it goes, and its
     reason up to a next comment, as in Excuse.rewritten."""
@@ -600,8 +610,7 @@ def narrowed(comment: str, start: int, gone: set[str]) -> str:
     group = "list" if m and m["form"] else "codes"
     if not m or not m[group]:
         return comment
-    codes = CODES_RE.findall(m[group]) if group == "codes" else [c.strip() for c in m[group].split(",") if c.strip()]
-    left = [c for c in dict.fromkeys(codes) if c not in gone]
+    left = [c for c in dict.fromkeys(listed(m)) if c not in gone]
     if left:
         return comment[:start + m.start(group)] + ", ".join(left) + comment[start + m.end(group):]
     _, mark, rest = comment[start + m.end():].partition("#")
@@ -1024,7 +1033,7 @@ class Ruff:
             if m["form"] == "enable" or not obeyed(m, before):
                 continue
             form = f"# ruff: {m['form']}" if m["form"] else "# " + re.sub(r"\s*:\s*", ": ", m["noqa"].lower())
-            for code in (CODE_RE.findall(m["list"]) if m["form"] else CODES_RE.findall(m["codes"] or "")) or ([] if m["form"] else [""]):
+            for code in filter(CODES_RE.fullmatch, listed(m)) if m["form"] else listed(m) or [""]:
                 self.wide[form, code] += 1
                 self.wide_at.setdefault((form, code), []).append(f"{path}:{row}")
                 if quoted(comment, m.start()):

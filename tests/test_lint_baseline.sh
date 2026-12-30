@@ -239,6 +239,7 @@ same "a stale excuse of the line beside it goes" 'X = 1  # noqa: F811  # ruff: i
 same "one that holds stays as it is" 'import os  # NOQA:F401 why  # ruff: ignore[F811]\n' 'import os  # NOQA:F401 why\n'
 wide "a fault on its own line" 'import os  # ruff: ignore[F811]\n' 'import os\n' "import os$F401\n"
 same "a comma after the last code" 'import os  # ruff: ignore[F811, F401,]\nX = 1  # ruff: ignore[F811,]\n' 'import os  # ruff: ignore[F401]\nX = 1\n'
+same "beside an item that names no rule, which stays" 'X = 1  # ruff: ignore[F401:, F811] why\n' 'X = 1  # ruff: ignore[F401:] why\n'
 same "two of them on a line" '# ruff: file-ignore[F811]  # ruff: noqa: F841\nX = 1\n' 'X = 1\n'
 same "a code named twice that holds stays" '# ruff: noqa: F401, F401\nimport os\n' '# ruff: noqa: F401\nimport os\n'
 same "line ends are kept" 'X = 1\r\n# ruff: noqa: F811\r\nY = 1\r\n' 'X = 1\r\nY = 1\r\n'
