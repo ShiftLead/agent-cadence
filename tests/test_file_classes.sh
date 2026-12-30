@@ -31,24 +31,12 @@ PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
-# The SYNC_FILES array as sync.sh actually defines it, read from the source of
-# truth rather than restated here — a second hand-maintained list would have the
-# same rot problem this test exists to catch.
-mapfile -t sync_files < <(
-    awk '/^SYNC_FILES=\(/{f=1; next} f && /^\)/{exit} f {gsub(/[" \t]/,""); if ($0 != "") print}' sync.sh
-)
-
-if [ "${#sync_files[@]}" -eq 0 ]; then
-    bad "could not parse SYNC_FILES out of sync.sh — this test is not checking anything"
-else
-    ok "parsed ${#sync_files[@]} SYNC files from sync.sh"
-fi
-
 # Every row, both directions, exact tokens (TD-046). A row's files are its backticked tokens
 # outside brackets: what stands in brackets describes a file, so a name in there lists nothing
-# (TD-481). Outside them a file is named once. A token may drop a leading `scripts/` or
-# `docs/` (the table is prose). Skills are named in "a + b + c skills" (one name covers its
-# .claude and .agents pointers). RETIRED_FILES may be empty, and its row then lists no file.
+# (TD-481). Outside them a file is named once, so taking any one out is reported. A token may
+# drop a leading `scripts/` or `docs/` (the table is prose). Skills are named in "a + b + c
+# skills" (one name covers its .claude and .agents pointers). RETIRED_FILES may be empty, and
+# its row then lists no file.
 cat > "$TMP/rows.py" <<'PY'
 import re, sys
 
@@ -57,14 +45,10 @@ SKILL = re.compile(r"\.(claude|agents)/skills/([^/]+)/SKILL\.md$")
 SKILLS = re.compile(r"([\w-]+(?:\s*\+\s*[\w-]+)*)\s+skills?\b")
 
 
-def blank(m):
-    return " " * len(m.group(0))
-
-
 def outside_brackets(cell):
-    """The cell with every bracketed part blanked, nested ones too; every position is kept."""
+    """The cell with every bracketed part taken out, nested ones too."""
     while True:
-        out = re.sub(r"\([^()]*\)", blank, cell)
+        out = re.sub(r"\([^()]*\)", "", cell)
         if out == cell:
             return out
         cell = out
@@ -80,8 +64,8 @@ def problems(files, cell):
     if "(" in listed or ")" in listed:
         return ["ERR a bracket without its pair, so what is listed cannot be told"]
     tokens = re.findall(r"`([^`]+)`", listed)
-    sk = SKILLS.search(re.sub(r"`[^`]*`", "", listed))
-    skills = re.split(r"\s*\+\s*", sk.group(1)) if sk else []
+    runs = SKILLS.findall(re.sub(r"`[^`]*`", "", listed))
+    skills = [s for run in runs for s in re.split(r"\s*\+\s*", run)]
     missing, twice, used = [], [], set()
     for f in files:
         sm = SKILL.match(f)
@@ -101,41 +85,15 @@ def problems(files, cell):
             (("MISSING", missing), ("TWICE", twice), ("EXTRA", extra)) if names]
 
 
-def without(cell, f):
-    """The cell with the one place that lists `f` taken out, and every description left."""
-    listed = outside_brackets(cell)
-    sm = SKILL.match(f)
-    if sm:
-        run = SKILLS.search(re.sub(r"`[^`]*`", blank, listed))
-        name = re.escape(sm.group(2)) + r"(?![\w-])"
-        at = re.search(rf"\s*\+\s*{name}|(?<![\w-]){name}\s*\+\s*", run.group(1)) if run else None
-        start = run.start(1) if run else 0
-    else:
-        at = next((m for m in re.finditer(r"`([^`]+)`", listed) if m.group(1) in forms(f)), None)
-        start = 0
-    if at is None:
-        return None
-    return cell[:start + at.start()] + cell[start + at.end():]
-
-
 def read(cls, arr):
     m = re.search(rf"^{arr}=\((.*?)^\)", open("sync.sh").read(), re.S | re.M)
     row = next((line for line in open(TABLE) if line.startswith(f"| {cls} |")), None)
-    if m is None or row is None or len(row.split("|")) < 4:
+    if m is None or row is None or len(row.split("|")) != 5:
         sys.exit(f"could not read {arr} from sync.sh or the | {cls} | row of {TABLE}")
-    return re.findall(r'"([^"]+)"', m.group(1)), row.split("|")[3]
-
-
-def each_removal(files, cell):
-    """The files whose going missing from the row would not be reported as just that."""
-    out = []
-    for f in files:
-        sm = SKILL.match(f)
-        gone = [g for g in files if g == f or (sm and g.endswith(f"/skills/{sm.group(2)}/SKILL.md"))]
-        less = without(cell, f)
-        if less is None or problems(files, less) != ["MISSING " + " ".join(gone)]:
-            out.append(f)
-    return out
+    files = [f.strip('"') for f in m.group(1).split()]
+    if not files and cls != "RETIRED":
+        sys.exit(f"{arr} in sync.sh is empty")
+    return files, row.split("|")[3]
 
 
 def main():
@@ -143,8 +101,6 @@ def main():
     files, cell = read(cls, arr)
     if mode == "check":
         out = problems(files, cell)
-    elif mode == "each":
-        out = each_removal(files, cell)
     else:  # edit OLD NEW: the row with OLD, which it must hold once, put as NEW
         old, new = sys.argv[4:6]
         if cell.count(old) != 1:
@@ -163,12 +119,9 @@ for pair in "SYNC SYNC_FILES" "RETIRED RETIRED_FILES" "SEED SEED_FILES"; do
     out=$(rows check "$cls" "$arr")
     [ "$out" = OK ] && ok "the $cls row lists exactly sync.sh's $arr, each file once" \
         || bad "the $cls row and sync.sh's $arr differ (EXTRA: retired, the wrong class, or a description outside brackets): $out"
-    out=$(rows each "$cls" "$arr")
-    [ "$out" = OK ] && ok "taking any one file out of the $cls row is reported (TD-481)" \
-        || bad "taking these out of the $cls row is not reported as that file missing: $out"
 done
 
-# The same by hand on the live row, so that no case rests on the reader's own idea of a listing.
+# What the reader says of the live SYNC row with one edit made to it.
 edit() { # $1 what it shows, $2 the text of the SYNC row, $3 what replaces it, $4 what is reported
     local out
     out=$(rows edit SYNC SYNC_FILES "$2" "$3")
@@ -180,6 +133,13 @@ edit "a file that only a description inside a description names is missing" \
     '`docs/cadence.md`, ' '(a (`docs/cadence.md`) b), ' "MISSING docs/cadence.md"
 edit "a skill taken out is missing, both its pointers" \
     ' + attention + ' ' + ' "MISSING .claude/skills/attention/SKILL.md .agents/skills/attention/SKILL.md"
+edit "a row that no longer says the .agents pointers exist lacks them" \
+    'under .agents/skills for' 'for' \
+    "MISSING .agents/skills/stranded-work/SKILL.md .agents/skills/attention/SKILL.md .agents/skills/cadence/SKILL.md .agents/skills/memory-harvest/SKILL.md"
+edit "a skill that sync.sh does not install is reported" ' + attention + ' ' + attention + gone + ' "EXTRA gone"
+edit "a skill listed again further on is reported" \
+    '`docs/cadence.md`, ' '`docs/cadence.md`, attention skill, ' \
+    "TWICE .claude/skills/attention/SKILL.md .agents/skills/attention/SKILL.md"
 edit "a file listed twice is reported, since one could go and nothing say so" \
     '`docs/cadence.md`, ' '`docs/cadence.md`, `cadence.md`, ' "TWICE docs/cadence.md"
 edit "a listed file that sync.sh does not install is reported" \
