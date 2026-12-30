@@ -64,6 +64,8 @@ These need sessions and not any process: a person's shell in the main checkout i
   - a register that `claude_homes()` names holds a row with its number and start, which `_pid_is_dead()` judges as today. This keeps an install whose `comm` is `node`;
   - its first argument is a path that ends in `/claude/versions/<version>`, for one started by that path, whose `comm` is the version. Claude Code also runs its own program as a search tool, but under that tool's name, so that is not one.
 
+  One with no row whose child is Claude Code in the same directory is a wrapper script, and is not counted.
+
   The walk that finds *this* session among its ancestors uses the same three, so that an install whose `comm` is `node` finds itself.
 - **The register gives the rest.** Where there is such a row, the item has the row's id and start time. Otherwise its id is `claude:<pid>`, as Gemini CLI's is `gemini:<pid>`, and its start time is the process's. The working directory is always the process's.
 - **The anchor guard** thus warns of a session of any login. A helper that runs as `claude` in the checkout (`claude mcp serve`) reads as a session, which warns once too often and never too seldom.
@@ -89,7 +91,7 @@ These need sessions and not any process: a person's shell in the main checkout i
 
 A container is not such a case: a session in one has its Claude Code there with it.
 
-A Claude Code register or login folder that is missing or cannot be read is *cannot see* only in the first row, and in the third where the row was wanted.
+A Claude Code register or login folder that is missing is *cannot see* only in the first row, and in the third where the row was wanted. One that is there and cannot be read is that for the anchor guard and the session list too, since it may name a session whose `comm` is `node`; the reaper has seen that process's directory and goes on.
 
 The reaper's warning prints the reason, where today it says only that the register could not be read.
 
@@ -105,7 +107,7 @@ The reaper's warning prints the reason, where today it says only that the regist
 
 ### 6. The tests
 
-A test's worktrees are in its own temporary directory, so no real session is in them, and no switch is needed to hide the machine's. A test that reads all of `live()` counts only what is in its own directory, as some do today. A stand-in for a session is a real process started in the worktree: a register file that names a directory its process is not in, as the suites write today, no longer says anything on Linux. The rows of section 4 are tested by standing in for the functions that read `/proc`, as `procfs_available()` is stood in for today.
+A test's worktrees are in its own temporary directory, so no real session is in them, and no switch is needed to hide the machine's. A test that reads all of `live()` counts only what is in its own directory, as some do today. A stand-in for a session is a real process started in the worktree: a register file that names a directory its process is not in, as the suites write today, no longer says anything on Linux. The suites unset `CLAUDECODE`, but for the test of that sign. The rows of section 4, and each of its three signs, are tested by standing in for the functions that read `/proc`, as `procfs_available()` is stood in for today.
 
 ### 7. The build
 
@@ -115,11 +117,11 @@ A test's worktrees are in its own temporary directory, so no real session is in 
 
 - A person's shell or editor left open in a worktree keeps it. That is new, and the report names it.
 - Where `~/.claude` has no `sessions/`, as in a container whose logins are elsewhere, the reaper works again.
-- Claude Code's register decides nothing on Linux but a session's name, so a change of its format no longer makes the reaper or the anchor guard see nobody. The warning that the format has changed (`registry_format_note()`) says so.
+- On Linux a change of the register's format no longer makes the reaper see nobody. What it still costs is a session's id, the directory of a process that hides its own, and a session of an install whose `comm` is `node`. The warning that the format has changed (`registry_format_note()`) says that.
 - On macOS nothing changes.
 
 ## Revisit triggers
 
 - Claude Code, or another tool, keeps several sessions in one process, so that a process's directory is one session's of many.
-- A process left behind keeps worktrees often enough that people stop reading the report.
+- A process left behind keeps worktrees often. The post-merge hook does not say so when nothing else can go, so it shows in a report run by hand.
 - The reaper is wanted on macOS, where another way to a process's directory is needed.
