@@ -6,23 +6,25 @@
 Cadence rule (docs/cadence.md §1): ONE anchor session per checkout; every other
 concurrent session isolates in a worktree. This hook makes the rule mechanical:
 at session start it reads the live sessions through the session adapter
-(agent_sessions.py, TD-100 — for Claude Code, its registry: one file per running
-process) and, if another live session already
+(agent_sessions.py, TD-100 — from the running processes, which say where they work,
+whatever folder their login keeps its files in, TD-493) and, if another live session already
 occupies this checkout, prints a loud warning — which SessionStart hooks inject
 into the new session's context — telling it to isolate before touching
 anything. One session per checkout applies to worktrees too: starting in an
 already-occupied worktree warns the same way. Silent when this session is the
 first (anchor) in its checkout — and when a tool the repo lists (the `agents`
-setting) cannot be looked at, it says so rather than calling this session the anchor.
+setting) cannot be looked at, or this script sees only part of the machine's processes,
+it says so rather than calling this session the anchor.
 Always exits 0 (non-blocking).
 
 Self-exclusion is by session id AND by process ancestry: after /resume the new
 session id differs from the one in the registry entry for this very process
 (the registry updates only after SessionStart hooks run), so id equality alone
-made a resumed session flag ITSELF as a conflicting occupant. Any registry
-entry whose pid is this hook's own ancestor is self, whatever id it carries.
+made a resumed session flag ITSELF as a conflicting occupant. Any session
+whose pid is this hook's own ancestor is self, whatever id it carries.
 
-Liveness is CORROBORATED, not assumed from `/proc/<pid>` existing: the registry
+A Claude Code session's id comes from the registry, and so does a session whose process
+is named node. An entry's liveness is CORROBORATED, not assumed from `/proc/<pid>` existing: the registry
 is a directory of pid-named files, and a pid is only meaningful within the pid
 namespace that issued it. Where `~/.claude` is shared across namespaces — the
 durable-storage bind cadence.md §1 + appendix recommend for containers, which necessarily
@@ -235,7 +237,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     ]
     if not others:
         if seen.blind:
-            # A tool the repo lists cannot be looked at: unknown, never "you are the anchor" (TD-100)
+            # A listed tool cannot be looked at, or only part of the processes is seen: unknown, never "you are the anchor" (TD-100)
             print(f"⚠ anchor check: {cannot_see(seen)} — whether another session is in {root} is unknown.")
         elif not hook:
             print(f"OK: no other live session in {root} — this session is the anchor.")
@@ -248,8 +250,10 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
             datetime.fromtimestamp(started / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
             if isinstance(started, (int, float)) else "?"
         )
+        sid = str(s.get("id") or "?")
+        name = sid if sid.startswith(f"{s.get('tool')}:") else sid[:8]  # <tool>:<pid>, where nothing gives an id
         lines.append(
-            f"  • {s.get('tool', '?')} session {(s.get('id') or '?')[:8]} (pid {s.get('pid', '?')}, started {when}) "
+            f"  • {s.get('tool', '?')} session {name} (pid {s.get('pid', '?')}, started {when}) "
             f"in {s.get('cwd', '?')}"
         )
     lines.append(

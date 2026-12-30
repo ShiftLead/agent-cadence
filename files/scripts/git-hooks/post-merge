@@ -10,7 +10,7 @@
 #
 # Reports only. Reaping is destructive and stays a deliberate act: the report
 # prints the one command. To make it automatic, add --reap below — the guards
-# (landed, clean including untracked, no live session, unlocked) are what make
+# (landed, clean including untracked, no process working in it, unlocked) are what make
 # that safe, and they are documented in reap_worktrees.sh.
 #
 # Never break or slow a pull: bounded, and exits 0 on every path.

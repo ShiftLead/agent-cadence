@@ -13,14 +13,14 @@
 # This check exists to remove false CONFLICTS; inventing false CLEARANCES would
 # trade a visible annoyance for a silent one.
 #
-# Registry entries carry procStart and a fresh startedAt so the suite behaves
-# identically before and after the liveness-corroboration change lands.
+# A session is where its process works (TD-493), so each case starts a process there,
+# and a registry entry gives it its id.
 #
 # Self-contained and machine-agnostic: HOME is overridden so the real registry
 # is never read or written, and the live process is spawned here.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
+unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$DC/files/scripts/check_anchor.py"
 [ -f "$GUARD" ] || GUARD="$DC/scripts/check_anchor.py"   # consumer layout
@@ -58,12 +58,11 @@ $GIT -C "$ROOT" commit -q -m addsub >/dev/null 2>&1
 # a worktree of the OUTER repo, in the location cadence.md reserves for them
 $GIT -C "$ROOT" worktree add -q ".claude/worktrees/wt1" -b wt1 >/dev/null 2>&1
 
-# stand-in for a live Claude Code process
-sleep 300 >/dev/null 2>&1 & HELPER=$!
-sleep 1
-STAT=$(cat "/proc/$HELPER/stat"); TICKS=$(printf '%s\n' "${STAT##*) }" | awk '{print $20}')
-
-entry() { # $1=cwd
+entry() { # $1=cwd: a stand-in for a live Claude Code process, working there
+  [ -n "$HELPER" ] && { kill "$HELPER"; wait "$HELPER" 2>/dev/null; }
+  (cd "$1" && exec sleep 300 >/dev/null 2>&1) & HELPER=$!
+  for _ in {1..100}; do [ "$(cat "/proc/$HELPER/comm" 2>/dev/null)" = sleep ] && break; sleep 0.1; done
+  STAT=$(cat "/proc/$HELPER/stat"); TICKS=$(printf '%s\n' "${STAT##*) }" | awk '{print $20}')
   python3 - "$REG/e.json" "$HELPER" "$1" "$TICKS" <<'PY'
 import json, sys, time
 f, pid, cwd, ticks = sys.argv[1:5]
@@ -95,11 +94,11 @@ if conflicts; then bad "worktree under .claude/worktrees must NOT occupy"; else 
 
 # --- 6) UNDETERMINABLE KEEPS: a cwd that no longer exists must stay an
 #        occupant. Clearing it would be a silent false negative.
-entry "$ROOT/since-deleted"
+mkdir "$ROOT/since-deleted"; entry "$ROOT/since-deleted"; rmdir "$ROOT/since-deleted"
 if conflicts; then ok "deleted cwd stays an occupant (undeterminable keeps)"; else bad "deleted cwd was silently cleared — false clearance"; fi
 
 # --- 7) Somewhere else entirely on disk.
-entry "$TMP/unrelated"
+mkdir "$TMP/unrelated"; entry "$TMP/unrelated"
 if conflicts; then bad "path outside the checkout must NOT occupy"; else ok "path outside the checkout is not an occupant"; fi
 
 # --- 8) The conflict report names the cwd, so a surprising warning can be
@@ -108,21 +107,21 @@ entry "$ROOT/subdir"
 if (cd "$ROOT" && python3 "$GUARD" 2>&1) | grep -q "in $ROOT/subdir"; then ok "conflict report names the occupying cwd"; else bad "conflict report omits the cwd"; fi
 
 # --- 9) Cost is bounded: occupancy lookups are memoized and budgeted, so a large
-#        registry cannot turn SessionStart into a serial run of git calls.
-rm -f "$REG"/*.json
-python3 - "$REG" "$HELPER" "$ROOT/subdir" "$TICKS" <<'PY'
-import json, sys, time
-reg, pid, cwd, ticks = sys.argv[1:5]
-for i in range(200):
-    json.dump({"sessionId": f"bulk{i:05d}", "pid": int(pid), "cwd": cwd,
-               "startedAt": int(time.time() * 1000), "procStart": ticks},
-              open(f"{reg}/b{i}.json", "w"))
+#        number of sessions cannot turn SessionStart into a serial run of git calls.
+cat > "$TMP/bulk.py" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_anchor as A
+bulk = [{"tool": "claude", "id": f"bulk{i:05d}", "pid": 4194304 + i, "cwd": sys.argv[2]} for i in range(200)]
+A.live = lambda root: A.agent_sessions.Seen(bulk)
+sys.argv = ["check_anchor.py"]
+sys.exit(A.main())
 PY
 t0=$(python3 -c 'import time; print(time.time())')
-(cd "$ROOT" && python3 "$GUARD" >/dev/null 2>&1)
+out=$(cd "$ROOT" && python3 "$TMP/bulk.py" "$(dirname "$GUARD")" "$ROOT/subdir" 2>&1)
 t1=$(python3 -c 'import time; print(time.time())')
 elapsed=$(python3 -c "print(int(($t1-$t0)*1000))")
-if [ "$elapsed" -lt 3000 ]; then ok "200-entry registry resolved in ${elapsed}ms (<3000ms)"; else bad "200-entry registry took ${elapsed}ms — occupancy lookups are not bounded"; fi
+if [ "$elapsed" -lt 3000 ] && grep -q "hosts 200 other" <<< "$out"; then ok "200 sessions resolved in ${elapsed}ms (<3000ms)"; else bad "200 sessions took ${elapsed}ms — occupancy lookups are not bounded"; fi
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

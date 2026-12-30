@@ -196,17 +196,26 @@ def _try_json(line: str):  # noqa: ANN202  [cadence-baseline: ANN202]
     return obj if isinstance(obj, dict) else None
 
 
-def active_sessions() -> dict[str, str]:
+def active_sessions(repos: "list[Path] | tuple[()]" = ()) -> dict[str, str]:
     """session id -> cwd for currently-running sessions, from the session adapter.
 
     Liveness is the adapter's corroborated test (procStart first), not a bare
     /proc/<pid>, which manufactures false liveness under a bind-mounted ~/.claude (a
     reused low pid) — the index then said "already running" for a dead session nobody
-    resumed (TD-043). A tool the adapter cannot see is named once on stderr: its
-    sessions' ACTIVE-NOW flags are unknown, not false (TD-100)."""
+    resumed (TD-043). What the adapter cannot see is named once on stderr: those
+    sessions' ACTIVE-NOW flags are unknown, not false (TD-100). So is a Claude Code running in
+    one of `repos` that no registry read here names: it has no id to mark a session by (TD-493)."""
     seen = agent_sessions.live()
     if seen.blind:
         print(f"note: {agent_sessions.cannot_see(seen)} — ACTIVE-NOW flags are unknown.", file=sys.stderr)
+    unnamed = [s for s in seen.items if s["id"] == f"claude:{s.get('pid')}"] if repos else []
+    mains = {main_checkout(str(r)) or r for r in repos} if unnamed else set()
+    for s in unnamed:
+        cwd = Path(s["cwd"])
+        main_ = main_checkout(s["cwd"])
+        if main_ in mains if main_ else any(r == cwd or r in cwd.parents for r in repos):  # a deleted directory has no repo to ask
+            print(f"note: a Claude Code (pid {s['pid']}) is running in {short_path(cwd)}, and which session it is "
+                  "cannot be told: it is not marked ACTIVE NOW.", file=sys.stderr)
     return {s["id"]: s.get("cwd", "") for s in seen.items if s.get("id")}
 
 
@@ -608,6 +617,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     if blind:
         # a tool the repo lists cannot be looked at: the index is partial, said first (TD-100)
         print(f"note: cannot see {'; '.join(blind)} — this index leaves those sessions out.", file=sys.stderr)
+    live = active_sessions(repos + elsewhere)  # before the return below: a login read by nobody has no transcripts here either
     if len(missing) == len(repos) and not sessions:
         print(f"No session transcripts found for: {', '.join(str(r) for r in repos)}"
               + (f" (cannot see {'; '.join(blind)})" if blind else ""))
@@ -627,7 +637,6 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
         sessions = [s for s in sessions if s["last"] >= cutoff]
     sessions = sessions[: args.limit]
 
-    live = active_sessions()
     if args.format == "md":
         print_md(sessions, live, parked, moved)
     else:
