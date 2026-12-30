@@ -151,7 +151,7 @@ cmp -s "$R/src/a.py" "$TMP/a.py" && ok "8g with the dead tier off an author's ex
 
 # 9. an excuse is read as ruff reads it: each form, with F401 on the line, excused or not
 repo; i=0; forms=()
-while IFS= read -r c; do i=$((i+1)); forms[i]=$c; printf 'import os  %s\n' "$c" > "$R/f$i.py"; done <<'F'
+while IFS= read -r c; do i=$((i+1)); c=$(printf %b "$c"); forms[i]=$c; printf 'import os  %s\n' "$c" > "$R/f$i.py"; done <<'F'
 # noqa
 #noqa
 # NOQA
@@ -179,6 +179,24 @@ while IFS= read -r c; do i=$((i+1)); forms[i]=$c; printf 'import os  %s\n' "$c" 
 # noqa: E711, F401E501
 # noqa: E501E711
 # noqa: F401, E711 `
+# noqa- see # noqa: F401
+# noqa- see # noqa
+# noqax # noqa: F401
+# noqa, F401 # noqa: F401 why
+# noqa(F401)# noqa: F401
+# noqa. # noqa: F401  [cadence-baseline: F401]
+# noqa: why # noqa: F401
+# noqa: E501 # noqa- # noqa: F401
+# noqa: F401 # noqa- see
+# hi noqa- # noqa: F401
+# noqa\x1c
+#\x1cnoqa
+#\x1fnoqa # noqa: F401
+# noqa\x1d: F401
+# noqa:\x1eF401
+# noqa: E501\x1fF401
+# noqa: F401\x1c
+#\xc2\xa0noqa\xc2\x85:\xe3\x80\x80F401
 F
 (cd "$R" && ruff check --isolated --no-cache -q --select F401 --output-format json f*.py) > "$TMP/said.json"
 out=$(python3 - "$DC/files/scripts" "$R" "$TMP/said.json" "$i" <<'P'
@@ -307,6 +325,19 @@ is src/a.py 'import os  # noqa: F401 A plugin reads it [cadence-baseline: F401]'
 put src/a.py <<< 'import os  # noqa: F401F811 why'; run --fix-stale
 is src/a.py 'import os  # noqa: F401 why' "11k of two codes joined to one another the stale one alone goes"
 
+# 11l. one ruff cannot read voids those after it, so an excuse goes ahead of it, and leaves the author's words when it goes (TD-483)
+for c in '# noqa- see # noqa: F401' '# noqax' '# Why. # noqa, F401 # noqa' '# noqa,' '# Why. # noqa'$'\x1c'; do   # the last two, less their last character, would excuse every rule
+  ahead=${c%%# noqa*}; ahead=${ahead:+${ahead% }  }; void="# noqa${c#*# noqa}"
+  put src/a.py <<< "import os  $c"; run --baseline
+  is src/a.py "import os  $ahead# noqa: F401 $void [cadence-baseline: F401]" "11l the fault beside $c is recorded ahead of what voids it"; passes "11l1 and passes"
+  sed -i 's/import os/X = 1/' "$R/src/a.py"; run --fix-stale; is src/a.py "X = 1  $ahead$void" "11l2 and once cured leaves $c"
+done
+put src/a.py <<< 'import os  # noqa- see # noqa: F401  [cadence-baseline: F401]'; run --baseline
+is src/a.py 'import os  # noqa: F401 # noqa- see # noqa: F401 [cadence-baseline: F401]' "11m a marker behind one, which records nothing there, is written anew"
+
+printf 'import os  # noqa: \xc2\x85\xe3\x80\x80F4F\n' | put src/a.py; run --baseline
+is src/a.py 'import os  # noqa: F401 - F4F [cadence-baseline: F401]' "11n any space ruff knows ahead of a reason that opens like a code goes"
+
 # 12. what goes from an excuse with no marker is said (TD-388)
 put src/a.py <<'P'
 # ruff: noqa: F811
@@ -325,5 +356,20 @@ printf 'import os  # noqa\nX = 1  # noqa: F841\n' | put src/a.py; run --fix-stal
 says "with no marker: F841 1, at src/a.py:2" && ok "12e nor is a bare one that holds" || bad "12e"
 for i in 1 2 3 4 5 6 7; do echo 'X = 1  # noqa: F841'; done | put src/a.py; run --fix-stale
 says "F841 7, at src/a.py:1, src/a.py:2, src/a.py:3, src/a.py:4, src/a.py:5, src/a.py:6, src/a.py:7" && ok "12f every line is named, however many" || bad "12f"
+
+# 12g. a code of an excuse that ruff cannot read goes unobeyed, and is said all the same (TD-484)
+unsaid() {   # unsaid NAME LINE AFTER SAID [COMMAND]: the line becomes AFTER, and what went from it is SAID, or nothing where that is empty
+  put src/a.py <<< "$2"; run "${5:---baseline}"
+  is src/a.py "$3" "12g $1: the line"
+  if [ -n "$4" ]; then says "with no marker: $4, at src/a.py:1"; else ! says "no marker"; fi && ok "12g $1: what is said" || bad "12g $1: what is said"
+}
+unsaid "the first of two codes" 'import os  # noqa: T201, F401. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "T201 1"
+unsaid "each once, and by name" 'import os  # noqa: T201, E711, T201. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "E711 1, T201 1"
+unsaid "one that the new excuse names is not lost" 'import os  # noqa: F401. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' ""
+unsaid "one that stays in the reason is not lost" 'import os  # noqa: S3Client is slow' 'import os  # noqa: F401 - S3Client is slow [cadence-baseline: F401]' ""
+unsaid "after a bare one too" 'import os  # noqa T201 debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "T201 1"
+unsaid "where the whole excuse goes, what its void marker names too" 'X = 1  # noqa: T201, F401. debug [cadence-baseline: F401]' 'X = 1' "F401 1, T201 1" --fix-stale
+unsaid "where a bare one goes whole" 'X = 1  # noqa T201 debug' 'X = 1' "T201 1, a bare \`noqa\` 1" --fix-stale
+unsaid "one named in the excuse and its reason counts once" 'import os  # noqa: F841 [cadence-baseline: F401] F841' 'import os  # noqa: F401  [cadence-baseline: F401]' "F841 1"
 
 finish

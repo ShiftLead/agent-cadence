@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A document has a length to stay under, and a script lists what is too long, unnamed or dead
+Do: count nothing for a pull request. Auditing documents or running the sweep, run `agent-cadence run doc_check.py`, and file a document past its limit as the sweep's check 4 says, at most two open at once. A repo moves its limits in `[docs]` of `docs/cadence.toml`, and may put `doc_check.py --links` in its `precheck`.
+See: cadence.md §7.22; `procedures/stranded-work.md` check 4; `doc_check.py --help`; TD-478.
+
 ## 2026-12-29 — Sessions of a second Claude Code login are seen: every `~/.claude-*` folder is read beside `~/.claude`
 Do: name a folder you give `CLAUDE_CONFIG_DIR` `~/.claude-<name>`; one anywhere else is seen only from a session that runs in it. In a deep sweep, scan the transcripts in all of them, and flag a session whose last prompt got only an error for a reply. Resume such a session with the `CLAUDE_CONFIG_DIR=…` that `list_sessions.py` now prints.
 See: cadence.md §1.13; procedures/stranded-work.md, Deep additions.

@@ -102,7 +102,7 @@ INSTALL_LINE = ("clone agent-cadence at its latest tag, then run: "
                 "install -m 755 launcher/agent_cadence.py ~/.local/bin/agent-cadence")
 
 
-def fail(msg):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def fail(msg: str) -> int:
     print(f"agent-cadence: {msg}", file=sys.stderr)
     return 2
 
@@ -123,12 +123,12 @@ agent-cadence -C <clone> adopt [--person <name>] [--prefix <name>] <repo>
                                     --prefix: its entries' own name in place of TD, SL for SL-001)"""
 
 
-def w_words(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def w_words(args: list[str]) -> int:
     print(HELP)
     return 0
 
 
-def w_run(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def w_run(args: list[str]) -> int:
     if not args:
         return fail("run needs a script (`agent-cadence run check_cadence.py --pr 12`)")
     name, rest = args[0], args[1:]
@@ -147,7 +147,7 @@ def w_run(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return 2   # not reached
 
 
-def w_path(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def w_path(args: list[str]) -> int:
     if len(args) > 1:
         return fail("path takes at most one name")
     if not args:
@@ -164,7 +164,7 @@ def w_path(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return fail(f"no {name} in {PAYLOAD} or its docs/")
 
 
-def w_rule(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def w_rule(args: list[str]) -> int:
     script = os.path.join(PAYLOAD, "scripts", "cadence_rule.py")
     if not os.path.isfile(script):
         return fail(f"this pinned tree has no {script}: `agent-cadence path cadence.md` is its rules, read whole")
@@ -173,7 +173,7 @@ def w_rule(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return 2   # not reached
 
 
-def w_lift(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def w_lift(args: list[str]) -> int:
     script = os.path.join(PAYLOAD, "scripts", "lift.py")
     if not os.path.isfile(script):
         return fail(f"this pinned tree has no {script}")
@@ -182,7 +182,7 @@ def w_lift(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return 2   # not reached
 
 
-def w_hook(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def w_hook(args: list[str]) -> int:
     if not args:
         return fail("hook needs a name: session-start, or a git hook's")
     name, rest = args[0], args[1:]
@@ -222,7 +222,7 @@ SOURCE_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S+|[^/\s:]+:\S+|/\S*")
 PIN_HEADER_RE = re.compile(r"^[^\S\n]*\[agent-cadence\][^\S\n]*(#.*)?$", re.M)   # [^\S\n]: as grep's [[:space:]] for what TOML parses
 
 
-def _cache():  # noqa: ANN202  [cadence-baseline: ANN202]
+def _cache() -> str:
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return os.path.join(base, "agent-cadence")
 
@@ -238,7 +238,7 @@ def _nudge() -> types.ModuleType:
     return nudge_user_attention
 
 
-def _pinned(checkout):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _pinned(checkout: str) -> tuple[str | None, str | None]:
     """(the commit a checkout's docs/cadence.toml pins or None, a problem or None). A file that is
     there but cannot be read is a problem, never "no pin": gc errs toward keeping."""
     path = os.path.join(checkout, "docs", "cadence.toml")
@@ -256,7 +256,7 @@ def _pinned(checkout):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN20
     return ref, None
 
 
-def _worktrees(repo):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _worktrees(repo: str) -> list[str]:
     import subprocess
     p = subprocess.run(["git", "-C", repo, "worktree", "list", "--porcelain"], capture_output=True,
                        text=True, check=False, stdin=subprocess.DEVNULL)
@@ -265,7 +265,7 @@ def _worktrees(repo):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202
     return [ln[len("worktree "):] for ln in p.stdout.splitlines() if ln.startswith("worktree ")]
 
 
-def _plan(roster):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
+def _plan(roster: list[str]) -> tuple[set[str], list[str], list[str]]:  # noqa: C901  [cadence-baseline: C901]
     """(the trees to keep, the problems that make the plan unsafe, the cached tree names)."""
     keep, problems = set(), []
     for repo in roster:
@@ -353,7 +353,7 @@ PIN_REF_RE = re.compile(r'^(\s*ref\s*=\s*)"([0-9a-f]{40})"[ \t]*(#.*)?$')
 TABLE_RE = re.compile(r"^\s*\[")
 
 
-def _git(*args, timeout=None):  # noqa: ANN001, ANN002, ANN202  [cadence-baseline: ANN001, ANN002, ANN202]
+def _git(*args: str, timeout: float | None = None) -> tuple[int, str]:
     import subprocess
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
     env["GIT_TERMINAL_PROMPT"] = "0"
@@ -365,7 +365,7 @@ def _git(*args, timeout=None):  # noqa: ANN001, ANN002, ANN202  [cadence-baselin
     return p.returncode, (p.stdout if p.returncode == 0 else p.stderr).strip()
 
 
-def _git_bytes(*args):  # noqa: ANN002, ANN202  [cadence-baseline: ANN002, ANN202]
+def _git_bytes(*args: str) -> tuple[int, bytes]:
     """(rc, stdout or stderr as bytes) — _git for a file's content, kept byte for byte."""
     import subprocess
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
@@ -373,7 +373,7 @@ def _git_bytes(*args):  # noqa: ANN002, ANN202  [cadence-baseline: ANN002, ANN20
     return p.returncode, (p.stdout if p.returncode == 0 else p.stderr)
 
 
-def _source_clone(source):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _source_clone(source: str) -> tuple[str | None, str | None]:
     """(the cache's bare clone of source — the launcher's layout — fetched now under the cache's
     lock and made if the cache lost it, a problem or None). Never pruned, as the launcher never
     prunes: a tree's commit stays in the clone."""
@@ -396,7 +396,7 @@ def _source_clone(source):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, A
     return bare, (None if rc == 0 else f"fetching {source} failed ({err})")
 
 
-def _default_branch(source):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _default_branch(source: str) -> str | None:
     """The source's default branch, asked of the source now (never the cached clone's HEAD,
     which is the default as it was when the clone was made), or None."""
     rc, out = _git("ls-remote", "--symref", "--", source, "HEAD", timeout=60)
@@ -404,18 +404,18 @@ def _default_branch(source):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001,
     return m.group(1) if m else None
 
 
-def _changes(bare, ref):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _changes(bare: str, ref: str) -> list[str]:
     """The cadence-changes.md headings at ref, in file order."""
     rc, text = _git("--git-dir", bare, "show", f"{ref}:files/docs/cadence-changes.md")
     return [ln[3:] for ln in text.splitlines() if ln.startswith("## ")] if rc == 0 else []
 
 
-def _unheadered(body):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _unheadered(body: bytes) -> bytes:
     """A pointer as adopt seeds it: the synced-file header gone."""
     return SYNCED_HEADER_RE.sub("\n", body.decode("utf-8", "replace"), count=1).encode("utf-8")
 
 
-def _pointer_plan(bare, new, root):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
+def _pointer_plan(bare: str, new: str, root: str) -> list[tuple[str, str, bytes | None, str]] | None:  # noqa: C901  [cadence-baseline: C901]
     """TD-158: what bump does to each skill pointer of the new pin — [(path, action, body, why)], action
     one of seed | refresh | keep. A pointer is SEED (the pin plan's *Decision* 5), so only one the repo
     never edited is rewritten: equal to a version of files/<path> in the new pin's history, with or
@@ -464,7 +464,7 @@ def _pointer_plan(bare, new, root):  # noqa: ANN001, ANN202, C901  [cadence-base
     return plan
 
 
-def _hand_off(source, new):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _hand_off(source: str, new: str) -> int | None:
     """TD-174: run the bump in the target's tree, so its checks and its writes are the target's. The
     launcher execs the CURRENT pin's words.py, so a change to what bump writes (TD-158's pointer refresh,
     a format migration under *Decision* 7) would otherwise reach a repo one bump late, silently. The
@@ -550,7 +550,7 @@ def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     source, old = str(pin.get("source", "")).strip(), pin["ref"]
     bare, warn = _source_clone(source)
     if bare is None:
-        return fail(warn)
+        return fail(str(warn))
     if warn and args:
         return fail(f"{warn} — a bump is checked against the source as it is now, so nothing is written")
     if warn:
@@ -651,7 +651,7 @@ def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     return 0
 
 
-def _sh_array(name):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _sh_array(name: str) -> list[str] | None:
     """The paths in sync.sh's NAME=( … ) array: one quoted path a line (tests/test_adopt.sh holds
     this reading to bash's own)."""
     with open(os.path.join(TREE, "sync.sh"), encoding="utf-8") as f:

@@ -78,6 +78,32 @@ topic; git -C "$R" mv docs/ledger/log-sources.toml docs/ledger/sources-old.toml;
 st=$(row person open); [ "${st%% *}" = fail ] && grep -q "log-sources.toml is the person's" <<< "$st" \
   && ok "3e a rename (the forge lists only the new name): the person row still fails" || bad "3e: $st"
 
+# TD-480: a PR whose commits cannot be found is not judged by the forge's list alone, which has a rename's new name only
+lost() {  # lost <state> <files, comma-separated> [no-base | no-commit]: the person row on a commit this clone does not have,
+          # on one with no merge-base with the default branch, or on none given
+  python3 - "$R" "$1" "$2" "${3:-}" "$S" <<'EOF'
+import sys
+root, state, files, how, s = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+sha = {"no-commit": None, "no-base": (C.git(["commit-tree", "-m", "apart", "HEAD^{tree}"], cwd=root) or "").strip()}.get(how, "0" * 40)
+r = C.row_person({"state": state, "head_sha": sha, "merge_sha": sha, "files": files.split(",")}, root)
+print(r["status"], r["detail"])
+EOF
+}
+MOVED=docs/ledger/sources-old.toml
+st=$(lost open "$MOVED"); [ "${st%% *}" = unknown ] && grep -q "0000000 is not in this clone" <<< "$st" \
+  && ok "3f open, its head not in the clone, no path of the person's listed: unknown, saying why" || bad "3f: $st"
+st=$(lost open "$MOVED" no-base); [ "${st%% *}" = unknown ] && grep -q "no merge-base of" <<< "$st" \
+  && ok "3g open, with no merge-base: unknown, saying why" || bad "3g: $st"
+st=$(lost open "$MOVED,docs/ledger/log-sources.toml"); [ "${st%% *}" = fail ] && grep -q "log-sources.toml is the person's" <<< "$st" \
+  && ok "3h ... one that lists a path of the person's still fails" || bad "3h: $st"
+st=$(lost open other.txt); [ "${st%% *}" = na ] && ok "3i ... one that touches nothing under docs/ is na" || bad "3i: $st"
+st=$(lost merged "$MOVED"); [ "${st%% *}" = na ] && grep -q "not checked: 0000000 is not in this clone" <<< "$st" \
+  && ok "3j merged and out of reach: na, saying it was not checked" || bad "3j: $st"
+st=$(lost merged "$MOVED" no-commit); [ "${st%% *}" = unknown ] && grep -q "gave no commit" <<< "$st" \
+  && ok "3k merged, the forge giving no commit: unknown" || bad "3k: $st"
+
 topic; printf '[repos."*"]\n' >> "$R/docs/ledger/log-sources.toml"; commit
 st=$(row sources open); [ "${st%% *}" = fail ] && grep -q "host-only key" <<< "$st" \
   && ok "4a a host-only key in log-sources.toml: refused, the row fails" || bad "4a: $st"

@@ -273,8 +273,10 @@ out=$(dc "$RB" bump b2); rc=$?
 [ $rc -eq 2 ] && [[ "$out" == *"failed"*"nothing is written"* ]] && cmp -s "$RB/docs/cadence.toml" "$TMP/rb.before" && ok "bump with an unreachable source: refused, nothing written" || bad "bump unreachable: rc=$rc $out"
 out=$(dc "$RB" bump 2>&1); rc=$?
 [ $rc -eq 0 ] && [[ "$out" == *"warning: fetching"*"listing what the cache has"* ]] && [[ "$out" == *"pinned at $BD"* ]] && ok "bump alone with an unreachable source: lists the cache, warned" || bad "bump list unreachable: rc=$rc $out"
-mv "$SB.away" "$SB"
 chmod -R u+w "$XDG_CACHE_HOME/agent-cadence/sources" && rm -rf "$XDG_CACHE_HOME/agent-cadence/sources"
+out=$(dc "$RB" bump b2); rc=$?
+[ $rc -eq 2 ] && [[ "$out" == *"cloning file://$SB failed"* ]] && cmp -s "$RB/docs/cadence.toml" "$TMP/rb.before" && ok "bump with an unreachable source and no clone of it: refused, and says the cloning failed" || bad "bump no clone, unreachable: rc=$rc $out"
+mv "$SB.away" "$SB"
 out=$(dc "$RB" bump); rc=$?
 [ $rc -eq 0 ] && [[ "$out" == *"pinned at $BD"* ]] && ok "bump makes the source's clone again when the cache lost it" || bad "bump no clone: rc=$rc $out"
 # the read-back: an edit that would change anything but ref is never written

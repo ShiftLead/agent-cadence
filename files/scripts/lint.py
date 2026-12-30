@@ -61,7 +61,8 @@ of each tool it ran to docs/lint-baseline.json, a tool's file. Another version m
 that fails under one says so first. A marker whose code is dropped, off or exempt there is stale, as one that excuses
 nothing is: --fix-stale takes both away. In an excuse of more than its line (`# ruff: noqa: F811`, `# flake8: noqa: F811`,
 `# ruff: file-ignore[…]`, `disable[…]` with its `enable[…]`, `ignore[…]`) a stale code goes in the same way.
-What goes from an excuse with no marker is counted apart, and its lines are named as they stood. ruff reads an excuse
+What goes from an excuse with no marker is counted apart, and its lines are named as they stood; so is a code that its author
+wrote and ruff did not obey (`# noqa: T201, F401. debug`). ruff reads an excuse
 that a comment only quotes (`# noqa F401` in backticks) as a real one: where either command would have to rewrite it,
 it writes nothing and names the lines. A pull request that adds one with no reason fails, with the cure for a quote; a
 quoted form that ruff cannot read (`# noqa: F401` in backticks) excuses nothing, and passes. An excuse of a whole file is read
@@ -446,24 +447,36 @@ TARGET_RE = re.compile(r"^analyze\.target_version = (\d+)\.(\d+)$", re.M)   # th
 CODE_RE = re.compile(r"\b[A-Z]+[0-9]+\b")
 CODES_RE = re.compile(r"[A-Z]+[0-9]+")   # in the codes NOQA_RE or WIDE_RE read, which ruff takes joined too (`F401E711`)
 UNREAD = ["*.ipynb"]                     # what the set never reads; the format check leaves *.md out too
+SPACE = r"\t-\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000"   # what ruff takes for space, in a [class]: Python's `\s` less \x1c to \x1f
 # The codes of a `noqa` as ruff reads them: parted by commas or spaces, or joined, a comma ahead of the first too. One that it cannot
 # read voids them all, so a quote right after the last (`# noqa: F401, E711`) leaves an excuse of nothing.
-NOQA_CODES = r"\s*:[\s,]*(?P<codes>[A-Z]+[0-9]+(?:[\s,]*[A-Z]+[0-9]+)*)(?=[\s,#]|$)(?![\s,]*[A-Z]+[0-9])"
+NOQA_CODES = rf"[{SPACE}]*:[{SPACE},]*(?P<codes>[A-Z]+[0-9]+(?:[{SPACE},]*[A-Z]+[0-9]+)*)(?=[{SPACE},#]|$)(?![{SPACE},]*[A-Z]+[0-9])"
 # An excuse as ruff reads one, with codes or none. A colon with no code after it that ruff can read excuses nothing.
-NOQA_RE = re.compile(r"#\s*(?i:noqa)(?:" + NOQA_CODES + r"|(?P<broken>\s*:)|(?=[\s#]|$))")
+NOQA_RE = re.compile(rf"#[{SPACE}]*(?i:noqa)(?:{NOQA_CODES}|(?P<broken>[{SPACE}]*:)|(?=[{SPACE}#]|$))")
 VOID = "void"                            # in place of a code, for an excuse that ruff cannot read: at a merge-base it spares no excuse that ruff obeys
 MARKER_RE = re.compile(r"\[cadence-baseline: ([A-Z]+[0-9]+(?:, [A-Z]+[0-9]+)*)\]")   # what --baseline writes after it
-OPENS_RE = re.compile(r"#\s*(?i:noqa)")    # the first of a line decides, even one ruff cannot read: it voids what follows
-MARKER_LIKE_RE = re.compile(r"\s*\[cadence-baseline\b[^\]]*\]?")
+OPENS_RE = re.compile(rf"#[{SPACE}]*(?i:noqa)")    # the first of a line decides, even one ruff cannot read: it voids what follows
+# The codes a reason opens with (`F401`, `F401:why`), which ruff would read as more of the excuse's own once one stands ahead of them.
+LEADING_RE = re.compile(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+")
+MARKER_LIKE_RE = re.compile(rf"[{SPACE}]*\[cadence-baseline\b[^\]]*\]?")
 # A comment that excuses more than its line, as ruff reads one, and the `enable` that ends a `disable`.
 # `file-ignore`, `disable` and `enable` count only where they open the comment; obeyed() tells the other places ruff obeys none in.
-WIDE_RE = re.compile(r"#\s*(?P<noqa>(?:ruff|flake8)\s*:\s*(?i:noqa))"
-                     r"(?:" + NOQA_CODES + r"|(?=[\s#]|$)(?!\s*:))"
-                     r"|(?:^#\s*ruff\s*:\s*(?=file-ignore|disable|enable)|#\s*ruff\s*:\s*(?=ignore))(?P<form>(?:file-)?ignore|disable|enable)\s*\[(?P<list>[^\]]*)\]")
+WIDE_RE = re.compile(rf"#[{SPACE}]*(?P<noqa>(?:ruff|flake8)[{SPACE}]*:[{SPACE}]*(?i:noqa))"
+                     rf"(?:{NOQA_CODES}|(?=[{SPACE}#]|$)(?![{SPACE}]*:))"
+                     rf"|(?:^#[{SPACE}]*ruff[{SPACE}]*:[{SPACE}]*(?=file-ignore|disable|enable)|#[{SPACE}]*ruff[{SPACE}]*:[{SPACE}]*(?=ignore))"
+                     rf"(?P<form>(?:file-)?ignore|disable|enable)[{SPACE}]*\[(?P<list>[^\]\x1c-\x1f]*)\]")
+WIDE_OPENS_RE = re.compile(rf"#[{SPACE}]*(?:ruff|flake8)[{SPACE}]*:[{SPACE}]*(?i:noqa)")   # of these too the first of a comment decides
 HAS_EXCUSE = r"noqa|cadence-baseline|ruff[[:space:]]*:"   # in git's regex: every file one of the above can be in
 HAS_EXCUSE_RE = re.compile(HAS_EXCUSE.replace("[[:space:]]", r"\s"), re.I)
 PASSES = 5                               # how often --baseline writes and formats before it gives up
 NOT_RECORDED = {cadence_config.LINT_ALWAYS, "PGH004"}   # each is about an excuse, and is cured by changing that
+
+
+def deciding(comment: str) -> tuple[int, re.Match[str] | None]:
+    """(where the `noqa` that decides for the comment opens, -1 for none; its match, None where ruff cannot read it).
+    It is the first: where ruff cannot read that one, it reads none after it."""
+    first = OPENS_RE.search(comment)
+    return (first.start(), NOQA_RE.match(comment, first.start())) if first else (-1, None)
 
 
 @dataclass
@@ -471,31 +484,33 @@ class Excuse:
     """The comment of a line, where it holds a `noqa` or a marker."""
     before: str                 # the line's text ahead of the comment
     comment: str
-    named: bool                 # whether it holds a `noqa` at all
+    named: bool                 # whether the first `noqa` in it is one: `# noqa-` and `# noqax` are not, and void any after them
     blanket: bool               # one that excuses every rule
     codes: list[str]
     marked: list[str]           # the codes its marker records
 
     @staticmethod
     def read(before: str, comment: str) -> Excuse:
-        m, marker = NOQA_RE.search(comment), MARKER_RE.search(comment)
+        (_, m), marker = deciding(comment), MARKER_RE.search(comment)
         codes = CODES_RE.findall(m["codes"]) if m and m["codes"] else []
         return Excuse(before, comment, bool(m), bool(m) and not codes and not m["broken"], codes, marker[1].split(", ") if marker else [])
 
     def parts(self) -> tuple[str, str]:
-        """(what stands ahead of the `noqa`, what follows its codes less the marker)."""
-        m = NOQA_RE.search(self.comment)
+        """(what stands ahead of the `noqa`, what follows its codes less the marker). One that ruff cannot read follows whole: an
+        excuse has to go ahead of it to count."""
+        start, m = deciding(self.comment)
         if not m:
-            return MARKER_LIKE_RE.sub("", self.comment).rstrip(), ""
-        return self.comment[:m.start()].rstrip(), MARKER_LIKE_RE.sub("", self.comment[m.end():]).strip(" \t,")
+            cut = start if start >= 0 else len(self.comment)
+            return MARKER_LIKE_RE.sub("", self.comment[:cut]).rstrip(), MARKER_LIKE_RE.sub("", self.comment[cut:])
+        # nothing comes off the end but the marker: `# noqa,` less its comma would excuse every rule
+        return self.comment[:m.start()].rstrip(), re.sub(rf"^[{SPACE},]+", "", MARKER_LIKE_RE.sub("", self.comment[m.end():]))
 
     def quote(self) -> str:
         """What becomes of an excuse the comment only quotes: "read" where ruff obeys it, "unread" where ruff cannot read
         the quoted form, so that nothing on the line is excused; "" for an excuse that is no quote."""
-        first = OPENS_RE.search(self.comment)
-        if not first or not quoted(self.comment, first.start()):
+        start, m = deciding(self.comment)
+        if start < 0 or not quoted(self.comment, start):
             return ""
-        m = NOQA_RE.match(self.comment, first.start())
         return "read" if m and not m["broken"] else "unread"
 
     def unexplained(self) -> set[str]:
@@ -504,13 +519,19 @@ class Excuse:
             return set()
         return set(self.codes) - set(self.marked) if self.codes else {"" if self.blanket else VOID}
 
+    def unsaid(self, codes: list[str]) -> set[str]:
+        """The codes its reason opens with, which ruff did not obey, that rewritten() to these codes takes away. One that its
+        marker alone names is among them: such a marker is void, so the record does not count it."""
+        m = LEADING_RE.match(self.parts()[1])
+        return set(CODES_RE.findall(m[0])) - {*codes, *self.codes} if m else set()
+
     def rewritten(self, codes: list[str], marked: list[str]) -> str:
         """The whole line, excusing these codes. With none left the reason goes too, up to a next comment, as in ruff."""
         codes, marked = list(dict.fromkeys(codes)), list(dict.fromkeys(marked))
         ahead, tail = self.parts()
         if codes:
-            tail = re.sub(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+", "", tail)   # a reason that opens with a code (`F401`, `F401:why`): ruff would read it as one more
-            if re.match(r"[A-Z]+[0-9]", tail):   # and `S3Client is slow` as a code it cannot read, which voids the excuse
+            tail = LEADING_RE.sub("", tail)
+            if re.match(r"[A-Z]+[0-9]", tail):   # ruff would read `S3Client is slow` as a code it cannot read, which voids the excuse
                 tail = f"- {tail}"
             excuse = f"# noqa: {', '.join(codes)}" + (f" {tail}" if tail else "")
             if marked:
@@ -558,11 +579,14 @@ def quotes_added(more: Counter[tuple[str, str]], now: list[WideQuote], was: list
 
 def obeyed(m: re.Match[str], before: str) -> bool:
     """Whether ruff obeys this match of WIDE_RE, with `before` ahead of its comment on the line (each place tried on 0.16.3).
-    A `noqa` form wants a line with no code, and `disable` that too; `file-ignore` wants the line's first column; `ignore`
+    A `noqa` form wants a line with no code, and to be the first of its comment, even after one ruff cannot read; `disable` wants no code too; `file-ignore` wants the line's first column; `ignore`
     may trail code, and stands after another comment only there. Where ruff obeys one in some such places alone (an indented
     `disable` inside brackets), this says yes: a no would hide a fault with nobody asked why."""
     code = bool(before.strip())
-    if m["noqa"] or m["form"] == "disable":
+    if m["noqa"]:
+        first = WIDE_OPENS_RE.search(m.string)
+        return not code and first is not None and first.start() == m.start()
+    if m["form"] == "disable":
         return not code
     if m["form"] == "file-ignore":
         return not before
@@ -1203,7 +1227,8 @@ class Ruff:
                                 f"and to settle it would cut the comment's words: {UNQUOTE}. Then run this again")
 
     def note_taken(self, stale: dict[tuple[str, int], set[str]], emptied: set[tuple[str, int]]) -> None:
-        """Keep what goes from the excuses no marker counts, for update() to say. `emptied`: the bare ones that go whole."""
+        """Keep what goes from the excuses no marker counts, for update() to say; plan() adds the codes ruff did not obey.
+        `emptied`: the bare ones that go whole."""
         for at, excuse in self.excuses.items():
             self.taken += [(at, c) for c in sorted(stale.get(at, set()) & set(excuse.codes) - set(excuse.marked))]
         self.taken += [(at, "a bare `noqa`") for at in sorted(emptied)]
@@ -1248,8 +1273,9 @@ class Ruff:
                 continue
             excuse = Excuse.read(before, comment)
             gone, new = stale.get(at, set()), sorted((add.get(at, set()) | named.get(at, set())) - set(excuse.codes))
-            new_line = excuse.rewritten([c for c in excuse.codes if c not in gone] + new,
-                                        [c for c in excuse.marked if c not in gone] + [c for c in new if c in on])
+            codes = [c for c in excuse.codes if c not in gone] + new
+            self.taken += [(at, c) for c in sorted(excuse.unsaid(codes))]
+            new_line = excuse.rewritten(codes, [c for c in excuse.marked if c not in gone] + [c for c in new if c in on])
             if new_line == line:
                 raise CannotRun("", f"{path}:{row}: {', '.join(sorted(gone | add.get(at, set())))} is reported whatever this line's excuse says")
             edits[at] = new_line

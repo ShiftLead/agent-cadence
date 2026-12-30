@@ -20,5 +20,6 @@ jobs:
           fetch-depth: 0   # test_ledger_archive.sh needs a merge-base with origin/main, or it SKIPs (a CI failure)
       - run: pipx install "ruff==$(jq -r .tools.ruff docs/lint-baseline.json)"   # the version the recorded faults were judged by
       - run: pipx install "basedpyright==$(jq -r .tools.basedpyright docs/lint-baseline.json)"   # the type checker lint.py runs (TD-448), likewise
+      - run: pipx install "rumdl==0.4.4"   # checks links for doc_check.py (TD-478); tests/test_doc_check.sh runs it
       - run: python3 files/scripts/lint.py
       - run: ./run_tests.sh   # CI=true is set by Actions: a SKIP fails the job

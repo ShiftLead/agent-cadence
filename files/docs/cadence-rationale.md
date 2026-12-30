@@ -479,6 +479,15 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **The figures are rules of thumb, not findings.** Google's Python style guide asks for a second look at a function past about 40 lines, and pylint's default limit is 1,000 lines a file. In ShiftLead half the functions had 10 lines or fewer and nine in ten had 40 or fewer (2026-12-17). In agent-cadence's own Python scripts (`files/scripts` and `launcher`, without the vendored `ledgerboard`, 2026-12-25) the median of 1,376 functions was 10 lines and nine in ten had 37 or fewer; 113 were past 40, 21 past 100, and ten of the 29 files were past 1,000.
 - **Why advice and no check:** the reviews of 188 pull requests reported no fault of size, though none was asked to look, and a count that stops a merge gets code cut at the count and not by job. So the lead itself says it is advice, since a guide carries the lead alone.
 
+### §7.22 How long a document may grow
+
+- **Why (TD-478, 2026-12-30):** a document can be right in every line and too long to use, and nothing said so. On 2026-12-28 this repo's README was 3,862 words and ShiftLead's 3,676, both found by hand, and the person asked for the check that §7.21 gives code. The design is ShiftLead's (shiftlead#TD-4504, its design §4.9c *The docs audit reads how long the documents have grown*); the script and the rule are here so that a repo with no audits has them too.
+- **The limits are guesses to start from.** 5,000 words is about what a session reads in one go with room for its work, and 1,500 about seven minutes of a person's reading.
+- **Why no reviewer counts:** it would be a step on every pull request, to find a little sooner what the next audit or sweep finds anyway.
+- **Why a part named nowhere is no fault:** people read from top to bottom too. On 2026-12-29 nothing named 416 of the 1,053 sections of ShiftLead's design, so a rule that each must be named would file hundreds of entries for nothing.
+- **Why links are another tool's:** rumdl finds a missing file and a missing heading and passes over links in code. Its rule for a label that is defined nowhere (MD052) is left off, since it takes `a[i][j]` in a sentence for a link, and a gate must not.
+- **What a skipped file names counts.** The ledger, the tests and the rest that `skip` leaves out are never listed, but a section that only a test cites is named. The design can be read either way, and this way gives its own figure again: a day later the script finds 422 of 1,068 sections named nowhere, and 495 where those files are not read.
+
 ## 8. Subagent discipline
 
 ### §8.2 A subagent's summary is evidence, not a source
