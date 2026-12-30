@@ -1,6 +1,6 @@
 # ADR 2026-12-30: a worktree is in use when a process works in it, and a login's folder is asked only where the process cannot say
 
-**Status:** proposed. This is the running-sessions half of an earlier design, split off by the person's answer of 2026-12-30 to its *Hold: split or narrow*. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md`, which is in this repo's `[far-reaching]`), so the Go is the person's. Record: `docs/reviews/TD-492.md`, whose rounds 1 to 4 are of the earlier design; in plain words, `docs/synopses/TD-492.md`.
+**Status:** proposed. Its two rounds (5 and 6) ended by the stop rule: build-changing findings of the design reviews were 1, then 0, and a review has read every fix of one. This is the running-sessions half of an earlier design, split off by the person's answer of 2026-12-30 to its *Hold: split or narrow*. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md`, which is in this repo's `[far-reaching]`), so the Go is the person's. Record: `docs/reviews/TD-492.md`, whose rounds 1 to 4 are of the earlier design; in plain words, `docs/synopses/TD-492.md`.
 **Date:** 2026-12-30
 **Related:** TD-492 (this design); TD-493 (its build); TD-494 (the list of past sessions' folders, a design of its own); TD-507 (a worktree names the session that made it); PR #613 and TD-491 (`claude_homes()`, merged); TD-043, TD-100, TD-109, TD-102, TD-252, TD-278 (the session adapter and its backends); cadence.md §1.1, §1.13, §9.18.3.
 
@@ -66,7 +66,7 @@ These need sessions and not any process: a person's shell in the main checkout i
 
   One with no row whose child is Claude Code in the same directory is a wrapper script, and is not counted.
 
-  The walk that finds *this* session among its ancestors uses the same three, and looks at process 1 too, which a container's Claude Code can be, so that an install whose `comm` is `node` finds itself. Where the hook at session start runs before the row is written, the anchor guard says *cannot see* once, and removes nothing.
+  The walk that finds *this* session among its ancestors uses the same three, so that an install whose `comm` is `node` finds itself. It looks at process 1 too, which a container's Claude Code can be. Where the hook at session start runs before the row is written, the anchor guard says *cannot see* once, and removes nothing.
 - **The register gives the rest.** Where there is such a row, the item has the row's id and start time. Otherwise its id is `claude:<pid>`, as Gemini CLI's is `gemini:<pid>`, and its start time is the process's. The working directory is always the process's.
 - **The anchor guard** thus warns of a session of any login. A helper that runs as `claude` in the checkout (`claude mcp serve`) reads as a session, which warns once too often and never too seldom.
 - **The session list** marks a session as running by its id, which only a register gives. For a running Claude Code in a listed repo or its worktrees with no row, it says on stderr that one is running there and that it cannot tell which.
