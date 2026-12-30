@@ -147,11 +147,24 @@ sys.path.insert(0, sys.argv[1])
 import lint
 F, B = {"F401"}, {"F401", "E711"}   # as tried on ruff 0.16.3 (TD-463); {""}: every rule
 reads = {"": {""}, " why": {""}, "#": {""}, " `": {""}, ": F401": F, ":F401 why": F, ":,F401": F, ": F401, why": F, ": F401#": F, " : F401": F, ": F401, E711": B, ": F401 E711 `": B, ": F401E711": B, ": F401, F401E711": B, ":, F401E711, E711": B,
-         "`": None, ",": None, ".": None, ":": None, " :": None, ": why": None, ": F401`": None, ": F401.": None, ": F401, E711`": None, ": F401 E711x": None, ": F401, E711, E711`": None}
+         "`": None, ",": None, ".": None, ":": None, " :": None, ": why": None, ": F401`": None, ": F401.": None, ": F401, E711`": None, ": F401 E711x": None, ": F401, E711, E711`": None,
+         "\x1c": None, ":\x1fF401": None, ": F401\x1c": None}   # which Python takes for space, and ruff does not (TD-483)
 def read(tail):
     m = lint.WIDE_RE.search(f"# `# ruff: noqa{tail}")
     return m and (set(lint.CODES_RE.findall(m["codes"] or "")) or {""})
 wrong = [t for t, want in reads.items() if read(t) != want]
+def wide(comment):
+    tool = lint.Ruff("/", {"rule": {}}, {"drops": [], "tiers": []})
+    tool.excuses, tool.wide, tool.wide_at, tool.wide_quotes, tool.said = {}, lint.Counter(), {}, [], {}
+    tool.scan_comment("a.py", 1, "", comment)
+    return {code for _, code in tool.wide}
+# the first `noqa` over a file decides, even one ruff cannot read, and none of these spaces is one to ruff (tried on 0.16.3, TD-483)
+whole = {"# ruff: noqa- # ruff: noqa": set(), "# ruff: noqa: F401. # ruff: noqa: F401": set(), "# flake8: noqa- # ruff: noqa": set(), "# ruff: noqa: F811 # ruff: noqa: F401": {"F811"},
+         "# noqa- # ruff: noqa": {""}, "# ruff: x # ruff: noqa": {""}, "# ruff: noqa # ruff: noqa-": {""}, "#\x1cruff: noqa # ruff: noqa": {""},
+         "#\x1cruff: noqa": set(), "# ruff\x1c: noqa": set(), "# ruff:\x1cnoqa: F401": set(), "# ruff: file-ignore\x1c[F401]": set(), "# ruff:\x1fignore[F401]": set(), "# ruff: ignore[F401\x1c]": set(), 
+         "#\x1cruff: file-ignore[F401]": set(), "# ruff\x1c: disable[F401]": set(), "# ruff:\x1cfile-ignore[F401]": set(), "#\x1cruff: ignore[F401]": set(), "# ruff\x1c: ignore[F401]": set(),
+         "# ruff\x1c: noqa # ruff: noqa": {""}, "# ruff:\x1cnoqa # ruff: noqa": {""}, "# ruff: ignore[F401]": F}
+wrong += [c for c, want in whole.items() if wide(c) != want]
 sys.exit(f"read wrongly: {wrong}" if wrong else 0)
 P
 g reset -q --hard "$(g rev-list --max-parents=0 HEAD)"; g update-ref refs/remotes/origin/main HEAD
@@ -187,6 +200,10 @@ for c in '`# noqa F401` here' '"# noqa: F401 "' '`# noqa: F401, E711 `' '`# noqa
 done
 put src/n.py <<< 'import os  # noqa: why'; fails "6k one ruff cannot read that is no quote is still asked for its rule" "it names no rule" "say why after its codes"
 put src/n.py <<< 'X = 1  # noqa: F401, E711. A plugin reads it'; fails "6k1 nor is one of two codes, the last of them unreadable, taken for one of the first (TD-474)" "src/n.py:1:" "it names no rule"
+for c in '# noqa- see # noqa: F401' '# noqax # noqa' '# noqa, F401 # noqa: F401 why'; do   # the first decides, and ruff cannot read it (TD-483)
+  put src/n.py <<< "X = 1  $c"; passes "6k3 $c excuses nothing, and is asked for no reason"
+  put src/n.py <<< "import os  $c"; fails "6k4 and the fault beside it is reported" "imported but unused" "failed: 1 to cure"
+done
 put src/n.py <<< 'import os; import os  # noqa: F401F811 a plugin reads it'; run; says "names no rule" && bad "6k2" || ok "6k2 one of two codes joined to one another names them"
 put src/n.py <<< 'X = 1  # as in `# noqa: F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
 put src/n.py <<< 'X = 1  # noqa'; fails "6l a quote that excused nothing at the merge-base spares no excuse on its line" "src/n.py:1: \`# noqa\` gives no reason (it names no rule)"
