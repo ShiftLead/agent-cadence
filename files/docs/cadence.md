@@ -884,7 +884,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 
   The other keys are §9.18.3's.
 - **§9.18.3** **Set with these keys whose sessions are seen, when work counts as late, how big a board may grow, what the attention line lists, where worktrees go and which forge is used.**
-  - `agents` (default `claude`): the tools whose sessions the safety nets must see, comma-separated, from `claude`, `gemini`, `codex` and `grok`. Any other reads as *cannot see* (§1.13). So does a listed one whose running sessions cannot be found (there is no `/proc`, or one of its processes hides its directory), and, where past sessions are asked for, one with no history on the machine. Without `claude` the memory check skips its Claude Code checks (§7.2).
+  - `agents` (default `claude`): the tools whose sessions the safety nets must see, comma-separated, from `claude`, `gemini`, `codex` and `grok`. Any other reads as *cannot see* (§1.13). So does a listed one with a process that hides its directory (Claude Code's, listed or not), and, where past sessions are asked for, one with no history on the machine. With no `/proc`, the reaper cannot see any tool; the anchor guard and the session index still read Claude Code's registry, and cannot see another listed tool. Without `claude` the memory check skips its Claude Code checks (§7.2).
   - `sweep-every` (§3.10, default `10`) and `deep-sweep-every` (default `30`): days before a quick and a deep sweep are stale.
   - `pr-stale-days` (§3.9.1, default `2`): days before an open PR is named at session start.
   - `escalate-overdue-days` (§3.3.4, default `14`): days overdue before a board item goes to the ledger. A moved repo (§3.3) has none to move.

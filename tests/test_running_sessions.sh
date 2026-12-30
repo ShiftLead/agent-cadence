@@ -5,7 +5,8 @@
 # section 4 (where the processes cannot answer), and the three signs that only part of them is seen.
 #
 # Offline: HOME is a temp dir. A stand-in for a session is a real process, python3 under the tool's name, started
-# where the session works. /proc is the machine's, so what is counted is only what works under this run's own
+# where the session works. None of them may blind the other suites that run beside this one: a real process that hides
+# its directory is Claude Code by this run's own registry alone, and a Grok Build leader is stood in for. /proc is the machine's, so what is counted is only what works under this run's own
 # directory, or names a process this run started.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
@@ -42,8 +43,11 @@ cat > "$TMP/idle.py" <<'PY'
 import ctypes, os, subprocess, sys, time
 if "hide" in sys.argv:
     ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)  # PR_SET_DUMPABLE
+if "odd" in sys.argv:
+    ctypes.CDLL(None).prctl(15, b"a\tb\nc", 0, 0, 0)  # PR_SET_NAME
 if "child" in sys.argv:
-    subprocess.Popen([sys.argv[sys.argv.index("child") + 1], __file__], env={**os.environ, "UP": os.devnull})
+    subprocess.Popen([sys.argv[sys.argv.index("child") + 1], __file__], env={**os.environ, "UP": os.devnull},
+                     cwd=os.environ.get("CHILD_DIR"))
 with open(os.environ["UP"], "w") as f:
     f.write("up")
 time.sleep(300)
@@ -100,6 +104,24 @@ out=$(reap)
 [ -d "$T" ] && has "$out" "in use by: .*bash (pid $P)" && ok "1c a plain shell keeps a worktree, and is named" || bad "1c: $out"
 down "$P"
 
+# a process may name itself anything: a tab or a line's end in it hides nothing
+landed odd-name; up "$T" "$PY3" "$idle" odd
+out=$(reap)
+[ -d "$T" ] && has "$out" "odd-name .*idle=no" && has "$out" "in use by: a?b?c (pid $P)$" \
+    && ok "1d a process whose name holds a tab and a newline keeps its worktree" || bad "1d: $out"
+down "$P"
+# an answer lost on the way is not nobody
+landed lost; cp "$W/scripts/agent_sessions.py" "$TMP/adapter"
+printf '\ndef working(_repo=None): return Seen()\n' >> "$W/scripts/agent_sessions.py"
+out=$(reap); cp "$TMP/adapter" "$W/scripts/agent_sessions.py"
+[ -d "$T" ] && has "$out" "^warn: the list of running processes came back empty" && has "$out" "lost .*idle=?" \
+    && ok "1e no process at all: unknown, and nothing is removed" || bad "1e: $out"
+# a directory that only a tool's own state names may be written through a link
+ln -s "$T" "$TMP/link"; printf '\ndef working(_repo=None): return Seen([{"name": "grok", "pid": 7, "cwd": "%s"}])\n' "$TMP/link" >> "$W/scripts/agent_sessions.py"
+out=$(reap); cp "$TMP/adapter" "$W/scripts/agent_sessions.py"
+[ -d "$T" ] && has "$out" "in use by: grok (pid 7)" && ok "1f a directory named through a link is that directory" || bad "1f: $out"
+[ -d "$T" ] && reap >/dev/null
+
 # --- 2) with no ~/.claude/sessions/, a landed worktree with nobody in it is removed
 rm -rf "$HOME/.claude"; landed nobody
 out=$(reap); [ ! -d "$T" ] && ! has "$out" "warn:" && ok "2 no ~/.claude/sessions/ and nobody in it: removed" || bad "2: $out"
@@ -142,6 +164,26 @@ row "$HOME/.claude/sessions" "$P" the-parent "$R"
 [ "$(ask live | sort)" = "$(printf 'claude claude:%s %s\nclaude the-parent %s' "$kid" "$R" "$R")" ] \
     && ok "4f one with a row is a session, whatever it has started" || bad "4f: $(ask live)"
 down "$kid" "$P"; rm -rf "$HOME/.claude"
+mkdir -p "$R/other"; CHILD_DIR="$R/other" up "$R" "$TMP/bin/claude" "$idle" child "$TMP/bin/claude"
+kid=$(PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(*[p.pid for p in A.processes() if p.ppid == int(sys.argv[1])])' "$P")
+[ "$(ask live | sort)" = "$(printf 'claude claude:%s %s\nclaude claude:%s %s/other' "$P" "$R" "$kid" "$R" | sort)" ] \
+    && ok "4e' one whose child works in another directory is a session of its own" || bad "4e' ($P, $kid): $(ask live)"
+down "$kid" "$P"
+# two homes with a row for one pid: the row whose start is the process's
+up "$R" "$TMP/bin/claude" "$idle"; f4=0
+for exact in .claude .claude-b; do
+    inexact=.claude; [ "$exact" = .claude ] && inexact=.claude-b
+    row "$HOME/$exact/sessions" "$P" exact "$R"; mkdir -p "$HOME/$inexact/sessions"
+    printf '{"sessionId":"inexact","pid":%s,"cwd":"%s"}\n' "$P" "$R" > "$HOME/$inexact/sessions/$P.json"
+    [ "$(ask live)" = "claude exact $R" ] || { bad "4h exact in $exact: $(ask live)"; f4=1; }
+    rm -rf "$HOME/.claude" "$HOME/.claude-b"
+done
+[ "$f4" = 0 ] && ok "4h of two homes' rows for one process, the one with its start time wins"
+# one whose directory is gone has no repo to ask, so its path says which it is in
+down "$P"; mkdir "$R/going"; up "$R/going" "$TMP/bin/claude" "$idle"; rmdir "$R/going"
+out=$(python3 "$S/list_sessions.py" --repo "$R" 2>&1 >/dev/null)
+has "$out" "a Claude Code (pid $P) is running in" && ok "4i list_sessions names one whose directory is gone" || bad "4i: $out"
+down "$P"
 # a zombie works nowhere
 out=$(cd "$R" && PYTHONPATH="$S" python3 -c '
 import os, time, agent_sessions as A
@@ -195,6 +237,8 @@ f7=0
 sign() { # <name> <stand-in> <the reason>
     local q; for q in live working; do has "$(ask $q "$2")" "^blind: every running process: .*$3" || { bad "7 $1, $q(): $(ask $q "$2")"; f7=1; }; done; }
 sign "another set of process numbers" 'A._proc_self = lambda: "2"' "/proc is of another set of process numbers"
+sign "/proc/self that cannot be read" 'def _s(): raise PermissionError(13, "Permission denied")
+A._proc_self = _s' "/proc/self cannot be read"
 sign "bwrap" 'c = A._comm; A._comm = lambda pid: "bwrap" if pid == 1 else c(pid)' "process 1 is bwrap"
 alone='os.environ["CLAUDECODE"] = "1"; A._ancestors = lambda: [os.getpid(), 1]'
 sign "CLAUDECODE and no Claude Code above" "$alone" "CLAUDECODE is set and no ancestor .*unset CLAUDECODE"
@@ -230,15 +274,17 @@ out=$(ask live "hide($P); A._is_mine = lambda pid: False"); out2=$(ask working "
 down "$P"; rm -rf "$HOME/.claude"
 out=$(PYTHONPATH="$S" python3 -c 'import os, agent_sessions as A; print(A._is_mine(os.getpid()), A._is_mine(1) == (os.getuid() == 0), A._is_mine(4194304))')
 [ "$out" = "True True False" ] && ok "8c whose a process is: this user's, another's, and nobody's once it has ended" || bad "8c: $out"
-landed hidden; up "$T" "$TMP/bin/claude" "$idle" hide
+# node, and this run's own registry says it is Claude Code: one named claude would stop every other reaper on the machine
+landed hidden; up "$T" "$TMP/bin/node" "$idle" hide
+mkdir -p "$HOME/.claude/sessions"; printf '{"sessionId":"h","pid":%s,"procStart":"%s"}\n' "$P" "$(start_of "$P")" > "$HOME/.claude/sessions/$P.json"
 if readlink "/proc/$P/cwd" >/dev/null 2>&1; then
     ok "8d a process that hides its directory: skipped (this user can read any)"
 else
     out=$(reap)
-    [ -d "$T" ] && has "$out" "^warn: cannot see .*the directory of claude (pid $P) cannot be read.* not reaping anything" \
+    [ -d "$T" ] && has "$out" "^warn: cannot see .*the directory of node (pid $P) cannot be read.* not reaping anything" \
         && ok "8d the reaper, with a real one: removes nothing, and names it" || bad "8d: $out"
 fi
-down "$P"
+down "$P"; rm -rf "$HOME/.claude"
 
 # --- 9) row 4: the same for the other tools, where `agents` lists them
 f9=0
@@ -267,14 +313,13 @@ has "$(ask working)" "^grok $P $R/elsewhere" && ok "10a a session it holds in an
 f10=0
 blind10() { # <what> <the reason>: for both questions where grok is listed, for neither where it is not
     local q; for q in live working; do
-        has "$(CADENCE_AGENTS="claude,grok" ask $q)" "^blind: grok sessions: .*$2" || { bad "10 $1, $q(): $(CADENCE_AGENTS="claude,grok" ask $q)"; f10=1; }
-        has "$(ask $q)" "^blind" && { bad "10 $1, not listed, $q(): $(ask $q)"; f10=1; }; done; }
+        has "$(CADENCE_AGENTS="claude,grok" ask $q "${3:-}")" "^blind: grok sessions: .*$2" || { bad "10 $1, $q(): $(CADENCE_AGENTS="claude,grok" ask $q "${3:-}")"; f10=1; }
+        has "$(ask $q "${3:-}")" "^blind" && { bad "10 $1, not listed, $q(): $(ask $q "${3:-}")"; f10=1; }; done; }
 grow dead 4194304 1 "$R"; blind10 "a row naming no running process" "lists session dead (pid 4194304), which /proc does not show running"
 echo '[{"id":"x"}]' > "$HOME/.grok/active_sessions.json"; blind10 "a row that cannot be used" "holds a row naming no pid and pid_start"
 echo '{' > "$HOME/.grok/active_sessions.json"; blind10 "a list that cannot be read" "active_sessions.json unreadable"
-down "$P"; rm -r "$HOME/.grok"; cp "$idle" "$TMP/agent"; up "$TMP" "$TMP/bin/grok" agent leader
-blind10 "a leader" "a leader (pid $P) is running"
-down "$P"
+down "$P"; rm -r "$HOME/.grok"
+blind10 "a leader" "a leader (pid 4194304) is running" 'A._grok_procs = lambda: ({}, [4194304])'
 [ "$f10" = 0 ] && ok "10b a leader, a dead row, one that cannot be used and an unreadable list: cannot see where grok is listed"
 
 # --- 11) row 6: a tool with no backend, and settings that cannot be read
@@ -293,6 +338,13 @@ rm -r "$HOME/.claude"
 # --- 13) /proc that cannot be listed is never an empty answer
 lost='def none(): raise PermissionError(13, "Permission denied")
 A.processes = none'
+# ... and one process that cannot be read for want of anything but leave (no file descriptor left) is not one that has ended
+few='def few(pid): raise OSError(24, "Too many open files")
+A.%s = few'
+for f in _read_stat _proc_cwd; do
+    has "$(ask working "$(printf "$few" $f)")" "^blind: the running processes: /proc unreadable (Too many open files)" \
+        && ok "13a $f() out of file descriptors: cannot see" || bad "13a $f: $(ask working "$(printf "$few" $f)")"
+done
 has "$(ask working "$lost")" "^blind: the running processes: /proc unreadable" && has "$(ask live "$lost")" "^blind: the running processes: /proc unreadable" \
     && ok "13 /proc that cannot be listed: cannot see" || bad "13: $(ask working "$lost")"
 

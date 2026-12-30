@@ -383,13 +383,18 @@ class Proc:
     cwd: "str | None"
 
 
+def _read_stat(pid: int) -> "tuple[str, list[str]]":
+    """/proc/<pid>/stat as (comm, the fields after it: state, ppid, …). comm is in parentheses and may itself
+    hold spaces and parentheses, so it ends at the LAST one. ValueError where it is empty: the process has ended."""
+    text = Path(f"/proc/{pid}/stat").read_bytes().decode("utf-8", "replace")
+    end = text.rindex(")")
+    return text[text.index("(") + 1:end], text[end + 2:].split()
+
+
 def _proc_stat(pid: int) -> "tuple[str, list[str]] | None":
-    """/proc/<pid>/stat as (comm, the fields after it: state, ppid, …), or None. comm is in parentheses and may
-    itself hold spaces and parentheses, so it ends at the LAST one."""
+    """_read_stat(), or None where it cannot be read."""
     try:
-        text = Path(f"/proc/{pid}/stat").read_bytes().decode("utf-8", "replace")
-        end = text.rindex(")")
-        return text[text.index("(") + 1:end], text[end + 2:].split()
+        return _read_stat(pid)
     except (OSError, ValueError):
         return None
 
@@ -401,22 +406,28 @@ def _proc_cwd(pid: int) -> str:
 
 def processes() -> list[Proc]:
     """Every running process, whoever runs it, each read once. One that has ended is left out, a zombie too.
-    OSError when /proc itself cannot be listed: never an empty list."""
+    One whose stat this user may not read is another's (a /proc mounted with hidepid) and
+    is left out too. Any other failure, of /proc itself or of one process (no file descriptor left), is an
+    OSError: never a list that is short without a word."""
     out = []
     for name in os.listdir("/proc"):
         if not name.isdigit():
             continue
-        pid, stat_ = int(name), _proc_stat(int(name))
-        if stat_ is None or len(stat_[1]) < 2 or stat_[1][0] in ("Z", "X"):
+        pid = int(name)
+        try:
+            comm, fields = _read_stat(pid)
+        except (FileNotFoundError, ProcessLookupError, PermissionError, ValueError):
+            continue
+        if len(fields) < 2 or fields[0] in ("Z", "X"):
             continue
         cwd: "str | None" = None
         try:
             cwd = _proc_cwd(pid)
         except (FileNotFoundError, ProcessLookupError):
             continue  # ended since it was listed
-        except OSError:
+        except PermissionError:
             pass  # it hides its directory: the backends say what that means for a tool's own
-        out.append(Proc(pid, int(stat_[1][1]), stat_[0], cwd))
+        out.append(Proc(pid, int(fields[1]), comm, cwd))
     return out
 
 

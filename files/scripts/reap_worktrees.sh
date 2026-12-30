@@ -488,6 +488,11 @@ USE_NAME=()       # and what the report calls that process
 while IFS=$'\t' read -r pid name dir; do
     [[ -n "$dir" ]] && { USE_DIR+=("$dir"); USE_NAME+=("$name (pid $pid)"); }
 done <<< "$IN_USE"
+# The look always sees the python that took it: no process at all means its answer was lost on the way here.
+if [[ ${#USE_DIR[@]} -eq 0 && "$IN_USE" != __UNKNOWN__* ]]; then
+    IN_USE="__UNKNOWN__"; REAP=0
+    echo "warn: the list of running processes came back empty, so whether a worktree is in use is unknown — not reaping anything" >&2
+fi
 
 # at_of <worktree>: the commit and the branch it is on, one word each.
 at_of() { git -C "$1" rev-parse HEAD --abbrev-ref HEAD 2>/dev/null | tr '\n' ' '; }
