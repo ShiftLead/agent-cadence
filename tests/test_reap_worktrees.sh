@@ -981,5 +981,42 @@ out=$(report r26 --reap)
   && ok "--reap leaves the dirty, the ignored and both unpushed submodule trees, their work intact" || bad "reap kept: $out"
 ! grep -q "could not remove" <<< "$out" && ok "no 'could not remove' on a submodule tree any more" || bad "reap error: $out"
 
+# --- 27. TD-508: GIT_DIR names one linked worktree, as git sets it for the post-merge hook of a merge made there
+# GIT_DIR wins over `git -C`, so each row was read from that worktree. `merging` is squashed last and `justopened`
+# and `rebasing` start from there: they have its files, so its index read them as clean.
+mkrepo r27; R="$TMP/r27"; W="$R/.claude/worktrees"
+mkwt r27 second 'echo s > s.txt; git add s.txt; git commit -qm s'; squash r27 second
+mkwt r27 unlanded 'echo u > u.txt; git add u.txt; git commit -qm u'
+mkwt r27 merging 'echo m > m.txt; git add m.txt; git commit -qm m'; squash r27 merging
+mkwt r27 justopened
+mkwt r27 rebasing 'GIT_SEQUENCE_EDITOR="echo break >" git rebase -q -i HEAD~1 >/dev/null 2>&1'
+gd=$(git -C "$W/merging" rev-parse --absolute-git-dir)
+[ -f "$(git -C "$W/rebasing" rev-parse --absolute-git-dir)/rebase-merge/head-name" ] \
+    && [ "$(git -C "$R" rev-list --count origin/main..rebasing)" = 0 ] || bad "fixture: no rebase in progress on a branch with nothing unlanded"
+row() { grep -qE "^  $1 +$2 +landed=$3 .* $4\$" <<< "$out" || bad "GIT_DIR of another worktree, $1: want $2 landed=$3 $4: $out"; }
+rows27() {
+    row merging merging yes REAPABLE; row second second yes REAPABLE; row unlanded unlanded no keep
+    row justopened justopened empty keep; row rebasing HEAD no keep
+    ! grep -qE "^  rebasing .*DELETABLE" <<< "$out" || bad "a branch being rebased reads DELETABLE: $out"
+}
+was=$FAIL; out=$(GIT_DIR="$gd" report r27); rows27
+[ $FAIL -eq $was ] && ok "GIT_DIR of another worktree: each row names its own branch and landed answer"
+# configuration given through the environment still counts: it names no repo
+echo keep > "$W/second/notes.scratch"; echo '*.scratch' > "$TMP/ignore27"
+out=$(GIT_DIR="$gd" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.excludesFile GIT_CONFIG_VALUE_0="$TMP/ignore27" report r27)
+grep -qF "ignored, would be destroyed: notes.scratch" <<< "$out" && ok "configuration given by GIT_CONFIG_COUNT is kept" || bad "GIT_CONFIG_COUNT was dropped: $out"
+rm "$W/second/notes.scratch"
+was=$FAIL; out=$(GIT_DIR="$gd" report r27 --reap); rows27
+[ "$(ls "$W" | tr '\n' ' ')" = "justopened rebasing unlanded " ] || bad "--reap with GIT_DIR set, worktrees left: $(ls "$W" | tr '\n' ' ')"
+[ "$(git -C "$R" for-each-ref --format='%(refname:short)' refs/heads/ | tr '\n' ' ')" = "justopened main rebasing unlanded " ] \
+    || bad "--reap with GIT_DIR set, branches left: $(git -C "$R" for-each-ref --format='%(refname:short)' refs/heads/ | tr '\n' ' ')"
+git -C "$W/rebasing" rebase --continue >/dev/null 2>&1 && [ "$(git -C "$W/rebasing" symbolic-ref --short HEAD)" = rebasing ] || bad "the rebase could not finish after --reap"
+[ $FAIL -eq $was ] && ok "--reap with GIT_DIR set removes the landed worktrees alone, each with its branch, and the rebase finishes"
+# the hook itself, started by git for a merge in a linked worktree that has nothing of its own
+mkwt r27 later 'echo l > l.txt; git add l.txt; git commit -qm l'; squash r27 later
+out=$(cd "$W/justopened" && CADENCE_POST_MERGE_TIMEOUT=600 git -c core.hooksPath="$DC/files/scripts/git-hooks" merge --ff-only origin/main 2>&1)
+row later later yes REAPABLE; row justopened justopened empty keep
+grep -q "^  later .*REAPABLE" <<< "$out" && ok "a merge in a linked worktree: the hook reports the worktree that can go"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
