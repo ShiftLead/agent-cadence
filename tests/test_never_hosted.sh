@@ -4,6 +4,7 @@
 # report says which. Offline: HOME is a temp dir holding (or not) a transcript fixture.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
+unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

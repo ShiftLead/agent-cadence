@@ -259,7 +259,7 @@ def _session_flags(s: dict, live: dict, parked: dict) -> list[str]:
 
 def _resume(s: dict, live: dict) -> str:
     return ("already running — switch to it" if s["id"] in live
-            else agent_sessions.resume_hint(s["id"], s.get("tool", "claude")))
+            else agent_sessions.resume_hint(s["id"], s.get("tool", "claude"), s.get("file")))
 
 
 def _times(s: dict) -> tuple[str, str]:

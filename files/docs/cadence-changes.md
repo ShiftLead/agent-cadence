@@ -20,6 +20,10 @@ See: cadence.md §3.4.1; `check_cadence.py --help`; TD-485.
 Do: count nothing for a pull request. Auditing documents or running the sweep, run `agent-cadence run doc_check.py`, and file a document past its limit as the sweep's check 4 says, at most two open at once. A repo moves its limits in `[docs]` of `docs/cadence.toml`, and may put `doc_check.py --links` in its `precheck`.
 See: cadence.md §7.22; `procedures/stranded-work.md` check 4; `doc_check.py --help`; TD-478.
 
+## 2026-12-29 — Sessions of a second Claude Code login are seen: every `~/.claude-*` folder is read beside `~/.claude`
+Do: name a folder you give `CLAUDE_CONFIG_DIR` `~/.claude-<name>`; one anywhere else is seen only from a session that runs in it. In a deep sweep, scan the transcripts in all of them, and flag a session whose last prompt got only an error for a reply. Resume such a session with the `CLAUDE_CONFIG_DIR=…` that `list_sessions.py` now prints.
+See: cadence.md §1.13; procedures/stranded-work.md, Deep additions.
+
 ## 2026-12-29 — A pull request that deletes a closed item from the board's archive fails the `board` row
 Do: leave every file under `docs/user_attention/archive/` where it is; where the row names one as deleted, put it back as it was. Only an extra copy of an item that another file still holds may be taken out.
 See: cadence.md §3.4.1, §3.4.9; TD-475.
