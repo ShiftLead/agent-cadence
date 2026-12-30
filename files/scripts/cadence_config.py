@@ -15,7 +15,8 @@
                                     key cannot take, a [precheck-paths] entry with no glob or an empty
                                     command, a [far-reaching] `paths` that is not a list of strings, a
                                     `note` that is not a string or any other key there, a [lint] key or
-                                    value lint.py cannot take (LINT_FIELDS below), and a retired key
+                                    value lint.py cannot take (LINT_FIELDS below), a [docs] one doc_check.py
+                                    cannot (DOCS_FIELDS), and a retired key
                                     (`post-sync`) by that name, never as an unknown one
 
     cadence_config.py opt-outs --repo DIR
@@ -37,8 +38,8 @@ Where a value comes from, the first that has it (cadence.md §9.18):
     default  KEYS below
 A repo key (REPO_KEYS below: precheck, ledger-ids-host, precheck-paths-suite, publish-gate, secret-scan) has the repo row only — no env, no machine file, no
 default: it is a decision about that one repo; so are its tables — the opt-outs, the pin,
-[precheck-paths] (TD-155, read by precheck_paths()), [far-reaching] (TD-281, read by far_reaching()) and
-[lint] (TD-330, read by lint_settings(), and from a file's text by lint_from_text()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes, suite-promote-after, suite-workers) has the
+[precheck-paths] (TD-155, read by precheck_paths()), [far-reaching] (TD-281, read by far_reaching()),
+[docs] (TD-478, read by docs_settings()) and [lint] (TD-330, read by lint_settings(), and from a file's text by lint_from_text()). A machine key (MACHINE_KEYS below: layers, publish-names, host-alias, grok-homes, suite-promote-after, suite-workers) has the
 machine row only — no env, no repo file, no default: it belongs to the person, and follows them
 from repo to repo rather than travelling with any one (TD-126).
 
@@ -68,6 +69,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from dataclasses import dataclass
 
 REPO_FILE = "docs/cadence.toml"
 MACHINE_NAME = "cadence.toml"
@@ -570,6 +572,74 @@ def _lint_problems(label: str, v: object) -> list[str]:  # noqa: C901  [cadence-
     return out
 
 
+# How long a document may grow (TD-478, cadence.md §7.22): `[docs]`, `[docs.words]` and `[docs.section-words]` in the
+# repo's file, read by doc_check.py, whose --help says what each does. A table maps a glob, matched from the repo's root as
+# ruff reads one (lint.py's glob_regex), to a number of words, and the order is kept: the last line that matches wins.
+DOCS_TABLE = "docs"
+DOCS_FIELDS = ("skip", "words", "section-words")
+# Documents no list speaks of: what is a record, is written elsewhere, or is a test's.
+DOCS_SKIP = ("docs/ledger", "docs/technical_debt*.md", "docs/user_attention", "docs/user_attention.md", "docs/history", "docs/reviews",
+             *(f"**/{d}/skills/{name}" for d in (".claude", ".agents") for name in ("attention", "cadence", "memory-harvest", "stranded-work")),
+             "CHANGELOG.md", "vendor", "vendored", "third_party", "node_modules", "test", "tests", "testdata", "fixtures")
+DOCS_WORDS = (("**/*.md", 5000), ("README.md", 1500), ("AGENTS.md", 2000), ("CLAUDE.md", 2000), ("docs/decisions/**", 0))
+
+
+@dataclass(frozen=True)
+class DocsSettings:
+    """The repo's [docs], its own lines alone: DOCS_SKIP and DOCS_WORDS come after them."""
+    skip: tuple[str, ...] = ()
+    words: tuple[tuple[str, int], ...] = ()
+    section_words: tuple[tuple[str, int], ...] = ()
+
+
+def docs_settings(files: list[tuple[str, dict]]) -> DocsSettings:
+    """The repo's [docs], empty with no table. Raises ConfigError, a line each, on what --check would name."""
+    for label, table in files:
+        if label != REPO_FILE or DOCS_TABLE not in table:
+            continue
+        t = table[DOCS_TABLE]
+        problems = _docs_problems(label, t)
+        if problems:
+            raise ConfigError("\n".join(problems))
+        return DocsSettings(tuple(t.get("skip", [])), tuple(t.get("words", {}).items()), tuple(t.get("section-words", {}).items()))
+    return DocsSettings()
+
+
+def _glob_problem(glob: str) -> str | None:
+    """Why doc_check.py could not read this glob, or None."""
+    from lint import glob_regex  # here alone: lint.py imports this file
+    try:
+        glob_regex(glob)
+    except (ValueError, re.error) as e:
+        return str(e)
+    return None
+
+
+def _docs_problems(label: str, v: object) -> list[str]:
+    if label != REPO_FILE:
+        return [f"{label}: [{DOCS_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
+    if not isinstance(v, dict):
+        return [f"{label}: {DOCS_TABLE} must be a table ([{DOCS_TABLE}]), not {v!r}"]
+    at = f"{label}: [{DOCS_TABLE}"
+    out = [f"{at}] unknown key {k!r} (known: {', '.join(DOCS_FIELDS)})" for k in v if k not in DOCS_FIELDS]
+    globs: list[tuple[str, str]] = []
+    skip = v.get("skip", [])
+    if not isinstance(skip, list) or not all(isinstance(g, str) and g.strip() for g in skip):
+        out.append(f"{at}] skip must be a list of glob strings, not {skip!r}")
+    else:
+        globs += [(f"{at}] skip", g) for g in skip]
+    for name in ("words", "section-words"):
+        table = v.get(name, {})
+        if not isinstance(table, dict):
+            out.append(f"{at}] {name} must be a table ([{DOCS_TABLE}.{name}]), not {table!r}")
+            continue
+        for glob, n in table.items():
+            if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+                out.append(f"{at}.{name}] {glob!r} must be a whole number of words, 0 for no limit, not {n!r}")
+        globs += [(f"{at}.{name}]", g) for g in table]
+    return out + [f"{where} the glob {g!r} cannot be read: {why}" for where, g in globs if (why := _glob_problem(g))]
+
+
 LEGACY_FILE = "docs/cadence-local.conf"   # TD-072's line grammar, still read until each repo moves
 SEP = "\x1f"   # opt-outs' field separator: non-whitespace, so an empty field survives `read`
 
@@ -721,6 +791,8 @@ def check(files: list[tuple[str, dict]]) -> list[str]:  # noqa: C901  [cadence-b
                 problems += _far_problems(label, v)
             elif k == LINT_TABLE:
                 problems += _lint_problems(label, v)
+            elif k == DOCS_TABLE:
+                problems += _docs_problems(label, v)
             elif k in REPO_KEYS and label != REPO_FILE:
                 problems.append(f"{label}: {k} is the repo's decision — put it in {REPO_FILE}; not read here")
             elif k in MACHINE_KEYS and label == REPO_FILE:

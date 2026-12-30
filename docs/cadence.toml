@@ -35,6 +35,11 @@ type-checker = "on"
 # both vendored and byte-held (vendor_ledgerboard.sh): a fault there is ledgerboard's to cure
 skip = ["files/scripts/ledgerboard/**", "tests/ledgerboard/**"]
 
+# How long a document may grow (cadence.md §7.22, TD-478). The rulebook is read by its rules and was left whole (TD-477), so it is
+# judged by its sections: above the longest on 2026-12-29, §4 at 10,354 words.
+[docs.section-words]
+"files/docs/cadence.md" = 11000
+
 # What is far-reaching here (cadence.md §4.8, TD-281, set by the person on 2026-11-17, TD-289): every
 # payload change reaches every consumer, so a design whose builds change the rules every session
 # reads, the procedures, the seeds, or the scripts that decide whose Go counts is the person's to go.
