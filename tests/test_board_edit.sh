@@ -240,12 +240,22 @@ in_dir "$V2/docs" add --kind fyi --text "new."
   && ok "add with no --board on a one-file board: found, and refused as when it is named" || bad "v2 add, no --board rc=$rc: $out"
 NB="$TMP/nb"; git init -q -b main "$NB"; NB=$(cd "$NB" && pwd -P)
 in_dir "$NB" add --kind fyi --text "new."
-[ $rc = 2 ] && grep -qF "$NB/docs/user_attention/" <<<"$out" && grep -qF "name the board with --board" <<<"$out" && [ -z "$(git -C "$NB" status --porcelain)" ] \
-  && ok "no board in the work tree: exit 2, naming the path looked for and --board" || bad "no board rc=$rc: $out"
+[ $rc = 2 ] && grep -qF "$NB/docs/user_attention/ or $NB/docs/user_attention.md" <<<"$out" && grep -qF "name the board with --board" <<<"$out" && [ -z "$(git -C "$NB" status --porcelain)" ] \
+  && ok "no board in the work tree: exit 2, naming the paths looked for and --board" || bad "no board rc=$rc: $out"
 NG="$TMP/ng"; mkdir -p "$NG/docs"; cp -r "$RD/docs/user_attention" "$NG/docs/"
 in_dir "$NG" list
-[ $rc = 2 ] && grep -qF "no git work tree here" <<<"$out" && grep -qF "name the board with --board" <<<"$out" \
+[ $rc = 2 ] && grep -qF "git finds no work tree here" <<<"$out" && grep -qF "not a git repository" <<<"$out" && grep -qF "name the board with --board" <<<"$out" \
   && ok "outside a git work tree: exit 2, saying so, though a board lies in the current directory" || bad "outside git rc=$rc: $out"
+out=$(cd "$NG" && GIT_DIR="$RD/.git" "$EDIT" list 2>&1); r1=$?; mkdir -p "$RD/sub/docs/user_attention"; cp "$RG/docs/user_attention/"*.md "$RD/sub/docs/user_attention/"
+out2=$(cd "$RD/sub" && GIT_DIR="$RD/.git" "$EDIT" list 2>&1); r2=$?; rm -r "$RD/sub/docs"
+[ "$r1$r2" = 20 ] && grep -q "plain item" <<<"$out2" && ! grep -q "given item" <<<"$out2" \
+  && ok "a GIT_DIR in the environment does not make the current directory the work tree's top" || bad "GIT_DIR rc=$r1 $r2: $out / $out2"
+mkdir "$TMP/nobin"; py=$(python3 -c 'import sys; print(sys.executable)')
+out=$(cd "$RD" && PATH="$TMP/nobin" "$py" "$EDIT" list 2>&1); rc=$?
+[ $rc = 2 ] && grep -qF "name the board with --board (" <<<"$out" && grep -qF "No such file or directory: 'git'" <<<"$out" && ! grep -q Traceback <<<"$out" \
+  && ok "git that cannot be run: exit 2, saying why" || bad "no git rc=$rc: $out"
+mkdir "$V2/docs/user_attention"; in_dir "$V2" list; rmdir "$V2/docs/user_attention"
+[ $rc = 0 ] && grep -q "a v2 item" <<<"$out" && ok "an empty board directory beside a one-file board is passed over" || bad "empty dir rc=$rc: $out"
 help=$("$EDIT" --help | tr -s ' \n' ' ')
 grep -qF "Default: docs/user_attention/ at the top of the git work tree" <<<"$help" && grep -qF -- "--board may be left out" <<<"$help" \
   && ok "--help names --board's default" || bad "--help names no default for --board"

@@ -84,6 +84,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -128,16 +129,20 @@ def _root(board: Path) -> Path:
 def _default_board() -> Path:
     """The board of an action given no ``--board`` (TD-490): the one at the top of the work tree this is run in, and
     nothing else's: no environment variable is read, and there is no fall back to the current directory, since this
-    writes. Refused where there is no work tree, or no board in it."""
+    writes. Refused where git finds no work tree, or there is no board in it. An empty directory is no board: git keeps
+    none, so one beside a one-file board is a leftover."""
+    # with GIT_DIR set, git calls the current directory the top, whatever it is
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
     try:
-        r = _git(Path(), "rev-parse", "--show-toplevel")
+        r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30,
+                           check=False, env=env)
         top, why = r.stdout.rstrip("\n") if r.returncode == 0 else "", r.stderr.strip()
     except (OSError, subprocess.SubprocessError) as e:
         top, why = "", str(e)
     if not top:
-        raise Refused(f"no git work tree here to find the board in: name the board with --board ({why})")
+        raise Refused(f"git finds no work tree here to look for the board in: name the board with --board ({why})")
     board, one_file = Path(top, LB.BOARD_DIR), Path(top, LB.BOARD_V2_PATH)
-    if board.is_dir():
+    if board.is_dir() and any(board.iterdir()):
         return board
     if one_file.is_file():
         return one_file
