@@ -339,7 +339,46 @@ is src/a.py 'import os  # noqa: F401 # noqa- see # noqa: F401 [cadence-baseline:
 printf 'import os  # noqa: \xc2\x85\xe3\x80\x80F4F\n' | put src/a.py; run --baseline
 is src/a.py 'import os  # noqa: F401 - F4F [cadence-baseline: F401]' "11n any space ruff knows ahead of a reason that opens like a code goes"
 
+# 11o. an excuse that lay idle behind the one that goes does not come to life (TD-498). ruff obeys only the first `noqa` of a
+# comment, and some forms only where they open it. One run settles every form, each in a file of its own, and ruff itself then
+# has to see a fault put on each line, or on the next one.
+repo 'tiers = "bug, dead"'; save x; names=(); wants=()
+idle() {   # idle NAME LINE AFTER [NEXT]: the stale excuse of LINE goes and leaves AFTER; NEXT is a line below it
+  put "src/i${#names[@]}.py" <<< "$2${4:+$'\n'$4}"; names+=("$1"); wants+=("$3${3:+${4:+$'\n'}}${4:-}")
+}
+settled() {   # every file as it is wanted, and a new fault in each seen
+  local i; run --fix-stale; [ "$rc" = 0 ] && ok "11o --fix-stale settles ${#names[@]} forms at once" || bad "11o --fix-stale"
+  for i in "${!names[@]}"; do is "src/i$i.py" "${wants[i]}" "11o ${names[i]}"; done
+  sed -i 's/^X = 1/import os/' "$R"/src/i*.py
+  out=$(cd "$R" && ruff check --isolated --no-cache -q --select F401 --output-format concise src)
+  for i in "${!names[@]}"; do says "src/i$i.py:" && ok "11o ${names[i]}: a new fault is seen" || bad "11o ${names[i]}: a new fault is hidden"; done
+}
+forms=('why # noqa' 'F401. # noqa' 'F401. # noqa: F401' '# noqa')
+for i in "${!forms[@]}"; do put "src/i$i.py" <<< "import os  # noqa: ${forms[i]}"; done
+run --baseline; passes "11o --baseline makes each of ${#forms[@]} faults pass"; sed -i 's/import os/X = 1/' "$R"/src/i*.py
+for i in "${!forms[@]}"; do idle "once '# noqa: ${forms[i]}' is cured nothing is left" "$(cat "$R/src/i$i.py")" 'X = 1'; done
+idle "every one behind it goes" 'X = 1  # noqa: F841 # noqa: F401 a # noqa' 'X = 1'
+idle "a bare one goes with one behind it" 'X = 1  # noqa # noqa: F401 why' 'X = 1'
+idle "a comment behind both stays" 'X = 1  # Say. # noqa: F841 # noqa # And this.' 'X = 1  # Say.  # And this.'
+idle "one that is quoted keeps its words" 'X = 1  # noqa: F841 # as in `# noqa: F401 why` here' 'X = 1  # as in `noqa: F401 why` here'
+idle "one that a void one holds idle stays" 'X = 1  # noqa: F841 # noqa- see # noqa: F401' 'X = 1  # noqa- see # noqa: F401'
+for c in 'ruff: disable[F401]' 'ruff: file-ignore[F401]' 'ruff: ignore[F401] why'; do
+  idle "a '# $c' that a noqa held idle goes" "# noqa: F841 # $c" '' 'X = 1'
+done
+for c in 'ruff: noqa: F841 # ruff: noqa' 'ruff: noqa: F841 # flake8: noqa: F401' 'ruff: file-ignore[F841] # ruff: file-ignore[F401]' 'ruff: disable[F841] # ruff: disable[F401]' 'ruff: ignore[F841] # ruff: ignore[F401]'; do
+  idle "of '# $c' neither is left" "# $c" '' 'X = 1'
+done
+idle "one that excuses nothing where it stands is left" 'X = 1  # noqa: F841 # ruff: noqa: F401' 'X = 1  # ruff: noqa: F401'
+idle "a control character that ruff takes for no space stays" $'X = 1  # noqa\x1c # ruff: ignore[F841]' $'X = 1  # noqa\x1c'
+idle "and ahead of the one that goes" $'# ruff: noqa\x1c # noqa: F841' $'# ruff: noqa\x1c' 'X = 1'
+settled
+put src/i0.py <<< $'# noqa: F841 # ruff: noqa: F401 why\nimport os'; rm "$R"/src/i[1-9]*.py; run --fix-stale
+is src/i0.py $'# ruff: noqa: F401 why\nimport os' "11p one that held before stays"; passes "11p and passes"
+put src/i0.py <<< $'X = 1  # noqa: F841 # noqa: F401 a # noqa\nX = 1  # noqa # noqa: F401 why'; run --fix-stale
+says "with no marker: F401 2, F841 1, a bare \`noqa\` 2, at src/i0.py:1, src/i0.py:2" && ok "11q what the idle ones named is said" || bad "11q"
+
 # 12. what goes from an excuse with no marker is said (TD-388)
+repo 'tiers = "bug, dead"'; run --baseline; save x
 put src/a.py <<'P'
 # ruff: noqa: F811
 import os  # noqa: F401, E711 mine
