@@ -64,7 +64,7 @@ These need sessions and not any process: a person's shell in the main checkout i
   - a register that `claude_homes()` names holds a row with its number and start, which `_pid_is_dead()` judges as today. This keeps an install whose `comm` is `node`;
   - its first argument is a path that ends in `/claude/versions/<version>`, for one started by that path, whose `comm` is the version. Claude Code also runs its own program as a search tool, but under that tool's name, so that is not one.
 
-  The walk that finds *this* session among its ancestors uses the first and third.
+  The walk that finds *this* session among its ancestors uses the same three, so that an install whose `comm` is `node` finds itself.
 - **The register gives the rest.** Where there is such a row, the item has the row's id and start time. Otherwise its id is `claude:<pid>`, as Gemini CLI's is `gemini:<pid>`, and its start time is the process's. The working directory is always the process's.
 - **The anchor guard** thus warns of a session of any login. A helper that runs as `claude` in the checkout (`claude mcp serve`) reads as a session, which warns once too often and never too seldom.
 - **The session list** marks a session as running by its id, which only a register gives. For a running Claude Code in a listed repo or its worktrees with no row, it says on stderr that one is running there and that it cannot tell which.
@@ -81,7 +81,7 @@ These need sessions and not any process: a person's shell in the main checkout i
 | Grok Build has a leader running, a row that names no running process or cannot be used, or an `active_sessions.json` that cannot be read | *cannot see* if `agents` lists it, as today | the same |
 | `agents` lists a tool with no backend, or cannot be read | *cannot see*, as today | the same |
 
-**The script sees only part of the processes** when any of these holds:
+**The script sees only part of the processes** when there is a `/proc` and any of these holds:
 
 - `/proc/self` gives another number than the process's own: the `/proc` is of another set of process numbers;
 - process 1 is `bwrap`;
@@ -98,7 +98,7 @@ The reaper's warning prints the reason, where today it says only that the regist
 - **A session that stays in its own directory and works in a second worktree** is seen there only while one of its commands runs. Claude Code locks the worktree it opens by its own command, and the reaper leaves a locked one alone. One made with plain `git worktree add` has no lock. TD-507 is the design for that, and neither waits for the other. Only a worktree whose work has landed and that holds nothing unsaved is ever removed.
 - **Sessions outside a container, looked for from inside it**, as today. From the host, a container's process is seen where it has the checkout at the same path. Where the paths differ, so do the ones git recorded for the worktrees made there, and the reaper cannot read those worktrees from the host at all.
 - **Another user's sessions**, where this user can read neither the process's directory nor a register row for it, as today.
-- **Any shell or server whose directory cannot be read**, which matters only for one of another user.
+- **A shell or server whose directory cannot be read**: another user's, or, from inside a sandbox that keeps the machine's process numbers, this user's too. A session is not missed there: section 4 asks its register or says *cannot see*.
 - **A Grok Build started as `agent` whose directory cannot be read**, since its program cannot be read then either.
 - **A session of a tool other than Claude Code, in a sandbox not made with `bwrap`, that runs the reaper**, as today.
 - **A Codex server that holds sessions in other directories**, as today.
