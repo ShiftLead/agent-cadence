@@ -371,11 +371,35 @@ done
 idle "one that excuses nothing where it stands is left" 'X = 1  # noqa: F841 # ruff: noqa: F401' 'X = 1  # ruff: noqa: F401'
 idle "a control character that ruff takes for no space stays" $'X = 1  # noqa\x1c # ruff: ignore[F841]' $'X = 1  # noqa\x1c'
 idle "and ahead of the one that goes" $'# ruff: noqa\x1c # noqa: F841' $'# ruff: noqa\x1c' 'X = 1'
+idle "nor a control character ahead of two that go" $'# ruff: noqa\x1c # noqa: F841 # noqa' $'# ruff: noqa\x1c' 'X = 1'
 settled
 put src/i0.py <<< $'# noqa: F841 # ruff: noqa: F401 why\nimport os'; rm "$R"/src/i[1-9]*.py; run --fix-stale
 is src/i0.py $'# ruff: noqa: F401 why\nimport os' "11p one that held before stays"; passes "11p and passes"
-put src/i0.py <<< $'X = 1  # noqa: F841 # noqa: F401 a # noqa\nX = 1  # noqa # noqa: F401 why'; run --fix-stale
-says "with no marker: F401 2, F841 1, a bare \`noqa\` 2, at src/i0.py:1, src/i0.py:2" && ok "11q what the idle ones named is said" || bad "11q"
+counted() {   # counted NAME TEXT SAID: --fix-stale takes this away from excuses with no marker
+  put src/i0.py <<< "$2"; run --fix-stale; says "with no marker: $3" && ok "11q $1" || bad "11q $1"
+}
+counted "what the idle ones named is said" $'X = 1  # noqa: F841 # noqa: F401 a # noqa\nX = 1  # noqa # noqa: F401 why' "F401 2, F841 1, a bare \`noqa\` 2, at src/i0.py:1, src/i0.py:2"
+counted "one of the same code as the excuse ahead of it too" 'X = 1  # noqa: F401 # noqa: F401 words' "F401 2, at"
+counted "and behind a marker" 'X = 1  # noqa: F401  [cadence-baseline: F401] # noqa: F401 words' "F401 1, at"
+counted "behind one of the whole file" $'# ruff: noqa: F811 # flake8: noqa: F401 why\nX = 1' "F401 1, F811 1, at"
+counted "with a stale one of the line beside them" $'# ruff: noqa: F811 # flake8: noqa: F401 # noqa: F841\nX = 1' "F401 1, F811 1, F841 1, at"
+counted "and an enable, which excuses nothing, is not" $'# noqa: F841 # ruff: enable[F401]\nX = 1' "F841 1, at"
+
+# 11r. what lay idle and is quoted cannot go where it would open the comment: less its `#` it would be code (TD-498)
+for line in 'X = 1  # noqa: F841 see `# noqa: F401 here`' '# noqa: F841 see `# noqa: F401 y`' 'X = 1  # noqa see `# noqa: F401 here`'; do
+  put src/i0.py <<< "$line"$'\ny = [ 1,2 ]'; cp "$R/src/i0.py" "$TMP/a.py"
+  for how in --baseline --fix-stale; do
+    run $how; [ "$rc" = 2 ] && says "src/i0.py:1: the comment quotes an excuse" && says "nothing was written" && cmp -s "$R/src/i0.py" "$TMP/a.py" && ok "11r $how refuses $line" || { out="$out$(cat "$R/src/i0.py")"; bad "11r $how $line"; }
+  done
+done
+
+# 11s. nor does a comment that hides the order of the imports come to life
+for c in 'isort: skip_file' 'isort:skip_file' 'isort: off' 'ruff: isort: skip_file' 'ruff: isort: off'; do
+  put "src/s$((++i)).py" <<< "# noqa: F841 # $c"$'\nimport sys\nimport os'
+done
+rm "$R/src/i0.py"; run --baseline; sed -i 's/  # noqa: F401.*//' "$R"/src/s*.py
+out=$(cd "$R" && ruff check --isolated --no-cache -q --select I001 --output-format concise src; grep -r isort src)
+[ "$(grep -c I001 <<< "$out")" = 5 ] && ! says "isort: " && ok "11s of five forms" || bad "11s"
 
 # 12. what goes from an excuse with no marker is said (TD-388)
 repo 'tiers = "bug, dead"'; run --baseline; save x

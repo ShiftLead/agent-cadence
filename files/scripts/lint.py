@@ -63,7 +63,7 @@ nothing is: --fix-stale takes both away. In an excuse of more than its line (`# 
 `# ruff: file-ignore[…]`, `disable[…]` with its `enable[…]`, `ignore[…]`) a stale code goes in the same way.
 What goes from an excuse with no marker is counted apart, and its lines are named as they stood; so is a code that its author
 wrote and ruff did not obey (`# noqa: T201, F401. debug`). An excuse that lay idle behind the one that goes (ruff obeys only the
-first `noqa` of a comment) goes with it, for it would come to excuse what nobody asked for. ruff reads an excuse
+first `noqa` of a comment, and some forms only where they open it) goes with it, for it would come to excuse what nobody asked for. ruff reads an excuse
 that a comment only quotes (`# noqa F401` in backticks) as a real one: where either command would have to rewrite it,
 it writes nothing and names the lines. A pull request that adds one with no reason fails, with the cure for a quote; a
 quoted form that ruff cannot read (`# noqa: F401` in backticks) excuses nothing, and passes. An excuse of a whole file is read
@@ -472,6 +472,8 @@ WIDE_RE = re.compile(rf"#[{SPACE}]*(?P<noqa>(?:ruff|flake8)[{SPACE}]*:[{SPACE}]*
                      rf"|(?:^#[{SPACE}]*ruff[{SPACE}]*:[{SPACE}]*(?=file-ignore|disable|enable)|#[{SPACE}]*ruff[{SPACE}]*:[{SPACE}]*(?=ignore))"
                      rf"(?P<form>(?:file-)?ignore|disable|enable)[{SPACE}]*\[(?P<list>{ITEMS})\]")
 WIDE_OPENS_RE = re.compile(rf"#[{SPACE}]*(?:ruff|flake8)[{SPACE}]*:[{SPACE}]*(?i:noqa)")   # of these too the first of a comment decides
+# What hides the order of a file's imports (I001), as ruff reads it: the whole of a comment, to the letter (tried on 0.16.3).
+ISORT_RE = re.compile(rf"# (?P<what>(?:ruff: )?isort: ?(?:skip_file|(?<= )off))[{SPACE}]*\Z")
 HAS_EXCUSE = r"noqa|cadence-baseline|ruff[[:space:]]*:"   # in git's regex: every file one of the above can be in
 HAS_EXCUSE_RE = re.compile(HAS_EXCUSE.replace("[[:space:]]", r"\s"), re.I)
 PASSES = 5                               # how often --baseline writes and formats before it gives up
@@ -531,7 +533,7 @@ class Excuse:
         m = LEADING_RE.match(self.parts()[1])
         return set(CODES_RE.findall(m[0])) - {*codes, *self.codes} if m else set()
 
-    def rewritten(self, codes: list[str], marked: list[str]) -> tuple[str, set[str]]:
+    def rewritten(self, codes: list[str], marked: list[str]) -> tuple[str, list[str]]:
         """(the whole line, excusing these codes; what unwoken() cut). With none left the reason goes too, up to a next comment, as in ruff."""
         codes, marked = list(dict.fromkeys(codes)), list(dict.fromkeys(marked))
         ahead, tail = self.parts()
@@ -624,14 +626,21 @@ def trimmed(text: str) -> str:
     return re.sub(rf"[{SPACE}]+\Z", "", text)
 
 
-def in_force(before: str, comment: str) -> Iterator[tuple[str, set[str], re.Match[str]]]:
-    """(its form, what it names, its match) for each excuse in the comment that ruff obeys; {""} for one of every rule."""
+def wide_in_force(before: str, comment: str) -> Iterator[re.Match[str]]:
+    """Each excuse of more than its line in the comment that ruff obeys, and each `enable`."""
+    return (m for m in WIDE_RE.finditer(comment) if obeyed(m, before))
+
+
+def in_force(before: str, comment: str) -> Iterator[tuple[str, list[str], re.Match[str]]]:
+    """(its form, what it names, its match) for each excuse in the comment that ruff obeys; [""] for one of every rule."""
     _, m = deciding(comment)
     if m and not m["broken"]:
-        yield "noqa", set(CODES_RE.findall(m["codes"] or "")) or {""}, m
-    for m in WIDE_RE.finditer(comment):
-        if obeyed(m, before):
-            yield m["form"] or "file noqa", set(listed(m)) or {""}, m
+        yield "noqa", CODES_RE.findall(m["codes"] or "") or [""], m
+    for m in wide_in_force(before, comment):
+        yield m["form"] or "file noqa", listed(m) or [""], m
+    m = ISORT_RE.match(comment)
+    if m:
+        yield "isort", [m["what"]], m
 
 
 def excused(before: str, comment: str) -> dict[str, set[str]]:
@@ -642,20 +651,27 @@ def excused(before: str, comment: str) -> dict[str, set[str]]:
     return out
 
 
-def unwoken(before: str, comment: str, allowed: dict[str, set[str]]) -> tuple[str, set[str]]:
+class QuoteCut(ValueError):
+    """An excuse that would come to life opens the comment, and is quoted: neither it nor its `#` can go."""
+
+
+def unwoken(before: str, comment: str, allowed: dict[str, set[str]]) -> tuple[str, list[str]]:
     """(a rewritten comment less each excuse that names more than its form is allowed, what those named). Such a one lay idle
     behind the excuse that went: ruff obeys the first `noqa` alone, and some forms only where they open the comment. It goes with
-    its reason up to a next comment; one the comment only quotes loses its `#` instead, and keeps its words."""
-    cut: set[str] = set()
+    its reason up to a next comment; one the comment only quotes loses its `#` instead, and keeps its words. QuoteCut where that
+    `#` opens the comment, whose words would then be code."""
+    cut: list[str] = []
     while True:   # each round takes a `#` away
-        woken = next(((names, m) for form, names, m in in_force(before, comment) if not names <= allowed.get(form, set())), None)
+        woken = next(((form, names, m) for form, names, m in in_force(before, comment) if not set(names) <= allowed.get(form, set())), None)
         if woken is None:
             return comment, cut
-        names, m = woken
+        form, names, m = woken
         if quoted(comment, m.start()):
+            if m.start() == 0:
+                raise QuoteCut
             comment = comment[:m.start()] + re.sub(rf"^#[{SPACE}]*", "", comment[m.start():])
         else:
-            cut |= names
+            cut += dict.fromkeys(names) if form != "enable" else ()   # an `enable` excuses nothing
             _, mark, rest = comment[m.end():].partition("#")
             comment = trimmed(comment[:m.start()] + mark + rest)
 
@@ -1072,8 +1088,8 @@ class Ruff:
 
     def scan_comment(self, path: str, row: int, before: str, comment: str) -> None:
         self.said[path, row] = before, comment
-        for m in WIDE_RE.finditer(comment):
-            if m["form"] == "enable" or not obeyed(m, before):
+        for m in wide_in_force(before, comment):
+            if m["form"] == "enable":
                 continue
             form = f"# ruff: {m['form']}" if m["form"] else "# " + re.sub(r"\s*:\s*", ": ", m["noqa"].lower())
             for code in filter(CODES_RE.fullmatch, listed(m)) if m["form"] else listed(m) or [""]:
@@ -1275,8 +1291,12 @@ class Ruff:
         starts += [(at, start) for at, wide in self.wide_stale.items() for start, _ in wide]
         places = sorted({at for at, start in starts if quoted(self.said[at][1], start)})
         if places:
-            raise CannotRun("", f"{', '.join(f'{path}:{row}' for path, row in places)}: the comment quotes an excuse, which is read as a real one, "
-                                f"and to settle it would cut the comment's words: {UNQUOTE}. Then run this again")
+            raise self.quote_refusal(places)
+
+    @staticmethod
+    def quote_refusal(places: list[tuple[str, int]]) -> CannotRun:
+        return CannotRun("", f"{', '.join(f'{path}:{row}' for path, row in places)}: the comment quotes an excuse, which is read as a real one, "
+                             f"and to settle it would cut the comment's words: {UNQUOTE}. Then run this again")
 
     def note_taken(self, stale: dict[tuple[str, int], set[str]], emptied: set[tuple[str, int]]) -> None:
         """Keep what goes from the excuses no marker counts, for update() to say; note_cut() adds what ruff did not obey.
@@ -1290,9 +1310,26 @@ class Ruff:
                 if m and m["form"] != "enable":   # it goes with its `disable`, which is counted
                     self.taken += [(at, c) for c in sorted(gone)]
 
-    def note_cut(self, at: tuple[str, int], names: set[str]) -> None:
+    def note_cut(self, at: tuple[str, int], names: Iterable[str]) -> None:
         """Keep what goes from this line though ruff did not obey it, "" for a bare `noqa`."""
         self.taken += [(at, name or "a bare `noqa`") for name in sorted(names)]
+
+    def settled_wide(self, at: tuple[str, int], before: str, comment: str) -> tuple[str, str]:
+        """(this line's comment less what is stale in its excuses of more than the line; the whole line)."""
+        comment, cut = unwoken(before, self.narrow_wide(at, comment), excused(before, comment))
+        self.note_cut(at, cut)
+        return comment, f"{before}{comment}" if comment else before.rstrip()
+
+    def settled_line(self, at: tuple[str, int], before: str, comment: str, gone: set[str], wanted: set[str], on: set[str]) -> str:
+        """The whole line, its own excuse less the codes `gone` and with those `wanted`."""
+        excuse = Excuse.read(before, self.settled_wide(at, before, comment)[0])
+        new = sorted(wanted - set(excuse.codes))
+        codes = [c for c in excuse.codes if c not in gone] + new
+        line, idle = excuse.rewritten(codes, [c for c in excuse.marked if c not in gone] + [c for c in new if c in on])
+        self.note_cut(at, [*excuse.unsaid(codes), *idle])
+        if line == f"{before}{comment}":
+            raise CannotRun("", f"{at[0]}:{at[1]}: {', '.join(sorted(gone | wanted))} is reported whatever this line's excuse says")
+        return line
 
     def plan(self, files: list[str], config: RuffConfig, on: set[str], all_stale: bool, record: bool) -> dict[tuple[str, int], str | None]:
         """The line each excuse should be on, as it should read: {(path, row): its new text, None for a line that goes}."""
@@ -1311,6 +1348,7 @@ class Ruff:
         self.refuse_quoted({*stale, *add, *bare})
         self.note_taken(stale, {at for at, e in self.excuses.items() if e.blanket and at in {*stale, *bare} and not add.get(at) and not named.get(at)})
         edits: dict[tuple[str, int], str | None] = {}
+        cut_quotes: list[tuple[str, int]] = []
         texts: dict[str, tuple[list[str], dict[int, tuple[str, str]]]] = {}   # a file's lines, and its comments by row
         for at in sorted({*stale, *add, *bare, *self.wide_stale}):
             path, row = at
@@ -1323,19 +1361,13 @@ class Ruff:
             lines, said = texts[path]
             line = lines[row - 1].rstrip("\r\n")
             before, comment = said.get(row, (f"{line.rstrip()}  ", ""))
-            comment, cut = unwoken(before, self.narrow_wide(at, comment), excused(before, comment))
-            if at not in {*stale, *add, *bare}:
-                self.note_cut(at, cut)
-                edits[at] = f"{before}{comment}" if comment else before.rstrip() or None
-                continue
-            excuse = Excuse.read(before, comment)
-            gone, new = stale.get(at, set()), sorted((add.get(at, set()) | named.get(at, set())) - set(excuse.codes))
-            codes = [c for c in excuse.codes if c not in gone] + new
-            new_line, idle = excuse.rewritten(codes, [c for c in excuse.marked if c not in gone] + [c for c in new if c in on])
-            self.note_cut(at, cut | excuse.unsaid(codes) | idle - {*excuse.codes, *([""] if excuse.blanket else [])})
-            if new_line == line:
-                raise CannotRun("", f"{path}:{row}: {', '.join(sorted(gone | add.get(at, set())))} is reported whatever this line's excuse says")
-            edits[at] = new_line
+            try:
+                edits[at] = self.settled_line(at, before, comment, stale.get(at, set()), add.get(at, set()) | named.get(at, set()), on) \
+                    if at in {*stale, *add, *bare} else self.settled_wide(at, before, comment)[1] or None
+            except QuoteCut:
+                cut_quotes.append(at)
+        if cut_quotes:
+            raise self.quote_refusal(cut_quotes)
         return edits
 
     def write(self, edits: dict[tuple[str, int], str | None], kept: dict[str, bytes]) -> set[str]:
