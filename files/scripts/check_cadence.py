@@ -3128,29 +3128,41 @@ def _dropped_twins(base: Any, base_t: dict[str, str], head_t: dict[str, str]) ->
     return out
 
 
-def _board_taken_out(root: str, old: str, new: str, base_t: dict[str, str]) -> tuple[str, str] | None:
+def _board_files(root: str, sha: str) -> list[str]:
+    """Every file of the board at ``sha``, at any depth, the stub and a v2 archive included, and whatever else stands at
+    the directory's own path. Raises Unreadable where git cannot list them."""
+    got = git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", sha, "--", BOARD_DIR, BOARD_STUB, BOARD_V2_ARCHIVE], cwd=root)
+    if got is None:
+        raise Unreadable(f"git cannot list the board's files at {sha[:12]}")
+    return [p for p in got.split("\0") if p]
+
+
+def _board_taken_out(root: str, old: str, new: str, is_open: bool) -> tuple[str, str] | None:
     """(status, detail) for a change by which a moved repo stops keeping a board (cadence.md §3.4.10, TD-486), or None
     where it is no such change and each item is judged as ever: a repo that is not moved at both ends, or one whose
-    ``new`` still holds a file in the board's directory. It passes where no item was open and nothing of the board is
-    left, the stub included. ``base_t`` is the board's tree at ``old``."""
-    listed = git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", new, "--", BOARD_DIR + "/", BOARD_STUB, BOARD_V2_ARCHIVE], cwd=root)
-    if listed is None:
-        raise Unreadable(f"git cannot list the board's files at {new[:7]}")
-    left = [p for p in listed.split("\0") if p]
-    if any(p.startswith(BOARD_DIR + "/") for p in left) or not (moved_at(root, old) and moved_at(root, new)):
+    ``new`` still holds something at the board's directory. It passes where every item file was where a close puts it,
+    whatever a reader makes of another, and nothing of the board is left, the stub included. An open PR is held to what
+    the default branch's board has gained since, which merging would leave there alone."""
+    was, left = _board_files(root, old), _board_files(root, new)
+    pre = BOARD_DIR + "/"
+    if (not any(p.startswith(pre) for p in was) or any(p == BOARD_DIR or p.startswith(pre) for p in left)
+            or not (moved_at(root, old) and moved_at(root, new))):
         return None
-    lb = _lb()
-    base = _as_v3(board_of(base_t), base_t)
-    if base is None or base.form != "dir":
-        return None   # no board to take out, or one that does not split, which row_board() reports
-    unread = [p for p, _ in lb.unread_board_files(BOARD_DIR, _tree_ls(base_t), base_t.get)]   # one may be an item still asking
-    if still := [*(it.path or "an item" for it in base.items), *unread]:
+    items = [p for p in was if p.startswith(pre) and p.endswith(".md") and p != pre + _lb().BOARD_README]
+    shut = [p for p in items if p.startswith(f"{pre}{_lb().BOARD_ARCHIVE}/") and _board_rel_problem(p[len(pre):]) is None]
+    if still := [p for p in items if p not in shut]:
         more = f" (+{len(still) - 3} more)" if len(still) > 3 else ""
-        return "fail", (f"the board is taken out with {', '.join(still[:3])}{more} open or unread: close each first, "
-                        "board_edit.py done, in a pull request of its own that merges before this one (cadence.md §3.4.10)")
+        return "fail", (f"the board is taken out with {', '.join(still[:3])}{more} open, or where no closed item goes: settle each "
+                        "first, an open one with board_edit.py done and an extra copy by §3.4.9, in a pull request that "
+                        "merges before this one (cadence.md §3.4.10)")
     if left:
         return "fail", f"the board's directory is taken out and {', '.join(left)} is left: take that out too (cadence.md §3.4.10)"
-    return "pass", f"a moved repo takes its board out whole, no item open: {len(base.closed)} closed one(s) stay in git's history (cadence.md §3.4.10)"
+    if is_open:
+        if why := fetch_once(root):
+            raise Unreadable(f"the default branch as it stands was not read, since git fetch origin failed ({why}): run it again")
+        if came := sorted(set(_board_files(root, default_ref(root))) - set(was)):
+            return "fail", f"the default branch's board has gained {came[0]} since, which would be left there: rebase, and settle it (cadence.md §3.4.10)"
+    return "pass", f"a moved repo takes its board out whole, no item open: {len(shut)} closed one(s) stay in git's history (cadence.md §3.4.10)"
 
 
 def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
@@ -3175,7 +3187,7 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     base_t, head_t = _board_tree(root, old, read), _board_tree(root, new, read)
     if base_t is None or head_t is None:
         return row("board", "unknown", f"the board at {old[:7]} or {new[:7]} is unreadable")
-    if taken := _board_taken_out(root, old, new, base_t):
+    if taken := _board_taken_out(root, old, new, pr["state"] != "merged"):
         return row("board", *taken)
     base, head = board_of(base_t), board_of(head_t)
     if head.form == "file" and base.form == "file":

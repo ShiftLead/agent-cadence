@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-30 — A repo that asks its person on its ledger may take its whole board out, closed items included
-Do: only where the default branch's ledger declares `Ledgerboard: 4` and you want no board: close every open item with `board_edit.py done` and merge that, then `git rm -r docs/user_attention docs/user_attention.md` in a pull request of its own, mending links to them. The `board` row passes it whole, never in part.
+Do: only where the default branch's ledger declares `Ledgerboard: 4` and you want no board: close every open item with `board_edit.py done` and merge that, then `git rm -r docs/user_attention docs/user_attention.md` in a later pull request, mending links to them. The `board` row passes it whole, never in part.
 See: cadence.md §3.4.10; TD-486.
 
 ## 2026-12-30 — A pull request that moves a file out of the board or the ledger is judged by the cadence check

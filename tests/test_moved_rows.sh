@@ -1025,6 +1025,46 @@ repo("board-out-open", {**KEPT, OPEN_AT: note})
 expect("one with an open item fails", "board", pr(out({**KEPT, OPEN_AT: note})), "fail", IDS[2], "board_edit.py done")
 repo("board-out-unread", {**KEPT, f"{D}/a-question.md": note})
 expect("one with a file that may be an open item fails", "board", pr(out({**KEPT, f"{D}/a-question.md": note})), "fail", "a-question.md")
+for where, what in ((f"{D}/later/{IDS[2]}.md", "in a directory no reader reads"), (f"{D}/archive/{IDS[2]}.md", "directly in the archive"),
+                    (f"{D}/{IDS[0]}.md", "open beside its archived copy")):
+    files = {**KEPT, where: note}
+    repo("board-out-stray-" + what.split()[0], files)
+    expect(f"one with an item {what} fails", "board", pr(out(files)), "fail", where)
+V2_ARCHIVE = "docs/user_attention_archive.md"
+repo("board-out-v2-archive", {**KEPT, V2_ARCHIVE: "# Archive\n"})
+expect("an old one-file board's archive left: it is named", "board", pr(out(KEPT)), "fail", f"{V2_ARCHIVE} is left")
+expect("... and taken out too, it passes", "board", pr(out({**KEPT, V2_ARCHIVE: ""})), "pass")
+repo("board-out-link", KEPT)
+fresh()
+put(out(KEPT))
+git("add", "-A")
+if os.path.isdir(D):   # put() leaves the empty directories
+    for at_dir, _, _ in os.walk(D, topdown=False):
+        os.rmdir(at_dir)
+os.symlink("ledger", D)
+expect("a link put at the board's path is no board taken out", "board", commit("x"), "fail", "archived item deleted")
+repo("board-out-behind", KEPT)
+behind = pr(out(KEPT))
+git("checkout", "-q", "-f", "--detach", "origin/main")
+put({OPEN_AT: note})
+publish("a note")
+expect("a note that came to the default branch since fails the open one", "board", behind, "fail", OPEN_AT, "rebase")
+C._UNFETCHED[os.getcwd()] = "no route"
+try:
+    said = rowed("board", behind)
+except C.Unreadable as e:
+    said = str(e)
+check("and where the default branch cannot be fetched nothing passes", "was not read" in str(said), said)
+repo("board-out-unlisted", KEPT)
+unlisted, real_git = pr(out(KEPT)), C.git
+C.git = lambda args, **kw: None if {"ls-tree", unlisted["head_sha"], C.BOARD_STUB, C.BOARD_DIR} <= set(args) else real_git(args, **kw)
+try:
+    said = rowed("board", unlisted)
+except C.Unreadable as e:
+    said = str(e)
+finally:
+    C.git = real_git
+check("a board git cannot list is never one taken out", "cannot list" in str(said), said)
 repo("board-out-unmoved", {**KEPT, "docs/ledger/README.md": UNMOVED})
 expect("a repo that has not moved may not", "board", pr(out(KEPT)), "fail", "archived item deleted")
 expect("nor in the pull request that moves it", "board", pr({**out(KEPT), "docs/ledger/README.md": README}), "fail", "archived item deleted")
