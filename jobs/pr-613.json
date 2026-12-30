@@ -5,16 +5,31 @@
  "object": "613",
  "team": "ac-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-agent-cadence-job-pr-613",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-30T09:45:59.820539+00:00",
+ "stage": "build",
+ "holder": null,
+ "branch": "claude-homes",
+ "pr": 613,
+ "entered_at": "2026-12-30T11:19:08Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-job-pr-613",
+   "to": "merge",
+   "head": "d51143634088497c91a13c0e1c129a1abfc9c443",
+   "at": "2026-12-30T11:19:08Z"
+  }
+ ],
+ "closed_at": null,
+ "merging": {
+  "head": "d51143634088497c91a13c0e1c129a1abfc9c443",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
