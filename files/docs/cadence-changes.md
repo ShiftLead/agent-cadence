@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A pull request that moves the source list or the `People:` file anywhere is the person's to merge
+Do: leave the merge to the person where the `person` row fails a pull request that moves `docs/ledger/log-sources.toml`, or the `README.md` with the `People:` line, to any other place, out of `docs/` included.
+See: cadence.md §3.4.5; `check_cadence.py --help`; TD-495.
+
 ## 2026-12-30 — The memory check finds a note that a second Claude Code login left outside the repo
 Do: where it names a folder under `~/.claude-<name>` or `CLAUDE_CONFIG_DIR`, move the notes into your worktree's `docs/claude-memory` with `mv -n`, merge `MEMORY.md` by hand and delete the copy left behind. In the sweep's step 5, read the user settings from `CLAUDE_CONFIG_DIR` where it is set.
 See: cadence.md §7.2, §1.13; procedures/stranded-work.md step 5; TD-491.

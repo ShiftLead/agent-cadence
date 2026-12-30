@@ -260,11 +260,11 @@ never a fake pass):
               archived, fails, unless another file keeps its id (TD-475), or a moved repo takes its
               whole board out with no item open (cadence §3.4.10, TD-486). A file moved out of the
               board is one deleted, though the forge lists it by its new name alone: this row, and
-              ledger, gates and sources, ask git what went before they answer na. Where the PR's
+              ledger, gates, sources and person, ask git what went before they answer na. Where the PR's
               commits cannot be found and its list names none of the row's files, the row says it was
               not checked: board, gates and sources read unknown on a PR that touches docs/, na on one
               that does not or that is merged and not in this clone, and ledger only says so. Where
-              git has the commits and cannot compare them, all four are unknown (TD-485). An item the PR leaves
+              git has the commits and cannot compare them, all five are unknown (TD-485). An item the PR leaves
               alone is never judged, and a People: fault only where the PR touches that line. A
               board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
               pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
@@ -314,8 +314,11 @@ never a fake pass):
               line grants nothing, or that adds, changes or removes a text of its Not answers:
               line, a first such line included (TD-433; their case, spacing, final period and order
               aside). A Swept: stamp is none of these. Merged: a ⚠. A preamble change
-              it cannot read: unknown (TD-230, TD-292), and so is an open PR that touches docs/,
-              lists none of these files and whose commits it cannot find (TD-480). In a moved
+              it cannot read: unknown (TD-230, TD-292). One of these files moved away, in docs/ or
+              out of it, is seen though the forge lists it by its new name alone (TD-495). Where the
+              PR lists none of them and its commits cannot be found, the row says it was not checked:
+              unknown on an open PR that touches docs/, na on one that does not (TD-480); where git
+              has the commits and cannot read them, unknown. In a moved
               repo the three lines are the ledger's README.md's, and the PR that moves it fails
               where they differ from what the board's said (TD-395). cadence §3.4.5.
     reach     an open PR fails whose title names a build, an entry `Part of:` a design whose
@@ -3087,8 +3090,7 @@ def _gone_unlisted(pr: dict[str, Any], root: str) -> tuple[list[str], str | None
 def _untouched(rule: str, pr: dict[str, Any], root: str | None, mine: Callable[[str], bool], said: str) -> dict[str, Any] | None:
     """The row of a PR that neither changes nor takes away a file ``mine`` holds of: n/a, in the words ``said``. None
     where it does, so that the row judges it. Where the forge's list names none and the PR's commits are not found, a
-    file moved away cannot be ruled out: _no_ends_status() where the list has a file under ``docs/``, as row_person()
-    has it (TD-480), else n/a, and either says it was not checked (TD-485)."""
+    file moved away cannot be ruled out: _unseen_status(), and the row says it was not checked (TD-485)."""
     files = pr.get("files") or []
     if any(mine(f) for f in files):
         return None
@@ -3097,8 +3099,7 @@ def _untouched(rule: str, pr: dict[str, Any], root: str | None, mine: Callable[[
     except Unreadable as e:
         return row(rule, "unknown", f"not checked: {e}")
     if why:
-        status = _no_ends_status(pr, why) if any(f.startswith("docs/") for f in files) else "na"
-        return row(rule, status, f"not checked: {why}")
+        return row(rule, _unseen_status(pr, why), f"not checked: {why}")
     return None if any(mine(f) for f in gone) else row(rule, "na", said)
 
 
@@ -3521,14 +3522,16 @@ def row_person(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     merges that PR, never a session. Merged, it is a ⚠ (a sweep never fails history). TD-292: so does one that
     changes the board's `Delegates:` grants, its `People:` or its `Not answers:` (board_grants_changed()) — who may
     answer for the person, and which answers count, are the person's to change; a PR touching the board's preamble whose change
-    cannot be read is unknown, and so is one touching docs/ that lists none of these and whose commits
-    cannot be found (TD-480; merged, _no_ends_status()). In a moved repo those lines are in the ledger's README.md, and
-    are guarded there (TD-395)."""
+    cannot be read is unknown. Each of these files is looked for gone whatever the PR lists, since the forge lists one
+    moved away by its new name alone (TD-495); where the commits cannot be found, _unseen_status(). In a moved repo
+    those lines are in the ledger's README.md, and are guarded there (TD-395)."""
     files = pr.get("files") or []
     hit = [p for p in PERSON_PATHS if p in files]
-    old, new, why = pr_ends(pr, root) if root and any(f.startswith("docs/") for f in files) else (None, None, None)
+    old, new, why = _ends_as_it_stands(pr, root) if root else (None, None, None)
     try:
         touched = _asking_touched(pr, root, old, new)
+        if root and old and new:
+            hit += [p for p in _gone(root, old, new, PERSON_PATHS) if p not in hit]
     except Unreadable as e:
         return row("person", "unknown", f"{e}, so a change to what is the person's cannot be ruled out")
     if touched:
@@ -3543,10 +3546,8 @@ def row_person(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
                        "cannot be ruled out")
         hit += got
     if not hit and why:   # the forge's list alone, which has a rename's new name only
-        return row("person", _no_ends_status(pr, why),
+        return row("person", _unseen_status(pr, why),
                    f"the person's paths not checked: {why}, and the forge's list does not name a file moved away")
-    if not hit and root and old and new and any(f.startswith(LEDGER_DIR + "/") for f in files):
-        hit = _gone(root, old, new, PERSON_PATHS)
     if not hit:
         return row("person", "na", "the PR changes none of the person's paths")
     what = f"{', '.join(hit)} is the person's (TD-230)"
@@ -3770,6 +3771,13 @@ def _no_ends_status(pr: dict[str, Any], why: str | None) -> str:
     """The status of a row that pr_ends() gave ``why`` and no commits: a merged PR's row only warns, so one whose commit
     is out of this clone's reach is `na`, not checked; any other is `unknown`."""
     return "na" if pr["state"] == "merged" and "not in this clone" in (why or "") else "unknown"
+
+
+def _unseen_status(pr: dict[str, Any], why: str | None) -> str:
+    """The status of a row whose files the forge's list does not name, on a PR whose commits were not found: whether one
+    was moved away cannot be told. _no_ends_status() where the list has a file under ``docs/``, else n/a, so that a PR of
+    code alone is not held up by it (TD-480, TD-485, TD-495)."""
+    return _no_ends_status(pr, why) if any(f.startswith("docs/") for f in pr.get("files") or []) else "na"
 
 
 def _verdict_args(pr: dict[str, Any], root: str, old: str, new: str) -> tuple[Any, ...] | None:
