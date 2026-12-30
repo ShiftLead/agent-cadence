@@ -227,7 +227,8 @@ never a fake pass):
               --since` run on that edit (TD-073): the ledger at the PR's head against
               its merge-base with the default branch (merged: the merge commit against
               its parent). A bad field in an entry THIS PR changed or added fails the
-              row with the flag's text; a ledger that was never clean does not; and
+              row with the flag's text; a ledger that was never clean does not; an entry
+              deleted, open (TD-499) or archived (TD-179), fails it, named; and
               a v2 entry file an OPEN PR changed that is not in canonical form fails
               it, naming `ledger.py fmt TD-n` (TD-201; a merged one is not judged on
               form, so the --since sweep does not fail PRs merged before the rule). A
@@ -288,8 +289,8 @@ never a fake pass):
               defers (TD-295), are a ⚠ (review decides); on a merged PR every
               finding is a ⚠ (the gate is the merge, as TD-201's). The one-time migrate
               commit (`ledger: migrate v<release> (<n> entries)`, the head commit's
-              subject) is exempt, and an entry deleted outright is not read here: only
-              one open at both ends is. cadence §3.4.3.
+              subject) is exempt, and an entry deleted outright is not read here, since only
+              one open at both ends is: the ledger row fails it (TD-499). cadence §3.4.3.
               In a moved repo (TD-395) both read the ledger alone and ask for no board item: a
               decision or a step that goes needs `gate applied` on an answer the base held (not
               *Not clear*), `gate found done` on a plain step, or the person's own write; one that
@@ -443,6 +444,7 @@ LEDGER_FILES = ("docs/technical_debt.md", "docs/technical_debt_archive.md")
 # with the id's shape, which entry_id.py holds; a file with no number yet is a moved repo's (TD-396)
 LEDGER_V2_RE = r"docs/ledger/(?:README\.md|(?:archive/)?{}\.md|unnumbered/[^/]+)"
 ARCHIVE_LOST = "⚠ the archive lost "   # ledger.archive_loss_flags()'s error, which the row names first (TD-179)
+OPEN_LOST = "⚠ the ledger lost "   # ledger.open_loss_flags()'s, an open entry deleted, named with it (TD-499)
 LEFT_BEHIND = "⚠ left behind: "   # ledger.left_behind_flags()'s, each of which the row names (TD-457)
 
 
@@ -1446,6 +1448,7 @@ def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # n
     before = before or ""
     # TD-179: what the archive held at the merge-base and holds nowhere now, in either layout
     lost = L.archive_loss_flags(text, arch, before, before_arch)
+    lost += L.open_loss_flags(text, arch, before, before_arch)   # and what the ledger held open (TD-499)
     if damage:   # a v2 ledger whose files disagree is read by nobody (TD-160): this PR's to mend
         return [f"the ledger at {new[:7]} is not read: {damage}",
                 *(r["text"] for r in lost if r["level"] == "error")], ""
@@ -1560,9 +1563,10 @@ def _named_first(errors: list[str], note: str) -> str:
     def also(rest: list[str]) -> str:
         return f"; also {len(rest)} other error(s): {rest[0]}" if rest else ""
 
-    lost = [e for e in errors if e.startswith(ARCHIVE_LOST)]
-    if lost:   # TD-179: before any field, since the record it names is gone, not misspelt
-        return f"this PR's ledger edit {lost[0].removeprefix('⚠ ')}" + also([e for e in errors if e not in lost])
+    lost = [e for e in errors if e.startswith((ARCHIVE_LOST, OPEN_LOST))]
+    if lost:   # TD-179, TD-499: before any field, since the record it names is gone, not misspelt
+        return (f"this PR loses entries: {'; '.join(e.removeprefix('⚠ ') for e in lost)}"
+                + also([e for e in errors if e not in lost]))
     behind = [e for e in errors if e.startswith(LEFT_BEHIND)]
     if behind:   # TD-457: each repo is named, since each has a pin of its own to move
         return (f"this PR moves the ledger to a newer format: {'; '.join(e.removeprefix('⚠ ') for e in behind)}"
@@ -3378,7 +3382,7 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     read, so the verdict is the same on every machine. The migrate exemption reads the head commit's subject,
     so it holds for a one-commit migrate PR (merged, its squash subject carries `(#n)` and is not exempt, but
     merged findings only warn). An entry deleted outright, not archived, is not read by tripwire() (SPEC: it
-    reads an entry open at the base and at the head); the ledger row and review see that. Forgeable: a
+    reads an entry open at the base and at the head); the ledger row fails that (TD-499). Forgeable: a
     well-formed hand edit passes, and review is the backstop.
 
     In a moved repo (moved_at(); ledgerboard v4.0, SPEC *The merge check of a moved ledger*, TD-395) the same two read

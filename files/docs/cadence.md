@@ -142,6 +142,8 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   **A PR number is the forge's:** write one into the ledger, a doc or a PR body only after the forge returned it (the URL `gh pr create` prints), never as the next number you expect.
 
   **The archive only grows:** an edit that removes an archived entry fails `ledger.py --check --since <ref>` and the cadence check's `ledger` row, which name the ids. Restore them from the ref the edit started at. An id moved back into the ledger is a reopen, and passes.
+
+  **An open entry leaves the ledger only for the archive:** an edit that deletes one, or moves its file elsewhere, fails the same two checks, which name it. One that is not to be done is archived as *Dropped*. A split of the ledger, a renumber and a number given to an entry with none each pass; the last two are known by the entry's title, so change the title in another pull request.
 - **§2.9** **Check the entry against the code, and run `forge.py in-flight TD-NNN`, before you start on it.** Status lines lag reality: entries have been found already fixed, and *deploy pending* lines already deployed. Grep the code first. Then run `python3 scripts/forge.py in-flight TD-NNN`, before an entry or one step of one, and again right before the work starts. It prints the PRs naming the id in any state, origin's branches naming it, and the entry's Status on origin's default branch.
   - **Exit 1:** something is in flight. Reconcile with an open PR or a branch; check a merged one on the default branch.
   - **Exit 2:** a lookup could not be made, or the id is in neither the ledger nor the archive. That is unchecked, never nothing.
