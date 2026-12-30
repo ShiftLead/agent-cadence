@@ -49,10 +49,14 @@ def note_of(root):
         raise RuntimeError(f"the report failed: {r.stderr[-300:]}")
     return next((ln for ln in r.stdout.splitlines() if "board problem(s)" in ln), "")
 
-def row(root):
+def row(root, renames=False):
+    """The row on HEAD; with ``renames``, its files as a code host lists them, a renamed one by its new name alone."""
     git(root, "add", "-A"); git(root, "commit", "-qm", "settle")
     sha = git(root, "rev-parse", "HEAD")
     files = git(root, "diff", "--name-only", "--no-renames", "origin/main..HEAD").split()
+    if renames:
+        whole, files = files, git(root, "diff", "--name-only", "--find-renames", "origin/main..HEAD").split()
+        assert len(files) < len(whole), f"git sees no rename: {files}"
     r = C.row_board({"state": "open", "head_sha": sha, "merge_sha": None, "files": files}, str(root))
     return r["status"], r["detail"]
 
@@ -92,10 +96,22 @@ def settles(name, files, keep=0, needle="", noted=False):
     after, (st, why) = note_of(root), row(root)
     return not after and st == "pass" and needle in why, name, f"{line} | after: {after} | {st} {why}"
 
-def judged(name, files, head, want, needle):
+def judged(name, files, head, want, needle, renames=False):
     root = repo(name, files); git(root, "rm", "-rq", "docs"); write(root, head)
-    st, why = row(root)
+    st, why = row(root, renames)
     return st == want and needle in why, name, f"{st} {why}"
+
+def git_cannot_compare():
+    root = repo("git cannot compare", {**v3, a: done}); git(root, "rm", "-q", a)
+    real = C.git
+    def broken(args, **kw):
+        return None if args[0] == "diff" and "--diff-filter=D" in args and kw.get("cwd") == str(root) else real(args, **kw)
+    C.git = broken   # the other cases, in their own repos, read as before
+    try:
+        st, why = row(root)
+    finally:
+        C.git = real
+    return st == "unknown" and "git cannot say" in why, "TD-475: where git cannot say what went, the row is unknown, never a pass", f"{st} {why}"
 
 def advice_only_for_duplicates():
     root = repo("other problem", {**v3, f"{D}/{iid}.md": "no item\n"})
@@ -111,6 +127,7 @@ done, before = (lb.edit_item(item, "done", today=d, why="x") for d in (T, OLD))
 said = lb.edit_item(item, "reply", reply="not yet", by="Pat", today=T)
 v3 = {STUB: lb.board_stub("board", "user_attention"), f"{D}/README.md": "# board\n\nLedgerboard: 3\n\nPeople: Pat\n"}
 o, a, b = (f"{D}/{x}" for x in (lb.item_path(iid), lb.item_path(iid, T.isoformat()), lb.item_path(iid, OLD.isoformat())))
+o2 = f"{D}/{lb.item_path(f'{P}-0000000b')}"   # another item's file
 answer = f"{dated} Due: {F}. Decided: go (by Pat) ({T}).\n"
 block = f"{dated} Due: {F}.\n  - **Context:** only here.\n"
 reply = f"{dated} Due: {F}. — Sam, {T}: not yet.\n"
@@ -171,6 +188,16 @@ cases = [
     lambda: judged("a line with no date dropped where no copy is left fails", {STUB: V2 + "- [ ] a twin.\n- [ ] a twin.\n- [ ] alone.\n"},
                    {STUB: V2 + "- [ ] a twin.\n"}, "fail", "a change no pre-split cleanup makes"),
     lambda: judged("the copy that is read taken out fails", {**v3, a: done, b: before}, {**v3, b: before}, "fail", "an archived item changed"),
+    lambda: judged("TD-475: an archived item no other file holds taken out fails", {**v3, a: done}, v3, "fail", "an archived item deleted"),
+    lambda: judged("TD-475: ... and the row says to put the file back", {**v3, a: done}, v3, "fail", "put its file back as it was"),
+    lambda: git_cannot_compare(),
+    lambda: judged("TD-475: both files of an item held twice taken out fails", {**v3, o: item, a: done}, v3, "fail", "an archived item deleted"),
+    lambda: judged("TD-475: every archived copy of an item taken out fails", {**v3, a: done, b: before}, v3, "fail", "an archived item deleted"),
+    lambda: judged("TD-475: an archived item the change leaves alone is not read as deleted", {**v3, a: done, o2: item}, {**v3, a: done, o2: said}, "pass", "every changed"),
+    lambda: judged("TD-475: an archived item gone, which the forge shows as renamed to a new one, fails", {**v3, a: done}, {**v3, o2: item}, "fail",
+                   "an archived item deleted", renames=True),
+    lambda: judged("TD-475: an extra copy gone, which the forge shows as renamed to a new item, passes", {**v3, o: item, a: done}, {**v3, a: done, o2: item},
+                   "pass", "every changed", renames=True),
 ]
 
 def run(case):
