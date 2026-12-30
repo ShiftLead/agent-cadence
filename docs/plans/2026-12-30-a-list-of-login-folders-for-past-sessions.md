@@ -36,7 +36,7 @@ Chosen: **6**.
 
 ## Decision
 
-Proposed: **yes, there is a list, for past sessions.** It is read beside today's homes and never in place of them, so no session found today is lost.
+Proposed: **yes, there is a list, for past sessions.** It is read beside today's homes and never in place of them, so no session found today is lost, but for one kind: those that Codex or Grok Build kept under a *relative* `CODEX_HOME` or `GROK_HOME` (section 2).
 
 **A tool's home**, below, is the folder that holds its files: the variable's folder, and for Gemini CLI the `.gemini` in it. *There*, *missing* and *each once* are said of that folder, links resolved. A tool's **session folder** is the one in its home that holds past sessions: `projects/` for Claude Code, `tmp/` for Gemini CLI, `sessions/` for the other two.
 
@@ -115,7 +115,7 @@ As today, only for a tool the repo's `agents` lists, and what was found in other
 They are found from processes. Where there is a `/proc` the list can only add to what is known of one.
 
 - **Claude Code's registers in listed homes** are read, since `claude_homes()` names them. So the session list can mark a listed login's session as running, where today it can say only that one is.
-- **A fault of the file, or a listed home that is missing**, is no reason for a *live* answer where there is a `/proc`. With none (macOS), where Claude Code's sessions come from its registers alone, it is *cannot see* for them. A register that is there and cannot be read is *cannot see* for the anchor guard and the session list, as any home's is today.
+- **A listed home that is missing** is never a reason for a *live* answer: a running Claude Code writes its register in its home, so none runs there. **A fault of the file** is none where there is a `/proc`. With none (macOS), where Claude Code's sessions come from its registers alone, it is *cannot see* for them. A register that is there and cannot be read is *cannot see* for the anchor guard and the session list, as any home's is today.
 - **The reaper** gets no *cannot see* from the list. A register in a listed home can only help it: it gives the directory of a Claude Code process that hides its own. Where there is no `/proc` it removes nothing, as today.
 - **Grok Build's register of open sessions** is read in just the homes it is read in today (a relative `GROK_HOME`'s too), not in one that only the default or the file adds. A row left by a crash is *cannot see* until someone removes it, and in a home nobody uses it would keep the reaper from its work for good, in a repo whose `agents` lists `grok`. A running Grok Build names its own home.
 
@@ -123,12 +123,12 @@ They are found from processes. Where there is a `/proc` the list can only add to
 
 | reader | what changes |
 |---|---|
-| `agent_sessions.py` | sections 2 to 4. The warnings that a tool's format has changed judge, for Gemini CLI, Codex and Grok Build, the newest settled session in all the homes read, and the other files of the home it is in, where today they look in one home; so an old login's old files do not warn for ever. Claude Code's registers are judged each by itself, as today |
+| `agent_sessions.py` | sections 2 to 4. The warnings that a tool's format has changed judge, for Gemini CLI, Codex and Grok Build, the newest settled session in all the homes read, and the other files of the home it is in, where today they look in one home; so an old login's old files do not warn for ever. With no such session, it is the default home's files, as today. Claude Code's registers are judged each by itself, as today |
 | `list_sessions.py`, the resume line | for every tool, a session outside the default home names its own (`GEMINI_CLI_HOME=<folder> gemini --resume …`), and one in the default home drops a variable that names another, as Claude Code's does today. It sets that variable and no other. A launcher may set more (ShiftLead sets a `HOME` for Grok Build), which is the launcher's to do |
-| `list_sessions.py --homes` (new) | prints the path of `tool-homes.json` and whether it is there, then a line for each home: the tool, the folder, where it was named, and *read*, *empty* or why not |
-| the sweep's transcript scan (`stranded-work.md`) | takes Claude Code's folders from `--homes`, in place of a list written out in the procedure |
-| the memory guard | looks for stray notes in the file's Claude Code homes too, since it asks `claude_homes()`. Its stand-in for a machine with no Python keeps to today's folders |
-| `check_tmp.py` | a temporary directory inside any of these homes is refused, as one inside `~/.claude` is today. Where the file cannot be read it goes by the other homes and says so |
+| `list_sessions.py --homes` (new) | prints the path of `tool-homes.json` and whether it is there, then a line for each home: the tool, the folder, where it was named, and *read*, *empty* or why not. Last, a `cannot see …` line for each reason section 3 gives, one that belongs to no home among them (a file that cannot be read, a relative variable), whatever the repo's `agents` lists |
+| the sweep's transcript scan (`stranded-work.md`) | takes Claude Code's folders from `--homes`, in place of a list written out in the procedure. Its report carries each `cannot see` line for Claude Code or for the file, so a short scan is never told as a whole one |
+| the memory guard | looks for stray notes in the file's Claude Code homes too, since it asks `claude_homes()`. It warns of a fault of the file, since it then looks in fewer folders, and not of a listed home that is missing, which the session list says. Its stand-in for a machine with no Python keeps to today's folders |
+| `check_tmp.py` | a temporary directory inside any of these homes is refused, as one inside `~/.claude` is today. It asks for the homes only when it is about to clean a directory, and where the file cannot be read it goes by the others and says so then |
 | the anchor guard, the reaper, the sweep row, the memory harvest | no change of their own |
 
 ### 6. Containers
@@ -139,7 +139,7 @@ The file speaks for the machine it is on, as `~/.config` does, and a container c
 
 Filed when the person has said Go, as TD-494 says.
 
-- **Here, one entry:** sections 2 to 5 for all four tools at once, and the file's reader. With it go, in `parity-pairs.md`, the format and the row that pairs `claude_homes()` with the memory guard's stand-in, which from then on differ by the file's homes; cadence.md §1.13, §9.2 and §9.18.7, and one new rule for the file, which is the format's home; the sweep's procedure; the rationale of §9.18.7; the list of files beside the roster in `docs/working-on-agent-cadence.md`; `docs/using.md`; and `cadence-changes.md`. Each row of section 3 has a test. Each suite that asks about sessions unsets the four variables and `XDG_CONFIG_HOME` and sets `AGENT_CADENCE_REG_DIR` to a directory of its own, so that none reads the machine's file.
+- **Here, one entry:** sections 2 to 5 for all four tools at once, and the file's reader. With it go, in `parity-pairs.md`, the format and the row that pairs `claude_homes()` with the memory guard's stand-in, which from then on differ by the file's homes; cadence.md §1.13, §9.2 and §9.18.7, and one new rule for the file, which is the format's home; the sweep's procedure; the rationale of §9.18.7; the list of files beside the roster in `docs/working-on-agent-cadence.md`; `docs/using.md`; and `cadence-changes.md`. Each row of section 3 has a test. Each suite that reaches the function of section 2, the memory guard's and `check_tmp.py`'s among them, unsets the four variables and `XDG_CONFIG_HOME` and sets `AGENT_CADENCE_REG_DIR` to a directory of its own, so that none reads the machine's file.
 - **In ShiftLead's ledger, one entry**, asked for with `ao td add --repo shiftlead` and waiting on the first: write the file as section 1 says, on the host and in each container it runs, from its logins and its forgotten ones, with its `claude-code` written as `claude`. A test or scratch copy of ShiftLead must not write the machine's file; how it knows itself for one is that entry's to settle. A write that fails is reported and stops nothing.
 
 ## Consequences
