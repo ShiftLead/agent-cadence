@@ -3,7 +3,8 @@
 # ledger that is not there. The `ledger` and `sources` rows are unknown, for a one-file ledger and for a split one; so is
 # the name a repo gives its entries (check_cadence.py ledger_names); the rank file is found by the listing (rank_file).
 # So is the `gates` row, for a file of the ledger or of the board, in a repo that has moved and in one that has not (TD-488).
-# And ledger.py's git_io(), which they read through: one lost file never hides another beside it.
+# So do the readers outside the check (TD-489): the ids a commit holds (ledger_next_id.py ids_at), `ledger.py --check --since`,
+# the ledger writers' base, and `forge.py in-flight`. And ledger.py's git_io(), which they read through: one lost file never hides another beside it.
 # Offline: temp git repos, a stub forge, a temp HOME; no date is judged (TD-24).
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
@@ -51,6 +52,7 @@ class Stub:
 
 C.load_forge(tmp)   # imports forge.py; what forge it finds is replaced
 C.FORGE = Stub()
+REAL_PRS, REAL_TAKES = X.read_prs, X.counter_takes
 X.read_prs = lambda *_a, **_k: ({}, [])   # no other open PR
 X.counter_takes = lambda _r: ({}, "")   # and no counter
 
@@ -268,7 +270,162 @@ with broken(f"{sha}:docs/b.md"):
         got = str(e)
     check("a walk of the whole tree gives no lost file as one with no text", got == f"git cannot read docs/b.md at {sha}", got)
 
-# --- 4. git_io(): what one lost file does to the others of its directory
+# --- 4. the readers outside the check (TD-489), over a real origin
+import forge as F
+
+X.read_prs, X.counter_takes = REAL_PRS, REAL_TAKES
+
+
+class Hub(Stub):
+    """A forge with one open pull request, #7, on the branch ``topic``."""
+
+    def open_prs(self, *_a):
+        return [{"number": 7}]
+
+    def head_ref(self, _n):
+        return "refs/heads/topic"
+
+    def prs_naming(self, *_a):
+        return []
+
+
+def said(fn, *args):
+    """(what fn gives, all it printed)"""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        got = fn(*args)
+    return got, out.getvalue()
+
+
+def with_origin(name, files, more):
+    """(main's commit, its child ``more`` makes, which the branch topic holds) of a repo whose origin has both; HEAD is topic."""
+    base = repo(name, files)
+    git("checkout", "-q", "-b", "topic")
+    topic = commit(more)
+    git("init", "-q", "--bare", "-b", "main", f"{tmp}/{name}.git")
+    git("remote", "add", "origin", f"{tmp}/{name}.git")
+    git("push", "-q", "origin", "main", "topic")
+    return base, topic
+
+
+SHAPES = (("one-file", {V1: "# ledger\n\n" + entry("TD-001"), ARCH: "# archive\n\n" + entry("TD-003")},
+           {V1: "# ledger\n\n" + entry("TD-001") + entry("TD-002")}, V1, ARCH),
+          ("split", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 2\n", f"{V2}/TD-001.md": entry("TD-001"),
+                     f"{V2}/archive/TD-003.md": entry("TD-003")},
+           {f"{V2}/TD-001.md": entry("TD-001", body="\nMore.\n"), f"{V2}/TD-002.md": entry("TD-002")},
+           f"{V2}/TD-001.md", f"{V2}/archive/TD-003.md"))
+for shape, files, more, live, arch in SHAPES:
+    base, topic = with_origin(f"readers-{shape}", files, more)
+    root = Path.cwd()
+
+    # the ids a commit holds
+    def prs(root=root):
+        return X.read_prs(root, V1, ARCH, base=True, be=Hub())
+
+    got = prs()
+    check(f"{shape}, whole: the open pull request's ids are read", got[1] == [] and got[0][7]["head"] == {1, 2, 3} and got[0][7]["base"] == {1, 3}, got)
+    with broken(f"{topic}:{live}"):
+        got = prs()
+        check(f"{shape}, lost at a pull request's head: it is unread, not one with no ids", got == ({}, [f"#7 (git cannot read {live} at refs/cadence/pr/7)"]), got)
+    with broken(f"{base}:{live}"):
+        got = prs()
+        check(f"{shape}, lost at its merge-base: unread, with no base", got[0][7]["base"] is None
+              and got[1] == [f"#7 (its merge-base: git cannot read {live} at {base})"], got)
+        rc, out = said(X.main, ["--by", "t"])
+        check(f"{shape}, lost on the default branch: no id is handed out", rc == 2 and f"git cannot read {live} at refs/remotes/origin/main" in out
+              and git("ls-remote", "origin", X.COUNTER_REF) == "", (rc, out))
+        rc, out = said(X.main, ["--show", "SL-001"])
+        check(f"{shape}, lost there: --show says so, not that the name is not the repo's", rc == 2 and f"git cannot read {live}" in out, (rc, out))
+    try:
+        got = X.ids_at(root, "0" * 40, V1, ARCH)
+    except L.LedgerUnread as e:
+        got = str(e)
+    check(f"{shape}: a commit git cannot list is not one that holds no id", got == f"git cannot list docs at {'0' * 40}", got)
+
+    # ledger.py --check --since
+    since = (L.main, ["--check", "--since", "origin/main"])
+    rc, out = said(*since)
+    check(f"{shape}, whole: --check --since judges", "ledger check:" in out, (rc, out))
+    for path in (live, arch):
+        with broken(f"{base}:{path}"):
+            rc, out = said(*since)
+            check(f"{shape}, {path} lost at the ref: --check --since cannot check", rc == 2 and f"git cannot read {path} at origin/main" in out, (rc, out))
+    git("checkout", "-q", "main")   # main moves on, so where the edit started is not the ref's tip
+    ahead = commit({live: Path(live).read_text() + "\nOn main.\n", arch: Path(arch).read_text() + "\nOn main.\n"})
+    git("update-ref", "refs/remotes/origin/main", ahead)
+    git("checkout", "-q", "topic")
+    with broken(f"{base}:{arch}"):
+        rc, out = said(*since)
+        check(f"{shape}, the archive lost where the edit started: --check --since cannot check", rc == 2
+              and f"git cannot read {arch} at {base}, where this edit started" in out, (rc, out))
+    git("update-ref", "refs/remotes/origin/main", base)
+
+    # forge.py in-flight
+    def flight(tid="TD-001", root=root):
+        lines, rc = F.in_flight(root, tid, Hub())
+        return rc, "\n".join(lines)
+
+    rc, out = flight()
+    check(f"{shape}, whole: in-flight gives the Status", rc == 0 and "Status on origin/main: Open" in out, (rc, out))
+    for path in (live, arch):
+        with broken(f"{base}:{path}"):
+            rc, out = flight()
+            check(f"{shape}, {path} lost: in-flight cannot tell, and names it", rc == 2
+                  and f"Status: cannot see — git cannot read {path} at origin/main" in out, (rc, out))
+    with broken(f"{base}:docs"):
+        rc, out = flight()
+        check(f"{shape}, docs/ lost: in-flight says git cannot list it", rc == 2 and "git cannot list docs/ at origin/main" in out, (rc, out))
+        rc, out = said(X.main, ["--show", "SL-001"])
+        check(f"{shape}, docs/ lost: --show says git cannot list it", rc == 2 and "git cannot list docs at refs/remotes/origin/main" in out, (rc, out))
+
+# a branch that may name an entry by a name only its own ledger has
+base, topic = with_origin("branch", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 4\nPrefix: SL\n", f"{V2}/SL-001.md": entry("SL-001")},
+                          {f"{V2}/SL-002.md": entry("SL-002")})
+git("push", "-q", "origin", "topic:fix-sl-2")
+got = F.in_flight(Path.cwd(), "SL-002", Hub())
+check("a branch whose ledger holds the entry is on it", got[1] == 1 and "branch origin/fix-sl-2" in got[0], got)
+with broken(f"{topic}:{V2}/SL-002.md"):
+    got = F.in_flight(Path.cwd(), "SL-002", Hub())
+    check("that ledger lost: whether the branch is on it is not known", got[1] == 2 and any(
+        x.startswith("branch origin/fix-sl-2: cannot see") for x in got[0]), got)
+
+with broken(f"{topic}:docs"):
+    got = F.in_flight(Path.cwd(), "SL-002", Hub())
+    check("that branch's docs/ lost: not known either", got[1] == 2 and any(x.startswith("branch origin/fix-sl-2: cannot see") for x in got[0]), got)
+
+# the writers' base: a write is refused, and nothing is written
+_, files, more, live, arch = SHAPES[1]
+base, topic = with_origin("writers", {**files, f"{V2}/rank.yml": "order: []\n"}, more)
+note = (L.main, ["note", "TD-002", "a note"])
+for path in (f"{V2}/README.md", live, arch, f"{V2}/rank.yml"):
+    with broken(f"{base}:{path}"):
+        rc, out = said(*note)
+        check(f"the writers' base, {path} lost: the write is refused, naming it", rc == 2 and f"git cannot read {path} at origin/main" in out
+              and git("status", "--porcelain") == "", (rc, out, git("status", "--porcelain")))
+for what, spec in (("archive/, a directory of it,", f"{base}:{V2}/archive"), ("its commit", base)):
+    why = "git cannot read the commit origin/main names" if spec == base else "cannot list origin/main"
+    with broken(spec):
+        rc, out = said(*note)
+        check(f"the writers' base, {what} lost: the write is refused", rc == 2 and "nothing was written" in out and why in out
+              and "a note" not in Path(f"{V2}/TD-002.md").read_text(), (rc, out))
+with broken(f"{base}:{live}"):
+    w = L._Writer("note", Path.cwd() / V2, L.fs_io(), Path.cwd(), V2, ("", ""))
+    try:
+        got = w.lb_ledgers()
+    except L.LBL.Unusable as e:
+        got = str(e)
+    check("lb_ledgers: no base without the file that is lost", got == f"git cannot read {live} at origin/main; nothing was written", got)
+rc, out = said(*note)
+check("the base whole: the write is made", rc == 0 and "a note" in Path(f"{V2}/TD-002.md").read_text(), (rc, out))
+git("checkout", "-q", "-f", "topic")
+git("update-ref", "-d", "refs/remotes/origin/main")
+rc, out = said(*note)
+check("no default branch fetched: the write is made still", rc == 0, (rc, out))
+git("remote", "remove", "origin")
+got = F.in_flight(Path.cwd(), "TD-001", Hub())
+check("no default branch at all: in-flight says there is no ledger there, not that git failed", got[1] == 2 and any("cannot see — no docs/" in x for x in got[0]), got)
+
+# --- 5. git_io(): what one lost file does to the others of its directory
 repo("dir", {f"d/{n}.md": f"{n}\r\n" for n in "abcde"} | {"d/empty.md": ""})
 whole = {f"d/{n}.md": f"{n}\n" for n in "abcde"} | {"d/empty.md": ""}
 for how in (False, True):
