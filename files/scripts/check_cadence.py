@@ -445,12 +445,15 @@ def ledger_touched(files: list[str] | None) -> list[str]:
 def ledger_pair_at(L: ModuleType, root: str, ref: str) -> tuple[str | None, str, str, tuple[str, str]]:
     """(ledger text, archive text, why not, (ledger path, archive path)) at ``ref``, in whichever layout
     it has there (ledger.py's layout_at()): text None when there is no ledger at ref, why a v2 ledger's
-    damage (v2_problems())."""
+    damage (v2_problems()). Raises Unreadable where git cannot list ``docs/`` at ref, or lists a ledger file it cannot
+    read, so that no caller takes that for a ledger that is not there (TD-479)."""
     from pathlib import Path
     io = L.git_io(Path(root), ref, "docs")
     if io is None:
-        return None, "", "", LEDGER_FILES
+        raise Unreadable(f"git cannot list docs/ at {ref}")
     rel, arel = L.layout_at(LEDGER_FILES[0], LEDGER_FILES[1], io)
+    if lost := L.lost_files(rel, arel, io):
+        raise Unreadable(f"git cannot read {', '.join(lost)} at {ref}")
     text, arch = L.read_pair(rel, arel, io)
     names = (rel, arel or f"{rel}/{L.LB.LEDGER_ARCHIVE}")
     return text, arch, L.v2_unread(rel, io) if text is not None else "", names
@@ -1504,6 +1507,7 @@ def ledger_ids_check(pr: dict[str, Any], root: str | None) -> tuple[list[str], l
     def said(ns: Iterable[int]) -> str:
         return ", ".join(spelled.get(n) or X.tid(n) for n in sorted(ns))
 
+    ledger_pair_at(X.L, root, default_ref(root))   # raises where it cannot be read: ids_at() would find no id there
     on_main = sorted(new & X.ids_at(r, default_ref(root), *LEDGER_FILES))
     if on_main:
         fails.append(f"{said(on_main)} already on {default_ref(root)} — renumber it "
@@ -2031,10 +2035,17 @@ def _ids():  # noqa: ANN202 — a module, imported when it is asked for
 
 
 def ledger_names(root: str | None, *refs: str | None) -> tuple[str, ...]:
-    """The prefixes the ledgers at ``refs`` name their entries with (cadence.md §2.2), ``TD`` among them."""
-    def at(ref: str) -> tuple[str, ...]:
-        return _ids().names_in(lambda path: git(["show", f"{ref}:{path}"], cwd=root))
-    return tuple(dict.fromkeys(x for ref in refs if root and ref for x in at(ref))) or (_ids().TD,)
+    """The prefixes the ledgers at ``refs`` name their entries with (cadence.md §2.2), ``TD`` among them. A ref this
+    clone does not have gives none: the rows that read it say so. Raises Unreadable where a ledger is there and cannot
+    be read, since with ``TD`` alone a title that names an entry reads as naming none (TD-479)."""
+    def at(top: str, ref: str) -> tuple[str, ...]:
+        return _ids().names_in(lambda path: _show(top, ref, path))
+    return tuple(dict.fromkeys(x for ref in refs if root and ref and _has(root, ref) for x in at(root, ref))) or (_ids().TD,)
+
+
+def _has(root: str, ref: str) -> bool:
+    """Whether this clone has the commit ``ref`` names."""
+    return git(["cat-file", "-e", f"{ref}^{{commit}}"], cwd=root) is not None
 
 
 def pr_ids(pr: dict[str, Any], root: str | None) -> tuple[tuple[str, ...], dict[int, str]]:
@@ -2042,9 +2053,9 @@ def pr_ids(pr: dict[str, Any], root: str | None) -> tuple[tuple[str, ...], dict[
     default branch's ledger's and those of the commit the PR is judged at. A repo with no name of its own has no
     spelling to look up, so its ledger is not read here."""
     sha = pr.get("merge_sha") if pr.get("state") == "merged" else pr.get("head_sha")
-    if root and sha and git(["cat-file", "-e", f"{sha}^{{commit}}"], cwd=root) is None:
+    if root and sha and not _has(root, sha):
         fetch_once(root)
-    refs = [r for r in (sha, default_ref(root) if root else None) if r]
+    refs = [r for r in (sha, default_ref(root)) if r and _has(root, r)] if root else []
     names = ledger_names(root, *refs)
     if set(names) == {_ids().TD}:
         return names, {}
@@ -2062,12 +2073,14 @@ def title_entries(pr: dict[str, Any]) -> dict[int, str]:
 
 def rank_file(root: str | None, pr: dict[str, Any]) -> str:
     """The rank file of the ledger the PR's commit holds (TD-170): ``docs/ledger/rank.yml`` where that
-    tree has a split ledger, else v1's beside LEDGER — also when there is no root or commit to read."""
+    tree has a split ledger, else v1's beside LEDGER — also when there is no root or commit to read. The listing alone
+    says which, so a ``docs/ledger/`` whose object is lost is a split ledger still. Where ``docs/`` itself cannot be
+    listed it is v1's too: a rank write is then taken for no rank write, and so is judged as any other PR (TD-479)."""
     sha = pr.get("merge_sha") if pr.get("state") == "merged" else pr.get("head_sha")
     if root and sha:
         fetch_once(root)
-    kind = git(["cat-file", "-t", f"{sha}:{LEDGER_DIR}"], cwd=root) if root and sha else None
-    return _lb().rank_path(LEDGER_DIR if (kind or "").strip() == "tree" else LEDGER)
+    listed = git(["ls-tree", "-z", "--full-tree", sha, "--", LEDGER_DIR], cwd=root) if root and sha else None
+    return _lb().rank_path(LEDGER_DIR if (listed or "").split()[1:2] == ["tree"] else LEDGER)
 
 
 HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
@@ -3564,9 +3577,9 @@ def row_sources(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
         return row("sources", "unknown", "sources not checked: this Python has no tomllib (3.11+)")
     try:
         conf = _show(root, new, LOG_SOURCES) or ""   # with no file, no source is declared
+        text, _, damage, _ = ledger_pair_at(L, root, new)
     except Unreadable as e:
         return row("sources", "unknown", f"sources not checked: {e}")
-    text, _, damage, _ = ledger_pair_at(L, root, new)
     if damage:
         return row("sources", "unknown", f"the ledger at {new[:7]} is unreadable: {damage}")
     probs, warns = H.validate_text(conf, LOG_SOURCES, text)
@@ -4453,7 +4466,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     # TD-040: the window's commits that no PR made — the carve-outs' audit
     direct = None
     if args.since:
-        with _lb().prefixed(ledger_names(root, default_ref(root) if root else None)):
+        try:
+            names = ledger_names(root, default_ref(root) if root else None)
+        except ValueError as e:   # Unreadable, or a ledger that is no text
+            print(f"CANNOT CHECK: the repo's name for its entries was not read: {e}", file=sys.stderr)
+            return 2
+        with _lb().prefixed(names):
             direct = direct_commits(root, since_date(args.since))
     outside = merged_outside(root, results) if args.since else None   # TD-234: never moves the verdict
     dstat = direct["status"] if direct else None

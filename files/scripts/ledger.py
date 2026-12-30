@@ -326,6 +326,31 @@ def _read_once(io: tuple[LB.Ls, LB.Read]) -> tuple[LB.Ls, LB.Read]:
     return io[0], read
 
 
+def _blob_texts(root: Path, oids: list[str]) -> list[str | None] | None:
+    """The text of each blob, in order, by one ``git cat-file --batch``: None for one the clone does not have. The list
+    ends early at an object git stops on, a damaged one; None when git does not run or does not end in time."""
+    try:
+        data = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], capture_output=True,
+                              input="".join(f"{x}\n" for x in oids).encode(), timeout=GIT_TIMEOUT, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    out: list[str | None] = []
+    at = 0
+    for _ in oids:
+        nl = data.find(b"\n", at)
+        head = data[at:nl].split() if nl >= 0 else []
+        if head[1:] == [b"missing"]:
+            out.append(None)
+            at = nl + 1
+            continue
+        end = nl + 1 + int(head[2]) if len(head) == 3 and head[1] == b"blob" else len(data)
+        if end >= len(data):   # no answer, or one cut short: a whole one has a newline after it
+            break
+        out.append(data[nl + 1:end].decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n"))
+        at = end + 1
+    return out
+
+
 def git_io(root: Path, ref: str, under: str = "") -> tuple[LB.Ls, LB.Read] | None:  # noqa: C901  [cadence-baseline: C901]
     """(ls, read) over the tree at ``ref`` in ``root`` (paths relative to its top), or None when the
     tree cannot be listed: one ``git ls-tree`` of ``under``, and a read fetches every blob of the read
@@ -354,24 +379,14 @@ def git_io(root: Path, ref: str, under: str = "") -> tuple[LB.Ls, LB.Read] | Non
         if path not in cache:
             d = path.rpartition("/")[0]
             want = [p for p in blobs if p.rpartition("/")[0] == d and p not in cache]
-            try:
-                r = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], capture_output=True,
-                                   input="".join(blobs[p] + "\n" for p in want).encode(), timeout=GIT_TIMEOUT,
-                                   check=False)
-                data = r.stdout if r.returncode == 0 else b""
-            except (OSError, subprocess.TimeoutExpired):
-                data = b""
-            at = 0
-            for p in want:
-                nl = data.find(b"\n", at)
-                head = data[at:nl].split() if nl >= 0 else []
-                if len(head) != 3 or head[1] != b"blob":
-                    cache[p] = None
-                    break
-                size = int(head[2])
-                body = data[nl + 1: nl + 1 + size]
-                cache[p] = body.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
-                at = nl + 1 + size + 1
+            while path not in cache:   # git stops at a damaged object: that one is unreadable, and those after it are asked again
+                got = _blob_texts(root, [blobs[p] for p in want])
+                if got is None:   # git did not answer: nothing is known of the others
+                    return None
+                cache.update(zip(want, got, strict=False))
+                if len(got) < len(want):
+                    cache[want[len(got)]] = None
+                want = want[len(got) + 1:]
         return cache.get(path)
     return ls, read
 
@@ -391,11 +406,30 @@ def ledger_at(root: Path, io: tuple[LB.Ls, LB.Read]) -> str:
     return LEDGER_DIR_REL if io[0](LEDGER_DIR_REL) is not None else LEDGER_REL
 
 
+def _listed(path: str, io: tuple[LB.Ls, LB.Read]) -> bool:
+    """Whether the tree ``io`` reads lists a file at ``path``, by its directory's listing alone."""
+    parent, _, name = path.rpartition("/")
+    return name in (io[0](parent) or [])
+
+
+def lost_files(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read]) -> list[str]:
+    """The files of the ledger ``read_pair()`` reads that the tree ``io`` reads lists and cannot give: each reads there
+    as a file that is not there, so a caller that must tell the two apart asks here first (TD-479)."""
+    ls, read = io
+    if ls(ledger) is None:
+        paths = [p for p in (ledger, archive or LB.archive_path(ledger)) if _listed(p, io)]
+    else:
+        dirs = (ledger, f"{ledger}/{LB.LEDGER_ARCHIVE}", f"{ledger}/{LB.UNNUMBERED_DIR}")
+        paths = [f"{d}/{n}" for d in dirs for n in ls(d) or [] if n.endswith(".md")]
+    return [p for p in paths if read(p) is None]
+
+
 def layout_at(rel: str, arel: str | None, io: tuple[LB.Ls, LB.Read]) -> tuple[str, str | None]:
     """(ledger, archive) as the tree ``io`` reads holds them: ``rel`` and ``arel`` when ``rel`` is there,
     else the other layout's beside it — a split came between (TD-160): a v1 file's ``ledger/``
-    directory (its archive inside it, so None), or a directory's v1 file and archive."""
-    if io[0](rel) is not None or io[1](rel) is not None:
+    directory (its archive inside it, so None), or a directory's v1 file and archive. A file is there when the
+    tree lists it, readable or not (TD-479)."""
+    if io[0](rel) is not None or _listed(rel, io):
         return rel, arel
     here = PurePosixPath(rel).parent
     if rel.endswith(".md"):
