@@ -108,7 +108,7 @@ def claude_homes() -> list[Path]:
     CLAUDE_CONFIG_DIR, and its sessions work the same repos: read from ~/.claude alone, they are nobody
     to the anchor guard and the reaper, and no history to the sweep. A home anywhere else is seen only
     from a session that runs in it. A relative CLAUDE_CONFIG_DIR means another folder in every directory, so
-    it is not read: _claude_dirs() says so."""
+    it is not read: _claude_dirs() says so. Parity (§7.9): check_claude_memory.sh's CLAUDE_HOMES glob, for no python3."""
     env = os.environ.get("CLAUDE_CONFIG_DIR")
     out, seen = [], set()
     for home in [Path.home() / ".claude", *([Path(env)] if env and os.path.isabs(env) else []), *sorted(Path.home().glob(".claude-*"))]:
@@ -117,6 +117,16 @@ def claude_homes() -> list[Path]:
             seen.add(real)
             out.append(home)
     return out
+
+
+def claude_user_settings() -> "Path | None":
+    """The user settings file Claude Code reads in this environment: the login's own, in $CLAUDE_CONFIG_DIR
+    where that is set, in place of ~/.claude's. None where the variable is relative, which names another
+    file in every directory. Parity (§7.9): check_claude_memory.sh's USER_HOME, which must work with no python3."""
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    if env and not os.path.isabs(env):
+        return None
+    return Path(env or Path.home() / ".claude") / "settings.json"
 
 
 def _claude_dirs(part: str) -> "tuple[list[Path], str | None]":
