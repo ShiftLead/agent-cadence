@@ -264,7 +264,7 @@ never a fake pass):
               commits cannot be found and its list names none of the row's files, the row says it was
               not checked: board, gates and sources read unknown on a PR that touches docs/, na on one
               that does not or that is merged and not in this clone, and ledger only says so. Where
-              git has the commits and cannot compare them, all four are unknown (TD-485). An item the PR leaves
+              git has the commits and cannot compare them, all five are unknown (TD-485). An item the PR leaves
               alone is never judged, and a People: fault only where the PR touches that line. A
               board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
               pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
