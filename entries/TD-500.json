@@ -3,20 +3,69 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-500",
+ "holder": null,
  "branch": "build-td-500",
  "pr": 641,
  "entered_at": "2026-12-30T20:08:58Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-500",
+   "to": "merge",
+   "head": "7995c9020e6ece436190f55021ad262f56f8fab8",
+   "run": {
+    "session": "ao-agent-cadence-build-td-500",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T20:08:58Z",
+    "ended": "2026-12-30T20:44:21Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1650755,
+      "cache_write": 96846,
+      "input": 44,
+      "output": 13501,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3751
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 355535,
+      "cache_write": 71850,
+      "input": 16,
+      "output": 7738,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4004
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-30T20:44:21Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "sent_back": 0,
@@ -25,5 +74,12 @@
  "spent_before": {
   "ao-agent-cadence-build-td-500": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "last_step": null,
+ "check_waits": null,
+ "merging": {
+  "head": "7995c9020e6ece436190f55021ad262f56f8fab8",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
