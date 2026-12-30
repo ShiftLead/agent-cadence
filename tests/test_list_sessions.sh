@@ -129,6 +129,32 @@ rm -f "$R/docs/session_index.md"
 (cd "$R" && CADENCE_REPO_ROOT="$R" bash "$TMP/tree/files/scripts/generate_session_index.sh" >/dev/null 2>&1); rc=$?
 [ $rc -eq 0 ] && head -1 "$R/docs/session_index.md" 2>/dev/null | grep -q "^# Claude Code session index — $R$" && [ ! -e "$TMP/tree/files/docs" ] \
     && ok "generate_session_index: no REPO argument — the repo CADENCE_REPO_ROOT names" || bad "gen CADENCE_REPO_ROOT rc=$rc: $(ls "$R/docs" "$TMP/tree/files")"
+# 4b. TD-487: the header names the command that makes the same index again, and it runs: a copy's from the copy's own
+# root, a pinned repo's through the launcher (a stand-in here, which names the repo as the launcher does), a blank
+# variable's as a copy's. Each case removes the index and runs what its header printed.
+CP="$TMP/a copy"; mkdir -p "$CP/docs" "$TMP/bin4"; cp -r "$DC/files/scripts" "$CP/"
+DC4="$P/$(py "print(L.munge(Path(sys.argv[1])))" "$CP")"; mkdir -p "$DC4"; cp "$OWN/$A.jsonl" "$DC4/"
+printf '#!/usr/bin/env bash\n[ "$1" = run ] && CADENCE_REPO_ROOT="$PWD" exec bash "%s/$2" "${@:3}"\n' "$TMP/tree/files/scripts" > "$TMP/bin4/agent-cadence"
+chmod +x "$TMP/bin4/agent-cadence"
+again() {  # again <case> <index> <root> <the command its header should name>: compare it, then run it from <root>
+    local cmd before; cmd=$(sed -n 's/^Generated .*; regenerate with `\(.*\)`\.$/\1/p' "$2" 2>&1); before=$(head -1 "$2" 2>&1); rm -f "$2"
+    [ "$cmd" = "$4" ] || { bad "4b $1: named '$cmd', not '$4'"; return; }
+    (cd "$3" && PATH="$TMP/bin4:$PATH" bash -c "$cmd") >/dev/null 2>&1
+    [ -n "$before" ] && [ "$(head -1 "$2" 2>&1)" = "$before" ] && ok "4b $1: the header's command makes the index again" || bad "4b $1: '$cmd' did not write it: $(head -1 "$2" 2>&1)"
+}
+(cd "$TMP" && env -u CADENCE_REPO_ROOT "$CP/scripts/generate_session_index.sh") >/dev/null 2>&1
+again "a copy" "$CP/docs/session_index.md" "$CP" "scripts/generate_session_index.sh"
+(cd "$TMP" && CADENCE_REPO_ROOT=$' \t' "$CP/scripts/generate_session_index.sh") >/dev/null 2>&1
+again "a blank variable" "$CP/docs/session_index.md" "$CP" "scripts/generate_session_index.sh"
+(cd "$R" && CADENCE_REPO_ROOT="$R" bash "$TMP/tree/files/scripts/generate_session_index.sh") >/dev/null 2>&1
+again "a pinned repo" "$R/docs/session_index.md" "$R" "agent-cadence run generate_session_index.sh"
+(cd "$TMP" && CADENCE_REPO_ROOT="$R" bash "$TMP/tree/files/scripts/generate_session_index.sh" "a copy" "" other) >/dev/null 2>&1
+cmd=$(grep -o 'regenerate with `.*`' "$TMP/a copy/docs/session_index.md")
+[ "$cmd" = "regenerate with \`agent-cadence run generate_session_index.sh $TMP/a\\ copy '' $TMP/other\`" ] \
+    && ok "4b arguments: kept, quoted, and a relative path made absolute" || bad "4b arguments: $cmd"
+(cd "$R" && PATH="$TMP/bin4:$PATH" bash -c "$(sed 's/^regenerate with `//; s/`$//' <<< "$cmd")") >/dev/null 2>&1; rc=$?
+[ $rc -eq 0 ] && head -1 "$CP/docs/session_index.md" | grep -q "^# Claude Code session index — $CP, $TMP/other$" \
+    && ok "4b arguments: the command runs from the repo's root" || bad "4b arguments rc=$rc: $(head -1 "$CP/docs/session_index.md")"
 
 # --- 5) TD-28: work on repo A done from a session in repo B — --mentioning finds it there,
 #        --roster reads the machine roster (cadence §9: canonicalized, deduped, gone paths skipped).
