@@ -104,6 +104,10 @@ case("a Decided: by someone not on People:", board((2, DEC)), board((2, ed(DEC, 
 case("a new open decide with no detail block", board((1, CAN)),
      board((1, CAN), (2, DEC.split("\n\n- ")[0] + "\n")), False, "board_edit.py add --board")
 case("a deleted open item", board((1, CAN), (2, OLD)), board((2, OLD)), False, "board_edit.py done")
+SHUT = ed(CAN, ("done", {"why": "x"}))
+case("TD-475: a deleted archived item", board((1, SHUT), (2, OLD)), board((2, OLD)), False, "an archived item deleted")
+case("TD-475: a deleted archived item beside another's close", board((1, SHUT), (2, OLD)), board((2, ed(OLD, ("done", {"why": "x"})))), False,
+     "an archived item deleted")
 case("editing an item's words in place", board((1, CAN)), board((1, CAN.replace("rotate the key", "rotate both keys"))), False,
      "not what the writers make")
 # TD-275: an item added and closed within the change is judged by its open form (the file less its Closed: line)

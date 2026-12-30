@@ -256,7 +256,8 @@ never a fake pass):
               `add` writes; one the PR both adds and closes its closed file less the Closed: line,
               judged as a new item (TD-275), so open and merged read alike. A close also rewrites
               links: the closed file's own, and each link to it in another item's file, open or
-              archived, is accepted as ledgerboard's relink() writes it (TD-346). An item the PR leaves
+              archived, is accepted as ledgerboard's relink() writes it (TD-346). An item deleted, open or
+              archived, fails, unless another file keeps its id (TD-475). An item the PR leaves
               alone is never judged, and a People: fault only where the PR touches that line. A
               board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
               pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
@@ -2475,10 +2476,11 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
     closed one is such a file closed through `done` (_added_and_closed, TD-275); a Decided:
     names who answered (rule 3); an open item gone from the head was deleted (the board closes, never deletes);
     an archived item never changes, but for its links to an item the change closes. Each item is judged with the
-    links that the change's closes rewrite (_closes(), TD-346). A closed item the head holds is one the change
-    names, so a base archive the change leaves alone is never read as deleted. ``asking`` is the Board of
-    _asking_tree() at the head, given in a moved repo alone, whose lines say who may answer; without one ``head``
-    says it."""
+    links that the change's closes rewrite (_closes(), TD-346). An archived item gone from the head was deleted
+    too, unless another file there keeps its id (§3.4.9, TD-475): so each Board holds the archived files the change
+    touches and every file that keeps the id of one taken out (_board_gone(), _twins_of()), or both hold them all.
+    ``asking`` is the Board of _asking_tree() at the head, given in a moved repo alone, whose lines say who may
+    answer; without one ``head`` says it."""
     lb = _lb()
     out = []
     moves = _closes(base, head)
@@ -2539,10 +2541,12 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
     for p, why in head.problems:
         if (p, why) not in old_problems and not p.endswith(lb.BOARD_README):
             out.append(("fail", f"{p}: {why} — board_edit.py add"))
-    for b in base.items:
-        if b.id is not None and b.id not in seen:
-            out.append(("fail", f"{b.path}: an item deleted — the board closes, never deletes: board_edit.py done "
-                                f"({b.words[:60]!r})"))
+    for b in [*base.items, *base.closed]:
+        if b.id is None or b.id in seen:
+            continue
+        what, cure = (("an item", "board_edit.py done") if b.closed is None
+                      else ("an archived item", "put its file back as it was"))
+        out.append(("fail", f"{b.path}: {what} deleted — the board closes, never deletes: {cure} ({b.words[:60]!r})"))
     if head.form:
         out += _people_check(base, head)
     return out
@@ -3014,15 +3018,21 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
     return "pass", msg
 
 
-def _twins_of_gone(root: str, sha: str, files: list[str]) -> list[str]:
-    """The archived files at ``sha`` that hold an item whose other file, among ``files``, is not there: _board_tree()
+def _board_gone(root: str, old: str, new: str) -> list[str] | None:
+    """The files under the board's directory at ``old`` and not at ``new``, as git tells them: the forge names a file
+    it takes for renamed by its new name alone, and one item's file is much like another's (TD-475). None when git
+    cannot compare the two."""
+    out = git(["diff", "--no-renames", "--diff-filter=D", "--name-only", "-z", old, new, "--", BOARD_DIR + "/"], cwd=root)
+    return None if out is None else [p for p in out.split("\0") if p]
+
+
+def _twins_of(root: str, sha: str, gone: list[str]) -> list[str]:
+    """The archived files at ``sha`` that hold an item one of ``gone``, the files taken out, held too: _board_tree()
     reads no archived file it is not told of, and without the copy that stays, taking the extra one out would read as
     an item deleted (TD-466)."""
-    pre = BOARD_DIR + "/"
-    listed = git(["ls-tree", "-r", "-z", "--name-only", sha, pre], cwd=root)
-    there = {p for p in (listed or "").split("\0") if p}   # an unreadable one is _board_tree()'s to report
-    gone = {f.rsplit("/", 1)[-1] for f in files if f.startswith(pre) and f not in there}
-    return sorted(p for p in there if p.startswith(f"{pre}{_lb().BOARD_ARCHIVE}/") and p.rsplit("/", 1)[-1] in gone)
+    listed = git(["ls-tree", "-r", "-z", "--name-only", sha, f"{BOARD_DIR}/{_lb().BOARD_ARCHIVE}/"], cwd=root)
+    names = {f.rsplit("/", 1)[-1] for f in gone}   # an unreadable listing is _board_tree()'s to report
+    return sorted(p for p in (listed or "").split("\0") if p and p.rsplit("/", 1)[-1] in names)
 
 
 def _dropped_twins(base: Any, base_t: dict[str, str], head_t: dict[str, str]) -> list[str]:  # a ledgerboard Board
@@ -3059,7 +3069,10 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     old, new, why = pr_ends(pr, root)
     if why or old is None or new is None:
         return row("board", "unknown", why or "no base or no head commit to read the board at")
-    read = [*files, *_twins_of_gone(root, new, files)]
+    gone = _board_gone(root, old, new)
+    if gone is None:
+        return row("board", "unknown", f"git cannot say which board files went between {old[:7]} and {new[:7]}")
+    read = [*files, *gone, *_twins_of(root, new, gone)]
     base_t, head_t = _board_tree(root, old, read), _board_tree(root, new, read)
     if base_t is None or head_t is None:
         return row("board", "unknown", f"the board at {old[:7]} or {new[:7]} is unreadable")
