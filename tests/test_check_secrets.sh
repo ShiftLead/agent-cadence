@@ -123,6 +123,8 @@ c=$(git -C "$R" rev-parse HEAD); d=$(git -C "$R" rev-parse origin/main)
 grep -qF "run \`$R/scripts/check_secrets.py $c ^$d\`" <<< "$out" && ok "6c the hook's own line gives the command too" || bad "6c $out"
 out=$(cd "$R" && CADENCE_REPO_ROOT="$R" scripts/git-hooks/pre-push origin url <<< "refs/heads/x $c refs/heads/x $(printf '0%.0s' {1..40})" 2>&1); rc=$?
 [ "$rc" = 0 ] && grep -qF "run \`agent-cadence run check_secrets.py $c ^$d\`" <<< "$out" && ok "6c2 ... with the launcher's word in a pinned repo" || bad "6c2 rc=$rc $out"
+out=$(cd "$R" && CADENCE_REPO_ROOT=$' \t' scripts/git-hooks/pre-push origin url <<< "refs/heads/x $c refs/heads/x $(printf '0%.0s' {1..40})" 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -qF "run \`$R/scripts/check_secrets.py $c ^$d\`" <<< "$out" && ok "6c3 ... and the script's own path where the variable is blank (TD-476)" || bad "6c3 rc=$rc $out"
 rm "$R/scripts/check_secrets.py"; branch "$R" noscript; add "$R" n; push "$R" -q origin noscript
 [ "$rc" = 0 ] && grep -qF "not scanned for secrets: no check_secrets.py beside this hook. The push goes on." <<< "$out" \
   && grep -qF "these commits were not scanned (cadence.md §7.20): $(git -C "$R" rev-parse HEAD) ^$d" <<< "$out" \

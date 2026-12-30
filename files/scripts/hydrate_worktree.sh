@@ -968,8 +968,9 @@ if [[ "$MODE" == hook ]]; then
             MISSING+=("$path")
         done < "$PARSED"
     fi
-    # run from a pin, $0 is the cached tree's copy, which gc removes after a bump: name the word (TD-164)
-    if [[ -n "${CADENCE_REPO_ROOT:-}" ]]; then SELF="agent-cadence run hydrate_worktree.sh"; else SELF="$0"; fi
+    # run from a pin, $0 is the cached tree's copy, which gc removes after a bump: name the word (TD-164).
+    # Parity: cadence_config.py script_command()
+    if [[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]]; then SELF="agent-cadence run hydrate_worktree.sh"; else SELF="$0"; fi
     if [[ ${#MISSING[@]} -gt 0 ]]; then
         echo "⚠ This worktree is missing ${#MISSING[@]} thing(s) git does not track: ${MISSING[*]}"
         echo "  Run: $SELF '$WT'"

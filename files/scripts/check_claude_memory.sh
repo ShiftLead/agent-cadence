@@ -95,8 +95,8 @@ REPO_ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || 
 #   - an escaped quote inside the value — `[^"]*` stops at the backslash and
 #     yields a truncated path, so a trailing backslash is unparsable, not used.
 DEFAULT_MEM_DIR="$REPO_ROOT/docs/claude-memory"
-# the hydrate command a hint names: a pinned repo has no scripts/ copy (TD-164)
-if [ -n "${CADENCE_REPO_ROOT:-}" ]; then HYDRATE="agent-cadence run hydrate_worktree.sh"; else HYDRATE="scripts/hydrate_worktree.sh"; fi
+# the hydrate command a hint names: a pinned repo has no scripts/ copy (TD-164). Parity: cadence_config.py script_command()
+if [[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]]; then HYDRATE="agent-cadence run hydrate_worktree.sh"; else HYDRATE="scripts/hydrate_worktree.sh"; fi
 mem_setting=""; mem_setting_src=""; mem_setting_unparsed=""; mem_setting_ambiguous=""
 mem_setting_badjson=""; mem_setting_decoy=""
 for f in "$REPO_ROOT/.claude/settings.local.json" "$REPO_ROOT/.claude/settings.json" "$HOME/.claude/settings.json"; do

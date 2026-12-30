@@ -710,9 +710,9 @@ done < <(git for-each-ref --format='%(refname:short) %(objectname)' refs/heads/)
 
 stop_asking
 
-# a pinned repo has no scripts/ copy: name the launcher's word (TD-164). Parity: git-hooks/post-merge
-# names the command the same way when it has to stop this script.
-if [[ -n "${CADENCE_REPO_ROOT:-}" ]]; then self="agent-cadence run reap_worktrees.sh"; else self="scripts/reap_worktrees.sh"; fi
+# a pinned repo has no scripts/ copy: name the launcher's word (TD-164). Parity: cadence_config.py
+# script_command(); git-hooks/post-merge names this command too, when it has to stop this script.
+if [[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]]; then self="agent-cadence run reap_worktrees.sh"; else self="scripts/reap_worktrees.sh"; fi
 
 # What a cut run says last, --quiet or not: silence would read as "nothing to remove".
 cut_line=""

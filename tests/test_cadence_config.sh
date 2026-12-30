@@ -416,6 +416,14 @@ named() { env "$@" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); impo
 got=$(cd "$DC/files/scripts" && grep -cE "(environ\.get\(|environ\[|getenv\()[\"']CADENCE_REPO_ROOT[\"']|[\"']CADENCE_REPO_ROOT[\"'] (not )?in " -- *.py | grep -v ':0$' | tr '\n' ' ')
 [ "$got" = "cadence_config.py:1 nudge_user_attention.py:1 " ] \
   && ok "19b no other Python script reads CADENCE_REPO_ROOT to decide it" || bad "19b read in: $got — name a printed command with cadence_config.script_command()"
+# 19c. each shell script that prints the launcher's word is a copy of that choice: one test for a blank value, and the parity row names it (TD-476)
+row=$(grep -F "script_command()" "$DC/files/docs/parity-pairs.md"); copies=0; wrong=""
+while IFS= read -r f; do
+    copies=$((copies+1))
+    grep -qF '[[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]]' "$DC/files/scripts/$f" || wrong+=" $f: another test for pinned;"
+    grep -qF "\`$f\`" <<< "$row" || wrong+=" $f: not in the row of parity-pairs.md;"
+done < <(cd "$DC/files/scripts" && grep -lE '^[^#]*="agent-cadence run ' -- *.sh git-hooks/*)
+[ "$copies" -gt 0 ] && [ -z "$wrong" ] && ok "19c the $copies shell copies test for pinned alike, and parity-pairs.md names each" || bad "19c $copies copies:$wrong"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

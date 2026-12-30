@@ -53,6 +53,8 @@ says() { grep -q "nothing was removed" <<< "$1" && grep -q "run: $2\$" <<< "$1" 
 says "$out" "scripts/reap_worktrees.sh" && ok "the stop line: a report, nothing removed, run scripts/reap_worktrees.sh" || bad "stop line: $out"
 out=$(cd "$R" && CADENCE_REPO_ROOT="$R" CADENCE_POST_MERGE_TIMEOUT=1 scripts/git-hooks/post-merge 2>&1)
 says "$out" "agent-cadence run reap_worktrees.sh" && ok "the stop line in a pinned repo: agent-cadence run reap_worktrees.sh, no path" || bad "pinned stop line: $out"
+out=$(cd "$R" && CADENCE_REPO_ROOT=$' \t' CADENCE_POST_MERGE_TIMEOUT=1 scripts/git-hooks/post-merge 2>&1)
+says "$out" "scripts/reap_worktrees.sh" && ok "the stop line with a blank CADENCE_REPO_ROOT: scripts/reap_worktrees.sh (TD-476)" || bad "blank stop line: $out"
 
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
