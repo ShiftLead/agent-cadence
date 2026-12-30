@@ -3246,7 +3246,7 @@ class _DocsTree(dict):
     A file git lists and cannot read raises Unreadable, naming it, when it is asked for: only one that is not there gives
     a KeyError, or None from get(), so no verdict takes a lost ledger or board for one with no gates (TD-488)."""
 
-    def __init__(self, root, sha):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
+    def __init__(self, root: str, sha: str) -> None:
         super().__init__()
         here = os.path.dirname(os.path.abspath(__file__))
         if here not in sys.path:
@@ -3265,7 +3265,7 @@ class _DocsTree(dict):
             if path:
                 dict.__setitem__(self, path, None)
 
-    def __getitem__(self, path):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
+    def __getitem__(self, path: str) -> str:
         if not dict.__contains__(self, path):
             raise KeyError(path)
         text = dict.__getitem__(self, path)
@@ -3396,10 +3396,10 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     if not root:
         return row("gates", "unknown", "no clone to read the gates' change from")
     old, new, why = _ends_as_it_stands(pr, root)
-    if why:
+    if why or old is None or new is None:
         # merged, the row only warns (below), so a commit out of reach is not checked, as the ledger row's
         return row("gates", _no_ends_status(pr, why),
-                   f"gates not checked: {why}")
+                   f"gates not checked: {why or 'no base or no head commit to read them at'}")
     base, head = _DocsTree(root, old), _DocsTree(root, new)
     if not (base.ok and head.ok):
         return row("gates", "unknown", f"the tree at {old[:7]} or {new[:7]} is unreadable")
