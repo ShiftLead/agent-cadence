@@ -10,10 +10,46 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Go": "build",
+  "Change something first": "build",
+  "Drop it": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "8941a99489bf-8de3e24774b8822a",
+  "ask": "Shall we build the check that keeps a worktree while any program is working in it, as the reviewed design describes?",
+  "context": "The design for running sessions is written as the person directed and reviewed (#615); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
+  "answers": {
+   "Go \u2014 a session records your Go and lands the design, and another then builds the check": "build",
+   "Change something first \u2014 you say what in your answer, and a session changes the design and asks you again": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Drop it \u2014 the home closes the entry and its pull request, and running sessions are looked for as today; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The clean-up of old worktrees can remove one that a session is using, when that session's login keeps its files in an unusual folder. As you asked, the design starts from git's list of worktrees and looks for a program working in each. It costs sessions no wait and no tokens. Past sessions are now TD-494.",
+   "rounds": [],
+   "open": "A terminal or editor left open in a worktree will keep it too. A session that works in a second worktree from its own folder is seen there only while a command runs; TD-507 is about that. Claude Code's own sandbox could not be tried here.",
+   "links": [
+    "[Pull request #615](https://github.com/ShiftLead/agent-cadence/pull/615)"
+   ],
+   "full": "The design for running sessions is written as the person directed and reviewed (#615); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
+   "recommend": "Go",
+   "because": "It follows your direction, the last design review found only minor points, and an independent judge agreed it is ready.",
+   "by": "ao-agent-cadence-build-td-492"
+  },
+  "at": "2026-12-30T18:53:20Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -146,37 +182,7 @@
    "at": "2026-12-30T18:53:20Z"
   }
  ],
- "intent": {
-  "person": "Paul",
-  "ask": "Shall we build the check that keeps a worktree while any program is working in it, as the reviewed design describes?",
-  "context": "The design for running sessions is written as the person directed and reviewed (#615); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
-  "answers": {
-   "Go \u2014 a session records your Go and lands the design, and another then builds the check": "build",
-   "Change something first \u2014 you say what in your answer, and a session changes the design and asks you again": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Drop it \u2014 the home closes the entry and its pull request, and running sessions are looked for as today; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "The clean-up of old worktrees can remove one that a session is using, when that session's login keeps its files in an unusual folder. As you asked, the design starts from git's list of worktrees and looks for a program working in each. It costs sessions no wait and no tokens. Past sessions are now TD-494.",
-   "rounds": [],
-   "open": "A terminal or editor left open in a worktree will keep it too. A session that works in a second worktree from its own folder is seen there only while a command runs; TD-507 is about that. Claude Code's own sandbox could not be tried here.",
-   "links": [
-    "[Pull request #615](https://github.com/ShiftLead/agent-cadence/pull/615)"
-   ],
-   "full": "The design for running sessions is written as the person directed and reviewed (#615); the counted verdict is Go, confirmed by an independent judge, and the Go is the person's",
-   "recommend": "Go",
-   "because": "It follows your direction, the last design review found only minor points, and an independent judge agreed it is ready.",
-   "by": "ao-agent-cadence-build-td-492"
-  },
-  "at": "2026-12-30T18:53:20Z",
-  "nonce": "8941a99489bf-8de3e24774b8822a",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
