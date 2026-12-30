@@ -8,7 +8,11 @@
  },
  "login": "eyecantell",
  "claims": {},
- "branches": {},
- "seen": "2026-12-30T02:25:48Z",
- "mark": "bce46f0992722d16"
+ "branches": {
+  "td-479-lost-ledger": {
+   "by": "ao-agent-cadence-build-td-479"
+  }
+ },
+ "seen": "2026-12-30T02:48:24Z",
+ "mark": "1c94599b323f2bb6"
 }
