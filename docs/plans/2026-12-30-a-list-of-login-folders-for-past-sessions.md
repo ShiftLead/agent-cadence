@@ -64,7 +64,7 @@ Proposed: **yes, there is a list, for past sessions.** It is read beside today's
 
 **Who writes it.** One launcher, never a person. It writes the whole file to a temporary file in the same directory and renames it into place, so a reader meets the old file or the new one. It makes the directory if it is missing. It writes at its start, when a login is added or forgotten, and when it finds that a home has come or gone, which it looks for from time to time; each time only if the content differs.
 
-**Which logins are in it.**
+**Which logins are in it.** A login's home is `folder`, and for Gemini CLI `folder/.gemini`, never `folder` alone; *there* and *missing* are said of the home.
 
 - A login goes in once its home is there. One that was never signed in may have none, and has no sessions.
 - A login in use stays in when its home goes missing, so that a missing listed home means something was there. The launcher needs no record of its own for this: it keeps the entry that the file it wrote last has. If that file is lost, it starts again from the homes that are there.
@@ -108,6 +108,7 @@ As today, only for a tool the repo's `agents` lists, and what was found in other
 | no home of Claude Code has a `projects/`, none of Gemini CLI's has a `tmp/`, or no home of the tool is there | *cannot see*, as today |
 
 - The container above is why `~/.claude` has its exception: its logins are elsewhere, and it would say *cannot see* for ever.
+- **A fault of the file**, below, is one that hides a Claude Code entry or could: the second and third rows, and the fourth on a `claude` entry.
 - **The line names the file, its `written_by` and the folder.** For a higher `format` it says to move the repo's pin, since the file is right and the reader old.
 - A listed folder that is an empty mount point reads as empty. Only a missing one is caught.
 
@@ -126,8 +127,8 @@ They are found from processes. Where there is a `/proc` the list can only add to
 |---|---|
 | `agent_sessions.py` | sections 2 to 4. The warnings that a tool's format has changed judge, for Gemini CLI, Codex and Grok Build, the newest settled session in all the homes read, and the other files of the home it is in, where today they look in one home; so an old login's old files do not warn for ever. With no such session, they are the files of the home that the variable names, or of the default where it is unset or relative, as today for Codex and Grok Build (but for a relative one; Gemini CLI's is always the default today). Claude Code's registers are judged each by itself, as today |
 | `list_sessions.py`, the resume line | for every tool, a session outside the default home names its own (`GEMINI_CLI_HOME=<folder> gemini --resume …`), and one in the default home drops a variable that names another, as Claude Code's does today. It sets that variable and no other. A launcher may set more (ShiftLead sets a `HOME` for Grok Build), which is the launcher's to do |
-| `list_sessions.py --homes` (new) | prints the path of `tool-homes.json` and whether it is there, then a line for each home: the tool, the folder, where it was named, and *read*, *empty* or why not. Last, a `cannot see …` line for each reason section 3 gives, one that belongs to no home among them (a file that cannot be read, a relative variable), whatever the repo's `agents` lists |
-| the sweep's transcript scan (`stranded-work.md`) | takes Claude Code's folders from `--homes`, in place of a list written out in the procedure. Its report carries each `cannot see` line for Claude Code or for the file, so a short scan is never told as a whole one |
+| `list_sessions.py --homes` (new) | prints the path of `tool-homes.json` and whether it is there, then a line for each home: the tool, the folder, where it was named, and *read*, *empty* or why not. Last, a `cannot see …` line for each reason section 3 gives, one that belongs to no home among them (a file that cannot be read, a relative variable), whatever the repo's `agents` lists. A tool that `agents` leaves out, with no home there and none that the file, a setting or its variable names, gets no such line: it is not installed |
+| the sweep's transcript scan (`stranded-work.md`) | takes Claude Code's folders from `--homes`, in place of a list written out in the procedure. Its report carries each `cannot see` line for Claude Code, and each for a fault of the file, so a short scan is never told as a whole one |
 | the memory guard | looks for stray notes in the file's Claude Code homes too, since it asks `claude_homes()`. It warns of a fault of the file, since it then looks in fewer folders, and not of a listed home that is missing, which the session list says. Its stand-in for a machine with no Python keeps to today's folders |
 | `check_tmp.py` | a temporary directory inside any of these homes is refused, as one inside `~/.claude` is today. It asks for the homes only when it is about to clean a directory, and where the file cannot be read it goes by the others and says so then |
 | the anchor guard, the reaper, the sweep row, the memory harvest | no change of their own |
