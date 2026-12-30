@@ -105,6 +105,7 @@ idle "a disable that trails code" "import os  # ruff: disable[F401]\n$E\n"
 idle "a disable that trails the line before" "X = 1  # ruff: disable[F401]\nimport os\n$E\n"
 idle "an ignore after another comment on a line with no code" '# a word  # ruff: ignore[F401]\nimport os\n'
 idle "an indented one" 'if 1:\n    # a word  # ruff: ignore[F401]\n    import os\n'
+holds "an ignore after one whose list ruff cannot read" ignore 'import os  # ruff: ignore[F401.]  # ruff: ignore[F401]\n'
 holds "a file-ignore below the code" file-ignore 'import os\n# ruff: file-ignore[F401]\n'
 holds "one inside brackets, in the first column" file-ignore 'from os import (\n# ruff: file-ignore[F401]\n    path,\n)\n'
 holds "an indented disable" disable "if 1:\n    # ruff: disable[F401]\n    import os\n    $E\n"
@@ -167,6 +168,37 @@ whole = {"# ruff: noqa- # ruff: noqa": set(), "# ruff: noqa: F401. # ruff: noqa:
 wrong += [c for c, want in whole.items() if wide(c) != want]
 sys.exit(f"read wrongly: {wrong}" if wrong else 0)
 P
+# 5k. an excuse in brackets counts where ruff can read its whole list, for the items that are codes: each form and list by both (TD-497)
+out=$(python3 - "$DC/files/scripts" "$TMP/lists" <<'P'
+import json, os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import lint
+root = sys.argv[2]
+os.mkdir(root)
+F, B, E = {"F401"}, {"F401", "E711"}, {"E711"}
+lists = {"F401": F, "F401,": F, "F401 ,": F, " F401\t,\x0b": F, "F401\xa0,\u2003E711": B, "F401,E711,": B, "F401, e711": F, "F401, \xe9": F, "F401, a:b-c_9": F, "F401, no-such-rule": F, "F401, F401:": F, "F401:, E711": E, "F401-, E711": E}
+lists |= dict.fromkeys(["F401.", "F401:", "F401-", "F401_", "F401\xe9", "F401E711", "F401 E711", "F401, E711.", "F401,,E711", "F401,,", ",F401", "", ",", "F401;E711", "F401/E711", "F401 why", "F401 # why", "F401, 'E711'", "F401, (E711)",
+                        "F401, E*", "F401, 9", "F401, _a", "F401, -a", "F401, :a", "[F401", "F401\u200b"], set())
+cases = []
+for said, want in lists.items():
+    for form, text in {"ignore": "import os  # ruff: ignore[{0}]\nY = X == None  # ruff: ignore[{0}]\n", "file-ignore": "# ruff: file-ignore[{0}]\nimport os\nY = X == None\n",
+                       "disable": "# ruff: disable[{0}]\nimport os\nY = X == None\n# ruff: enable[{0}]\n"}.items():
+        name = f"f{len(cases)}.py"
+        with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+            f.write(text.format(said))
+        cases.append((name, form, said, want))
+p = subprocess.run(["ruff", "check", "--isolated", "--no-cache", "--select", "F401,E711", "--output-format", "json", root], capture_output=True, text=True)
+left = {(os.path.basename(d["filename"]), d["code"]) for d in json.loads(p.stdout)}
+tool = lint.Ruff(root, {"rule": {}}, {"drops": [], "tiers": []})
+wrong = []
+for name, form, said, want in cases:
+    unread, ruff = tool.scan([name]), {c for c in B if (name, c) not in left}
+    read = {c for _, c in tool.wide}
+    if unread or not ruff == read == want:
+        wrong.append(f"{form}[{said!a}]: ruff obeys {sorted(ruff)}, lint.py reads {sorted(read)}, the test wants {sorted(want)}")
+print("\n".join(wrong) or "OK")
+P
+); rc=$?; [ "$out" = OK ] && ok "5k each list in brackets is read as ruff reads it, in each form" || bad "5k"
 g reset -q --hard "$(g rev-list --max-parents=0 HEAD)"; g update-ref refs/remotes/origin/main HEAD
 printf '# ruff: noqa: F401\nimport os\n' | put src/b.py
 save x -m "Lint-change: a made file"; passes "5b with the trailer it passes"; g update-ref refs/remotes/origin/main HEAD
