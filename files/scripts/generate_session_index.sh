@@ -23,6 +23,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # the script's own parent is no repo), else the checkout this copy sits in. The same test says how
 # the header names this script (TD-487). Parity: cadence_config.py script_command()
 if [[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]]; then self="agent-cadence run generate_session_index.sh"; ROOT="$CADENCE_REPO_ROOT"; else self="scripts/generate_session_index.sh"; ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"; fi
+# The header's command makes this same index: this run's arguments, quoted for a shell, each path made
+# absolute, since cron runs this from elsewhere. It says where to run it: REPO may be another repo.
+ARGS=()
+for a in "$@"; do
+    case "$a" in ""|/*) ;; *) a="$PWD/$a" ;; esac
+    ARGS+=("$a"); self+=" $(printf '%q' "$a")"
+done
+set -- ${ARGS[@]+"${ARGS[@]}"}
 REPO="${1:-$ROOT}"
 OUT="${2:-$REPO/docs/session_index.md}"
 PY="${PYTHON:-python3}"
@@ -35,17 +43,11 @@ for r in "${@:3}"; do
     REPO_ARGS+=(--repo "$r")
     REPO_LIST="$REPO_LIST, $r"
 done
-# The header's command makes this same index: this run's arguments, quoted for a shell, a relative path
-# made absolute, since a reader runs it from the repo's root and cron from elsewhere.
-for a in "$@"; do
-    case "$a" in ""|/*) ;; *) a="$PWD/$a" ;; esac
-    self+=" $(printf '%q' "$a")"
-done
 
 {
     echo "# Claude Code session index — $REPO_LIST"
     echo
-    echo "Generated $(date -u '+%Y-%m-%d %H:%M UTC') by \`generate_session_index.sh\` (cron) — do not edit; regenerate with \`$self\`."
+    echo "Generated $(date -u '+%Y-%m-%d %H:%M UTC') by \`generate_session_index.sh\` (cron) — do not edit; regenerate in \`$ROOT\` with \`$self\`."
     echo
     "$PY" "$SCRIPT_DIR/list_sessions.py" "${REPO_ARGS[@]}" --days 30 --format md
 } > "$TMP"
