@@ -149,7 +149,7 @@ judged() { local want=$1 words=$2 label=$3 out rc r; shift 3
   git -C "$O" add -A; git -C "$O" commit -qm case
   out=$(lp "$O" --check --since held 2>&1); rc=$?; r=$(row "$O" "$@")
   if [ "$want" = FAIL ]; then
-    [ $rc = 1 ] && grep -qF "⚠ the ledger lost $words:" <<<"$out" && [ "${r%%|*}" = fail ] && grep -qF "the ledger lost $words:" <<<"$r"
+    [ $rc = 1 ] && grep -qF "⚠ the ledger lost $words:" <<<"$out" && [ "${r%%|*}" = fail ] && grep -qF "this PR loses entries: the ledger lost $words:" <<<"$r"
   else
     [ $rc = 0 ] && ! grep -q "ledger lost" <<<"$out$r" && [ "${r%%|*}" != fail ] && grep -q "ledger fields checked" <<<"$r"
   fi && ok "open entry: $label" || bad "open entry: $label: rc=$rc $out / $r"
@@ -176,6 +176,13 @@ planned "W.plan_number(led, [('$NOID', 'TD-008', None)])"
 judged PASS "" "a number given to an entry with none passes" $D/$NOID $D/TD-008.md
 planned "W.plan_archive(led, 'TD-003', 'done')"
 judged PASS "" "one archived passes" $D/TD-003.md $D/archive/TD-003.md
+planned "W.plan_renumber(led, 'TD-003', 'TD-009')"; planned "W.plan_archive(led, 'TD-009', 'done')"
+judged PASS "" "one renumbered and archived in one edit passes" $D/TD-003.md $D/archive/TD-009.md
+planned "W.plan_reopen(led, 'TD-001', 'again')"; sed -i '1s/one/three/' "$O/$D/TD-001.md"; git -C "$O" rm -q $D/TD-003.md
+judged FAIL TD-003 "one reopened does not stand for it, given its title" $D/TD-003.md $D/TD-001.md $D/archive/TD-001.md
+mkdir -p "$O/old"; git -C "$O" mv $D old/ledger; git -C "$O" commit -qm whole; r=$(row "$O" old/ledger/README.md); git -C "$O" checkout -q -B main held
+[ "${r%%|*}" = fail ] && grep -qF "the ledger lost TD-002, TD-003, $NOID: " <<<"$r" && grep -qF "archive\`, once it has a number" <<<"$r" \
+  && ok "open entry: the whole ledger moved away fails the row, naming each" || bad "whole ledger: $r"
 # two of one title, one of them renumbered: the other is still lost
 one TD-005 three Open > "$O/$D/TD-005.md"; git -C "$O" add -A; git -C "$O" commit -qm twin; git -C "$O" branch -f held
 planned "W.plan_renumber(led, 'TD-003', 'TD-009')"; git -C "$O" rm -q $D/TD-005.md

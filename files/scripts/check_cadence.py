@@ -1442,10 +1442,10 @@ def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # n
         return [], "ledger fields not checked: no ledger.py beside this script"
     from pathlib import Path
     text, arch, damage, (lp, ap) = ledger_pair_at(L, root, new)
-    if text is None:
-        return [], ""  # the PR removes the ledger: nothing to check
     before, before_arch, _, (bp, _) = ledger_pair_at(L, root, old)
     before = before or ""
+    if text is None:   # the PR removes the ledger: nothing to check but what it held open (TD-499)
+        return [r["text"] for r in L.open_loss_flags("", "", before, before_arch)], ""
     # TD-179: what the archive held at the merge-base and holds nowhere now, in either layout
     lost = L.archive_loss_flags(text, arch, before, before_arch)
     lost += L.open_loss_flags(text, arch, before, before_arch)   # and what the ledger held open (TD-499)

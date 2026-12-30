@@ -185,7 +185,7 @@ never a gate (cadence.md §7): ``--check`` is what lets a caller choose to gate 
 (``ledgerboard.ledger``'s ``run_report``, TD-216): this script finds the ledger and resolves the
 ``<repo>#TD-n`` ids the package names (its exit 3, ``needs:``) through the roster, as its ``--resolved``
 file, until none is needed. Their ``--json`` is one line. ``--check`` stays this script's: its ``--since``
-reads a git ref, and it adds the prose-wait, Ask, archive-loss, canonical-form and id flags to the package's.
+reads a git ref, and it adds the prose-wait, Ask, archive-loss, open-loss, canonical-form and id flags to the package's.
 The reports, ``fmt``, ``set``, ``note``, ``edit``, ``archive``, ``reopen``, ``new`` and ``renumber`` (TD-188) exit by the
 package's table: 0 ok, 1 refused, 2 usage or unreadable, 3 needs (an id the run could not resolve, or an archive's
 cross-repo successor), 4 a write failed, every file restored. ``--check`` exits 1 when an error flag stands.
@@ -938,7 +938,8 @@ def open_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archi
     """TD-499: an entry leaves the ledger only for the archive (cadence.md §2.8). Each one open at REF that is now in
     neither is lost: one error (kind open-loss) names them all, one with no number yet by its file. Read by number, not
     by file, so a ``--split`` loses nothing. A renumber, and a number given to an entry with none, leave no line that says
-    so: each is known by the title it keeps, on an entry whose number REF does not hold, one such entry for each."""
+    so: each is known by the title it keeps, on an entry whose number REF does not hold, one such entry for each.
+    Another entry written under the number of one that went is not told from an edit of it: that is review's."""
     held = LB.heading_nums(old_ledger) | LB.heading_nums(old_archive)
     here = LB.heading_nums(ledger) | LB.heading_nums(archive)
     files = {m["file"] for m in LB.UNNUMBERED_RE.finditer(ledger)}
@@ -953,9 +954,10 @@ def open_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archi
             lost.append(name)
     if not lost:
         return []
+    first = "" if all(I.shaped(n) for n in lost) else ", once it has a number"
     return [{"level": "error", "id": None, "field": None, "kind": "open-loss", "standing": False,
              "text": f"{OPEN_LOST}{', '.join(lost)}: an open entry is never deleted, so restore it from the ref the edit "
-                     "started at, and close it with `ledger.py archive` (`--dropped` where it is not to be done); one "
+                     f"started at, and close it with `ledger.py archive`{first} (`--dropped` where it is not to be done); one "
                      "given another number keeps its title in that pull request (cadence.md §2.8)"}]
 
 
