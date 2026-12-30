@@ -357,4 +357,17 @@ says "with no marker: F841 1, at src/a.py:2" && ok "12e nor is a bare one that h
 for i in 1 2 3 4 5 6 7; do echo 'X = 1  # noqa: F841'; done | put src/a.py; run --fix-stale
 says "F841 7, at src/a.py:1, src/a.py:2, src/a.py:3, src/a.py:4, src/a.py:5, src/a.py:6, src/a.py:7" && ok "12f every line is named, however many" || bad "12f"
 
+# 12g. a code of an excuse that ruff cannot read goes unobeyed, and is said all the same (TD-484)
+unsaid() {   # unsaid NAME LINE AFTER SAID [COMMAND]: the line becomes AFTER, and what went from it is SAID, or nothing where that is empty
+  put src/a.py <<< "$2"; run "${5:---baseline}"
+  is src/a.py "$3" "12g $1: the line"
+  if [ -n "$4" ]; then says "with no marker: $4, at src/a.py:1"; else ! says "no marker"; fi && ok "12g $1: what is said" || bad "12g $1: what is said"
+}
+unsaid "the first of two codes" 'import os  # noqa: T201, F401. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "T201 1"
+unsaid "each once, and by name" 'import os  # noqa: T201, E711, T201. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "E711 1, T201 1"
+unsaid "one that the new excuse names is not lost" 'import os  # noqa: F401. debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' ""
+unsaid "one that stays in the reason is not lost" 'import os  # noqa: S3Client is slow' 'import os  # noqa: F401 - S3Client is slow [cadence-baseline: F401]' ""
+unsaid "after a bare one too" 'import os  # noqa T201 debug' 'import os  # noqa: F401 debug [cadence-baseline: F401]' "T201 1"
+unsaid "where the whole excuse goes, less what its marker names" 'X = 1  # noqa: T201, F401. debug [cadence-baseline: F401]' 'X = 1' "T201 1" --fix-stale
+
 finish
