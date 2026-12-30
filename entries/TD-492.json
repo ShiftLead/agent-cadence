@@ -3,18 +3,18 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-492",
+ "holder": null,
  "branch": "build-td-492",
  "pr": 615,
  "entered_at": "2026-12-30T19:03:01Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Go \u2014 a session records your Go and lands the design, and another then builds the check",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -153,6 +153,77 @@
    "to": "build",
    "head": null,
    "at": "2026-12-30T19:03:01Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-492",
+   "to": "merge",
+   "head": "9c61f7ee8dd82e01a29519ce4972615287db7ff5",
+   "run": {
+    "session": "ao-agent-cadence-build-td-492",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:41:59Z",
+    "ended": "2026-12-30T20:08:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1984777,
+      "cache_write": 112617,
+      "input": 48,
+      "output": 9978,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4977
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 481390,
+      "cache_write": 79379,
+      "input": 20,
+      "output": 10389,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4696
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 230,
+      "output": 129869,
+      "cache_read": 19854839,
+      "cache_write": 521208,
+      "turns": 90,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.7389
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 290,
+      "output": 252770,
+      "cache_read": 13780029,
+      "cache_write": 1366059,
+      "turns": 130,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.3705
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-30T20:08:27Z"
   }
  ],
  "intent": null,
@@ -188,6 +259,11 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": null,
- "gate_after_merge": false
+ "merging": {
+  "head": "9c61f7ee8dd82e01a29519ce4972615287db7ff5",
+  "stage": "build",
+  "outcome": "work-pushed"
+ },
+ "gate_after_merge": false,
+ "last_step": null
 }
