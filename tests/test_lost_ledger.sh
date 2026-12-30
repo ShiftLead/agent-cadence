@@ -2,6 +2,7 @@
 # TD-479: the cadence check where git lists a ledger file and cannot read it, its object lost or damaged: that is not a
 # ledger that is not there. The `ledger` and `sources` rows are unknown, for a one-file ledger and for a split one; so is
 # the name a repo gives its entries (check_cadence.py ledger_names); the rank file is found by the listing (rank_file).
+# So is the `gates` row, for a file of the ledger or of the board, in a repo that has moved and in one that has not (TD-488).
 # And ledger.py's git_io(), which they read through: one lost file never hides another beside it.
 # Offline: temp git repos, a stub forge, a temp HOME; no date is judged (TD-24).
 set -u
@@ -209,7 +210,65 @@ held = commit({new: "# no number yet\n"})
 with broken(f"{held}:{new}"):
     expect("an entry with no number yet lost: the ledger row is unknown", "ledger", pull(held), "unknown", f"git cannot read {new} at {held}")
 
-# --- 3. git_io(): what one lost file does to the others of its directory
+# --- 3. the gates row: a question for the person taken away, where a file that says so is lost
+ASKS, ITEM = "**Blocked by:** decision (Pat)\n", "docs/user_attention/2026-01-01-0123abcd.md"
+BOARD = {"docs/user_attention/README.md": "# Board\n\nPeople: Pat\n", ITEM: "- [ ] **2026-01-01** (session x) — A note\n  Kind: fyi\n"}
+for name, path, top in (("a one-file ledger", V1, "# ledger\n\n"), ("a split ledger", f"{V2}/TD-001.md", "")):
+    shared = {**BOARD, "docs/z.md": "z\n"} | ({ARCH: "# archive\n"} if top else {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 2\n"})
+    base = repo(f"gates-{len(top)}", {path: top + entry("TD-001", ASKS), **shared})
+    head = commit({path: top + entry("TD-001")})
+    p = pull(head)
+    merged = {**p, "state": "merged"}
+    expect(f"{name}, whole: the gates row fails a question taken away", "gates", p, "fail", "TD-001", "decision (Pat)")
+    for how in (False, True):
+        said = "damaged" if how else "lost"
+        for end, sha in (("base", base), ("head", head)):
+            with broken(f"{sha}:{path}", how):
+                expect(f"{name} {said} at the {end}: the gates row is unknown, naming it", "gates", p, "unknown", f"git cannot read {path} at {sha}")
+    with broken(f"{head}:{path}"):
+        expect(f"{name} lost at the head of a merged pull request: unknown too", "gates", merged, "unknown", f"git cannot read {path} at {head}")
+    for other in (ARCH if top else f"{V2}/README.md", *BOARD):   # the same object at both ends
+        with broken(f"{head}:{other}"):
+            expect(f"{name}, {other} lost: the gates row is unknown", "gates", p, "unknown", f"git cannot read {other} at ")
+    with broken(f"{head}:docs/z.md"):
+        expect(f"{name}, a file no gate is read from lost: the gates row judges as ever", "gates", p, "fail", "TD-001")
+    git("checkout", "-q", "-f", "--detach", base)
+    git("rm", "-q", path)
+    away = commit({"b.md": "b\n"})
+    got = rowed("gates", pull(away, files=[path]))
+    check(f"{name}, the entry not there at the head: read as not there", got["status"] == "pass", got)
+
+moved = "# Ledger\n\nLedgerboard: 4\nPeople: Pat\n"
+base = repo("gates-moved", {f"{V2}/README.md": moved, f"{V2}/TD-001.md": entry("TD-001", ASKS)})
+head = commit({f"{V2}/TD-001.md": entry("TD-001")})
+p = pull(head)
+expect("a moved repo, whole: the gates row fails a question taken away", "gates", p, "fail", "TD-001")
+for sha in (base, head):
+    for path in ("README.md", "TD-001.md"):
+        with broken(f"{sha}:{V2}/{path}"):
+            expect(f"a moved repo's {path} lost at the {'base' if sha == base else 'head'}: unknown", "gates", p, "unknown", f"git cannot read {V2}/{path} at ")
+new = f"{V2}/unnumbered/2026-01-01-0123abcd.md"
+filed = commit({new: "# no number yet\n"}, on=base)
+for path in (f"{V2}/TD-001.md", new):   # one it is judged against, and its own
+    with broken(f"{filed}:{path}"):
+        got = C.classify_direct(os.getcwd(), filed, "bot: file", [new])
+        check(f"a direct commit of an entry with no number yet, {path} lost: it fails, naming it", got[0] == "fail" and f"git cannot read {path} at " in got[1], got)
+
+# the tree the verdicts read, walked whole
+repo("tree", {"docs/a.md": "a\n", "docs/b.md": "b\n"})
+git("update-index", "--add", "--cacheinfo", f"160000,{git('rev-parse', 'HEAD')},docs/theme")
+git("commit", "-qm", "a submodule")
+sha = git("rev-parse", "HEAD")
+got = C._DocsTree(os.getcwd(), sha).items()
+check("a submodule under docs/ is no file that is lost", got == [("docs/a.md", "a\n"), ("docs/b.md", "b\n")], got)
+with broken(f"{sha}:docs/b.md"):
+    try:
+        got = C._DocsTree(os.getcwd(), sha).items()
+    except C.Unreadable as e:
+        got = str(e)
+    check("a walk of the whole tree gives no lost file as one with no text", got == f"git cannot read docs/b.md at {sha}", got)
+
+# --- 4. git_io(): what one lost file does to the others of its directory
 repo("dir", {f"d/{n}.md": f"{n}\r\n" for n in "abcde"} | {"d/empty.md": ""})
 whole = {f"d/{n}.md": f"{n}\n" for n in "abcde"} | {"d/empty.md": ""}
 for how in (False, True):
