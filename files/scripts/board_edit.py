@@ -3,16 +3,16 @@
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
 """Write the attention board, the same way for every tool and every session (TD-036, TD-206, TD-263).
 
-    board_edit.py add    --board PATH --text TEXT [ledgerboard's add flags] [--no-commit] [--json]
-    board_edit.py snooze --board PATH --id ID --to YYYY-MM-DD
-    board_edit.py due    --board PATH --id ID --to YYYY-MM-DD
-    board_edit.py done   --board PATH --id ID [--why TEXT]
-    board_edit.py decide --board PATH --id ID --answer TEXT [--by NAME] [--delegate NAME] [--ledger DIR | --board-only]
-    board_edit.py reply  --board PATH --id ID --text TEXT [--by NAME]
+    board_edit.py add    [--board PATH] --text TEXT [ledgerboard's add flags] [--no-commit] [--json]
+    board_edit.py snooze [--board PATH] --id ID --to YYYY-MM-DD
+    board_edit.py due    [--board PATH] --id ID --to YYYY-MM-DD
+    board_edit.py done   [--board PATH] --id ID [--why TEXT]
+    board_edit.py decide [--board PATH] --id ID --answer TEXT [--by NAME] [--delegate NAME] [--ledger DIR | --board-only]
+    board_edit.py reply  [--board PATH] --id ID --text TEXT [--by NAME]
         [--tool NAME] [--session NAME] [--today YYYY-MM-DD] [--no-commit] [--json]
-    board_edit.py fmt    --board PATH
-    board_edit.py list   --board PATH [--json]
-    board_edit.py show   --board PATH [--hidden]
+    board_edit.py fmt    [--board PATH]
+    board_edit.py list   [--board PATH] [--json]
+    board_edit.py show   [--board PATH] [--hidden]
 
 The action comes first. A wrapper (TD-213): every write is ledgerboard's board writer's (``ledgerboard/board.py``,
 the vendored ShiftLead/ledgerboard v3.0 — the board is a directory of item files, ``<id>.md``, closed ones under
@@ -22,8 +22,11 @@ commit under cadence.md §4.5's fixed message — and three things of the cadenc
 person-session refusal on a decide lift, and ``reply``'s ``--by`` defaulting to the one ``People:`` name.
 
 ``--board`` is the board: its directory (``docs/user_attention/``) or the stub beside it
-(``docs/user_attention.md``), which name one board. A write needs a v3 board; a v2 board file is refused with
-``board.py``'s ``not a v3 board: a v2 board (split first: board.py split)``. ``list`` and ``show`` read either.
+(``docs/user_attention.md``), which name one board. Left out, it is the board at the top of the git work tree the
+command is run in, from a subdirectory too: that directory, or the one file where only that is there (TD-490). With
+neither there, or outside a git work tree, the command is refused, exit 2, and asks for ``--board``. A write needs a
+v3 board; a v2 board file is refused with ``board.py``'s ``not a v3 board: a v2 board (split first: board.py
+split)``. ``list`` and ``show`` read either.
 
 add     a new item file, as ledgerboard's ``item_file()`` writes it, its id drawn (or ``--id``); the flags
         are ``board.py``'s (``--kind``, ``--text``, ``--context``, ``--due``, ``--answer`` repeated,
@@ -74,8 +77,8 @@ this message (cadence.md §4.5, TD-083) — or, where the forge takes a direct p
 ``ALLOW_MAIN_PUSH=1``.
 
 Exit, by ledgerboard's one table for its writers (SPEC *The board writer*; TD-215): 0 written (and committed);
-1 refused; 2 usage (a bad ``--today``, a ledger that cannot be used, a retired flag or command); 4 a write or git
-failed (the files are restored). It never exits 3, the ledger writer's ``needs``.
+1 refused; 2 usage (a bad ``--today``, a ledger that cannot be used, no board found and no
+``--board``, a retired flag or command); 4 a write or git failed (the files are restored). It never exits 3, the ledger writer's ``needs``.
 """
 from __future__ import annotations
 
@@ -106,6 +109,8 @@ RETIRED = {
               "single file to replay a conflict into — keep both sides' item files",
 }
 RETIRED_FLAGS = ("--line", "--expect")
+BOARD_HELP = (f"the board: its directory, or the stub beside it (list and show: a one-file board too). Default: "
+              f"{LB.BOARD_DIR}/ at the top of the git work tree you are in, or {LB.BOARD_V2_PATH} where only that is there")
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -118,6 +123,25 @@ def _root(board: Path) -> Path:
     if r.returncode != 0:
         raise Refused(f"{board} is not in a git work tree (pass --no-commit to write only)")
     return Path(r.stdout.strip())
+
+
+def _default_board() -> Path:
+    """The board of an action given no ``--board`` (TD-490): the one at the top of the work tree this is run in, and
+    nothing else's: no environment variable is read, and there is no fall back to the current directory, since this
+    writes. Refused where there is no work tree, or no board in it."""
+    try:
+        r = _git(Path(), "rev-parse", "--show-toplevel")
+        top, why = r.stdout.rstrip("\n") if r.returncode == 0 else "", r.stderr.strip()
+    except (OSError, subprocess.SubprocessError) as e:
+        top, why = "", str(e)
+    if not top:
+        raise Refused(f"no git work tree here to find the board in: name the board with --board ({why})")
+    board, one_file = Path(top, LB.BOARD_DIR), Path(top, LB.BOARD_V2_PATH)
+    if board.is_dir():
+        return board
+    if one_file.is_file():
+        return one_file
+    raise Refused(f"no board at {board}/ or {one_file}: name the board with --board")
 
 
 def _clean(root: Path, paths: list[str]) -> None:
@@ -186,7 +210,6 @@ def _decide_help() -> str:
     and not one refusal at a time (TD-348). The word limit and the detail's parts are ledgerboard's own names."""
     *parts, last = LB.DECIDE_NEEDS
     return f"""add --kind decide needs all of these, and is refused without any one:
-  --board     the board, as for every action
   --text      one plain question of at most {LB.SENTENCE_WORDS} words, ending in ?, with no code in it
   --due       YYYY-MM-DD
   --answer    two or more, each saying who acts (I'll…, you…, a session…) and none
@@ -194,6 +217,9 @@ def _decide_help() -> str:
   --detail    a JSON object with at least {', '.join(parts)} and {last}
 In a repo whose ledger declares Ledgerboard: 4, add takes --kind fyi alone, with no --due: a question
 or a step for the person is on its ledger entry, by ledger.py ask, step or new.
+
+--board may be left out, as for every action: it is then the board of the git work tree you are in,
+{LB.BOARD_DIR}/ at its top.
 
 --default N is optional: the 0-based index of the answer you recommend; it writes the
 ' (default)' mark. A form (Hold: <note>) is refused as the default: put it first, leave --default out,
@@ -213,13 +239,14 @@ head alone, is refused. A reply that begins so fills the form, and is the decide
 undecided decide or look, or a watch with the look's pair; any other words are a reply."""
 
 
-def _parse(argv: list[str]):  # noqa: ANN202  [cadence-baseline: ANN202]
+def _parse(argv: list[str]) -> argparse.Namespace:
     ap = LBB.parser()
     ap.prog = "board_edit.py"
     ap.description = __doc__.split("\n", 1)[0]
     ap.epilog = _decide_help()
     ap.formatter_class = argparse.RawDescriptionHelpFormatter  # the epilog's lines as written
     ap.add_argument("--no-commit", action="store_true", help="a write: write the files only")
+    next(o for o in ap._actions if o.dest == "board").help = BOARD_HELP  # board.py's own text names no default
     ap.set_defaults(tool=TOOL)
     a = ap.parse_args(argv)
     if a.action not in ACTIONS:
@@ -235,6 +262,11 @@ def _parse(argv: list[str]):  # noqa: ANN202  [cadence-baseline: ANN202]
         extra.append("no_commit")
     if extra:
         ap.error(f"{a.action} does not take {', '.join('--' + e.replace('_', '-') for e in extra)}")
+    if a.board is None:
+        try:
+            a.board = str(_default_board())
+        except Refused as e:
+            ap.error(f"{a.action}: {e}")
     needs = [o for o in LBB.NEEDS_OPT[a.action] if not (a.action == "reply" and o == "by")]  # by: the People: default
     missing = [o for o in needs if getattr(a, o) in (None, [])]
     if missing:

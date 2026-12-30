@@ -219,7 +219,38 @@ git -C "$V2" add -A; git -C "$V2" commit -qm v2; cp "$V2/docs/user_attention.md"
   && ok "a write to a v2 board: refused, split first" || bad "v2 write rc=$rc: $(cat "$TMP/err")"
 "$EDIT" list --board "$V2/docs/user_attention.md" | grep -q "a v2 item" && ok "list still reads a v2 board" || bad "list v2: $("$EDIT" list --board "$V2/docs/user_attention.md" 2>&1)"
 
-# --- 10) the SYNC contract: shipped executable, and sync.sh lists it
+# --- 10) TD-490: with no --board, the board is the one at the top of the work tree the command is run in
+RD="$TMP/rd"; mkboard "$RD" "People: Pat"; mkdir -p "$RD/sub/deep"; RD=$(cd "$RD" && pwd -P)
+# in_dir <dir> <args…>: board_edit.py run there; its output in $out, its exit status in $rc.
+in_dir() { local d="$1"; shift; out=$(cd "$d" && "$EDIT" "$@" 2>&1); rc=$?; }
+for d in "$RD" "$RD/sub/deep"; do
+  in_dir "$d" list; [ $rc = 0 ] && grep -q "plain item" <<<"$out" && ok "list with no --board, in ${d#"$RD"}/: the repo's board" || bad "list, no --board, in $d rc=$rc: $out"
+  in_dir "$d" add --kind fyi --text "a note from ${d##*/}."; id=$(grep -oE "[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}" <<<"$out" | head -1)
+  [ $rc = 0 ] && [ -n "$id" ] && [ "$(git -C "$RD" show --name-only --format= HEAD)" = "docs/user_attention/$id.md" ] \
+    && ok "add with no --board, in ${d#"$RD"}/: written to the repo's board and committed" || bad "add, no --board, in $d rc=$rc: $out"
+done
+RG="$TMP/rg"; mkboard "$RG"; sed -i 's/plain item/given item/' "$RG/docs/user_attention/$P.md"; git -C "$RG" commit -qam given
+in_dir "$RD" list --board "$RG/docs/user_attention"
+[ $rc = 0 ] && grep -q "given item" <<<"$out" && ! grep -q "plain item" <<<"$out" && ok "a --board that is given wins over the work tree's" || bad "given --board rc=$rc: $out"
+out=$(cd "$RD" && USER_ATTENTION_BOARD="$RG/docs/user_attention" CADENCE_REPO_ROOT="$RG" "$EDIT" list 2>&1); rc=$?
+[ $rc = 0 ] && grep -q "plain item" <<<"$out" && ! grep -q "given item" <<<"$out" && ok "the work tree alone decides: the report's variables are not read" || bad "env rc=$rc: $out"
+in_dir "$V2" list; [ $rc = 0 ] && grep -q "a v2 item" <<<"$out" && ok "list with no --board reads a board that is still one file" || bad "v2, no --board rc=$rc: $out"
+in_dir "$V2/docs" add --kind fyi --text "new."
+[ $rc = 1 ] && grep -q "split first" <<<"$out" && cmp -s "$V2/docs/user_attention.md" "$TMP/v2before" \
+  && ok "add with no --board on a one-file board: found, and refused as when it is named" || bad "v2 add, no --board rc=$rc: $out"
+NB="$TMP/nb"; git init -q -b main "$NB"; NB=$(cd "$NB" && pwd -P)
+in_dir "$NB" add --kind fyi --text "new."
+[ $rc = 2 ] && grep -qF "$NB/docs/user_attention/" <<<"$out" && grep -qF "name the board with --board" <<<"$out" && [ -z "$(git -C "$NB" status --porcelain)" ] \
+  && ok "no board in the work tree: exit 2, naming the path looked for and --board" || bad "no board rc=$rc: $out"
+NG="$TMP/ng"; mkdir -p "$NG/docs"; cp -r "$RD/docs/user_attention" "$NG/docs/"
+in_dir "$NG" list
+[ $rc = 2 ] && grep -qF "no git work tree here" <<<"$out" && grep -qF "name the board with --board" <<<"$out" \
+  && ok "outside a git work tree: exit 2, saying so, though a board lies in the current directory" || bad "outside git rc=$rc: $out"
+help=$("$EDIT" --help | tr -s ' \n' ' ')
+grep -qF "Default: docs/user_attention/ at the top of the git work tree" <<<"$help" && grep -qF -- "--board may be left out" <<<"$help" \
+  && ok "--help names --board's default" || bad "--help names no default for --board"
+
+# --- 11) the SYNC contract: shipped executable, and sync.sh lists it
 [ -x "$EDIT" ] && ok "board_edit.py is executable" || bad "board_edit.py not executable"
 grep -q '"scripts/board_edit.py"' "$DC/sync.sh" && ok "sync.sh ships board_edit.py" || bad "board_edit.py missing from SYNC_FILES"
 
