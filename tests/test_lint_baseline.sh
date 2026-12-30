@@ -172,6 +172,13 @@ while IFS= read -r c; do i=$((i+1)); forms[i]=$c; printf 'import os  %s\n' "$c" 
 # noqa: F401:why
 # noqa: F401why
 # noqa: E501;F401
+# noqa: F401, E711`
+# noqa: F401 E711.
+# noqa: F401, E711x why
+# noqa: F401, S3Client is slow
+# noqa: E711, F401E501
+# noqa: E501E711
+# noqa: F401, E711 `
 F
 (cd "$R" && ruff check --isolated --no-cache -q --select F401 --output-format json f*.py) > "$TMP/said.json"
 out=$(python3 - "$DC/files/scripts" "$R" "$TMP/said.json" "$i" <<'P'
@@ -272,7 +279,7 @@ quotes "one of more than its line" '# As in `# ruff: noqa: F811 why`.'
 quotes "every line is named at once" '# Write `# noqa F401`.
 X = 1
 # Or `# noqa F841`.' 'src/a.py:1, src/a.py:3'
-for c in '`# noqa: F401` here' '`# noqa` here' '`# noqa F401` here' '`[cadence-baseline: …]` here'; do   # ruff cannot read the first two, which void what is written after them; the third hides the fault
+for c in '`# noqa: F401` here' '`# noqa: F401, E711` here' '`# noqa` here' '`# noqa F401` here' '`[cadence-baseline: …]` here'; do   # ruff cannot read the first three, which void what is written after them; the fourth hides the fault
   put src/a.py <<< "import os  # as in $c"; run --baseline
   [ "$rc" = 2 ] && says "src/a.py:1: the comment quotes an excuse" && ok "11b a fault beside $c is named" || bad "11b $c"
 done
@@ -290,6 +297,15 @@ A = 1  # the '90s" "11d an apostrophe or a quoted word ahead of a real excuse is
 printf 'X = 1  # `# noqa: F401`\nimport os  # noqa: F811\n' | put src/a.py; run --fix-stale
 is src/a.py 'X = 1  # `# noqa: F401`
 import os' "11e a quote nothing is to be done about stops nothing"
+printf 'X = 1  # `# noqa: F401, E711`\nimport os  # noqa: F811\n' | put src/a.py; run --fix-stale
+is src/a.py 'X = 1  # `# noqa: F401, E711`
+import os' "11i nor does a quote of two codes (TD-474)"
+
+# 11j. an excuse of several codes that is meant (TD-474)
+put src/a.py <<< 'import os  # noqa: F401, E711. A plugin reads it'; run --baseline
+is src/a.py 'import os  # noqa: F401 A plugin reads it [cadence-baseline: F401]' "11j one that ruff cannot read for its last code is written as it can"
+put src/a.py <<< 'import os  # noqa: F401F811 why'; run --fix-stale
+is src/a.py 'import os  # noqa: F401 why' "11k of two codes joined to one another the stale one alone goes"
 
 # 12. what goes from an excuse with no marker is said (TD-388)
 put src/a.py <<'P'

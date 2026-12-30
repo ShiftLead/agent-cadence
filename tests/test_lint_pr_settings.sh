@@ -174,17 +174,27 @@ passes "6h a line --baseline wrote on is not asked for the reason it never had"
 
 # 6i. a comment that only quotes an excuse: left alone where ruff cannot read it, else its cure is a quote's (TD-402)
 recorded 'tiers = "bug, dead, types"'
-for c in '`# noqa: F401` here' '"# noqa: F401"' '`# noqa` and then `# noqa F401`' '`noqa F401` here'; do
+for c in '`# noqa: F401` here' '"# noqa: F401"' '`# noqa: F401, E711`' '"# noqa: F401 E711".' '`# noqa` and then `# noqa F401`' '`noqa F401` here'; do
   put src/n.py <<< "X = 1  # as in $c"; passes "6i a comment that quotes $c, which excuses nothing, passes"
 done
-put src/n.py <<< 'import os  # as in `# noqa: F401` here'; fails "6i1 and the fault beside one is reported" "F401"; says "names no rule" && bad "6i2" || ok "6i2 with no word of a reason"
-for c in '`# noqa F401` here' '"# noqa: F401 "' '`# noqa:,F401 `' '`# noqa#`'; do   # ruff takes a comma ahead of the codes, and a `#` right after
+for c in '`# noqa: F401`' '`# noqa: F401, E711`'; do   # one code ruff cannot read voids them all (TD-474)
+  put src/n.py <<< "import os  # as in $c here"; fails "6i1 and the fault beside $c is reported" "imported but unused"
+  says "names no rule" || says "quotes an excuse" && bad "6i2 $c" || ok "6i2 with no word of a reason"
+done
+for c in '`# noqa F401` here' '"# noqa: F401 "' '`# noqa: F401, E711 `' '`# noqa:,F401 `' '`# noqa#`'; do   # ruff takes a comma ahead of the codes, and a `#` right after
   put src/n.py <<< "import os  # as in $c"; fails "6j one that quotes $c, which ruff obeys, fails with the cure that fits" "src/n.py:1: \`# as in $c\` quotes an excuse" "quote it without its \`#\`"
   says "say why after its codes" && bad "6j1 $c" || ok "6j1 and not with the cure of an excuse that is meant"
 done
 put src/n.py <<< 'import os  # noqa: why'; fails "6k one ruff cannot read that is no quote is still asked for its rule" "it names no rule" "say why after its codes"
+put src/n.py <<< 'X = 1  # noqa: F401, E711. A plugin reads it'; fails "6k1 nor is one of two codes, the last of them unreadable, taken for one of the first (TD-474)" "src/n.py:1:" "it names no rule"
+put src/n.py <<< 'import os; import os  # noqa: F401F811 a plugin reads it'; run; says "names no rule" && bad "6k2" || ok "6k2 one of two codes joined to one another names them"
 put src/n.py <<< 'X = 1  # as in `# noqa: F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
 put src/n.py <<< 'X = 1  # noqa'; fails "6l a quote that excused nothing at the merge-base spares no excuse on its line" "src/n.py:1: \`# noqa\` gives no reason (it names no rule)"
+for c in 'F401, E711.' 'F401.'; do
+  put src/n.py <<< "import os  # noqa: $c"; save x; g update-ref refs/remotes/origin/main HEAD
+  for x in '# noqa: F401' '# noqa'; do put src/n.py <<< "import os  $x"; fails "6l1 nor does one ruff could not read there ($c) spare $x" "src/n.py:1: \`$x\` gives no reason"; done
+  printf '"""Doc."""\n\nimport os  # noqa: %s\n' "$c" | put src/n.py; run; says "names no rule" && bad "6l2 $c" || ok "6l2 while the same one, moved, is not asked for its rule"
+done
 put src/n.py <<< 'X = 1  # as in `# noqa F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
 printf '"""Doc."""\n\nX = 1  # as in `# noqa F401` here\n' | put src/n.py; run; says "PGH004" && says "lint.py: failed: 2 to cure" && ok "6m one ruff obeys that was there is not asked: ruff's own PGH004 and RUF100 are all there is" || bad "6m"
 
