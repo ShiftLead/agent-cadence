@@ -403,9 +403,10 @@ for path in (f"{V2}/README.md", live, arch, f"{V2}/rank.yml"):
         check(f"the writers' base, {path} lost: the write is refused, naming it", rc == 2 and f"git cannot read {path} at origin/main" in out
               and git("status", "--porcelain") == "", (rc, out, git("status", "--porcelain")))
 for what, spec in (("archive/, a directory of it,", f"{base}:{V2}/archive"), ("its commit", base)):
+    why = "git cannot read the commit origin/main names" if spec == base else "cannot list origin/main"
     with broken(spec):
         rc, out = said(*note)
-        check(f"the writers' base, {what} lost: the write is refused", rc == 2 and "nothing was written" in out
+        check(f"the writers' base, {what} lost: the write is refused", rc == 2 and "nothing was written" in out and why in out
               and "a note" not in Path(f"{V2}/TD-002.md").read_text(), (rc, out))
 with broken(f"{base}:{live}"):
     w = L._Writer("note", Path.cwd() / V2, L.fs_io(), Path.cwd(), V2, ("", ""))

@@ -550,9 +550,9 @@ class Roster:
         if root not in self._read:
             branch = N.default_branch(root)
             ref = f"origin/{branch}"
-            has_ref = _git(root, "rev-parse", "--verify", "-q", ref) is not None
+            fetched = has_ref(root, ref)
 
-            if has_ref:   # a hung or failed git call: unreadable, the block stays
+            if fetched:   # a hung or failed git call: unreadable, the block stays
                 listed = git_io(root, ref, "docs")
                 io = listed or (lambda p: None, lambda p: None)
             else:
@@ -560,7 +560,7 @@ class Roster:
                 io = (lambda p: fls(str(root / p))), (lambda p: fread(str(root / p)))
             rel = ledger_at(root, io)
             led, arch = read_pair(rel, ARCHIVE_REL if rel == LEDGER_REL else None, io)
-            unlisted = f"git could not list {ref}" if has_ref and listed is None else ""
+            unlisted = f"git could not list {ref}" if fetched and listed is None else ""
             # whether it has a ledger, read or not: a tree git could not list may hold one (TD-457)
             there = bool(unlisted) or io[0](rel) is not None or PurePosixPath(rel).name in (io[0]("docs") or [])
             # The declared version first: a newer format's files may read as faulty to this one (TD-455). A directory
@@ -576,7 +576,7 @@ class Roster:
                 newer = str(e)
             if newer:
                 led, arch = None, None
-            self._read[root] = {"source": ref if has_ref else "working tree", "readable": led is not None, "rel": rel,
+            self._read[root] = {"source": ref if fetched else "working tree", "readable": led is not None, "rel": rel,
                                 "there": there,
                                 "prefixes": I.names(led), "text": led or "",
                                 "newer": newer, "major": major, "live": _heading_nums(led), "archived": _heading_nums(arch),
@@ -949,7 +949,7 @@ def _at_ref(ledger: Path, ref: str, archive: Path | None = None) -> tuple[tuple[
     if root is None:
         return None, why
     if _git(root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}") is None:
-        return None, f"no commit {ref!r} in {root}"
+        return None, f"git cannot read the commit {ref} names in {root}" if has_ref(root, ref) else f"no commit {ref!r} in {root}"
     arel = None
     if archive is not None:
         _, arel, _ = _rel(archive)
