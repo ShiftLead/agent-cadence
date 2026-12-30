@@ -461,7 +461,8 @@ LEADING_RE = re.compile(r"^(?:[A-Z]+[0-9]+(?:[\s,:;.]+|$))+")
 MARKER_LIKE_RE = re.compile(rf"[{SPACE}]*\[cadence-baseline\b[^\]]*\]?")
 # A list in brackets as ruff reads one: its items parted by single commas, one after the last allowed, and one it cannot read voids them all.
 # An item it can read may still name no rule: `F401:` and `F401-` excuse nothing, and void nothing beside them (tried on 0.16.3).
-ITEM = r"[^\W\d_][\w:-]*"
+# Which others ruff takes for letters Python cannot say, so any outside ASCII passes: a no would hide an excuse that ruff obeys.
+ITEM = rf"(?:[A-Za-z]|[^\x00-\x7f{SPACE}])(?:[A-Za-z0-9_:-]|[^\x00-\x7f{SPACE}])*"   # no character in both halves: a long list would never end
 ITEMS = rf"[{SPACE}]*{ITEM}(?:[{SPACE}]*,[{SPACE}]*{ITEM})*[{SPACE}]*(?:,[{SPACE}]*)?"
 # A comment that excuses more than its line, as ruff reads one, and the `enable` that ends a `disable`.
 # `file-ignore`, `disable` and `enable` count only where they open the comment; obeyed() tells the other places ruff obeys none in.

@@ -176,7 +176,7 @@ import lint
 root = sys.argv[2]
 os.mkdir(root)
 F, B, E = {"F401"}, {"F401", "E711"}, {"E711"}
-lists = {"F401": F, "F401,": F, "F401 ,": F, " F401\t,\x0b": F, "F401\xa0,\u2003E711": B, "F401,E711,": B, "F401, e711": F, "F401, \xe9": F, "F401, a:b-c_9": F, "F401, no-such-rule": F, "F401, F401:": F, "F401:, E711": E, "F401-, E711": E}
+lists = {"F401": F, "F401,": F, "F401 ,": F, " F401\t,\x0b": F, "F401\xa0,\u2003E711": B, "F401,E711,": B, "F401, e711": F, "F401, \xe9": F, "F401, \u0915\u0940": F, "F401, \u24d0": F, "F401, a:b-c_9": F, "F401, no-such-rule": F, "F401, F401:": F, "F401:, E711": E, "F401-, E711": E}
 lists |= dict.fromkeys(["F401.", "F401:", "F401-", "F401_", "F401\xe9", "F401E711", "F401 E711", "F401, E711.", "F401,,E711", "F401,,", ",F401", "", ",", "F401;E711", "F401/E711", "F401 why", "F401 # why", "F401, 'E711'", "F401, (E711)",
                         "F401, E*", "F401, 9", "F401, _a", "F401, -a", "F401, :a", "[F401", "F401\u200b"], set())
 cases = []
@@ -196,6 +196,7 @@ for name, form, said, want in cases:
     read = {c for _, c in tool.wide}
     if unread or not ruff == read == want:
         wrong.append(f"{form}[{said!a}]: ruff obeys {sorted(ruff)}, lint.py reads {sorted(read)}, the test wants {sorted(want)}")
+subprocess.run([sys.executable, "-c", "import lint; lint.WIDE_RE.search('# ruff: ignore[' + '\\xe9' * 5000 + '.]')"], cwd=sys.argv[1], timeout=60, check=True)   # a long item ruff cannot read ends
 print("\n".join(wrong) or "OK")
 P
 ); rc=$?; [ "$out" = OK ] && ok "5k each list in brackets is read as ruff reads it, in each form" || bad "5k"
