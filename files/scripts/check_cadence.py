@@ -465,8 +465,8 @@ def ledger_pair_at(L: ModuleType, root: str, ref: str) -> tuple[str | None, str,
     if io is None:
         raise Unreadable(f"git cannot list docs/ at {ref}")
     rel, arel = L.layout_at(LEDGER_FILES[0], LEDGER_FILES[1], io)
-    if lost := L.lost_files(rel, arel, io):
-        raise Unreadable(f"git cannot read {lost[0]} at {ref}" + (f" (+{len(lost) - 1} more)" if lost[1:] else ""))
+    if lost := L.why_lost(rel, arel, io, ref):
+        raise Unreadable(lost)
     text, arch = L.read_pair(rel, arel, io)
     names = (rel, arel or f"{rel}/{L.LB.LEDGER_ARCHIVE}")
     return text, arch, L.v2_unread(rel, io) if text is not None else "", names
@@ -1520,7 +1520,6 @@ def ledger_ids_check(pr: dict[str, Any], root: str | None) -> tuple[list[str], l
     def said(ns: Iterable[int]) -> str:
         return ", ".join(spelled.get(n) or X.tid(n) for n in sorted(ns))
 
-    ledger_pair_at(X.L, root, default_ref(root))   # raises where it cannot be read: ids_at() would find no id there
     on_main = sorted(new & X.ids_at(r, default_ref(root), *LEDGER_FILES))
     if on_main:
         fails.append(f"{said(on_main)} already on {default_ref(root)} — renumber it "

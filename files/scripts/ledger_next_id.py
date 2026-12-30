@@ -68,7 +68,7 @@ Output: the ids, one a line, and on stderr the ``**Id take:**`` line when reserv
 ``{ids, reserved, taken_by, id_take, why, unread, warnings}`` (``taken_by`` the take's ``by``, information only,
 ``id_take`` its nonce — the entry's ``**Id take:**``, TD-188 — both null when nothing was reserved). Exit 0 reserved
 on the counter; 3 printed but not reserved (the fallback); 2 refused, nothing printed (a fetch of
-``origin/<default>`` failed, so main cannot be the floor; or 30 seconds of a moving tip) — with
+``origin/<default>`` failed, or git cannot read its ledger, so main cannot be the floor; or 30 seconds of a moving tip) — with
 ``--json`` the object still prints, its ``ids`` empty and ``why`` saying why.
 
 With ``review-outcomes = "on"`` (cadence §2.13, §9.18, TD-204) every hand-out of ids — exit 0 or 3,
@@ -124,15 +124,18 @@ def git(root: Path, *args: str, timeout: float = 60, env: dict | None = None,
 def ids_at(root: Path, ref: str, ledger: str, archive: str) -> set[int]:
     """Every id the ledger and archive at ``ref`` hold, in whichever layout ``ref`` has them
     (``ledger.layout_at()``): a v1 pair's headings and rows, or a v2 directory's (TD-160) entry file
-    names and the headings in them. A ref that cannot be listed holds none. The ids are ledgerboard's
+    names and the headings in them. LedgerUnread where git cannot list the ref, or lists a file of the ledger it
+    cannot read: never a ledger with fewer ids (TD-489). The ids are ledgerboard's
     ``ids_held()`` of those files (TD-217); each text is first read through ``N.checked``, so a newer major of
     the format raises FormatTooNew here, as before."""
     under = os.path.commonpath([PurePosixPath(p).parent.as_posix() for p in (ledger, archive)])
     io = L.git_io(root, ref, "" if under in (".", "") else under)   # both paths listed, wherever they are
     if io is None:
-        return set()
+        raise L.LedgerUnread(f"git cannot list {under} at {ref}")
     ls, read = io
     rel, arel = L.layout_at(ledger, archive, io)
+    if lost := L.why_lost(rel, arel, io, ref):
+        raise L.LedgerUnread(lost)
     names = ls(rel)
     files: dict[str, str] = {}
     if names is None:
@@ -151,12 +154,16 @@ def ids_at(root: Path, ref: str, ledger: str, archive: str) -> set[int]:
 
 
 def ledger_at(root: Path, ref: str, ledger: str, archive: str) -> tuple[str, str]:
-    """The ledger's and the archive's text at ``ref``, in whichever layout it has them; ("", "") when it has none."""
+    """The ledger's and the archive's text at ``ref``, in whichever layout it has them; ("", "") when it has none,
+    or there is no such ref. LedgerUnread where git lists a file of them it cannot read."""
     under = os.path.commonpath([PurePosixPath(p).parent.as_posix() for p in (ledger, archive)])
     io = L.git_io(root, ref, "" if under in (".", "") else under)
     if io is None:
         return "", ""
-    text, arch = L.read_pair(*L.layout_at(ledger, archive, io), io)
+    rel, arel = L.layout_at(ledger, archive, io)
+    if lost := L.why_lost(rel, arel, io, ref):
+        raise L.LedgerUnread(lost)
+    text, arch = L.read_pair(rel, arel, io)
     return text or "", arch or ""
 
 
@@ -173,13 +180,13 @@ def take_prefix(t: dict | None, current: str) -> str:
 # -- the open PRs: one read, shared with check_cadence.py's ledger row -------------------------
 
 def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, base: bool = False,  # noqa: C901  [cadence-baseline: C901]
-             notes: list | None = None, be=None) -> tuple[dict, list]:  # noqa: ANN001  [cadence-baseline: ANN001]
+             notes: list[str] | None = None, be: "F.GitHub | F.GitLab | None" = None) -> tuple[dict, list]:
     """({n: {"head": ids, "base": ids | None, "sha": head}}, unread) for the forge's open PRs. Each head is
     fetched by the forge's head_ref into PR_NS (one fetch, head by head if the batch fails), and
     its ledger and archive read whole. With base, the ids at each head's merge-base with
     origin/<default> too (more history fetched where a shallow clone lacks it); None where there is
-    none. unread names what was not read: a PR whose head could not be fetched, one past the
-    budget, a list cut at the limit, a list that could not be had. With no forge to ask (none,
+    none. unread names what was not read: a PR whose head could not be fetched, one whose ledger git
+    cannot read there or at the merge-base, one past the budget, a list cut at the limit, a list that could not be had. With no forge to ask (none,
     other, no CLI) the read is skipped and ``notes`` says so; nothing is unread. ``be`` is a
     caller's own forge backend (check_cadence.py's), asked as it is instead of origin's."""
     say = notes.append if notes is not None else (lambda _m: None)
@@ -234,6 +241,9 @@ def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, b
                 except L.N.FormatTooNew:
                     unread.append(f"{be.ref(n)} (its ledger is in a newer format)")
                     continue
+                except L.LedgerUnread as e:
+                    unread.append(f"{be.ref(n)} ({e})")
+                    continue
                 rec = {"head": head_ids, "base": None,
                        "sha": git(root, "rev-parse", local[n]).stdout.strip()}
                 if base:
@@ -251,6 +261,8 @@ def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, b
                             rec["base"] = ids_at(root, mb.stdout.strip(), ledger, archive)
                         except L.N.FormatTooNew:
                             unread.append(f"{be.ref(n)} (its merge-base's ledger is in a newer format)")
+                        except L.LedgerUnread as e:
+                            unread.append(f"{be.ref(n)} (its merge-base: {e})")
                     else:
                         unread.append(f"{be.ref(n)} (no merge-base with {default})")
                 out[n] = rec
@@ -657,7 +669,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             print("ledger_next_id: not inside a git work tree", file=sys.stderr)
             return 2
         root = Path(top.stdout.strip())
-        text, _ = ledger_at(root, f"refs/remotes/origin/{L.N.default_branch(root)}", a.ledger, a.archive)
+        try:
+            text, _ = ledger_at(root, f"refs/remotes/origin/{L.N.default_branch(root)}", a.ledger, a.archive)
+        except L.LedgerUnread as e:   # its prefixes are not known, so neither is whether the id is one of its
+            print(f"ledger_next_id: refused — {e}", file=sys.stderr)
+            return 2
         return show(root, typed, a.by, a.json, I.names(text))
     if a.claim is not None:
         if (typed := I.shaped(a.claim, bare=True)) is None:
@@ -675,7 +691,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         return 2
     try:
         rc, res = take(Path(top.stdout.strip()), a)
-    except L.N.FormatTooNew as e:   # main's ledger: no id can be judged free (TD-133)
+    except (L.N.FormatTooNew, L.LedgerUnread) as e:   # main's ledger: no id can be judged free (TD-133, TD-489)
         rc, res = 2, {"ids": [], "reserved": False, "taken_by": None, "id_take": None, "why": f"not read — {e}", "unread": [], "warnings": []}
     prefix = res.pop("prefix", I.TD)
     if rc == 2:

@@ -2181,7 +2181,9 @@ def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C9
     import ledger as L  # sibling SYNC script: the ledger in either layout, read at a ref (TD-160)
     io = L.git_io(root, f"refs/remotes/origin/{base}", "docs")
     rel = L.ledger_at(root, io) if io else L.LEDGER_REL
-    text, arch = L.read_pair(rel, None, io) if io else (None, "")
+    at_base = f"origin/{base}"
+    unread = L.why_lost(rel, None, io, at_base) if io else f"git cannot list docs/ at {at_base}"
+    text, arch = L.read_pair(rel, None, io) if io and not unread else (None, "")
     listed = I.names(text) if text is not None else tuple(dict.fromkeys((I.prefix(typed), I.TD)))
     if why := I.unlisted(typed, listed):
         return [f"{typed}: {why}"], 2
@@ -2204,7 +2206,10 @@ def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C9
             return None
         try:
             bio = L.git_io(root, at, "docs")
-            theirs = I.spelled(*L.read_pair(L.ledger_at(root, bio), None, bio)) if bio else {}
+            bledger = L.ledger_at(root, bio) if bio else ""
+            if bio is None or L.lost_files(bledger, None, bio):
+                return None
+            theirs = I.spelled(*L.read_pair(bledger, None, bio))
         finally:
             git("update-ref", "-d", at)
         return n in theirs and I.prefix(theirs[n]) in others
@@ -2213,6 +2218,9 @@ def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C9
     why_not = text is not None and (LB.version_problem(text) or L.v2_unread(rel, io))
     if why_not:
         status_lines.append(f"Status: cannot read {rel} on origin/{base} — {why_not}")
+        blind = True
+    elif unread:   # there, and not read: not a repo with no ledger (TD-489)
+        status_lines.append(f"Status: cannot see — {unread}")
         blind = True
     elif text is None:
         status_lines.append(f"Status: cannot see — no {L.LEDGER_REL} on origin/{base} (nor a {L.LEDGER_DIR_REL}/)")
@@ -2276,7 +2284,7 @@ def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C9
                 branch_lines.append(f"branch origin/{ref}")
             elif hit is None:
                 blind = True
-                branch_lines.append(f"branch origin/{ref}: cannot see — its tree was not fetched, so whether it holds {tid} is not known")
+                branch_lines.append(f"branch origin/{ref}: cannot see — its tree was not fetched or its ledger not read, so whether it holds {tid} is not known")
     lines = pr_lines + branch_lines + status_lines
     if found:
         lines.append(f"{tid}: in flight — an open PR or a branch: reconcile with it; merged or archived: verify on {base}")

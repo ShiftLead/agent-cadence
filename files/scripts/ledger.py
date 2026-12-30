@@ -171,7 +171,8 @@ when that directory exists, else ``docs/technical_debt.md`` and ``docs/technical
 the top of the git work tree the command runs in; ``--archive`` applies to a v1 ledger only. Read-only but
 for ``--split`` and the writers ``fmt``, ``new`` and ``renumber`` (which also take from the counter), ``set``, ``note``, ``edit``, ``archive``, ``reopen``, and offline except where ``--check --since``'s edit
 adds an id: then it asks origin for the counter (``git ls-remote``, and a fetch of its tracking ref). Exit 0 (``--check``: 1 on an error);
-2 when the ledger, or ``--since``'s ref, cannot be read or the arguments are unusable, or the
+2 when the ledger, or ``--since``'s ref or a file of the ledger there, cannot be read (nor does a writer write where
+git cannot read its base's, TD-489) or the arguments are unusable, or the
 ledger or archive declares a newer major of the format than the ``ledgerboard`` package reads
 (``Ledgerboard: N``, TD-133) — then nothing was read. A cross-repo blocker whose ledger declares
 one stays blocked, and says why; so does one in a repo this machine does not have. ``--check`` notes that either
@@ -424,6 +425,16 @@ def lost_files(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read]) -> l
         dirs = (ledger, f"{ledger}/{LB.LEDGER_ARCHIVE}", f"{ledger}/{LB.UNNUMBERED_DIR}")
         paths = [f"{d}/{n}" for d in dirs for n in ls(d) or [] if n.endswith(".md")]
     return [p for p in paths if read(p) is None]
+
+
+class LedgerUnread(ValueError):
+    """A commit's ledger that git cannot list, or a file of it git lists and cannot read: never a ledger that is not there."""
+
+
+def why_lost(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read], ref: str) -> str:
+    """What every reader of a ledger at ``ref`` says of its ``lost_files()``, or "" where there are none."""
+    lost = lost_files(ledger, archive, io)
+    return f"git cannot read {lost[0]} at {ref}" + (f" (+{len(lost) - 1} more)" if lost[1:] else "") if lost else ""
 
 
 def layout_at(rel: str, arel: str | None, io: tuple[LB.Ls, LB.Read]) -> tuple[str, str | None]:
@@ -926,7 +937,8 @@ def _rel(ledger: Path) -> tuple[Path | None, str, str]:
 
 def _at_ref(ledger: Path, ref: str, archive: Path | None = None) -> tuple[tuple[str, str] | None, str]:
     """((the ledger's text, its archive's) at ``ref``, why not) — a v1 file or a v2 directory, as it
-    was at ref. A ledger that did not exist at ref is ("", "") — every entry is new."""
+    was at ref. A ledger that did not exist at ref is ("", "") — every entry is new; one with a file git
+    cannot read is None, and why (TD-489)."""
     root, rel, why = _rel(ledger)
     if root is None:
         return None, why
@@ -939,6 +951,8 @@ def _at_ref(ledger: Path, ref: str, archive: Path | None = None) -> tuple[tuple[
     if io is None:
         return None, f"cannot list {ref} in {root}"
     rel, arel = layout_at(rel, arel or None, io)
+    if lost := why_lost(rel, arel, io, ref):
+        return None, lost
     text, arch = read_pair(rel, arel, io)
     return (text or "", arch), ""
 
@@ -1341,7 +1355,8 @@ class _Writer:
                  texts: tuple[str | None, str]) -> None:
         self.cmd, self.ledger, self.io, self.root, self.rel = cmd, ledger, io, root, rel
         self.ref = f"origin/{N.default_branch(root)}"
-        self.then, _ = _at_ref(ledger, self.ref)  # None (no such ref): every entry counts as new, as in --check
+        # None: no such ref, so every entry counts as new; or, with why, one open() refuses to write against
+        self.then, self.then_why = _at_ref(ledger, self.ref)
         self.text, self.arch = texts
         self.names = I.names(self.text)
         self.held = I.spelled(self.text, self.arch)
@@ -1362,8 +1377,14 @@ class _Writer:
         if why:
             return cls.say(cmd, f"not read — {ledger}: {why}", 2)
         root, rel, why = _rel(ledger)
-        return cls.say(cmd, why, 2) if root is None else cls(
-            cmd, ledger, io, root, rel, read_pair(str(ledger), None, once))
+        if root is None:
+            return cls.say(cmd, why, 2)
+        w = cls(cmd, ledger, io, root, rel, read_pair(str(ledger), None, once))
+        # a write judged against part of its base would pass what the gate refuses, an archived entry lost or a
+        # person's gate dropped, so where the ref is there and its ledger cannot be read no write is made (TD-489)
+        if w.then is None and _git(root, "rev-parse", "--verify", "-q", f"{w.ref}^{{commit}}") is not None:
+            return cls.say(cmd, f"{w.then_why}, so no write can be judged against it; nothing was written", 2)
+        return w
 
     @staticmethod
     def say(cmd: str, text: str, code: int) -> int:
@@ -1410,7 +1431,8 @@ class _Writer:
 
     def lb_ledgers(self) -> "tuple[LBL.Ledger, LBL.Ledger | None]":
         """(the ledger as the package's writer reads it, the same at origin/<default> — the gate's base — or
-        None where that ref holds no v2 ledger): this script keeps the git I/O, the package the edit (TD-216)."""
+        None where that ref holds no v2 ledger): this script keeps the git I/O, the package the edit (TD-216).
+        Unusable where a file of the base is there and git cannot read it: never a base without that file (TD-489)."""
         led = LBL.Ledger.open(str(self.ledger))
         io = git_io(self.root, self.ref, self.rel)
         if io is None or io[0](self.rel) is None:
@@ -1421,9 +1443,12 @@ class _Writer:
                 continue   # below 4 it is nothing of the ledger's, as the package's open() has it
             sub = f"{self.rel}/{d}".rstrip("/")
             for n in io[0](sub) or []:
+                if n.endswith("/"):   # a subdirectory
+                    continue
                 t = io[1](f"{sub}/{n}")
-                if t is not None:
-                    files[os.path.join(str(self.ledger), d, n) if d else os.path.join(str(self.ledger), n)] = t
+                if t is None:
+                    raise LBL.Unusable(f"git cannot read {sub}/{n} at {self.ref}; nothing was written")
+                files[os.path.join(str(self.ledger), d, n) if d else os.path.join(str(self.ledger), n)] = t
         return led, LBL.Ledger(str(self.ledger), files, True)
 
     def xrepo_refused(self, value: str | None, was: str = "") -> bool:
@@ -3249,8 +3274,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             # after the branch left it is not this edit's loss (TD-179)
             root, _, _ = _rel(ledger)
             fork = _git(root, "merge-base", a.since, "HEAD") if root else None
-            was, _ = _at_ref(ledger, fork.strip(), None if v2 else archive) if fork else (None, "")
-            recs += archive_loss_flags(text, arch, *(was or then))
+            was, why = _at_ref(ledger, fork.strip(), None if v2 else archive) if fork else (then, "")
+            if was is None:   # never judged against REF's tip in its place: that would name another edit's loss, or none
+                print(f"ledger: --since: {why}, where this edit started", file=sys.stderr)
+                return 2
+            recs += archive_loss_flags(text, arch, *was)
             if v2 and root:   # judged against where the edit started, as the archive is (TD-201)
                 at = (lambda p: io[0](str(root / p))), (lambda p: io[1](str(root / p)))
                 start = git_io(root, (fork or a.since).strip())
