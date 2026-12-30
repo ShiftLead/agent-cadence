@@ -63,7 +63,7 @@ nothing is: --fix-stale takes both away. In an excuse of more than its line (`# 
 `# ruff: file-ignore[…]`, `disable[…]` with its `enable[…]`, `ignore[…]`) a stale code goes in the same way.
 What goes from an excuse with no marker is counted apart, and its lines are named as they stood; so is a code that its author
 wrote and ruff did not obey (`# noqa: T201, F401. debug`). An excuse that lay idle behind the one that goes (ruff obeys only the
-first `noqa` of a comment, and some forms only where they open it) goes with it, for it would come to excuse what nobody asked for. ruff reads an excuse
+first `noqa` of a comment, and some forms, `# isort: skip_file` too, only where they open it) goes with it, for it would come to excuse what nobody asked for. ruff reads an excuse
 that a comment only quotes (`# noqa F401` in backticks) as a real one: where either command would have to rewrite it,
 it writes nothing and names the lines. A pull request that adds one with no reason fails, with the cure for a quote; a
 quoted form that ruff cannot read (`# noqa: F401` in backticks) excuses nothing, and passes. An excuse of a whole file is read

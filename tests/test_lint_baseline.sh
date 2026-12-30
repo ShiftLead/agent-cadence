@@ -380,6 +380,7 @@ counted() {   # counted NAME TEXT SAID: --fix-stale takes this away from excuses
 }
 counted "what the idle ones named is said" $'X = 1  # noqa: F841 # noqa: F401 a # noqa\nX = 1  # noqa # noqa: F401 why' "F401 2, F841 1, a bare \`noqa\` 2, at src/i0.py:1, src/i0.py:2"
 counted "one of the same code as the excuse ahead of it too" 'X = 1  # noqa: F401 # noqa: F401 words' "F401 2, at"
+counted "each of two of the same code" 'X = 1  # noqa: F841 # noqa: F401 # noqa: F401' "F401 2, F841 1, at"
 counted "and behind a marker" 'X = 1  # noqa: F401  [cadence-baseline: F401] # noqa: F401 words' "F401 1, at"
 counted "behind one of the whole file" $'# ruff: noqa: F811 # flake8: noqa: F401 why\nX = 1' "F401 1, F811 1, at"
 counted "with a stale one of the line beside them" $'# ruff: noqa: F811 # flake8: noqa: F401 # noqa: F841\nX = 1' "F401 1, F811 1, F841 1, at"
@@ -392,6 +393,10 @@ for line in 'X = 1  # noqa: F841 see `# noqa: F401 here`' '# noqa: F841 see `# n
     run $how; [ "$rc" = 2 ] && says "src/i0.py:1: the comment quotes an excuse" && says "nothing was written" && cmp -s "$R/src/i0.py" "$TMP/a.py" && ok "11r $how refuses $line" || { out="$out$(cat "$R/src/i0.py")"; bad "11r $how $line"; }
   done
 done
+
+put src/i0.py <<< $'X = 1  # noqa: F841 see `# noqa: F401 here`\nY = 1\nZ = 1  # noqa: F841 see `# noqa: F401 here`'; run --fix-stale
+says "src/i0.py:1, src/i0.py:3: the comment quotes an excuse" && ok "11r every such line is named at once" || bad "11r every line"
+put src/i0.py <<< $'# ruff: noqa\x1c [cadence-baseline: F401]\nX = 1'; run --fix-stale; says "taken away: none" && grep -q $'^# ruff: noqa\x1c$' "$R/src/i0.py" && ok "11r2 a comment ruff does not obey stays where its marker goes" || bad "11r2"
 
 # 11s. nor does a comment that hides the order of the imports come to life
 for c in 'isort: skip_file' 'isort:skip_file' 'isort: off' 'ruff: isort: skip_file' 'ruff: isort: off'; do
