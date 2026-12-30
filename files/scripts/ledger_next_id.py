@@ -155,10 +155,12 @@ def ids_at(root: Path, ref: str, ledger: str, archive: str) -> set[int]:
 
 def ledger_at(root: Path, ref: str, ledger: str, archive: str) -> tuple[str, str]:
     """The ledger's and the archive's text at ``ref``, in whichever layout it has them; ("", "") when it has none,
-    or there is no such ref. LedgerUnread where git lists a file of them it cannot read."""
+    or there is no such ref. LedgerUnread where git cannot list a ref that is there, or read a file of them it lists."""
     under = os.path.commonpath([PurePosixPath(p).parent.as_posix() for p in (ledger, archive)])
     io = L.git_io(root, ref, "" if under in (".", "") else under)
     if io is None:
+        if L.has_ref(root, ref):
+            raise L.LedgerUnread(f"git cannot list {under} at {ref}")
         return "", ""
     rel, arel = L.layout_at(ledger, archive, io)
     if lost := L.why_lost(rel, arel, io, ref):

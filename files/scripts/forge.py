@@ -2182,7 +2182,8 @@ def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C9
     io = L.git_io(root, f"refs/remotes/origin/{base}", "docs")
     rel = L.ledger_at(root, io) if io else L.LEDGER_REL
     at_base = f"origin/{base}"
-    unread = L.why_lost(rel, None, io, at_base) if io else f"git cannot list docs/ at {at_base}"
+    unread = L.why_lost(rel, None, io, at_base) if io else \
+        f"git cannot list docs/ at {at_base}" if L.has_ref(root, f"refs/remotes/{at_base}") else ""
     text, arch = L.read_pair(rel, None, io) if io and not unread else (None, "")
     listed = I.names(text) if text is not None else tuple(dict.fromkeys((I.prefix(typed), I.TD)))
     if why := I.unlisted(typed, listed):

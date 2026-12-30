@@ -375,6 +375,8 @@ for shape, files, more, live, arch in SHAPES:
     with broken(f"{base}:docs"):
         rc, out = flight()
         check(f"{shape}, docs/ lost: in-flight says git cannot list it", rc == 2 and "git cannot list docs/ at origin/main" in out, (rc, out))
+        rc, out = said(X.main, ["--show", "SL-001"])
+        check(f"{shape}, docs/ lost: --show says git cannot list it", rc == 2 and "git cannot list docs at refs/remotes/origin/main" in out, (rc, out))
 
 # a branch that may name an entry by a name only its own ledger has
 base, topic = with_origin("branch", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 4\nPrefix: SL\n", f"{V2}/SL-001.md": entry("SL-001")},
@@ -387,6 +389,10 @@ with broken(f"{topic}:{V2}/SL-002.md"):
     check("that ledger lost: whether the branch is on it is not known", got[1] == 2 and any(
         x.startswith("branch origin/fix-sl-2: cannot see") for x in got[0]), got)
 
+with broken(f"{topic}:docs"):
+    got = F.in_flight(Path.cwd(), "SL-002", Hub())
+    check("that branch's docs/ lost: not known either", got[1] == 2 and any(x.startswith("branch origin/fix-sl-2: cannot see") for x in got[0]), got)
+
 # the writers' base: a write is refused, and nothing is written
 _, files, more, live, arch = SHAPES[1]
 base, topic = with_origin("writers", {**files, f"{V2}/rank.yml": "order: []\n"}, more)
@@ -396,6 +402,11 @@ for path in (f"{V2}/README.md", live, arch, f"{V2}/rank.yml"):
         rc, out = said(*note)
         check(f"the writers' base, {path} lost: the write is refused, naming it", rc == 2 and f"git cannot read {path} at origin/main" in out
               and git("status", "--porcelain") == "", (rc, out, git("status", "--porcelain")))
+for what, spec in (("archive/, a directory of it,", f"{base}:{V2}/archive"), ("its commit", base)):
+    with broken(spec):
+        rc, out = said(*note)
+        check(f"the writers' base, {what} lost: the write is refused", rc == 2 and "nothing was written" in out
+              and "a note" not in Path(f"{V2}/TD-002.md").read_text(), (rc, out))
 with broken(f"{base}:{live}"):
     w = L._Writer("note", Path.cwd() / V2, L.fs_io(), Path.cwd(), V2, ("", ""))
     try:
@@ -409,6 +420,9 @@ git("checkout", "-q", "-f", "topic")
 git("update-ref", "-d", "refs/remotes/origin/main")
 rc, out = said(*note)
 check("no default branch fetched: the write is made still", rc == 0, (rc, out))
+git("remote", "remove", "origin")
+got = F.in_flight(Path.cwd(), "TD-001", Hub())
+check("no default branch at all: in-flight says there is no ledger there, not that git failed", got[1] == 2 and any("cannot see — no docs/" in x for x in got[0]), got)
 
 # --- 5. git_io(): what one lost file does to the others of its directory
 repo("dir", {f"d/{n}.md": f"{n}\r\n" for n in "abcde"} | {"d/empty.md": ""})

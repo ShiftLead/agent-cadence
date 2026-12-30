@@ -417,7 +417,8 @@ def _listed(path: str, io: tuple[LB.Ls, LB.Read]) -> bool:
 def lost_files(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read]) -> list[str]:
     """The files of the ledger ``read_pair()`` reads that the tree ``io`` reads lists and cannot give: each reads there
     as a file that is not there, so a caller that must tell the two apart asks here first (TD-479). The gate sweep has its
-    own (``gate_sweep.ledger_texts()``), over every file of these directories: a folder added here is added there."""
+    own (``gate_sweep.ledger_texts()``), over every file of these directories, and the writers' base another
+    (``_Writer.lb_ledgers()``, which reads ``rank.yml`` too): a folder added here is added in both."""
     ls, read = io
     if ls(ledger) is None:
         paths = [p for p in (ledger, archive or LB.archive_path(ledger)) if _listed(p, io)]
@@ -429,6 +430,11 @@ def lost_files(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read]) -> l
 
 class LedgerUnread(ValueError):
     """A commit's ledger that git cannot list, or a file of it git lists and cannot read: never a ledger that is not there."""
+
+
+def has_ref(root: Path, ref: str) -> bool:
+    """Whether ``root`` has ``ref``, its commit readable or not: one that is there and lost is no ref that was never fetched."""
+    return _git(root, "rev-parse", "--verify", "-q", ref) is not None
 
 
 def why_lost(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read], ref: str) -> str:
@@ -1382,7 +1388,7 @@ class _Writer:
         w = cls(cmd, ledger, io, root, rel, read_pair(str(ledger), None, once))
         # a write judged against part of its base would pass what the gate refuses, an archived entry lost or a
         # person's gate dropped, so where the ref is there and its ledger cannot be read no write is made (TD-489)
-        if w.then is None and _git(root, "rev-parse", "--verify", "-q", f"{w.ref}^{{commit}}") is not None:
+        if w.then is None and has_ref(root, w.ref):
             return cls.say(cmd, f"{w.then_why}, so no write can be judged against it; nothing was written", 2)
         return w
 
