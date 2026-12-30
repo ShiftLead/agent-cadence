@@ -412,7 +412,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - **A question or an item with a `Scope`**, new or given one, lands only by a reviewed pull request, never by a carve-out (§4.4, §4.5). A delegate who both raised and answered it would be giving itself the authority.
 - **§3.4.7** **Leave a far-reaching build's merge to the person when its design's Go was not theirs: the `reach` row fails it while it is open.** It holds a pull request when all of these are true:
   - its title names an entry that is `**Part of:**` a design in this repo, whose review record has a `Reach:` line;
-  - it changes a file that a `[far-reaching]` glob of `docs/cadence.toml` matches;
+  - it changes a file that a `[far-reaching]` glob of `docs/cadence.toml` matches, or moves one to any other place;
   - the record's `Go by:` does not name a person on `People:`, the ledger's in a moved repo (§3.3) and the board's in any other.
 
   The globs, the record and that line are read where the branch left the default branch, never from the pull request's own edit of them, so rebase after a Go is recorded.
