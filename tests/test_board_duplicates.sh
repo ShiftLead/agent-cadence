@@ -101,30 +101,24 @@ def judged(name, files, head, want, needle, renames=False):
     st, why = row(root, renames)
     return st == want and needle in why, name, f"{st} {why}"
 
+BROKEN, real_git = set(), C.git   # the repos where git cannot say what went: one patch for all, since the cases run at once
+def some_broken(args, **kw):
+    return None if "--diff-filter=D" in args and kw.get("cwd") in BROKEN else real_git(args, **kw)
+C.git = some_broken
+
 def git_cannot_compare():
     root = repo("git cannot compare", {**v3, a: done}); git(root, "rm", "-q", a)
-    real = C.git
-    def broken(args, **kw):
-        return None if args[0] == "diff" and "--diff-filter=D" in args and kw.get("cwd") == str(root) else real(args, **kw)
-    C.git = broken   # the other cases, in their own repos, read as before
-    try:
-        st, why = row(root)
-    finally:
-        C.git = real
+    BROKEN.add(str(root))
+    st, why = row(root)
     return st == "unknown" and "git cannot say" in why, "TD-475: where git cannot say what went, the row is unknown, never a pass", f"{st} {why}"
 
 def unlisted(name, state, sha, want, needle, listed="docs/x.md"):
     """TD-485: a PR whose list names no file of the board, and whose commits cannot be compared; ``sha`` None: git fails to."""
     root = repo(f"unlisted {name}", v3)
-    head, real = sha or git(root, "commit-tree", "-p", "HEAD", "-m", "x", "HEAD^{tree}"), C.git
-    def broken(args, **kw):
-        return None if args[0] == "diff" and kw.get("cwd") == str(root) else real(args, **kw)
+    head = sha or git(root, "commit-tree", "-p", "HEAD", "-m", "x", "HEAD^{tree}")
     if sha is None:
-        C.git = broken
-    try:
-        r = C.row_board({"state": state, "head_sha": head, "merge_sha": head, "files": [listed]}, str(root))
-    finally:
-        C.git = real
+        BROKEN.add(str(root))
+    r = C.row_board({"state": state, "head_sha": head, "merge_sha": head, "files": [listed]}, str(root))
     return r["status"] == want and needle in r["detail"], f"TD-485: no file of the board listed, {name}: {want}", f"{r}"
 
 def advice_only_for_duplicates():

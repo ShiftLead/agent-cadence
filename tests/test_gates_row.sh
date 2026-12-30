@@ -111,6 +111,9 @@ st=$(row open); [ "${st%% *}" = na ] && ok "the row is na on a PR touching neith
 git -C "$R" switch -q -C topic origin/main; mkdir -p "$R/old"
 git -C "$R" mv docs/ledger/TD-150.md old/note.md; git -C "$R" commit -qm "move an entry out"
 st=$(row open); [ "${st%% *}" = pass ] && ok "an entry's file moved out of the ledger is judged, not na (TD-485)" || bad "moved out: $st"
+git -C "$R" switch -q -C topic origin/main; mkdir -p "$R/old"
+git -C "$R" mv "$(git -C "$R" ls-files docs/user_attention | grep -v README | head -1)" "$R/old/item.md"; git -C "$R" commit -qm "move an item out"
+st=$(row open); [ "${st%% *}" = pass ] && ok "... and so is a board item's file moved out of the board" || bad "item moved out: $st"
 unseen() {  # $1 = state: the row on a commit this clone does not have, whose listed files are none of the ledger's or the board's
   python3 - "$R" "$1" "$S" <<'EOF'
 import sys

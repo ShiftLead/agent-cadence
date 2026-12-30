@@ -261,8 +261,9 @@ never a fake pass):
               board is one deleted, though the forge lists it by its new name alone: this row, and
               ledger, gates and sources, ask git what went before they answer na. Where the PR's
               commits cannot be found and its list names none of the row's files, the row says it was
-              not checked: board, gates and sources read unknown on an open PR that touches docs/, na
-              on any other, and ledger only says so (TD-485). An item the PR leaves
+              not checked: board, gates and sources read unknown on a PR that touches docs/, na on one
+              that does not or that is merged and not in this clone, and ledger only says so. Where
+              git has the commits and cannot compare them, all four are unknown (TD-485). An item the PR leaves
               alone is never judged, and a People: fault only where the PR touches that line. A
               board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
               pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
@@ -1571,7 +1572,7 @@ def _with_gone(pr: dict[str, Any], root: str | None) -> tuple[dict[str, Any], st
     could not be told and its list names no ledger file, or "": where it names one, ledger_edit_check() says why)."""
     files = list(pr.get("files") or [])
     gone, why = _gone_unlisted(pr, root) if root else ([], None)
-    note = f"ledger not checked: {why}, and the forge's list does not name a file moved away" if why and not ledger_touched(files) else ""
+    note = f"ledger not checked: {why}" if why and not ledger_touched(files) else ""
     return {**pr, "files": files + gone}, note
 
 
@@ -3065,11 +3066,12 @@ def _docs_gone(root: str, old: str, new: str, under: str = "docs/") -> list[str]
 
 def _gone_unlisted(pr: dict[str, Any], root: str) -> tuple[list[str], str | None]:
     """(the files under ``docs/`` a PR takes away that the forge's list does not name, why its commits were not found or
-    None): a file moved elsewhere is listed by its new name alone (TD-485). Raises Unreadable where git has both commits
-    and cannot compare them."""
-    old, new, why = pr_ends(pr, root)
+    None): a file moved elsewhere is listed by its new name alone (TD-485). An open PR's base is found after a fetch, or
+    what the default branch took away since would read as the PR's. Raises Unreadable where git has both commits and
+    cannot compare them."""
+    old, new, why = _ends_as_it_stands(pr, root)
     if why or old is None or new is None:
-        return [], why or "no base or no head commit to read"
+        return [], f"{why or 'no base or no head commit to read'}, and the forge's list does not name a file moved away"
     gone = _docs_gone(root, old, new)
     if gone is None:
         raise Unreadable(f"git cannot say which files went between {old[:7]} and {new[:7]}")
@@ -3091,7 +3093,7 @@ def _untouched(rule: str, pr: dict[str, Any], root: str | None, mine: Callable[[
         return row(rule, "unknown", f"not checked: {e}")
     if why:
         status = _no_ends_status(pr, why) if any(f.startswith("docs/") for f in files) else "na"
-        return row(rule, status, f"not checked: {why}, and the forge's list does not name a file moved away")
+        return row(rule, status, f"not checked: {why}")
     return None if any(mine(f) for f in gone) else row(rule, "na", said)
 
 

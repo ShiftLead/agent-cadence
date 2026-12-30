@@ -103,6 +103,28 @@ out=$(row "$V" old/note.md)
 [ "${out%%|*}" = fail ] && grep -q "the archive lost TD-001" <<<"$out" && ok "v2: the ledger row fails an archive file moved out of the ledger" \
   || bad "v2 away row: $out"
 
+# 5c. a commit this clone does not have: the row says a file moved away was not looked for, or, where a ledger file is
+# listed, that its fields were not checked (TD-485)
+lost() { (cd "$DC/files/scripts" && python3 -c "
+import sys; import check_cadence as K
+print(K.row_ledger({'number': 9, 'state': 'merged', 'title': 'an edit', 'files': [sys.argv[2]], 'merge_sha': '0' * 40}, sys.argv[1])['detail'])" "$V" "$1"); }
+out=$(lost old/note.md); grep -q "ledger not checked: 0000000 is not in this clone, and the forge's list" <<<"$out" \
+  && ok "no ledger file listed and the commit not here: the row says it was not checked" || bad "lost: $out"
+out=$(lost docs/ledger/TD-002.md); grep -q "ledger fields not checked" <<<"$out" && ! grep -q "forge's list" <<<"$out" \
+  && ok "... one listed: its fields not checked, said once" || bad "lost listed: $out"
+
+# 5d. an entry the default branch archived is not one the PR moved away, though the clone's origin/main is behind (TD-485)
+Q=$TMP/stale; git init -q --bare -b main "$Q.git"; git init -q -b main "$Q"; git -C "$Q" remote add origin "$Q.git"
+mkdir -p "$Q/docs/ledger/archive"; printf '# Ledger\n' > "$Q/docs/ledger/README.md"; ent TD-002 two Open > "$Q/docs/ledger/TD-002.md"
+git -C "$Q" add -A; git -C "$Q" commit -qm base; git -C "$Q" push -q origin main 2>/dev/null; WAS=$(git -C "$Q" rev-parse HEAD)
+git -C "$Q" mv docs/ledger/TD-002.md docs/ledger/archive/TD-002.md; git -C "$Q" commit -qm archive; git -C "$Q" push -q origin main 2>/dev/null
+git -C "$Q" switch -q -c topic; echo y > "$Q/y.py"; git -C "$Q" add -A; git -C "$Q" commit -qm y
+git -C "$Q" update-ref refs/remotes/origin/main "$WAS"
+out=$(cd "$DC/files/scripts" && python3 -c "
+import sys; import check_cadence as K
+print(K._with_gone({'state': 'open', 'files': ['y.py'], 'head_sha': sys.argv[2]}, sys.argv[1])[0]['files'])" "$Q" "$(git -C "$Q" rev-parse HEAD)")
+[ "$out" = "['y.py']" ] && ok "an entry the default branch archived since is not read as moved away by the PR" || bad "stale: $out"
+
 # 6. v2: an archive file emptied — the layout is faulted too, and the row names the lost id beside it
 git -C "$V" checkout -q split && git -C "$V" checkout -q -b v2empty
 : > "$V/docs/ledger/archive/TD-003.md"; git -C "$V" commit -qam empty

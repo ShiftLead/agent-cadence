@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A pull request that moves a file out of the board or the ledger is judged by the cadence check
+Do: leave the board's and the ledger's files in their folders: an item or an archived entry moved out fails as one deleted. Where `board`, `gates` or `sources` reads *unknown* since the pull request's commits are not in this clone, fetch its branch and run the check again.
+See: cadence.md §3.4.1; `check_cadence.py --help`; TD-485.
+
 ## 2026-12-30 — A document has a length to stay under, and a script lists what is too long, unnamed or dead
 Do: count nothing for a pull request. Auditing documents or running the sweep, run `agent-cadence run doc_check.py`, and file a document past its limit as the sweep's check 4 says, at most two open at once. A repo moves its limits in `[docs]` of `docs/cadence.toml`, and may put `doc_check.py --links` in its `precheck`.
 See: cadence.md §7.22; `procedures/stranded-work.md` check 4; `doc_check.py --help`; TD-478.
