@@ -15,7 +15,7 @@ A coding tool keeps its sessions in a **home**: a folder it finds from a variabl
 | Codex | `CODEX_HOME`, `~/.codex` | one of the two: the variable's where it is set |
 | Grok Build | `GROK_HOME`, `~/.grok` | one of the two, each running Grok Build's own, and those in `grok-homes` |
 
-Past sessions are asked for by the session list, by the sweep, which looks in them for work left behind, and by the sweep's row at session start, which stays silent where no session ever ran in a repo. A home that is not known is not reported: its sessions are just absent.
+Past sessions are asked for by the session list, by the sweep, which looks in them for work left behind, and by the sweep's row at session start, which does not warn where no session ever ran in a repo. A home that is not known is not reported: its sessions are just absent.
 
 Read on the person's machine on 2026-12-30:
 
@@ -112,12 +112,12 @@ As today, only for a tool the repo's `agents` lists, and what was found in other
 
 ### 4. Running sessions
 
-They are found from processes, and the list decides nothing about who is running where there is a `/proc`.
+They are found from processes. Where there is a `/proc` the list can only add to what is known of one.
 
 - **Claude Code's registers in listed homes** are read, since `claude_homes()` names them. So the session list can mark a listed login's session as running, where today it can say only that one is.
 - **A fault of the file, or a listed home that is missing**, is no reason for a *live* answer where there is a `/proc`. With none (macOS), where Claude Code's sessions come from its registers alone, it is *cannot see* for them. A register that is there and cannot be read is *cannot see* for the anchor guard and the session list, as any home's is today.
-- **The reaper** asks nothing of the list, and removes nothing where there is no `/proc`, as today.
-- **Grok Build's register of open sessions** is read in just the homes it is read in today, not in one that only the default or the file adds. A row left by a crash is *cannot see* until someone removes it, and in a home nobody uses it would keep the reaper from its work for good. A running Grok Build names its own home.
+- **The reaper** gets no *cannot see* from the list. A register in a listed home can only help it: it gives the directory of a Claude Code process that hides its own. Where there is no `/proc` it removes nothing, as today.
+- **Grok Build's register of open sessions** is read in just the homes it is read in today (a relative `GROK_HOME`'s too), not in one that only the default or the file adds. A row left by a crash is *cannot see* until someone removes it, and in a home nobody uses it would keep the reaper from its work for good, in a repo whose `agents` lists `grok`. A running Grok Build names its own home.
 
 ### 5. Who reads it
 
@@ -139,12 +139,12 @@ The file speaks for the machine it is on, as `~/.config` does, and a container c
 
 Filed when the person has said Go, as TD-494 says.
 
-- **Here, one entry:** sections 2 to 5 for all four tools at once, and the file's reader. With it go the format in `parity-pairs.md`; cadence.md §1.13, §9.2 and §9.18.7, and one new rule for the file, which is the format's home; the sweep's procedure; the rationale of §9.18.7; the list of files beside the roster in `docs/working-on-agent-cadence.md`; `docs/using.md`; and `cadence-changes.md`. Each row of section 3 has a test. Each suite that asks about sessions unsets the four variables and `XDG_CONFIG_HOME` and sets `AGENT_CADENCE_REG_DIR` to a directory of its own, so that none reads the machine's file.
+- **Here, one entry:** sections 2 to 5 for all four tools at once, and the file's reader. With it go, in `parity-pairs.md`, the format and the row that pairs `claude_homes()` with the memory guard's stand-in, which from then on differ by the file's homes; cadence.md §1.13, §9.2 and §9.18.7, and one new rule for the file, which is the format's home; the sweep's procedure; the rationale of §9.18.7; the list of files beside the roster in `docs/working-on-agent-cadence.md`; `docs/using.md`; and `cadence-changes.md`. Each row of section 3 has a test. Each suite that asks about sessions unsets the four variables and `XDG_CONFIG_HOME` and sets `AGENT_CADENCE_REG_DIR` to a directory of its own, so that none reads the machine's file.
 - **In ShiftLead's ledger, one entry**, asked for with `ao td add --repo shiftlead` and waiting on the first: write the file as section 1 says, on the host and in each container it runs, from its logins and its forgotten ones, with its `claude-code` written as `claude`. A test or scratch copy of ShiftLead must not write the machine's file; how it knows itself for one is that entry's to settle. A write that fails is reported and stops nothing.
 
 ## Consequences
 
-- With no file, what changes is small: the default home and the variable's are both read for every tool; a relative variable is *cannot see* for Codex and Grok Build too; a variable that names a missing home is *cannot see* for Claude Code and Gemini CLI too; a missing default says nothing where another home is there; and the resume line, the format warnings and `check_tmp.py` change as section 5 says.
+- With no file, what changes is small: the default home and the variable's are both read for every tool; a relative variable is *cannot see* for Codex and Grok Build too; a variable that names a missing home is *cannot see* for Claude Code and Gemini CLI too; a default that is missing, or for Gemini CLI has no `tmp/`, says nothing where another home has one; and the resume line, the format warnings and `check_tmp.py` change as section 5 says.
 - Until ShiftLead's half is built, the 196 Grok Build sessions still need `grok-homes`, and the Gemini CLI ones are seen only from a session of their own login.
 - One launcher owns the file. Two on one machine would overwrite each other.
 - A stale file can outlive its launcher. Where a folder it names is later deleted, past sessions are *cannot see* until the file is deleted, and the line names it.
