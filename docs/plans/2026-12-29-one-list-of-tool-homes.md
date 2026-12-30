@@ -35,19 +35,20 @@ Chosen: **2 for live sessions and 6 for past ones.** Option 2 alone is worth hav
 
 ## Decision
 
-Proposed: **yes, there is a list, and it is for past sessions.** For live sessions it can only add one: nothing wrong with it hides a session that the processes show, or makes the answer *cannot see*, which would keep the reaper from its work. It is read beside today's defaults, pattern and setting and never in place of them, so no session found without the file is lost with it. Two answers change with no file, both for Codex and Grok Build (section 3, rows for the variable).
+Proposed: **yes, there is a list, and it is for past sessions.** For live sessions it can only add one: nothing wrong with it hides a session that the processes show, or makes the answer *cannot see*, which would keep the reaper from its work. It is read beside today's defaults, pattern and setting and never in place of them, so no session found without the file is lost with it. With no file, what changes for Gemini CLI, Codex and Grok Build is that the default and the variable's home are both read, that a relative variable is *cannot see*, and that one of the two missing says nothing where the other is there.
 
 **A tool's home**, below, is the folder that holds its files: the variable's folder, and for Gemini CLI the `.gemini` in it. *There*, *missing* and *each once* are always said of that folder, links resolved.
 
 ### 1. Live sessions
 
-- **Claude Code** gains the homes of its running processes: for each process of this user whose command is one of `SESSION_COMMS`, the `CLAUDE_CONFIG_DIR` in its environment, a relative one taken from the process's working directory, as Grok Build's is today. Its register is read like any other home's.
-  - Only a process whose `HOME` is this script's own `HOME` counts. That keeps the machine's real sessions out of a test, which sets a `HOME` of its own; #613 left processes out for that reason. (It also has the suites unset `CLAUDE_CONFIG_DIR`, which a test's own stand-in process would inherit.)
-  - A home that is not there is passed over. A container's process, seen from the host, is dropped by one rule or the other: its `HOME` and its paths are those inside the container.
-  - A process of this user that is still running and whose environment cannot be read makes Claude Code's live sessions *cannot see*.
-- **Claude Code's registers in listed homes** (section 2) are read too. That helps a script run under a changed `HOME`, as ShiftLead's Grok Build sessions are. A register that cannot be read, in a home known from the list alone, is passed over, since a session running there names the home itself and then it is *cannot see*. So nothing about the list makes the live answer *cannot see*.
+- **Claude Code** gains the homes that running processes name: the `CLAUDE_CONFIG_DIR` in the environment of every process of this user that has one, a relative one taken from the process's working directory, as Grok Build's is today. They join `claude_homes()` (section 3), so past sessions gain them too. No test of what the process is: a shell or a server that inherited the variable names a home that is harmless to read, and a session is still told by its register.
+  - A home that is not there is passed over. A container's process, seen from the host, is this case: its path is one inside the container.
+  - A process whose command is `claude` and whose environment cannot be read makes Claude Code's live sessions *cannot see*, and the line gives its pid. Any other such process is passed over.
+  - A test must not find the machine's real sessions, which is why #613 left processes out. So `CADENCE_TEST_NO_PROCESS_HOMES=1` turns this off, and each suite that asks about sessions sets it. The tests of the thing itself leave it unset and look only for the home they made.
+- **Claude Code's registers in listed homes** (section 2) are read too. They add nothing where processes can be read, and are read because `claude_homes()` holds them. A register that cannot be read, in a home known from the list alone, is passed over, since a session running there names the home itself, which makes it known from a process too, and then it is *cannot see*. So nothing about the list makes the live answer *cannot see*.
 - **Gemini CLI, Codex and Grok Build** are found in `/proc` as today, but where **any** of the tool's homes is there, the listed ones included, and not only the default. Where none is, it is *cannot see* as today.
 - **Grok Build's register of open sessions** is read in the homes it is read in today, and in none known from the list alone. A row left by a crash is *cannot see* until someone removes it, and a home nobody uses would keep the reaper from its work for good. A running Grok Build names its own home.
+- **A `~/.claude` with no `sessions/`** is *cannot see* for live sessions, as in #613, in a container too. The line names the folder, and making it is the cure.
 - **The reaper's warning** prints why it could not see. Today it says only that the register could not be read.
 
 ### 2. The file
@@ -74,9 +75,9 @@ Proposed: **yes, there is a list, and it is for past sessions.** For live sessio
 - **`forgotten`**: `true` marks a login that was forgotten. Anything else is as if absent. Where two entries name one home, it is forgotten only if both say so.
 - It holds no account, no label and no secret.
 
-**Who writes it.** One launcher, never a person. It writes the whole file to a temporary file in the same directory and renames it into place, so a reader meets the old file or the new one. It makes the directory if it is missing. It writes at its start, when a login is added or forgotten, and when it finds that a login's folder has come to be there, which it looks for from time to time; each time only if the content differs.
+**Who writes it.** One launcher, never a person. It writes the whole file to a temporary file in the same directory and renames it into place, so a reader meets the old file or the new one. It makes the directory if it is missing. It writes at its start, when a login is added or forgotten, and when it finds that a login's home has come to be there, which it looks for from time to time; each time only if the content differs.
 
-**A login is listed once its folder is there, and is not taken off because the folder has gone.** So a listed folder that is missing was there once. A login that was set up and never signed in may have no folder, and has no sessions. The launcher needs no record of its own for this: an entry in the file it wrote last is kept while it still knows the login, as its own or as forgotten. If that file is lost, as when a container is rebuilt, it starts again from the folders that are there.
+**A login is listed once its home is there, and is not taken off because the home has gone.** For Gemini CLI that is the `.gemini` in `folder`, not `folder` itself. So a listed home that is missing was there once. A login that was set up and never signed in may have no folder, and has no sessions. The launcher needs no record of its own for this: an entry in the file it wrote last is kept while it still knows the login, as its own or as forgotten. If that file is lost, as when a container is rebuilt, it starts again from the homes that are there.
 
 **A forgotten login stays, marked.** Its folder is read as any other, since a sweep wants its past sessions. A login added back loses the mark.
 
@@ -105,7 +106,7 @@ One function answers for all four tools: the homes to read, each once, where eac
 | an entry's `folder` is missing or no absolute path | *cannot see*, for its tool; the others are read |
 | an entry's `tool` is not one of ours | skipped, and no fault, since a launcher may know a tool this version does not; `--homes` shows it as *no backend*, which is how a misspelled name is found |
 | a listed home is missing | *cannot see*, for its tool; if `forgotten`, nothing |
-| a home is there, and it or its session folder (`projects/`, `.gemini/tmp/`, `sessions/`), or a folder or file in that which today makes the answer short, cannot be read | *cannot see*, for its tool, whatever the other homes give |
+| a home is there, and it or its session folder (`projects/`, `tmp/`, `sessions/`), or a folder or file in that which today makes the answer short, cannot be read | *cannot see*, for its tool, whatever the other homes give |
 | a home is there and holds no sessions yet | nothing: it is empty, but for the two rows below |
 | `~/.claude` is there with no `projects/` | *cannot see*, as in #613; but nothing where the file lists another Claude Code home that has one and does not list `~/.claude` |
 | no home of Claude Code has a `projects/`, or none of Gemini CLI's a `tmp/` | *cannot see*, as today |
@@ -126,7 +127,7 @@ The file speaks for the machine it is on, as `~/.config` does (§9.10 says never
 |---|---|
 | `agent_sessions.py` | sections 1 and 3; the warnings that a tool's format has changed look in every home, where today they look in one (with #613, in each of Claude Code's) |
 | `list_sessions.py`, the resume line | for every tool, a session outside the default home names its own, `GEMINI_CLI_HOME=<folder> gemini --resume …`, and one in the default home drops a variable that names another, as #613 does for Claude Code. It sets the home's variable and no other. A launcher may set more (ShiftLead sets `ANTHROPIC_CONFIG_DIR`, and a `HOME` for Grok Build), which is the launcher's to do |
-| `list_sessions.py --homes [--json]` (new) | prints each home: the tool, the folder, where it was named, and whether it was read or why not |
+| `list_sessions.py --homes` (new) | prints a line for each home, for a person or an agent to read: the tool, the folder, where it was named, and *read*, *empty* or why not |
 | the sweep's transcript scan (`stranded-work.md`) | takes the folders from `--homes` in place of a list written out in the procedure |
 | the memory guard and the harvest | nothing here. TD-491 has the guard look for stray notes in every home `claude_homes()` names, which then takes in the file's. Which login's settings the guard and the harvest read is TD-491's own matter, and no list changes it |
 | `check_tmp.py` | a temporary directory inside any of these homes is refused, as one inside `~/.claude` is. Where the list cannot be read it goes by the others and says so |
@@ -134,7 +135,7 @@ The file speaks for the machine it is on, as `~/.config` does (§9.10 says never
 
 ### 6. The builds
 
-- **TD-493, live sessions**: Claude Code's running processes and the reaper's reason, with the rules it changes (§1.13). After #613. It needs no file, and stands if the list is turned down.
+- **TD-493, live sessions**: Claude Code's running processes, in `claude_homes()`, and the reaper's reason, with the rule it changes (§1.13), the rationale and `cadence-changes.md`. After #613. It needs no file, and stands if the list is turned down.
 - **TD-494, the list**, after TD-493: the file's reader, the rest of sections 1, 3 and 5 for all four tools at once, the format in `parity-pairs.md`, the rules (§1.13, §9.2, §9.18.7 and one new rule for the file), the sweep's procedure, the rationale, `docs/working-on-agent-cadence.md`'s list of files beside the roster, and `cadence-changes.md`. Its tests, and each suite that asks about sessions, unset the four variables and `XDG_CONFIG_HOME` and set `AGENT_CADENCE_REG_DIR` to a directory of their own, so that no test reads the machine's file.
 - **ShiftLead's half**, after TD-494, in its own ledger: write the file as section 2 says, on the host and in each container it runs, from its logins and its forgotten ones, with its `claude-code` written as `claude`. A test or scratch copy of ShiftLead must not write the machine's file; how it knows itself for one is that entry's to settle. A write that fails is reported and stops nothing.
 
@@ -143,7 +144,7 @@ The file speaks for the machine it is on, as `~/.config` does (§9.10 says never
 - One launcher owns the file. Two on one machine would overwrite each other.
 - A stale file can outlive its launcher. Where a folder it names is later deleted, past sessions are *cannot see* until the file is deleted, and the line names it.
 - A login missing from the file, by a launcher's fault, has its past sessions as unseen as today, and nothing says so. Its live ones are seen.
-- A script run under a changed `HOME` sees no running Claude Code's home, and goes by the list and the other sources. Grok Build's are read whatever the `HOME`, as today.
+- On a machine with no `/proc`, no process's home is known. The reaper removes nothing there, as today.
 - More homes are read, so the index takes longer: Codex's store most, since the first line of every session file is read.
 
 ## Revisit triggers
