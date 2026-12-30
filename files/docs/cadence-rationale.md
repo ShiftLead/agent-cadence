@@ -486,7 +486,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **Why no reviewer counts:** it would be a step on every pull request, to find a little sooner what the next audit or sweep finds anyway.
 - **Why a part named nowhere is no fault:** people read from top to bottom too. On 2026-12-29 nothing named 416 of the 1,053 sections of ShiftLead's design, so a rule that each must be named would file hundreds of entries for nothing.
 - **Why links are another tool's:** rumdl finds a missing file and a missing heading and passes over links in code. Its rule for a label that is defined nowhere (MD052) is left off, since it takes `a[i][j]` in a sentence for a link, and a gate must not.
-- **What a skipped file names counts.** The ledger, the tests and the rest that `skip` leaves out are never listed, but a section that only a test cites is named. So the design's own figure was counted: this way the script finds 422 of 1,068 a day later, and 495 with those files unread.
+- **What a skipped file names counts.** The ledger, the tests and the rest that `skip` leaves out are never listed, but a section that only a test cites is named. The design can be read either way, and this way gives its own figure again: a day later the script finds 422 of 1,068 sections named nowhere, and 495 where those files are not read.
 
 ## 8. Subagent discipline
 

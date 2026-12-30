@@ -636,6 +636,8 @@ def _docs_problems(label: str, v: object) -> list[str]:
         for glob, n in table.items():
             if not isinstance(n, int) or isinstance(n, bool) or n < 0:
                 out.append(f"{at}.{name}] {glob!r} must be a whole number of words, 0 for no limit, not {n!r}")
+            if glob.startswith(("/", "./")):
+                out.append(f"{at}.{name}] {glob!r} must be a path from the repo's root, with no / or ./ before it")
         globs += [(f"{at}.{name}]", g) for g in table]
     return out + [f"{where} the glob {g!r} cannot be read: {why}" for where, g in globs if (why := _glob_problem(g))]
 

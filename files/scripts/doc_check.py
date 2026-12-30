@@ -24,7 +24,7 @@ A section is the text from one opening to the next. A heading opens one. So does
 blank line or a heading; a line that wraps onto a bold word does not, and in a code block nothing does. Its title is the heading, or the words
 in that first bold, a full stop at the end left out. It is named by a link to its heading, by the number its heading opens with after a `§`, or
 by its title in italics, whole or up to its first bracket or colon, in any text file git tracks, code among them. A word is what `wc -w`
-counts, code blocks included.
+counts, code blocks included. Text before the first opening is in no section, so a document judged by its sections that has none is not judged.
 
 The limits are the repo's, in docs/cadence.toml, over these defaults:
 
@@ -41,13 +41,14 @@ The limits are the repo's, in docs/cadence.toml, over these defaults:
 
 The repo's lines come before the defaults, and within a table the last line that matches a file wins. A file that lines of the repo's in both
 tables match goes by its [docs.words] one. In [docs.section-words] a 0 sets no limit, and what names each section is still looked for.
-A glob is a path from the repo's root, as ruff reads one: `*` crosses `/`, `**/` takes no folder too, and `README.md` is the root's alone. In
+A glob is a path from the repo's root with no `/` or `./` before it, as ruff reads one: `*` crosses `/`, `**/` takes no folder too, and `README.md` is the root's alone. In
 `skip`, as in [lint]'s, a folder's name covers all it holds, and a name with no `/` is one at any depth.
 The default `skip` is what is a record, is written elsewhere, or is a test's (what a skipped file names is named all the same): the ledger, the board, docs/history/, docs/reviews/, the skill
 pointers `adopt` seeds, CHANGELOG.md, and folders named vendor, vendored, third_party, node_modules, test, tests, testdata or fixtures.
 
 Links are checked by rumdl (https://rumdl.dev), its rules MD051 and MD057 alone and the repo's own rumdl settings left out, found on PATH.
-With none, or one that fails, the report says *links not checked* and why. A reference link whose label is defined nowhere is not looked for.
+With none, or one that fails, the report says *links not checked* and why. A reference link whose label is defined nowhere is not looked for, nor a
+missing file whose link starts with `/`, nor anything a `<!-- rumdl-disable -->` in the document turns off.
 
 Exit codes: 0 printed, or with --links no dead link; 1 with --links, a dead one; 2 not looked: no git repo, a setting that cannot be read, a
 file that cannot be read, or with --links no rumdl or one that failed. Needs Python >= 3.11 (tomllib). Stdlib only.
@@ -76,7 +77,6 @@ from lint import Globs, glob_regex
 ROWS = 10                               # the most rows of a list
 ENDINGS = (".md", ".markdown")
 LINK_RULES = ("MD051", "MD057")         # rumdl's: a heading that is not there, a file that is not there
-BATCH = 1000                            # how many paths one run of rumdl is given
 
 HEADING_RE = re.compile(r" {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 UNDERLINE_RE = re.compile(r" {0,3}(?:=+|-+)[ \t]*$")          # under one line of text, a heading of the older form
@@ -84,15 +84,15 @@ NO_TEXT_RE = re.compile(r"\s*(?:$|[>|#*+-]|\d+[.)]\s)|\s{4}")   # a line that su
 BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)\*\*", re.S)
 NUMBER = r"\d+(?:\.\d+)*[a-z]?"
 HEADING_NUMBER_RE = re.compile(rf"§?({NUMBER})(?![\w-])[.:]?\s*")
-NAMED_NUMBER_RE = re.compile(rf"§\s?({NUMBER})(?!\w)")
+NAMED_NUMBER_RE = re.compile(rf"§\s?({NUMBER})(?!\w|\.\d)")
 # A line's end, and what opens the next one of a comment or a quote; or the end of one string of a program and the start of the next.
 WRAP = r"""(?:["'][ \t]*\n[ \t]*[rbuf]*["']|[ \t]*\n[ \t]*(?:#+|//+|>+)?[ \t]*)"""
 NEXT_LINE = r"\n(?![ \t]*(?:\n|\Z))"                         # one with text on it: a blank line ends an italic
+INLINE_CODE_RE = re.compile(rf"(?<!`)(`+)(?!`)(?:[^`\n]|{NEXT_LINE}|(?!\1(?!`))`+)+?\1(?!`)")
 ITALIC = rf"\*(?![\s*])([^*\n]*(?:{NEXT_LINE}[^*\n]*){{0,6}})(?<!\s)\*(?!\*)"
 STAR_RE = re.compile(rf"(?<![*\w]){ITALIC}")
 UNDERSCORE_RE = re.compile(rf"(?<!\w)_(?![\s_])([^_\n]*(?:{NEXT_LINE}[^_\n]*){{0,6}})(?<!\s)_(?!\w)")
 TITLED_NUMBER_RE = re.compile(rf"§({NUMBER})(?:[ \t]+|{WRAP}){ITALIC}")
-INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)(?:[^`]|(?!\1(?!`))`+)+?\1(?!`)")
 MD_LINK_RE = re.compile(r"\]\(\s*(?:<([^>\n]+)>|([^()\s<>]+))|^ {0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))", re.M)
 ENDING_RE = re.compile(r"\.(?:md|markdown)(?!\w)(?:#[\w%-]+)?", re.I)
 AROUND_PATH = r"[\s()<>\[\]{}\"'`*|,;=]"                      # what ends a path in a text
@@ -268,7 +268,7 @@ def read(root: str, path: str) -> str | None:
             data = f.read()
     except OSError as e:
         raise CannotLook(f"{path} cannot be read: {e.strerror or e}") from None
-    return None if b"\0" in data[:8192] else data.decode("utf-8", "replace").replace("\r\n", "\n")
+    return None if b"\0" in data[:8192] else data.decode("utf-8-sig", "replace").replace("\r\n", "\n")
 
 
 Table = list[tuple[re.Pattern[str], int]]
@@ -291,7 +291,9 @@ class Limits:
         section = self.last(self.section_words, path) if whole is None else None
         if section is not None:
             return section, True
-        return (whole if whole is not None else self.last(self.default, path) or 0), False
+        if whole is None:
+            whole = self.last(self.default, path)
+        return (self.default[0][1] if whole is None else whole), False   # the first default is every document's, `.markdown` ones too
 
 
 @dataclass
@@ -425,27 +427,26 @@ class Names:
         return [r for rows in (documents, sections) for r in sorted(rows, key=lambda r: (-r.words, r.path, r.line))]
 
 
-def check_links(root: str, paths: list[str]) -> Links:
-    """Every dead link in these documents, by rumdl."""
-    if not paths:
+def check_links(tree: Tree) -> Links:
+    """Every dead link in the documents, by rumdl. It is given every Markdown file in one run, the skipped ones too: it knows the headings
+    of those it is given, and passes over a link to a heading of any other."""
+    if not tree.documents:
         return Links(True)
     exe = shutil.which("rumdl")
     if not exe:
         return Links(False, "rumdl is not on PATH; install it (https://rumdl.dev), pinned as the repo pins its other tools")
-    dead = []
-    for at in range(0, len(paths), BATCH):
-        cmd = [exe, "check", "--isolated", "--no-cache", "--no-exclude", "--enable", ",".join(LINK_RULES), "--output-format", "json", "--",
-               *paths[at:at + BATCH]]
-        try:
-            p = subprocess.run(cmd, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, check=False)
-            if p.returncode not in (0, 1):
-                raise ValueError(f"exit {p.returncode}: {p.stderr.strip()[:300]}")
-            rows = json.loads(p.stdout)
-            if bool(rows) != bool(p.returncode):
-                raise ValueError(f"exit {p.returncode} with {len(rows)} findings")
-            dead += [Dead(r["file"], r["line"], r["message"]) for r in rows]
-        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as e:
-            return Links(False, f"rumdl failed: {e}")
+    cmd = [exe, "check", "--isolated", "--no-cache", "--no-exclude", "--enable", ",".join(LINK_RULES), "--output-format", "json", "--",
+           *(f for f in tree.files if f.lower().endswith(ENDINGS))]
+    try:
+        p = subprocess.run(cmd, cwd=tree.root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, check=False)
+        if p.returncode not in (0, 1):
+            raise ValueError(f"exit {p.returncode}: {p.stderr.strip()[:300]}")
+        rows = json.loads(p.stdout)
+        if bool(rows) != bool(p.returncode):
+            raise ValueError(f"exit {p.returncode} with {len(rows)} findings")
+        dead = [Dead(r["file"], r["line"], r["message"]) for r in rows if r["file"] in tree.documents]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as e:
+        return Links(False, f"rumdl failed: {e}")
     return Links(True, dead=sorted(dead, key=lambda d: (d.path, d.line)))
 
 
@@ -487,7 +488,7 @@ def links_alone(links: Links, count: int, as_json: bool) -> int:
     elif links.checked:
         for d in links.dead:
             print(f"{d.path}:{d.line}: {d.what}")
-        print(f"doc_check: {len(links.dead) or 'no'} dead link{'' if len(links.dead) == 1 else 's'} in {count:,} documents")
+        print(f"doc_check: {len(links.dead) or 'no'} dead link{'' if len(links.dead) == 1 else 's'} in {count:,} document{'' if count == 1 else 's'}")
     if not links.checked:
         print(f"doc_check: links not checked: {links.why}", file=sys.stderr)
         return 2
@@ -505,7 +506,7 @@ def main(argv: list[str]) -> int:
         if root is None:
             raise CannotLook(f"{a.repo} is in no git repository")
         tree = look(root, cadence_config.sources(root))
-        links = check_links(root, list(tree.documents))
+        links = check_links(tree)
         if a.links:
             return links_alone(links, len(tree.documents), a.json)
         names = Names(tree)

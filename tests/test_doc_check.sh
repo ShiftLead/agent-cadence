@@ -64,6 +64,13 @@ lacks "1c a README below the root goes by the general limit, a decision has none
 lacks "1d a document at its limit is not past it" "docs/a.md — 5,000 words, limit"
 git -C "$R" status --porcelain | grep -qv '^A ' && bad "1e it wrote something" || ok "1e it writes nothing"
 
+new; { echo '# M'; words 5001; } | tee "$R/a.markdown" > "$R/B.MD"; run
+has "1f every ending of a Markdown file has the general limit" "a.markdown — 5,003 words, limit 5,000" "B.MD — 5,003 words, limit 5,000"
+new; printf '\xef\xbb\xbf# Big\r\n\r\nx y\r\n' | put a.md; echo x | put gone.md; printf 'a\0b a.md' | put blob; conf '[docs.section-words]' '"*.md" = 1'
+git -C "$R" add -A; rm "$R/gone.md"; out=$(PATH="$TMP/bin:$PATH" python3 "$SCRIPT" --repo "$R" 2>&1); rc=$?
+has "1g a byte order mark and CRLF hide no heading; a deleted file is passed over; a file that is no text names nothing" 'a.md:1 — 4 words, limit 1: section "Big"' "Named nowhere: 1 document and 1 section"
+lacks "1h and the deleted file is in no list" "gone.md"
+
 # 2. whose line wins
 new; for f in docs/a.md docs/deep/b.md docs/c.md docs/d.md; do { echo '# T'; words 100; } | put "$f"; done
 conf '[docs]' 'skip = ["docs/d.md"]' '[docs.words]' '"docs/*.md" = 50' '"docs/c.md" = 0' '[docs.section-words]' '"docs/deep/**" = 40' '"docs/a.md" = 30'
@@ -137,12 +144,13 @@ M
 named "4 a link to its heading" docs/o.md '[x](d.md#a-part)' "A part"
 named "4a a link from a program's comment, from the root" src/a.py '# see docs/d.md#a-part' "A part"
 named "4b its number after a §" src/a.py '# design §3, there' "3. The third"
+named "4b2 its title without its number" docs/o.md 'see *The third*' "3. The third"
 named "4c its whole title in italics" docs/o.md 'see *Where it goes (TD-1)*' "Where it goes (TD-1)"
 named "4d its title up to a bracket" docs/o.md 'see _Where it goes_.' "Where it goes (TD-1)"
 named "4e its title up to a colon" src/a.py '# see *How it is kept*' "How it is kept: in a file"
 named "4f a bold paragraph's title, over two lines of a comment" src/a.py $'# see *The last\n# word*' "The last word"
 named "4g in a file no list speaks of: a test" tests/t.py '# *The last word*' "The last word"
-printf '[x](d.md#a-parts) *a part* §3.1 §30 **The last word** *The last* word*\n' | put docs/o.md; run
+printf '[x](d.md#a-parts) *a part* §3.1 §30 §3.1cd **The last word** *The last* word*\n' | put docs/o.md; run
 has "4h not by itself, a longer number, another anchor, or bold" 'section "A part"' 'section "3. The third"' 'section "The last word"'
 new; conf '[docs.section-words]' '"docs/d.md" = 500'; printf '## Same\na\n## Same\nb b\n' | put docs/d.md; echo '[x](d.md#same-1)' | put docs/o.md; run
 has "4i the second of a name is its own section" 'docs/d.md:1 — 3 words: section "Same"'
@@ -158,9 +166,9 @@ lacks "5a a link, a path from the root, in a program or an address, names one" n
 # 6. dead `§<n> *<title>*`
 new; conf '[docs.section-words]' '"docs/d.md" = 500'
 printf '# D\n## 3 Kept\nSome **words that stay** here. §3 *Gone from here*\n\n| Page | **a control** |\n' | put docs/d.md
-printf '§3 *Kept* §3 *Words that stay* §3 *Page: a control* §3 *Gone away* §9 *Not a section*\n`§3 *In code*`\n' | put docs/o.md
+printf '§3 *Kept* §3 *Words that stay* §3 *Page: a control* §3 *Gone away* §3 *Words that stay.* §3 *Words that…* §9 *Not a section*\n`§3 *In code*`\n\na stray ` here\n\n§3 *After a stray*\n\nand ` there\n' | put docs/o.md
 printf '# §3 *Gone\n# too*\n' | put src/a.py; echo '§3 *A record*' | put docs/ledger/TD-1.md; run
-has "6 a title that the document with that number does not hold is dead" "Dead references: 3" "docs/o.md:1: §3 *Gone away*: no such title in docs/d.md" \
+has "6 a title that the document with that number does not hold is dead" "Dead references: 4" "docs/o.md:6: §3 *After a stray*" "docs/o.md:1: §3 *Gone away*: no such title in docs/d.md" \
   "src/a.py:1: §3 *Gone too*" "docs/d.md:3: §3 *Gone from here*"
 lacks "6a not one it holds anywhere, a number of no section, one in code, or one in the ledger" "*Kept*" "stay*" "control*" "*Not a" "*In code*" "*A record*"
 
@@ -169,6 +177,10 @@ new; conf '[docs.words]' '"docs/**" = 5' '[docs.section-words]' '"many.md" = 5'
 for i in {10..22}; do { echo '# T'; words 9; } | put "docs/$i.md"; done; for i in {10..22}; do echo "## S$i"; words 9; done | put many.md; run
 [ "$(grep -c 'limit 5' <<< "$out")" = 10 ] && [ "$(grep -c '^  docs/[0-9]*.md — 11 words$' <<< "$out")" = 5 ] && [ "$(grep -c '^  many.md:[0-9]* — 11 words: section' <<< "$out")" = 5 ] \
   && has "7 ten rows of a list, documents and sections alike, and its whole count" "Too long: 13 documents and 13 sections" "Named nowhere: 13 documents and 13 sections" || bad "7 ten rows"
+for i in {10..22}; do echo "## 3 T"; echo "§3 *Lost $i*"; done | put many.md; printf '# T\n%s' "$(words 99)" | put docs/21.md; run
+[ "$(grep -c '§3 \*Lost' <<< "$out")" = 10 ] && has "7' ten dead references too" "Dead references: 13" || bad "7' ten dead"
+[ "$(sed -n '/^Named/{n;p}' <<< "$out")" = "  docs/21.md — 101 words" ] && ok "7'' what is named nowhere, the longest first" || bad "7'' longest first"
+{ echo '# T'; words 9; } | put docs/21.md; for i in {10..22}; do echo "## S$i"; words 9; done | put many.md
 run --json
 [ "$rc" = 0 ] && python3 -c 'import json, sys
 d = json.load(sys.stdin); assert len(d["too_long"]) == 26 and len(d["named_nowhere"]) == 26 and d["links"] == {"checked": True, "why": ""}, d' <<< "$out" && ok "7a --json has every row" || bad "7a"
@@ -179,16 +191,23 @@ out=$(PATH="$TMP/bin:$PATH" python3 "$SCRIPT" --repo "$TMP/home" 2>&1); rc=$?
 
 # 8. links: by the stand-in, by no rumdl, and by the real one
 new; printf '# T\n' | put ./-a.md; echo '# T' | put docs/ledger/TD-1.md; echo 'disable = ["MD057"]' | put .rumdl.toml; run --links
-[ "$rc" = 0 ] && says "no dead links in 1 documents" && [ "$(tail -n2 "$CALLED")" = "--
--a.md" ] && grep -qx -- --isolated "$CALLED" && ok "8 --links with none dead: exit 0; the repo's own rumdl settings are left out" || bad "8 $(cat "$CALLED")"
-export FOUND='[{"file": "-a.md", "line": 3, "rule": "MD057", "message": "Relative link gone"}]' RUMDL_RC=1
-run --links; [ "$rc" = 1 ] && says "-a.md:3: Relative link gone" && ok "8a a dead one: exit 1, and where" || bad "8a"
-run; has "8b the report has it, and exits 0" "Dead references: 1" "-a.md:3: Relative link gone"
+[ "$rc" = 0 ] && says "no dead links in 1 document" && [ "$(tail -n3 "$CALLED")" = "--
+-a.md
+docs/ledger/TD-1.md" ] && grep -qx -- --isolated "$CALLED" && ok "8 --links with none dead: exit 0; the repo's own rumdl settings are left out" || bad "8 $(cat "$CALLED")"
+export FOUND='[{"file": "-a.md", "line": 3, "rule": "MD057", "message": "Relative link gone"}, {"file": "-a.md", "line": 2, "rule": "MD057", "message": "Another"}, {"file": "docs/ledger/TD-1.md", "line": 1, "rule": "MD057", "message": "A record"}]' RUMDL_RC=1
+run --links; [ "$rc" = 1 ] && [ "$out" = "-a.md:2: Another
+-a.md:3: Relative link gone
+doc_check: 2 dead links in 1 document" ] && ok "8a a dead one: exit 1, and where, in order; none of a skipped file" || bad "8a"
+run; has "8b the report has it, and exits 0" "Dead references: 2" "-a.md:3: Relative link gone"
 export FOUND='' RUMDL_RC=2 SAID="error: unexpected argument"
 run --links; [ "$rc" = 2 ] && says "links not checked: rumdl failed: exit 2: error: unexpected argument" && ok "8c a rumdl that fails: exit 2, never 0" || bad "8c"
 run; has "8d and the report says so" "links not checked: rumdl failed"
 export RUMDL_RC=0 FOUND='all good'; run --links; [ "$rc" = 2 ] && ok "8e an answer that is not one is no pass" || bad "8e"
+export RUMDL_RC=1 FOUND='[]'; run --links; [ "$rc" = 2 ] && ok "8e2 nor is a fault with nothing found" || bad "8e2"
 unset FOUND RUMDL_RC SAID
+mkdir -p "$TMP/broken"; ln -s "$TMP/none/git" "$TMP/none/python3" "$TMP/broken/"; printf '#!/no/such\n' > "$TMP/broken/rumdl"; chmod +x "$TMP/broken/rumdl"
+out=$(PATH="$TMP/broken" python3 "$SCRIPT" --repo "$R" --links 2>&1); rc=$?
+[ "$rc" = 2 ] && says "links not checked: rumdl failed" && ok "8e3 nor one that cannot be started" || bad "8e3"
 out=$(PATH="$TMP/none" python3 "$SCRIPT" --repo "$R" --links 2>&1); rc=$?
 [ "$rc" = 2 ] && says "links not checked: rumdl is not on PATH" && ok "8f with no rumdl --links exits 2" || bad "8f"
 out=$(PATH="$TMP/none" python3 "$SCRIPT" --repo "$R" 2>&1); rc=$?
@@ -202,6 +221,11 @@ if [ -n "$REAL" ]; then
   printf '\n[e](gone3.md) [f](d.md#gone4) [g][r]\n\n[r]: gone5.md\n' >> "$R/docs/o.md"; real
   [ "$rc" = 1 ] && says "docs/o.md:11: " && says gone3.md && says gone4 && says gone5.md && says "3 dead links in 2 documents" \
     && ok "8i and finds a missing file, a missing heading and a reference's, whatever the repo's own settings turn off" || bad "8i"
+  new; printf '# T\n\n[a](CHANGELOG.md#nope) [b](CHANGELOG.md#t)\n' | put a.md; printf '# T\n\n[c](gone.md)\n' | put CHANGELOG.md; real
+  [ "$rc" = 1 ] && says "a.md:3: " && says nope && says "1 dead link in 1 document" && ok "8j a missing heading of a skipped file is found, and that file's own links are not listed" || bad "8j"
+  new; python3 -c 'import sys, pathlib
+for i in range(1200): (pathlib.Path(sys.argv[1]) / f"{i:04}.md").write_text("# T\n\n[x](%04d.md#nope)\n" % (1199 - i))' "$R"; real
+  [ "$rc" = 1 ] && says "1200 dead links in 1,200 documents" && ok "8k in a repo of many documents too" || { out=$(tail -n 2 <<< "$out"); bad "8k"; }
 else
   echo "SKIP: rumdl not installed — the links of a real document were not checked (TD-478)."
 fi
@@ -224,6 +248,14 @@ print("\n".join(bad)); sys.exit(bool(bad))
 P
 grep -qF 'grep -l '"'"'^\*\*Why:\*\* From the document figures:'"'"' docs/ledger/*.md' "$DC/files/docs/procedures/stranded-work.md" \
   && grep -qF 'opens with the words *From the document figures:*' "$DC/files/docs/procedures/stranded-work.md" && ok "9b the sweep counts its entries by the words it has them open with" || bad "9b"
+python3 - "$DC" <<'P' && ok "9b2 the skill pointers adopt seeds are the ones skipped" || bad "9b2 DOCS_SKIP and sync.sh name different skills"
+import re, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1] + "/files/scripts")
+import cadence_config as c
+seeded = set(re.findall(r'"(\.(?:claude|agents)/skills/[^/"]+)/SKILL\.md"', Path(sys.argv[1], "sync.sh").read_text()))
+sys.exit(not seeded or seeded != {g.removeprefix("**/") for g in c.DOCS_SKIP if "/skills/" in g})
+P
 check() { conf "$@"; out=$(python3 "$DC/files/scripts/cadence_config.py" --repo "$R" --check 2>&1); rc=$?; }
 check '[docs]' 'skip = ["docs/old", "a*"]' '[docs.words]' '"docs/{a,b}.md" = 0' '[docs.section-words]' '"docs/**" = 3000'
 [ "$rc" = 0 ] && ok "9c cadence_config.py --check passes a [docs] that is right" || bad "9c"
@@ -234,6 +266,7 @@ flags "9f a table that is a number" "[docs] words must be a table" '[docs]' 'wor
 flags "9g a limit below 0" "[docs.section-words] 'a' must be a whole number of words" '[docs.section-words]' 'a = -1'
 flags "9h a limit that is true" "[docs.words] 'a' must be a whole number of words" '[docs.words]' 'a = true'
 flags "9i a glob that cannot be read" "[docs.words] the glob 'docs/{a' cannot be read" '[docs.words]' '"docs/{a" = 3'
+flags "9i2 a glob that starts with ./, which would match nothing" "[docs.words] './a.md' must be a path from the repo's root" '[docs.words]' '"./a.md" = 3'
 rm "$R/docs/cadence.toml"; mkdir -p "$TMP/reg"; printf '[docs]\nskip = []\n' > "$TMP/reg/cadence.toml"
 out=$(python3 "$DC/files/scripts/cadence_config.py" --repo "$R" --check 2>&1); rc=$?
 [ "$rc" = 1 ] && says "[docs] is the repo's decision" && ok "9j and a [docs] in the machine's file" || bad "9j"

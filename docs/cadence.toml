@@ -36,7 +36,7 @@ type-checker = "on"
 skip = ["files/scripts/ledgerboard/**", "tests/ledgerboard/**"]
 
 # How long a document may grow (cadence.md §7.22, TD-478). The rulebook is read by its rules and was left whole (TD-477), so it is
-# judged by its sections: above the longest on 2026-12-29, §4 at 10,354 words.
+# judged by its sections: above the longest on 2026-12-30, §4 at 10,576 words.
 [docs.section-words]
 "files/docs/cadence.md" = 11000
 
