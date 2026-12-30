@@ -260,7 +260,7 @@ never a fake pass):
               archived, fails, unless another file keeps its id (TD-475), or a moved repo takes its
               whole board out with no item open (cadence §3.4.10, TD-486). A file moved out of the
               board is one deleted, though the forge lists it by its new name alone: this row, and
-              ledger, gates and sources, ask git what went before they answer na. Where the PR's
+              ledger, gates, sources and person, ask git what went before they answer na. Where the PR's
               commits cannot be found and its list names none of the row's files, the row says it was
               not checked: board, gates and sources read unknown on a PR that touches docs/, na on one
               that does not or that is merged and not in this clone, and ledger only says so. Where
@@ -317,7 +317,8 @@ never a fake pass):
               it cannot read: unknown (TD-230, TD-292). One of these files moved away, in docs/ or
               out of it, is seen though the forge lists it by its new name alone (TD-495). Where the
               PR lists none of them and its commits cannot be found, the row says it was not checked:
-              unknown on an open PR that touches docs/, na on one that does not (TD-480). In a moved
+              unknown on an open PR that touches docs/, na on one that does not (TD-480); where git
+              has the commits and cannot read them, unknown. In a moved
               repo the three lines are the ledger's README.md's, and the PR that moves it fails
               where they differ from what the board's said (TD-395). cadence §3.4.5.
     reach     an open PR fails whose title names a build, an entry `Part of:` a design whose

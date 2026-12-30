@@ -78,6 +78,10 @@ topic; git -C "$R" mv docs/ledger/log-sources.toml docs/ledger/sources-old.toml;
 st=$(row person open); [ "${st%% *}" = fail ] && grep -q "log-sources.toml is the person's" <<< "$st" \
   && ok "3e a rename (the forge lists only the new name): the person row still fails" || bad "3e: $st"
 
+topic; git -C "$R" rm -q docs/ledger/log-sources.toml; commit "delete"
+st=$(row person open); [ "$(grep -o "docs/ledger/log-sources.toml" <<< "$st" | wc -l)" = 1 ] && [ "${st%% *}" = fail ] \
+  && ok "3p one deleted, which the forge lists: fails, named once" || bad "3p: $st"
+
 # TD-480: a PR whose commits cannot be found is not judged by the forge's list alone, which has a rename's new name only
 lost() {  # lost <state> <files, comma-separated> [no-base | no-commit]: the person row on a commit this clone does not have,
           # on one with no merge-base with the default branch, or on none given
