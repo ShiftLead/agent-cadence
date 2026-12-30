@@ -453,7 +453,7 @@ def ledger_pair_at(L: ModuleType, root: str, ref: str) -> tuple[str | None, str,
         raise Unreadable(f"git cannot list docs/ at {ref}")
     rel, arel = L.layout_at(LEDGER_FILES[0], LEDGER_FILES[1], io)
     if lost := L.lost_files(rel, arel, io):
-        raise Unreadable(f"git cannot read {', '.join(lost)} at {ref}")
+        raise Unreadable(f"git cannot read {lost[0]} at {ref}" + (f" (+{len(lost) - 1} more)" if lost[1:] else ""))
     text, arch = L.read_pair(rel, arel, io)
     names = (rel, arel or f"{rel}/{L.LB.LEDGER_ARCHIVE}")
     return text, arch, L.v2_unread(rel, io) if text is not None else "", names

@@ -381,8 +381,9 @@ def git_io(root: Path, ref: str, under: str = "") -> tuple[LB.Ls, LB.Read] | Non
             want = [p for p in blobs if p.rpartition("/")[0] == d and p not in cache]
             while path not in cache:   # git stops at a damaged object: that one is unreadable, and those after it are asked again
                 got = _blob_texts(root, [blobs[p] for p in want])
-                if got is None:   # git did not answer: nothing is known of the others
-                    return None
+                if got is None:   # git did not answer: none of them is read, and none is waited for again
+                    cache.update(dict.fromkeys(want))
+                    break
                 cache.update(zip(want, got, strict=False))
                 if len(got) < len(want):
                     cache[want[len(got)]] = None

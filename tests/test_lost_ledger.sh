@@ -217,6 +217,12 @@ for how in (False, True):
                 if got != want:
                     break
             check(f"git_io: {', '.join(bad)} {'damaged' if how else 'lost'}, and the rest are read", got == want, (first, got))
+asked, real = [], L._blob_texts
+L._blob_texts = lambda _root, oids: asked.append(len(oids))   # git that does not end in time
+read = L.git_io(Path.cwd(), "HEAD", "d")[1]
+got = [read(k) for k in whole]
+L._blob_texts = real
+check("git_io: a git that does not answer is asked once, and no file is read", got == [None] * 6 and asked == [6], (got, asked))
 
 print(f"test_lost_ledger.sh: {passed} passed, {failed} failed")
 sys.exit(failed > 0)
