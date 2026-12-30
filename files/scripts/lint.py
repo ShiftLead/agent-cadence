@@ -451,6 +451,7 @@ UNREAD = ["*.ipynb"]                     # what the set never reads; the format 
 NOQA_CODES = r"\s*:[\s,]*(?P<codes>[A-Z]+[0-9]+(?:[\s,]*[A-Z]+[0-9]+)*)(?=[\s,#]|$)(?![\s,]*[A-Z]+[0-9])"
 # An excuse as ruff reads one, with codes or none. A colon with no code after it that ruff can read excuses nothing.
 NOQA_RE = re.compile(r"#\s*(?i:noqa)(?:" + NOQA_CODES + r"|(?P<broken>\s*:)|(?=[\s#]|$))")
+VOID = "void"                            # in place of a code, for an excuse that ruff cannot read: at a merge-base it spares no excuse that ruff obeys
 MARKER_RE = re.compile(r"\[cadence-baseline: ([A-Z]+[0-9]+(?:, [A-Z]+[0-9]+)*)\]")   # what --baseline writes after it
 OPENS_RE = re.compile(r"#\s*(?i:noqa)")    # the first of a line decides, even one ruff cannot read: it voids what follows
 MARKER_LIKE_RE = re.compile(r"\s*\[cadence-baseline\b[^\]]*\]?")
@@ -498,10 +499,10 @@ class Excuse:
         return "read" if m and not m["broken"] else "unread"
 
     def unexplained(self) -> set[str]:
-        """The codes that give no reason; {""} for an excuse that names no code."""
+        """The codes that give no reason; {""} for an excuse that names no code, {VOID} for one that ruff cannot read."""
         if not self.named or (self.codes and re.search(r"\w", self.parts()[1])) or self.quote() == "unread":
             return set()
-        return set(self.codes) - set(self.marked) if self.codes else {""}
+        return set(self.codes) - set(self.marked) if self.codes else {"" if self.blanket else VOID}
 
     def rewritten(self, codes: list[str], marked: list[str]) -> str:
         """The whole line, excusing these codes. With none left the reason goes too, up to a next comment, as in ruff."""
@@ -1298,7 +1299,7 @@ class Ruff:
                 fresh = {c for c in bare if not was[key, c] and not was[key, ""]}
                 was.subtract((key, c) for c in bare - fresh if was[key, c])
                 if fresh:
-                    what = ", ".join(sorted(fresh)) if "" not in fresh else "it names no rule"
+                    what = ", ".join(sorted(fresh)) if not fresh & {"", VOID} else "it names no rule"
                     out.append(("quoted-excuse", f"{path}:{row}: `{excuse.comment}` quotes an excuse, which is read as a real one") if excuse.quote()
                                else ("no-reason", f"{path}:{row}: `{excuse.comment}` gives no reason ({what})"))
         return out

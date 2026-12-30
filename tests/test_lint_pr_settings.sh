@@ -190,6 +190,11 @@ put src/n.py <<< 'X = 1  # noqa: F401, E711. A plugin reads it'; fails "6k1 nor 
 put src/n.py <<< 'import os; import os  # noqa: F401F811 a plugin reads it'; run; says "names no rule" && bad "6k2" || ok "6k2 one of two codes joined to one another names them"
 put src/n.py <<< 'X = 1  # as in `# noqa: F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
 put src/n.py <<< 'X = 1  # noqa'; fails "6l a quote that excused nothing at the merge-base spares no excuse on its line" "src/n.py:1: \`# noqa\` gives no reason (it names no rule)"
+for c in 'F401, E711.' 'F401.'; do
+  put src/n.py <<< "import os  # noqa: $c"; save x; g update-ref refs/remotes/origin/main HEAD
+  for x in '# noqa: F401' '# noqa'; do put src/n.py <<< "import os  $x"; fails "6l1 nor does one ruff could not read there ($c) spare $x" "src/n.py:1: \`$x\` gives no reason"; done
+  printf '"""Doc."""\n\nimport os  # noqa: %s\n' "$c" | put src/n.py; run; says "names no rule" && bad "6l2 $c" || ok "6l2 while the same one, moved, is not asked for its rule"
+done
 put src/n.py <<< 'X = 1  # as in `# noqa F401` here'; save x; g update-ref refs/remotes/origin/main HEAD
 printf '"""Doc."""\n\nX = 1  # as in `# noqa F401` here\n' | put src/n.py; run; says "PGH004" && says "lint.py: failed: 2 to cure" && ok "6m one ruff obeys that was there is not asked: ruff's own PGH004 and RUF100 are all there is" || bad "6m"
 
