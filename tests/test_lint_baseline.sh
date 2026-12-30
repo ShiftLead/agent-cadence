@@ -151,7 +151,7 @@ cmp -s "$R/src/a.py" "$TMP/a.py" && ok "8g with the dead tier off an author's ex
 
 # 9. an excuse is read as ruff reads it: each form, with F401 on the line, excused or not
 repo; i=0; forms=()
-while IFS= read -r c; do i=$((i+1)); forms[i]=$c; printf 'import os  %s\n' "$c" > "$R/f$i.py"; done <<'F'
+while IFS= read -r c; do i=$((i+1)); c=$(printf %b "$c"); forms[i]=$c; printf 'import os  %s\n' "$c" > "$R/f$i.py"; done <<'F'
 # noqa
 #noqa
 # NOQA
@@ -179,6 +179,24 @@ while IFS= read -r c; do i=$((i+1)); forms[i]=$c; printf 'import os  %s\n' "$c" 
 # noqa: E711, F401E501
 # noqa: E501E711
 # noqa: F401, E711 `
+# noqa- see # noqa: F401
+# noqa- see # noqa
+# noqax # noqa: F401
+# noqa, F401 # noqa: F401 why
+# noqa(F401)# noqa: F401
+# noqa. # noqa: F401  [cadence-baseline: F401]
+# noqa: why # noqa: F401
+# noqa: E501 # noqa- # noqa: F401
+# noqa: F401 # noqa- see
+# hi noqa- # noqa: F401
+# noqa\x1c
+#\x1cnoqa
+#\x1fnoqa # noqa: F401
+# noqa\x1d: F401
+# noqa:\x1eF401
+# noqa: E501\x1fF401
+# noqa: F401\x1c
+#\xc2\xa0noqa\xc2\x85:\xe3\x80\x80F401
 F
 (cd "$R" && ruff check --isolated --no-cache -q --select F401 --output-format json f*.py) > "$TMP/said.json"
 out=$(python3 - "$DC/files/scripts" "$R" "$TMP/said.json" "$i" <<'P'
@@ -306,6 +324,16 @@ put src/a.py <<< 'import os  # noqa: F401, E711. A plugin reads it'; run --basel
 is src/a.py 'import os  # noqa: F401 A plugin reads it [cadence-baseline: F401]' "11j one that ruff cannot read for its last code is written as it can"
 put src/a.py <<< 'import os  # noqa: F401F811 why'; run --fix-stale
 is src/a.py 'import os  # noqa: F401 why' "11k of two codes joined to one another the stale one alone goes"
+
+# 11l. one ruff cannot read voids those after it, so an excuse goes ahead of it, and leaves the author's words when it goes (TD-483)
+for c in '# noqa- see # noqa: F401' '# noqax' '# Why. # noqa, F401 # noqa'; do
+  ahead=${c%%# noqa*}; ahead=${ahead:+${ahead% }  }; void="# noqa${c#*# noqa}"
+  put src/a.py <<< "import os  $c"; run --baseline
+  is src/a.py "import os  $ahead# noqa: F401 $void [cadence-baseline: F401]" "11l the fault beside $c is recorded ahead of what voids it"; passes "11l1 and passes"
+  sed -i 's/import os/X = 1/' "$R/src/a.py"; run --fix-stale; is src/a.py "X = 1  $ahead$void" "11l2 and once cured leaves $c"
+done
+put src/a.py <<< 'import os  # noqa- see # noqa: F401  [cadence-baseline: F401]'; run --baseline
+is src/a.py 'import os  # noqa: F401 # noqa- see # noqa: F401 [cadence-baseline: F401]' "11m a marker behind one, which records nothing there, is written anew"
 
 # 12. what goes from an excuse with no marker is said (TD-388)
 put src/a.py <<'P'
