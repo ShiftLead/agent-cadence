@@ -37,8 +37,9 @@ BOUND="${CADENCE_POST_MERGE_TIMEOUT:-}"
 if command -v timeout >/dev/null 2>&1; then
     timeout "$BOUND" "$REAP" --quiet --limit "$BOUND" 2>/dev/null
     if [ $? -eq 124 ]; then
-        # the command as the report names it, never $REAP: in a pinned repo that is a cache path
-        if [[ -n "${CADENCE_REPO_ROOT:-}" ]]; then self="agent-cadence run reap_worktrees.sh"; else self="scripts/reap_worktrees.sh"; fi
+        # the command as the report names it, never $REAP: in a pinned repo that is a cache path.
+        # Parity: cadence_config.py script_command()
+        if [[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]]; then self="agent-cadence run reap_worktrees.sh"; else self="scripts/reap_worktrees.sh"; fi
         echo "post-merge: the report of worktrees and branches that can be removed was stopped after $BOUND s. It is a report, and nothing was removed. For the whole of it, run: $self" >&2
     fi
 else

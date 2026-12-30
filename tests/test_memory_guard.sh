@@ -193,6 +193,11 @@ out=$(wg --hook)
 grep -qF "the MAIN checkout's memory" <<< "$out" && grep -qF "do not commit them from here" <<< "$out" \
   && ! grep -qF "commit & push" <<< "$out" \
   && ok "check 3: a worktree still naming the main checkout's memory is told not to commit it from there" || bad "check 3 old wiring: $out"
+# the command it names: the launcher's word from a pin, scripts/ in a copy, and a blank CADENCE_REPO_ROOT is no pin (TD-476)
+hint() { env "$@" HOME="$FAKEHOME" XDG_CONFIG_HOME="$TMP/xdg" CLAUDE_PROJECT_DIR="$WT" bash "$C/scripts/check_claude_memory.sh" --hook 2>&1 | grep -oE '\([^(]*hydrate_worktree\.sh, TD-080\)'; }
+got="$(hint -u CADENCE_REPO_ROOT) $(hint CADENCE_REPO_ROOT=$' \t') $(hint CADENCE_REPO_ROOT="$C")"
+[ "$got" = "(scripts/hydrate_worktree.sh, TD-080) (scripts/hydrate_worktree.sh, TD-080) (agent-cadence run hydrate_worktree.sh, TD-080)" ] \
+  && ok "check 3: the hydrate command, in a copy, with a blank CADENCE_REPO_ROOT and from a pin" || bad "check 3 hydrate command: $got"
 [ "$(grep -c "uncommitted change" <<< "$out")" = 1 ] && ! grep -qF "TD-329" <<< "$out" \
   && ok "check 3' (TD-329): the old wiring is warned once, not again by the main-checkout check" || bad "check 3' old wiring twice: $out"
 # 3a'') TD-329: Claude Code writes a hydrated worktree's memory into the MAIN checkout's

@@ -416,6 +416,35 @@ named() { env "$@" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); impo
 got=$(cd "$DC/files/scripts" && grep -cE "(environ\.get\(|environ\[|getenv\()[\"']CADENCE_REPO_ROOT[\"']|[\"']CADENCE_REPO_ROOT[\"'] (not )?in " -- *.py | grep -v ':0$' | tr '\n' ' ')
 [ "$got" = "cadence_config.py:1 nudge_user_attention.py:1 " ] \
   && ok "19b no other Python script reads CADENCE_REPO_ROOT to decide it" || bad "19b read in: $got — name a printed command with cadence_config.script_command()"
+# 19c. each shell script that names the launcher's word or reads the variable is a copy of that choice (TD-476): it reads the
+# variable once, by the one test for pinned, and the parity row names it, and no script that is not one.
+# generate_session_index.sh reads it for the repo's path alone.
+copies_of() {  # copies_of <scripts dir>: what is wrong, one a line; last, how many copies
+    local f code n=0 found=" " row; row=$(grep -F "script_command()" "$DC/files/docs/parity-pairs.md")
+    while IFS= read -r f; do
+        code=$(grep -vE '^[[:space:]]*#' "$1/$f"); grep -qE 'agent-cadence run|CADENCE_REPO_ROOT' <<< "$code" || continue
+        [ "$f" != generate_session_index.sh ] || continue
+        n=$((n+1)); found+="$f "
+        [ "$(grep -F CADENCE_REPO_ROOT <<< "$code" | grep -cF '[[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]]')" = 1 ] \
+          && [ "$(grep -cF CADENCE_REPO_ROOT <<< "$code")" = 1 ] || echo "$f: another test for pinned"
+        grep -qF "\`$f\`" <<< "$row" || echo "$f: not in the row of parity-pairs.md"
+    done < <(cd "$1" && ls -- *.sh git-hooks/*)
+    while IFS= read -r f; do [[ "$found" == *[\ /]"$f "* ]] || echo "$f: in the row, and no copy"; done \
+      < <(grep -oE '`(git-hooks/[a-z-]+|[a-z_]+\.sh)`' <<< "$row" | tr -d '`' | sort -u)
+    echo "$n"
+}
+got=$(copies_of "$DC/files/scripts")
+[ "$got" = 5 ] && ok "19c the five shell copies test for pinned alike, and parity-pairs.md names each" || bad "19c $got"
+# 19d. ... and 19c sees a copy however it is written
+X="$TMP/copies"; cp -r "$DC/files/scripts" "$X"
+printf '%s\n' "[ -z \"\$#\" ] || run='agent-cadence run x.py'" > "$X/new_one.sh"
+printf '%s\n' 'echo "run ${CADENCE_REPO_ROOT:+agent-cadence run }x.py"' > "$X/new_two.sh"
+sed -i 's/^if \[\[ "${CADENCE_REPO_ROOT:-}" =~ .* \]\]; then self=/# &\nif [[ -n "${CADENCE_REPO_ROOT:-}" ]]; then self=/' "$X/reap_worktrees.sh"
+sed -i '/CADENCE_REPO_ROOT/d' "$X/git-hooks/pre-push"
+got=$(copies_of "$X")
+for want in "new_one.sh: another test" "new_one.sh: not in the row" "new_two.sh: another test" "new_two.sh: not in the row" "reap_worktrees.sh: another test" "git-hooks/pre-push: in the row, and no copy"; do
+    grep -qF "$want" <<< "$got" && ok "19d $want" || bad "19d $want: $got"
+done
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

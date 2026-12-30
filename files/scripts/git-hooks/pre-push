@@ -91,7 +91,8 @@ if [ "$rc" = missing ]; then
     echo "  cure: say in the pull request that these commits were not scanned (cadence.md §7.20):$commits" >&2
 else
     run="$script"
-    [ -z "${CADENCE_REPO_ROOT:-}" ] || run="agent-cadence run check_secrets.py"
+    # Parity: cadence_config.py script_command()
+    ! [[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]] || run="agent-cadence run check_secrets.py"
     echo "  cure: run \`$run$commits\` before you open or merge the pull request (cadence.md §7.20)." >&2
 fi
 exit 0

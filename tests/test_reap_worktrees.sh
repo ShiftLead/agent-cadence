@@ -327,11 +327,13 @@ mkrepo r12b
 mkwt r12b landed 'echo work >> base.txt; git commit -qam "real work"'
 squash r12b landed
 out=$(report r12b); pinned=$(CADENCE_REPO_ROOT="$TMP/r12b" report r12b)
+blank=$(CADENCE_REPO_ROOT=$' \t' report r12b)   # blanks name no repo (TD-476)
 if grep -q "— run scripts/reap_worktrees.sh --reap to remove$" <<< "$out" \
+   && grep -q "— run scripts/reap_worktrees.sh --reap to remove$" <<< "$blank" \
    && grep -q "— run agent-cadence run reap_worktrees.sh --reap to remove$" <<< "$pinned"; then
-    ok "the closing line: scripts/reap_worktrees.sh in a copy, agent-cadence run reap_worktrees.sh from a pin"
+    ok "the closing line: scripts/reap_worktrees.sh in a copy or with a blank CADENCE_REPO_ROOT, agent-cadence run reap_worktrees.sh from a pin"
 else
-    bad "closing line: copy='$(tail -1 <<< "$out")' pinned='$(tail -1 <<< "$pinned")'"
+    bad "closing line: copy='$(tail -1 <<< "$out")' pinned='$(tail -1 <<< "$pinned")' blank='$(tail -1 <<< "$blank")'"
 fi
 
 # --- 13. --quiet is silent when nothing is reapable (hook mode) -------------
