@@ -5,6 +5,7 @@
 # roster are never read or touched.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
+unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real folder there would be read
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$ROOT/files/scripts/check_claude_memory.sh"
 INSTALLER="$ROOT/files/scripts/install_git_hooks.sh"
@@ -327,6 +328,53 @@ out=$(run_guard "$R"); rc=$?
 grep -q "memory link" <<< "$(HOME="$FAKEHOME" XDG_CONFIG_HOME="$TMP/xdg" CLAUDE_PROJECT_DIR="$R" bash "$GUARD" --hook 2>&1)" \
   && ok "TD-140: the warning reaches the SessionStart hook's output" || bad "td140 hook"
 
+
+# --- TD-491: a second login (CLAUDE_CONFIG_DIR) keeps its user settings and its fallback memory in its own folder.
+#     The guard looks in every login's folder, names each stray's, and reads this login's own user settings.
+R="$TMP/r491"; mkrepo "$R"; mkdir -p "$R/docs/claude-memory"; echo "- [x](x.md)" > "$R/docs/claude-memory/MEMORY.md"
+git -C "$R" add -A && git -C "$R" commit -qm mem
+H="$TMP/home491"; ENC=$(printf '%s' "$R" | sed 's/[^a-zA-Z0-9]/-/g')
+ALT="$H/.claude-alt"; FAR="$TMP/far login"
+mkdir -p "$H/.claude/projects/$ENC/memory" "$ALT/projects/$ENC/memory" "$FAR/projects/$ENC/memory"
+g491() { env "$@" HOME="$H" XDG_CONFIG_HOME="$TMP/xdg" CLAUDE_PROJECT_DIR="$R" bash "$GUARD" 2>&1; }
+says() { grep -qF "$2 memory file(s) in the default fallback $1/projects/$ENC/memory are NOT" <<< "$out"; }
+out=$(g491 A=1); grep -q "default fallback\|cannot be read" <<< "$out" && bad "td491 clean: $out" || ok "TD-491: empty folders in each login: no stray"
+echo a > "$ALT/projects/$ENC/memory/a.md"; echo f > "$FAR/projects/$ENC/memory/f.md"; echo g > "$FAR/projects/$ENC/memory/g.md"
+out=$(g491 A=1)
+says "$ALT" 1 && ! grep -qF "$H/.claude/projects" <<< "$out" && ! grep -qF "$FAR" <<< "$out" \
+  && ok "TD-491: a note in a ~/.claude-* login's fallback is named, from a session on the first login" || bad "td491 alt: $out"
+echo m > "$H/.claude/projects/$ENC/memory/m.md"
+out=$(g491 CLAUDE_CONFIG_DIR="$FAR")
+says "$FAR" 2 && says "$ALT" 1 && says "$H/.claude" 1 && ok "TD-491: CLAUDE_CONFIG_DIR's folder, wherever it is, and every other login's, each by name" || bad "td491 env: $out"
+ln -s "$ALT" "$H/.claude-link"
+out=$(g491 CLAUDE_CONFIG_DIR="$ALT")
+[ "$(grep -c "default fallback" <<< "$out")" = 2 ] && says "$ALT" 1 && ok "TD-491: one folder under two names is reported once" || bad "td491 link: $out"
+# no python3: claude_homes() cannot be asked, and the same folders are looked in
+out=$(g491 CLAUDE_CONFIG_DIR="$FAR" PATH="$SHIM")
+says "$FAR" 2 && says "$ALT" 1 && says "$H/.claude" 1 && [ "$(grep -c "default fallback" <<< "$out")" = 3 ] \
+  && ok "TD-491: with no python3, the same folders" || bad "td491 no python3: $out"
+rm "$H/.claude-link"
+if [ "$(id -u)" != 0 ]; then
+  for d in "$ALT/projects/$ENC/memory" "$ALT/projects"; do
+    chmod 000 "$d"; out=$(g491 A=1); chmod 755 "$d"
+    grep -qF "$d cannot be read, so this check cannot tell" <<< "$out" && says "$H/.claude" 1 \
+      && ok "TD-491: a login's folder that cannot be read is named, never taken for empty" || bad "td491 unreadable $d: $out"
+  done
+fi
+# the user settings: this login's own, in place of ~/.claude's
+rm -r "$H/.claude/projects" "$ALT/projects" "$FAR/projects"
+printf '{"autoMemoryDirectory": "%s"}\n' "$TMP/home-mem" > "$H/.claude/settings.json"
+printf '{"autoMemoryDirectory": "%s"}\n' "$TMP/far-mem" > "$FAR/settings.json"
+grep -qF "Memory index missing: $TMP/home-mem/MEMORY.md" <<< "$(g491 A=1)" && grep -qF "Memory index missing: $TMP/home-mem/MEMORY.md" <<< "$(g491 CLAUDE_CONFIG_DIR=)" \
+  && ok "TD-491: CLAUDE_CONFIG_DIR unset or empty: ~/.claude's settings" || bad "td491 settings unset: $(g491 A=1)"
+out=$(g491 CLAUDE_CONFIG_DIR="$FAR")
+grep -qF "Memory index missing: $TMP/far-mem/MEMORY.md (autoMemoryDirectory from $FAR/settings.json)" <<< "$out" && ! grep -qF "home-mem" <<< "$out" \
+  && ok "TD-491: CLAUDE_CONFIG_DIR set: its settings.json, in place of ~/.claude's" || bad "td491 settings: $out"
+rm "$FAR/settings.json"; out=$(g491 CLAUDE_CONFIG_DIR="$FAR")
+! grep -qF "home-mem" <<< "$out" && ok "TD-491: CLAUDE_CONFIG_DIR with no settings.json: ~/.claude's are still not read" || bad "td491 no settings: $out"
+out=$(g491 CLAUDE_CONFIG_DIR=rel/login)
+grep -qF "CLAUDE_CONFIG_DIR is a relative path ('rel/login')" <<< "$out" && ! grep -qF "home-mem" <<< "$out" \
+  && ok "TD-491: a relative CLAUDE_CONFIG_DIR is said, and no user settings are read" || bad "td491 relative: $out"
 
 # A skip is counted in the tally, and is a failure wherever CI is set (TD-046).
 echo; echo "$PASS passed, $FAIL failed${SKIPPED:+ ($SKIPPED skipped)}" | sed 's/ (0 skipped)//'

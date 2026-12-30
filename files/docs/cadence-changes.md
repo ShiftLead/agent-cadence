@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — The memory check finds a note that a second Claude Code login left outside the repo
+Do: where it names a folder under `~/.claude-<name>` or `CLAUDE_CONFIG_DIR`, move the notes into your worktree's `docs/claude-memory` with `mv -n` and merge `MEMORY.md` by hand. In the sweep's step 5, read the user settings from `CLAUDE_CONFIG_DIR` where it is set.
+See: cadence.md §7.2, §1.13; procedures/stranded-work.md step 5; TD-491.
+
 ## 2026-12-30 — A repo that asks its person on its ledger may take its whole board out, closed items included
 Do: only where the default branch's ledger declares `Ledgerboard: 4` and you want no board: close every open item with `board_edit.py done` and merge that, then `git rm -r docs/user_attention docs/user_attention.md` in a later pull request, mending links to them. The `board` row passes it whole, never in part.
 See: cadence.md §3.4.10; TD-486.

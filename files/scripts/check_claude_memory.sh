@@ -6,7 +6,8 @@
 # Failure modes this catches:
 #   1. autoMemoryDirectory misconfigured / not active on this machine or session
 #      → Claude silently falls back to ~/.claude/projects/<encoded-cwd>/memory/
-#        and writes memory THERE (outside the repo, never committed → lost).
+#        and writes memory THERE (outside the repo, never committed → lost). A second
+#        login writes it in its own folder, so every login's is looked in (TD-491).
 #   2. New memory written to the repo dir but not yet committed/pushed (not backed up).
 #      The advice depends on whose it is (TD-080): in a worktree, commit it on your
 #      branch; in the main checkout, the files are named; a worktree whose setting
@@ -26,7 +27,8 @@
 # in the `agents` setting (TD-095, cadence.md §7.2). 2–4, #6 and #7 run for every tool.
 #
 # The directory checked is whatever `autoMemoryDirectory` names (project-local
-# settings first, then user settings), falling back to docs/claude-memory when
+# settings first, then user settings: $CLAUDE_CONFIG_DIR's where that is set, else
+# ~/.claude's), falling back to docs/claude-memory when
 # unset — checking a hardcoded path would let this guard report OK about a
 # directory Claude Code never writes to.
 #
@@ -97,9 +99,13 @@ REPO_ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || 
 DEFAULT_MEM_DIR="$REPO_ROOT/docs/claude-memory"
 # the hydrate command a hint names: a pinned repo has no scripts/ copy (TD-164). Parity: cadence_config.py script_command()
 if [[ "${CADENCE_REPO_ROOT:-}" =~ [^[:space:]] ]]; then HYDRATE="agent-cadence run hydrate_worktree.sh"; else HYDRATE="scripts/hydrate_worktree.sh"; fi
+# The folder this login keeps its user settings and its fallback memory in (TD-491). Parity: agent_sessions.py
+# claude_user_settings(). A relative CLAUDE_CONFIG_DIR names another folder in every directory: no user settings are read, and it is said.
+USER_HOME="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+case "$USER_HOME" in /*) USER_SETTINGS="$USER_HOME/settings.json" ;; *) USER_SETTINGS="" ;; esac
 mem_setting=""; mem_setting_src=""; mem_setting_unparsed=""; mem_setting_ambiguous=""
 mem_setting_badjson=""; mem_setting_decoy=""
-for f in "$REPO_ROOT/.claude/settings.local.json" "$REPO_ROOT/.claude/settings.json" "$HOME/.claude/settings.json"; do
+for f in "$REPO_ROOT/.claude/settings.local.json" "$REPO_ROOT/.claude/settings.json" "$USER_SETTINGS"; do
   [ -f "$f" ] || continue
   keyhits=$(grep -o '"autoMemoryDirectory"[[:space:]]*:[[:space:]]*"[^"]*"' "$f" 2>/dev/null | wc -l | tr -d ' ')
   grep -q '"autoMemoryDirectory"' "$f" 2>/dev/null || continue
@@ -169,7 +175,7 @@ if [ "${#ENCODED}" -gt 200 ] || ! printf '%s' "$REPO_ROOT" | LC_ALL=C grep -q '^
       || ENCODED=$(printf '%s' "$REPO_ROOT" | sed 's/[^a-zA-Z0-9]/-/g')
   fi
 fi
-FALLBACK="$HOME/.claude/projects/${ENCODED}/memory"
+FALLBACK="$USER_HOME/projects/${ENCODED}/memory"   # this login's; check #2 looks in every login's
 
 # Is Claude Code one of this repo's tools (TD-095)? The setting checks (#0 and the
 # warnings after it) and the fallback strays (#2) guard Claude Code's auto-memory, and
@@ -177,12 +183,18 @@ FALLBACK="$HOME/.claude/projects/${ENCODED}/memory"
 # `agents` setting (TD-100, default "claude"), read through the session adapter's
 # wanted() — the one reader. Fail-safe: no python3, no adapter, or an unreadable
 # setting ("!" entry) all mean Claude is listed, so the guard never goes quiet by error.
-CLAUDE_LISTED=1
+# The same spawn prints, after the tools, every login's folder: claude_homes(), the one list of them (cadence.md
+# §1.13). Only where it cannot run do the globs below stand in for it.
+CLAUDE_LISTED=1; CLAUDE_HOMES=""
 _as_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 if command -v python3 >/dev/null 2>&1 && [ -f "$_as_dir/agent_sessions.py" ]; then
-  _agents=$(PYTHONPATH="$_as_dir" python3 -c 'import sys, agent_sessions as A; print(",".join(A.wanted(sys.argv[1])))' "$REPO_ROOT" 2>/dev/null) || _agents=claude
+  _agents=$(PYTHONPATH="$_as_dir" python3 -c 'import sys, agent_sessions as A
+print(",".join(A.wanted(sys.argv[1])).replace("\n", " "))
+print(*A.claude_homes(), sep="\n")' "$REPO_ROOT" 2>/dev/null) || _agents=claude
+  case "$_agents" in *$'\n'*) CLAUDE_HOMES="${_agents#*$'\n'}"; _agents="${_agents%%$'\n'*}" ;; esac
   case ",$_agents," in *,claude,*|*,!*|,,) ;; *) CLAUDE_LISTED=0 ;; esac
 fi
+[ -n "$CLAUDE_HOMES" ] || CLAUDE_HOMES=$(printf '%s\n' "$HOME/.claude" "$USER_HOME" "$HOME"/.claude-*)
 # Without Claude Code, its setting decides nothing: memory is docs/claude-memory (§7.1),
 # so a stale or relative autoMemoryDirectory never sends the checks below elsewhere.
 if [ "$CLAUDE_LISTED" = 0 ]; then MEM_DIR="$DEFAULT_MEM_DIR"; mem_setting_src=""; fi
@@ -193,6 +205,9 @@ warns=()
 #    guard is checking the DEFAULT path while Claude writes somewhere else — the
 #    one outcome worse than no guard, so it is loud rather than silent.
 if [ "$CLAUDE_LISTED" = 1 ]; then
+if [ -z "$USER_SETTINGS" ]; then
+  warns+=("CLAUDE_CONFIG_DIR is a relative path ('$USER_HOME'), which names another folder in every directory: this check read no user settings and did not look there for stray memory. Set it to an absolute path.")
+fi
 if [ -n "$mem_setting_badjson" ]; then
   # Which directory is really in play depends on whether any loadable file
   # further down the precedence order supplied a value. Both branches are loud;
@@ -252,12 +267,27 @@ elif [ ! -f "$MEM_DIR/MEMORY.md" ]; then
   warns+=("Memory index missing: $MEM_DIR/MEMORY.md${mem_setting_src:+ (autoMemoryDirectory from $mem_setting_src)} — autoMemoryDirectory may be misconfigured, so memory could be writing to the default location instead.")
 fi
 
-# 2) Stray memories in the default fallback (written when the setting wasn't active)?
-if [ "$CLAUDE_LISTED" = 1 ] && [ -d "$FALLBACK" ]; then
-  stray=$(find "$FALLBACK" -maxdepth 1 -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
-  if [ "$stray" -gt 0 ]; then
-    warns+=("$stray memory file(s) in the default fallback $FALLBACK are NOT in the repo. autoMemoryDirectory likely isn't active here (restart the session, or set it in .claude/settings.local.json). Migrate: mv \"$FALLBACK\"/*.md \"$MEM_DIR\"/ && commit.")
-  fi
+# 2) Stray memories in a login's default fallback (written when the setting wasn't active)?
+#    Every login's folder is looked in, and one folder reached by two names once (TD-491).
+if [ "$CLAUDE_LISTED" = 1 ]; then
+  seen_fb=$'\n'
+  while IFS= read -r home; do
+    case "$home" in /*) ;; *) continue ;; esac   # a relative CLAUDE_CONFIG_DIR: said in #0
+    fb="$home/projects/$ENCODED/memory"
+    for d in "$home" "$home/projects" "${fb%/memory}" "$fb"; do   # a folder that cannot be read is not an empty one
+      if [ -d "$d" ] && { [ ! -x "$d" ] || { [ "$d" = "$fb" ] && [ ! -r "$d" ]; }; }; then
+        warns+=("$d cannot be read, so this check cannot tell whether stray memory is in $fb. Make it readable, or look there by hand.")
+        continue 2
+      fi
+    done
+    real=$(cd "$fb" 2>/dev/null && pwd -P) || continue
+    case "$seen_fb" in *$'\n'"$real"$'\n'*) continue ;; esac
+    seen_fb+="$real"$'\n'
+    stray=$(find "$fb/" -maxdepth 1 -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
+    if [ "$stray" -gt 0 ]; then
+      warns+=("$stray memory file(s) in the default fallback $fb are NOT in the repo. autoMemoryDirectory likely wasn't active in the session that wrote them (restart it, or set it in .claude/settings.local.json). Migrate: mv -n \"$fb\"/*.md \"$MEM_DIR\"/, merge by hand what stays behind (a file of that name is there already, as MEMORY.md is), && commit.")
+    fi
+  done <<< "$CLAUDE_HOMES"
 fi
 
 # 3) Uncommitted memories (on disk but not backed up until committed & pushed)?
