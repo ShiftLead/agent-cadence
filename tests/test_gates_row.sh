@@ -107,6 +107,24 @@ st=$(row open); [ "${st%% *}" = pass ] && echo "$st" | grep -q "⚠ TD-161 gains
 git -C "$R" switch -q -C topic origin/main; echo y >> "$R/other.txt"; git -C "$R" commit -qam other
 st=$(row open); [ "${st%% *}" = na ] && ok "the row is na on a PR touching neither ledger nor board" || bad "na: $st"
 
+# TD-485: an entry's file moved out of docs/ is listed by its new name alone, and the row judges the change all the same
+git -C "$R" switch -q -C topic origin/main; mkdir -p "$R/old"
+git -C "$R" mv docs/ledger/TD-150.md old/note.md; git -C "$R" commit -qm "move an entry out"
+st=$(row open); [ "${st%% *}" = pass ] && ok "an entry's file moved out of the ledger is judged, not na (TD-485)" || bad "moved out: $st"
+unseen() {  # $1 = state: the row on a commit this clone does not have, whose listed files are none of the ledger's or the board's
+  python3 - "$R" "$1" "$S" <<'EOF'
+import sys
+root, state, s = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+r = C.row_gates({"state": state, "head_sha": "0" * 40, "merge_sha": "0" * 40, "files": ["docs/x.md"]}, root)
+print(r["status"], r["detail"])
+EOF
+}
+st=$(unseen open); [ "${st%% *}" = unknown ] && grep -q "0000000 is not in this clone" <<<"$st" \
+  && ok "no ledger or board file listed, and the head not here: unknown, saying why (TD-485)" || bad "unseen open: $st"
+st=$(unseen merged); [ "${st%% *}" = na ] && grep -q "not checked" <<<"$st" && ok "... merged: na, saying it was not checked" || bad "unseen merged: $st"
+
 # check_pr carries the row
 grep -q '("gates", lambda: row_gates(pr, root))' "$S/check_cadence.py" && ok "check_pr runs the gates row" || bad "check_pr has no gates row"
 

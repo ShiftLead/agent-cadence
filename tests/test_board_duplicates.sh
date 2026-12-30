@@ -113,6 +113,20 @@ def git_cannot_compare():
         C.git = real
     return st == "unknown" and "git cannot say" in why, "TD-475: where git cannot say what went, the row is unknown, never a pass", f"{st} {why}"
 
+def unlisted(name, state, sha, want, needle, listed="docs/x.md"):
+    """TD-485: a PR whose list names no file of the board, and whose commits cannot be compared; ``sha`` None: git fails to."""
+    root = repo(f"unlisted {name}", v3)
+    head, real = sha or git(root, "commit-tree", "-p", "HEAD", "-m", "x", "HEAD^{tree}"), C.git
+    def broken(args, **kw):
+        return None if args[0] == "diff" and kw.get("cwd") == str(root) else real(args, **kw)
+    if sha is None:
+        C.git = broken
+    try:
+        r = C.row_board({"state": state, "head_sha": head, "merge_sha": head, "files": [listed]}, str(root))
+    finally:
+        C.git = real
+    return r["status"] == want and needle in r["detail"], f"TD-485: no file of the board listed, {name}: {want}", f"{r}"
+
 def advice_only_for_duplicates():
     root = repo("other problem", {**v3, f"{D}/{iid}.md": "no item\n"})
     line = note_of(root)
@@ -198,6 +212,15 @@ cases = [
                    "an archived item deleted", renames=True),
     lambda: judged("TD-475: an extra copy gone, which the forge shows as renamed to a new item, passes", {**v3, o: item, a: done}, {**v3, a: done, o2: item},
                    "pass", "every changed", renames=True),
+    lambda: judged("TD-485: an open item's file moved out of the board, which the forge lists by its new name alone, fails", {**v3, o: item},
+                   {**v3, "old/note.md": item}, "fail", "deleted", renames=True),
+    lambda: judged("TD-485: ... and an archived one's", {**v3, a: done}, {**v3, "old/note.md": done}, "fail", "an archived item deleted", renames=True),
+    lambda: judged("TD-485: a file from elsewhere renamed is no change to the board", {**v3, "docs/x.md": done}, {**v3, "old/x.md": done}, "na",
+                   "does not change the board", renames=True),
+    lambda: unlisted("open, its commit not here", "open", "0" * 40, "unknown", "0000000 is not in this clone"),
+    lambda: unlisted("open, its commit not here and nothing under docs/ listed", "open", "0" * 40, "na", "not checked: 0000000", "x.py"),
+    lambda: unlisted("merged, its commit not here", "merged", "0" * 40, "na", "not checked: 0000000 is not in this clone"),
+    lambda: unlisted("open, git failing to compare its commits", "open", None, "unknown", "git cannot say"),
 ]
 
 def run(case):

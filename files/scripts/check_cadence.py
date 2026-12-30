@@ -257,7 +257,12 @@ never a fake pass):
               judged as a new item (TD-275), so open and merged read alike. A close also rewrites
               links: the closed file's own, and each link to it in another item's file, open or
               archived, is accepted as ledgerboard's relink() writes it (TD-346). An item deleted, open or
-              archived, fails, unless another file keeps its id (TD-475). An item the PR leaves
+              archived, fails, unless another file keeps its id (TD-475). A file moved out of the
+              board is one deleted, though the forge lists it by its new name alone: this row, and
+              ledger, gates and sources, ask git what went before they answer na. Where the PR's
+              commits cannot be found and its list names none of the row's files, the row says it was
+              not checked: board, gates and sources read unknown on an open PR that touches docs/, na
+              on any other, and ledger only says so (TD-485). An item the PR leaves
               alone is never judged, and a People: fault only where the PR touches that line. A
               board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
               pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
@@ -441,6 +446,11 @@ def ledger_touched(files: list[str] | None) -> list[str]:
     no number yet among them."""
     v2 = LEDGER_V2_RE.format(_ids().ID)
     return [p for p in files or [] if p in LEDGER_FILES or re.fullmatch(v2, p)]
+
+
+def ledger_path(path: str) -> bool:
+    """Whether a repo path is the ledger's: one of ledger_touched()'s, or any other file under LEDGER_DIR."""
+    return path.startswith(LEDGER_DIR + "/") or bool(ledger_touched([path]))
 
 
 def ledger_pair_at(L: ModuleType, root: str, ref: str) -> tuple[str | None, str, str, tuple[str, str]]:
@@ -1556,8 +1566,19 @@ def _named_first(errors: list[str], note: str) -> str:
     return ""
 
 
+def _with_gone(pr: dict[str, Any], root: str | None) -> tuple[dict[str, Any], str]:
+    """(the PR, its files with those it moved away, which are touched too (TD-485), the ledger row's note where that
+    could not be told and its list names no ledger file, or "": where it names one, ledger_edit_check() says why)."""
+    files = list(pr.get("files") or [])
+    gone, why = _gone_unlisted(pr, root) if root else ([], None)
+    note = f"ledger not checked: {why}, and the forge's list does not name a file moved away" if why and not ledger_touched(files) else ""
+    return {**pr, "files": files + gone}, note
+
+
 def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
+    pr, unseen = _with_gone(pr, root)
     errors, note = ledger_edit_check(pr, root)
+    note = note or unseen
     try:
         fails, warns = ledger_ids_check(pr, root)
     except ValueError as e:   # nudge_user_attention.FormatTooNew: a ledger in a newer format (TD-133)
@@ -2493,7 +2514,7 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
     links that the change's closes rewrite (_closes(), TD-346). An archived item gone from the head was deleted
     too, unless another file there keeps its id (§3.4.9, TD-475). That is true only of Boards that hold the archived
     files the change touches and every file that keeps the id of one taken out, as row_board() reads them
-    (_board_gone(), _twins_of()), or that hold every file. classify_direct() reads the changed files alone, so an extra
+    (_docs_gone(), _twins_of()), or that hold every file. classify_direct() reads the changed files alone, so an extra
     copy taken out may read as deleted there: no class it gives lets a deletion through in any case.
     ``asking`` is the Board of _asking_tree() at the head, given in a moved repo alone, whose lines say who may
     answer; without one ``head`` says it."""
@@ -3034,12 +3055,44 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
     return "pass", msg
 
 
-def _board_gone(root: str, old: str, new: str) -> list[str] | None:
-    """The files under the board's directory at ``old`` and not at ``new``, as git tells them: the forge names a file
-    it takes for renamed by its new name alone, and one item's file is much like another's (TD-475). None when git
-    cannot compare the two."""
-    out = git(["diff", "--no-renames", "--diff-filter=D", "--name-only", "-z", old, new, "--", BOARD_DIR + "/"], cwd=root)
+def _docs_gone(root: str, old: str, new: str, under: str = "docs/") -> list[str] | None:
+    """The files under ``under`` at ``old`` and not at ``new``, as git tells them: the forge names a file it takes for
+    renamed by its new name alone, and one item's file is much like another's (TD-475). None when git cannot compare
+    the two."""
+    out = git(["diff", "--no-renames", "--diff-filter=D", "--name-only", "-z", old, new, "--", under], cwd=root)
     return None if out is None else [p for p in out.split("\0") if p]
+
+
+def _gone_unlisted(pr: dict[str, Any], root: str) -> tuple[list[str], str | None]:
+    """(the files under ``docs/`` a PR takes away that the forge's list does not name, why its commits were not found or
+    None): a file moved elsewhere is listed by its new name alone (TD-485). Raises Unreadable where git has both commits
+    and cannot compare them."""
+    old, new, why = pr_ends(pr, root)
+    if why or old is None or new is None:
+        return [], why or "no base or no head commit to read"
+    gone = _docs_gone(root, old, new)
+    if gone is None:
+        raise Unreadable(f"git cannot say which files went between {old[:7]} and {new[:7]}")
+    listed = set(pr.get("files") or [])
+    return [f for f in gone if f not in listed], None
+
+
+def _untouched(rule: str, pr: dict[str, Any], root: str | None, mine: Callable[[str], bool], said: str) -> dict[str, Any] | None:
+    """The row of a PR that neither changes nor takes away a file ``mine`` holds of: n/a, in the words ``said``. None
+    where it does, so that the row judges it. Where the forge's list names none and the PR's commits are not found, a
+    file moved away cannot be ruled out: _no_ends_status() where the list has a file under ``docs/``, as row_person()
+    has it (TD-480), else n/a, and either says it was not checked (TD-485)."""
+    files = pr.get("files") or []
+    if any(mine(f) for f in files):
+        return None
+    try:
+        gone, why = _gone_unlisted(pr, root) if root else ([], None)
+    except Unreadable as e:
+        return row(rule, "unknown", f"not checked: {e}")
+    if why:
+        status = _no_ends_status(pr, why) if any(f.startswith("docs/") for f in files) else "na"
+        return row(rule, status, f"not checked: {why}, and the forge's list does not name a file moved away")
+    return None if any(mine(f) for f in gone) else row(rule, "na", said)
 
 
 def _twins_of(root: str, sha: str, gone: list[str]) -> list[str]:
@@ -3078,14 +3131,14 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     split (a v2 file at the base, the directory at the head) reads the base as its split gives it. A board still
     a v2 file at the head is not replayed: open, the row fails (split first); merged, a ⚠. A hard failure."""
     files = pr.get("files") or []
-    if not any(board_path(f) for f in files):
-        return row("board", "na", "the PR does not change the board")
+    if other := _untouched("board", pr, root, board_path, "the PR does not change the board"):
+        return other
     if not root:
         return row("board", "unknown", "no clone to read the board's change from")
     old, new, why = pr_ends(pr, root)
     if why or old is None or new is None:
         return row("board", "unknown", why or "no base or no head commit to read the board at")
-    gone = _board_gone(root, old, new)
+    gone = _docs_gone(root, old, new, BOARD_DIR + "/")
     if gone is None:
         return row("board", "unknown", f"git cannot say which board files went between {old[:7]} and {new[:7]}")
     read = [*files, *gone, *_twins_of(root, new, gone)]
@@ -3279,10 +3332,9 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
 
     The trees are lazy dicts (_DocsTree): ledgerboard reads them by iteration and .get(), which this serves;
     .values() would see placeholders, so a ledgerboard that starts calling it needs this changed."""
-    files = pr.get("files") or []
-    if not (ledger_touched(files) or any(f.startswith(LEDGER_DIR + "/") for f in files)
-            or any(board_path(f) for f in files)):
-        return row("gates", "na", "the PR touches neither the ledger nor the board")
+    if other := _untouched("gates", pr, root, lambda f: ledger_path(f) or board_path(f),
+                           "the PR touches neither the ledger nor the board"):
+        return other
     if not root:
         return row("gates", "unknown", "no clone to read the gates' change from")
     old, new, why = _ends_as_it_stands(pr, root)
@@ -3565,9 +3617,8 @@ def row_sources(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     validate --ledger`` over its head — log-sources.toml's checks, and each open entry's host-log check whose
     source no default or profile declares (a gate silent on every host). A problem fails the row (merged, a
     ⚠, as the gates row); a warning is a ⚠. Read off the head commit, never the working tree."""
-    files = pr.get("files") or []
-    if not (LOG_SOURCES in files or any(f.startswith(LEDGER_DIR + "/") for f in files) or ledger_touched(files)):
-        return row("sources", "na", "the PR touches neither the ledger nor log-sources.toml")
+    if other := _untouched("sources", pr, root, ledger_path, "the PR touches neither the ledger nor log-sources.toml"):
+        return other
     if not root:
         return row("sources", "unknown", "no clone to read the head from")
     _, new, why = pr_ends(pr, root)

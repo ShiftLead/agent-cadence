@@ -96,6 +96,13 @@ out=$(row "$V" docs/ledger/archive/TD-001.md)
 [ "${out%%|*}" = fail ] && grep -q "the archive lost TD-001" <<<"$out" && ok "v2: the ledger row fails a deleted archive file" \
   || bad "v2 rm row: $out"
 
+# 5b. v2: an archive file moved out of the ledger, which the forge lists by its new name alone (TD-485)
+git -C "$V" checkout -q split && git -C "$V" checkout -q -b v2away
+mkdir -p "$V/old" && git -C "$V" mv docs/ledger/archive/TD-001.md old/note.md && git -C "$V" commit -qm away
+out=$(row "$V" old/note.md)
+[ "${out%%|*}" = fail ] && grep -q "the archive lost TD-001" <<<"$out" && ok "v2: the ledger row fails an archive file moved out of the ledger" \
+  || bad "v2 away row: $out"
+
 # 6. v2: an archive file emptied — the layout is faulted too, and the row names the lost id beside it
 git -C "$V" checkout -q split && git -C "$V" checkout -q -b v2empty
 : > "$V/docs/ledger/archive/TD-003.md"; git -C "$V" commit -qam empty
