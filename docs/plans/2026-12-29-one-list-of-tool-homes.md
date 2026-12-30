@@ -2,7 +2,7 @@
 
 **Status:** proposed. Class: **wide** (it changes what consumers run from the payload, and defines a file another repo writes), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md` and `files/docs/procedures/stranded-work.md`, both in this repo's `[far-reaching]`), so the Go is the person's. Record: `docs/reviews/TD-492.md`; in plain words, `docs/synopses/TD-492.md`.
 **Date:** 2026-12-29
-**Related:** TD-492 (this design); PR #613 (`claude_homes()`, open when this was written, and what this builds on) and TD-491, which it files; TD-301 (`grok-homes`); TD-278, TD-109, TD-102 (the Grok, Gemini and Codex backends); cadence.md §1.13, §1.14, §9.2, §9.10, §9.18.6, §9.18.7. Builds: TD-493, TD-494; ShiftLead's half is an entry in its own ledger.
+**Related:** TD-492 (this design); PR #613 (`claude_homes()`, open when this was written, and what this builds on) and TD-491, which it files; TD-301 (`grok-homes`); TD-252 and TD-278, TD-109, TD-102 (the Grok, Gemini and Codex backends); cadence.md §1.13, §1.14, §9.2, §9.10, §9.18.6, §9.18.7. Builds: TD-493, TD-494; ShiftLead's half is an entry in its own ledger.
 
 ## Context
 
@@ -17,8 +17,8 @@ A coding tool keeps its sessions in a **home**: a folder it finds from a variabl
 
 What was read on the person's machine on 2026-12-29:
 
-- **On the host, a name pattern for each tool would do today.** ShiftLead has seven logins there, all in folders of the form it suggests: `~/.claude-<name>`, `~/.gemini-<name>`, `~/.config/grok-<name>`. A person may give any other folder.
-- **In a container no pattern does.** ShiftLead puts a container's logins in `/shiftlead/profiles/<name>`, for every tool alike. The one container here has 826 Claude Code transcripts in four such folders, and its repo runs these scripts. Run inside it, they look in `~/.claude` and `~/.claude-*` and find none of them. The reaper's live check has the same hole.
+- **On the host, a name pattern for each tool would do today.** ShiftLead has seven logins there: one is Claude Code's default, and six are in folders of the form it suggests, `~/.claude-<name>`, `~/.gemini-<name>` or `~/.config/grok-<name>`. A person may give any other folder.
+- **In a container no pattern does.** ShiftLead puts a container's logins in `/shiftlead/profiles/<name>`, for every tool alike. The one container here has 822 Claude Code transcripts in four such folders, and its repo runs these scripts. With #613, a script run there from a session finds that session's own login through `CLAUDE_CONFIG_DIR` and misses the other three; run from a plain shell it misses all four. So the reaper, run in one login's session, does not see a live session of another.
 - **A list kept by hand is not kept.** `grok-homes` has existed since 2026-12-17 and is not set on this machine, so 189 past Grok sessions in two homes are unseen. Another 180 of Gemini CLI's are, in two homes no setting can name.
 - **A pattern cannot tell *not there* from *none*.** If a login's folder is on a disk that is not mounted, the pattern matches nothing and the answer reads as complete.
 
@@ -64,10 +64,12 @@ Proposed: **yes, there is a list**, read beside today's defaults, pattern and se
 
 One function answers for all four tools: the homes to read, each once (links resolved), where each was named, and why the answer may be short. In order:
 
-1. the default, always. Codex's and Grok Build's is read today only where the variable is unset;
+1. the default, always. Today Codex's is read only where the variable is unset, and so is Grok Build's unless a running process or `grok-homes` names it;
 2. the folder the tool's variable names in this process. Gemini CLI's is new. A relative value is not read and is *cannot see*, as #613 has it;
 3. the file's;
 4. Claude Code's `~/.claude-*`, and Grok Build's `grok-homes` and running processes' homes.
+
+For Claude Code this function is #613's `claude_homes()`, which keeps its name and returns the file's homes too, so whatever asks it is given them. A folder that is not there is not among the homes; it is in the reason the answer may be short.
 
 **The pattern is still read where the file is there.** A login made by hand is in no launcher's list. The price is what #613 accepted: a copy of a home kept under such a name is read as a home, and §1.14 says to name a copy otherwise.
 
@@ -87,10 +89,11 @@ As today, only for a tool the repo's `agents` lists, and what was found in other
 | a listed folder is not there | *cannot see*, its tool | nothing: no session is running from it |
 | the same, `forgotten` | nothing | nothing |
 | a listed folder is there and cannot be opened | *cannot see*, its tool | *cannot see*, for Claude Code and Grok Build, which keep a register of open sessions in it |
-| a listed folder is there and nothing has run in it | nothing: it is empty | nothing |
-| none of a tool's homes is there | *cannot see*, as today | *cannot see*, as today |
+| a home is there and nothing has run in it | nothing: it is empty (for `~/.claude`, see below) | the same |
+| none of a tool's homes is there, or for Claude Code none has the `projects/` or `sessions/` asked for | *cannot see*, as today | *cannot see*, as today |
 
-- **Why live differs.** Claude Code's live sessions are known only from its homes, so a list that cannot be read may hide one, and the reaper then removes nothing. The other three are found in `/proc` whatever the list says.
+- **Why live differs.** Claude Code's live sessions are known only from its homes, so a list that cannot be read may hide one, and the reaper then removes nothing. The other three are found in `/proc`, whatever home they use, once one home of the tool is there (section 5); where none is, the last row says *cannot see*.
+- **A `~/.claude` with no `projects/` or no `sessions/` in it** is *cannot see* in #613, whatever another home has. That stands where there is no file, or the file lists no Claude Code home. Where the file lists one that was read, such a `~/.claude` is empty: the launcher has said where the logins are. The container above is this case, and would otherwise say *cannot see* for ever.
 - **The line names the file, its `written_by` and the folder**, so that the person knows which program to put right. The reaper's warning today says only that the register could not be read; it prints the reason too.
 - **A `tool` that is not one of ours** is skipped and is no fault, since a launcher may know a tool that this version does not. `--homes` (section 5) shows it as *no backend*, which is how a misspelled name is found.
 
@@ -104,11 +107,11 @@ The file speaks for the machine it is on, as `~/.config` does (§9.10 says never
 
 | reader | what changes |
 |---|---|
-| `agent_sessions.py` | section 2's function, for live sessions, past ones, *did a session ever run here*, and the warnings that a tool's format has changed, which today look in one home each |
+| `agent_sessions.py` | section 2's function, for live sessions, past ones, *did a session ever run here*, and the warnings that a tool's format has changed, which look in one home each (with #613, in each of Claude Code's) |
 | `list_sessions.py`, the resume line | for every tool, a session outside the default home names its own, `GEMINI_CLI_HOME=<folder> gemini --resume …`, and one in the default home drops a variable that names another, as #613 does for Claude Code |
 | `list_sessions.py --homes [--json]` (new) | prints each home: the tool, the folder, where it was named, and whether it was read or why not |
 | the sweep's transcript scan (`stranded-work.md`) | takes the folders from `--homes` in place of a list written out in the procedure |
-| the memory guard and the harvest | nothing here: TD-491 has them ask `claude_homes()`, which this fills |
+| the memory guard and the harvest | nothing here. TD-491 has the guard look for stray notes in every home `claude_homes()` names, which then takes in the file's. Which login's settings the guard and the harvest read is TD-491's own matter, and no list changes it |
 | `check_tmp.py` | a temporary directory inside any of these homes is refused, as one inside `~/.claude` is. For Gemini CLI that is the `.gemini` folder. Where the list cannot be read it goes by the others and says so |
 | the anchor guard, the reaper, the sweep row | nothing but the reaper's reason: they ask `agent_sessions.py` |
 
@@ -120,7 +123,7 @@ The file speaks for the machine it is on, as `~/.config` does (§9.10 says never
 - **TD-494**, after TD-493: Gemini CLI and Codex read several homes, `/proc` as section 5 says, and the resume lines of the three tools other than Claude Code.
 - **ShiftLead's half**, after TD-493, in its own ledger: write the file as section 1 says, on the host and in each container it runs, from its logins and its forgotten ones, with its `claude-code` written as `claude`. A test or scratch copy of ShiftLead must not write the machine's file. A write that fails is reported and stops nothing.
 
-Each build works without the others: with no file, TD-493 changes nothing that is found on a host with one login of each tool.
+Each is safe to merge alone: with no file, a build only adds homes to what is read, and nothing found before it is lost.
 
 ## Consequences
 
