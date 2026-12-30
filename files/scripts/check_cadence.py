@@ -2662,7 +2662,8 @@ def unnumbered_problem(root: str, old: str, new: str, files: list[str]) -> str |
     """Why the change from ``old`` to ``new``, over ``files``, is not new entries with no number yet and nothing else, or
     None (TD-396). Each is made again by ledgerboard's writer from what it says, on the ledger at ``old``, and compared
     byte for byte, so one that is hand-made, that the writer refuses, or that carries an answer of the person's is none.
-    A question under a `Scope:`, which a delegate may answer, is a reviewed PR's to file, as on a board (TD-292)."""
+    A question under a `Scope:`, which a delegate may answer, is a reviewed PR's to file, as on a board (TD-292).
+    Raises Unreadable where git lists a file of the ledger and cannot read it (TD-488)."""
     from ledgerboard import ledger as LBL
     lb = _lb()
     if other := [f for f in files if not (f.startswith(UNNUMBERED) and lb.UNNUMBERED_FILE_RE.fullmatch(f[len(UNNUMBERED):]))]:
@@ -2674,7 +2675,7 @@ def unnumbered_problem(root: str, old: str, new: str, files: list[str]) -> str |
         return f"edits or removes {standing[0]}: an entry with no number yet is only added here"
     if unseen := _unseen_change(root, old, new, head, files, base):
         return unseen
-    led = LBL._tree_files({f: t for f in base if f.startswith(LEDGER_DIR + "/") and (t := base.get(f)) is not None})
+    led = LBL._tree_files({f: base[f] for f in base if f.startswith(LEDGER_DIR + "/")})
     with lb.prefixed(LBL._names(led)):
         for f in files:
             try:
@@ -2753,7 +2754,10 @@ def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) 
             return "stamp", "only the Swept:/Swept-deep: stamp lines in the ledger's README.md"
         return "fail", "the ledger's README.md changed beyond its Swept:/Swept-deep: stamp lines"
     if moved and any(f.startswith(UNNUMBERED) for f in files):
-        why = unnumbered_problem(root, f"{sha}^", sha, files)
+        try:
+            why = unnumbered_problem(root, f"{sha}^", sha, files)
+        except Unreadable as e:
+            why = str(e)
         return ("fail", why) if why else ("unnumbered", f"{len(files)} new entry file(s) with no number yet, each as the "
                                           "ledger's writer makes it")
     if not files or not all(board_path(f) for f in files):
@@ -3238,7 +3242,9 @@ class _DocsTree(dict):
     """A commit's ``docs/`` tree as ledgerboard's merge-gate verdicts take it (SPEC *The merge gate's verdicts*):
     each path to its text. The keys are every blob under ``docs/``; a text is read when asked (ledger.py's
     git_io, one ``cat-file --batch`` per directory), so a verdict reading the ledger and the board never reads
-    the rest of ``docs/``; one that walks items(), as v4.0's do over a change that closes a board item, reads all of it."""
+    the rest of ``docs/``; one that walks items(), as v4.0's do over a change that closes a board item, reads all of it.
+    A file git lists and cannot read raises Unreadable, naming it, when it is asked for: only one that is not there gives
+    a KeyError, or None from get(), so no verdict takes a lost ledger or board for one with no gates (TD-488)."""
 
     def __init__(self, root, sha):  # noqa: ANN001, ANN204  [cadence-baseline: ANN001, ANN204]
         super().__init__()
@@ -3248,7 +3254,7 @@ class _DocsTree(dict):
         from pathlib import Path
 
         import ledger as L  # sibling SYNC script
-        self.ok = True
+        self.ok, self._sha = True, sha
         io = L.git_io(Path(root), sha, "docs")
         names = git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", sha, "docs"], cwd=root)
         if io is None or names is None:
@@ -3266,7 +3272,7 @@ class _DocsTree(dict):
         if text is None:
             text = self._read(path)
             if text is None:
-                raise KeyError(path)
+                raise Unreadable(f"git cannot read {path} at {self._sha}")
             dict.__setitem__(self, path, text)
         return text
 
@@ -3277,7 +3283,7 @@ class _DocsTree(dict):
             return default
 
     def items(self) -> Any:   # ledgerboard v4.0's verdicts walk the tree: each path with its text, never the unread None
-        return [(path, self.get(path)) for path in self]
+        return [(path, self[path]) for path in self]
 
 
 def this_repo(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
@@ -3321,9 +3327,12 @@ def come_since(pr: dict[str, Any], root: str, old: str, new: str, base: _DocsTre
     tip = default_ref(root) if is_open else old
     if not moving:
         now = _DocsTree(root, tip)
-        text = now.get(LEDGER_README)
-        if not now.ok or (text is None and LEDGER_README in now):   # a v1 ledger has none, and has not moved
-            return [], f"{LEDGER_README} at {tip} is unreadable"
+        if not now.ok:
+            return [], f"the tree at {tip} is unreadable"
+        try:
+            text = now.get(LEDGER_README)   # a v1 ledger has none, and has not moved
+        except Unreadable as e:
+            return [], str(e)
         import ledger as L  # sibling SYNC script
         return (["this repo has moved: rebase — the default branch's ledger declares `Ledgerboard: 4`, and this pull "
                  "request changes the ledger or the board as they were before"] if L.is_moved(text) else []), None
@@ -3348,11 +3357,10 @@ def _moved_behind(root: str, old: str, tip: str, head: _DocsTree) -> tuple[list[
     was, now = _DocsTree(root, then), _DocsTree(root, tip)
     if not (was.ok and now.ok):
         return [], f"the tree at {then[:7]} or {tip} is unreadable"
-    # git listed it and gave no text: ledgerboard would take it for a file that is not there
-    unread = [p for t in (was, now) for p in t if p.endswith(".md") and (ledger_touched([p]) or board_path(p)) and t.get(p) is None]
-    if unread:
-        return [], f"{unread[0]} is unreadable at {then[:7]} or {tip}"
-    return [text for _, text in lb.moved_behind(was, now, this_repo(root))], None
+    try:
+        return [text for _, text in lb.moved_behind(was, now, this_repo(root))], None
+    except Unreadable as e:
+        return [], str(e)
 
 
 def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
@@ -3402,7 +3410,7 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
         trip = lb.tripwire(base, head, subject, repo)
         refusals, flags = lb.uncovered_decisions(base, head, [], repo)
         since, unread = come_since(pr, root, old, new, base, head)
-    except lb.Refused as e:  # a repo name outside the grammar, or a tree the format refuses
+    except (lb.Refused, Unreadable) as e:  # a repo name outside the grammar, a tree the format refuses, or a file git lost
         return row("gates", "unknown", f"gates not checked: {e}")
     if unread and pr["state"] != "merged":
         return row("gates", "unknown", f"gates not checked: {unread}")

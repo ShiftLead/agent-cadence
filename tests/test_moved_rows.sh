@@ -947,7 +947,7 @@ class Unread(C._DocsTree):
 
 real, C._DocsTree = C._DocsTree, Unread
 for what, p in (("a move", done), ("a pull request below 4", stale)):
-    expect(f"{what}: a default branch whose files cannot be read is not taken for one with none", "gates", p, "unknown", "unreadable at" if p is done else "is unreadable")
+    expect(f"{what}: a default branch whose files cannot be read is not taken for one with none", "gates", p, "unknown", "git cannot read docs/", "at origin/main")
 C._DocsTree = real
 lands(base)
 expect("and passes where the fetch brings nothing", "gates", done, "pass")

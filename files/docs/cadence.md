@@ -382,7 +382,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   Where the split still refuses the board afterwards, the row passes only a pull request that leaves fewer items held twice, and says what is still refused.
 
   Never land it as a direct commit (§4.6). The split then follows in a pull request of its own.
-- **§3.4.3** **Never drop a person's decision gate without their answer, a reassignment or an override, or add one they could not answer: the `gates` row fails the pull request.** It judges every pull request that touches the ledger or the board.
+- **§3.4.3** **Never drop a person's decision gate without their answer, a reassignment or an override, or add one they could not answer: the `gates` row fails the pull request.** It judges every pull request that touches the ledger or the board. It reads *unknown*, naming the file, where git lists a file it needs and cannot read it (a damaged or partial clone): fetch the file, or run the check in a whole clone.
 
   **In a moved repo** (§3.3) it reads the ledger alone:
   - **A gate dropped**, a decision or a step, needs one of: the person's own answer, written as the writer writes it; `applied`, or the entry's archive, where the default branch already held an answer of theirs other than *Not clear* (§3.5.8); `found` on a plain step (§3.5.9).
