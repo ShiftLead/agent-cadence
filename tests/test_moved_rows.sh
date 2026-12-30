@@ -991,6 +991,44 @@ sha = git("rev-parse", "HEAD")
 both_ways = {"number": 5, "ref": "#5", "state": "open", "head_sha": sha, "files": [at("TD-002")], "title": P("answer TD-002"), "created_at": NOW.isoformat()}
 expect("a submodule moved beside it, ignored by .gitmodules: review", "review", both_ways, "fail", "sub ")
 
+# --- 11. a moved repo takes its board out (TD-486, cadence.md §3.4.10)
+D, STUB_AT = "docs/user_attention", "docs/user_attention.md"
+note = LB.item_file("**The disk was full.** It is not now.", None, OLD, None, None, None, kind="fyi")
+shut = LB.edit_item(note, "done", today=NOW.date(), why="read")
+IDS = [f"{OLD}-0000000{n}" for n in (1, 2, 3)]
+OPEN_AT = f"{D}/{LB.item_path(IDS[2])}"
+SHUT_AT = [f"{D}/{LB.item_path(i, TODAY)}" for i in IDS[:2]]
+KEPT = {"docs/ledger/README.md": README, at("TD-001"): entry("TD-001"), STUB_AT: LB.board_stub("Board", "user_attention"),
+        f"{D}/README.md": "# Board\n\nLedgerboard: 3\n", **dict.fromkeys(SHUT_AT, shut)}
+UNMOVED = README.replace("Ledgerboard: 4", "Ledgerboard: 2")
+assert UNMOVED != README
+
+
+def out(files, but=()):
+    """The change that takes out every board file of ``files``, but those of ``but``."""
+    return {p: None for p in files if C.board_path(p) and p not in but}
+
+
+repo("board-out", KEPT)
+whole = pr(out(KEPT))
+expect("a moved repo's board with closed items, taken out whole, passes the board row", "board", whole, "pass", "2 closed one(s)")
+expect("and the gates row", "gates", whole, "pass")
+expect("and the person row", "person", whole, "na")
+expect("and once merged", "board", pr(out(KEPT), state="merged"), "pass", "takes its board out whole")
+expect("... and where the code host lists one of its files alone", "board", {**whole, "files": [STUB_AT]}, "pass", "2 closed one(s)")
+expect("one closed item left in the archive: the other is deleted", "board", pr(out(KEPT, SHUT_AT[:1])), "fail", SHUT_AT[1].removeprefix(D + "/"), "archived item deleted")
+expect("the README.md left: both are", "board", pr(out(KEPT, [f"{D}/README.md"])), "fail", "archived item deleted")
+expect("the stub left: it is named", "board", pr(out(KEPT, [STUB_AT])), "fail", f"{STUB_AT} is left")
+expect("a file of no reader's left under the board: the items are deleted", "board", pr({**out(KEPT), f"{D}/archive/kept.txt": "x\n"}), "fail", "kept.txt")
+expect("a pull request that takes the move back with it fails", "board", pr({**out(KEPT), "docs/ledger/README.md": UNMOVED}), "fail", "archived item deleted")
+repo("board-out-open", {**KEPT, OPEN_AT: note})
+expect("one with an open item fails", "board", pr(out({**KEPT, OPEN_AT: note})), "fail", IDS[2], "board_edit.py done")
+repo("board-out-unread", {**KEPT, f"{D}/a-question.md": note})
+expect("one with a file that may be an open item fails", "board", pr(out({**KEPT, f"{D}/a-question.md": note})), "fail", "a-question.md")
+repo("board-out-unmoved", {**KEPT, "docs/ledger/README.md": UNMOVED})
+expect("a repo that has not moved may not", "board", pr(out(KEPT)), "fail", "archived item deleted")
+expect("nor in the pull request that moves it", "board", pr({**out(KEPT), "docs/ledger/README.md": README}), "fail", "archived item deleted")
+
 print(f"test_moved_rows.sh: {passed} passed, {failed} failed")
 sys.exit(failed > 0)
 PY

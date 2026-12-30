@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A repo that asks its person on its ledger may take its whole board out, closed items included
+Do: only where the default branch's ledger declares `Ledgerboard: 4` and you want no board: close every open item with `board_edit.py done` and merge that, then `git rm -r docs/user_attention docs/user_attention.md` in a pull request of its own, mending links to them. The `board` row passes it whole, never in part.
+See: cadence.md §3.4.10; TD-486.
+
 ## 2026-12-30 — A pull request that moves a file out of the board or the ledger is judged by the cadence check
 Do: leave the board's and the ledger's files in their folders: an item or an archived entry moved out fails as one deleted. Where `board`, `gates` or `sources` reads *unknown* since the pull request's commits are not in this clone, fetch its branch and run the check again.
 See: cadence.md §3.4.1; `check_cadence.py --help`; TD-485.
