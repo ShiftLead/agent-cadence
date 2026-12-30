@@ -43,6 +43,8 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 - **§1.12** **When you share the main checkout with another active session and are not its anchor, stop committing, save your work on a branch of its own, move to a worktree and tell the user.** The signs are branches that switch unexplained and *file modified on disk* warnings. Give the branch a name no other session uses. Never `git reset` shared state.
 - **§1.13** **Read `~/.claude/` as covering this machine alone; another machine sees only what you pushed: the git remote, the board and the ledger.** The live-session registry, the transcripts and any index made from them cover only the machine they are on. A session on another machine is invisible here. The anchor guard still works, since a checkout lives on one machine.
 
+  **Another login's own folder counts too.** Claude Code run with `CLAUDE_CONFIG_DIR` set, as a second account or an API key's login is, keeps its registry and transcripts in that folder. The scripts read `~/.claude`, the folder `CLAUDE_CONFIG_DIR` names and every `~/.claude-*`; name a new one that way, since one anywhere else is seen only from a session that runs in it.
+
   Every script reads this state through `scripts/agent_sessions.py`, which can read Claude Code, Gemini CLI, Codex and Grok Build. A tool the `agents` setting lists (§9.18.3) whose state it cannot read is reported as **cannot see <tool>**: never take that as nobody here.
 - **§1.14** **Give `~/.claude` durable storage before relying on §3's safety nets — but never restore `~/.claude/sessions/` from a backup.** How is in the [appendix](#appendix-containers-and-claude-durability), §A.1 and §A.3.
 

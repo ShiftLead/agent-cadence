@@ -6,6 +6,7 @@
 # Offline: HOME is a temp dir, so the real ~/.claude/projects is never read.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
+unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

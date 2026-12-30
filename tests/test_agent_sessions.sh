@@ -5,6 +5,7 @@
 # looked at, never "nobody here". Offline: HOME is a temp dir; no real registry is read.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
+unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)
@@ -94,6 +95,59 @@ rm -rf "$HOME/.claude"
 # --- 8) resume advice comes from the backend
 [ "$(PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(A.resume_hint("abc"))')" = "claude --resume abc" ] \
     && ok "resume_hint: claude's" || bad "resume_hint"
+
+# --- 8b) a second login's own folder (CLAUDE_CONFIG_DIR): ~/.claude-* and the variable's own are read beside ~/.claude
+CH="$TMP/clauderepo"; mkdir -p "$CH"; ALT="$HOME/.claude-alt"; ELSE="$TMP/elsewhere"
+MD=$(PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A.munge(sys.argv[1]))' "$CH")
+csession() { mkdir -p "$1"; printf '{"type":"user","timestamp":"%s","cwd":"%s","message":{"role":"user","content":"%s"}}\n' "$(date -u +%FT%TZ)" "$CH" "$3" > "$1/$2.jsonl"; }
+cq() { (cd "$CH" && PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A
+h = A.history_dirs(sys.argv[1]); print(A.ever_ran(sys.argv[1]), [(str(d).split("/projects/")[0], w) for _, d, w in h.items], h.blind)' "${1:-$CH}" 2>&1); }
+mkdir -p "$HOME/.claude/projects" "$HOME/.claude/sessions" "$TMP/neverran"
+[ "$(cq)" = "False [] []" ] && ok "8b no other home: never ran, not blind" || bad "8b: $(cq)"
+csession "$ALT/projects/$MD" aaaa "from the second login"
+csession "$ALT/projects/$MD--claude-worktrees-wx" bbbb "from its worktree"
+[ "$(cq)" = "True [('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8b' a ~/.claude-* home: its sessions are the repo's, worktrees too" || bad "8b': $(cq)"
+[ "$(cq "$TMP/neverran")" = "False [] []" ] && ok "8b'' a repo no home holds a session of: never ran" || bad "8b'': $(cq "$TMP/neverran")"
+out=$(python3 "$S/list_sessions.py" --repo "$CH" 2>&1)
+grep -q "started: from the second login" <<< "$out" && grep -q "resume: *CLAUDE_CONFIG_DIR=$ALT claude --resume aaaa" <<< "$out" \
+    && ok "8c list_sessions shows it, and resumes it in its own home" || bad "8c: $out"
+csession "$HOME/.claude/projects/$MD" cccc "from the first login"
+grep -q "resume: *claude --resume cccc" <<< "$(python3 "$S/list_sessions.py" --repo "$CH" 2>&1)" && ok "8c' one in ~/.claude is resumed as before" || bad "8c'"
+rm -rf "$HOME/.claude/projects/$MD"
+# CLAUDE_CONFIG_DIR anywhere else is read by a session that runs in it; one that names a ~/.claude-* home, or a link to it, once
+csession "$ELSE/projects/$MD" dddd "from elsewhere"
+[ "$(CLAUDE_CONFIG_DIR="$ELSE" cq)" = "True [('$ELSE', None), ('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8d \$CLAUDE_CONFIG_DIR is a home" || bad "8d: $(CLAUDE_CONFIG_DIR="$ELSE" cq)"
+ln -s "$ALT" "$HOME/.claude-link"
+[ "$(CLAUDE_CONFIG_DIR="$ALT" cq)" = "True [('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8d' a home named twice is read once" || bad "8d': $(CLAUDE_CONFIG_DIR="$ALT" cq)"
+rm "$HOME/.claude-link"
+# no ~/.claude at all, but another home: seen, not blind. One home unreadable: blind by name, the others still read.
+mv "$HOME/.claude" "$TMP/claude.off"
+[ "$(cq)" = "True [('$ALT', None), ('$ALT', 'wx')] []" ] && ok "8e no ~/.claude: the other home answers" || bad "8e: $(cq)"
+mv "$TMP/claude.off" "$HOME/.claude"
+mkdir -p "$HOME/.claude-bad"; touch "$HOME/.claude-bad/projects" "$HOME/.claude-bad/sessions"
+grep -q "^True .*$ALT.*claude transcripts: .*/.claude-bad/projects unreadable" <<< "$(cq)" && grep -q "^None " <<< "$(cq "$TMP/neverran")" \
+    && grep -q "claude sessions: .*/.claude-bad/sessions unreadable" <<< "$(seen)" \
+    && ok "8e' an unreadable home: cannot see, never 'never ran', and the others still count" || bad "8e': $(cq) / $(cq "$TMP/neverran") / $(seen)"
+rm -rf "$HOME/.claude-bad"
+# live: a session registered in the second login's home holds its worktree against the reaper, and is named to the anchor guard
+( cd "$W" && git worktree add -q -b wt2 .claude/worktrees/wt2 origin/main
+  ( cd .claude/worktrees/wt2 && echo v >> b.txt && git commit -qam v )
+  git merge -q --squash wt2 >/dev/null && git commit -qm "wt2 (#2)" && git push -q origin main && git fetch -q origin )
+sleep 300 & LP=$!
+mkdir -p "$ALT/sessions"
+reg() { printf '{"pid":%s,"sessionId":"eeee","cwd":"%s","procStart":"%s","startedAt":%s000}\n' "$LP" "$1" "$(awk '{print $22}' "/proc/$LP/stat")" "$(date +%s)" > "$ALT/sessions/$LP.json"; }
+if [ -r /proc/self/stat ]; then
+    reg "$W/.claude/worktrees/wt2"
+    out=$(cd "$W" && scripts/reap_worktrees.sh --reap 2>&1)
+    [ -d "$W/.claude/worktrees/wt2" ] && grep -q "wt2.*idle=no" <<< "$out" && ok "8f the reaper keeps a worktree the second login's session is in" || bad "8f: $out"
+    reg "$R"
+    grep -q "eeee" <<< "$(hook)" && ok "8f' the anchor guard names it" || bad "8f': $(hook)"
+fi
+kill "$LP" 2>/dev/null; wait "$LP" 2>/dev/null
+# the format canary judges each home's registry
+echo '{"new":"shape"}' > "$ALT/sessions/1.json"; touch -d '-1 minute' "$ALT/sessions/1.json"; rm -f "$ALT/sessions/$LP.json"
+grep -q "$ALT/sessions/1.json" <<< "$(PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print(A.registry_format_note())')" && ok "8g the canary reads the second login's registry" || bad "8g"
+rm -rf "$HOME/.claude" "$ALT" "$ELSE"
 
 # started: wait until each fake tool (sections 9 to 11) has written its file, at most 60 s each — never a
 # fixed sleep, which a busy machine outlasts (TD-304, TD-311). The fakes' own 300 s bound outlives the
