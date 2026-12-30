@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A build that moves a file out of a far-reaching path waits for the person, as one that edits it does
+Do: leave the merge to the person where the `reach` row fails a build that moves a file a `[far-reaching]` glob matches to any other place. Where the row reads *unknown* since git cannot find or compare the pull request's commits, fetch its branch and run the check again.
+See: cadence.md §3.4.7; `check_cadence.py --help`; TD-500.
+
 ## 2026-12-30 — A pull request that deletes an open entry from the ledger fails the cadence check
 Do: never delete an open entry's file or move it out of the ledger; close it with `ledger.py archive`, `--dropped` where it is not to be done. Where the `ledger` row or `ledger.py --check --since <ref>` names one as lost, restore it from that ref. Leave the title of an entry you renumber as it was in that pull request.
 See: cadence.md §2.8; TD-499.

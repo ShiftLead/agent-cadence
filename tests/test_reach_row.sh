@@ -94,6 +94,50 @@ git -C "$R" switch -q main; git -C "$R" merge -q --squash topic >/dev/null 2>&1;
 st=$(row merged "TD-002: x"); st_is pass "$st" && grep -q "⚠" <<< "$st" && grep -q "merged" <<< "$st" && ok "13 merged: a pass with a ⚠" || bad "13: $st"
 git -C "$R" reset -q --hard origin/main
 
+# TD-500: a file moved out of a far-reaching path, which row()'s list has by its new name alone, as a code host's does
+topic; git -C "$R" mv rules/core.md src/core.md; commit "move away"
+st=$(row open "TD-002: x"); st_is fail "$st" && grep -q "^fail rules/core.md far-reaching" <<< "$st" \
+  && ok "13a a file moved out of a far-reaching path: fail, naming where it was" || bad "13a: $st"
+git -C "$R" switch -q main; git -C "$R" merge -q --squash topic >/dev/null 2>&1; git -C "$R" commit -qm "TD-002 (#4)"
+st=$(row merged "TD-002: x"); st_is pass "$st" && grep -q "⚠ rules/core.md far-reaching" <<< "$st" && ok "13b ... merged: a ⚠" || bad "13b: $st"
+git -C "$R" reset -q --hard origin/main
+topic; git -C "$R" rm -q rules/core.md; commit "delete"
+st=$(row open "TD-002: x"); st_is fail "$st" && [ "$(grep -o "rules/core.md" <<< "$st" | wc -l)" = 1 ] \
+  && ok "13c one deleted, which the list names: fail, named once" || bad "13c: $st"
+# what the default branch took away since is not the PR's, though the clone's origin/main is behind
+WAS=$(git -C "$R" rev-parse origin/main)
+git -C "$R" switch -q main; git -C "$R" rm -q rules/core.md; commit "main drops it"; git -C "$R" push -q origin main 2>/dev/null
+git -C "$R" switch -q -C topic main; echo q >> "$R/src/app.py"; commit
+git -C "$R" update-ref refs/remotes/origin/main "$WAS"
+st=$(python3 - "$R" "$S" <<'EOP'
+import sys
+root, s = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+sha = C.git(["rev-parse", "HEAD"], cwd=root).strip()
+r = C.row_reach({"state": "open", "head_sha": sha, "files": ["src/app.py"], "title": "TD-002: x"}, root)
+print(r["status"], r["detail"])
+EOP
+)
+st_is na "$st" && grep -q "changes no far-reaching path" <<< "$st" && ok "13d a file the default branch took away is not the PR's" || bad "13d: $st"
+git -C "$R" switch -q main; git -C "$R" reset -q --hard "$WAS"; git -C "$R" push -q -f origin main 2>/dev/null; git -C "$R" fetch -q origin
+# a comparison git cannot make is not read as nothing gone
+topic; git -C "$R" mv rules/core.md src/core.md; commit "move away"
+st=$(python3 - "$R" "$S" <<'EOP'
+import sys
+root, s = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+real = C.git
+C.git = lambda args, **k: None if args[0] == "diff" else real(args, **k)
+sha = real(["rev-parse", "HEAD"], cwd=root).strip()
+r = C.row_reach({"state": "open", "head_sha": sha, "files": ["src/core.md"], "title": "TD-002: x"}, root)
+print(r["status"], r["detail"])
+EOP
+)
+st_is unknown "$st" && grep -q "git cannot say which files went" <<< "$st" && ok "13e git cannot compare the two ends: unknown, saying so" || bad "13e: $st"
+git -C "$R" switch -q main
+
 # Go by pending, or no Go by: line, is not a person's
 sed -i 's/^\*\*Go by:\*\* Bob$/**Go by:** pending/' "$R/docs/reviews/TD-008.md"; sed -i '/^\*\*Go by:\*\*/d' "$R/docs/reviews/TD-006.md"; commit; git -C "$R" push -q origin main 2>/dev/null
 topic; echo x >> "$R/rules/core.md"; commit

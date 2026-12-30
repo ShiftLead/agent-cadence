@@ -324,11 +324,11 @@ never a fake pass):
               where they differ from what the board's said (TD-395). cadence §3.4.5.
     reach     an open PR fails whose title names a build, an entry `Part of:` a design whose
               review record has a Reach: line, when it changes a file a [far-reaching] glob
-              matches and the record's Go by: names nobody on the board's People: (a moved repo's
-              ledger's). The globs,
-              the record, the board and the build's entry (where the base has it) are read at
-              the merge-base. A record with no Reach: line is not checked; with no People: line
-              the name cannot be checked: unknown while open. Merged: a ⚠ (TD-290). cadence §3.4.7.
+              matches, or moves one away (TD-500), and the record's Go by: names nobody on
+              the board's People: (a moved repo's ledger's). The globs, the record, the board and
+              the build's entry (where the base has it) are read at the merge-base. A record with
+              no Reach: line is not checked; with no People: line the name cannot be checked:
+              unknown while open. Merged: a ⚠ (TD-290). cadence §3.4.7.
     worktree  a merged PR's local worktree is gone or reapable (clean including
               untracked, and landed by the §1 scoped diff); it is normal for it to
               still exist until the anchor's next pull, so existing is not the fault
@@ -2523,7 +2523,7 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
     too, unless another file there keeps its id (§3.4.9, TD-475); a moved repo's whole board taken out never comes here
     from row_board() (_board_taken_out()). That is true only of Boards that hold the archived
     files the change touches and every file that keeps the id of one taken out, as row_board() reads them
-    (_docs_gone(), _twins_of()), or that hold every file. classify_direct() reads the changed files alone, so an extra
+    (_files_gone(), _twins_of()), or that hold every file. classify_direct() reads the changed files alone, so an extra
     copy taken out may read as deleted there: no class it gives lets a deletion through in any case.
     ``asking`` is the Board of _asking_tree() at the head, given in a moved repo alone, whose lines say who may
     answer; without one ``head`` says it."""
@@ -3068,7 +3068,7 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
     return "pass", msg
 
 
-def _docs_gone(root: str, old: str, new: str, under: str = "docs/") -> list[str] | None:
+def _files_gone(root: str, old: str, new: str, under: str = "docs/") -> list[str] | None:
     """The files under ``under`` at ``old`` and not at ``new``, as git tells them: the forge names a file it takes for
     renamed by its new name alone, and one item's file is much like another's (TD-475). None when git cannot compare
     the two."""
@@ -3084,7 +3084,7 @@ def _gone_unlisted(pr: dict[str, Any], root: str) -> tuple[list[str], str | None
     old, new, why = _ends_as_it_stands(pr, root)
     if why or old is None or new is None:
         return [], f"{why or 'no base or no head commit to read'}, and the forge's list does not name a file moved away"
-    gone = _docs_gone(root, old, new)
+    gone = _files_gone(root, old, new)
     if gone is None:
         raise Unreadable(f"git cannot say which files went between {old[:7]} and {new[:7]}")
     listed = set(pr.get("files") or [])
@@ -3194,7 +3194,7 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     old, new, why = pr_ends(pr, root)
     if why or old is None or new is None:
         return row("board", "unknown", why or "no base or no head commit to read the board at")
-    gone = _docs_gone(root, old, new, BOARD_DIR + "/")
+    gone = _files_gone(root, old, new, BOARD_DIR + "/")
     if gone is None:
         return row("board", "unknown", f"git cannot say which board files went between {old[:7]} and {new[:7]}")
     read = [*files, *gone, *_twins_of(root, new, gone)]
@@ -3595,7 +3595,8 @@ def _far_globs(root: str, sha: str) -> tuple[list[str], str | None]:
 def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
     """TD-290 (TD-281 rule 7): a far-reaching build waits for the person at merge when its design's Go was not
     theirs. A PR whose title names a build — an entry `**Part of:**` a design with a review record holding a
-    `Reach:` line — and which changes a file a base-tree `[far-reaching]` glob matches, fails while open
+    `Reach:` line — and which changes a file a base-tree `[far-reaching]` glob matches, or takes one away (the forge
+    lists one moved elsewhere by its new name alone, TD-500), fails while open
     unless that record's `Go by:` names a person (on the board's `People:`, where the base board has one, or in a moved
     repo the ledger's); merged, a ⚠. The globs, the record and that line are all read from the base, never the PR."""
     import fnmatch
@@ -3606,7 +3607,7 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
         return row("reach", "na", "the PR names no entry, or changes no file")
     if not root:
         return row("reach", "unknown", "no clone to read the base from")
-    old, new, why = pr_ends(pr, root)
+    old, new, why = _ends_as_it_stands(pr, root)
     if why or not old or not new:
         return row("reach", _no_ends_status(pr, why),
                    f"reach not checked: {why}")
@@ -3616,7 +3617,10 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
         return row("reach", "unknown", f"reach not checked: {e}")
     if not globs:
         return row("reach", "na", f"nothing is far-reaching here: {gwhy}")
-    hit = [f for f in files if any(fnmatch.fnmatch(f, g) for g in globs)]
+    gone = _files_gone(root, old, new, ".")
+    if gone is None:
+        return row("reach", "unknown", f"reach not checked: git cannot say which files went between {old[:7]} and {new[:7]}")
+    hit = [f for f in dict.fromkeys([*files, *gone]) if any(fnmatch.fnmatch(f, g) for g in globs)]
     if not hit:
         return row("reach", "na", "the PR changes no far-reaching path")
     people, notes, bad, unverified = None, [], [], []
