@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A pull request that deletes an open entry from the ledger fails the cadence check
+Do: never delete an open entry's file or move it out of the ledger; close it with `ledger.py archive`, `--dropped` where it is not to be done. Where the `ledger` row or `ledger.py --check --since <ref>` names one as lost, restore it from that ref. Leave the title of an entry you renumber as it was in that pull request.
+See: cadence.md §2.8; TD-499.
+
 ## 2026-12-30 — A pull request that moves the source list or the `People:` file anywhere is the person's to merge
 Do: leave the merge to the person where the `person` row fails a pull request that moves `docs/ledger/log-sources.toml`, or the `README.md` with the `People:` line, to any other place, out of `docs/` included.
 See: cadence.md §3.4.5; `check_cadence.py --help`; TD-495.

@@ -146,6 +146,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **Whose the archived form is (TD-197, TD-215):** ledgerboard's (its SPEC, *Ledger entries and their edits*). The why stood after the Status date before v2.4 and is a Log line since; a `**Resolved:**` header field is the older form. *Superseded* was added 2026-10-28, *Dropped* with ledgerboard v2.4.
 - **A PR number is the forge's (TD-137):** the next number may be another session's PR by the time yours opens.
 - **The archive only grows (TD-179):** it is the record (§2.6). The check names the ids that went, and judges a PR that touches the archive alone too.
+- **An open entry is never deleted (TD-499):** a question or a step that waits on the person went with its entry, and the `gates` row reads only an entry open at both ends. A renumber writes no line naming the old id, so the title it keeps is what tells it from a deletion. Ledgerboard's tripwire pairs the two by it as well, and asks for the gate's Log lines too.
 
 ### §2.10 Numbering under concurrency
 
