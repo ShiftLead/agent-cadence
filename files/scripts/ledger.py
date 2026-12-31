@@ -2855,6 +2855,8 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     src, dst = Path(plan.info["moved"]["from"]), Path(plan.info["moved"]["to"])
     tid = plan.info["id"]
     import ledger_person as P  # sibling SYNC script (it imports this one)
+    if cmd == "archive" and w.moved():
+        plan.info["unlanded"] = P.unlanded(w, led, base, plan, tid)
     P.say_plan(w, plan)
     tracked = [Path(p) for p in plan.changes if _git(w.root, "ls-files", "--error-unmatch", "--", p) is not None]
     try:
@@ -2872,8 +2874,6 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     for ln in _links_to(w.root, src.name):
         if ln.split(":", 1)[0] not in written:
             w.say(cmd, f"check — a link to the moved file, left as it was: {ln[:200]}", 0)
-    if cmd == "archive" and w.moved():
-        P.warn_unlanded(w, led, base, tid)
     if cmd == "reopen":
         w.say(cmd, f"next: `ledger.py edit {tid} --section Fix --from -` with what is left to do", 0)
     return 0

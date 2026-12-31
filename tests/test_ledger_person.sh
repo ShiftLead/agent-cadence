@@ -206,6 +206,12 @@ reset; answer_here TD-007 No; led applied TD-007 --why "stopped it" --session s-
 [ $rc -eq 0 ] && grep -q "$NEW" "$TMP/err" && ok "  ... and where the default branch has Not clear" || bad "applied over Not clear (rc=$rc): $(said)"
 reset; led applied TD-006 --why "stopped it" --session s-1; rc=$?
 [ $rc -eq 0 ] && ! grep -q "$NEW" "$TMP/err" && ok "applied does not warn where the default branch holds the answer" || bad "applied landed (rc=$rc): $(said)"
+reset; entry m TD-050 "$D" "$Q\n\n$ANSWERED"; led applied TD-050 --why "stopped it" --session s-1; rc=$?
+[ $rc -eq 0 ] && log "$L/TD-050.md" "gate applied: decision (Robin) — by s-1; stopped it" && ! grep -q "$NEW\|Traceback" "$TMP/err" && ok "nor on an entry filed here" || bad "applied new entry (rc=$rc): $(said)"
+reset; answer_here TD-002 No; led step TD-002 --step "Turn the key." --session s-1; rc=$?
+[ $rc -eq 0 ] && grep -q "$NEW" "$TMP/err" && ok "a step in the answered question's place warns too" || bad "step unlanded (rc=$rc): $(said)"
+reset; answer_here TD-002 No; led ask TD-002 --file "$TMP/q" --session s-1; rc=$?
+[ $rc -eq 0 ] && ! grep -q "$NEW" "$TMP/err" && ok "  ... and the question asked again, whose gate stays, does not" || bad "ask again unlanded (rc=$rc): $(said)"
 reset; led ask TD-001 --file "$TMP/q"; answer_here TD-001 No; led applied TD-001 --why "stopped it" --session s-1; rc=$?
 [ $rc -eq 0 ] && ! grep -q "$NEW" "$TMP/err" && ok "nor where the question is new here too, which the merge check passes" || bad "applied new question (rc=$rc): $(said)"
 reset

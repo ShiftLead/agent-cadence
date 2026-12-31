@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-31 — In a repo at Ledgerboard: 4, the person's answer lands before the pull request that ends it
-Do: land the answer in a pull request of its own, then act on it and run `ledger.py applied` or `archive` in one that starts from a default branch holding it. Where both are on one branch already, land the answer alone, merge the default branch in, and keep your branch's side of the conflict in the entry's file. Both commands now warn, and the `gates` row says so.
+Do: land the answer in a pull request of its own, then act on it and run `ledger.py applied` or `archive` in one that starts from a default branch holding it. Where both are on one branch already, land the answer alone, merge the default branch in, and keep your branch's side of the conflict in the entry's file. Where the default branch has the question and not the answer, both commands now warn, and the `gates` row, which refuses it as before, says this cure.
 See: cadence.md §3.5.8, §3.4.3; `ledger.py applied --help`; TD-513.
 
 ## 2026-12-31 — The deep sweep reads the last messages of Gemini CLI, Codex and Grok Build sessions too

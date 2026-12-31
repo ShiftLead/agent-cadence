@@ -3500,7 +3500,7 @@ def gate_fix(kind: str, text: str) -> str:
 
 
 # tripwire()'s refusals of a gate ended with `applied` or `archive` on no answer the base held: its entry and gate, and
-# for a covered part the entry whose answer it went by
+# for a covered part the entry whose answer it went by. The words are ledgerboard's (docs/parity-pairs.md)
 UNLANDED_RE = (r"^(?P<tid>{0}) (?:takes (?P<applied>{1}) off as gate applied|is archived with (?P<archived>{1}) with no answer|"
                r"drops (?P<part>{1}), which (?P<top>{0})'s question covers, and no answer of the person's stood)")
 
@@ -3524,8 +3524,8 @@ def answered_here(base: _DocsTree, head: _DocsTree, flags: Iterable[str]) -> lis
                                        for r in lb._new_log(was.live.get(num), text)):
             continue   # the entry with the answer still holds its gate, or lost it by hand
         cures[tid] = (f"the person's answer on {tid} is new in this pull request, which also ends it: land the answer first, in a "
-                      "pull request of its own, then merge the default branch into this one, keeping this branch's side of the "
-                      f"conflict in {tid}'s file (cadence.md §3.5.8)")
+                      "pull request of its own, unless it has landed since, then merge the default branch into this one, keeping "
+                      f"this branch's side of the conflict in {tid}'s file (cadence.md §3.5.8)")
     return list(cures.values())
 
 

@@ -305,7 +305,7 @@ def cured(what, p, *tids, words=()):
     """The gates row fails ``p`` with ``words``, and with the cure once for each of ``tids`` and for no other entry."""
     got = rowed("gates", p)
     named = re.findall(r"answer on (TD-\d+) is new in this pull request, which also ends it: land the answer first, in a pull request "
-                       r"of its own, then merge the default branch into this one, keeping this branch's side of the conflict in "
+                       r"of its own, unless it has landed since, then merge the default branch into this one, keeping this branch's side of the conflict in "
                        r"(TD-\d+)'s file \(cadence\.md §3\.5\.8\)", got["detail"])
     check(what, got["status"] == "fail" and named == [(t, t) for t in tids] and all(w in got["detail"] for w in words), got)
 
@@ -334,6 +334,21 @@ cured("nor where the gate was taken off by hand, the answer beside it",
 by_hand = {**no13.changes, at("TD-013"): no13.changes[at("TD-013")].replace(*OFF), **let_go("TD-014", "TD-013")}
 cured("nor for a part, where the covering gate was", pr(by_hand), words=["TD-014 drops"])
 cured("nor where the covering question still stands", pr({**no13.changes, **let_go("TD-014", "TD-013")}), words=["TD-014 drops"])
+
+stepped = LBL.plan_step(led().overlay(no2.changes), "TD-002", "Turn the key.", person="Pat", session="s")
+cured("a step put in the answered question's place gets the cure too", pr(no2, stepped), "TD-002")
+p13 = pr(no13, by_cover)
+trees = [C._DocsTree(os.getcwd(), x) for x in ("origin/main", p13["head_sha"])]
+part_flag = [t for _, t in LB.tripwire(*trees, "x", "o/moved") if t.startswith("TD-014 ")]
+check("a covered part's refusal alone gives the cure of the entry that covers it",
+      len(part_flag) == 1 and [c.split(" is new")[0] for c in C.answered_here(*trees, part_flag)] == ["the person's answer on TD-013"], part_flag)
+was = git("rev-parse", "origin/main")
+fresh()
+put({"docs/ledger/README.md": README.replace("Live ref:", "Not answers: Say that again\nLive ref:")})
+publish("a text that answers nothing")
+cured("nor where the answer is one the ledger's Not answers: declares",
+      pr(edited("TD-002", OFF, log=[f'answered: {D} — by Pat; answer "Say that again"', APPLIED])))
+git("update-ref", "refs/remotes/origin/main", was)
 
 
 def follow(what, answer_, end, path):
