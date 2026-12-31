@@ -81,7 +81,7 @@ KEYS = {
     "fact-check-model": (None, "the fact-checker's model, or <adapter>/<model> (§4.8, TD-203); unset, the first review-model"),
     "sweep-model": ("sonnet", "the model the deep sweep's agents run on (/stranded-work deep)"),
     "agents": ("claude", "the agent tools whose sessions the safety nets must see, comma-separated (TD-100); without claude, the memory guard skips its Claude checks (TD-095)"),
-    "forge": ("auto", "where the PRs live: auto (from origin's host), github, gitlab or none (TD-103)"),
+    "forge": ("auto", "where the PRs live: auto (from origin's host), github, gitlab, bitbucket or gitea (Forgejo too), which nothing here reads yet (TD-430), or none (TD-103)"),
     "worktree-root": (".claude/worktrees", "where open_worktree.sh puts worktrees, a path relative to the clone root (TD-101)"),
     # The attention report's thresholds (TD-134): today's values are the defaults; a whole number
     # of days (or items), written as a TOML integer or a string.

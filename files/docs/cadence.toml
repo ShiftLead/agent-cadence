@@ -32,7 +32,8 @@
 # Where the PRs live, for every tool that reads them (agent-cadence#TD-103): "auto" reads origin's host —
 # github.com is GitHub, gitlab.com or a host whose first label is "gitlab" is GitLab (agent-cadence#TD-104),
 # any other host is reported "PRs not checked", never read as GitHub. "github" or "gitlab" says
-# a host under another name is that forge. "none" is no PR API (a bare repo over ssh, agent-cadence#TD-105): the
+# a host under another name is that forge. "bitbucket" or "gitea" (the value for Forgejo too) says the repo
+# is on one: its PRs are not checked yet, and every tool says so (agent-cadence#TD-430). "none" is no PR API (a bare repo over ssh, agent-cadence#TD-105): the
 # review line goes in the squash commit's body, and check_cadence.py --since reads it from git.
 # forge = "auto"
 

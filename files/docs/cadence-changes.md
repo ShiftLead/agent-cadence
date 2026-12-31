@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-31 — A repo on Bitbucket, Gitea or Forgejo can name it in the `forge` setting
+Do: set `forge = "bitbucket"` or `"gitea"` (the value for Forgejo too) in `docs/cadence.toml` once the repo's pin holds this; an older pin calls it a wrong setting. Its pull requests are still not checked, and every line that says so names the forge. Keep `"none"` for a repo with no pull requests at all.
+See: cadence.md §9.18; `forge.py --help`; TD-430.
+
 ## 2026-12-31 — A repo can take the lint rules without the clean-up of its old faults
 Do: where `[lint]` has `clean-up = "off"`, with its reason in `clean-up-why`, file no clean-up entry, and no next one from an entry you are working. Archive as *Dropped* one that `lint.py --next --check` names and nobody is working. Elsewhere nothing changes: the clean-up is on where the key is left out. An older pin refuses the key as unknown, so write it only once the pin holds this.
 See: cadence.md §4.12.14; `lint.py --help`; TD-425.

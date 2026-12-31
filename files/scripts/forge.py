@@ -14,6 +14,8 @@ Which forge (cadence.md §9.18, the `forge` key): `auto` (the default) reads ori
 github.com is GitHub, gitlab.com or a host whose first label is `gitlab` is GitLab (TD-104),
 anything else is a forge the cadence cannot read yet, never GitHub by default; `github` says
 a host under another name (GitHub Enterprise) is GitHub, `gitlab` the same for GitLab;
+`bitbucket` and `gitea` (Forgejo's value too) name a forge that has no backend here yet, whatever
+origin's host is (TD-430): every caller says so, and asks no forge about this repo;
 `none` says there is no PR API at all (TD-105): check_cadence.py --since reads the review
 line from each commit's body (NoForge), and every other caller says "no forge" once. An origin that names no host (a local path, file://) is read with the
 GitHub backend, as before TD-103: `gh` then answers or fails on its own.
@@ -28,7 +30,9 @@ read*).
     forge.py check                     exit 0 when the forge here can be read (its CLI present
                                        and authenticated), else the reason, exit 2
     forge.py has-cli [SLUG]            exit 0 when the forge's CLI is installed, else the reason, exit 2
-    forge.py origin-slug               the SLUG of the repo in the current directory, from origin
+    forge.py origin-slug               the SLUG of the repo in the current directory, from origin; exit 2 with the
+                                       reason when there is none, 3 when the reason is the `forge` setting's value
+                                       (a forge with no backend, or no value it knows)
     forge.py wanted SLUG [--no-auto-delete]
                                        one "name=value" line per merge setting the cadence wants
     forge.py repo-settings SLUG        the same lines with the repo's values (null: unreadable)
@@ -43,7 +47,9 @@ read*).
                                        not-checked, unreadable), what was read, and for a drift only
                                        the repo's own file can cure, that cure (its newlines as \\n).
                                        Exit 0 whatever the states. On a host no backend reads it asks
-                                       nothing, prints where to look there, and exits 2
+                                       nothing, prints where to look there, and exits 2; the advice to set
+                                       `forge` is left out for this checkout's own host where it is set
+                                       to bitbucket or gitea
     forge.py set-scanning SLUG name…   turn those on, each only where it reads as drift; for each not on already,
                                        a line, `applied` or `refused` with the forge's words; exit 1 on a refusal
     forge.py required-precheck [SLUG]  one line in the same form: whether the forge refuses a merge into the
@@ -111,7 +117,9 @@ from types import MappingProxyType
 from typing import Any, NamedTuple
 from urllib.parse import quote, urlencode
 
-KNOWN = ("auto", "github", "gitlab", "none")
+# The forges the setting may name that no backend reads yet (TD-430), as a line for a person writes them
+UNBUILT = MappingProxyType({"bitbucket": "Bitbucket", "gitea": "Gitea"})
+KNOWN = ("auto", "github", "gitlab", *UNBUILT, "none")
 NOT_FOUND = -4   # a remote-tier probe's rc for "the forge says there is no such file"
 # How GitHub Actions begins the annotation on a job it refused to start (billing, spending limit) — TD-115
 _NOT_STARTED = "The job was not started because"
@@ -214,7 +222,9 @@ def origin_forge(root: Path) -> tuple[str, str | None]:
     """Classify a repo's origin once (TD-098, moved here by TD-103): ("github", "owner/repo")
     for GitHub; ("gitlab", "host/group/repo") for GitLab (TD-104; None in place of the slug
     when origin names no project to ask about); ("other", host) for a forge the cadence
-    cannot read yet (Gitea, a GitHub Enterprise host not named by `forge = "github"`), or
+    cannot read yet (Gitea, a GitHub Enterprise host not named by `forge = "github"`);
+    ("other", "=gitea") for a setting that names such a forge, whatever origin is (TD-430), and
+    ("other", "!typo") for one that is no value it knows: neither is a host (by_setting() tells);
     ("other", "none") for `forge = "none"` (TD-105); ("none", None) for no origin, or one that
     names no host (a local path, a bare file:// clone: what every test fixture uses) — there
     the caller behaves as before. A detector told "other" says it could not look, never stays
@@ -225,6 +235,8 @@ def origin_forge(root: Path) -> tuple[str, str | None]:
         return "other", "none"
     if want not in KNOWN:
         return "other", f"!{want}"
+    if want in UNBUILT:
+        return "other", f"={want}"
     if want == "gitlab" or (want == "auto" and host and is_gitlab_host(host)):
         slug = _slug(path, deep=True) if host else None
         return "gitlab", f"{host}/{slug}" if slug else None
@@ -270,8 +282,18 @@ def github_host(root: "Path | str") -> str | None:
     return _gh_host(root)[0]
 
 
+def by_setting(host: str) -> bool:
+    """Whether what origin_forge() gave beside "other" is the `forge` setting's own value, one with no backend or
+    one it does not know, and so no host."""
+    return host.startswith(("=", "!"))
+
+
 def forge_unread_line(host: str) -> str:
-    """The one wording every detector uses for an origin it cannot read (TD-098)."""
+    """The one wording every detector uses for an origin it cannot read (TD-098), or a setting that names a forge
+    it cannot (TD-430)."""
+    if host.startswith("="):
+        return (f"PRs not checked: the forge setting (docs/cadence.toml or CADENCE_FORGE) says {UNBUILT[host[1:]]}, "
+                "which the cadence cannot read yet (TD-097)")
     if host.startswith("!"):
         return (f"PRs not checked: the forge setting {host[1:]!r} is not one of "
                 f"{', '.join(KNOWN)} (docs/cadence.toml or CADENCE_FORGE)")
@@ -2403,9 +2425,10 @@ _SCANNING_ELSEWHERE = {
     "dev.azure.com": _AZURE, "ssh.dev.azure.com": _AZURE, ".visualstudio.com": _AZURE,
     "codeberg.org": "its software, Forgejo, lists no scanning of its own",
     "": ("look in the host's own settings; Bitbucket Data Center looks for secrets by default and sends an alert, and "
-         "Gitea lists no scanning. If this host is a GitLab or a GitHub under a name of its own, set `forge` in "
-         "docs/cadence.toml and run this again"),
+         "Gitea lists no scanning"),
 }
+_SET_FORGE = (". If this host is a GitLab or a GitHub under a name of its own, set `forge` in docs/cadence.toml and run "
+              "this again")
 
 
 def scanning_elsewhere(host: str | None) -> str | None:
@@ -2414,7 +2437,10 @@ def scanning_elsewhere(host: str | None) -> str | None:
     if not host or host == "github.com" or is_gitlab_host(host):
         return None
     key = ".visualstudio.com" if host.endswith(".visualstudio.com") else host
-    what = _SCANNING_ELSEWHERE.get(key, _SCANNING_ELSEWHERE[""])
+    what = _SCANNING_ELSEWHERE.get(key)
+    if what is None:   # a host not known here: the setting may be what is missing, unless this checkout's names its forge
+        named = host == _origin(Path("."))[0] and setting(".") in UNBUILT
+        what = _SCANNING_ELSEWHERE[""] + ("" if named else _SET_FORGE)
     return f"scanning: not checked on {host}: {what}. `osv-scanner` reads a lock file by hand, whatever the host"
 
 
@@ -2872,7 +2898,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
             print(origin_slug("."))
         except ForgeUnreadable as e:
             print(e, file=sys.stderr)
-            return 2
+            return 3 if by_setting(origin_forge(Path("."))[1] or "") else 2
         return 0
     try:
         f = backend(".") if not getattr(a, "slug", None) else _for_slug(a.slug)

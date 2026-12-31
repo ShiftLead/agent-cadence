@@ -47,8 +47,9 @@ the spot.
 
 - git, bash and Python 3.11 or later (the launcher and the settings reader use `tomllib`).
 - `gh` (GitHub) or `glab` (GitLab) for everything that reads PRs: the review check, the precheck status, the
-  open-PR line at session start. A repo with no PR host (no GitHub or GitLab API) sets `forge = "none"`, and the review line goes in the
-  squash commit's body instead.
+  open-PR line at session start. On Bitbucket, Gitea or Forgejo, which nothing here reads yet, set `forge = "bitbucket"` or
+  `"gitea"` (Forgejo's value too): each of those then says that PRs are not checked. A repo with no pull requests at all
+  (a bare repo over ssh) sets `forge = "none"`, and the review line goes in the squash commit's body instead.
 - Claude Code runs the SessionStart hook and the skills as shipped. Codex and Gemini CLI run the same hook set by
   hand, `agent-cadence hook session-start`, which the seeded `AGENTS.md` asks for first, and read the same
   procedures from `.agents/skills/`.
