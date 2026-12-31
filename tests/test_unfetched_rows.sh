@@ -108,8 +108,34 @@ expect("ledger: with no entry named, n/a says so", "ledger", {**moved, "title": 
 expect("ledger: ... and where the fetch works the row fails it", "ledger", {**moved, "title": "x"}, origin, "fail", "the ledger lost TD-002")
 listed = pr(["docs/note.md", "docs/ledger/README.md"], [(ENTRY, "docs/note.md")], {"docs/ledger/README.md": "# Ledger\n\nMore.\n"})
 expect("ledger: a pass says so too", "ledger", listed, GONE, "pass", "may be missed", FAILED)
+again = {**moved, "title": "x", "state": "merged"}
+expect("ledger: merged, no word of the fetch", "ledger", again, GONE, "fail", "the ledger lost TD-002", no=(FAILED,))
 far = pr(["src/core.md"], [("rules/core.md", "src/core.md")])
 expect("reach: a far-reaching file moved away, the fetch failing: unknown", "reach", far, GONE, "unknown", FAILED)
+
+expect("reach: ... merged, its base being its own parent: a plain n/a", "reach", {**far, "state": "merged", "files": ["x.py"]}, GONE, "na", no=(FAILED,))
+expect("reach: code alone, naming an entry, the fetch failing: unknown", "reach", code, GONE, "unknown", FAILED)
+expect("reach: ... naming none: a plain n/a, since nothing is looked for", "reach", {**code, "title": "x"}, GONE, "na", no=(FAILED,))
+expect("reach: ... the fetch working: a plain n/a", "reach", code, origin, "na", no=(FAILED,))
+
+GATE = "**Blocked by:** decision (Pat)\n"
+text = (root / ENTRY).read_text()
+git("switch", "-q", "-C", "gated", NEW)
+NEW = commit({ENTRY: text.replace("**Status:** Open\n", "**Status:** Open\n" + GATE)})
+git("push", "-q", "-f", origin, "gated:main")
+drops = pr([ENTRY], files={ENTRY: text})
+expect("gates: a gate newer than the clone dropped, the fetch working: the row fails it", "gates", drops, origin, "fail", "drops decision (Pat)")
+expect("gates: ... the fetch failing: unknown, never a pass", "gates", drops, GONE, "unknown", FAILED)
+MOVED = "# Ledger\n\nLedgerboard: 4\nPeople: Pat\n"
+git("switch", "-q", "-C", "old4", WAS)
+WAS = commit({"docs/ledger/README.md": MOVED})
+NEW = commit({ENTRY: text.replace("**Status:** Open\n", "**Status:** Open\n" + GATE) + "\n**Ask:** Shall we?\n\n**Answers:** Go | No\n"})
+git("push", "-q", "-f", origin, "old4:main")
+drops = pr([ENTRY], files={ENTRY: text})
+expect("gates: the same in a moved repo, the fetch working: fail", "gates", drops, origin, "fail", "drops decision (Pat)")
+expect("gates: ... the fetch failing: unknown, never a pass", "gates", drops, GONE, "unknown", FAILED)
+plain = pr([ENTRY], files={ENTRY: (root / ENTRY).read_text() + "\nMore.\n"})
+expect("gates: no origin to fetch from: judged by what the clone holds", "gates", {**plain, "head_sha": NEW}, None, "pass", no=(FAILED,))
 
 for rule, was in (("board", "na"), ("gates", "na"), ("sources", "na"), ("person", "na")):
     expect(f"{rule}: code alone, the fetch failing: n/a, not held up, saying it was not checked", rule, code, GONE, was, "not checked", FAILED)
