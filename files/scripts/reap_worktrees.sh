@@ -240,7 +240,8 @@ unset $(git rev-parse --local-env-vars | grep -vxE 'GIT_CONFIG_(PARAMETERS|COUNT
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TOP="$(git rev-parse --show-toplevel 2>/dev/null)" && TOP="$(cd "$TOP" && pwd -P)"
-CLONE_ROOT="$(cd "$(dirname "$(git rev-parse --git-common-dir)")" && pwd)" || exit 0
+COMMON="$(git rev-parse --git-common-dir 2>/dev/null)" || { echo "not in a git repository git can read: no worktree was looked at" >&2; exit 2; }
+CLONE_ROOT="$(cd "$(dirname "$COMMON")" && pwd)" || exit 0
 cd "$CLONE_ROOT" || exit 0
 
 # Sibling scripts come from the MAIN checkout, never from the worktree this copy

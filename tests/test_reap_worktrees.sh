@@ -1001,10 +1001,16 @@ rows27() {
 }
 was=$FAIL; out=$(GIT_DIR="$gd" report r27); rows27
 [ $FAIL -eq $was ] && ok "GIT_DIR of another worktree: each row names its own branch and landed answer"
+for v in "GIT_INDEX_FILE=$gd/index" "GIT_WORK_TREE=$W/merging" "GIT_COMMON_DIR=$TMP/r1/.git"; do
+    was=$FAIL; out=$(export GIT_DIR="$gd" "$v"; report r27); rows27
+    [ $FAIL -eq $was ] && ok "${v%%=*} beside GIT_DIR: the same rows"
+done
 # configuration given through the environment still counts: it names no repo
 echo keep > "$W/second/notes.scratch"; echo '*.scratch' > "$TMP/ignore27"
 out=$(GIT_DIR="$gd" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.excludesFile GIT_CONFIG_VALUE_0="$TMP/ignore27" report r27)
 grep -qF "ignored, would be destroyed: notes.scratch" <<< "$out" && ok "configuration given by GIT_CONFIG_COUNT is kept" || bad "GIT_CONFIG_COUNT was dropped: $out"
+out=$(cd "$R" && git -c core.excludesFile="$TMP/ignore27" -c alias.rep='!./reap_worktrees.sh' rep 2>&1)
+grep -qF "ignored, would be destroyed: notes.scratch" <<< "$out" && ok "configuration given by git -c is kept" || bad "GIT_CONFIG_PARAMETERS was dropped: $out"
 rm "$W/second/notes.scratch"
 was=$FAIL; out=$(GIT_DIR="$gd" report r27 --reap); rows27
 [ "$(ls "$W" | tr '\n' ' ')" = "justopened rebasing unlanded " ] || bad "--reap with GIT_DIR set, worktrees left: $(ls "$W" | tr '\n' ' ')"
@@ -1017,6 +1023,10 @@ mkwt r27 later 'echo l > l.txt; git add l.txt; git commit -qm l'; squash r27 lat
 out=$(cd "$W/justopened" && CADENCE_POST_MERGE_TIMEOUT=600 git -c core.hooksPath="$DC/files/scripts/git-hooks" merge --ff-only origin/main 2>&1)
 row later later yes REAPABLE; row justopened justopened empty keep
 grep -q "^  later .*REAPABLE" <<< "$out" && ok "a merge in a linked worktree: the hook reports the worktree that can go"
+# outside a repository nothing can be looked at, GIT_DIR or not: never "no worktrees", which reads as an answer
+mkdir -p "$TMP/norepo"
+out=$(cd "$TMP/norepo" && GIT_CEILING_DIRECTORIES="$TMP" GIT_DIR="$R/.git" "$SCRIPT" 2>&1); rc=$?
+[ $rc -eq 2 ] && [ "$out" = "not in a git repository git can read: no worktree was looked at" ] && ok "outside a repository: it says so, exit 2" || bad "outside a repository (rc=$rc): $out"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
