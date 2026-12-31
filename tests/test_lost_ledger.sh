@@ -5,6 +5,7 @@
 # So is the `gates` row, for a file of the ledger or of the board, in a repo that has moved and in one that has not (TD-488).
 # So do the readers outside the check (TD-489): the ids a commit holds (ledger_next_id.py ids_at), `ledger.py --check --since`,
 # the ledger writers' base, and `forge.py in-flight`. And ledger.py's git_io(), which they read through: one lost file never hides another beside it.
+# So does the reader of another repo's ledger, for a blocker there (Roster._repo, TD-503).
 # Offline: temp git repos, a stub forge, a temp HOME; no date is judged (TD-24).
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
@@ -426,7 +427,65 @@ git("remote", "remove", "origin")
 got = F.in_flight(Path.cwd(), "TD-001", Hub())
 check("no default branch at all: in-flight says there is no ledger there, not that git failed", got[1] == 2 and any("cannot see — no docs/" in x for x in got[0]), got)
 
-# --- 5. git_io(): what one lost file does to the others of its directory
+# --- 5. another repo's ledger, read for a blocker there (TD-503)
+others = {"one": ({V1: "# ledger\n\nPrefix: SL\n\n" + entry("SL-001"), ARCH: "# archive\n\n" + entry("SL-003")}, (V1, ARCH)),
+          "two": ({f"{V2}/README.md": "# Ledger\n\nLedgerboard: 2\nPrefix: SL\n", f"{V2}/SL-001.md": entry("SL-001"),
+                   f"{V2}/archive/SL-003.md": entry("SL-003")}, (f"{V2}/README.md", f"{V2}/SL-001.md", f"{V2}/archive/SL-003.md"))}
+Path(os.environ["AGENT_CADENCE_REG_DIR"], "repos.txt").write_text("".join(f"{tmp}/{n}\n" for n in others))
+for name, (files, paths) in others.items():
+    repo(name, files)
+    other = Path.cwd()
+    repo(f"asks-{name}", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 2\n", f"{V2}/TD-001.md": entry("TD-001"),
+                          f"{V2}/TD-002.md": entry("TD-002", f"**Blocked by:** {name}#SL-003\n")})
+    asks = Path.cwd()
+    gone = f"{name}#SL-009"
+
+    def lost_there(path, where, item, other=other, asks=asks):
+        """What the readers and ``set`` say of a blocker ``item`` while the other repo's ``path`` is lost."""
+        st = L.Roster().state(other, item.partition("#")[2])
+        check(f"{other.name}, {path} lost {where}: {item} is unresolved, not missing, and why is said", st["state"] == "unresolved"
+              and not st["missing"] and f"cannot read {path} " in st["why"] and where in st["why"], st)
+        os.chdir(asks)
+        rc, out = said(L.main, ["set", "TD-001", "--blocked-by", item])
+        check(f"{other.name}, {path} lost {where}: set writes the block, with a note", rc == 0 and "set: note — " in out
+              and f"**Blocked by:** {item}\n" in Path(f"{V2}/TD-001.md").read_text(), (rc, out))
+        git("checkout", "-q", "-f", "--", ".")
+        check(f"{other.name}, {path} lost {where}: set does not say {item} is not there", " has no SL-" not in out
+              and "is no prefix of" not in out and f"cannot read {path} " in out, (rc, out))
+
+    rc, out = said(L.main, ["--check"])
+    check(f"{name}, whole: a blocker archived there is read as archived", f"every blocker is archived ({name}#SL-003)" in out and "cannot resolve" not in out, (rc, out))
+    rc, out = said(L.main, ["set", "TD-001", "--blocked-by", gone])
+    check(f"{name}, whole: a blocker it does not have is refused as missing", rc == 1 and f"has no {gone[4:]} in its ledger" in out, (rc, out))
+    for path in paths:
+        os.chdir(other)
+        with broken(f"HEAD:{path}"):
+            os.chdir(asks)
+            rc, out = said(L.main, ["--check"])
+            check(f"{name}, {path} lost: --check says its ledger was not read", rc == 1 and f"⚠ TD-002: cannot resolve {name}#SL-003" in out
+                  and f"git cannot read {path} at origin/main" in out and "has no SL-003" not in out, (rc, out))
+            lost_there(path, "at origin/main", f"{name}#SL-003")
+            if not path.endswith("README.md") and path != V1:
+                got = L.Roster()._repo(other)["prefixes"]
+                check(f"{name}, {path} lost: the name it gives its entries is known still", got == ("SL", "TD"), got)
+            os.chdir(other)   # where broken() puts the object back
+    git("update-ref", "-d", "refs/remotes/origin/main")   # never fetched: its working tree is read
+    for path in paths:
+        os.chdir(other)
+        Path(path).rename(f"{path}.kept")
+        Path(path).symlink_to("nowhere")   # listed, and no text to read, for root too
+        lost_there(path, "in the working tree", f"{name}#SL-003")
+        os.chdir(other)
+        Path(f"{path}.kept").replace(path)
+    os.chdir(asks)
+
+repo("later", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 99\n", f"{V2}/TD-001.md": entry("TD-001")})
+with broken(f"HEAD:{V2}/TD-001.md"):
+    st = L.Roster().state(Path.cwd(), "TD-001")
+    check("a newer format with a file lost: the format is the reason given", "99" in st["why"] and "cannot read" not in st["why"]
+          and st["state"] == "unresolved" and not st["missing"], st)
+
+# --- 6. git_io(): what one lost file does to the others of its directory
 repo("dir", {f"d/{n}.md": f"{n}\r\n" for n in "abcde"} | {"d/empty.md": ""})
 whole = {f"d/{n}.md": f"{n}\n" for n in "abcde"} | {"d/empty.md": ""}
 for how in (False, True):

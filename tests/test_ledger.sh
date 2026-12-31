@@ -512,7 +512,7 @@ AGENT_CADENCE_REG_DIR="$X/roster" python3 "$LEDGER_PY" --pickable --ledger "$XL"
 mkdir -p "$X/shim"; REALGIT=$(command -v git)
 printf '#!/bin/sh\ncase " $* " in *" show "*|*" cat-file "*) sleep 5;; esac\nexec "%s" "$@"\n' "$REALGIT" > "$X/shim/git"; chmod +x "$X/shim/git"
 hung=$(PATH="$X/shim:$PATH" LEDGER_GIT_TIMEOUT=1 AGENT_CADENCE_REG_DIR="$X/roster" python3 "$LEDGER_PY" --pickable --ledger "$XL" --archive "$TMP/none.md" 2>&1); rc=$?
-[ "$rc" = 0 ] && grep -q "TD-102: cannot resolve other#TD-040 — no readable docs/technical_debt.md" <<<"$hung" \
+[ "$rc" = 0 ] && grep -q "TD-102: cannot resolve other#TD-040 — .*: git cannot read docs/technical_debt.md at origin/main" <<<"$hung" \
   && grep -q "TD-101: cannot resolve other#TD-036" <<<"$hung" \
   && ok "a git call that times out leaves the item blocked and flagged; the run exits 0" || bad "hung git: rc=$rc $hung"
 AGENT_CADENCE_REG_DIR="$X/roster" python3 "$LEDGER_PY" --list --owner nobody --ledger "$XL" --archive "$TMP/none.md" >/dev/null 2>&1 \

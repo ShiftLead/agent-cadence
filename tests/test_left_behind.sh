@@ -143,7 +143,7 @@ printf '%s\n' "$TMP/v1" "$TMP/lone" >> "$ROSTER"   # a one-file ledger git canno
 git init -q -b main "$TMP/v1"; mkdir "$TMP/v1/docs"; printf '# L\n' > "$TMP/v1/docs/technical_debt.md"; pins v1 "$OLD"; git -C "$TMP/v1" add -A; git -C "$TMP/v1" commit -qm v1
 git -C "$TMP/v1" update-ref refs/remotes/origin/main HEAD; git init -q -b main "$TMP/lone"; mkdir -p "$TMP/lone/docs/ledger"; declares lone 2; entry lone TD-009 "**Blocked by:** mover#TD-001"; pins lone "$OLD"; git -C "$TMP/lone" add -A; git -C "$TMP/lone" commit -qm lone
 printf '#!/bin/sh\ncase "$*" in "-C %s cat-file "*) exit 1 ;; esac\nexec %s "$@"\n' "$TMP/v1" "$(command -v git)" > "$TMP/bin/git"; out=$(PATH="$TMP/bin:$PATH" chk)
-grep -q "left behind: v1 — its ledger cannot be read (no readable docs/technical_debt.md)" <<< "$out" && ok "a one-file ledger that is there and cannot be read is an error" || bad "v1: $out"
+grep -q "left behind: v1 — its ledger cannot be read (git cannot read docs/technical_debt.md at origin/main)" <<< "$out" && ok "a one-file ledger that is there and cannot be read is an error" || bad "v1: $out"
 grep "left behind: lone" <<< "$out" | grep -qv "last fetched" && ok "a clone with no origin is not said to be as last fetched" || bad "lone: $out"
 sed -i '/v1$/d;/lone$/d' "$ROSTER"
 sed -i 's/^\*\*Type:\*\* debt/**Type:** chore/' "$M/docs/ledger/TD-001.md"; git -C "$M" commit -qam bad; r=$(row open "$(git -C "$M" rev-parse HEAD)"); git -C "$M" reset -q --hard HEAD^
