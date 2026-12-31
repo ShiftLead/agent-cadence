@@ -276,6 +276,43 @@ for phrase in ("function past 40 lines", "one past 100", "file past 1,000 lines"
 check("  ... and its page has a reviewer label it `minor` and never block on it alone",
       "labelled `minor` (§4.8.10), and never blocks on it alone" in size, size[-300:])
 
+# --- 5e) TD-511: a removal needs the person's yes by name. A guide carries the lead alone, so the lead says both what a designer
+#         may not do and what a reviewer calls it; the rules a designer follows to the person's Go each send them to it
+gone = PAGES.get("7.23", "")
+lead23 = re.match(r"- \*\*§7\.23\*\* \*\*(.+?)\*\* ", gone)
+lead23 = lead23.group(1) if lead23 else ""
+for phrase in ("Remove nothing a user can see or use", "the person's yes to that removal by name", "a reviewer calls one with no yes or open question `build-changing`"):
+    check(f"cadence.md §7.23's lead says: {phrase}", phrase in lead23, lead23 or "no lead")
+for what, phrase in (("a Go is no yes to a removal its question did not name", "is no such yes, unless the person gave it and its question named the removal"),
+                     ("an example of a removal", "goes with it*: a removal, which needs its own yes"),
+                     ("an example of none", "does the same there*: none, and nobody is asked"),
+                     ("the gate that keeps the Go from the judge", "the design's entry carries `decision (<person>)`, so its Go is the person's and not the judge's (§4.8.15)"),
+                     ("what it covers", "a page or a thing it shows, a control, a command, its option or what it prints, a setting, a file format"),
+                     ("who a user is", "not the person alone: those who install it, and a program outside the repo"),
+                     ("dead code as none", "dead code, which no user can reach, and what a change replaces (§7.17) where the user can still do all they could"),
+                     ("an old name that stops as a removal", "So is an old name that stops working"),
+                     ("a changed default and a revert as none", "Nor is a changed default the user can set back, new wording that says the same, or a revert that puts a fault right"),
+                     ("a designer's part", "**A designer** names each removal, with what is lost, in the question"),
+                     ("a change with no design its road", "asks the person the same way (§3.3), and does not merge before the yes"),
+                     ("a reviewer's part, in a design and in code", "looks for a removal that no yes or open question names, in a design and in a code change alike"),
+                     ("an open question as no finding", "One whose question is still open is no finding"),
+                     ("a yes already given holds", "**A yes already given to the same removal by name holds**"),
+                     ("the person's own request as a yes", "and so does the person's own request for it")):
+    check(f"  ... and its page gives {what}", phrase in gone, gone[:200] or "no page")
+for n, phrase in (("4.8.9", "*What you will see* names each removal in plain words, with what is lost (§7.23)"),
+                  ("4.8.15", "and §7.23 for a removal with no yes"),
+                  ("4.8.19", "each removal that has no yes yet, by name, with what is lost (§7.23)"),
+                  ("7.17", "Where a user would lose something by it, §7.23 comes first")):
+    check(f"cadence.md §{n} sends its reader to §7.23", phrase in PAGES.get(n, ""), PAGES.get(n, "")[-200:])
+check("  ... and the synopsis's form in adr-template.md says it as §4.8.9 does", "*What you will see* names each removal in plain words, with what is lost (§7.23)" in read("files/docs/adr-template.md"), "not there")
+check("cadence-changes.md tells sessions of §7.23", re.search(r"(?m)^See: cadence\.md §7\.23,", read("files/docs/cadence-changes.md")), "no entry")
+for guide in ("designer", "reviewer"):
+    lines_ = [CR.GUIDE_LINE_RE.match(l) for l in read(f"files/docs/guides/{guide}.md").splitlines()]
+    check(f"guides/{guide}.md carries §7.23's lead", any(m and m.group(1) == "7.23" for m in lines_), "no such line")
+for guide, line in (("reviewer", "- the change is a design, or takes something away: §7.23"), ("builder", "- a user loses something: §7.23"),
+                    ("session", "- a user loses something: §7.23")):
+    check(f"guides/{guide}.md says when to read the page: {line[2:]}", line in read(f"files/docs/guides/{guide}.md").splitlines())
+
 # --- 6) TD-093: every skill is a pointer to its procedure doc, which syncs — the
 #        procedure is the writer the pairs above read, so a step added back into a SKILL.md
 #        would be a second copy no test reads. Two pointer sets (TD-127): `.claude/skills/`

@@ -15,6 +15,7 @@ You write a design and take it through its review rounds to a Go. Read a rule's 
 
 - **§7.5** Record a person's architecture decision that is load-bearing and hard to reverse as an ADR, in the shape of `docs/adr-template.md`, and never rewrite a decided one.
 - **§2.4.6** While a design is still in conversation with the person, hold its entry and every build filed from it with `decision (<person>)`.
+- **§7.23** Remove nothing a user can see or use without the person's yes to that removal by name; a reviewer calls one with no yes or open question `build-changing`.
 - **§3.6** Push your branch before you pause, whatever state it is in.
 
 ## Through the rounds

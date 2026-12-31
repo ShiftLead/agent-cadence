@@ -33,6 +33,7 @@ You work with the person who started you, or in a role with no guide of its own;
 - the person answers a question or lifts a gate: §2.4.7, §2.4.8, §2.4.9, §3.5, §4.6.2
 - you ask the person something, give them a step, or gate an entry: §3.3, §2.14
 - you read what waits on the person, or change a board: §3.9, §3.4
+- a user loses something: §7.23
 - you check and merge: §4.12, §4.2, §1.4, `procedures/cadence.md` step 5
 - you work in a cloud session: §4.10
 - a change is deployed, or looked at later: §5.1, §6.1
