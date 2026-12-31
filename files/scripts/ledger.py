@@ -2296,11 +2296,11 @@ def _text_after(plan: "LBL.Plan", path: str, was: str) -> str:
 
 
 def _item_id(item: "LB.BoardItem") -> str:
-    """The board item's id, by which the board writer finds it. Refused where it has none: a v2 board's item with no
-    readable date, on a board that writer does not write."""
+    """The board item's id, by which the board writer finds it. Refused where it has none: a v2 board's item whose
+    leading date is no day, on a board that writer does not write."""
     if item.id is None:
-        raise LB.Refused(f"the board item {item.words[:80]!r} has no id, since its board is still v2 and no date of it can be "
-                         "read: split the board first (board.py split)")
+        raise LB.Refused(f"the board item {item.words[:80]!r} has no id, since its board is still v2 and the date it "
+                         "opens with cannot be read: split the board first (board.py split)")
     return item.id
 
 
