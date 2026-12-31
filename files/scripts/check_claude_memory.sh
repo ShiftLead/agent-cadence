@@ -610,8 +610,10 @@ if bad:
 if unwritten:
     note = (f"{len(unwritten)} memory link(s) to a memory not yet written, which is allowed (cadence.md §7.1); "
             "if one should name a memory that exists, fix its slug: " + "; ".join(unwritten))
-print(warning)
-print(note)
+# an odd file name costs its own letters, never the two lines: a newline in one is a space, what cannot be printed a ?
+sys.stdout.reconfigure(errors="replace")
+for line in (warning, note):
+    print(line.replace("\n", " "))
 PY
   ) || link_out=""
   link_warn=${link_out%%$'\n'*}
