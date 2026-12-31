@@ -94,7 +94,7 @@ RECAP_BOILERPLATE = re.compile(
     r"The conversation is summarized below:?)\s*", re.DOTALL)
 
 
-def _first_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _first_text(content: object) -> str:
     """Plain text from a message content field (string or block list)."""
     if isinstance(content, str):
         return content
@@ -195,7 +195,7 @@ def _clipped(s: "dict | None", chars: int) -> "dict | None":
             **{k: _clip(s.get(k) or "", chars) for k in ("first_user", "last_assistant", "summary")}}
 
 
-def _try_json(line: str):  # noqa: ANN202  [cadence-baseline: ANN202]
+def _try_json(line: str) -> dict | None:
     try:
         obj = json.loads(line)
     except json.JSONDecodeError:
