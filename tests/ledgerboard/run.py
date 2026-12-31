@@ -194,10 +194,16 @@ Fixtures, each an invented input and its expected JSON:
   ``far#junk``) and keeps the block.
 - ``ledger/table_priority.md`` (TD-307): a v1 entry with no Priority takes its row's in the summary table, and one
   with its own keeps it.
+- ``ledger/directory_table.md`` (TD-548): where the ledger declares ``Ledgerboard: 2`` or higher, a table
+  row in an entry's body gives no entry a priority, and ``rows()`` gives none.
 - ``ledger/parts.md`` (v2.1): ``Part of`` — a parent with open and with archived parts, the order,
   and each check; ``components()`` of it joins through the field.
 - ``ledger/cards_after_gate.md`` (TD-177): ``components()`` joins a ``Blocked by`` id written after a gate
   (``decision (…)``, ``until``, ``event``) as it joins one written before.
+- ``ledger_edit/``'s ``sections_open_*``, ``edit_writes_*`` and ``edit_adds_a_section_that_is_a_list`` (v4.3, TD-572):
+  a list, a table and a code block are written from the line under the section's lead, a numbered list from other than
+  1 after a blank line, and a ``note`` follows a code block; ``sections_written_beside_the_lead`` and the two
+  ``edit_writes_*_beside_the_lead`` keep plain words, an Ask, a step and an Event section on the lead's line.
 - ``ledger_edit/cases.json`` (+ the entry files it names) → ``ledger_edit/expected.json`` (v2.2): one
   entry's writers — ``canonical()`` of each input (and whether a second pass changes it) and
   ``entry_text()`` of each new entry, and ``edit_entry()`` of each case's steps run in order, or why
@@ -341,7 +347,7 @@ Fixtures, each an invented input and its expected JSON:
   ``Board``, and the waiting-only label refused by ``item_file(lifts=)`` and ``item_file_problem()`` (v3.0; each
   item an item file where v2.x took a line).
 - ``ids/cases.json`` → ``ids/expected.json`` (v2.4): the next id — ``parse_take()`` of takes, a range and commits
-  that are not takes, ``next_id()`` over ``LAST``, ids and a floor, ``ids_held()`` of each layout, and
+  that are not takes, ``next_id()`` over ``LAST``, ids and a floor, ``ids_held()`` of each layout (no table row of a directory's counts, nor a heading under another's prefix or quoted in a fence), and
   ``judge_takes()`` of each id's ``Id take`` against a counter's takes (v3.0: a ``Taken by`` is no take); from
   v4.0 takes of a repo's own prefix, and an entry spelled unlike its take.
 - ``ledger/escaped.md`` (v2.2): ``Escaped from`` is the format's own field — a ledger with a
@@ -372,11 +378,18 @@ import shutil
 import stat
 import sys
 import tempfile
+from collections.abc import Callable, Iterator
 from datetime import date, datetime, timezone
 from pathlib import Path
+from types import ModuleType
+from typing import Any, TypeVar
 
 HERE = Path(__file__).resolve().parent
 TODAY = date(2026, 1, 15)  # fixed: the fixtures' dates are inputs, not the run's clock
+T = TypeVar("T")
+# A Board and a BoardItem of the copy --module names (load()): no import here can name them, so they are not checked.
+Board = Any
+BoardItem = Any
 
 
 HEADER_RE = re.compile(rb"^# ledgerboard v(\d+)\.(\d+) sha256:([0-9a-f]{64})\n")
@@ -484,8 +497,8 @@ def _walk(root: Path) -> tuple[dict[str, Path], dict[str, str]]:
             full = os.path.join(d, n)  # opened by the name the walk gave
             if not stat.S_ISREG(os.lstat(full).st_mode):
                 refused[rel] = "not a regular file"
-            elif _odd(rel):
-                refused[rel] = _odd(rel)
+            elif why := _odd(rel):
+                refused[rel] = why
             else:
                 files[rel] = Path(full)
     return files, refused
@@ -647,7 +660,7 @@ def _check_header(module: Path) -> int:
     return 1 if bad else 0
 
 
-def load(path: Path):
+def load(path: Path) -> ModuleType:
     """The package at directory `path` (its ``__init__.py``, with relative imports resolved inside it),
     or the module file at `path`."""
     if path.is_dir():
@@ -655,16 +668,18 @@ def load(path: Path):
             "ledgerboard_under_test", path / "__init__.py", submodule_search_locations=[str(path)])
     else:
         spec = importlib.util.spec_from_file_location("ledgerboard_under_test", path)
+    if spec is None or spec.loader is None:  # no loader takes the file: it is no Python source
+        raise ImportError(f"cannot load {path}: not a package directory or a Python file")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod  # dataclasses resolve their module by name
     spec.loader.exec_module(mod)
     return mod
 
 
-def _refused(fn):
+def _refused(fn: Callable[[], T]) -> dict[str, T | str]:
     try:
         return {"ok": fn()}
-    except Exception as e:  # noqa: BLE001  # the module's Refused, by name: a consumer's copy is another class
+    except Exception as e:  # the module's Refused, by name: a consumer's copy is another class
         if type(e).__name__ != "Refused":
             raise
         return {"refused": str(e)}
@@ -678,7 +693,7 @@ def fs_ls(path: str) -> list[str] | None:
                   if c.is_file() or c.is_dir()) if p.is_dir() else None
 
 
-def dict_ls(files: dict[str, str]):
+def dict_ls(files: dict[str, str]) -> Callable[[str], list[str] | None]:
     """``ls`` over a {relative path: text} mapping ("" is the root), each subdirectory once as ``<name>/``."""
     def ls(path: str) -> list[str] | None:
         pre = f"{path.rstrip('/')}/" if path else ""
@@ -687,12 +702,12 @@ def dict_ls(files: dict[str, str]):
     return ls
 
 
-def record(L, item) -> dict:
+def record(L: ModuleType, item: BoardItem) -> dict:
     """An item's record (``item_record()``) and beside it its header fields (``item_fields()``, v3.0)."""
     return {**L.item_record(item, TODAY), "fields": item_fields(item)}
 
 
-def board_read(L, board) -> dict:
+def board_read(L: ModuleType, board: Board) -> dict:
     """What every reader reads of a ``Board`` (v3.0): its records, open and closed, its people, what needs the
     person (each row by id) and its items' ids (open in the board's order, then closed)."""
     return {"items": [record(L, i) for i in board.items],
@@ -721,15 +736,18 @@ def v2_files(d: Path) -> dict[str, str]:
             for c in sorted(d.rglob("*")) if c.is_file() and c.name != "rank.yml"}
 
 
-def ledger_case(L, md: Path, texts: tuple[str, str, str | None] | None = None) -> dict:
+def ledger_case(L: ModuleType, md: Path, texts: tuple[str, str, str | None] | None = None) -> dict:
     text, archive, rank_text = texts or v1_texts(md)
     res = md.with_name(md.stem + ".resolve.json")
-    table = json.loads(res.read_text(encoding="utf-8")) if res.exists() else {}
+    # typed, so the checker holds resolve()'s hint to what a case's file may say: a list, or a mapping
+    table: dict[str, list[str] | dict[str, str | list[str]]] = (
+        json.loads(res.read_text(encoding="utf-8")) if res.exists() else {})
 
-    def resolve(item):
+    def resolve(item: str) -> tuple[str, ...] | dict[str, str | list[str]]:
         if item not in table:
             return ("unresolved", f"{item} is not in the fixture's resolver")
-        return table[item] if isinstance(table[item], dict) else tuple(table[item])  # v2.4: a mapping carries the Status
+        got = table[item]
+        return got if isinstance(got, dict) else tuple(got)  # v2.4: a mapping carries the Status
     p = L.pickable(text, archive, resolve, rank_text=rank_text, today=TODAY)
     return {"entries": p["entries"], "pickable": [e["id"] for e in p["pickable"]],
             "blocked": [e["id"] for e in p["blocked"]], "flags": p["flag_recs"],
@@ -738,13 +756,13 @@ def ledger_case(L, md: Path, texts: tuple[str, str, str | None] | None = None) -
             "check_since_empty": L.check(text, archive, old="", resolve=resolve, today=TODAY)}
 
 
-def board_case(L, md: Path) -> dict:
+def board_case(L: ModuleType, md: Path) -> dict:
     """A v2 board, ``<case>.md`` (or a case directory's ``board.md`` with ``board_archive.md`` beside it), read
     through ``load_board()`` (v3.0)."""
     path = md / "board.md" if md.is_dir() else md
     board = L.load_board(str(path), fs_ls, fs_read)
     got = board_read(L, board)
-    for rec, it in zip(got["closed"], board.closed):
+    for rec, it in zip(got["closed"], board.closed, strict=True):
         rec["raw"] = it.raw  # a closed line as written (v3.0)
     return got
 
@@ -777,7 +795,7 @@ def compared(got: dict) -> dict:
             "people": got["people"], "needs_you": [[c, d, sorted(ids)] for c, d, ids in groups]}
 
 
-def board_v3_case(L, md: Path) -> dict:
+def board_v3_case(L: ModuleType, md: Path) -> dict:
     """A v2 board case's split, ``<case>.v3/`` (v3.0): ``split_board()`` of the case's texts must give it file for
     file, and ``load_board()`` of it must read as the case's expected JSON, compared as ``compared()`` says."""
     d = _v3_dir(md)
@@ -791,7 +809,7 @@ def v3_expected(want: dict | None) -> dict | None:
     return None if want is None else dict(compared(want), split_matches_dir=True)
 
 
-def board_split_notes(L, root: Path) -> dict:
+def board_split_notes(L: ModuleType, root: Path) -> dict:
     """``split_board_notes()`` of each ``fixtures/board/`` case that splits (v3.0), by case name."""
     out = {}
     for md in sorted([*(root / "board").glob("*.md"),
@@ -803,7 +821,7 @@ def board_split_notes(L, root: Path) -> dict:
     return out
 
 
-def _persisted(L, text: str) -> list[str]:
+def _persisted(L: ModuleType, text: str) -> list[str]:
     """The hash ShiftLead's ``key()`` persisted for each item line of ``text``: the first 8 hex digits of the
     SHA-256 of ``item_key("- [ ] " + <the line's text>)``."""
     out = []
@@ -814,7 +832,7 @@ def _persisted(L, text: str) -> list[str]:
     return out
 
 
-def board_split_case(L, case: Path) -> dict:
+def board_split_case(L: ModuleType, case: Path) -> dict:
     """``split_board()`` of a case's ``board.md`` and its optional ``archive.md`` (v3.0): the files, or the
     refusal; ``split_board_notes()`` of them; whether every item line's persisted key is the end of an id."""
     board = fs_read(str(case / "board.md")) or ""
@@ -828,17 +846,17 @@ def board_split_case(L, case: Path) -> dict:
             "persisted_keys_found": all(h in ids for h in _persisted(L, board + "\n" + archive))}
 
 
-def board_dir_case(L, case: Path) -> dict:
+def board_dir_case(L: ModuleType, case: Path) -> dict:
     """A board read through ``load_board()`` (v3.0): ``board/`` (or ``case.json``'s ``path``, relative to the case,
     which need not exist), its ``unreadable`` paths read as None; the Board's form, major, path and problems, its
     reads, ``board_dir_problems()`` and ``version_problem()``; with ``since``, the ids a read with it gives."""
     spec = json.loads((case / "case.json").read_text(encoding="utf-8")) if (case / "case.json").exists() else {}
     unreadable = set(spec.get("unreadable", []))
 
-    def ls(p):
+    def ls(p: str) -> list[str] | None:
         return fs_ls(str(case / p))
 
-    def read(p):
+    def read(p: str) -> str | None:
         return None if p in unreadable else fs_read(str(case / p))
     path = spec.get("path", "board")
     board = L.load_board(path, ls, read)
@@ -852,7 +870,7 @@ def board_dir_case(L, case: Path) -> dict:
     return out
 
 
-def edit_cases(L, spec: dict, root: Path = HERE) -> dict:
+def edit_cases(L: ModuleType, spec: dict, root: Path = HERE) -> dict:
     today = date.fromisoformat(spec["today"])
     out: dict = {"predicates": {}, "versions": []}  # v3.0 retired the v2 line writers' groups
     out["item_keys"] = {ln: L.item_key(ln) for ln in spec.get("item_keys", [])}  # v2.3: Hide until is stripped
@@ -897,16 +915,16 @@ def edit_cases(L, spec: dict, root: Path = HERE) -> dict:
     return out
 
 
-def item_fields(item) -> list[list[str]]:
+def item_fields(item: BoardItem) -> list[list[str]]:
     """A BoardItem's header fields (v3.0), ``BoardItem.fields`` as ``[name, value]`` pairs, in order."""
     return [[n, v] for n, v in item.fields]
 
 
-def item_attrs(item) -> dict:
+def item_attrs(item: BoardItem) -> dict:
     """The attributes of a BoardItem that ``item/``'s ``parse`` case names (v3.0): each date ``YYYY-MM-DD``, each
     tuple a list (``decided`` ``[label, date]``, ``closed`` ``[date, why]``, ``doer`` ``[kind, name, text]``, each
     reply ``[by, date, words]``), None as null."""
-    def day(d):
+    def day(d: date | None) -> str | None:
         return d.isoformat() if d is not None else None
     return {"id": item.id, "words": item.words, "kind": item.kind, "added": day(item.added), "due": day(item.due),
             "bad_due": item.bad_due, "fyi_due": item.fyi_due, "hide_until": day(item.hide_until),
@@ -919,7 +937,7 @@ def item_attrs(item) -> dict:
             "closed": [day(item.closed[0]), item.closed[1]] if item.closed is not None else None}
 
 
-def _raises(fn):
+def _raises(fn: Callable[[], T]) -> dict[str, T | str]:
     """``{"ok": fn()}``, or ``{"raises": "ValueError"}`` when it raises one (v3.0: an id, a path)."""
     try:
         return {"ok": fn()}
@@ -927,7 +945,7 @@ def _raises(fn):
         return {"raises": "ValueError"}
 
 
-def item_cases(L, spec: dict) -> dict:
+def item_cases(L: ModuleType, spec: dict) -> dict:
     """The board's item file (v3.0): ``parse_item()`` of each file at its path, as ``item_attrs()`` and
     ``item_fields()``; ``item_file()`` and ``decided_file()`` of each compose case, and ``item_file_problem()`` of each
     file they write; ``edit_item()`` of each edit; ``item_file_problem()`` and ``canonical_item_file()`` of each file;
@@ -937,11 +955,11 @@ def item_cases(L, spec: dict) -> dict:
         return {"missing": "the module has no parse_item — older than v3.0"}
     today = date.fromisoformat(spec["today"])
 
-    def parsed(c):
+    def parsed(c: dict) -> dict[str, object] | None:
         it = L.parse_item(c["text"], c["path"])
         return None if it is None else {"attrs": item_attrs(it), "fields": item_fields(it)}
 
-    def compose(c):
+    def compose(c: dict) -> dict[str, str]:
         if c["fn"] == "item_file":
             kw = {k: c[k] for k in ("kind", "answers", "default", "detail", "hide_until", "lifts", "parts", "doer",
                                     "scope") if k in c}
@@ -951,19 +969,19 @@ def item_cases(L, spec: dict) -> dict:
         return _refused(lambda: L.decided_file(c["title"], c["ref"], c["answers"], c["default"], c["words"],
                                                spec["today"], **by))
 
-    def edit(c):
+    def edit(c: dict) -> dict[str, str]:
         to = date.fromisoformat(c["to"]) if c.get("to") else None
         return _refused(lambda: L.edit_item(c["text"], c["action"], to=to, answer=c.get("answer"), why=c.get("why"),
                                             reply=c.get("reply"), by=c.get("by"), today=today,
                                             close=bool(c.get("close")),
                                             **({"delegate": c["delegate"]} if "delegate" in c else {})))
-    def board(b):
+    def board(b: dict | None) -> Board | None:
         return None if b is None else L.load_board(b["path"], dict_ls(b["files"]), b["files"].get)
 
-    def gate(c):  # v3.0 (B2): the gate over Boards; a board read from a file is refused
+    def gate(c: dict) -> dict[str, list[list[str]] | str]:  # v3.0 (B2): the gate over Boards; a board read from a file is refused
         return _refused(lambda: [list(p) for p in L.board_problems(board(c["board"]), board(c.get("old")))])
 
-    def strings(c):  # v3.0 (B2): D7's one rule for a string argument; from B5 a v2 string is no item
+    def strings(c: dict) -> dict:  # v3.0 (B2): D7's one rule for a string argument; from B5 a v2 string is no item
         ents = c.get("entries", {})
         return {"closes": {lb: _refused(lambda lb=lb: L.closes(c["text"], lb, ents)) for lb in c["labels"]},
                 "parts_problems": L.parts_problems(c["text"], ents)}
@@ -1000,46 +1018,58 @@ def item_cases(L, spec: dict) -> dict:
     }
 
 
-def delegates_cases(L, spec: dict) -> dict:
+def delegates_cases(L: ModuleType, spec: dict) -> dict:
     """Delegated answers (v3.4): each case one call over boards built from a `README.md` text (``readme``) and item
     files (``items``, by name) — ``board_delegates()``, ``delegates_problems()`` (with an ``old`` board),
     ``delegation_covers()``, ``delegates_changed()``, ``delegate_problem()``, ``board_problems()`` — or
     ``parse_decided_delegation()`` of a ``Decided`` value; a ``Refused`` recorded as ``{"refused": why}``."""
     if not hasattr(L, "board_delegates"):  # a module older than v3.4
         return {"missing": "the module has no board_delegates — older than v3.4"}
-
-    def board(b):
-        if b is None:
-            return None
-        files = {"b/README.md": b["readme"], **{f"b/{n}": t for n, t in b.get("items", {}).items()}}
-        return L.load_board("b", dict_ls(files), files.get)
-
-    def call(c):
-        fn = c["fn"]
-        if fn == "parse_decided_delegation":
-            got = L.parse_decided_delegation(c["value"])
-            return list(got) if got is not None else None
-        if fn == "board_delegates":
-            got = L.board_delegates(board(c["board"]))
-            return [list(g) for g in got] if got is not None else None
-        if fn == "delegates_problems":
-            return [list(x) for x in L.delegates_problems(board(c["board"]), board(c.get("old")))]
-        if fn == "board_problems":
-            return [list(x) for x in L.board_problems(board(c["board"]), board(c.get("old")))]
-        if fn == "delegation_covers":
-            return L.delegation_covers(board(c["board"]), c["delegate"], c["person"], c["scope"])
-        if fn == "delegates_changed":
-            return L.delegates_changed(board(c["base"]), board(c["head"]))
-        if fn == "delegate_problem" and "ledger" in c:  # v4.0: a moved ledger's entry
-            return L.delegate_problem(c["ledger"], c["entry"], c["delegate"], c["person"])
-        if fn == "delegate_problem":
-            b = board(c["board"])
-            return L.delegate_problem(b, next(i for i in b.items if i.path == c["item"]), c["delegate"], c["person"])
-        raise ValueError(f"no such call: {fn}")
-    return {c["name"]: _refused(lambda c=c: call(c)) for c in spec["cases"]}
+    return {c["name"]: _refused(lambda c=c: _delegates_call(L, c)) for c in spec["cases"]}
 
 
-def ledger_edit_cases(L, spec: dict, root: Path = HERE) -> dict:
+def _delegates_board(L: ModuleType, b: dict | None) -> Board | None:
+    """A ``delegates/`` case's board, from its ``readme`` and ``items`` texts; None where the case has none."""
+    if b is None:
+        return None
+    files = {"b/README.md": b["readme"], **{f"b/{n}": t for n, t in b.get("items", {}).items()}}
+    return L.load_board("b", dict_ls(files), files.get)
+
+
+def _delegates_call(L: ModuleType, c: dict) -> object:
+    """The one call a ``delegates/`` case names."""
+    def board(key: str) -> Board | None:
+        return _delegates_board(L, c[key])
+
+    fn = c["fn"]
+    if fn == "parse_decided_delegation":
+        got = L.parse_decided_delegation(c["value"])
+        return list(got) if got is not None else None
+    if fn == "board_delegates":
+        got = L.board_delegates(board("board"))
+        return [list(g) for g in got] if got is not None else None
+    if fn in ("delegates_problems", "board_problems"):
+        old = _delegates_board(L, c.get("old"))
+        return [list(x) for x in getattr(L, fn)(board("board"), old)]
+    if fn == "delegation_covers":
+        return L.delegation_covers(board("board"), c["delegate"], c["person"], c["scope"])
+    if fn == "delegates_changed":
+        return L.delegates_changed(board("base"), board("head"))
+    if fn == "delegate_problem":
+        return _delegate_problem(L, c)
+    raise ValueError(f"no such call: {fn}")
+
+
+def _delegate_problem(L: ModuleType, c: dict) -> object:
+    """``delegate_problem()`` of a moved ledger's entry (v4.0), else of the item a case's board holds."""
+    if "ledger" in c:
+        return L.delegate_problem(c["ledger"], c["entry"], c["delegate"], c["person"])
+    b = _delegates_board(L, c["board"])
+    assert b is not None, f"{c['name']}: a delegate_problem case names a board"
+    return L.delegate_problem(b, next(i for i in b.items if i.path == c["item"]), c["delegate"], c["person"])
+
+
+def ledger_edit_cases(L: ModuleType, spec: dict, root: Path = HERE) -> dict:
     """The entry writers' cases (v2.2): an input is an entry file beside ``cases.json`` or inline
     ``text`` (a CRLF case must be inline: a text read here has its line endings translated)."""
     d = root / "ledger_edit"
@@ -1047,68 +1077,90 @@ def ledger_edit_cases(L, spec: dict, root: Path = HERE) -> dict:
     if missing:  # a module older than v2.2: this case fails, the others still run
         return {"missing": f"the module has no {', '.join(missing)} — older than v2.2"}
 
-    def text(c):
+    def text(c: dict) -> str:
         return c["text"] if "text" in c else (d / c["file"]).read_text(encoding="utf-8")
 
-    def canon(c):
-        got = _refused(lambda: L.canonical(text(c)))
-        if "ok" in got:
-            got["idempotent"] = L.canonical(got["ok"]) == got["ok"]
-        return got
-    def log(c):
-        if not hasattr(L, "log_lines"):  # a module older than v2.4
-            return {"missing": "the module has no log_lines — older than v2.4"}
-        t = text(c)
-        return {"log_lines": L.log_lines(t), "log_problems": [list(x) for x in L.log_problems(t)],
-                "status_notes_to_log": _refused(lambda: L.status_notes_to_log(t)),
-                "gate_age": {g: L.gate_age(t, g) for g in c["gates"]},
-                **({"gate_added": {g: L.gate_added(t, g) for g in c["gates"]}} if hasattr(L, "gate_added") else {})}
-
-    def plan(c):  # v2.4: what an archive leaves its dependents
-        if not hasattr(L, "archive_plan"):
-            return {"missing": "the module has no archive_plan — older than v2.4"}
-        table = c.get("resolve", {})
-        return _refused(lambda: L.archive_plan(
-            text({"file": c["ledger"]}), text({"file": c["archive"]}), c["tid"], superseded_by=c.get("superseded_by"),
-            dropped=c.get("dropped", False),
-            resolve=lambda x: tuple(table[x]) if x in table else ("unresolved", f"{x} is not in the case's resolver")))
-
-    def edits(c):
-        def run():
-            out = text(c)
-            for st in c["steps"]:
-                dated = st["action"] in ("note", "archive", "reopen")  # these require a date
-                args = ({"today": c.get("today", spec["today"])} if dated
-                        else {"today": c["today"]} if st["action"] in ("set", "edit") and "today" in c else {})  # v2.5: their own
-                out = L.edit_entry(out, st["action"], **{**args, **st["args"]})
-            return out
-        return _refused(run)
-    return {"canonical": {c["name"]: canon(c) for c in spec["canonical"]},
-            "edit_entry": {c["name"]: edits(c) for c in spec["edit_entry"]},
-            "check": {c["name"]: [r for r in L.check(text({"file": c["ledger"]}), text({"file": c["archive"]}) if c["archive"] else "",
-                                                     old=text({"file": c["old"]}) if c.get("old") else None,
-                                                     today=spec["today"])
-                                  if r["kind"] in ("archive-open-parts", "part-of-archived", "part-of-unknown",
-                                                   "log-not-last", "log-line", "event-undated", "status",  # status: v2.7
-                                                   "misplaced-name",  # v2.8
-                                                   "decision-missing",  # v3.1
-                                                   "lead-form", "glued-lead", "fence-open", "field-lines",  # v3.3
-                                                   "answers-unusable",  # v3.3
-                                                   "ask-missing", "priority",  # v4.0: an id re-padded
-                                                   "cycle", "legacy-part")  # v4.0: a body edit on a cycle (TD-271)
-                                  or r["kind"] == "retired"]  # v3.0: every retired kind
-                      for c in spec["check"]},
+    return {"canonical": {c["name"]: _canonical_case(L, text(c)) for c in spec["canonical"]},
+            "edit_entry": {c["name"]: _edit_entry_case(L, text(c), c, spec["today"]) for c in spec["edit_entry"]},
+            "check": {c["name"]: _check_case(
+                L, text({"file": c["ledger"]}), text({"file": c["archive"]}) if c["archive"] else "",
+                text({"file": c["old"]}) if c.get("old") else None, spec["today"]) for c in spec["check"]},
             "entry_text": {c["name"]: _refused(lambda c=c: L.entry_text(
                 c["id"], c["title"], c["fields"],
                 c["sections"] if isinstance(c["sections"], dict) else [tuple(x) for x in c["sections"]],
                 **({"filed": c["filed"]} if "filed" in c else {}),
                 **({"declared_fields": c["declared_fields"]} if "declared_fields" in c else {})))  # v2.8
                 for c in spec["entry_text"]},
-            "log": {c["name"]: log(c) for c in spec.get("log", [])},
-            "archive_plan": {c["name"]: plan(c) for c in spec.get("archive_plan", [])}}
+            "log": {c["name"]: _log_case(L, text(c), c["gates"]) for c in spec.get("log", [])},
+            "archive_plan": {c["name"]: _archive_plan_case(L, c, text) for c in spec.get("archive_plan", [])}}
 
 
-def lift_cases(L, spec: dict, root: Path = HERE) -> dict:
+def _canonical_case(L: ModuleType, t: str) -> dict:
+    """``canonical()`` of a text, and whether it is idempotent on its own output."""
+    got = _refused(lambda: L.canonical(t))
+    if "ok" in got:
+        got["idempotent"] = L.canonical(got["ok"]) == got["ok"]
+    return got
+
+
+def _log_case(L: ModuleType, t: str, gates: list[str]) -> dict:
+    """An entry's Log as read (v2.4): its lines, their problems, and each gate's age."""
+    if not hasattr(L, "log_lines"):  # a module older than v2.4
+        return {"missing": "the module has no log_lines — older than v2.4"}
+    return {"log_lines": L.log_lines(t), "log_problems": [list(x) for x in L.log_problems(t)],
+            "status_notes_to_log": _refused(lambda: L.status_notes_to_log(t)),
+            "gate_age": {g: L.gate_age(t, g) for g in gates},
+            **({"gate_added": {g: L.gate_added(t, g) for g in gates}} if hasattr(L, "gate_added") else {})}
+
+
+def _archive_plan_case(L: ModuleType, c: dict, text: Callable[[dict], str]) -> dict:
+    """What an archive leaves its dependents (v2.4)."""
+    if not hasattr(L, "archive_plan"):
+        return {"missing": "the module has no archive_plan — older than v2.4"}
+    table = c.get("resolve", {})
+    return _refused(lambda: L.archive_plan(
+        text({"file": c["ledger"]}), text({"file": c["archive"]}), c["tid"], superseded_by=c.get("superseded_by"),
+        dropped=c.get("dropped", False),
+        resolve=lambda x: tuple(table[x]) if x in table else ("unresolved", f"{x} is not in the case's resolver")))
+
+
+def _edit_entry_case(L: ModuleType, t: str, c: dict, today: str) -> dict:
+    """``edit_entry()`` over a text, one step after another."""
+    def run() -> str:
+        out = t
+        for st in c["steps"]:
+            out = L.edit_entry(out, st["action"], **{**_step_today(c, st["action"], today), **st["args"]})
+        return out
+    return _refused(run)
+
+
+def _step_today(c: dict, action: str, today: str) -> dict:
+    """The ``today`` an edit step is handed: note, archive and reopen require a date, set and edit take only a
+    case's own (v2.5)."""
+    if action in ("note", "archive", "reopen"):
+        return {"today": c.get("today", today)}
+    return {"today": c["today"]} if action in ("set", "edit") and "today" in c else {}
+
+
+CHECK_KINDS = (  # the check() kinds ledger_edit/'s check cases record; every "retired" kind too (v3.0)
+    "archive-open-parts", "part-of-archived", "part-of-unknown",
+    "log-not-last", "log-line", "event-undated", "status",  # status: v2.7
+    "misplaced-name",  # v2.8
+    "decision-missing",  # v3.1
+    "lead-form", "glued-lead", "fence-open", "field-lines",  # v3.3
+    "answers-unusable",  # v3.3
+    "ask-missing", "priority",  # v4.0: an id re-padded
+    "cycle", "legacy-part",  # v4.0: a body edit on a cycle (TD-271)
+    "retired",  # v3.0
+)
+
+
+def _check_case(L: ModuleType, ledger: str, archive: str, old: str | None, today: str) -> list[dict]:
+    """``check()``'s rows of the kinds the cases record."""
+    return [r for r in L.check(ledger, archive, old=old, today=today) if r["kind"] in CHECK_KINDS]
+
+
+def lift_cases(L: ModuleType, spec: dict, root: Path = HERE) -> dict:
     """Lifting a gate (v2.4): ``lift_gate()``, ``decide_lift()`` and their outputs compared, ``reassign_gate()`` and
     ``reassigns()``, ``check()``'s reassign note, ``closes()``, ``edit_item(close=)``, ``waiting_only()``,
     ``parse_closed_items()``, ``answered_by()`` and its problems over a v2 board read as a ``Board``, and the
@@ -1119,12 +1171,12 @@ def lift_cases(L, spec: dict, root: Path = HERE) -> dict:
     d = root / "lift" / "entries"
     today = date.fromisoformat(spec["today"])
 
-    def entry(tid):
+    def entry(tid: str) -> str:
         return (d / f"{tid}.md").read_text(encoding="utf-8")
     items = spec["items"]  # v3.0: item files, by name
     takes_archived = "archived" in inspect.signature(L.decide_lift).parameters  # v2.6
 
-    def decide(c):
+    def decide(c: dict) -> dict:
         if "archived" in c and not takes_archived:  # a v2.4 module is never handed the keyword
             return {"missing": "the module's decide_lift takes no archived — older than v2.6"}
         return _refused(lambda: L.decide_lift(
@@ -1139,15 +1191,15 @@ def lift_cases(L, spec: dict, root: Path = HERE) -> dict:
            if k in c}))
         for c in spec["lift_gate"]}
 
-    def after(c):
+    def after(c: dict) -> dict[str, str]:
         base = {t: entry(t) for t in ("TD-500", "TD-501", "TD-502", "TD-521", "TD-530")}
         return {**base, **decided[c["after"]]["ok"]} if "after" in c else base
 
-    def close(c):
+    def close(c: dict) -> dict:
         return _refused(lambda: L.edit_item(items[c["line"]], c.get("action", "decide"), answer=c.get("answer"),
                                             reply=c.get("reply"), by=c["by"], today=today, close=True))
 
-    def board(text):  # v3.0: a v2 board's text read as the Board the readers take, through a one-file map
+    def board(text: str) -> Board:  # v3.0: a v2 board's text read as the Board the readers take, through a one-file map
         return L.load_board("board.md", lambda p: None, {"board.md": text}.get)
     ledger = "# Ledger\n\nLedgerboard: 2\n\n" + "\n".join(entry(t) for t in spec["check"])
     return {
@@ -1176,7 +1228,7 @@ def lift_cases(L, spec: dict, root: Path = HERE) -> dict:
     }
 
 
-def ids_cases(L, spec: dict) -> dict:
+def ids_cases(L: ModuleType, spec: dict) -> dict:
     """The next id (v2.4): ``parse_take()`` of counter commits, ``next_id()``, ``ids_held()`` of a v1 pair and a
     v2 directory (a newer major refused), and ``judge_takes()`` of new ids against a fixture counter's takes."""
     if not hasattr(L, "judge_takes"):  # a module older than v2.4
@@ -1191,7 +1243,7 @@ def ids_cases(L, spec: dict) -> dict:
     }
 
 
-def sweep_cases(L, spec: dict, root: Path = HERE) -> dict:
+def sweep_cases(L: ModuleType, spec: dict, root: Path = HERE) -> dict:
     """The gate sweep (v2.4): ``sweep()`` over ``sweep/``'s ledger, archive and boards on each run's dates, the same
     sweep again once the first run's items are filed and its closes made (it writes nothing new), ``covers()``
     of entries and gates, and the refusals. Each board is read whole through ``load_board()`` (v3.0), from a map of
@@ -1209,53 +1261,29 @@ def sweep_cases(L, spec: dict, root: Path = HERE) -> dict:
     ents = [files["ledger.md"], files["archive.md"]]
     results = {(r[0], r[1]): (r[2], r[3]) if len(r) > 3 else r[2] for r in spec["results"]}
 
-    def boards_of(bs, fs=files):
+    def boards_of(bs: list[dict], fs: dict[str, str] = files) -> list[tuple[str, str, Board]]:
         return [(b["url"], b["basename"], L.load_board(b.get("dir") or b["board"], dict_ls(fs), fs.get)) for b in bs]
     boards = boards_of(spec["boards"])
 
-    def run(c, bs=boards, **kw):
-        kw.update({"reask_days": c["reask_days"]} if "reask_days" in c else {})  # v2.7: a run's own window
-        return L.sweep(ents, bs, results, c["today_utc"], c["today_local"], repo=spec["repo"], **kw)
+    def run(c: dict, bs: list[tuple[str, str, Board]] = boards) -> dict:
+        window = {"reask_days": c["reask_days"]} if "reask_days" in c else {}  # v2.7: a run's own window
+        return L.sweep(ents, bs, results, c["today_utc"], c["today_local"], repo=spec["repo"], **window)
     runs = {c["name"]: run(c) for c in spec["runs"]}
     first = next(c for c in spec["runs"] if c["name"] == spec["rerun"])
-    day = first["today_local"]
-    after = dict(files)
-    rerun_boards = []
-    for b in spec["boards"]:
-        name = L.origin_key(b["url"]) or b["basename"]
-        ids = set(runs[first["name"]]["to_close"].get(name, []))
-        filed = runs[first["name"]]["to_file"].get(name, [])
-        if not b.get("dir"):  # a v2 board: the rerun reads its split (v3.0), written beside it in memory
-            text = after[b["board"]]
-            if b["basename"] == "widgets":  # F385: the first of two closed lines of one id, which the split refuses
-                cut = next(ln for ln in text.split("\n") if "TD-239" in ln and "Closed: 2026-10-20" in ln)
-                text = text.replace(cut + "\n", "", 1)
-            arch = b["board"][:-3] + "_archive.md"
-            b = dict(b, dir=b["board"][:-3] + ".split")
-            after.update({f"{b['dir']}/{k}": v for k, v in L.split_board(text, after.get(arch, "")).items()})
-        rerun_boards.append(b)
-        for i in sorted(ids):  # close by id (the file moves), file with item_file()
-            src = after.pop(f"{b['dir']}/{i}.md")
-            after[f"{b['dir']}/{L.item_path(i, day)}"] = L.edit_item(src, "done", why="swept",
-                                                                     today=date.fromisoformat(day))
-        for it in filed:
-            new = L.item_file(it["text"], None if it["kind"] == "fyi" else day, day, "sweep", None, it["context"],
-                              kind=it["kind"], answers=it["answers"], default=it["default"], detail=it["detail"],
-                              lifts=it["lifts"])
-            after[f"{b['dir']}/{L.item_id(day, hashlib.sha256(new.encode()).hexdigest()[:8])}.md"] = new
+    after, rerun_boards = _rerun_boards(L, spec, files, first["today_local"], runs[first["name"]])
     entry = L._entry_texts("\n".join(ents))
     out = {"parts_problems": _parts_cases(L, spec, boards[0])} if spec.get("parts_problems") else {}
 
-    def sets(c):  # v3.0 (B2): a run over a set of boards of its own
+    def sets(c: dict) -> dict:  # v3.0 (B2): a run over a set of boards of its own
         got = run(c, boards_of(c["boards"]))
         return {"to_file": {b: [it["text"] for it in x if c["about"] in it["text"]] for b, x in got["to_file"].items()},
                 "to_close": got["to_close"]}
 
-    def compared(got):  # two reads of one board compared (SPEC *Reading a board*): lists sorted by id
+    def compared(got: dict) -> dict:  # two reads of one board compared (SPEC *Reading a board*): lists sorted by id
         return {"to_file": got["to_file"], "to_close": {b: sorted(x) for b, x in got["to_close"].items()},
                 "lifts": sorted(got["lifts"], key=lambda x: (x["id"], x["gate"]))}
 
-    def split(c):  # v3.0 (B2): a v2 board beside its split directory gives the same sweep
+    def split(c: dict) -> dict:  # v3.0 (B2): a v2 board beside its split directory gives the same sweep
         bs = [dict(b, dir=c["dir"]) if b["basename"] == c["basename"] else b for b in spec["boards"]]
         r = next(x for x in spec["runs"] if x["name"] == c["run"])
         return {"same": compared(run(r, boards_of(bs))) == compared(runs[r["name"]]),
@@ -1282,7 +1310,49 @@ def sweep_cases(L, spec: dict, root: Path = HERE) -> dict:
     }
 
 
-def moved_sweep_case(L, c: dict, files: dict[str, str]) -> dict:
+def _rerun_boards(L: ModuleType, spec: dict, files: dict[str, str], day: str,
+                  got: dict) -> tuple[dict[str, str], list[dict]]:
+    """The files and boards ``sweep_cases()`` reruns over: every v2 board split, and ``got``'s closes made and
+    filings written."""
+    after = dict(files)
+    rerun_boards = []
+    for b in spec["boards"]:
+        name = L.origin_key(b["url"]) or b["basename"]
+        if not b.get("dir"):  # a v2 board: the rerun reads its split (v3.0), written beside it in memory
+            b = _split_beside(L, after, b)
+        rerun_boards.append(b)
+        _close_and_file(L, after, b["dir"], day, got["to_close"].get(name, []), got["to_file"].get(name, []))
+    return after, rerun_boards
+
+
+def _split_beside(L: ModuleType, files: dict[str, str], b: dict) -> dict:
+    """Writes the v2 board ``b``'s split into ``files`` and gives the board read from that directory."""
+    text = files[b["board"]]
+    if b["basename"] == "widgets":  # F385: the first of two closed lines of one id, which the split refuses
+        cut = next(ln for ln in text.split("\n") if "TD-239" in ln and "Closed: 2026-10-20" in ln)
+        text = text.replace(cut + "\n", "", 1)
+    arch = b["board"][:-3] + "_archive.md"
+    b = dict(b, dir=b["board"][:-3] + ".split")
+    files.update({f"{b['dir']}/{k}": v for k, v in L.split_board(text, files.get(arch, "")).items()})
+    return b
+
+
+def _close_and_file(L: ModuleType, files: dict[str, str], board_dir: str, day: str, closes: list[str],
+                    filed: list[dict]) -> None:
+    """A sweep's writes to a board directory held in ``files``: each close by id (the file moves), each filing
+    written with ``item_file()``."""
+    for i in sorted(set(closes)):
+        src = files.pop(f"{board_dir}/{i}.md")
+        files[f"{board_dir}/{L.item_path(i, day)}"] = L.edit_item(src, "done", why="swept",
+                                                                  today=date.fromisoformat(day))
+    for it in filed:
+        new = L.item_file(it["text"], None if it["kind"] == "fyi" else day, day, "sweep", None, it["context"],
+                          kind=it["kind"], answers=it["answers"], default=it["default"], detail=it["detail"],
+                          lifts=it["lifts"])
+        files[f"{board_dir}/{L.item_id(day, hashlib.sha256(new.encode()).hexdigest()[:8])}.md"] = new
+
+
+def moved_sweep_case(L: ModuleType, c: dict, files: dict[str, str]) -> dict:
     """A moved ledger's sweep (v4.0): ``sweep()`` over ``c``'s ledger at 4, archive and board.
     ``filed`` is each ``builds`` record filed as the writer does, ``check_build()``'s words and the waiting entry's
     ``check filed`` line, under ids from ``first_id``, and after them one for each lift of ``c``'s ``unwritten``, as
@@ -1293,7 +1363,7 @@ def moved_sweep_case(L, c: dict, files: dict[str, str]) -> dict:
     ledger, archive = files[c["ledger"]], files[c["archive"]]
     results = {(r[0], r[1]): (r[2], r[3]) if len(r) > 3 else r[2] for r in c["results"]}
 
-    def run(text, fs, boards=True):
+    def run(text: str, fs: dict[str, str], boards: bool = True) -> dict:
         bs = [(c["url"], c["basename"], L.load_board(c["board"], dict_ls(fs), fs.get))] if boards else []
         return L.sweep([text, archive], bs, results, c["today_utc"], c["today_local"], repo=c["repo"])
     got = run(ledger, files)
@@ -1321,7 +1391,7 @@ def moved_sweep_case(L, c: dict, files: dict[str, str]) -> dict:
     return {"first": got, "filed": filed, "rerun": run(after, moved), "bare": run(ledger, files, False)}
 
 
-def answers_case(L, c: dict, files: dict[str, str]) -> dict:
+def answers_case(L: ModuleType, c: dict, files: dict[str, str]) -> dict:
     """An entry's own answers on the sweep (v3.3): ``sweep()`` over ``c``'s own ledger and its one v3 board
     directory, read apart from the other runs, on one date."""
     if not hasattr(L, "entry_answers"):
@@ -1332,7 +1402,23 @@ def answers_case(L, c: dict, files: dict[str, str]) -> dict:
     return {"to_file": got["to_file"], "to_close": got["to_close"], "lifts": got["lifts"]}
 
 
-def in_flight_cases(L, spec: dict, files: dict[str, str]) -> dict:
+def _case_resolver(r: dict | str | None) -> Callable[[str], object] | None:
+    """An ``in_flight`` case's resolver: none, one that raises ``LookupError`` (``"raise"``), or one over a map."""
+    if r is None:
+        return None
+    if r == "raise":
+        def raising(item: str) -> None:
+            raise LookupError(item)
+        return raising
+    assert isinstance(r, dict)
+
+    def answering(item: str) -> object:
+        got = r[item]
+        return tuple(got) if isinstance(got, list) else got
+    return answering
+
+
+def in_flight_cases(L: ModuleType, spec: dict, files: dict[str, str]) -> dict:
     """A decision deferred behind its work (v3.5, TD-150): ``sweep()`` over each ``in_flight`` case's own
     ``ledger.md``, optional ``archive.md`` and one v3 board directory ``board/``, given under the first top-level
     board's ``url`` and ``basename``, on its one date, with the case's ``resolve`` (a map from a ``<repo>#TD-n``
@@ -1347,18 +1433,10 @@ def in_flight_cases(L, spec: dict, files: dict[str, str]) -> dict:
         d = c["dir"]
         fs = {k: v for k, v in files.items() if k.startswith(f"{d}/board/")}
         ents = [files[f"{d}/ledger.md"], files.get(f"{d}/archive.md", "")]
-        r = c.get("resolve")
-        if r == "raise":
-            def resolve(item):
-                raise LookupError(item)
-        elif r is not None:
-            def resolve(item, r=r):
-                got = r[item]
-                return tuple(got) if isinstance(got, list) else got
-        else:
-            resolve = None
+        resolve = _case_resolver(c.get("resolve"))
 
-        def run(fs, c=c, ents=ents, resolve=resolve):
+        def run(fs: dict[str, str], c: dict = c, d: str = d, ents: list[str] = ents,
+                resolve: Callable[[str], object] | None = resolve) -> dict:
             board = L.load_board(f"{d}/board", dict_ls(fs), fs.get)
             return L.sweep(ents, [(top["url"], top["basename"], board)], {}, c["today_utc"], c["today_local"],
                            repo=spec["repo"], resolve=resolve)
@@ -1367,18 +1445,10 @@ def in_flight_cases(L, spec: dict, files: dict[str, str]) -> dict:
         except LookupError as e:  # the resolver's raise propagates (one that is not a case's fails the run)
             out[c["name"]] = {"raised": type(e).__name__}
             continue
-        day = c["today_local"]
         after = dict(fs)
         name = L.origin_key(top["url"]) or top["basename"]
-        for i in sorted(got["to_close"].get(name, [])):
-            src = after.pop(f"{d}/board/{i}.md")
-            after[f"{d}/board/{L.item_path(i, day)}"] = L.edit_item(src, "done", why="swept",
-                                                                   today=date.fromisoformat(day))
-        for it in got["to_file"].get(name, []):
-            new = L.item_file(it["text"], None if it["kind"] == "fyi" else day, day, "sweep", None, it["context"],
-                              kind=it["kind"], answers=it["answers"], default=it["default"], detail=it["detail"],
-                              lifts=it["lifts"])
-            after[f"{d}/board/{L.item_id(day, hashlib.sha256(new.encode()).hexdigest()[:8])}.md"] = new
+        _close_and_file(L, after, f"{d}/board", c["today_local"], got["to_close"].get(name, []),
+                        got["to_file"].get(name, []))
         again = run(after)
         out[c["name"]] = {"to_file": got["to_file"], "to_close": got["to_close"], "lifts": got["lifts"],
                           "rerun": {"to_file": again["to_file"], "to_close": again["to_close"],
@@ -1386,7 +1456,7 @@ def in_flight_cases(L, spec: dict, files: dict[str, str]) -> dict:
     return out
 
 
-def needs_cases(L, spec: dict, root: Path = HERE) -> dict:
+def needs_cases(L: ModuleType, spec: dict, root: Path = HERE) -> dict:
     """``person_needs()`` (v4.0) over ``needs/``'s ledger and archive, once per ``days`` date with the case's
     ``resolve``, once on the first with no resolver, and why each of ``refused``'s dates is refused."""
     if not hasattr(L, "person_needs"):
@@ -1394,7 +1464,7 @@ def needs_cases(L, spec: dict, root: Path = HERE) -> dict:
     texts = [(root / "needs" / name).read_text(encoding="utf-8") for name in ("ledger.md", "archive.md")]
     answers = spec["resolve"]
 
-    def resolve(item):
+    def resolve(item: str) -> tuple:
         return tuple(answers[item])
     moved = [(root / "needs" / "moved.md").read_text(encoding="utf-8"), texts[1]]
     return {"moved": {day: L.person_needs(moved, day, resolve) for day in spec["moved_days"]},
@@ -1404,7 +1474,7 @@ def needs_cases(L, spec: dict, root: Path = HERE) -> dict:
             "unnumbered": unnumbered_case(L, str(root / "needs" / "unnumbered"), spec["moved_days"][0])}
 
 
-def unnumbered_case(L, path: str, day: str) -> dict:
+def unnumbered_case(L: ModuleType, path: str, day: str) -> dict:
     """``needs/unnumbered/`` (v4.0), a moved ledger directory with files that have no number yet: what ``load()``,
     ``person_needs()``, ``check()``, ``pickable()`` and ``v2_problems()`` make of them on ``day``."""
     text, archive = L.load(path, fs_ls, fs_read)
@@ -1414,7 +1484,7 @@ def unnumbered_case(L, path: str, day: str) -> dict:
             "problems": [p.replace(path, "") for p in L.v2_problems(path, fs_ls, fs_read)]}
 
 
-def near_cases(L, spec: dict, files: dict[str, str]) -> dict:
+def near_cases(L: ModuleType, spec: dict, files: dict[str, str]) -> dict:
     """The near items (v3.6, TD-152): ``sweep()`` over each ``near`` case's own ``ledger.md`` and v3 board ``board/``,
     given under the first top-level board's ``url`` and ``basename``, and its ``other/`` board under the case's
     ``other`` where it names one, on its one date. ``rerun`` is the same sweep once the first run's closes are moved
@@ -1429,7 +1499,8 @@ def near_cases(L, spec: dict, files: dict[str, str]) -> dict:
             sides.append((c["other"]["url"], c["other"]["basename"], f"{d}/other"))
         ents = [files[f"{d}/ledger.md"], ""]
 
-        def run(fs, c=c, ents=ents, sides=sides):
+        def run(fs: dict[str, str], c: dict = c, ents: list[str] = ents,
+                sides: list[tuple[str, str, str]] = sides) -> dict:
             return L.sweep(ents, [(u, b, L.load_board(p, dict_ls(fs), fs.get)) for u, b, p in sides], {},
                            c["today_utc"], c["today_local"], repo=spec["repo"])
         fs = {k: v for k, v in files.items() if k.startswith(f"{d}/")}
@@ -1466,7 +1537,7 @@ def _rules_item(it: dict) -> str:
     return f"## {it['text']}\n\n" + "\n".join(f"**{k}:** {v}" for k, v in rows if v) + "\n"
 
 
-def rules_cases(L, spec: dict) -> dict:
+def rules_cases(L: ModuleType, spec: dict) -> dict:
     """The sweep's rules, one a case (TD-219): ``sweep()`` over the case's own ``entries`` and ``archive``
     (``_parts_entry()``'s fields, and a ``log``) and its ``boards`` (a name's items by id, each ``_rules_item()``'s
     fields; a closed one lies in the archive month of its close), once per date of ``days`` (``today_local``; the UTC
@@ -1481,7 +1552,7 @@ def rules_cases(L, spec: dict) -> dict:
         ents = []
         for held in ("entries", "archive"):
             ents.append("\n".join(
-                _parts_entry(k, v) + ("\n**Log:**\n" + "".join(f"- {ln}\n" for ln in v["log"]) if "log" in v else "")
+                _built_entry(k, v) + ("\n**Log:**\n" + "".join(f"- {ln}\n" for ln in v["log"]) if "log" in v else "")
                 for k, v in c.get(held, {}).items()))
         boards = []
         for name, items in {"widgets": {}, **c.get("boards", {})}.items():
@@ -1509,7 +1580,7 @@ ENTRY_ANSWERS_HEAD = ("## TD-5: An invented entry\n\n**Priority:** Medium\n**Sta
                       "**Blocked by:** decision (pat)\n\n**Ask:** Does the widget work?\n\n")
 
 
-def entry_answers_cases(L, cases: list[dict]) -> dict:
+def entry_answers_cases(L: ModuleType, cases: list[dict]) -> dict:
     """``entry_answers()`` (v3.3) of each case's entry: its ``text``, else ``ENTRY_ANSWERS_HEAD`` then its ``body``;
     its result, or ``{"error": "Refused"}``."""
     if not hasattr(L, "entry_answers"):
@@ -1523,18 +1594,21 @@ def entry_answers_cases(L, cases: list[dict]) -> dict:
     return out
 
 
-def _parts_entry(tid: str, e) -> object:
+def _parts_entry(tid: str, e: object) -> object:
     """A ``parts_problems`` case's entry: an object is built into an entry's text (its ``added``, ``status``,
     ``blocked`` and ``part_of``); anything else (a text holding no entry, a value that is no string) is given as it is."""
-    if not isinstance(e, dict):
-        return e
+    return _built_entry(tid, e) if isinstance(e, dict) else e
+
+
+def _built_entry(tid: str, e: dict) -> str:
+    """The entry's text that ``_parts_entry()`` builds from an object."""
     head = ["**Priority:** Medium", "**Type:** debt", f"**Added:** {e.get('added', '2026-11-01')}", f"**Status:** {e.get('status', 'Open')}"]
     head += [f"**Blocked by:** {e['blocked']}"] if e.get("blocked") else []
     head += [f"**Part of:** {e['part_of']}"] if e.get("part_of") else []
     return f"## {tid}: {e.get('title', 'An invented entry')}\n\n" + "\n".join(head) + "\n\n**Why:** Invented.\n"
 
 
-def _one_item_file(L, line: object) -> object:
+def _one_item_file(L: ModuleType, line: object) -> object:
     """A case's v2 line as the item file its split gives (v3.0: the readers take an item file), when it is a v2
     board holding one item the split accepts; anything else (a board of two items, a refused one, no string) as
     given, which the readers take as no item."""
@@ -1545,7 +1619,7 @@ def _one_item_file(L, line: object) -> object:
     return files[0] if len(files) == 1 else line
 
 
-def _parts_cases(L, spec: dict, own) -> dict:
+def _parts_cases(L: ModuleType, spec: dict, own: tuple) -> dict:
     """``parts_problems()`` (v2.6) of each case; a case's line is its ``line``, else a decide built from its
     ``context`` and ``parts``. The readers are given an item file (v3.0): the decide built as one, or a case's line as
     its split's (``_one_item_file()``). ``covers``: each listed part's ``covers()`` on a one-item board holding the line,
@@ -1574,7 +1648,7 @@ def _parts_cases(L, spec: dict, own) -> dict:
                 by_num[L._num(p)], L._carried(by_num[L._num(p)], gate) or gate, boards, spec["repo"])]
                 for p in L.parse_parts(line)}
         if c.get("lift"):
-            def lift(c=c, line=line, ents=ents):
+            def lift(c: dict = c, item: object = item, ents: dict = ents) -> dict[str, list[str]]:
                 new = L.decide_lift(item, ents, "Go", "pat", "2026-11-06", ["pat"], None,
                                     archived=c.get("lift_archived", c.get("archived", [])))
                 return {k: [ln["text"] for ln in L.log_lines(t)] for k, t in sorted(new.items())}  # no case's entry has a Log
@@ -1583,38 +1657,38 @@ def _parts_cases(L, spec: dict, own) -> dict:
     return out
 
 
-def host_log_cases(L, spec: dict) -> dict:
+def host_log_cases(L: ModuleType, spec: dict) -> dict:
     """A host-log check counted over records (v2.5): ``first_instant()`` and ``count_host_log()``, no file read."""
     if not hasattr(L, "count_host_log"):
         return {"missing": "the module has no count_host_log — older than v2.5"}
 
-    def rec(r):
+    def rec(r: dict) -> dict:
         at = r.get("at")
         if isinstance(at, str) and at.endswith("Z"):
             at = datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
         return {**r, "at": at}
 
-    def count(c):
+    def count(c: dict) -> dict:
         return _refused(lambda: L.count_host_log([rec(r) for r in c["records"]], L.parse_check(c["check"]),
                                                  c["since"], public_only=c.get("public_only", False)))
     return {"first_instant": {d: _refused(lambda d=d: L.first_instant(d).isoformat()) for d in spec["first_instant"]},
             "count_host_log": {c["name"]: count(c) for c in spec["count_host_log"]}}
 
 
-def _fs_board(root: Path, rel: str, L):
+def _fs_board(root: Path, rel: str, L: ModuleType) -> Board:
     """The board at ``root/rel`` read through ``load_board()`` from the file system (v3.0): a directory's names
     with each subdirectory as ``<name>/``, a file's text read as bytes so its line endings stay."""
-    def ls(p: str):
+    def ls(p: str) -> list[str] | None:
         q = root / p
         return sorted(c.name + "/" if c.is_dir() else c.name for c in q.iterdir()) if q.is_dir() else None
 
-    def read(p: str):
+    def read(p: str) -> str | None:
         q = root / p
         return q.read_bytes().decode("utf-8") if q.is_file() else None
     return L.load_board(rel, ls, read)
 
 
-def verdict_cases(L, spec: dict, root: Path = HERE) -> dict:
+def verdict_cases(L: ModuleType, spec: dict, root: Path = HERE) -> dict:
     """The merge gate's verdicts (v2.4): ``lift_pr_verdict()``, ``tripwire()`` and ``uncovered_decisions()`` of
     each case's base and head trees. ``verdict/base/`` is every case's base tree; a case's ``cases/<name>/base/``
     and ``cases/<name>/head/`` lay files over it (the head over the base after its own overlay), its ``delete_base``
@@ -1632,77 +1706,61 @@ def verdict_cases(L, spec: dict, root: Path = HERE) -> dict:
             for k in [k for k in t if k == p or (p.endswith("/") and k.startswith(p))]:
                 del t[k]
 
-    def trees(c):
+    def trees(c: dict) -> tuple[dict[str, str], dict[str, str]]:
         base = {**shared, **tree(d / "cases" / c["name"] / "base")}
         drop(base, c.get("delete_base", []))
         head = {**base, **tree(d / "cases" / c["name"] / "head")}
         drop(head, c.get("delete", []))
         return base, head
 
-    def verdict(c):
+    def judged(fn: str, c: dict, *extra: str) -> dict:
         base, head = trees(c)
-        got = L.lift_pr_verdict(base, head, c["files"], c["subject"], c["commits"], c["created_at"],
-                                c["merged_at"], spec["repo"])
+        got = getattr(L, fn)(base, head, c["files"], c["subject"], c["commits"], c["created_at"], c["merged_at"],
+                             spec["repo"])
         return {"carve_out": got["carve_out"], "flags": [list(x) for x in got["flags"]],
-                "review": [list(x) for x in got["review"]]}
+                "review": [list(x) for x in got["review"]], **{k: got[k] for k in extra}}
 
-    def uncovered(c):
+    def uncovered(c: dict) -> dict:
         base, head = trees(c)
         boards = [(b["url"], b["basename"], _fs_board(d / "boards", b["board"], L)) for b in c["boards"]]
         refusals, flags = L.uncovered_decisions(base, head, boards, spec["repo"])
         return {"refusals": [list(x) for x in refusals], "flags": [list(x) for x in flags]}
 
-    def ledger_lift(c):  # v3.3: the ledger lift's verdict
-        base, head = trees(c)
-        got = L.ledger_lift_verdict(base, head, c["files"], c["subject"], c["commits"], c["created_at"],
-                                    c["merged_at"], spec["repo"])
-        return {"carve_out": got["carve_out"], "flags": [list(x) for x in got["flags"]],
-                "review": [list(x) for x in got["review"]]}
+    def since(name: str, release: str, make: Callable[[], dict]) -> dict:
+        """``make()``'s cases, or the missing record of a module older than ``name``."""
+        return make() if hasattr(L, name) else {"missing": f"the module has no {name} — older than {release}"}
 
-    def ask(c):  # v3.6: a tool's question's verdict
-        base, head = trees(c)
-        got = L.ask_pr_verdict(base, head, c["files"], c["subject"], c["commits"], c["created_at"],
-                               c["merged_at"], spec["repo"])
-        return {"carve_out": got["carve_out"], "flags": [list(x) for x in got["flags"]],
-                "review": [list(x) for x in got["review"]]}
-    def sweep_lifts(c):  # v4.0: the verdict of a gate sweep's lifts
-        base, head = trees(c)
-        got = L.sweep_lifts_verdict(base, head, c["files"], c["subject"], c["commits"], c["created_at"],
-                                    c["merged_at"], spec["repo"])
-        return {"carve_out": got["carve_out"], "flags": [list(x) for x in got["flags"]],
-                "review": [list(x) for x in got["review"]], "events": got["events"]}
     lifts = {c["name"]: c for c in spec.get("ledger_lift", [])}
 
-    def form(c):  # v3.3: the base a named ledger_lift case reads, else the form case's own overlay
+    def form(c: dict) -> list:  # v3.3: the base a named ledger_lift case reads, else the form case's own overlay
         case, items = L.lift_form(trees(lifts[c["case"]] if "case" in c else c)[0], c["tid"], c["gate"],
                                   spec["repo"])
         return [case, [it.id for it in items]]
     return {
-        "verdict": {c["name"]: verdict(c) for c in spec["verdict"]},
+        "verdict": {c["name"]: judged("lift_pr_verdict", c) for c in spec["verdict"]},
         "tripwire": {c["name"]: [list(x) for x in L.tripwire(*trees(c), c["subject"], spec["repo"])]
                      for c in spec["tripwire"]},
         "uncovered": {c["name"]: uncovered(c) for c in spec["uncovered"]},
-        "ledger_lift": ({c["name"]: ledger_lift(c) for c in spec.get("ledger_lift", [])}
-                        if hasattr(L, "ledger_lift_verdict") else
-                        {"missing": "the module has no ledger_lift_verdict — older than v3.3"}),
-        "lift_form": ({c["name"]: form(c) for c in spec.get("lift_form", [])} if hasattr(L, "lift_form") else
-                      {"missing": "the module has no lift_form — older than v3.3"}),
-        "ask": ({c["name"]: ask(c) for c in spec.get("ask", [])} if hasattr(L, "ask_pr_verdict") else
-                {"missing": "the module has no ask_pr_verdict — older than v3.6"}),
-        "sweep_lifts": ({c["name"]: sweep_lifts(c) for c in spec.get("sweep_lifts", [])}
-                        if hasattr(L, "sweep_lifts_verdict") else
-                        {"missing": "the module has no sweep_lifts_verdict — older than v4.0"}),
-        "sweep_subjects": ({
-            "writer": [_refused(lambda c=c: L.sweep_subject(c["day"], c["n"]))
-                       for c in spec.get("sweep_subjects", {}).get("writer", [])],
-            "reader": {s: [L.sweep_subject_parts(s), L.subject_kind(s)]
-                       for s in spec.get("sweep_subjects", {}).get("reader", [])}}
-            if hasattr(L, "sweep_subject") else
-            {"missing": "the module has no sweep_subject — older than v4.0"}),
+        "ledger_lift": since("ledger_lift_verdict", "v3.3", lambda: {
+            c["name"]: judged("ledger_lift_verdict", c) for c in spec.get("ledger_lift", [])}),
+        "lift_form": since("lift_form", "v3.3",
+                           lambda: {c["name"]: form(c) for c in spec.get("lift_form", [])}),
+        "ask": since("ask_pr_verdict", "v3.6",  # v3.6: a tool's question's verdict
+                     lambda: {c["name"]: judged("ask_pr_verdict", c) for c in spec.get("ask", [])}),
+        "sweep_lifts": since("sweep_lifts_verdict", "v4.0", lambda: {  # v4.0: the verdict of a gate sweep's lifts
+            c["name"]: judged("sweep_lifts_verdict", c, "events") for c in spec.get("sweep_lifts", [])}),
+        "sweep_subjects": since("sweep_subject", "v4.0",
+                                lambda: _sweep_subject_cases(L, spec.get("sweep_subjects", {}))),
     }
 
 
-def grammar_cases(L, spec: dict) -> dict:
+def _sweep_subject_cases(L: ModuleType, c: dict) -> dict:
+    """A gate sweep's commit subject (v4.0), written and read back."""
+    return {"writer": [_refused(lambda w=w: L.sweep_subject(w["day"], w["n"])) for w in c.get("writer", [])],
+            "reader": {s: [L.sweep_subject_parts(s), L.subject_kind(s)] for s in c.get("reader", [])}}
+
+
+def grammar_cases(L: ModuleType, spec: dict) -> dict:
     """The grammar appendix's fixtures (v2.3): each string's verdict, from the module — an item file's ``item_file_problem()`` (v3.0), a rank file's ``rank()`` flags, a ``Blocked by``'s ``parse_gates()``, an Event section's ``parse_event_section()`` (v2.4),
     and (v2.7) a Status value's ``status_problem()``, a Log line's ``log_line()``, a header block's ``canonical()``
     and (v3.0) an ``Added`` value's ``_real_day()``, whole."""
@@ -1711,7 +1769,7 @@ def grammar_cases(L, spec: dict) -> dict:
     if not hasattr(L, "status_problem") or not hasattr(L, "_real_day"):  # older than v2.7: the same
         return {"missing": "the module has no status_problem or _real_day — older than v2.7"}
 
-    def status(archived: bool):  # v2.7: a Status value on a minimal entry
+    def status(archived: bool) -> Callable[[str], tuple[bool, object]]:  # v2.7: a Status value on a minimal entry
         return lambda s: _why(L.status_problem(f"## TD-1: x\n\n**Status:** {s}\n", archived=archived))
     judge = {
         "status-open": status(False),
@@ -1730,7 +1788,7 @@ def grammar_cases(L, spec: dict) -> dict:
         "ask-subject": lambda s: (L.ask_subject_parts(s) is not None, None),  # v3.6: a tool's question's subject
         "delegates-line": lambda s: (_delegates_canonical(L, s), None),  # v3.4
     }
-    return {start: ({prod: [dict(zip(("accepted", "why"), judge[start](s))) for s in g["accept"] + g["refuse"] + g.get("differ", [])]
+    return {start: ({prod: [dict(zip(("accepted", "why"), judge[start](s), strict=True)) for s in g["accept"] + g["refuse"] + g.get("differ", [])]
                      for prod, g in groups.items()}
                     if (start != "lift-subject" or hasattr(L, "lift_subject_parts"))
                     and (start != "ask-subject" or hasattr(L, "ask_subject_parts"))
@@ -1740,7 +1798,7 @@ def grammar_cases(L, spec: dict) -> dict:
             for start, groups in spec.items()}
 
 
-def _delegates_canonical(L, s: str) -> bool:
+def _delegates_canonical(L: ModuleType, s: str) -> bool:
     """A `Delegates:` line's grammar verdict (v3.4): ``s`` as a directory board's preamble, ``board_delegates()``
     reads one grant or more, none outside the form, and the grants re-rendered after `Delegates: ` are ``s``.
     ``delegates_problems()`` is not called: its faults are the board's, not the grammar's."""
@@ -1752,7 +1810,7 @@ def _delegates_canonical(L, s: str) -> bool:
     return "Delegates: " + "; ".join(f"{d} for {p} ({', '.join(sc)})" for d, p, sc in grants) == s
 
 
-def _why(problem) -> tuple[bool, object]:
+def _why(problem: str | None) -> tuple[bool, object]:
     """A judge's verdict from a problem, None when there is none."""
     return problem is None, problem
 
@@ -1770,7 +1828,7 @@ def _gates_verdict(g: dict) -> tuple[bool, list[str] | None]:
     return (not left, left or None)
 
 
-def origin_cases(L, spec: dict) -> dict:
+def origin_cases(L: ModuleType, spec: dict) -> dict:
     """Repos and origins (v2.4): ``origin_key()`` and ``origin_path()`` of each URL, ``item_key()`` of lines
     differing only in a repo's case, ``item_refs()`` of Contexts naming repos, ``parse_blocked()`` of ids, and ``item_file_problem()`` of a `Parts`
     naming one repo in two cases (v3.0; ``item_problem()`` of its v2 line before it)."""
@@ -1783,7 +1841,7 @@ def origin_cases(L, spec: dict) -> dict:
             "item_file_problem": [L.item_file_problem(x) for x in spec.get("item_file_problem", [])]}  # v3.0
 
 
-def status_cases(L, spec: dict) -> dict:
+def status_cases(L: ModuleType, spec: dict) -> dict:
     """``status_problem()`` of each ``status_problem`` case (v2.7; ``migrate/``'s group until v3.0)."""
     if not hasattr(L, "status_problem"):  # a module older than v2.7
         return {"missing": "the module has no status_problem — older than v2.7"}
@@ -1791,7 +1849,7 @@ def status_cases(L, spec: dict) -> dict:
                                for c in spec["status_problem"]}}
 
 
-def event_cases(L, spec: dict) -> dict:
+def event_cases(L: ModuleType, spec: dict) -> dict:
     """Events (v2.4): ``parse_check()`` of each check's value (each confinement refusal among them) and
     ``parse_event_section()`` of each section's text."""
     if not hasattr(L, "parse_check"):
@@ -1809,7 +1867,7 @@ def tree(d: Path) -> dict[str, str]:
 STDOUT = "expected_stdout.txt"  # a writer case holding it has its stdout compared as text (v3.0, board.py show)
 
 
-def writer_case(L, case: Path, writer: str = "board") -> dict:
+def writer_case(L: ModuleType, case: Path, writer: str = "board") -> dict:
     """The writer's (``board.py``'s, ``ledger.py``'s) ``main()`` of the case's argv, in a copy of its ``before/``:
     exit, printed JSON, files after; a usage error's exit is argparse's 2. A case holding ``expected_stdout.txt``
     gives its stdout as text, ``stdout``, and no JSON."""
@@ -1835,7 +1893,7 @@ def writer_case(L, case: Path, writer: str = "board") -> dict:
         return {"exit": code, "out": json.loads(printed) if printed else None, "after": tree(work)}
 
 
-def v2_case(L, md: Path) -> dict:
+def v2_case(L: ModuleType, md: Path) -> dict:
     """A v1 case's v2 twin, ``<case>.v2/``: ``split()`` of the v1 texts must write it file for file,
     and ``load()`` of it must give the v1 case's expected JSON, its summary rows aside (none in v2)."""
     d = md.with_name(md.stem + ".v2")
@@ -1853,7 +1911,7 @@ def v2_expected(want: dict | None) -> dict | None:
     return dict(want, rows="(the v1 twin's)", v2={"split_matches_dir": True, "rows": [], "problems": []})
 
 
-def person_text_cases(L, spec: list) -> dict:
+def person_text_cases(L: ModuleType, spec: list) -> dict:
     """Text a person reads (v3.2): each case a call of ``code_tokens()``, ``sentence_problems()``,
     ``person_text_problems()`` or ``title_problems()`` and its result — the tokens, or each problem as
     ``[rule, refuse, line]``, or ``{"error": "ValueError"}`` — or a constant's value (``{"constant": name}``)."""
@@ -1871,7 +1929,7 @@ def person_text_cases(L, spec: list) -> dict:
     return out
 
 
-def asking_cases(L, spec: dict) -> dict:
+def asking_cases(L: ModuleType, spec: dict) -> dict:
     """*Asking, stepping and answering* (v4.0): each case a writer's (``ledger.py``'s or ``board.py``'s) ``main()`` of
     ``argv`` over ``files``; its result the exit, the printed JSON and ``changes``, each file written with its new text
     and each removed with null. A group of its own, not a directory per case, so a change to it stays one diff a forge
@@ -1892,73 +1950,80 @@ def asking_cases(L, spec: dict) -> dict:
     return out
 
 
-def cases(L, root: Path):
-    for md in sorted((root / "ledger").glob("*.md")):
+def cases(L: ModuleType, root: Path) -> Iterator[tuple[Path | tuple[Path, str], dict]]:
+    """Every case of every group, in order: where its expected JSON is (a twin's with its kind) and what ``L`` gave.
+    A group's folder is written here as ``root / "<name>"``, which the suite reads against the list above."""
+    yield from _ledger_md_cases(L, root / "ledger")
+    yield from _board_md_cases(L, root / "board")
+    yield root / "board" / "split_notes.json", board_split_notes(L, root)  # v3.0
+    yield from _folder_cases(root / "board_split", lambda case: board_split_case(L, case))  # v3.0
+    yield from _folder_cases(root / "board_dir", lambda case: board_dir_case(L, case))  # v3.0
+    yield from _spec_cases(root / "edit", lambda spec: edit_cases(L, spec, root))
+    yield from _spec_cases(root / "item", lambda spec: item_cases(L, spec))  # v3.0
+    yield from _spec_cases(root / "delegates", lambda spec: delegates_cases(L, spec))  # v3.4
+    if hasattr(L, "__path__"):  # the writers ship in the package; a single module file has none
+        yield from _spec_cases(root / "asking", lambda spec: asking_cases(L, spec))  # v4.0
+        yield from _spec_cases(root / "move", lambda spec: asking_cases(L, spec))  # v4.0, *Moving a repo*
+        yield from _writer_cases(L, root / "board_writer", "board")
+        yield from _writer_cases(L, root / "ledger_writer", "ledger")
+    yield from _spec_cases(root / "ledger_edit", lambda spec: ledger_edit_cases(L, spec, root))
+    yield from _spec_cases(root / "grammar", lambda spec: grammar_cases(L, spec))
+    yield from _spec_cases(root / "origins", lambda spec: origin_cases(L, spec))
+    yield from _spec_cases(root / "events", lambda spec: event_cases(L, spec))
+    yield from _spec_cases(root / "lift", lambda spec: lift_cases(L, spec, root))
+    yield from _spec_cases(root / "ids", lambda spec: ids_cases(L, spec))
+    yield from _spec_cases(root / "sweep", lambda spec: sweep_cases(L, spec, root))
+    yield from _spec_cases(root / "host-log-pure", lambda spec: host_log_cases(L, spec))
+    yield from _spec_cases(root / "verdict", lambda spec: verdict_cases(L, spec, root))
+    yield from _spec_cases(root / "status", lambda spec: status_cases(L, spec))
+    yield from _spec_cases(root / "needs", lambda spec: needs_cases(L, spec, root))  # v4.0
+    yield from _spec_cases(root / "person_text", lambda spec: person_text_cases(L, spec))  # v3.2
+    yield from _spec_cases(root / "moved", lambda spec: moved_cases(L, spec, root))  # v4.0
+    yield from _spec_cases(root / "person_verdict", lambda spec: person_verdict_cases(L, spec))  # v4.0
+    yield from _spec_cases(root / "gates", lambda spec: gates_cases(L, spec))  # v4.0
+
+
+def _spec_cases(group: Path, run: Callable[..., dict]) -> Iterator[tuple[Path, dict]]:
+    """A group whose cases are one ``cases.json``, with one ``expected.json``."""
+    spec = json.loads((group / "cases.json").read_text(encoding="utf-8"))
+    yield group / "expected.json", run(spec)
+
+
+def _folder_cases(group: Path, run: Callable[[Path], dict]) -> Iterator[tuple[Path, dict]]:
+    """A group with a folder per case, each holding its ``expected.json``."""
+    for case in sorted(p for p in group.glob("*") if p.is_dir()):
+        yield case / "expected.json", run(case)
+
+
+def _writer_cases(L: ModuleType, group: Path, writer: str) -> Iterator[tuple[Path, dict]]:
+    """A writer's group: the case's folder itself is where its result is compared."""
+    for case in sorted(p for p in group.glob("*") if p.is_dir()):
+        yield case, writer_case(L, case, writer)
+
+
+def _ledger_md_cases(L: ModuleType, group: Path) -> Iterator[tuple[Path | tuple[Path, str], dict]]:
+    """``ledger/``: each v1 ledger, and its v2 twin where it has one."""
+    for md in sorted(group.glob("*.md")):
         if not md.name.endswith(".archive.md"):
             yield md.with_suffix(".json"), ledger_case(L, md)
             if md.with_name(md.stem + ".v2").is_dir():
                 yield (md.with_suffix(".json"), "v2"), v2_case(L, md)
-    for md in sorted((root / "board").glob("*.md")):
+
+
+def _board_md_cases(L: ModuleType, group: Path) -> Iterator[tuple[Path | tuple[Path, str], dict]]:
+    """``board/``: each v2 board file, then each board with its archive beside it (v3.0), then each one's split."""
+    files = sorted(group.glob("*.md"))
+    folders = sorted(p for p in group.glob("*") if p.is_dir() and not p.name.endswith(".v3"))
+    for md in files:
         yield md.with_suffix(".json"), board_case(L, md)
-    for case in sorted(p for p in (root / "board").glob("*") if p.is_dir() and not p.name.endswith(".v3")):
-        yield case / "expected.json", board_case(L, case)  # v3.0: a board and its archive beside it
-    for md in sorted([*(root / "board").glob("*.md"),
-                      *(p for p in (root / "board").glob("*") if p.is_dir() and not p.name.endswith(".v3"))]):
+    for case in folders:
+        yield case / "expected.json", board_case(L, case)
+    for md in sorted([*files, *folders]):
         if _v3_dir(md).is_dir():  # v3.0: its split
             yield ((md / "expected.json" if md.is_dir() else md.with_suffix(".json")), "v3"), board_v3_case(L, md)
-    yield root / "board" / "split_notes.json", board_split_notes(L, root)  # v3.0
-    for case in sorted(p for p in (root / "board_split").glob("*") if p.is_dir()):
-        yield case / "expected.json", board_split_case(L, case)  # v3.0
-    for case in sorted(p for p in (root / "board_dir").glob("*") if p.is_dir()):
-        yield case / "expected.json", board_dir_case(L, case)  # v3.0
-    spec = json.loads((root / "edit" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "edit" / "expected.json", edit_cases(L, spec, root)
-    spec = json.loads((root / "item" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "item" / "expected.json", item_cases(L, spec)  # v3.0
-    spec = json.loads((root / "delegates" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "delegates" / "expected.json", delegates_cases(L, spec)  # v3.4
-    if hasattr(L, "__path__"):  # the writers ship in the package; a single module file has none
-        spec = json.loads((root / "asking" / "cases.json").read_text(encoding="utf-8"))
-        yield root / "asking" / "expected.json", asking_cases(L, spec)  # v4.0
-        spec = json.loads((root / "move" / "cases.json").read_text(encoding="utf-8"))
-        yield root / "move" / "expected.json", asking_cases(L, spec)  # v4.0, *Moving a repo*
-        for case in sorted(p for p in (root / "board_writer").glob("*") if p.is_dir()):
-            yield case, writer_case(L, case)
-        for case in sorted(p for p in (root / "ledger_writer").glob("*") if p.is_dir()):
-            yield case, writer_case(L, case, "ledger")
-    spec = json.loads((root / "ledger_edit" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "ledger_edit" / "expected.json", ledger_edit_cases(L, spec, root)
-    spec = json.loads((root / "grammar" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "grammar" / "expected.json", grammar_cases(L, spec)
-    spec = json.loads((root / "origins" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "origins" / "expected.json", origin_cases(L, spec)
-    spec = json.loads((root / "events" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "events" / "expected.json", event_cases(L, spec)
-    spec = json.loads((root / "lift" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "lift" / "expected.json", lift_cases(L, spec, root)
-    spec = json.loads((root / "ids" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "ids" / "expected.json", ids_cases(L, spec)
-    spec = json.loads((root / "sweep" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "sweep" / "expected.json", sweep_cases(L, spec, root)
-    spec = json.loads((root / "host-log-pure" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "host-log-pure" / "expected.json", host_log_cases(L, spec)
-    spec = json.loads((root / "verdict" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "verdict" / "expected.json", verdict_cases(L, spec, root)
-    spec = json.loads((root / "status" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "status" / "expected.json", status_cases(L, spec)
-    spec = json.loads((root / "needs" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "needs" / "expected.json", needs_cases(L, spec, root)  # v4.0
-    spec = json.loads((root / "person_text" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "person_text" / "expected.json", person_text_cases(L, spec)  # v3.2
-    spec = json.loads((root / "moved" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "moved" / "expected.json", moved_cases(L, spec, root)  # v4.0
-    spec = json.loads((root / "person_verdict" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "person_verdict" / "expected.json", person_verdict_cases(L, spec)  # v4.0
-    spec = json.loads((root / "gates" / "cases.json").read_text(encoding="utf-8"))
-    yield root / "gates" / "expected.json", gates_cases(L, spec)  # v4.0
 
 
-def gates_cases(L, spec: dict) -> dict:
+def gates_cases(L: ModuleType, spec: dict) -> dict:
     """The merge check of a moved ledger, and of the pull request that moves a repo (v4.0): each case's
     ``tripwire()`` flags, and ``uncovered_decisions()``'s refusals and flags, over its base tree and head (the base
     with ``head``'s files written, a null one removed). A case with ``behind`` also holds ``moved_behind()`` of its
@@ -1984,7 +2049,7 @@ def gates_cases(L, spec: dict) -> dict:
     return out
 
 
-def person_verdict_cases(L, spec: dict) -> dict:
+def person_verdict_cases(L: ModuleType, spec: dict) -> dict:
     """``person_pr_verdict()`` (v4.0) of each case's base tree and head (the base with ``head``'s files written, a null
     one removed), and, for each that passes, of the head changed in every way that must send it to review: a byte of
     each file it writes, each live check it gates left as it was, that check gated on another ref, a file beside
@@ -2002,15 +2067,16 @@ def person_verdict_cases(L, spec: dict) -> dict:
             else:
                 head[path] = text
 
-        def judged(h, b=base, c=c):
+        def judged(h: dict[str, str], b: dict[str, str] = base, c: dict = c) -> dict:
             got = verdict(b, h, c["subject"], c.get("created_at", spec["created_at"]), c.get("merged_at"))
             return {**got, "review": [list(r) for r in got["review"]]}
 
-        def sent(h, b=base, judged=judged):  # the kind alone: the words name what differs
+        def sent(h: dict[str, str], b: dict[str, str] = base,  # the kind alone: the words name what differs
+                 judged: Callable[[dict[str, str], dict[str, str]], dict] = judged) -> str:
             got = judged(h, b)
             return "passed" if got["carve_out"] else got["review"][0][0]
         first = judged(head)
-        record = {"verdict": first}
+        record: dict[str, object] = {"verdict": first}
         if first["carve_out"]:
             written = [p for p in c["head"] if p in head]
             # A new entry's title and words are the head's, so there the byte is one of the writer's.
@@ -2034,7 +2100,7 @@ def person_verdict_cases(L, spec: dict) -> dict:
     return out
 
 
-def moved_cases(L, spec: dict, root: Path) -> dict:
+def moved_cases(L: ModuleType, spec: dict, root: Path) -> dict:
     """A moved ledger's readers (v4.0): ``person_gate()`` and ``answer_standing()`` over ``ledger/moved.md``'s
     entries, its Log lines read, and each preamble's lines with the faults ``check()`` gives them."""
     if not hasattr(L, "person_gate"):
@@ -2058,13 +2124,13 @@ def moved_cases(L, spec: dict, root: Path) -> dict:
     }
 
 
-def expected_text(got) -> str:
+def expected_text(got: object) -> str:
     """An expected JSON file's text, as ``--write`` writes it."""
     return json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     ap.add_argument("--module", type=Path, default=None,
                     help="the package directory to test (or a single module file; default ../ledgerboard)")
     mode = ap.add_mutually_exclusive_group()
@@ -2089,55 +2155,78 @@ def main(argv: list[str] | None = None) -> int:
     module = a.module if a.module is not None else HERE.parent / "ledgerboard"
     if a.check_header:
         return _check_header(module)
-    L = load(module)
+    return _run_cases(load(module), a.write)
+
+
+def _run_cases(L: ModuleType, write: bool) -> int:
+    """Every case compared with its expected files, or (``write``) written to them; the exit code."""
     bad = 0
     n = 0
-    for path, got in cases(L, HERE):
+    for at, got in cases(L, HERE):
         n += 1
-        twin = isinstance(path, tuple)  # a v2 (v3) case: its v1 (v2) twin's expected JSON is its own
-        path, kind = path if twin else (path, None)
+        twin = isinstance(at, tuple)  # a v2 (v3) case: its v1 (v2) twin's expected JSON is its own
+        path, kind = at if isinstance(at, tuple) else (at, None)
         got = json.loads(json.dumps(got, default=str))
         if path.is_dir():  # a writer case: expected.json and the after/ directory
-            after = got.pop("after")
-            stdout = got.pop("stdout", None)
-            if a.write:
-                shutil.rmtree(path / "after", ignore_errors=True)
-                for rel, text in after.items():
-                    (path / "after" / rel).parent.mkdir(parents=True, exist_ok=True)
-                    (path / "after" / rel).write_bytes(text.encode("utf-8"))
-                if stdout is not None:
-                    (path / STDOUT).write_bytes(stdout.encode("utf-8"))
-                (path / "expected.json").write_text(expected_text(got), encoding="utf-8")
+            if write:
+                _write_writer_case(path, got)
                 continue
-            want = (json.loads((path / "expected.json").read_text(encoding="utf-8"))
-                    if (path / "expected.json").exists() else None)
-            if stdout is not None and stdout.encode("utf-8") != (path / STDOUT).read_bytes():
-                bad += 1
-                print(f"FAIL {path.relative_to(HERE)}: the writer's stdout differs from {STDOUT}")
-                continue
-            if got != want or after != tree(path / "after"):
-                bad += 1
-                print(f"FAIL {path.relative_to(HERE)}: the writer's output or files differ from the expected")
-            continue
-        if a.write:
+            fault = _writer_fault(path, got)
+        elif write:
             if not twin:
                 path.write_text(expected_text(got), encoding="utf-8")
             continue
-        want = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-        if twin:
-            want = v2_expected(want) if kind == "v2" else v3_expected(want)
-        if got != want:
+        else:
+            fault = _json_fault(path, kind if twin else None, got)
+        if fault:
             bad += 1
-            print(f"FAIL {path.relative_to(HERE)}{f' (its {kind} twin)' if twin else ''}: "
-                  "the module's output differs from the expected JSON")
-    if a.write:
+            print(f"FAIL {fault}")
+    if write:
         print(f"wrote {n} expected file(s)")
         return 0
     print(f"{n - bad} passed, {bad} failed")
     return 1 if bad else 0
 
 
+def _write_writer_case(path: Path, got: dict) -> None:
+    """A writer case's ``after/``, stdout file and ``expected.json``, from what the writer gave."""
+    after = got.pop("after")
+    stdout = got.pop("stdout", None)
+    shutil.rmtree(path / "after", ignore_errors=True)
+    for rel, text in after.items():
+        (path / "after" / rel).parent.mkdir(parents=True, exist_ok=True)
+        (path / "after" / rel).write_bytes(text.encode("utf-8"))
+    if stdout is not None:
+        (path / STDOUT).write_bytes(stdout.encode("utf-8"))
+    (path / "expected.json").write_text(expected_text(got), encoding="utf-8")
+
+
+def _writer_fault(path: Path, got: dict) -> str | None:
+    """How a writer case differs from its expected files, or None."""
+    after = got.pop("after")
+    stdout = got.pop("stdout", None)
+    want = (json.loads((path / "expected.json").read_text(encoding="utf-8"))
+            if (path / "expected.json").exists() else None)
+    if stdout is not None and stdout.encode("utf-8") != (path / STDOUT).read_bytes():
+        return f"{path.relative_to(HERE)}: the writer's stdout differs from {STDOUT}"
+    if got != want or after != tree(path / "after"):
+        return f"{path.relative_to(HERE)}: the writer's output or files differ from the expected"
+    return None
+
+
+def _json_fault(path: Path, twin: str | None, got: object) -> str | None:
+    """How a case (a twin's kind where it is one) differs from its expected JSON, or None."""
+    want = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    if twin:
+        want = v2_expected(want) if twin == "v2" else v3_expected(want)
+    if got != want:
+        return (f"{path.relative_to(HERE)}{f' (its {twin} twin)' if twin else ''}: "
+                "the module's output differs from the expected JSON")
+    return None
+
+
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):  # the messages are UTF-8 whatever the locale (TD-204)
+        assert isinstance(_stream, io.TextIOWrapper)  # as the interpreter opens them
         _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main())

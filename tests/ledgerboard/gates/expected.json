@@ -34,6 +34,39 @@
   "refused": [],
   "tripwire": []
  },
+ "a copy of a gated entry which is archived": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-007 gains decision (pat) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-007 gains decision (pat) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "TD-001 is archived with decision (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
+   ]
+  ]
+ },
+ "a copy of a gated entry which stays open": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-007 gains decision (pat) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-007 gains decision (pat) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
  "a covered part applied on Not clear": {
   "flags": [],
   "refused": [],
@@ -163,6 +196,20 @@
   "refused": [],
   "tripwire": []
  },
+ "a ledger at 4, a new part with the parted note and no sentence, its parent's gate lifted": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-002 gains decision (pat) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-002 gains decision (pat) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": []
+ },
  "a ledger below 4, two gates, one removed by hand": {
   "flags": [],
   "refused": [],
@@ -234,6 +281,16 @@
   "tripwire": []
  },
  "a move that archives an entry that had a gate": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (pat) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
+ },
+ "a move that archives an entry with a question and files another of its title and gate lines": {
   "flags": [],
   "refused": [],
   "tripwire": [
@@ -436,6 +493,11 @@
   "refused": [],
   "tripwire": []
  },
+ "a move that parts an entry and gives it another number, the part naming its old number, the note by its new": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
  "a move that parts no second gate and drops it": {
   "flags": [],
   "refused": [],
@@ -465,6 +527,16 @@
   "flags": [],
   "refused": [],
   "tripwire": []
+ },
+ "a move that puts a gate on a new part whose Why does not open with the parted note": {
+  "flags": [],
+  "refused": [],
+  "tripwire": [
+   [
+    "tripwire-move",
+    "TD-001 held decision (pat) at the base and holds it no longer — a move takes no gate off and archives no entry that has one: keep it, and lift it before the move or after it"
+   ]
+  ]
  },
  "a move that puts a new listed person's gate in place of a listed one's": {
   "flags": [],
@@ -935,6 +1007,25 @@
   "refused": [],
   "tripwire": []
  },
+ "an entry renumbered without a line of its gate, which had no sentence": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-no-sentence",
+    "TD-007 gains decision (pat) with no sentence — write its **Ask:**"
+   ],
+   [
+    "gate-no-lift",
+    "TD-007 gains decision (pat) with no answer that lifts it — give it **Answers:** of which one is in its **Lifts:**, or is Go where it has none"
+   ]
+  ],
+  "tripwire": [
+   [
+    "tripwire-unanswered",
+    "TD-001 drops decision (pat) with no answer logged — a person's gate goes by their own answer, by gate applied once they have answered, or a plain step by gate found done"
+   ]
+  ]
+ },
  "an entry with a question, its file deleted": {
   "flags": [],
   "refused": [],
@@ -1015,6 +1106,30 @@
   "tripwire": []
  },
  "the move, two people's gates parted, under a migrate subject": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "two entries of one title and one gate line each, both renumbered": {
+  "flags": [],
+  "refused": [],
+  "tripwire": []
+ },
+ "two entries of one title, each with a different one of two gates, renumbered into one": {
+  "flags": [],
+  "refused": [
+   [
+    "gate-second",
+    "TD-007 would carry decision (pat) and step (robin) — one person's gate at a time: give what comes second an entry of its own"
+   ],
+   [
+    "gate-no-sentence",
+    "TD-007 gains step (robin) with no sentence — write its **Step:** or **Last step:**, one of them"
+   ]
+  ],
+  "tripwire": []
+ },
+ "two entries of one title, one with no gate, both renumbered": {
   "flags": [],
   "refused": [],
   "tripwire": []

@@ -1,0 +1,75 @@
+{
+ "blocked": [],
+ "check": [
+  {
+   "field": "priority",
+   "id": "TD-531",
+   "kind": "priority",
+   "level": "info",
+   "standing": false,
+   "text": "ℹ TD-531: has no Priority — read after Low; write High, Medium or Low"
+  }
+ ],
+ "check_since_empty": [
+  {
+   "field": "priority",
+   "id": "TD-531",
+   "kind": "priority",
+   "level": "error",
+   "standing": false,
+   "text": "⚠ TD-531: has no Priority — read after Low; write High, Medium or Low"
+  }
+ ],
+ "declared": {},
+ "entries": [
+  {
+   "blocked_by": [],
+   "card_key": "2|0|000532",
+   "cross_repo": [],
+   "fields": {
+    "priority": "Medium",
+    "status": "Open"
+   },
+   "id": "TD-532",
+   "key": "2|0|000532",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "Medium",
+   "title": "A table of data in its body",
+   "type": "debt"
+  },
+  {
+   "blocked_by": [],
+   "card_key": "4|0|000531",
+   "cross_repo": [],
+   "fields": {
+    "status": "Open"
+   },
+   "id": "TD-531",
+   "key": "4|0|000531",
+   "part_of": null,
+   "parts_gates": {},
+   "parts_open": [],
+   "pickable": true,
+   "priority": "?",
+   "title": "No Priority of its own, and named in another entry's table",
+   "type": "debt"
+  }
+ ],
+ "flags": [
+  {
+   "field": "priority",
+   "id": "TD-531",
+   "kind": "priority",
+   "level": "info",
+   "text": "ℹ TD-531: has no Priority — read after Low; write High, Medium or Low"
+  }
+ ],
+ "pickable": [
+  "TD-532",
+  "TD-531"
+ ],
+ "rows": []
+}

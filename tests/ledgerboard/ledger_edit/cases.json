@@ -511,6 +511,96 @@
     "words": "looked <!-- hm --> again",
     "while": "TD-80"
    }
+  },
+  {
+   "name": "sections_open_on_the_next_line",
+   "id": "TD-066",
+   "title": "A list, a code block and a table",
+   "fields": {
+    "Priority": "Low"
+   },
+   "sections": [
+    [
+     "Why",
+     "- one\n- two"
+    ],
+    [
+     "Fix",
+     "```\nmake it\n\n**Name:** in the block\n```\nthen words."
+    ],
+    [
+     "Done when",
+     "a | b\n--|--\n1 | 2"
+    ],
+    [
+     "Related",
+     "| a |\n|---|\n| 1 |"
+    ],
+    [
+     "Notes",
+     "~~~text\nthe last section is a code block\n~~~"
+    ]
+   ]
+  },
+  {
+   "name": "sections_open_a_numbered_list",
+   "id": "TD-066",
+   "title": "Numbered lists",
+   "fields": {
+    "Priority": "Low"
+   },
+   "sections": [
+    [
+     "Why",
+     "1. one\n2. two"
+    ],
+    [
+     "Fix",
+     "3. three\n4. four"
+    ],
+    [
+     "Done when",
+     "1) one"
+    ]
+   ]
+  },
+  {
+   "name": "sections_written_beside_the_lead",
+   "id": "TD-066",
+   "title": "What stays on the lead's line",
+   "fields": {
+    "Priority": "Low"
+   },
+   "sections": [
+    [
+     "Why",
+     "plain words\n- then a list"
+    ],
+    [
+     "Fix",
+     "**bold** words"
+    ],
+    [
+     "Done when",
+     "a | b with no delimiter row\nunder it"
+    ],
+    [
+     "Ask",
+     "- which?"
+    ],
+    [
+     "Step",
+     "1. press it"
+    ],
+    [
+     "Event (release)",
+     "- the release is out\ncheck: merged #1"
+    ],
+    [
+     "Related",
+     "---"
+    ]
+   ]
   }
  ],
  "today": "2026-01-20",
@@ -3300,6 +3390,122 @@
      "args": {
       "old": "TD-1",
       "new": "TD-2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_writes_a_list_under_the_lead",
+   "text": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:** done.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Fix",
+      "words": "- one\n- two"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_writes_a_table_under_the_lead",
+   "text": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:** done.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Fix",
+      "words": "a | b\n:-- | --:\n1 | 2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_writes_a_code_block_before_another_section",
+   "text": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:** done.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Fix",
+      "words": "```\nmake it\n```"
+     }
+    },
+    {
+     "action": "note",
+     "args": {
+      "words": "a note after it."
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_writes_a_code_block_last_and_it_takes_a_note",
+   "text": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:** done.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Done when",
+      "words": "```\nmake it\n```"
+     }
+    },
+    {
+     "action": "note",
+     "args": {
+      "words": "a note after it."
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_writes_a_numbered_list_from_two_after_a_blank_line",
+   "text": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:** done.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Fix",
+      "words": "2. two\n3. three"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_adds_a_section_that_is_a_list",
+   "text": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:** done.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Findings",
+      "words": "* one"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_writes_plain_words_beside_the_lead",
+   "text": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:** done.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Fix",
+      "words": "plain words\n- then a list"
+     }
+    }
+   ]
+  },
+  {
+   "name": "edit_writes_an_event_beside_the_lead",
+   "text": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:** done.\n",
+   "steps": [
+    {
+     "action": "edit",
+     "args": {
+      "section": "Event (release)",
+      "words": "- the release is out\ncheck: merged #1"
      }
     }
    ]

@@ -70,7 +70,7 @@
    "listed": [
     {
      "item": "2026-01-05-00000001",
-     "why": "its entry is acme/app#TD-7, another repo's: hand it there with `ao td add --repo` and close it naming the ask"
+     "why": "its entry is acme/app#TD-7, another repo's: file it in that repo's ledger, or ask that repo to, then close it naming the entry or the ask"
     }
    ],
    "notes": [],

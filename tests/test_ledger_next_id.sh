@@ -557,6 +557,23 @@ out=$(CADENCE_FORGE=github take "$W" --without-take --ledger docs/ledger --archi
   || bad "22d rc=$rc out='$out' $(cat "$TMP/err")"
 rm -f "$TMP/bin/gh"
 
+# 24. TD-509: in a v2 ledger what an entry's body quotes is no id: another system's record in a table or a heading, or a
+#     heading of this ledger's in a code fence (ledgerboard v4.3). A counter that has jumped stays where it is
+mkv2() {  # $1 origin dir, $2 clone dir: a directory ledger of TD-001, then TD-002, whose body quotes three numbers
+  rm -rf "$1" "$2" "$TMP/seed"; git init -q --bare -b main "$1"; git init -q -b main "$TMP/seed"; mkdir -p "$TMP/seed/docs/ledger/archive"
+  printf '# Ledger\n\nLedgerboard: 2\n' > "$TMP/seed/docs/ledger/README.md"
+  printf '## TD-001: t\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** x.\n' > "$TMP/seed/docs/ledger/TD-001.md"
+  git -C "$TMP/seed" add -A; git -C "$TMP/seed" commit -qm seed; git -C "$TMP/seed" push -q "$1" main
+  git clone -q "$1" "$2"; git -C "$2" config user.email t@t
+  cp "$2/docs/ledger/TD-001.md" "$2/docs/ledger/TD-002.md"; sed -i 's/^## TD-001/## TD-002/' "$2/docs/ledger/TD-002.md"
+  printf '\n%s\n' '| Record | Hits |' '|---|---|' '| TD-90001 | 3 |' '## INC-90002: theirs' '```' '## TD-90003: quoted' '```' >> "$2/docs/ledger/TD-002.md"
+}
+mkv2 "$O" "$W"; git -C "$W" add -A; git -C "$W" commit -qm quoted; git -C "$W" push -q origin HEAD:main
+out=$(take "$W" --ledger docs/ledger --archive docs/ledger/archive); rc=$?
+[ "$rc" = 0 ] && [ "$out" = TD-003 ] && [ "$(last "$O")" = 3 ] \
+  && ok "24 a table row, another system's heading and a fenced heading in an entry raise no id: TD-003 is next" \
+  || bad "24 rc=$rc out='$out' last=$(last "$O") $(cat "$TMP/err")"
+
 # 23. TD-182: a take is never a probe. §2.10's own read command prints the last id given and spends nothing
 RULE=$(python3 "$DC/files/scripts/cadence_rule.py" 2.10)
 grep -qF '**A take is never a probe:**' <<< "$RULE" && ok "23 §2.10 says a take is never a probe" || bad "23 §2.10 lacks the rule"

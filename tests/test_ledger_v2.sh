@@ -90,6 +90,12 @@ sum=$(lp "$R" --summary)
   && grep -qx "| TD-004 | blocked on TD-003 | High | debt | blocked by TD-003 |" <<<"$sum" \
   && ok "--summary: the table generated, in pick order (the ranked entry first), state derived" || bad "summary: $sum"
 git -C "$R" add -A && git -C "$R" commit -qm v2
+# TD-509: a table of data in an entry's body is no summary row (ledgerboard v4.3): it gives an entry with no Priority none
+U="$TMP/u"; cp -r "$R" "$U"; sed -i '/^\*\*Priority:/d' "$U/docs/ledger/TD-003.md"
+printf '\n| ID | Title | Priority | Status |\n|---|---|---|---|\n| TD-003 | medium | High | Open |\n' >> "$U/docs/ledger/TD-010.md"
+out=$(lp "$U" --check 2>&1)
+grep -q "TD-003: has no Priority" <<<"$out" && ok "a table in one entry's body gives another no Priority: the check still says it has none" \
+  || bad "a table's Priority was read: $out"
 
 out=$(lp "$R" --split 2>&1); rc=$?
 [ "$rc" = 2 ] && grep -q "is a v2 directory already" <<<"$out" && ok "--split on a v2 ledger is refused" || bad "re-split rc=$rc '$out'"

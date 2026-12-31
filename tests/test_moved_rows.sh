@@ -310,6 +310,10 @@ expect("an entry renumbered with a new line of a gate it held gains no gate (led
        pr({at("TD-026"): None, at("TD-031"): renumbered}), "pass")
 expect("a new entry with that text gains one", "gates", pr({at("TD-031"): renumbered}), "fail", "TD-031 gains decision (Kim)")
 
+short = entry("TD-031", "decision (Kim)", Q)   # TD-017 under another number, its `gate added` line gone
+expect("an entry renumbered without a Log line of its gate gains that gate (ledgerboard v4.3)", "gates",
+       pr({at("TD-017"): None, at("TD-031"): short}), "fail", "TD-017 drops decision (Kim)", "TD-031", "does not list Kim")
+
 # --- 4. the person's own road, in a pull request with other files
 yes = LBL.plan_answer(led(), "TD-002", "Yes", "Pat")
 expect("the person's answer takes its gate off, other files beside it", "gates", pr(yes, OTHER), "pass")
@@ -339,9 +343,15 @@ def closed_note():
 
 
 shut_note = closed_note()
+# an answer label that holds a bar, on a question that names no Lifts (ledgerboard v4.3)
+barred = LBL.plan_left_answer(led(), "Pat", "**Ask:** Which one?\n\n**Answers:** Go \\| go later — a session builds it | No — a session stops\n",
+                              "No", about="TD-020")
+check("a left answer keeps a bar inside an offered label", "\n**Lifts:** Go \\| go later | No\n" in barred.changes[at("TD-020")],
+      barred.changes[at("TD-020")])
 writes = {
     f"notes {NOTE_ID}": shut_note,
     "left-answer TD-001": LBL.plan_left_answer(led(), "Pat", FILE, "No", about="TD-001"),
+    "left-answer TD-020": barred,
     "check-build TD-025 TD-030": LBL.plan_check_build(led(), "TD-025", EVENT, "broken", "gate-sweep", "TD-030", take="abc123"),
     "answer TD-002": yes,
     "answer TD-013": both,

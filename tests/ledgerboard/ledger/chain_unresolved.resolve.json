@@ -1,0 +1,12 @@
+{
+  "far#TD-9": {
+    "state": "archived",
+    "why": "",
+    "status": "Superseded",
+    "successor": "third#TD-7"
+  },
+  "third#TD-7": [
+    "unresolved",
+    "its ledger declares Ledgerboard: 5, newer than this reader"
+  ]
+}

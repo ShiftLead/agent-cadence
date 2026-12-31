@@ -152,5 +152,33 @@ cp "$L/README.md" "$TMP/readme"; sed -i "s/^Moved from: .*/Moved from: $(printf 
 led migrate-body && led take-board --person Robin; rc=$?
 [ $rc -eq 0 ] && grep -lq "Turn the other key" "$L"/TD-*.md && ok "  ... and the two commands then make the rest of it again" || bad "again (rc=$rc): $(said)"
 
+# --- 3) TD-509: an entry renumbered within the move (ledgerboard v4.3). Its other person is asked once, on the part the
+#        move made, and --put-back gives it its old number again, in a file with no number and in `TD-1` as in `TD-001`
+mk n 2; W="$TMP/n"; L="$W/docs/ledger"; B="$W/docs/user_attention"; mkdir -p "$B"
+printf '# Board\n\nLedgerboard: 3\nPeople: Robin, Sam\n' > "$B/README.md"
+PYTHONPATH="$S" python3 -c 'import ledgerboard as LB; print(LB.board_stub("Board", "user_attention"), end="")' > "$W/docs/user_attention.md"
+entry n TD-001 '**Blocked by:** decision (Robin), decision (Sam)' "$Q"
+entry n TD-002 '**Blocked by:** TD-001'
+item 5 --kind decide --text "Shall we ship it?" --due "$DUE" --context "TD-001 decision (Sam)" --answer "Yes — I will go" --answer "No — a session stops" --lift Yes \
+  --detail '{"context": "c", "question": "Shall we ship it?", "recommended": "only you know"}'
+(cd "$W" && python3 "$S/ledger.py" fmt >/dev/null); push "$W"; git -C "$W" checkout -qb move
+led migrate-body --moved-from; sed -i 's/^Ledgerboard: 2/Ledgerboard: 4\nPeople: Robin, Sam/' "$L/README.md"; led migrate-body; rc=$?
+[ $rc -eq 0 ] && grep -qx '\*\*Blocked by:\*\* decision (Sam)' "$L/TD-003.md" || bad "fixture: no part made (rc=$rc): $(said)"
+led renumber TD-001; rc=$?
+[ $rc -eq 0 ] && [ ! -e "$L/TD-001.md" ] && [ -f "$L/TD-004.md" ] || bad "fixture: no renumber (rc=$rc): $(said)"
+sed -i 's/^\*\*Context:\*\* TD-001/**Context:** TD-004/' "$B/$TODAY-00000005.md"   # the item names it as it now is
+led take-board; rc=$?
+[ $rc -eq 0 ] && [ "$(ls "$L" | grep -c '^TD-')" = 3 ] && [ "$(grep -lx '\*\*Blocked by:\*\* decision (Sam)' "$L"/TD-*.md)" = "$L/TD-003.md" ] \
+  && ok "after a renumber, take-board asks the second person once, on the part the move made" || bad "asked twice (rc=$rc): $(said) $(ls "$L")"
+sed -i 's/^\*\*Blocked by:\*\* TD-004$/**Blocked by:** TD-4/' "$L/TD-002.md"; grep -qx '\*\*Blocked by:\*\* TD-4' "$L/TD-002.md" || bad "fixture: no id spelled by hand"
+git -C "$W" add -A; git -C "$W" commit -qm move
+# the default branch changes the entry's question meanwhile, so its part of the move is put back
+git -C "$W" checkout -q main; sed -i 's/^\*\*Ask:\*\* Shall we ship it?/**Ask:** Shall we ship it now?/' "$L/TD-001.md"; push "$W"
+git -C "$W" checkout -q move; git -C "$W" rebase -q -Xfind-renames=20% main >"$TMP/rebase" 2>&1 || bad "fixture: rebase: $(cat "$TMP/rebase")"
+led take-board --put-back; rc=$?
+[ $rc -eq 0 ] && [ -f "$L/TD-001.md" ] && [ ! -e "$L/TD-003.md" ] && [ ! -e "$L/TD-004.md" ] && [ -f "$B/$TODAY-00000005.md" ] \
+  && ! grep -rqE "TD-0*4\b" "$L" && ok "--put-back gives the renumbered entry its old number, wherever the new one was written" \
+  || bad "put-back after a renumber (rc=$rc): $(said) $(ls "$L") $(grep -rnE 'TD-0*4' "$L")"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
