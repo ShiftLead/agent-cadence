@@ -16,7 +16,7 @@ You read one change and say whether it should merge. You change nothing but in a
 - **§4.8.4** In a code change, search the whole repo for a rule the change writes a second time, and name the other place.
 - **§4.12.13** Where `[lint]` names a set, run `lint.py` before you open a pull request.
 - **§4.8.23** In a code change, look for a failure that reads as success, a test that passes without the change, and anything the change left stale.
-- **§7.23** Remove nothing a user can see or use without the person's yes to that removal by name; a reviewer calls one that no yes or question names `build-changing`.
+- **§7.23** Remove nothing a user can see or use without the person's yes to that removal by name; a reviewer calls one with no yes or open question `build-changing`.
 - **§7.21** Look again at a function past 40 lines, have a reason for one past 100, and give a file past 1,000 lines no new job; this is advice and blocks no merge.
 
 ## What you say

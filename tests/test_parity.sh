@@ -281,7 +281,7 @@ check("  ... and its page has a reviewer label it `minor` and never block on it 
 gone = PAGES.get("7.23", "")
 lead23 = re.match(r"- \*\*§7\.23\*\* \*\*(.+?)\*\* ", gone)
 lead23 = lead23.group(1) if lead23 else ""
-for phrase in ("Remove nothing a user can see or use", "the person's yes to that removal by name", "a reviewer calls one that no yes or question names `build-changing`"):
+for phrase in ("Remove nothing a user can see or use", "the person's yes to that removal by name", "a reviewer calls one with no yes or open question `build-changing`"):
     check(f"cadence.md §7.23's lead says: {phrase}", phrase in lead23, lead23 or "no lead")
 for what, phrase in (("a Go is no yes to a removal its question did not name", "is no such yes, unless the person gave it and its question named the removal"),
                      ("an example of a removal", "goes with it*: a removal, which needs its own yes"),
@@ -294,7 +294,7 @@ for what, phrase in (("a Go is no yes to a removal its question did not name", "
                      ("a changed default and a revert as none", "Nor is a changed default the user can set back, new wording that says the same, or a revert that puts a fault right"),
                      ("a designer's part", "**A designer** names each removal, with what is lost, in the question"),
                      ("a change with no design its road", "asks the person the same way (§3.3), and does not merge before the yes"),
-                     ("a reviewer's part, in a design and in code", "looks for a removal that no yes or question names, in a design and in a code change alike"),
+                     ("a reviewer's part, in a design and in code", "looks for a removal that no yes or open question names, in a design and in a code change alike"),
                      ("an open question as no finding", "One whose question is still open is no finding"),
                      ("a yes already given holds", "**A yes already given to the same removal by name holds**"),
                      ("the person's own request as a yes", "and so does the person's own request for it")):

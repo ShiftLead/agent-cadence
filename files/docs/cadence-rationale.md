@@ -497,7 +497,7 @@ The reasoning and mechanics behind the rules in [`cadence.md`](cadence.md), keye
 - **Why (TD-511, 2026-12-30):** a design could take away something a person used and not say so in its question, so the Go to the whole took it too. No rule asked a designer to name a removal, or a reviewer to look for one. The person had tried the guard in one session and asked for it to be a rule for designers and reviewers.
 - **Why the test is what the user can still do, and not what is deleted:** code goes in most changes and a page can be moved or rebuilt with nothing lost. Asking about each would teach the person to say yes unread. A program that calls a command is a user too, so an old name that stops working can be a removal. A revert that puts a fault right gives users back what they had, and waiting for a yes would leave the fault with them.
 - **Why a gate and no new case in §4.8.15:** that rule sends a Go to the person already where the design's entry carries `decision (<person>)`, and `review_stats.py --verdict` reads the gate. A removal puts that gate on, so no script changes.
-- **Why no check:** a script sees a deleted line and not what a user loses by it, and a design leaves a thing out by not naming it. A test holds only that the two guides carry the lead and that the rules on the synopsis, the Go and the question point here.
+- **Why no check:** a script sees a deleted line and not what a user loses by it, and a design leaves a thing out by not naming it. A test holds only the wording and the pointers to it.
 
 ## 8. Subagent discipline
 
