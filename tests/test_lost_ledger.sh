@@ -447,6 +447,8 @@ for name, (files, paths) in others.items():
               and not st["missing"] and f"cannot read {path} " in st["why"] and where in st["why"], st)
         os.chdir(asks)
         rc, out = said(L.main, ["set", "TD-001", "--blocked-by", item])
+        check(f"{other.name}, {path} lost {where}: set writes the block, with a note", rc == 0 and "set: note — " in out
+              and f"**Blocked by:** {item}\n" in Path(f"{V2}/TD-001.md").read_text(), (rc, out))
         git("checkout", "-q", "-f", "--", ".")
         check(f"{other.name}, {path} lost {where}: set does not say {item} is not there", " has no SL-" not in out
               and "is no prefix of" not in out and f"cannot read {path} " in out, (rc, out))
@@ -463,6 +465,9 @@ for name, (files, paths) in others.items():
             check(f"{name}, {path} lost: --check says its ledger was not read", rc == 1 and f"⚠ TD-002: cannot resolve {name}#SL-003" in out
                   and f"git cannot read {path} at origin/main" in out and "has no SL-003" not in out, (rc, out))
             lost_there(path, "at origin/main", f"{name}#SL-003")
+            if not path.endswith("README.md") and path != V1:
+                got = L.Roster()._repo(other)["prefixes"]
+                check(f"{name}, {path} lost: the name it gives its entries is known still", got == ("SL", "TD"), got)
             os.chdir(other)   # where broken() puts the object back
     git("update-ref", "-d", "refs/remotes/origin/main")   # never fetched: its working tree is read
     for path in paths:
@@ -473,6 +478,12 @@ for name, (files, paths) in others.items():
         os.chdir(other)
         Path(f"{path}.kept").replace(path)
     os.chdir(asks)
+
+repo("later", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 99\n", f"{V2}/TD-001.md": entry("TD-001")})
+with broken(f"HEAD:{V2}/TD-001.md"):
+    st = L.Roster().state(Path.cwd(), "TD-001")
+    check("a newer format with a file lost: the format is the reason given", "99" in st["why"] and "cannot read" not in st["why"]
+          and st["state"] == "unresolved" and not st["missing"], st)
 
 # --- 6. git_io(): what one lost file does to the others of its directory
 repo("dir", {f"d/{n}.md": f"{n}\r\n" for n in "abcde"} | {"d/empty.md": ""})

@@ -575,18 +575,20 @@ class Roster:
             tops = {rel: led or "", ARCHIVE_REL: arch or ""} if rel == LEDGER_REL else \
                 {rel: io[1](f"{rel}/{LB.LEDGER_README}") or ""}
             major = max(LB.format_major(t) for t in tops.values())
+            named = None   # the text its names are read from: a lost file beside that text takes none of them away
             try:   # a ledger in a newer format is not read at all (TD-133): the block stays
                 for where, text in tops.items():
                     N.checked(text, where)
                 # a file that is there and lost is no file that is not there: what it held is not known (TD-503)
                 newer = unlisted or why_lost(rel, arel, io, ref if fetched else None) or v2_unread(rel, io)
+                named = led
             except N.FormatTooNew as e:
                 newer = str(e)
             if newer:
                 led, arch = None, None
             self._read[root] = {"source": ref if fetched else "working tree", "readable": led is not None, "rel": rel,
                                 "there": there,
-                                "prefixes": I.names(led), "text": led or "",
+                                "prefixes": I.names(named), "text": led or "",
                                 "newer": newer, "major": major, "live": _heading_nums(led), "archived": _heading_nums(arch),
                                 "resolved": _resolved_dates(arch), "statuses": _archived_statuses(arch)}
         return self._read[root]
