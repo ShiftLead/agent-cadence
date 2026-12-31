@@ -3499,8 +3499,8 @@ def gate_fix(kind: str, text: str) -> str:
     return text
 
 
-# tripwire()'s refusals of a gate ended with `applied` or `archive` on no answer the base held: its entry and gate, and
-# for a covered part the entry whose answer it went by. The words are ledgerboard's (docs/parity-pairs.md)
+# tripwire()'s refusals of a gate ended with `applied` or `archive`, or by another gate in its place, on no answer the base
+# held: its entry and gate, and for a covered part the entry whose answer it went by. The words are ledgerboard's (docs/parity-pairs.md)
 UNLANDED_RE = (r"^(?P<tid>{0}) (?:takes (?P<applied>{1}) off as gate applied|is archived with (?P<archived>{1}) with no answer|"
                r"drops (?P<part>{1}), which (?P<top>{0})'s question covers, and no answer of the person's stood)")
 
