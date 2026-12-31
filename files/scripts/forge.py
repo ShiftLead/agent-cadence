@@ -110,6 +110,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
@@ -778,7 +779,7 @@ class GitHub(_CLI):
             state = st.get("state")
             out.append({"name": st.get("context"), "kind": "status",
                         "status": "completed" if state in ("success", "failure", "error") else "in_progress",
-                        "conclusion": {"success": "success", "failure": "failure", "error": "failure"}.get(state),
+                        "conclusion": {"success": "success", "failure": "failure", "error": "failure"}.get(state or ""),
                         "description": st.get("description")})
         return out
 
@@ -852,7 +853,7 @@ class GitHub(_CLI):
         out = []
         for a in actors:
             kind, one = (a.get("actor_type"), a.get("actor_id")) if isinstance(a, dict) else (None, None)
-            who = (f"the repo's {self.ROLES[one]} role" if kind == "RepositoryRole" and one in self.ROLES
+            who = (f"the repo's {self.ROLES[one]} role" if kind == "RepositoryRole" and isinstance(one, int) and one in self.ROLES
                    else "the organization's admins" if kind == "OrganizationAdmin"
                    else f"{kind or 'an actor of no type'}{f' {one}' if one is not None else ''}")
             out.append(f"{who} (ruleset {show(held.get('name') or ruleset)})")
@@ -1095,7 +1096,7 @@ class GitHub(_CLI):
         ``codes``); ForgeUnreadable for anything else, output that is not text included."""
         try:
             rc, out, err = self.call(args, env=_QUIET)
-        except UnicodeError as e:   # a binary or non-UTF-8 answer: unreadable, never a crash
+        except (UnicodeDecodeError, UnicodeEncodeError) as e:   # a binary or non-UTF-8 answer: unreadable, never a crash
             raise ForgeUnreadable(f"{self.cli} gave output that is not UTF-8 text ({e.reason})") from None
         if rc == 0:
             return out
@@ -1351,7 +1352,7 @@ class GitLab(_CLI):
         ``codes``); ForgeUnreadable for anything else, output that is not text included."""
         try:
             rc, out, err = self.call(self._api(endpoint), env=_QUIET_GLAB)
-        except UnicodeError as e:
+        except (UnicodeDecodeError, UnicodeEncodeError) as e:
             raise ForgeUnreadable(f"{self.cli} gave output that is not UTF-8 text ({e.reason})") from None
         if rc == 0:
             return out
@@ -1932,27 +1933,36 @@ class GitLab(_CLI):
     # Each returns (rc, out, err) as GitHub's do. Repos are `group/sub/repo` on this backend's
     # host; the tier puts the host in front.
 
-    def _call_json(self, endpoint: str, paginate: bool = False) -> tuple[int, object, str]:
-        rc, out, err = self.call(self._api(endpoint, *(["--paginate"] if paginate else [])))
+    def _call_json(self, endpoint: str, *flags: str, read: Callable[[str], object] = json.loads) -> tuple[int, object, str]:
+        rc, out, err = self.call(self._api(endpoint, *flags))
         if rc != 0:
             # the error's own line alone: glab may print a notice before it, and the remote tier shows what this gives
             return rc, None, self._said(rc, out, (err.strip().splitlines() or [""])[-1])
         try:
-            return 0, _pages(out) if paginate else json.loads(out), ""
+            return 0, read(out), ""
         except ValueError as e:
             return 1, None, f"{self.cli} gave unparseable JSON ({e})"
 
+    def _call_list(self, endpoint: str) -> tuple[int, list, str]:
+        """Every page of a listing as one list; [] beside an rc that is not 0."""
+        rc, got, err = self._call_json(endpoint, "--paginate", read=_pages)
+        if isinstance(got, list):
+            return rc, got, err
+        return rc or 1, [], err or f"{self.cli} gave no list"
+
     def whoami(self) -> tuple[int, str, str]:
         rc, got, err = self._call_json("user")
-        if rc == 0 and not (isinstance(got, dict) and got.get("username")):
+        if rc != 0:
+            return rc, "", err
+        if not (isinstance(got, dict) and got.get("username")):
             return 1, "", f"{self.cli} could not name the user"
-        return rc, got["username"] if rc == 0 else "", err
+        return 0, got["username"], err
 
     def owners(self) -> tuple[int, str, str]:
         """The groups the user is a member of, one full_path a line, a subgroup left out when
         its parent is listed (the parent's listing includes it). A fine-grained token without
         Group: Read answers 403 here, read 2026-10-14: the caller says so."""
-        rc, got, err = self._call_json("groups?min_access_level=10&per_page=100", paginate=True)
+        rc, got, err = self._call_list("groups?min_access_level=10&per_page=100")
         if rc != 0:
             return rc, "", err
         paths = [g["full_path"] for g in got if isinstance(g, dict) and g.get("full_path")]
@@ -1963,10 +1973,9 @@ class GitLab(_CLI):
         """JSON [{name, archived}] on rc 0. A group's projects with its subgroups'; a name that
         is no group (404) is read as a user's namespace."""
         q = "per_page=100"
-        rc, got, err = self._call_json(f"groups/{quote(owner, safe='')}/projects?include_subgroups=true&{q}",
-                                       paginate=True)
+        rc, got, err = self._call_list(f"groups/{quote(owner, safe='')}/projects?include_subgroups=true&{q}")
         if rc > 0 and "(HTTP 404)" in err:
-            rc, got, err = self._call_json(f"users/{quote(owner, safe='')}/projects?{q}", paginate=True)
+            rc, got, err = self._call_list(f"users/{quote(owner, safe='')}/projects?{q}")
         if rc != 0:
             return rc, "", err
         try:
@@ -1990,8 +1999,8 @@ class GitLab(_CLI):
         (TD-266: a v3 board is a directory), from the repository tree API, every page. rc NOT_FOUND when the
         project has no such directory ("404 Tree Not Found", or an empty listing) or no commit; a missing project is an error, as
         in ``read_file``."""
-        rc, got, err = self._call_json(f"projects/{quote(repo, safe='')}/repository/tree"
-                                       f"?path={quote(path, safe='')}&ref=HEAD&per_page=100", paginate=True)
+        rc, got, err = self._call_list(f"projects/{quote(repo, safe='')}/repository/tree"
+                                       f"?path={quote(path, safe='')}&ref=HEAD&per_page=100")
         if rc > 0 and "(HTTP 404)" in err and "Project Not Found" not in err:
             return NOT_FOUND, [], err
         if rc != 0:
@@ -2014,7 +2023,7 @@ def nothing_left(root: "Path | str", base: str | None, head_sha: str | None,
     no origin/<base>, a git error or the timeout. Local git only — no forge call; a stale
     origin/<base> mostly reads a superseded PR as False, but a file the base changed back since
     the last fetch can read a live one as True — fetch first (the sweep does)."""
-    if not base or base.startswith("-") or not re.fullmatch(r"[0-9a-fA-F]{7,64}", head_sha or ""):
+    if not base or not head_sha or base.startswith("-") or not re.fullmatch(r"[0-9a-fA-F]{7,64}", head_sha):
         return None
     end = time.monotonic() + timeout
 
@@ -2075,7 +2084,7 @@ def unseen_push(root: "Path | str", branch: str | None, head_sha: str | None,
     one never pushed. None when another branch (or none) is checked out, the tip is ``head_sha``
     or behind it (someone else pushed), ``head_sha`` is not here, or git cannot tell. Local git
     only, no fetch: a session runs its gate from the worktree it pushed from."""
-    if not branch or not re.fullmatch(r"[0-9a-fA-F]{7,64}", head_sha or ""):
+    if not branch or not head_sha or not re.fullmatch(r"[0-9a-fA-F]{7,64}", head_sha):
         return None
 
     def git(*args: str) -> subprocess.CompletedProcess | None:
