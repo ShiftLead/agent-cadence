@@ -169,9 +169,9 @@ A family has one text, saying what its codes share and pointing to `ruff rule <c
 
 **Code the checker skips is left to the review** (TD-422, decided 2026-12-31). basedpyright reports nothing in the `else` of `if TYPE_CHECKING:`, under `if not TYPE_CHECKING:`, or in code it takes for unreachable: under `if False:`, another platform's or an older Python's branch, after a `return`, or past a test its hints say cannot fail (each tried on 1.40.3). So a type error moved into such a branch passes, and `lint.py` does not count the branch or name it, for three reasons:
 
-- **The check that exists stops honest code.** `reportUnreachable` names the unreachable kinds. Over the 270 files of ShiftLead's `src` it named 13 places, and each was right as it stood: most were a guard against a value of the wrong type from a caller with no hints, and one was macOS's branch.
+- **The check that exists stops honest code.** `reportUnreachable`, which `basic` and `strict` leave off and `recommended` and `all` turn on, names the unreachable kinds. Over the 270 files of ShiftLead's `src` it named 13 places, and each was right as it stood: most were a guard against a value of the wrong type from a caller with no hints, and one was macOS's branch.
 - **It does not see the plainest way past the checker.** It says nothing of either `TYPE_CHECKING` form, nor of a file that sets that name itself. `lint.py` would need a reader of its own for those, and an added one is as a rule honest too: it gives the running code what the checker is told in other words.
-- **Nobody does it.** In about 2,400 Python files of the eight repos on one machine that have any, `if TYPE_CHECKING:` stands 10 times, never with an `else`, and `if not TYPE_CHECKING:` never.
+- **Nobody does it.** In about 2,400 Python files of eight repos on one machine, `if TYPE_CHECKING:` stands 10 times, never with an `else`, and `if not TYPE_CHECKING:` never.
 
 An added branch of this kind is in the diff, so the review can ask why the checker may not read it. `lint.py --help` says that the checker skips it, for the author and the reviewer.
 
@@ -278,7 +278,7 @@ Each is `Part of` TD-317. A build keeps the number it was first filed under. Eve
 - A tier's rule is excused with a reason in most of the places it fires, across the repos on the machine: it leaves the set in the next generation.
 - basedpyright stops being kept, or pyright gains a baseline of its own.
 - basedpyright's columns raise recorded errors again so often that people tire of it, or let new ones through: then its errors are counted by file and rule, in a record of ours.
-- A review finds a type error put in a branch the checker skips to get past it: then an added `TYPE_CHECKING` branch is counted as `@no_type_check` is (§4).
+- A review finds a type error put in a branch the checker skips to get past it: then added ones are counted as `@no_type_check` is (§4), a `TYPE_CHECKING` branch by a reader of `lint.py`'s own and the unreachable kinds by `reportUnreachable`.
 - The type checker's time in the precheck is still too long with threads (shiftlead#TD-3470).
 - A repo asks for several ruff configs, or for another tool.
 - A clean-up entry is still open 30 days after the sweep raised it: the piece is too large or the priority wrong.

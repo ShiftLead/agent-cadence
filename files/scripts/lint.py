@@ -105,8 +105,9 @@ error, a warning and a note all count.
       this branch's --fix-renames or --baseline again if it had one, then --fix-stale.
     - Excuse an error by its rule and with a reason, `# pyright: ignore[<rule>] <why>`. An added `# type: ignore` fails on a line
       in every form; over a whole file it needs the trailer, as an added `# pyright: basic`, `# pyright: <rule>=false` or `@no_type_check` does.
-    - It reads nothing in the `else` of `if TYPE_CHECKING:`, under `if not TYPE_CHECKING:`, or in code it takes for unreachable (`if False:`,
-      another platform's branch), and no run says so: a type error there passes. The review asks why an added one is there.
+    - The checker reads nothing in the `else` of `if TYPE_CHECKING:`, under `if not TYPE_CHECKING:`, or in code it takes for unreachable
+      (`if False:`, another platform's branch). A type error there passes, and at `basic` or `strict` no run says so: look for an added
+      one when you review.
     - Any change of its config needs the trailer too, and so does turning it off, which makes its whole record stale.
 Partial classes that share names they do not declare give most of a large repo's errors: declare the names in one common base
 first, then take the old `# type: ignore` comments away, and record what is left.
