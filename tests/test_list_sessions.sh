@@ -244,11 +244,11 @@ grep -q "$W2" <<< "$out" && ! grep -q "Not marked" <<< "$out" && ok "a mentioned
 printf '# Ledger\n\nLedgerboard: 2\n' > "$RL/docs/ledger/README.md"
 python3 "$LS" --repo "$RL" --repo "$RB" 2>&1 | grep -q "Not marked" && bad "legend: printed with no moved repo" || ok "no such line where no repo has moved"
 
-# --- 8) TD-523: a text block whose text is null is passed over, for the next block; the list is still made
+# --- 8) TD-523: a text block whose text is null, a number or missing is passed over, for the next block; the list is still made
 RN="$TMP/rn"; mkdir -p "$RN"; DN="$P/$(py "print(L.munge(Path(sys.argv[1])))" "$RN")"; mkdir -p "$DN"
 cat > "$DN/$S1.jsonl" <<J
 {"type":"user","timestamp":"$T5","message":{"content":[{"type":"text","text":null}]}}
-{"type":"user","timestamp":"$T5","message":{"content":[{"type":"text","text":null},{"type":"text","text":"the asked work"}]}}
+{"type":"user","timestamp":"$T5","message":{"content":[{"type":"text","text":null},{"type":"text","text":5},{"type":"text"},{"type":"text","text":"the asked work"}]}}
 {"type":"assistant","message":{"content":[{"type":"text","text":null},{"type":"text","text":"the given answer"}]}}
 J
 cat > "$DN/$M.jsonl" <<J
@@ -257,7 +257,7 @@ cat > "$DN/$M.jsonl" <<J
 J
 out=$(python3 "$LS" --repo "$RN" 2>&1); rc=$?
 [ $rc -eq 0 ] && blk "$S1" | grep -q "started: the asked work" && blk "$S1" | grep -q "ended:   the given answer" \
-    && ok "null text: passed over for the next block, in a user's message and in an assistant's" || bad "null text rc=$rc: $out"
+    && ok "no text in a block (null, a number, missing): passed over for the next one, in a user's message and in an assistant's" || bad "null text rc=$rc: $out"
 [ $rc -eq 0 ] && blk "$M" | grep -q "started: work with no answer yet" \
     && ok "null text: a session whose only answer is null is listed, beside the others" || bad "null answer rc=$rc: $(blk "$M")"
 
