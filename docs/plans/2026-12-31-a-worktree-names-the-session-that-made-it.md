@@ -65,7 +65,7 @@ Where something needed for this cannot be read, the lock stands. So a clean-up r
 
 A released lock no longer protects, and the worktree is judged as any other: landed, clean, no process in it, nothing nested unsaved. Its row reads `unlocked=yes`.
 
-**The removal** of a worktree that had a released lock asks again first, since time has passed and a session may have been resumed in it. Before `hydrate_worktree.sh --dehydrate`, and again before the unlock, the clean-up takes a new look at the processes. If one works in the worktree, or the lock is held, or its reason is not the one it judged, or the look cannot see everything, it leaves the worktree alone and says so. The reason is read last of all, right before the unlock. Then it runs `git worktree unlock` and `git worktree remove`. If the removal fails, it sets the lock again with the same reason.
+**The removal** of a worktree that had a released lock asks again first, since time has passed and a session may have been resumed in it. Before `hydrate_worktree.sh --dehydrate`, and again before the unlock, the clean-up takes a new look at the processes. If one works in the worktree, or the lock is held, or its reason is not the one it judged, or the look cannot see everything, it leaves the worktree alone and says so. The reason is read last of all, right before the unlock. Then it runs `git worktree unlock` and `git worktree remove`. If the removal fails, it sets the lock again with the same reason. Where the worktree stays after the dehydration, for either reason, it runs `hydrate_worktree.sh` on it again, since a session may be there, and says so if that failed.
 
 **A resumed session** is a new process, so its old locks are released:
 
@@ -82,20 +82,20 @@ A reason that begins `claude session ` or `claude agent ` and does not end as se
 
 ### 4. The helper
 
-`session_worktree.py <name> [--branch <branch>] [--at <path>]` makes a worktree, and `session_worktree.py --again <path>` takes one back. It is run from the repo or any worktree of it. `<name>` may hold what `open_worktree.sh` allows: letters, digits, `.`, `_` and `-`.
+`session_worktree.py <name> [--branch <branch>]` makes a worktree, and `session_worktree.py --again <path>` takes one back. It is run from the repo or any worktree of it. `<name>` may hold what `open_worktree.sh` allows: letters, digits, `.`, `_` and `-`.
 
 **To make one:**
 
 1. It fetches, and says so if that failed.
-2. It makes the worktree at `<worktree-root>/<name>`, or at `--at`'s path. Where something other than an empty directory is there already, it changes nothing and exits 1.
+2. It makes the worktree at `<worktree-root>/<name>`. Where something other than an empty directory is there already, it changes nothing and exits 1.
 3. The branch is a new one from the default branch, named `<name>` or as `--branch` says. A branch that exists is checked out only where `--branch` names it.
 4. It locks the worktree, with `git worktree lock --reason`.
 5. It runs `hydrate_worktree.sh` on it.
 6. It reads the lock again, and prints the path.
 
-**`--again`** is for a session that has been resumed. It makes nothing, and takes any worktree of the repo by its path, one that Claude Code made among them. Where the lock is this session's already, it stays. Where there is none, or a released one, the helper takes it, unless a process that is neither the helper, nor above it, nor below this session's works in the worktree. It then hydrates and reads the lock again. It changes nothing and exits 1 with the reason where such a process works there, where another running session holds the lock, or where the lock is of any other form, or cannot be judged (section 2), as in a container.
+**`--again`** is for a session that has been resumed. It makes nothing, and takes any worktree of the repo by its path, one that Claude Code made among them. Where the lock is this session's already, it stays. Where there is none, or a released one, the helper takes it, unless a process that is neither the helper, nor above it, nor below this session's works in the worktree. It then hydrates and reads the lock again. Two sessions under one server (section 1) are one holder to it, and it does not refuse the second. It changes nothing and exits 1 with the reason where such a process works there, where another running session holds the lock, or where the lock is of any other form, or cannot be judged (section 2), as in a container.
 
-**It sets a lock only where the clean-up could later release it:** a coding tool is among its ancestors, and it sees every process of the machine, by section 2's test. In a person's shell, a container, a sandbox or on macOS it makes or hydrates the worktree, sets no lock, says why, and exits 0. A lock set in a container would never end, since only a clean-up on the host could release it. So a second worktree there is as unprotected as today.
+**It sets a lock only where the clean-up could later release it:** a coding tool is among its ancestors, and it sees every process of the machine, by section 2's test. In a person's shell, a container, a sandbox or on macOS it makes the worktree, or with `--again` hydrates one that has no lock, sets none, says why, and exits 0. With `--again` on a locked one it exits 1 as above, unless the lock names this session's own process. A lock set in a container would never end, since only a clean-up on the host could release it. So a second worktree there is as unprotected as today.
 
 **It exits 1, saying which, and leaves the worktree** where the lock or the hydration fails, or where the last reading finds the worktree gone or, if it set or kept a lock, finds that lock not its own. That catches most cases of a clean-up or a second helper at work at the same moment. A clean-up that has read the reason just before the helper took the lock can still remove the worktree just after the helper's last reading. That moment is short and the worktree's work has landed, so there is no guard file.
 
@@ -113,7 +113,13 @@ A Claude Code session that uses `claude --worktree` or `EnterWorktree` does not 
 
 A worktree is yours to remove when your session works in it: you made it for yourself, or you started in it. One you made for another session is that session's. The reason does not settle that: Claude Code's names the worktree, and after a resume it names a process that has ended.
 
-§1.2 and §1.5 say, once your work has merged: in a constellation, `hydrate_worktree.sh --dehydrate <path>`, as today; then, if it is locked, `git worktree unlock <path>`; then `git worktree remove <path>`. Never `remove -f -f`, which git's message offers and which deletes unsaved work. In §1.5, which is for a worktree you entered and did not make, a lock means stop, unless a clean-up on this machine reads it as released. No command of our own is added for this. A session that ends without doing it leaves the worktree to the clean-up.
+§1.2 says, once your work has merged:
+
+1. If the worktree is locked, read the reason. Go on only where it is Claude Code's or the helper's, and the process it names is your own session's or has ended. Any other lock is somebody's wish to keep the worktree: stop, and leave it.
+2. In a constellation, `hydrate_worktree.sh --dehydrate <path>`, as today.
+3. `git worktree unlock <path>` if it was locked, then `git worktree remove <path>`. Never `remove -f -f`, which git's message offers and which deletes unsaved work.
+
+§1.5, for a worktree you entered and did not make, gets the same rule on the lock. No command of our own is added for this. A session that ends without doing it leaves the worktree to the clean-up.
 
 ### 7. With TD-493
 
@@ -126,7 +132,7 @@ TD-493 is built. Its look at the processes comes first and stands: a process in 
 
 The suites stand in for the functions that read `/proc` where a case needs a container or hidden processes, and for the test of seeing every process, so that they pass inside a container too.
 
-Each test starts a real process as the holder of a lock, ends it, and runs the clean-up. For TD-524: a lock of each of the three forms, held and released; a number used again with another start; any other reason; a lock that changes between the report and the removal; a session that starts in it between the two; a removal that fails; a holder in another set of process numbers; and each sign that not every process is seen. For TD-525: each tool as an ancestor, a chain of one tool, and none; a Claude Code under another; a path that is taken; a branch that exists; `--again` by the same session, by a resumed one, by another, and where another process works; a place where no lock is set, with a worktree that has one and one that has none; a lock that is not its own at the last reading; and a failed hydration.
+Each test starts a real process as the holder of a lock, ends it, and runs the clean-up. For TD-524: a lock of each of the three forms, held and released; a number used again with another start; any other reason; a lock that changes between the report and the removal; a session that starts in it between the two; a removal that fails, and one called off after the dehydration; a holder in another set of process numbers; and each sign that not every process is seen. For TD-525: each tool as an ancestor, a chain of one tool, and none; a Claude Code under another; a path that is taken; a branch that exists; `--again` by the same session, by a resumed one, by another, and where another process works; a place where no lock is set, with a worktree that has one and one that has none; a lock that is not its own at the last reading; and a failed hydration.
 
 ## Consequences
 
