@@ -4124,7 +4124,7 @@ def row_person_write_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] 
     return ordinary
 
 
-def _appends_gate_answer(root, sha, files):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _appends_gate_answer(root: str, sha: str, files: Iterable[str]) -> bool:
     """Whether a board append at ``sha`` adds an item that carries a `Decided:` and whose Context names a gate
     (ledgerboard's _item_gate, as gate_answer reads it): a gate's answer, which lands as a decide lift (TD-218)
     and is never an append's. True when the board's change cannot be read."""
@@ -4146,7 +4146,9 @@ def row_board_edit_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] | 
     the append the direct audit accepts (`board-append`), and no appended item a gate's answer
     (a `Decided:` on an item whose Context names a gate: a decide lift's, TD-218). None otherwise:
     the ordinary review row decides."""
-    kind = _lb().subject_kind(pr.get("title") or "") if root else None
+    if not root:
+        return None
+    kind = _lb().subject_kind(pr.get("title") or "")
     if kind not in ("edit", "append"):
         return None
     files = pr.get("files") or []
@@ -4251,7 +4253,7 @@ def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]
     return out
 
 
-def direct_commits(root: str | None, when: str) -> list[dict[str, Any]] | None:  # noqa: C901  [cadence-baseline: C901]
+def direct_commits(root: str | None, when: str) -> dict[str, Any] | None:  # noqa: C901  [cadence-baseline: C901]
     """Every first-parent commit on the default branch since `when` that no PR made,
     classified. None when there is no clone to read (the section is then n/a)."""
     if not root:
@@ -4305,7 +4307,7 @@ def direct_commits(root: str | None, when: str) -> list[dict[str, Any]] | None: 
     return {"ref": ref, "status": status, "detail": detail, "commits": commits}
 
 
-def body_review(root, sha):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def body_review(root: str, sha: str) -> tuple[str, str] | None:
     """(VERDICT, rest) of the last cadence-review: line in a commit's body, or None — the
     review evidence where there is no forge to hold a PR comment (TD-105; the grammar is
     REVIEW_RE's, any line, the last if several, as for a comment: TD-087)."""
@@ -4316,7 +4318,7 @@ def body_review(root, sha):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, 
     return hits[-1].group("verdict").upper(), hits[-1].group("rest").strip(" ·-")
 
 
-def merged_outside(root, results):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def merged_outside(root: str | None, results: list[dict[str, Any]]) -> dict[str, Any] | None:  # noqa: C901  [cadence-baseline: C901]
     """TD-234 (TD-177's design 4): the window's merged PRs whose squash commit carries no
     `Merged-by:` — merged around the procedure's step 5 line (the web UI, a bare forge merge command, a
     session on an older pin; git cannot say which). A detector, never a verdict. Only merges after
@@ -4364,7 +4366,7 @@ def merged_outside(root, results):  # noqa: ANN001, ANN201, C901  [cadence-basel
     return out
 
 
-def print_outside(mo):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def print_outside(mo: dict[str, Any] | None) -> None:
     if mo is None:
         print("merged outside step 5: n/a — no clone here to read")
         return
@@ -4477,7 +4479,7 @@ def _pr_result(pr: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]
     }
 
 
-def verdict(rows):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def verdict(rows: list[dict[str, Any]]) -> str:
     # Any unknown row makes the PR unknown: one passing row (and `pr` nearly always
     # passes) must not carry a CI that is still running to a green verdict (TD-041).
     st = {r["status"] for r in rows}
@@ -4488,7 +4490,7 @@ def verdict(rows):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return "pass"
 
 
-def since_date(spec):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def since_date(spec: str) -> str:
     m = re.fullmatch(r"(\d+)([hdw])", spec)
     if m:
         n, u = int(m.group(1)), m.group(2)
@@ -4506,7 +4508,7 @@ def since_date(spec):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201
 SINCE_LIMIT = 200
 
 
-def select_prs(args):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def select_prs(args: argparse.Namespace) -> list[int]:
     if args.pr:
         return [args.pr]
     if args.branch:
@@ -4530,7 +4532,7 @@ def print_text(results: list[dict[str, Any]]) -> None:
             print(f"  {r['status'].upper():7} {r['rule']:9} {r['detail']}")
 
 
-def acknowledged(results):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def acknowledged(results: list[dict[str, Any]]) -> list[int]:
     """The PRs whose every fail is an acknowledged one (TD-076): still a fail — the verdict
     and the exit code do not move — but nothing a session can act on, so a sweep reports
     them apart and a caller that acts on a repeated fail leaves them alone."""
@@ -4542,7 +4544,7 @@ def acknowledged(results):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, A
     return out
 
 
-def print_direct(direct):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def print_direct(direct: dict[str, Any] | None) -> None:
     if direct is None:
         print("direct commits: n/a — no clone here to read")
         return
@@ -4553,7 +4555,7 @@ def print_direct(direct):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, AN
         print("  a FAIL is a commit no carve-out covers, or one whose review says BLOCK: land any fix by a PR (cadence.md §4.6)")
 
 
-def layers_report():  # noqa: ANN201  [cadence-baseline: ANN201]
+def layers_report() -> tuple[dict[str, Any], Callable[[dict[str, Any]], str] | None]:
     """The person's cadence layers on this machine (TD-126, cadence §9.18): the rules the
     sessions here start under beside cadence.md. Reported, never a row — it judges no PR."""
     here = os.path.dirname(os.path.abspath(__file__))
@@ -4573,7 +4575,7 @@ def layers_report():  # noqa: ANN201  [cadence-baseline: ANN201]
         return {"error": f"{type(e).__name__}: {e}"}, None
 
 
-def write_whole(path, text):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def write_whole(path: str, text: str) -> None:
     """Write `text` to `path` whole: a temporary name beside it, then renamed over it."""
     tmp = f"{path}.tmp{os.getpid()}"
     try:
