@@ -381,6 +381,17 @@ lp set TD-040 --blocked-by "" --by Robin --override "Lee is away" >/dev/null 2>"
   || bad "v2 target (rc=$rc): $(cat "$TMP/err")"
 git -C "$TMP/tools" update-ref refs/remotes/origin/main "$m"
 
+# --- 8c) this repo's own board still v2, its covering item dated on no day of the calendar, so with no id (TD-522): the board half
+# is refused by name, and the entry is put back
+rm -rf "$BD"
+printf '# Board\n\nPeople: Robin, Sam\n\n## Needs the user\n\n- [ ] decide 2026-02-30 Go on this one? Context: TD-001 decision (Robin). Answers: Go (default) | Not yet\n' > "$B"
+cp -r "$L" "$TMP/l.before"
+out=$(lp set TD-001 --blocked-by "" --by Robin 2>"$TMP/err"); rc=$?
+[ $rc -eq 1 ] && [ -z "$out" ] && diff -r "$TMP/l.before" "$L" >/dev/null && grep -q "Go on this one.*has no id.*board.py split" "$TMP/err" \
+  && ok "an own v2 board's undated item: the lift is refused, the split named, the entry put back" \
+  || bad "undated own item (rc=$rc): out=$out $(cat "$TMP/err")"
+reset
+
 # --- 9) board_edit.py decide's two-file lift is attested the same way
 EDIT="$DC/files/scripts/board_edit.py"
 AO_MODE=grinder SHIFTLEAD_SESSION=s-me python3 "$EDIT" decide --board "$B" --id "$I2" \

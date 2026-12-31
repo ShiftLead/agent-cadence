@@ -624,9 +624,13 @@ class Roster:
     def resolve(self, item: str) -> dict:
         """{item, repo, root, source, state: archived | open | unresolved, resolved, why} for one ``<repo>#TD-NNN``,
         and status and successor for an archived one (``state()``)."""
-        repo, tid = XREPO_ITEM_RE.match(item).groups()
+        m = XREPO_ITEM_RE.match(item)
+        repo, tid = m.groups() if m else (None, None)
         out = {"item": item, "repo": repo, "root": None, "source": None, "state": "unresolved", "resolved": None,
                "why": ""}
+        if repo is None or tid is None:
+            out["why"] = f"{item!r} is not written as another repo's entry, `<repo>#TD-n`"
+            return out
         root, why = self._find(repo)
         if root is None or not root.is_dir():   # not on this machine: a roster line whose clone is gone, too (TD-421)
             out["why"] = why or f"its clone {root} is not on this machine"
@@ -746,7 +750,7 @@ def prose_wait_flags(ledger: str, archive: str, old: str | None = None) -> list[
         if old is not None else {}
     base = _base_ids(ledger, old)
     return [{"level": "info", "id": tid, "field": field, "kind": "prose-wait",
-             "standing": (field, _ref_key(ref)) in then.get(base.get(tid), set()),
+             "standing": (field, _ref_key(ref)) in then.get(base.get(tid, ""), set()),
              "text": (f"ℹ {tid}: its {field.capitalize()} field waits on {ref}, which its Blocked by does not name — "
                       "name it in Blocked by, where --pickable sees it archived (cadence.md §2.4)")}
             for tid, waits in prose_waits(ledger, archive).items() for field, ref in waits]
@@ -837,7 +841,7 @@ def ask_flags(ledger: str, archive: str, old: str | None = None) -> list[dict]:
     now = _bodies(ledger)
     gated = {e["id"] for e in LB.entries(ledger) if LB.parse_blocked(e["blocked_raw"] or "")[1]}
     return [{"level": "info", "id": tid, "field": "ask", "kind": "no-ask",
-             "standing": _same_body(then.get(base.get(tid)), now.get(tid), I.names(ledger)),
+             "standing": _same_body(then.get(base.get(tid, "")), now.get(tid), I.names(ledger)),
              "text": f"ℹ {tid} waits on the person ({why}) with no **Ask:** line in its body — one question a cold reader "
                      "can decide from; in a split ledger: " + (f"`ledger.py edit {tid} --section Ask --from FILE`" if tid in gated
                      else f"`ledger.py set {tid} --blocked-by \"<its blockers>, decision (<person>)\" --ask FILE`, with its gate")
@@ -1015,6 +1019,8 @@ def id_flags(ledger: Path, archive: Path, text: str, arch: str, ref: str) -> lis
     counter, or no ``origin`` remote, is judged by nothing, and a counter origin did not give is an ℹ line."""
     import ledger_next_id as X  # sibling SYNC script: the counter's reader (it imports this one)
     root, _, _ = _rel(ledger)
+    if root is None:
+        return []   # in no git work tree: no origin, so no counter to ask
     then, _ = _at_ref(ledger, ref, archive)
     before = LB.ids_held({f"{ref}:{ledger.name}#{i}": N.checked(t, f"{ref}:{ledger.name}")
                           for i, t in enumerate(then or ("", ""))})   # the package's id reader (TD-217)
@@ -1053,7 +1059,7 @@ def _code_spans(text: str) -> list[tuple[int, int]]:
         m = FENCE_RE.match(line)
         if m and opened is None:
             opened = (at, m.group(1))
-        elif m and m.group(1)[0] == opened[1][0] and len(m.group(1)) >= len(opened[1]) \
+        elif m and opened is not None and m.group(1)[0] == opened[1][0] and len(m.group(1)) >= len(opened[1]) \
                 and not line[m.end():].strip():   # CommonMark: the same char, at least as many, no info string
             spans.append((opened[0], at + len(line)))
             opened = None
@@ -1403,7 +1409,7 @@ class _Writer:
     origin/<default>`` reads it, and the refusals every writer shares."""
 
     def __init__(self, cmd: str, ledger: Path, io: tuple[LB.Ls, LB.Read], root: Path, rel: str,
-                 texts: tuple[str | None, str]) -> None:
+                 texts: tuple[str, str]) -> None:
         self.cmd, self.ledger, self.io, self.root, self.rel = cmd, ledger, io, root, rel
         self.ref = f"origin/{N.default_branch(root)}"
         # None: no such ref, so every entry counts as new; or, with why, one open() refuses to write against
@@ -1430,7 +1436,7 @@ class _Writer:
         root, rel, why = _rel(ledger)
         if root is None:
             return cls.say(cmd, why, 2)
-        w = cls(cmd, ledger, io, root, rel, read_pair(str(ledger), None, once))
+        w = cls(cmd, ledger, io, root, rel, LB.load(str(ledger), *once))   # a directory, as the first check here found
         # a write judged against part of its base would pass what the gate refuses, an archived entry lost or a
         # person's gate dropped, so where the ref is there and its ledger cannot be read no write is made (TD-489)
         if w.then is None and has_ref(root, w.ref):
@@ -1513,7 +1519,9 @@ class _Writer:
             if not m or item in had:
                 continue
             repo_root, _ = self.roster._find(m.group(1))
-            st = self.roster.state(repo_root, m.group(2), m.group(1)) if repo_root else {"missing": False}
+            if repo_root is None:   # not read here, so not known to be missing
+                continue
+            st = self.roster.state(repo_root, m.group(2), m.group(1))
             if st["missing"]:
                 pr, why = adding_pr(repo_root, (info := self.roster._repo(repo_root))["rel"], m.group(2), info["prefixes"])
                 if pr:
@@ -1889,7 +1897,7 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     at = {w.ledger / f"{judge_id}.md": text} if plan is None or not a.unnumbered else {Path(p): t for p, t in plan.changes.items()}
     if text is not None and w.refused_changes(judge_id, at, with_ids=False, notes=False, said=said):  # notes once, below
         codes.append(1)
-    if codes:
+    if codes or plan is None:   # no plan: its refusal is among the codes
         under = f" ({judge_id} above is provisional)" if len(codes) > judged and not given and not a.unnumbered else ""
         return w.say("new", f"{'' if a.id or a.unnumbered else 'no id was taken and '}nothing was written{under}", max(codes))
     if a.unnumbered:
@@ -1898,7 +1906,7 @@ def new(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     got = _given_take(w, a.id) if a.id else _take_ids(w, by=a.by)
     if isinstance(got, int):
         return got
-    tid, take = got if a.id else got[0]
+    tid, take = got[0] if isinstance(got, list) else got
     plan = None
     try:
         plan = planned(tid, take)
@@ -2191,7 +2199,7 @@ def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bo
     (``answers-unusable``) until its Lifts names one. 1 refused, 2 unusable, 4 the write failed. ``judge``: refused
     already, so judged for its other refusals and not written (TD-313)."""
     rest = {k: v for k, v in kw.items() if k != "today"}
-    out = path = None   # out: the whole edit, once made — what the gate and this script's own flags read
+    out, path = None, ""   # out: the whole edit, once made — what the gate and this script's own flags read
     try:
         led, base = w.lb_ledgers()
         path, archived = led.entry_file(tid)
@@ -2199,7 +2207,7 @@ def _set_answers(w: _Writer, tid: str, kw: dict, secs: dict[str, str], judge: bo
             raise LBL.Unusable(f"{tid} is archived ({path}): it is edited only once reopened")
         text = new = led.files[path]
         if rest.get("fields") or any(k in rest for k in ("title", "ask", "context")):
-            new = LBL.plan_edit(led, "set", tid, base=base, resolve=w.roster.resolver, **kw).changes.get(path, text)
+            new = _text_after(LBL.plan_edit(led, "set", tid, base=base, resolve=w.roster.resolver, **kw), path, text)
         declared = tuple(LB.declared(led.texts()[0])[0])
         for name in ("Lifts", "Answers"):  # each placed where the package puts a new section; Answers then reads first
             if name in secs:
@@ -2276,6 +2284,24 @@ def _set_text(led: "LBL.Ledger", tid: str, kw: dict) -> dict[Path, str] | None:
     except (LBL.Unusable, LB.Refused):
         return None
     return {Path(path): out}
+
+
+def _text_after(plan: "LBL.Plan", path: str, was: str) -> str:
+    """The text of the entry at ``path`` once ``plan`` is made: ``was`` where the plan leaves the file alone. Unusable where
+    the plan removes the file, which no edit of an entry in its place does."""
+    text = plan.changes.get(path, was)
+    if text is None:
+        raise LBL.Unusable(f"{path}: the edit would remove the file it is to change")
+    return text
+
+
+def _item_id(item: "LB.BoardItem") -> str:
+    """The board item's id, by which the board writer finds it. Refused where it has none: a v2 board's item with no
+    readable date, on a board that writer does not write."""
+    if item.id is None:
+        raise LB.Refused(f"the board item {item.words[:80]!r} has no id, since its board is still v2 and no date of it can be "
+                         "read: split the board first (board.py split)")
+    return item.id
 
 
 def _lb_plan(w: _Writer, cmd: str, tid: str, kw: dict, notes: bool = True) -> "LBL.Plan | int":
@@ -2495,7 +2521,7 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
         return 1
     if pick is not None and pick[0] == own:
         item = pick[1]
-        after = _parts_after(led, item, {path: plan.changes.get(path, text)})
+        after = _parts_after(led, item, {path: _text_after(plan, path, text)})
         if not LB.closes(item, label, after):   # it still asks about other parts: answered, left open
             plan = _lb_plan(w, "set", tid, {**kw, "suffix": "shared board item left open"})
             if isinstance(plan, int):
@@ -2523,7 +2549,7 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
         return 0
     board = str(w.root / BOARD_REL)
     try:
-        bplan = LBB.plan_edit(board, "decide", item.id, answer=label, by=by, board_only=True, ledger=str(w.ledger))
+        bplan = LBB.plan_edit(board, "decide", _item_id(item), answer=label, by=by, board_only=True, ledger=str(w.ledger))
         written = LBB.apply(bplan)
     except (LB.Refused, LBL.Unusable, OSError) as e:
         try:
@@ -2621,7 +2647,7 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
                 undo[f] = LBB.fs_read(f) if os.path.exists(f) else None
         LBB.apply(bplan)
     me = I.spell(_num(tid), I.prefix(tid))
-    said = " ".join((why if b else override).split())
+    said = " ".join(((why if b else override) or "").split())   # never empty: the plan above refuses either without its why
     day = datetime.now().astimezone().date()   # a board date is the person's local day
     adds: dict[int, list[dict]] = {}   # board index -> the items to file there, in order
     if b:
@@ -2640,7 +2666,7 @@ def _set_moved(w: _Writer, tid: str, fields: dict, by: str, gate: str, to: str |
     try:
         LBL.apply(plan)
         for it in items:   # by id: a close moves the item's file into archive/ (v3.0)
-            board_apply(LBB.plan_edit(board, "done", it.id, why=done_why))
+            board_apply(LBB.plan_edit(board, "done", _item_id(it), why=done_why))
         for spec in adds.get(0, []):
             board_apply(LBB.plan_add(board, spec.pop("text"), **spec))
         for i in sorted(roots):
@@ -2961,8 +2987,9 @@ def renumber(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             p = LBL.plan_renumber(led, a.old, tid, take=take, base=base, resolve=w.roster.resolver,
                                   today=w.today)
             dst = p.info["moved"]["to"]   # a Taken by the old id carried names another take: dropped
-            if "taken by" in (LB.entries(p.changes[dst])[0]["fields"] if LB.entries(p.changes[dst]) else {}):
-                p.changes[dst] = LB.edit_entry(p.changes[dst], "set", fields={"Taken by": ""})
+            text = _text_after(p, dst, "")
+            if "taken by" in (LB.entries(text)[0]["fields"] if LB.entries(text) else {}):
+                p.changes[dst] = LB.edit_entry(text, "set", fields={"Taken by": ""})
             return p
         except LBL.Unusable as e:
             return w.say("renumber", str(e), 2)
