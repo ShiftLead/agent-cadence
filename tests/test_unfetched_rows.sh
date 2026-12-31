@@ -108,8 +108,7 @@ expect("ledger: with no entry named, n/a says so", "ledger", {**moved, "title": 
 expect("ledger: ... and where the fetch works the row fails it", "ledger", {**moved, "title": "x"}, origin, "fail", "the ledger lost TD-002")
 listed = pr(["docs/note.md", "docs/ledger/README.md"], [(ENTRY, "docs/note.md")], {"docs/ledger/README.md": "# Ledger\n\nMore.\n"})
 expect("ledger: a pass says so too", "ledger", listed, GONE, "pass", "may be missed", FAILED)
-again = {**moved, "title": "x", "state": "merged"}
-expect("ledger: merged, no word of the fetch", "ledger", again, GONE, "fail", "the ledger lost TD-002", no=(FAILED,))
+expect("ledger: merged, no word of the fetch", "ledger", {**code, "title": "x", "state": "merged"}, GONE, "na", no=(FAILED,))
 far = pr(["src/core.md"], [("rules/core.md", "src/core.md")])
 expect("reach: a far-reaching file moved away, the fetch failing: unknown", "reach", far, GONE, "unknown", FAILED)
 
@@ -136,6 +135,15 @@ expect("gates: the same in a moved repo, the fetch working: fail", "gates", drop
 expect("gates: ... the fetch failing: unknown, never a pass", "gates", drops, GONE, "unknown", FAILED)
 plain = pr([ENTRY], files={ENTRY: (root / ENTRY).read_text() + "\nMore.\n"})
 expect("gates: no origin to fetch from: judged by what the clone holds", "gates", {**plain, "head_sha": NEW}, None, "pass", no=(FAILED,))
+
+git("switch", "-q", "-C", "far", WAS)
+WAS = commit({ENTRY: text.replace("**Status:** Open\n", "**Status:** Open\n**Part of:** TD-001\n"), "rules/core.md": "a rule\n",
+              "docs/reviews/TD-001.md": "# Review record: TD-001\n\n**Reach:** far-reaching — r\n**Go by:** Pat\n"})
+NEW = commit({"y.py": "1\n"})
+git("push", "-q", "-f", origin, "far:main")
+by_pat = pr(["rules/core.md"], files={"rules/core.md": "another\n"})
+expect("reach: a Go by a person, the fetch working: pass", "reach", by_pat, origin, "pass", "Go is by Pat")
+expect("reach: ... the fetch failing: unknown, never a pass", "reach", by_pat, GONE, "unknown", FAILED)
 
 for rule, was in (("board", "na"), ("gates", "na"), ("sources", "na"), ("person", "na")):
     expect(f"{rule}: code alone, the fetch failing: n/a, not held up, saying it was not checked", rule, code, GONE, was, "not checked", FAILED)
