@@ -15,7 +15,7 @@
  "waits": null,
  "verdicts": {},
  "history": [],
- "closed_at": null,
+ "closed_at": "2026-12-31T23:01:02Z",
  "due": "2026-12-31T22:40:24Z",
  "question": "5c3dfba73fe63d86",
  "words": {
@@ -52,5 +52,6 @@
   "given": [
    "2026-12-31: gate lifted: decision (Paul) \u2014 by Paul; answer \"Split it, clean-up first\""
   ]
- }
+ },
+ "closed_holder": null
 }
