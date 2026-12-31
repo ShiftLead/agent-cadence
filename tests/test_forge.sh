@@ -659,8 +659,9 @@ out=$(cd "$R" && CADENCE_FORGE=gitea python3 "$S/forge.py" has-cli o/r 2>&1); rc
 out=$(cd "$R" && CADENCE_FORGE=none bash "$S/adopt_repo_settings.sh" 2>&1); rc=$?
 [ $rc = 2 ] && grep -q "origin is not a GitHub repo" <<< "$out" && ok "15l forge=none: adopt_repo_settings.sh says what it did" || bad "15l rc=$rc: $out"
 # the documents that tell a person what to set name both
-for f in files/docs/cadence.md files/docs/cadence.toml files/docs/procedures/cadence.md files/docs/procedures/stranded-work.md files/docs/cadence-changes.md files/scripts/cadence_config.py README.md; do
-  grep -q bitbucket "$DC/$f" && grep -q gitea "$DC/$f" && grep -q Forgejo "$DC/$f" && ok "15m $f names bitbucket and gitea, Forgejo's value too" || bad "15m $f"
+D="$DC/files/docs"
+for f in "$D/cadence.md" "$D/cadence.toml" "$D/procedures/cadence.md" "$D/procedures/stranded-work.md" "$D/cadence-changes.md" "$S/cadence_config.py" "$DC/README.md"; do
+  grep -q bitbucket "$f" && grep -q gitea "$f" && grep -q Forgejo "$f" && ok "15m ${f##*/files/} names bitbucket and gitea, Forgejo's value too" || bad "15m ${f##*/files/}"
 done
 
 echo "$PASS passed, $FAIL failed"
