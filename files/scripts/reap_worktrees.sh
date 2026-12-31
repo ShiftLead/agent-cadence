@@ -82,24 +82,33 @@
 # made, or git itself while it makes one (`initializing`, which an interrupted `git worktree
 # add` leaves behind). This script removes none that is locked and lifts no lock. It does not
 # judge from the reason whether the owner has gone: each tool words its own, and may change
-# it. Under a worktree whose work has landed and that is clean, the report gives the reason as
-# git does, `locked: <reason>`, in quotes and escapes where it holds an odd character.
+# it. Under every locked worktree the report gives the reason as git does, `locked: <reason>`,
+# in quotes and escapes where it holds an odd character.
 #
-# A lock can outlive whoever set it, and then the worktree stays until a person clears it. A
-# session leaves that to the person. By hand:
+# A lock can outlive whoever set it, and then the worktree stays until someone clears it by
+# hand: whoever set the lock, or the person, once whoever set it is done with the worktree. A
+# process number in a reason is no proof of that: numbers are used again, and one from a
+# container or another machine means nothing here.
 #
 #   git worktree list --porcelain        # every worktree, with `locked <reason>`
-#   git -C <path> status --ignored       # what is in it: removing it deletes that
-#   git worktree unlock <path>           # once whoever set the lock is done with it
+#   git worktree unlock <path>
 #
-# After that the next run judges it as any other, or remove it now with `git worktree remove
-# <path>`, which also clears one whose directory is gone. A process number in a reason is no
-# proof by itself: numbers are used again, and one from a container or another machine means
-# nothing here. An unfinished checkout shows its files as deleted, those already written as
-# untracked too, and git refuses to remove it: only once every untracked path is one of the
-# commit's own files, add a single `--force`. Never use `remove -f -f`, which git's own message offers:
-# it skips the lock and deletes unsaved work. Never `git worktree prune` for this where
-# containers share the repo (WHY NOT A CRON, above).
+# Best stop there: the next run judges it as any other, and --reap removes it only if it passes
+# every check. It keeps one with no branch, or with no directory. To remove one yourself, look
+# first at what goes with it, in this order:
+#
+#   git -C <path> status --ignored --untracked-files=all          # files saved nowhere else
+#   git -C <path> log --oneline HEAD --not --branches --remotes   # commits on no branch: give them one
+#   scripts/hydrate_worktree.sh --dehydrate <path>                # where other repos are nested in it: if it fails, stop
+#   git worktree remove <path>
+#
+# - No directory: `git worktree remove` clears the record. First be sure that it is gone, and
+#   not just out of sight: where containers share the repo, a worktree made on one side looks
+#   gone from the other (WHY NOT A CRON, above). `git worktree prune` drops every such one.
+# - An add that was interrupted (`initializing`): files read as deleted, and those already
+#   written as untracked too. `git -C <path> reset` makes the status true. If it then shows
+#   only deleted files (` D`), no file is lost, and `git worktree remove --force <path>` removes it.
+# - Never `remove -f -f`, which git's own message offers: it skips the lock and deletes unsaved work.
 #
 # IGNORED FILES ARE SCRATCH TOO (TD-054)
 # --------------------------------------
@@ -645,7 +654,7 @@ judge() {
     if [[ -n "$in_use" && "$clean" == "yes" && ( "$landed" == "yes" || "$landed" == "since" ) ]]; then
         row+="      in use by: $in_use"$'\n'
     fi
-    if [[ "$unlocked" == "no" && "$clean" == "yes" && ( "$landed" == "yes" || "$landed" == "since" ) ]]; then
+    if [[ "$unlocked" == "no" ]]; then
         row+="      locked: ${reason:-no reason given}"$'\n'
     fi
     rows[i]="$row"

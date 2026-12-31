@@ -238,15 +238,21 @@ grep -qxF '      locked: "two\nlines\tand \033[31mred"' <<< "$out" && [ -d "$TMP
 mkwt r9 open 'echo x > open.txt; git add -A; git commit -qm "not landed"'
 git -C "$TMP/r9" worktree lock --reason "still at work" "$TMP/r9/.claude/worktrees/open"
 out=$(report r9)
-grep -q "unlocked=no" <<< "$(verdict_for "$out" open)" && ! grep -q "still at work" <<< "$out" \
-    && ok "work that has not landed is kept anyway: its lock's reason is not given" || bad "reason on unlanded work: $out"
+grep -A1 "^  open .*landed=no .*unlocked=no" <<< "$out" | grep -qxF "      locked: still at work" \
+    && ok "the lock's reason is given for work that has not landed too" || bad "lock reason on unlanded work: $out"
+# What an interrupted add leaves: a lock of git's own, and here no directory.
+mkwt r9 gone; git -C "$TMP/r9" worktree lock --reason initializing "$TMP/r9/.claude/worktrees/gone"; rm -rf "$TMP/r9/.claude/worktrees/gone"
+out=$(report r9)
+grep -A1 "^  gone .*unlocked=no" <<< "$out" | grep -qxF "      locked: initializing" \
+    && ok "a lock's reason is given for a worktree with no directory" || bad "lock reason with no directory: $out"
+git -C "$TMP/r9" worktree unlock "$TMP/r9/.claude/worktrees/gone"; git -C "$TMP/r9" worktree unlock "$TMP/r9/.claude/worktrees/open"
 # Unlocked by hand, as the help says, it is judged as any other.
 git -C "$TMP/r9" worktree unlock "$TMP/r9/.claude/worktrees/locked"
 out=$(report r9 --reap)
 [ ! -d "$TMP/r9/.claude/worktrees/locked" ] && ! grep -q "      locked:" <<< "$out" \
     && ok "once unlocked by hand, --reap removes it" || bad "unlocked by hand, and still there: $out"
 out=$(bash "$SCRIPT" --help 2>&1)
-grep -qF "git worktree unlock <path>" <<< "$out" && grep -qF "Never use \`remove -f -f\`" <<< "$out" && ! grep -qF "nothing clears it" <<< "$out" \
+grep -qF "git worktree unlock <path>" <<< "$out" && grep -qF "Never \`remove -f -f\`" <<< "$out" && ! grep -qF "nothing clears it" <<< "$out" \
     && ok "the help says how to clear a lock by hand" || bad "the help on locks"
 
 # --- 10. a missing session registry stops nothing: the processes answer (TD-493)
