@@ -232,9 +232,16 @@ within() {
     if command -v timeout >/dev/null 2>&1; then timeout "$left" "$@"; else "$@"; fi
 }
 
+# Git starts a hook with GIT_DIR set when the merge ran in a linked worktree, and GIT_DIR wins over
+# `git -C <path>`: every row would be read from that one worktree's branch, commit and index (TD-508).
+# So git's own list of the variables that name a repo goes, for this script and all it starts. The two
+# that carry configuration stay, as git keeps them for a submodule: a safe.directory can come that way.
+unset $(git rev-parse --local-env-vars | grep -vxE 'GIT_CONFIG_(PARAMETERS|COUNT)')
+
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TOP="$(git rev-parse --show-toplevel 2>/dev/null)" && TOP="$(cd "$TOP" && pwd -P)"
-CLONE_ROOT="$(cd "$(dirname "$(git rev-parse --git-common-dir)")" && pwd)" || exit 0
+COMMON="$(git rev-parse --git-common-dir 2>/dev/null)" || { echo "not in a git repository git can read: no worktree was looked at" >&2; exit 2; }
+CLONE_ROOT="$(cd "$(dirname "$COMMON")" && pwd)" || exit 0
 cd "$CLONE_ROOT" || exit 0
 
 # Sibling scripts come from the MAIN checkout, never from the worktree this copy
