@@ -3568,22 +3568,25 @@ def check_clean_up(held: list[Fault], books: Books, title: str) -> int:
     return 0
 
 
-def show_finished(lint: dict, beside: list[str]) -> None:
-    """The one line where nothing is recorded, with the ids of the clean-up entries still open."""
-    off = [t for t in cadence_config.LINT_TIERS if t not in lint["tiers"]]
-    print("lint.py: the clean-up is finished: no fault is recorded"
-          + (f"; the tiers still off: {', '.join(off)}" if off else "")
-          + (f"; {some(beside)} is still open: archive it" if beside else ""))
-
-
-def show_turned_off(why: str, held: list[Fault], beside: list[str], books: Books) -> None:
-    """The one line where the repo has turned the clean-up off and faults are recorded (TD-425)."""
+def no_piece(lint: dict, held: list[Fault], beside: list[str], books: Books) -> bool:
+    """Whether there is no piece to cut, and then its one line: nothing is recorded, or the repo has turned the clean-up off
+    (TD-425). `beside` is the ids of the clean-up entries still open."""
+    if not held:
+        off = [t for t in cadence_config.LINT_TIERS if t not in lint["tiers"]]
+        print("lint.py: the clean-up is finished: no fault is recorded"
+              + (f"; the tiers still off: {', '.join(off)}" if off else "")
+              + (f"; {some(beside)} is still open: archive it" if beside else ""))
+        return True
+    if lint["clean-up"] == "on":
+        return False
+    more = ""
     if beside:
         more = (f"; {some(beside)} is still open: archive it with `ledger.py archive --dropped`, saying the clean-up was turned off, "
-                  "or, where somebody is working it, finish it and file no next")
-    else:
-        more = f"; {books.why}, so an open clean-up entry there is not named" if books.one_file else ""
-    print(f"lint.py: the clean-up is turned off here: {' '.join(why.split())}; recorded faults: {len(held)}{more}")
+                "or, where somebody is working it, finish it and file no next")
+    elif books.one_file:
+        more = f"; {books.why}, so an open clean-up entry there is not named"
+    print(f"lint.py: the clean-up is turned off here: {' '.join(lint['clean-up-why'].split())}; recorded faults: {len(held)}{more}")
+    return True
 
 
 def all_recorded(root: str, tool: Ruff | None, js: Eslint | None, report: Report) -> list[Fault]:
@@ -3626,11 +3629,7 @@ def next_piece(root: str, check: bool) -> int:
     held = all_recorded(root, tool if tool.has_code() else None, js, report)
     books = Books.read(root)
     beside = [e["id"] for e in books.clean_ups()]
-    if not held:
-        show_finished(lint, beside)
-        return 0
-    if lint["clean-up"] == "off":
-        show_turned_off(lint["clean-up-why"], held, beside, books)
+    if no_piece(lint, held, beside, books):
         return 0
     steps = {t: [f for f in held if step_of(tool, js, f.code) == t] for t in STEPS}
     tier = next(t for t, faults in steps.items() if faults)
