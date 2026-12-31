@@ -32,7 +32,7 @@
 #            be on a remote — see SUBMODULES
 #   idle     no process works in it: a session of any tool and any login, a shell, an
 #            editor, a server — see IN USE
-#   unlocked Claude Code locks worktrees it created; a lock means someone owns it
+#   unlocked no lock holds it, whoever set it and however old it is — see LOCKS
 #   nested   nothing inside it belonging to ANOTHER repo holds unsaved work
 #
 # IN USE (TD-493)
@@ -76,16 +76,42 @@
 # the column reads `n/a` and nothing changes, which is correct, because without
 # that script nothing creates nested worktrees in the first place.
 #
-# A lock outlives the session that took it — a crashed or SIGKILLed creator
-# leaves one behind, and nothing clears it, so that worktree is unreapable
-# forever and reports unlocked=no with a live-looking reason. Check the reason
-# before overriding, then release it by hand:
+# LOCKS (TD-507)
+# --------------
+# git lets anyone lock a worktree, with a reason or none: a person, a coding tool on one it
+# made, or git itself while it makes one (`initializing`, which an interrupted `git worktree
+# add` leaves behind). This script removes none that is locked and lifts no lock. It does not
+# judge from the reason whether the owner has gone: each tool words its own, and may change
+# it. Under every locked worktree the report gives the reason as git does, `locked: <reason>`,
+# in quotes and escapes where it holds an odd character.
 #
-#   git worktree list --porcelain | grep -A2 '^worktree .*<topic>'   # see the reason
+# A lock can outlive whoever set it, and then the worktree stays until someone clears it by
+# hand: whoever set the lock, or the person, once whoever set it is done with the worktree. A
+# process number in a reason is no proof of that: numbers are used again, and one from a
+# container or another machine means nothing here.
+#
+#   git worktree list --porcelain        # every worktree, with `locked <reason>`
 #   git worktree unlock <path>
 #
-# The reason names the session and pid that took it; if that pid is gone (see
-# cadence.md §1 on live-but-unattended sessions), the lock is a corpse.
+# Best stop there: the next run judges it as any other, and --reap removes it only if it passes
+# every check. It keeps one with no branch, or with no directory. To remove one yourself, look
+# first at what goes with it, in this order:
+#
+#   git -C <path> status --ignored --untracked-files=all          # files saved nowhere else
+#   git -C <path> log --oneline HEAD --not --branches --remotes   # commits on no branch: give them one
+#   scripts/hydrate_worktree.sh --dehydrate <path>                # where other repos are nested in it: if it fails, stop
+#   git worktree remove <path>
+#
+# - No directory: `git worktree remove` clears the record. First be sure that it is gone, and
+#   not just out of sight: where containers share the repo, a worktree made on one side looks
+#   gone from the other (WHY NOT A CRON, above). `git worktree prune` drops every
+#   unlocked one that looks so.
+# - An add that was interrupted (`initializing`): files read as deleted, and those already
+#   written as untracked too. `git -C <path> reset` makes the status true. (Where it says that
+#   `index.lock` exists, and no git process is at work there, delete that file and run it again.)
+#   If the first command of the list then shows only deleted files (` D`), no file is lost, and
+#   `git worktree remove --force <path>` removes it.
+# - Never `remove -f -f`, which git's own message offers: it skips the lock and deletes unsaved work.
 #
 # IGNORED FILES ARE SCRATCH TOO (TD-054)
 # --------------------------------------
@@ -285,11 +311,12 @@ BASE="origin/$(default_branch .)"
 # origin/main is already current and a network call would slow every pull.
 [[ $QUIET -eq 0 ]] && git fetch -q origin 2>/dev/null
 
-# Which worktree paths does Claude Code hold a lock on? Upstream's TD-26: the
-# session that CREATED a worktree locks it, and the lock reason names it.
+# Which worktrees are locked, whoever set the lock, and why (header: LOCKS): a line
+# `<reason>\t<path>` for each. git quotes a reason with a control character in it, a tab
+# or a newline too, so the first tab ends the reason.
 LOCKED="$(git worktree list --porcelain | awk '
-    /^worktree /  { p = substr($0, 10) }
-    /^locked/     { print p }
+    /^worktree /      { p = substr($0, 10) }
+    /^locked( |$)/    { print substr($0, 8) "\t" p }
 ')"
 
 # Which process works in which directory (header: IN USE), from the session adapter,
@@ -507,7 +534,7 @@ at_of() { git -C "$1" rev-parse HEAD --abbrev-ref HEAD 2>/dev/null | tr '\n' ' '
 # judge <n>: every check but landed on the n-th worktree, and its row and verdict.
 wt_path=(); wt_real=(); wt_branch=(); wt_landed=(); wt_at=(); rows=()
 judge() {
-    local i="$1" n b row="" in_use="" blockers subblockers clean idle unlocked nested nested_pid verdict dirt ask
+    local i="$1" n b row="" in_use="" reason="" blockers subblockers clean idle unlocked nested nested_pid verdict dirt ask
     path="${wt_path[$i]}"; path_real="${wt_real[$i]}"; branch="${wt_branch[$i]}"; landed="${wt_landed[$i]}"
 
     # clean: untracked scratch counts, because reaping it destroys it.
@@ -573,7 +600,9 @@ judge() {
     fi
 
     unlocked="yes"
-    grep -qxF "$path" <<< "$LOCKED" && unlocked="no"
+    while IFS= read -r n; do
+        [[ -n "$n" && "${n#*$'\t'}" == "$path" ]] && { unlocked="no"; reason="${n%%$'\t'*}"; }
+    done <<< "$LOCKED"
 
     # nested: does this worktree contain another repo's worktree holding work
     # that removing it would destroy? See the header — neither `clean` nor `git
@@ -627,6 +656,9 @@ judge() {
     fi
     if [[ -n "$in_use" && "$clean" == "yes" && ( "$landed" == "yes" || "$landed" == "since" ) ]]; then
         row+="      in use by: $in_use"$'\n'
+    fi
+    if [[ "$unlocked" == "no" ]]; then
+        row+="      locked: ${reason:-no reason given}"$'\n'
     fi
     rows[i]="$row"
 }

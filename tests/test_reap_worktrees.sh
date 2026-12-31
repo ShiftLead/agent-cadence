@@ -220,7 +220,40 @@ if grep -q "unlocked=no" <<< "$(verdict_for "$out" locked)" && [ -d "$TMP/r9/.cl
 else
     bad "lock did not block reaping: $(verdict_for "$out" locked)"
 fi
+# The report says why it is locked (TD-507), whoever set the lock, and reads nothing into the
+# reason: each of these survives --reap, one that names a process that is not there among them.
+relock() { git -C "$TMP/r9" worktree unlock "$TMP/r9/.claude/worktrees/locked"
+           git -C "$TMP/r9" worktree lock "$@" "$TMP/r9/.claude/worktrees/locked"; }
+for reason in "claude session foo (pid 1 start 1)" "agent-cadence: foo (pid 999999999 start 1)" "initializing" "keep: Ann's demo"; do
+    relock --reason "$reason"; out=$(report r9 --reap)
+    grep -qxF "      locked: $reason" <<< "$out" && [ -d "$TMP/r9/.claude/worktrees/locked" ] \
+        && ok "locked worktree: kept, and the report says '$reason'" || bad "lock reason '$reason': $out"
+done
+relock; out=$(report r9 --reap)
+grep -qxF "      locked: no reason given" <<< "$out" && [ -d "$TMP/r9/.claude/worktrees/locked" ] \
+    && ok "a lock with no reason keeps it too, and the report says there is none" || bad "lock with no reason: $out"
+relock --reason $'two\nlines\tand \e[31mred'; out=$(report r9 --reap)
+grep -qxF '      locked: "two\nlines\tand \033[31mred"' <<< "$out" && [ -d "$TMP/r9/.claude/worktrees/locked" ] \
+    && ok "a reason with control characters is one line, escaped" || bad "odd lock reason: $out"
+mkwt r9 open 'echo x > open.txt; git add -A; git commit -qm "not landed"'
+git -C "$TMP/r9" worktree lock --reason "still at work" "$TMP/r9/.claude/worktrees/open"
+out=$(report r9)
+grep -A1 "^  open .*landed=no .*unlocked=no" <<< "$out" | grep -qxF "      locked: still at work" \
+    && ok "the lock's reason is given for work that has not landed too" || bad "lock reason on unlanded work: $out"
+# What an interrupted add leaves: a lock of git's own, and here no directory.
+mkwt r9 gone; git -C "$TMP/r9" worktree lock --reason initializing "$TMP/r9/.claude/worktrees/gone"; rm -rf "$TMP/r9/.claude/worktrees/gone"
+out=$(report r9)
+grep -A1 "^  gone .*unlocked=no" <<< "$out" | grep -qxF "      locked: initializing" \
+    && ok "a lock's reason is given for a worktree with no directory" || bad "lock reason with no directory: $out"
+git -C "$TMP/r9" worktree unlock "$TMP/r9/.claude/worktrees/gone"; git -C "$TMP/r9" worktree unlock "$TMP/r9/.claude/worktrees/open"
+# Unlocked by hand, as the help says, it is judged as any other.
 git -C "$TMP/r9" worktree unlock "$TMP/r9/.claude/worktrees/locked"
+out=$(report r9 --reap)
+[ ! -d "$TMP/r9/.claude/worktrees/locked" ] && ! grep -q "      locked:" <<< "$out" \
+    && ok "once unlocked by hand, --reap removes it" || bad "unlocked by hand, and still there: $out"
+out=$(bash "$SCRIPT" --help 2>&1)
+grep -qF "git worktree unlock <path>" <<< "$out" && grep -qF "Never \`remove -f -f\`" <<< "$out" && ! grep -qF "nothing clears it" <<< "$out" \
+    && ok "the help says how to clear a lock by hand" || bad "the help on locks"
 
 # --- 10. a missing session registry stops nothing: the processes answer (TD-493)
 # In a container whose logins are kept elsewhere there is no ~/.claude/sessions/, and
