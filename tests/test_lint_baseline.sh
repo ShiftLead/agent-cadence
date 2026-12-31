@@ -270,6 +270,16 @@ for c in 'ruff: noqa' 'flake8: noqa'; do   # at the end of a line of code ruff o
   is src/a.py "import os  # $c$F401" "10g the fault beside a # $c that excuses nothing is recorded"; passes "10g and passes"
 done
 
+# with preview on a stale one may be written by its rule's name, and goes by that (TD-505)
+repo 'tiers = "bug, dead"'; own 'preview = true' | put ruff.toml; save x
+for c in file-ignore disable ignore; do same "by name, $c" "# ruff: $c[redefined-while-unused]\nX = 1\n" 'X = 1\n'; done
+same "a name goes and a code stays" '# ruff: file-ignore[redefined-while-unused, F401] why\nimport os\n' '# ruff: file-ignore[F401] why\nimport os\n'
+same "a code goes and a name stays" '# ruff: file-ignore[F811, unused-import] why\nimport os\n' '# ruff: file-ignore[unused-import] why\nimport os\n'
+same "a name goes from a disable and its enable" '# ruff: disable[redefined-while-unused, unused-import]\nimport os\n# ruff: enable[redefined-while-unused, unused-import]\n' '# ruff: disable[unused-import]\nimport os\n# ruff: enable[unused-import]\n'
+same "a rule by its name and its code is named once" '# ruff: file-ignore[unused-import, F401]\nimport os\n' '# ruff: file-ignore[F401]\nimport os\n'
+same "a name written twice stays once" '# ruff: file-ignore[unused-import, unused-import]\nimport os\n' '# ruff: file-ignore[unused-import]\nimport os\n'
+printf '# ruff: file-ignore[redefined-while-unused]\nX = 1\n' | put src/a.py; run; says '(unused: `redefined-while-unused`)' && ok "10i the fault names it as it is written" || bad "10i"
+
 repo 'tiers = "bug, dead"'; run --baseline; put src/a.py <<< $'# ruff: noqa: F401F811\nimport os'; run --fix-stale
 is src/a.py $'# ruff: noqa: F401\nimport os' "10h of two codes joined to one another the stale one alone goes (TD-463)"
 
