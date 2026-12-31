@@ -1,6 +1,6 @@
 # ADR 2026-12-31: the lock Claude Code puts on a worktree stops protecting it once its session has ended
 
-**Status:** proposed, and held. **The author now recommends not building it:** a trial after round 8 showed that Claude Code releases these locks itself (Context). Round 8's design review called nothing build-changing; the trial of its first finding made that one so (F87). The closing fact-check and the judge have not run, since the trial changes the question, and no review has read the trial. An earlier design, with a command that locks a worktree for a session, ended its five rounds on a counted **Hold: split or narrow**. Paul's answer of 2026-12-31 was *Split it, clean-up first*, and this is the clean-up alone. The command is TD-525. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md`, which is in this repo's `[far-reaching]`), so the Go is the person's. Record: `docs/reviews/TD-507.md`; in plain words, `docs/synopses/TD-507.md`.
+**Status:** proposed, and held. **The author now recommends not building it:** a trial after round 8 showed that Claude Code releases these locks itself (Context). Round 8's design review called nothing build-changing; the trial of its first finding made that one so (F87). The closing fact-check read the trial's evidence and upheld it. An earlier design, with a command that locks a worktree for a session, ended its five rounds on a counted **Hold: split or narrow**. Paul's answer of 2026-12-31 was *Split it, clean-up first*, and this is the clean-up alone. The command is TD-525. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md`, which is in this repo's `[far-reaching]`), so the Go is the person's. Record: `docs/reviews/TD-507.md`; in plain words, `docs/synopses/TD-507.md`.
 **Date:** 2026-12-31
 **Related:** TD-507 (this design); TD-524 (its build); TD-525 (the command, a later piece of work with a design of its own); TD-492 and TD-493 (a worktree is in use when a process works in it: the design and its build, both landed); cadence.md §1.2, §1.5, §1.9.
 
@@ -20,10 +20,12 @@ What was tried on 2026-12-31 (Linux, git 2.48.1, Claude Code 2.1.358), in a thro
 
 - An interactive session left open released the locks of ended sessions 622 seconds after it started, in both runs where a sweep was due. In the run that had one, it left alone a lock whose process still ran.
 - A sweep covers the repo its session is in. A lock of an ended session in a second repo stayed.
-- Sweeps are spaced out for the whole login, by the time in `.last-cleanup` in its folder. A session started a minute or two after one had run made none in 700 seconds; with that time set two days back, one ran. How long the space is was not found.
+- Sweeps are spaced out for the whole login, by the time in `.last-cleanup` in its folder. A session started 25 seconds after one had run made none in 700 seconds; with that time set two days back, one ran. How long the space is was not found.
 - A short `-p` run made none. Claude Code's own messages say that it skips a repo whose root is not trusted; that was not tried.
 
-So what is left for this design is a repo where no session stays open for ten minutes when a sweep is due, and versions of Claude Code without the sweep. Once a lock is released, the clean-up removes the worktree as it does today.
+- What the trial does not show: it had a dummy key and no network, so a switch that Anthropic sets from its servers stood at its default. One message was typed into each session, and failed. The process of the lock left alone was a `sleep`, and that lock and the one in the second repo were set by hand on worktrees Claude Code had made.
+
+Among what is left for this design: a repo where no session stays open for ten minutes when a sweep is due, versions of Claude Code without the sweep, more locks than one sweep takes (its messages name a limit), and settings that make it skip its sweep. How many real locks that is was not measured. Once a lock is released, the clean-up removes the worktree as it does today.
 
 On the person's machine no worktree holds a lock of Claude Code's, since ShiftLead makes its sessions' worktrees with plain git. Five worktrees of one repo hold git's own lock, *initializing*, left by an add that did not finish. All five have no branch. Four have no directory, and the fifth is a complete, clean checkout.
 
@@ -31,7 +33,7 @@ The post-merge hook only reports. Nothing is removed until someone runs `--reap`
 
 ## Options
 
-1. **Do nothing but correct the script's help**, which says that nothing clears such a lock. Claude Code releases most, and a person unlocks the rest by hand. **Recommended since the trial.**
+1. **Do nothing but correct the script's help**, which says that nothing clears such a lock. Claude Code releases them where a session stays open long enough when a sweep is due, and a person unlocks the rest by hand. TD-524 is then cut down to that correction. **Recommended since the trial.**
 2. **The clean-up reads Claude Code's lock as released once the process it names has gone.**
 3. **That, and a command that makes a worktree and locks it for a session.** This was the earlier design. The fault the command cures is small and no case of it is known, and its rounds did not settle.
 4. **A lock older than some number of days counts as released.** It needs no look at a process, but a session can run for weeks, and a day-old lock of a session that has ended would still stand.
@@ -86,11 +88,11 @@ So a session needs no way to tell whose a lock is. The earlier design gave it on
 
 ### 5. What it does not see
 
-- **A resumed session** is a new process, so its old locks are released. In a worktree it works in, its process protects it (TD-493), or, where it is another user's and hides its directory, no lock is released at all while it runs (section 1). A second worktree that Claude Code locked, a subagent's for instance, is then protected only while a command runs in it. **That is less than today**, when the old lock stands for good. An ended session and one that will be resumed cannot be told apart from outside.
+- **A resumed session** is a new process, so its old locks are released. In a worktree it works in, its process protects it (TD-493), or, where it is another user's and hides its directory, no lock is released at all while it runs (section 1). A second worktree that Claude Code locked, a subagent's for instance, is then protected only while a command runs in it. **That is less than today**, when the old lock stands until a sweep of Claude Code's own releases it. An ended session and one that will be resumed cannot be told apart from outside.
 - **A clean-up run inside a container releases no lock**, as today: it cannot see the host's processes. One run on the host can judge a lock that Claude Code set in a container, by the second number, where both have the repo at the same path. Where only the container has it, a person clears the lock by hand, as today.
 - **Another user's process that section 1 does not take for Claude Code**, a shell or an install under some other name, whose directory cannot be read, is not seen, as TD-493 says. In a worktree that Claude Code locked, that lock no longer covers it once its session has ended. **That is less than today.**
 - **WSL2** probably runs each distribution in a set of process numbers of its own (not tried). Then no lock is released there, as today, and the report's line says why.
-- **A virtual machine**, or another machine, that has the repo at the same path is not seen by any of these signs. A lock set there reads as released here, and the other way round, and its processes are not seen either. So any worktree of a session there can be removed while the session works in it, where today its lock keeps it. **That is less than today.**
+- **A virtual machine**, or another machine, that has the repo at the same path is not seen by any of these signs. A lock set there reads as released here, and the other way round, and its processes are not seen either. So any worktree of a session there can be removed while the session works in it, where today its lock keeps it, at least until a sweep of Claude Code's own (whether one releases such a lock was not tried). **That is less than today.**
 - **A container given a clock of its own** has other start times, so a lock set in it reads as released on the host. Its processes are seen there, so a worktree is then protected only while a process works in it.
 
 In each case the most that can be lost is a worktree with landed work and nothing unsaved.
@@ -109,7 +111,7 @@ The suites stand in for the functions that read `/proc` where a case needs a con
 
 ## Consequences
 
-- The first `--reap` after TD-524 may remove worktrees that Claude Code's locks have kept for months. Each has landed and is clean.
+- The first `--reap` after TD-524 may remove worktrees that Claude Code's locks have kept for long, where no sweep of its own reached them. Each has landed and is clean.
 - A worktree made with plain git by a session that works elsewhere is as unprotected as today. TD-525 is about that.
 
 ## Revisit triggers
