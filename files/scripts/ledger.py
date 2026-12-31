@@ -2855,6 +2855,8 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     src, dst = Path(plan.info["moved"]["from"]), Path(plan.info["moved"]["to"])
     tid = plan.info["id"]
     import ledger_person as P  # sibling SYNC script (it imports this one)
+    if cmd == "archive" and w.moved():
+        plan.info["unlanded"] = P.unlanded(w, led, base, plan, tid)
     P.say_plan(w, plan)
     tracked = [Path(p) for p in plan.changes if _git(w.root, "ls-files", "--error-unmatch", "--", p) is not None]
     try:

@@ -291,6 +291,95 @@ expect("an entry archived with a person's gate and no line, answer or press is r
 expect("the same merged is a ⚠", "gates", pr(gone, state="merged"), "pass", "⚠ TD-002 is archived with")
 expect("a gate moved off a person People: no longer lists passes", "gates", pr(ask("TD-017", FILE, session="s")), "pass")
 
+# --- 2b. an answer written and ended in one pull request (TD-513): refused, with the cure, and the cure followed
+def answer(tid, words):
+    return LBL.plan_answer(led(), tid, words, "Pat")
+
+
+def then(first, plan, *args):
+    """The plan made over what ``first`` leaves."""
+    return plan(led().overlay(first.changes), *args)
+
+
+def cured(what, p, *tids, words=()):
+    """The gates row fails ``p`` with ``words``, and with the cure once for each of ``tids`` and for no other entry."""
+    got = rowed("gates", p)
+    named = re.findall(r"answer on (TD-\d+) is new in this pull request, which also ends it: land the answer first, in a pull request "
+                       r"of its own, unless it has landed since, then merge the default branch into this one, keeping this branch's side of the conflict in "
+                       r"(TD-\d+)'s file \(cadence\.md §3\.5\.8\)", got["detail"])
+    check(what, got["status"] == "fail" and named == [(t, t) for t in tids] and all(w in got["detail"] for w in words), got)
+
+
+no2, no18, no13, no6 = answer("TD-002", "No"), answer("TD-018", "No"), answer("TD-013", "No"), answer("TD-006", "Not right: it is blue")
+check("a No lifts nothing", f"**Blocked by:** {D}" in no2.changes[at("TD-002")], no2.changes)
+by_applied = then(no2, LBL.plan_applied, "TD-002", "it is closed", "s")
+by_archive = then(no18, LBL.plan_archive, "TD-018", "Pat said No")
+by_cover = then(no13, LBL.plan_applied, "TD-013", "it is closed", "s")
+cured("applied on an answer of the same pull request fails with the cure", pr(no2, by_applied), "TD-002", words=["takes decision (Pat) off as gate applied"])
+cured("so does archive", pr(no18, by_archive), "TD-018", words=["is archived with decision (Pat)"])
+cured("a covered part too, the cure once and naming the entry that has the answer", pr(no13, by_cover), "TD-013", words=["TD-013 takes", "TD-014 drops"])
+cured("and a look", pr(no6, then(no6, LBL.plan_applied, "TD-006", "filed as TD-001", "s")), "TD-006")
+again = answer("TD-004", "No")
+cured("and an answer given where the base's was Not clear", pr(again, then(again, LBL.plan_applied, "TD-004", "it is closed", "s")), "TD-004")
+got = rowed("gates", pr(no2, by_applied, state="merged"))
+check("merged, there is nothing left to cure", got["status"] == "pass" and "land the answer" not in got["detail"], got)
+APPLIED = f"gate applied: {D} — by s; x"
+cured("no cure where no answer stands", pr(edited("TD-002", OFF, log=[APPLIED])))
+cured("nor for an archive with none", pr(gone))
+NOT_CLEAR = f'answered: {D} — by Pat; answer "Not clear"'
+cured("nor where the answer is Not clear", pr(edited("TD-002", OFF, log=[NOT_CLEAR, APPLIED])))
+cured("nor where the base's is", pr(edited("TD-004", OFF, log=[APPLIED])))
+cured("nor where the gate was taken off by hand, the answer beside it",
+      pr({at("TD-002"): no2.changes[at("TD-002")].replace(*OFF)}), words=["TD-002 drops"])
+by_hand = {**no13.changes, at("TD-013"): no13.changes[at("TD-013")].replace(*OFF), **let_go("TD-014", "TD-013")}
+cured("nor for a part, where the covering gate was", pr(by_hand), words=["TD-014 drops"])
+cured("nor where the covering question still stands", pr({**no13.changes, **let_go("TD-014", "TD-013")}), words=["TD-014 drops"])
+
+stepped = LBL.plan_step(led().overlay(no2.changes), "TD-002", "Turn the key.", person="Pat", session="s")
+cured("a step put in the answered question's place gets the cure too", pr(no2, stepped), "TD-002")
+p13 = pr(no13, by_cover)
+trees = [C._DocsTree(os.getcwd(), x) for x in ("origin/main", p13["head_sha"])]
+part_flag = [t for _, t in LB.tripwire(*trees, "x", "o/moved") if t.startswith("TD-014 ")]
+check("a covered part's refusal alone gives the cure of the entry that covers it",
+      len(part_flag) == 1 and [c.split(" is new")[0] for c in C.answered_here(*trees, part_flag)] == ["the person's answer on TD-013"], part_flag)
+was = git("rev-parse", "origin/main")
+fresh()
+put({"docs/ledger/README.md": README.replace("Live ref:", "Not answers: Say that again\nLive ref:")})
+publish("a text that answers nothing")
+cured("nor where the answer is one the ledger's Not answers: declares",
+      pr(edited("TD-002", OFF, log=[f'answered: {D} — by Pat; answer "Say that again"', APPLIED])))
+git("update-ref", "refs/remotes/origin/main", was)
+
+
+def follow(what, answer_, end, path):
+    """The cure as the row words it: the answer landed alone, the default branch merged in, this branch's side kept."""
+    was = git("rev-parse", "origin/main")
+    fresh()
+    put(answer_.changes)
+    commit("the answer")
+    put(end.changes)
+    work = commit("the work")["head_sha"]
+    fresh()
+    put(answer_.changes)
+    publish("the answer, landed (#4)")
+    git("checkout", "-q", "--detach", work)
+    r = subprocess.run(["git", "merge", "-q", "origin/main"], capture_output=True, text=True, check=False)
+    check(f"{what}: the merge conflicts in the entry's file alone",
+          r.returncode == 1 and {os.path.basename(x) for x in git("diff", "--name-only", "--diff-filter=U").splitlines()} == {os.path.basename(path)},
+          r.stdout + r.stderr)
+    for p_, text in end.changes.items():   # this branch's side
+        if text is not None:
+            put({p_: text})
+        elif os.path.exists(p_):
+            os.remove(p_)
+    expect(f"{what}: the cure followed, the row passes", "gates", commit("merge the default branch"), "pass")
+    git("update-ref", "refs/remotes/origin/main", was)
+
+
+follow("applied", no2, by_applied, at("TD-002"))
+follow("archive", no18, by_archive, "docs/ledger/archive/TD-018.md")
+follow("a covered part", no13, by_cover, at("TD-013"))
+
 # --- 3. a gate added
 expect("a decision with no sentence is refused", "gates", pr(edited("TD-001", ON, log=[f"gate added: {D}"])), "fail", "with no sentence")
 question = ("**Done when:** It is done.\n", f"**Done when:** It is done.\n\n{Q}\n")

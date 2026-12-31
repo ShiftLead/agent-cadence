@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-31 — In a repo at Ledgerboard: 4, the person's answer lands before the pull request that ends it
+Do: land the answer in a pull request of its own, then act on it and run `ledger.py applied` or `archive`, or put another gate in its place with `step` or `ask`, in one that starts from a default branch holding it. Where both are on one branch already, land the answer alone, merge the default branch in, and keep your branch's side of the conflict in the entry's file. Where the default branch has the question and not the answer, those commands now warn, and the `gates` row, which refuses it as before, says this cure.
+See: cadence.md §3.5.8, §3.4.3; `ledger.py applied --help`; TD-513.
+
 ## 2026-12-31 — The deep sweep reads the last messages of Gemini CLI, Codex and Grok Build sessions too
 Do: scan past sessions with `list_sessions.py --tail 5`, which prints each one's last messages whole and its list of steps, for every tool; cut no transcript's tail by hand. Name in the report each tool a `cannot see` line names and each transcript on a `NOT READ` line.
 See: `docs/procedures/stranded-work.md`, *Transcript scan agent*; `list_sessions.py --help`; TD-510.

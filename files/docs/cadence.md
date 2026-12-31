@@ -454,6 +454,8 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - **the person is needed again:** `ledger.py ask`, or `step`, written afresh (§3.3.9);
   - **it is another entry's work:** file that entry, name it in the why, and block this one by it where it waits on it.
 
+  **The answer lands first, in a pull request of its own.** The one that ends it, with `applied`, `archive`, or an `ask` or `step` that puts another gate in its place, starts from a default branch that holds the answer, or merges it in: where that branch has the question and not its answer, the `gates` row refuses the pull request (§3.4.3). Where the answer was first written on your work branch, that merge conflicts in the entry's file: keep the work branch's side of the conflict, which has the answer and its end.
+
   ***Not clear* answers nothing:** write the question again in other words; `applied` refuses it. Nor does *Not yet*: until its day the question is nobody's move, and no session brings it back sooner.
 - **§3.5.9** **Where the ledger declares `Ledgerboard: 4`, close a step you have verified was done with `ledger.py found TD-n --why "…"`; ending a question is the person's alone.** The why says what was done, where, and what you read to see it. Whoever did the step, it does what their **Done** does. A branch merged or a date passed is something to read, and no evidence by itself. It goes in the pull request that does the step, or in one of its own, under ordinary review. `found` is refused on a question, on a look, and on a step the person has answered (§3.5.8).
   - **A step no longer needed, or a look overtaken,** is not one found done: write it again with `ledger.py step`, saying what overtook it and that **Done**, or *Works*, closes it.

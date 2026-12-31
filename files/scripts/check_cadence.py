@@ -300,7 +300,8 @@ never a fake pass):
               *Not clear*), `gate found done` on a plain step, or the person's own write; one that
               comes needs its sentence, an answer that lifts and a person the ledger's People:
               lists, and is its entry's only one. A covered part is read through the entry that
-              covers it. The PR that moves a repo is held to that, keeps every gate its base had,
+              covers it. Where the PR itself writes the answer it ends, the row says how to
+              put that right (TD-513). The PR that moves a repo is held to that, keeps every gate its base had,
               and leaves a board that holds notes alone. It fails too for each question, gate,
               entry a question goes by, or `People:`, `Delegates:` or `Not answers:` line the
               default branch has changed since the commit its `Moved from:` names, all of them
@@ -3470,8 +3471,9 @@ def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
         more = f" (+{len(fails) - 2} more)" if len(fails) > 2 else ""
         spec = "The merge check of a moved ledger" if moved else "The merge gate's verdicts"
         rule = f" (ledgerboard SPEC *{spec}*: a gate is lifted by its person's answer; cadence.md §3.4.3)" if fails else " (cadence.md §3.4.3)"
+        cures = answered_here(base, head, [t for _, t in trip]) if moved_at(root, old) else []
         return row("gates", "fail", "; ".join([*since, *fails[:2]]) + more
-                   + rule + tail)
+                   + rule + "".join(f"; {c}" for c in cures) + tail)
     if moved:
         return row("gates", "pass", "every person's gate removed is accounted for, and every one added has its sentence, "
                    "an answer that lifts it (a decision) and a person the ledger's People: lists" + tail)
@@ -3495,6 +3497,36 @@ def gate_fix(kind: str, text: str) -> str:
         how = "ask {} --file <the question>" if m["kind"] == "decision" else 'step {} --step "<the step>"'
         return f"{text}: `ledger.py {how.format(m['tid'])}`"
     return text
+
+
+# tripwire()'s refusals of a gate ended with `applied` or `archive`, or by another gate in its place, on no answer the base
+# held: its entry and gate, and for a covered part the entry whose answer it went by. The words are ledgerboard's (docs/parity-pairs.md)
+UNLANDED_RE = (r"^(?P<tid>{0}) (?:takes (?P<applied>{1}) off as gate applied|is archived with (?P<archived>{1}) with no answer|"
+               r"drops (?P<part>{1}), which (?P<top>{0})'s question covers, and no answer of the person's stood)")
+
+
+def answered_here(base: _DocsTree, head: _DocsTree, flags: Iterable[str]) -> list[str]:
+    """TD-513: the cure for each entry of a moved repo whose answer this PR itself writes and then ends: one for the entry
+    that has the answer, whichever of its parts ``flags`` name too. None where the head holds no answer, or one that
+    answers nothing, or where the gate went by hand: landing the answer would not put those right."""
+    lb = _lb()
+    import ledger_person as P  # sibling SYNC script: what an answer that stands is
+    shape = re.compile(UNLANDED_RE.format(_ids().ID, r"(?:decision|step) \([^)]*\)"))
+    was, now = lb._moved_tree(base), lb._moved_tree(head)
+    cures: dict[str, str] = {}
+    for m in filter(None, map(shape.match, flags)):
+        tid, gate = m["top"] or m["tid"], m["applied"] or m["archived"] or m["part"]
+        num = lb._num(tid)
+        text = now.live.get(num, now.closed.get(num))
+        if text is None or not P.answer_stands(text, gate, was.readme):
+            continue
+        if num in now.live and not any(r["kind"] == "gate-applied" and lb._gate_key(r["gate"]) == lb._gate_key(gate)
+                                       for r in lb._new_log(was.live.get(num), text)):
+            continue   # the entry with the answer still holds its gate, or lost it by hand
+        cures[tid] = (f"the person's answer on {tid} is new in this pull request, which also ends it: land the answer first, in a "
+                      "pull request of its own, unless it has landed since, then merge the default branch into this one, keeping "
+                      f"this branch's side of the conflict in {tid}'s file (cadence.md §3.5.8)")
+    return list(cures.values())
 
 
 LOG_SOURCES = "docs/ledger/log-sources.toml"  # the repo's host-log sources (TD-230; ledgerboard TD-045 rule 8)
