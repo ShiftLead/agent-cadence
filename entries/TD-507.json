@@ -6,48 +6,15 @@
  "holder": null,
  "branch": "build-td-507",
  "pr": 676,
- "entered_at": "2026-12-31T21:23:32Z",
+ "entered_at": "2026-12-31T23:00:59Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Skip it, correct the help": "build",
-  "Build it all the same": "build",
-  "Drop everything": {
-   "archive": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "caca0715de83-5c3dfba73fe63d86",
-  "ask": "Shall we skip building the clean-up of old worktree locks, now that Claude Code turns out to drop such locks itself?",
-  "context": "The narrowed design is reviewed, but a trial showed that Claude Code releases these locks itself, so its session now advises against building it; whether to build is Paul's.",
-  "answers": {
-   "Skip it, correct the help \u2014 a session cuts TD-524 down to correcting the clean-up's help text, records why, and closes TD-507; the separate command stays as TD-525 for later": "build",
-   "Build it all the same \u2014 a session records your go and lands the design, and another session then builds TD-524": "build",
-   "Drop everything \u2014 the home closes the entry and its pull request; the help text stays wrong, and the notes on the separate command are lost with it; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "You chose to do the clean-up first. Claude Code locks each worktree it makes, and that lock can outlast its session, so our clean-up leaves the worktree alone. A trial on the installed version showed Claude Code drops such locks itself when a session stays open about ten minutes in that repo, though not every time.",
-   "rounds": [],
-   "open": "How many locks Claude Code misses was not measured. It covers only the repo a session is open in, and not on every start. The reviews ended on a counted Hold, and the judge says whether to build is yours. The fixes from the last check have had no second look. All is on TD-507,",
-   "links": [
-    "[Pull request #676](https://github.com/ShiftLead/agent-cadence/pull/676)"
-   ],
-   "full": "The narrowed design is reviewed, but a trial showed that Claude Code releases these locks itself, so its session now advises against building it; whether to build is Paul's.",
-   "recommend": "Skip it, correct the help",
-   "because": "Claude Code already drops these locks where a session stays open, no worktree on your machine has such a lock, and the build makes some rare cases less safe.",
-   "by": "ao-agent-cadence-build-td-507"
-  },
-  "at": "2026-12-31T22:39:40Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Something else: Don't rely on any one tool's behaviour. Don't build the reading of Claude Code's locks. The clean-up leaves any lock that isn't ours alone, reports its reason, and its help says how to clear it by hand, without promising that a tool will. Then design TD-525 as the way that works for every tool: our own command, our own mark, and a clean-up that reads that mark.",
  "verdicts": {},
  "history": [
   {
@@ -177,6 +144,15 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-31T22:39:40Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Something else: Don't rely on any one tool's behaviour. Don't build the reading of Claude Code's locks. The clean-up leaves any lock that isn't ours alone, reports its reason, and its help says how to clear it by hand, without promising that a tool will. Then design TD-525 as the way that works for every tool: our own command, our own mark, and a clean-up that reads that mark.",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-31T23:00:59Z"
   }
  ],
  "intent": null,
