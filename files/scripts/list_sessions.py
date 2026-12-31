@@ -22,7 +22,7 @@ hand — so it is always current and covers crashed/disconnected sessions too.
 
 Usage:
     list_sessions.py [--repo PATH]... [--roster] [--mentioning PATH]... [--limit N] [--days N]
-                     [--chars N] [--format text|md]
+                     [--chars N] [--format text|md] [--tail N]
 
 --repo is repeatable: pass each repo that runs sessions on this machine to get
 one combined, recency-sorted index (e.g. --repo ~/proj-a --repo ~/proj-b).
@@ -38,6 +38,12 @@ in a worktree of the repo outside the repo's dir (its transcripts are scanned to
 or the transcript names a commit of the repo (any ref) made while the session ran.
 Each is a heuristic: it surfaces candidates for a person or the sweeping session to
 judge; it decides nothing.
+
+--tail N prints each session's last N messages whole, the person's and the agent's and an error that came
+in place of a reply, and the list of steps the tool kept, in place of the blurbs (TD-510): what the deep
+stranded-work sweep reads, the same for each tool the adapter knows (session_tail.py). With it, --limit counts
+the sessions of each directory of each tool, not of the whole index, so that a busy tool hides no other's; the
+last lines say how many of each tool's were printed and how many it left out. Send it to a file: it is long.
 
 --format text (default) prints terminal-friendly blocks; --format md renders a
 markdown overview table plus per-session detail sections (what the
@@ -56,6 +62,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -70,6 +77,7 @@ from nudge_user_attention import (
     declares_moved,  # the one reading of what a moved repo is (TD-438)
     read_registry,  # the roster's one parser (TD-366)
 )
+from session_tail import is_harness_noise, tail_lines
 
 
 def short_path(p: Path) -> str:
@@ -97,10 +105,8 @@ def _first_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
 
 
 def _is_real_user_text(text: str) -> bool:
-    if not text.strip():
-        return False
-    # skip harness noise: slash-command wrappers, hook output, interrupts
-    return not re.match(r"\s*(<command-|<local-command|<system-remind|<task-notification|\[SYSTEM NOTIFICATION|\[Request interrupted)", text)
+    # skip harness noise and interrupts
+    return bool(text.strip()) and not is_harness_noise(text) and not text.lstrip().startswith("[Request interrupted")
 
 
 def _clip(text: str, n: int) -> str:
@@ -311,6 +317,37 @@ def print_text(sessions: list[dict], live: dict, parked: dict, moved: list[Path]
     print(f"{len(sessions)} session(s) shown. Flags: ACTIVE NOW (running), PARKED ITEMS ON BOARD (on user_attention.md), ~/… (directory the session ran from — repo checkout or worktree; may since have been removed).")
     if note := _unmarked(moved):
         print(note)
+
+
+def newest_per_dir(sessions: list[dict], limit: int) -> tuple[list[dict], Counter[str]]:
+    """The first `limit` sessions of each directory of each tool, and how many of each tool's that leaves out."""
+    seen: Counter[tuple[str, Path]] = Counter()
+    kept, left = [], Counter()
+    for s in sessions:
+        seen[s["tool"], s["dir"]] += 1
+        if seen[s["tool"], s["dir"]] <= limit:
+            kept.append(s)
+        else:
+            left[s["tool"]] += 1
+    return kept, left
+
+
+def print_tails(sessions: list[dict], live: dict, n: int, left: Counter[str]) -> None:
+    """--tail: each session's last n messages and its steps, whole (TD-510)."""
+    for s in sessions:
+        started, last = _times(s)
+        flags = [s["tool"], *_session_flags(s, live, {}), s["where"]]
+        print(f"● {s['id']}  [{', '.join(flags)}]")
+        print(f"  {started} → {last} UTC")
+        if s.get("via"):
+            print(f"  via:     {s['via']}")
+        print(f"  resume:  {_resume(s, live)}")
+        print("\n".join(tail_lines(s["tool"], s["file"], n)))
+        print()
+    shown = Counter(s["tool"] for s in sessions)
+    print(f"{len(sessions)} session(s) printed: {', '.join(f'{t} {c}' for t, c in sorted(shown.items())) or 'none'}.")
+    if left:
+        print(f"Left out by --limit, older ones of a directory: {', '.join(f'{t} {c}' for t, c in sorted(left.items()))}.")
 
 
 def _cell(text: str) -> str:
@@ -534,12 +571,16 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
                     help="Keep only sessions with a sign of work on this repo — its path or a worktree's, "
                          "a session started in an outside worktree, a commit of it made while it ran; "
                          "repeatable (TD-28)")
-    ap.add_argument("--limit", type=int, default=20, help="Max sessions to show (default 20)")
+    ap.add_argument("--limit", type=int, default=20, help="Max sessions to show (default 20); with --tail, of each directory of each tool")
     ap.add_argument("--days", type=int, default=0, help="Only sessions active in the last N days (0 = all)")
     ap.add_argument("--chars", type=int, default=160, help="Blurb length (default 160)")
     ap.add_argument("--format", choices=("text", "md"), default="text",
                     help="Output format: text for terminals (default), md for a markdown index file")
+    ap.add_argument("--tail", type=int, metavar="N",
+                    help="Print each session's last N messages whole, and its list of steps, in place of the blurbs (TD-510)")
     args = ap.parse_args()
+    if args.tail is not None and (args.tail < 1 or args.format == "md"):
+        ap.error("--tail takes a number of messages, 1 or more, and prints text only")
 
     repos = [Path(r).resolve() for r in (args.repos or ([] if args.roster else [default_repo()]))]
     if args.roster:
@@ -608,6 +649,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
                 if s:
                     s["where"] = short_path(run_dir)
                     s["tool"] = tool
+                    s["dir"] = d
                     s["via"] = via
                     sessions.append(s)
         if repo in elsewhere:
@@ -635,6 +677,10 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     sessions.sort(key=lambda s: s["last"], reverse=True)
     if cutoff:
         sessions = [s for s in sessions if s["last"] >= cutoff]
+    if args.tail:
+        kept, left = newest_per_dir(sessions, args.limit)
+        print_tails(kept, live, args.tail, left)
+        return 0
     sessions = sessions[: args.limit]
 
     if args.format == "md":
