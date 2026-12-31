@@ -3321,7 +3321,7 @@ class _DocsTree(dict):
             dict.__setitem__(self, path, text)
         return text
 
-    def get(self, path, default=None):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def get(self, path: str, default: str | None = None) -> str | None:
         try:
             return self[path]
         except KeyError:
@@ -3331,7 +3331,7 @@ class _DocsTree(dict):
         return [(path, self[path]) for path in self]
 
 
-def this_repo(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def this_repo(root: str) -> str:
     """The ``repo`` ledgerboard's verdicts name this repo by: its origin's path (origin_path(), lowercased),
     else its checkout's basename (SPEC *The gate sweep*)."""
     url = (git(["remote", "get-url", "origin"], cwd=root) or "").strip()
@@ -3766,7 +3766,7 @@ def row_sources(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     return row("sources", "pass", "log-sources.toml checked, and every host-log gate's source is declared" + tail)
 
 
-def _merged_pr_commits(pr):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _merged_pr_commits(pr: dict[str, Any]) -> int | None:
     """How many commits a merged PR carried, as its forge says (TD-224), or None when it cannot say."""
     ask = getattr(FORGE, "pr_commits", None)
     if ask is None:
@@ -3801,7 +3801,7 @@ def _tool_pr_commit(pr: dict[str, Any], root: str) -> tuple[str, list[str]] | No
     return sha, [f for f in (names or "").split("\0") if f]
 
 
-def pr_ends(pr, root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def pr_ends(pr: dict[str, Any], root: str) -> tuple[str | None, str | None, str | None]:
     """(base, head, None) — the commits a PR's change runs between: an open PR's merge-base with the default
     branch and its head, a merged PR's merge commit's parent and that commit — or (None, None, why)."""
     if pr["state"] == "merged":
