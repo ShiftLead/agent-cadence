@@ -2,16 +2,16 @@
  "id": "explain-TD-507",
  "seat": "explainer",
  "object": "TD-507",
- "team": null,
+ "team": "ac-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-agent-cadence-job-explain-td-507",
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T22:40:24Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {},
  "history": [],
@@ -21,5 +21,26 @@
  "words": null,
  "explained": null,
  "items": [],
- "given_up": null
+ "given_up": null,
+ "asked": {
+  "ask": "Shall we skip building the clean-up of old worktree locks, now that Claude Code turns out to drop such locks itself?",
+  "answers": [
+   "Skip it, correct the help \u2014 a session cuts TD-524 down to correcting the clean-up's help text, records why, and closes TD-507; the separate command stays as TD-525 for later",
+   "Build it all the same \u2014 a session records your go and lands the design, and another session then builds TD-524",
+   "Drop everything \u2014 the home closes the entry and its pull request; the help text stays wrong, and the notes on the separate command are lost with it; its open pull request is closed too",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked"
+  ],
+  "recommend": "Skip it, correct the help",
+  "because": "Claude Code already drops these locks where a session stays open, no worktree on your machine has such a lock, and the build makes some rare cases less safe.",
+  "context": "The narrowed design is reviewed, but a trial showed that Claude Code releases these locks itself, so its session now advises against building it; whether to build is Paul's.",
+  "pr": 676,
+  "title": "A worktree made with plain git does not say which session made it, so the clean-up can remove one still in use",
+  "parent": null,
+  "parent_title": null,
+  "design_pr": null,
+  "waiting": [],
+  "given": [
+   "2026-12-31: gate lifted: decision (Paul) \u2014 by Paul; answer \"Split it, clean-up first\""
+  ]
+ }
 }
