@@ -660,7 +660,7 @@ def _sh_array(name: str) -> list[str] | None:
     return re.findall(r'^\s*"([^"]+)"\s*$', m.group(1), re.M) if m else None
 
 
-def _under_temp(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _under_temp(path: str) -> bool:
     """The retired copy's under_temp(), in Python (TD-068): is path under a temp root —
     $CADENCE_TEMP_ROOTS (colon-separated), else $TMPDIR, /tmp, /var/tmp."""
     p = os.path.realpath(path)
@@ -814,7 +814,7 @@ def _bump_lint(bare: str, new: str, lint: object, root: str) -> None:
               "`precheck`, ahead of lint.py, in a pull request of its own that merges before the one that takes the set")
 
 
-def _sha256(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _sha256(path: str) -> str:
     import hashlib
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -823,7 +823,7 @@ def _sha256(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
     return h.hexdigest()
 
 
-def _retire(dest, lock_path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _retire(dest: str, lock_path: str) -> list[str]:
     """Remove each synced copy the lock lists that still matches its recorded hash — sync.sh's RETIRED
     rule (TD-057) — keep an edited one with a warning, then the lock; prune the directories left empty."""
     kept, unread = [], 0
@@ -868,7 +868,7 @@ def _retire(dest, lock_path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001
 COMMAND_RE = re.compile(r'("command"\s*:\s*)("(?:[^"\\]|\\.)*")')
 
 
-def _session_line(dest, ref):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
+def _session_line(dest: str, ref: str) -> tuple[str, str]:  # noqa: C901  [cadence-baseline: C901]
     """TD-149: the migration's SessionStart line. A synced repo's `.claude/settings.json` (a SEED, so
     kept) may still run `scripts/cadence_hooks.sh` by an older line, which finds nothing once the copy
     is retired and, by design, says nothing. Each SessionStart command that runs it and is not the
@@ -920,7 +920,7 @@ def _session_line(dest, ref):  # noqa: ANN001, ANN202, C901  [cadence-baseline: 
                 h["command"] = seed_cmd
     n = [0]
 
-    def swap(m):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def swap(m: re.Match[str]) -> str:
         if json.loads(m.group(2)) in stale:
             n[0] += 1
             return m.group(1) + literal
@@ -944,7 +944,7 @@ def _session_line(dest, ref):  # noqa: ANN001, ANN202, C901  [cadence-baseline: 
 SIBLING_CALL_RE = re.compile(rb"\.\./(?:[^/\s\"'`]+/)?scripts/")   # ../scripts/, ../<home>/scripts/
 
 
-def _gitignore(dest):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _gitignore(dest: str) -> None:
     """TD-168, the retired copy's step 3 (tests/fixtures/legacy_sync.sh): the lines a new repo's own .gitignore
     needs — the literal line, not the effective ignore status, since a machine's global gitignore does not
     protect a collaborator's clone. `.claude/worktrees/` sits inside the checkout, so without it every worktree
@@ -984,7 +984,7 @@ def _gitignore(dest):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202
             print(f"  conf  {ign} added to .gitignore")
 
 
-def _memory_dir(root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _memory_dir(root: str) -> None:
     """TD-168, the retired copy's step 2 (tests/fixtures/legacy_sync.sh): the clone root's absolute
     docs/claude-memory, merged into its machine-local .claude/settings.local.json as autoMemoryDirectory
     (§7.2; a worktree gets its own from hydrate_worktree.sh). A value already there, a file that does not
@@ -1029,7 +1029,7 @@ def _memory_dir(root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN20
         print(f"  WARN  autoMemoryDirectory is {json.dumps(cur)} (expected {memdir}) — left alone")
 
 
-def _seed_warnings(dest, bodies, skip, migrate):  # noqa: ANN001, ANN202, C901  [cadence-baseline: ANN001, ANN202, C901]
+def _seed_warnings(dest: str, bodies: dict[str, bytes], skip: dict[str, str], migrate: bool) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     """TD-168: the retired copy's two detectors (tests/fixtures/legacy_sync.sh, the hook-wiring and
     Gemini-map ones), for a SEED the repo already had, which adopt keeps. Warn, never rewrite, never
     raise: a file nothing can read is said, and adopt goes on. On a migration a cadence line that differs
@@ -1037,7 +1037,7 @@ def _seed_warnings(dest, bodies, skip, migrate):  # noqa: ANN001, ANN202, C901  
     import json
     unreadable = (OSError, ValueError, AttributeError, TypeError, RecursionError)   # deep nesting: RecursionError
 
-    def commands(raw):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def commands(raw: bytes) -> list[str]:
         return [str(h.get("command", "")) for g in json.loads(raw).get("hooks", {}).get("SessionStart", [])
                 for h in g.get("hooks", [])]
 
@@ -1076,7 +1076,7 @@ def _seed_warnings(dest, bodies, skip, migrate):  # noqa: ANN001, ANN202, C901  
     return out
 
 
-def _home_siblings(dest, root):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _home_siblings(dest: str, root: str) -> list[str]:
     """TD-147: the siblings in a home's docs/nested-repos.txt (cadence.md §9.15) whose .claude/settings.json
     or settings.local.json calls a `scripts/` one directory up (`../scripts/`, `../<dir>/scripts/` — the
     home's, §9.12; any directory name matches, so it errs toward refusing), each as a line to print; one
@@ -1213,13 +1213,13 @@ def _format_problems(dest: str, adopt: bool, skip: dict[str, str]) -> list[str]:
     if not adopt or problems:
         return problems
 
-    def lineno(text, m):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def lineno(text: str, m: re.Match[str]) -> int:
         return text.count("\n", 0, m.start()) + 1
 
-    def uncommented(text):   # comments blanked, line numbers kept  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+    def uncommented(text: str) -> str:   # comments blanked, line numbers kept
         return LB.COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
 
-    def check(label, *ledger_args):  # noqa: ANN001, ANN002, ANN202  [cadence-baseline: ANN001, ANN002, ANN202]
+    def check(label: str, *ledger_args: str) -> list[str]:
         r = subprocess.run([sys.executable, os.path.join(scripts, "ledger.py"), "--check", "--json", *ledger_args],
                            capture_output=True, text=True, cwd=dest, check=False, stdin=subprocess.DEVNULL,
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
@@ -1631,7 +1631,7 @@ WORDS = {"words": w_words, "run": w_run, "path": w_path, "rule": w_rule, "lift":
          "gc": w_gc, "bump": w_bump, "adopt": w_adopt}
 
 
-def main(argv):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def main(argv: list[str]) -> int:
     if not argv or argv[0] not in WORDS:
         word = argv[0] if argv else ""
         return fail(f"unknown word {word!r} — the words: {', '.join(WORDS)}")

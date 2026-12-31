@@ -438,6 +438,13 @@ out=$(dc "$RK" bump "$K4"); rc=$?
 [ $rc -eq 0 ] && grep -qx "ref = \"$K4\"" "$RK/docs/cadence.toml" && [[ "$out" == *"warning: the open PRs were not read for a missing Id take: boom"* ]] \
   && ok "a listing that fails is a warning; the pin is moved" || bad "bump id take fails: rc=$rc $out"
 
+# An older Python must reach the refusal that names the Python it needs, and one before 3.10 raises on an evaluated `str | None`
+# (TD-514). Judged by the hints as this Python holds them: a string is one it did not evaluate.
+out=$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import agent_cadence as A
+h = [(n, v) for n, f in vars(A).items() if getattr(f, "__module__", "") == A.__name__ for v in getattr(f, "__annotations__", {}).values()]
+print(len(h), [n for n, v in h if not isinstance(v, str)])' "$DC/launcher" 2>&1)
+[[ "$out" =~ ^[1-9][0-9]*\ \[\]$ ]] && ok "the launcher evaluates none of its type hints, so an older Python is refused with a reason" || bad "hints evaluated: $out"
+
 # A cached tree is read-only, and a plain `rm -rf` leaves it behind (TD-365): a suite here that names the launcher's path
 # to run it makes its files writable in its last EXIT trap. One that runs an installed copy by name is not seen.
 n=0; plain=""
