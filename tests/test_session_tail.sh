@@ -131,7 +131,7 @@ check "2a claude: its tasks and todos as they last stood" has "$b" "steps (2 of 
 check "2b claude: a refused or deleted task, a side agent, harness text: left out" hasnt "$b" "refused step" "deleted step" "a side agent" "skill text" "/clear"
 check "2c claude: every text block, and a refused reply is an error" has "$b" "second block" "claude last prompt" "  error:" "usage limit reached"
 b=$(block "$out" 6e000000)
-check "2d gemini: write_todos' list; the prompt a rewind took back; its error" has "$b" "steps (1 of 2 not done)" "[pending] gemini step two" "gemini unanswered prompt" "  error:" "gemini quota error"
+check "2d gemini: write_todos' list; the prompt a rewind took back; its error" has "$b" "steps (1 of 2 not done)" "[pending] gemini step two" "user (taken back):" "gemini unanswered prompt" "  error (taken back):" "gemini quota error"
 check "2e gemini: a patched message, without the model's thinking" has "$b" "gemini patched"
 check "2e' ... and none of what is not said" hasnt "$b" "gemini thinking" "before the patch" "update available" "session_context"
 b=$(block "$out" 0c000000-0000-0000-0000-000000000001)
@@ -171,9 +171,86 @@ done
 o=$(ls_ --roster --mentioning "$O" --tail 3)
 check "5b the sessions of all four tools that name it, and their last messages" has "$o" "4 session(s) printed: claude 1, codex 1, gemini 1, grok 1." "via:     names its path" "grok balance exhausted"
 
+# ... and a transcript or a directory that cannot be read is named, with --mentioning too, never left out in silence
+CF=$(ls "$HOME"/.claude/projects/*/*.jsonl); GD=$(ls -d "$HOME"/.grok/sessions/*/*/)
+chmod 000 "$CF" "$GD"
+if [ -r "$CF" ]; then ok "5c, 5d unreadable: skipped (running as root)"; else
+    want=("NOT READ: claude $CF: Permission denied" "NOT READ: grok ${GD%/}: Permission denied" "NOT READ: 2, named at the top.")
+    check "5c an unreadable transcript, and an unreadable session directory, are named" has "$(ls_ --tail 1)" "${want[@]}"
+    check "5d ... with --mentioning" has "$(ls_ --roster --mentioning "$O" --tail 1)" "${want[@]}"
+fi
+chmod 700 "$CF" "$GD"
+
+# --- 5e) the main listing's flags, limits and days hold in this mode
+WT="$(dirname "$CF")--claude-worktrees-w1"; mkdir -p "$WT"
+one() { printf '{"type":"user","timestamp":"2026-01-01T00:00:00Z","message":{"content":"%s"}}\n' "$2" > "$WT/$1.jsonl"; }
+one w1000000-0 "worktree new"; one w2000000-0 "worktree old"; touch -d '9 days ago' "$WT/w2000000-0.jsonl"
+o=$(ls_ --tail 1 --limit 1)
+check "5e --limit 1 takes one of each directory of a tool" has "$o" "claude 2, " "worktree new" "directory: claude 1, codex 1."
+check "5f --days leaves the old ones out" hasnt "$(ls_ --tail 1 --days 3)" "worktree old"
+check "5g each session has its resume line" has "$(block "$o" w1000000)" "resume:" "--resume w1000000-0"
+
+# --- 5h) the readers' cases, on a file each
+cases=$(PYTHONPATH="$S" python3 - "$TMP" <<'PY'
+import json, sys
+from pathlib import Path
+import session_tail as T
+f = Path(sys.argv[1]) / "case.jsonl"
+def read(tool, *rows):
+    f.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
+    t = T.read_tail(tool, f)
+    return t.messages, [(s.status, s.text) for s in t.steps]
+def eq(what, got, want):
+    print(f"PASS: 5h {what}" if got == want else f"FAIL: 5h {what}: {got!r}")
+def cl(kind, content, **kw): return {"type": kind, "message": {"content": content}, **kw}
+def use(name, i="q", **a): return cl("assistant", [{"type": "text", "text": "said first"}, {"type": "tool_use", "id": i, "name": name, "input": a}])
+def res(i="q", text="chose A", **kw): return cl("user", [{"type": "tool_result", "tool_use_id": i, "content": text}], **kw)
+def queued(text, mode="prompt"): return {"type": "attachment", "attachment": {"type": "queued_command", "commandMode": mode, "prompt": text}}
+Q = [{"question": "Which?", "options": [{"label": "A"}, {"label": "B"}]}]
+ask = "asks: Which?\n  - A\n  - B"
+eq("claude: an unanswered question is the last message", read("claude", use("AskUserQuestion", questions=Q))[0], [("agent", "said first"), ("agent", ask)])
+eq("claude: and its answer", read("claude", use("AskUserQuestion", questions=Q), res())[0][-1], ("user", "chose A"))
+eq("claude: a plan put up for a yes", read("claude", use("ExitPlanMode", plan="do it"))[0][-1], ("agent", "asks for a yes to this plan:\ndo it"))
+eq("claude: another tool's result is no message", read("claude", use("Bash"), res())[0], [("agent", "said first")])
+eq("claude: a queued prompt with no user record", read("claude", queued("also migrate"), queued("a hook", "task-notification"))[0], [("user", "also migrate")])
+eq("claude: ... printed once where the record follows", read("claude", queued("x"), cl("user", "x"))[0], [("user", "x")])
+eq("claude: ... or comes before", read("claude", cl("user", "x"), queued("x"))[0], [("user", "x")])
+eq("claude: a real repeat is kept", read("claude", cl("user", "go on"), cl("user", "go on"))[0], [("user", "go on")] * 2)
+eq("claude: a recap and a task's notice are no message", read("claude", cl("user", "recap", isCompactSummary=True), cl("user", "<task-notification>x"))[0], [])
+eq("claude: the task's id from the structured result; its new subject; one made elsewhere", read("claude",
+   use("TaskCreate", "a", subject="s"), res("a", "made", toolUseResult={"task": {"id": 7}}), use("TaskUpdate", "b", taskId="7", subject="s2"),
+   use("TaskUpdate", "c", taskId="9"))[1], [("pending", "s2"), ("?", "task 9")])
+def g(i, text, kind="user", **kw): return {"id": i, "type": kind, "content": text, **kw}
+eq("gemini: a compression keeps the new order and marks what it withdrew", read("gemini", g("1", "old"), g("2", "kept"), g("3", "summary"),
+   {"$patch": {"removeIds": ["1"], "orderIds": ["3", "2"]}})[0], [("user (taken back)", "old"), ("user", "summary"), ("user", "kept")])
+eq("gemini: a bare patch", read("gemini", g("1", "old"), {"$patch": {"id": "1", "content": "new"}})[0], [("user", "new")])
+eq("gemini: a history set anew", read("gemini", g("1", "old"), {"$set": {"messages": [g("2", "new")]}})[0], [("user (taken back)", "old"), ("user", "new")])
+def todo(i, t): return g(i, "", "gemini", toolCalls=[{"name": "write_todos", "args": {"todos": [{"description": t, "status": "pending"}]}}])
+eq("gemini: a list taken back does not replace one that stands", read("gemini", todo("1", "stands"), todo("2", "gone"), {"$rewindTo": "2"})[1], [("pending", "stands")])
+eq("gemini: ask_user", read("gemini", g("1", "", "gemini", toolCalls=[{"name": "ask_user", "args": {"questions": Q}}]))[0], [("agent", ask)])
+def cx(kind, **p): return {"type": kind, "payload": p}
+eq("codex: the closing message where it is the only copy", read("codex", cx("event_msg", type="task_complete", last_agent_message="end"))[0], [("agent", "end")])
+eq("codex: a plan that does not parse is given as it is", read("codex", cx("response_item", type="function_call", name="update_plan", arguments="{bad"))[1], [("?", "{bad")])
+eq("codex: a search for update_plan( is no plan", read("codex", cx("response_item", type="custom_tool_call", name="exec", input="grep 'update_plan(' x"))[1], [])
+eq("codex: a question and its answer", read("codex", cx("response_item", type="function_call", name="request_user_input", call_id="c", arguments=json.dumps({"questions": Q})),
+   cx("response_item", type="function_call_output", call_id="c", output="B"))[0], [("agent", ask), ("user", "B")])
+def gk(kind, **u): return {"params": {"update": {"sessionUpdate": kind, **u}}}
+eq("grok: a question and its answer", read("grok", gk("tool_call", toolCallId="c", title="ask_user_question", rawInput={"questions": Q}),
+   gk("tool_call_update", toolCallId="c", status="completed", rawOutput={"picked": "B"}))[0], [("agent", ask), ("user", '{"picked": "B"}')])
+read("claude", cl("user", "half \ud83d pair"), use("TodoWrite", todos=[{"content": "c", "status": "cancelled"}, {"content": "p", "status": "pending"}]))
+lines = T.tail_lines("claude", f, 5)
+eq("half a surrogate pair can be printed", "\n".join(lines).encode() != b"" and "  | half ? pair" in lines, True)
+eq("a cancelled step is not left undone", "  steps (1 of 2 not done):" in lines, True)
+read("claude", cl("user", "no list"))
+eq("no list, no steps line", [x for x in T.tail_lines("claude", f, 5) if "steps" in x], [])
+PY
+)
+[ -n "$cases" ] || bad "5h the cases did not run"
+while IFS= read -r l; do case $l in PASS:*) PASS=$((PASS+1));; *) FAIL=$((FAIL+1));; esac; echo "$l"; done <<< "$cases"
+
 # --- 6) the sweep's procedure sends its reader here, and gives no recipe for one tool's files
 P="$DC/files/docs/procedures/stranded-work.md"
-check "6a the deep sweep is told the command, for this repo and for the roster" has "$(cat "$P")" "scripts/list_sessions.py --tail 5" "--roster --mentioning . --days 40 --tail 5" "NOT READ" "cannot see"
+check "6a the deep sweep is told the command, for this repo and for the roster" has "$(cat "$P")" "scripts/list_sessions.py --tail 5" "--roster --mentioning . --days 40 --tail 2" "NOT READ" "cannot see"
 check "6b ... and no longer to cut the files by hand" hasnt "$(cat "$P")" "tail -c 200000"
 
 echo "---- $PASS passed, $FAIL failed"

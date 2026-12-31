@@ -5,31 +5,44 @@
 
 `list_sessions.py --tail N` prints what read_tail() gives here: the deep stranded-work sweep reads work
 left undone in it. One reader a tool, for each backend of agent_sessions.py, which says where the
-transcripts are and what their format is; this file adds what that one does not read:
+transcripts are and what their format is. Its scans (and list_sessions.scan_session) read the same records
+for the index's blurbs, in one pass that keeps the first and last text: a change of a format goes into both
+(files/docs/parity-pairs.md). This file adds what those do not read. A question the agent asks through a
+tool, or a plan it puts up for approval, is a message of the agent's, and what came back one of the user's.
 
 - claude: TodoWrite's list, and TaskCreate / TaskUpdate, the list that replaced it. A reply the API
-  refused is an assistant record marked isApiErrorMessage.
+  refused is an assistant record marked isApiErrorMessage. A prompt typed while a turn ran is an attachment,
+  `queued_command`, and most often a user record as well: it is printed once.
 - gemini (0.68.0's own reader and a live run, 2026-12-31): a message is written again, whole, under its
-  id as it grows, and `$patch` changes one in place. `write_todos` carries its whole list each time.
-  `$rewindTo`, `$patch`'s removeIds and a `$set` of the messages take messages back, and are not obeyed:
-  a run that is stopped rewinds the prompt it had not answered, which is just what a sweep looks for.
+  id as it grows, and `$patch` changes one in place or gives the messages a new order. `write_todos`
+  carries its whole list each time. `$rewindTo`, `$patch`'s removeIds and a `$set` of the messages take
+  messages back: those are kept and marked *taken back*, since a run that is stopped rewinds the prompt it
+  had not answered, which is just what a sweep looks for.
   The experimental tracker keeps its tasks outside the session, and they are not read.
 - codex: update_plan's whole list each time, as a call of its own. No plan was seen live. The code
   mode of 0.163.0 runs every tool from the JavaScript of an `exec` call, so a plan made there is given
-  as that call's text.
+  as that call's text. Its request_user_input was not seen live either.
 - grok (1.0.92, a live run, 2026-12-31): a `plan` update with the whole list each time; a `retry_state`
-  of `failed` or `exhausted` is a prompt that got only an error.
+  of `failed` or `exhausted` is a prompt that got only an error. ask_user_question is read by the tool's own
+  definition; no question was seen live.
 
 Stdlib only; imported by list_sessions.py.
 """
 
 import json
+import os
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_sessions import CODEX_PREAMBLE_RE, _codex_text, _gemini_text, _grok_text
+from agent_sessions import (
+    CODEX_PREAMBLE_RE,
+    GEMINI_PREAMBLE,
+    _codex_text,
+    _gemini_text,
+    _grok_text,
+)
 
 USER, AGENT, ERROR = "user", "agent", "error"
 DONE = {"completed", "cancelled"}
@@ -49,8 +62,8 @@ class Tail:
     steps: list[Step] = field(default_factory=list)
 
     def say(self, who: str, text: object) -> None:
-        """Add a message that has words, unless the last one is the same: Codex writes its closing one twice."""
-        if isinstance(text, str) and text.strip() and self.messages[-1:] != [(who, text)]:
+        """Add a message that has words."""
+        if isinstance(text, str) and text.strip():
             self.messages.append((who, text))
 
 
@@ -80,6 +93,33 @@ def _records(path: Path, *marks: str) -> Iterator[dict]:
                 continue
             if isinstance(obj, dict):
                 yield obj
+
+
+def _asked(args: dict) -> str:
+    """The questions a tool call puts to the person, each with its options, or the plan it asks them to approve; ""
+    where it does neither."""
+    out = []
+    for q in _dicts(args.get("questions")):
+        out.append(f"asks: {q.get('question') or ''}")
+        out += [f"  - {o.get('label') or ''}" for o in _dicts(q.get("options"))]
+    if args.get("plan") and isinstance(args["plan"], str):
+        out.append(f"asks for a yes to this plan:\n{args['plan']}")
+    return "\n".join(out)
+
+
+def _args(raw: object) -> dict:
+    """A call's arguments, which Codex writes as JSON in a string."""
+    try:
+        return _dict(json.loads(raw)) if isinstance(raw, str) else _dict(raw)
+    except ValueError:
+        return {}
+
+
+def _plain(result: object) -> str:
+    """What a tool gave back, as text."""
+    if isinstance(result, list) and any(isinstance(b, dict) and "text" in b for b in result):
+        return _codex_text(result)
+    return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
 
 
 def _steps(rows: object, text_key: str) -> list[Step]:
@@ -129,56 +169,120 @@ class _ClaudeTasks:
         return self.todos + list(self.tasks.values())
 
 
+CLAUDE_ASKS = {"AskUserQuestion", "ExitPlanMode"}
+
+
+def _claude_queued(rec: dict) -> str:
+    """The prompt a queued_command attachment holds, or ""."""
+    a = _dict(rec.get("attachment"))
+    if a.get("type") != "queued_command" or a.get("commandMode") != "prompt":
+        return ""
+    prompt = a.get("prompt")
+    return prompt if isinstance(prompt, str) else _codex_text(prompt)
+
+
+def _claude_calls(out: Tail, rec: dict, blocks: list[dict], tasks: _ClaudeTasks, asked: set[str]) -> None:
+    """The record's tool calls and results: its steps, and what it put to the person and got back."""
+    for b in blocks:
+        if b.get("type") == "tool_use":
+            tasks.called(b)
+            if b.get("name") in CLAUDE_ASKS:
+                asked.add(str(b.get("id")))
+                out.say(AGENT, _asked(_dict(b.get("input"))))
+        elif b.get("type") == "tool_result":
+            tasks.answered(b, _dict(rec.get("toolUseResult")))
+            if str(b.get("tool_use_id")) in asked:
+                out.say(USER, _plain(b.get("content")))
+
+
 def _claude(path: Path) -> Tail:
     out, tasks = Tail(), _ClaudeTasks()
-    for rec in _records(path, '"type":"user"', '"type":"assistant"'):
-        kind = rec.get("type")
-        if kind not in ("user", "assistant") or rec.get("isSidechain") or rec.get("isMeta") or rec.get("isCompactSummary"):
+    asked: set[str] = set()   # the calls that put something to the person
+    queued: set[str] = set()  # the prompts printed from their attachment, whose user record may follow
+    for rec in _records(path, '"type":"user"', '"type":"assistant"', '"queued_command"'):
+        if rec.get("isSidechain") or rec.get("isMeta") or rec.get("isCompactSummary"):
             continue
         content = _dict(rec.get("message")).get("content")
         blocks = [{"type": "text", "text": content}] if isinstance(content, str) else _dicts(content)
-        for b in blocks:
-            if b.get("type") == "tool_use":
-                tasks.called(b)
-            elif b.get("type") == "tool_result":
-                tasks.answered(b, _dict(rec.get("toolUseResult")))
         text = "\n".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text")
-        if kind == "assistant":
+        waiting = _claude_queued(rec)
+        if waiting and (USER, waiting) not in out.messages[-10:]:
+            out.say(USER, waiting)
+            queued.add(waiting)
+        elif rec.get("type") == "assistant":
             out.say(ERROR if rec.get("isApiErrorMessage") else AGENT, text)
-        elif not is_harness_noise(text):
+        elif rec.get("type") == "user" and text in queued:
+            queued.discard(text)
+        elif rec.get("type") == "user" and not is_harness_noise(text):
             out.say(USER, text)
+        _claude_calls(out, rec, blocks, tasks, asked)
     out.steps = tasks.steps()
     return out
 
 
 # --- Gemini CLI -------------------------------------------------------------------------
 
-def _gemini_messages(path: Path) -> list[dict]:
-    """Each message once, as it was last written, the ones a rewind took back too."""
-    messages: dict[str, dict] = {}
-    for rec in _records(path):
-        patch = _dict(rec.get("$patch"))
+class _GeminiChat:
+    """A chat's messages by id, each as it was last written, and the ids of those taken back."""
+
+    def __init__(self) -> None:
+        self.messages: dict[str, dict] = {}
+        self.taken: set[str] = set()
+
+    def put(self, m: dict) -> None:
+        if isinstance(m.get("id"), str) and "type" in m:
+            self.messages[m["id"]] = m
+            self.taken.discard(m["id"])
+
+    def patch(self, patch: dict) -> None:
         for p in [patch, *_dicts(patch.get("updates"))]:
-            if p.get("id") in messages and p.get("content") is not None:
-                messages[p["id"]] = {**messages[p["id"]], "content": p["content"]}
-        for m in [rec, *_dicts(_dict(rec.get("$set")).get("messages"))]:
-            if isinstance(m.get("id"), str) and "type" in m:
-                messages[m["id"]] = m
-    return list(messages.values())
+            if p.get("id") in self.messages and p.get("content") is not None:
+                self.messages[p["id"]] = {**self.messages[p["id"]], "content": p["content"]}
+        self.taken |= {i for i in patch.get("removeIds") or [] if i in self.messages}
+        for i in patch.get("orderIds") or []:  # the ones it names go last, in its order, as Gemini CLI has it
+            if i in self.messages:
+                self.messages[i] = self.messages.pop(i)
+
+    def rewind(self, to: str) -> None:
+        ids = list(self.messages)
+        self.taken |= set(ids[ids.index(to):] if to in self.messages else ids)
+
+    def read(self, rec: dict) -> None:
+        self.put(rec)
+        self.patch(_dict(rec.get("$patch")))
+        if isinstance(rec.get("$rewindTo"), str):
+            self.rewind(rec["$rewindTo"])
+        history = _dict(rec.get("$set")).get("messages")
+        if isinstance(history, list):
+            self.taken |= set(self.messages)
+            for m in _dicts(history):
+                self.put(m)
+
+
+def _gemini_calls(out: Tail, m: dict, back: str) -> None:
+    for call in _dicts(m.get("toolCalls")):
+        args = _dict(call.get("args"))
+        if call.get("name") == "write_todos" and not (back and out.steps):  # a list taken back stands only alone
+            out.steps = _steps(args.get("todos"), "description")
+        elif call.get("name") == "ask_user":
+            out.say(AGENT + back, _asked(args))
+            if call.get("result"):
+                out.say(USER + back, _plain(call["result"]))
 
 
 def _gemini(path: Path) -> Tail:
-    out, who = Tail(), {"user": USER, "gemini": AGENT, "error": ERROR}
-    for m in _gemini_messages(path):
-        for call in _dicts(m.get("toolCalls")):
-            if call.get("name") == "write_todos":
-                out.steps = _steps(_dict(call.get("args")).get("todos"), "description")
+    out, who, chat = Tail(), {"user": USER, "gemini": AGENT, "error": ERROR}, _GeminiChat()
+    for rec in _records(path):
+        chat.read(rec)
+    for i, m in chat.messages.items():
+        back = " (taken back)" if i in chat.taken else ""
         content = m.get("content")
         if isinstance(content, list):  # a patch leaves the model's thinking among the parts
             content = [p for p in _dicts(content) if not p.get("thought")]
         text = _gemini_text(content)
-        if m.get("type") in who and not text.lstrip().startswith("<session_context>"):
-            out.say(who[m["type"]], text)
+        if m.get("type") in who and not text.lstrip().startswith(GEMINI_PREAMBLE):
+            out.say(who[m["type"]] + back, text)
+        _gemini_calls(out, m, back)
     return out
 
 
@@ -191,23 +295,37 @@ def _codex_plan(p: dict) -> "list[Step] | None":
             return _steps(_dict(json.loads(p.get("arguments") or "")).get("plan"), "step")
         except (TypeError, ValueError):
             return [Step("?", str(p.get("arguments")))]
-    if p.get("type") == "custom_tool_call" and "update_plan(" in str(p.get("input")):
+    if p.get("type") == "custom_tool_call" and "tools.update_plan(" in str(p.get("input")):
         return [Step("?", str(p["input"]))]
     return None
 
 
 def _codex_event(out: Tail, p: dict) -> None:
     kind = p.get("type")
-    if kind == "task_complete":
-        out.say(AGENT, p.get("last_agent_message"))
+    if kind == "task_complete":  # the closing message again, or the only copy of it
+        if out.messages[-1:] != [(AGENT, p.get("last_agent_message"))]:
+            out.say(AGENT, p.get("last_agent_message"))
     elif kind == "error":
         out.say(ERROR, p.get("message"))
     elif kind == "turn_aborted":
         out.say(ERROR, f"turn aborted: {p.get('reason') or 'no reason given'}")
 
 
+def _codex_call(out: Tail, p: dict, asked: set[str]) -> None:
+    """A tool call or its answer: the plan it sets, or the question it asks."""
+    plan = _codex_plan(p)
+    if plan is not None:
+        out.steps = plan
+    elif p.get("name") == "request_user_input":
+        asked.add(str(p.get("call_id")))
+        out.say(AGENT, _asked(_args(p.get("arguments"))))
+    elif p.get("type") == "function_call_output" and str(p.get("call_id")) in asked:
+        out.say(USER, _plain(p.get("output")))
+
+
 def _codex(path: Path) -> Tail:
     out = Tail()
+    asked: set[str] = set()
     for rec in _records(path, '"response_item"', '"event_msg"'):
         p = _dict(rec.get("payload"))
         if rec.get("type") == "event_msg":
@@ -219,15 +337,25 @@ def _codex(path: Path) -> Tail:
             elif p.get("role") == "user" and not CODEX_PREAMBLE_RE.match(text.lstrip()):
                 out.say(USER, text)
         elif rec.get("type") == "response_item":
-            plan = _codex_plan(p)
-            out.steps = out.steps if plan is None else plan
+            _codex_call(out, p, asked)
     return out
 
 
 # --- Grok Build -------------------------------------------------------------------------
 
+def _grok_call(out: Tail, up: dict, asked: set[str]) -> None:
+    """A tool call that asks the person something, or the answer to one."""
+    call = str(up.get("toolCallId"))
+    if up.get("sessionUpdate") == "tool_call" and up.get("title") == "ask_user_question":
+        asked.add(call)
+        out.say(AGENT, _asked(_dict(up.get("rawInput"))))
+    elif call in asked and up.get("status") in ("completed", "failed"):
+        out.say(USER, _grok_text(up.get("content")) or _plain(up.get("rawOutput")))
+
+
 def _grok(path: Path) -> Tail:
     out, reply = Tail(), ""
+    asked: set[str] = set()
     for rec in _records(path):
         up = _dict(_dict(rec.get("params")).get("update"))
         kind = up.get("sessionUpdate")
@@ -242,6 +370,8 @@ def _grok(path: Path) -> Tail:
             out.steps = _steps(up.get("entries"), "content")
         elif kind == "retry_state" and up.get("type") in ("failed", "exhausted"):
             out.say(ERROR, up.get("message") or up.get("reason") or "the request failed")
+        elif kind in ("tool_call", "tool_call_update"):
+            _grok_call(out, up, asked)
     out.say(AGENT, reply)
     return out
 
@@ -255,6 +385,28 @@ def read_tail(tool: str, path: Path) -> Tail:
     if tool not in READERS:
         raise ValueError(f"no reader for {tool}'s messages")
     return READERS[tool](path)
+
+
+def unreadable(tool: str, d: Path, files: list[Path]) -> list[str]:
+    """Each file of one history_dirs() item that cannot be opened, and each directory of it that cannot be listed,
+    with why: the index's own look (a glob, a scan) takes one for nothing there. Gone meanwhile is not unreadable."""
+    out = []
+    dirs = [] if tool == "codex" else [d]  # Codex's item is the sessions' working directory
+    try:
+        dirs += [s for s in d.iterdir() if s.is_dir()] if tool == "grok" else []
+    except OSError:
+        pass  # d itself is asked below, and named there
+    for p in [*dirs, *files]:
+        try:
+            if p in dirs:
+                os.listdir(p)
+            else:
+                p.open("rb").close()
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            out.append(f"{tool} {p}: {e.strerror or e}")
+    return out
 
 
 def tail_lines(tool: str, path: Path, n: int) -> list[str]:

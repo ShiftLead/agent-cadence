@@ -13,7 +13,7 @@ sessions already running (ShiftLead design §4.8). Written by the agent-cadence 
 the convention (cadence.md §7).
 
 ## 2026-12-31 — The deep sweep reads the last messages of Gemini CLI, Codex and Grok Build sessions too
-Do: scan past sessions with `list_sessions.py --tail 5`, which prints each one's last messages whole and its list of steps, for every tool; cut no transcript's tail by hand. Name in the report each tool a `cannot see` line names and each session marked `NOT READ`.
+Do: scan past sessions with `list_sessions.py --tail 5`, which prints each one's last messages whole and its list of steps, for every tool; cut no transcript's tail by hand. Name in the report each tool a `cannot see` line names and each transcript on a `NOT READ` line.
 See: `docs/procedures/stranded-work.md`, *Transcript scan agent*; `list_sessions.py --help`; TD-510.
 
 ## 2026-12-30 — The memory check no longer warns about a link to a memory not yet written

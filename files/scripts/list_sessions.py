@@ -43,7 +43,8 @@ judge; it decides nothing.
 in place of a reply, and the list of steps the tool kept, in place of the blurbs (TD-510): what the deep
 stranded-work sweep reads, the same for each tool the adapter knows (session_tail.py). With it, --limit counts
 the sessions of each directory of each tool, not of the whole index, so that a busy tool hides no other's; the
-last lines say how many of each tool's were printed and how many it left out. Send it to a file: it is long.
+last lines say how many of each tool's were printed and how many it left out, and the first name each transcript
+that could not be read. Send it to a file: it is long.
 
 --format text (default) prints terminal-friendly blocks; --format md renders a
 markdown overview table plus per-session detail sections (what the
@@ -77,7 +78,7 @@ from nudge_user_attention import (
     declares_moved,  # the one reading of what a moved repo is (TD-438)
     read_registry,  # the roster's one parser (TD-366)
 )
-from session_tail import is_harness_noise, tail_lines
+from session_tail import is_harness_noise, tail_lines, unreadable
 
 
 def short_path(p: Path) -> str:
@@ -332,8 +333,10 @@ def newest_per_dir(sessions: list[dict], limit: int) -> tuple[list[dict], Counte
     return kept, left
 
 
-def print_tails(sessions: list[dict], live: dict, n: int, left: Counter[str]) -> None:
-    """--tail: each session's last n messages and its steps, whole (TD-510)."""
+def print_tails(sessions: list[dict], live: dict, n: int, left: Counter[str], unread: list[str]) -> None:
+    """--tail: what could not be read, then each session's last n messages and its steps, whole (TD-510)."""
+    for u in unread:
+        print(f"NOT READ: {u}")
     for s in sessions:
         started, last = _times(s)
         flags = [s["tool"], *_session_flags(s, live, {}), s["where"]]
@@ -346,6 +349,8 @@ def print_tails(sessions: list[dict], live: dict, n: int, left: Counter[str]) ->
         print()
     shown = Counter(s["tool"] for s in sessions)
     print(f"{len(sessions)} session(s) printed: {', '.join(f'{t} {c}' for t, c in sorted(shown.items())) or 'none'}.")
+    if unread:
+        print(f"NOT READ: {len(unread)}, named at the top.")
     if left:
         print(f"Left out by --limit, older ones of a directory: {', '.join(f'{t} {c}' for t, c in sorted(left.items()))}.")
 
@@ -610,6 +615,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     missing = []
     moved: list[Path] = []   # the repos asked for whose questions are on the ledger (TD-438)
     blind: list[str] = []
+    unread: list[str] = []   # --tail: the transcripts there and not readable (TD-510)
     for repo in repos + elsewhere:
         if repo not in elsewhere and declares_moved(repo / "docs" / "ledger"):
             moved.append(repo)   # before the look for transcripts: a session of another repo may have asked here
@@ -625,7 +631,10 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
             # NB wt_name comes from the munged project-dir name, so dots in a worktree
             # name display as dashes — display-only, and the path still names the repo.
             run_dir = repo / ".claude" / "worktrees" / wt_name if wt_name else repo
-            for f in agent_sessions.transcripts(tool, d):
+            files = agent_sessions.transcripts(tool, d)
+            if args.tail:
+                unread += unreadable(tool, d, files)
+            for f in files:
                 # --days by mtime BEFORE reading anything: across a roster, reading every
                 # transcript in full only to drop most of them is the expensive part
                 try:
@@ -660,7 +669,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
         # a tool the repo lists cannot be looked at: the index is partial, said first (TD-100)
         print(f"note: cannot see {'; '.join(blind)} — this index leaves those sessions out.", file=sys.stderr)
     live = active_sessions(repos + elsewhere)  # before the return below: a login read by nobody has no transcripts here either
-    if len(missing) == len(repos) and not sessions:
+    if len(missing) == len(repos) and not sessions and not unread:
         print(f"No session transcripts found for: {', '.join(str(r) for r in repos)}"
               + (f" (cannot see {'; '.join(blind)})" if blind else ""))
         return 1
@@ -679,7 +688,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
         sessions = [s for s in sessions if s["last"] >= cutoff]
     if args.tail:
         kept, left = newest_per_dir(sessions, args.limit)
-        print_tails(kept, live, args.tail, left)
+        print_tails(kept, live, args.tail, left, unread)
         return 0
     sessions = sessions[: args.limit]
 
