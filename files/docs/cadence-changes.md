@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-31 — A repo can take the lint rules without the clean-up of its old faults
+Do: where `[lint]` has `clean-up = "off"`, with its reason in `clean-up-why`, file no clean-up entry, and no next one from an entry you are working. Archive as *Dropped* one that `lint.py --next --check` names and nobody is working. Elsewhere nothing changes: the clean-up is on where the key is left out. An older pin refuses the key as unknown, so write it only once the pin holds this.
+See: cadence.md §4.12.14; `lint.py --help`; TD-425.
+
 ## 2026-12-31 — In a repo at Ledgerboard: 4, the person's answer lands before the pull request that ends it
 Do: land the answer in a pull request of its own, then act on it and run `ledger.py applied` or `archive`, or put another gate in its place with `step` or `ask`, in one that starts from a default branch holding it. Where both are on one branch already, land the answer alone, merge the default branch in, and keep your branch's side of the conflict in the entry's file. Where the default branch has the question and not the answer, those commands now warn, and the `gates` row, which refuses it as before, says this cure.
 See: cadence.md §3.5.8, §3.4.3; `ledger.py applied --help`; TD-513.

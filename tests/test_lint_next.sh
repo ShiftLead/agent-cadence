@@ -136,4 +136,23 @@ run --next; says 'First put `Owner = ann` on' && ok "7 an Owner the ledger does 
 td 002 "$(day 9)" '**Blocked by:** decision (ann)'; mkdir -p "$R/docs/ledger/archive"; sed 's/Open/Resolved 2026-01-01/' "$R/docs/ledger/TD-002.md" | put docs/ledger/archive/TD-002.md; rm "$R/docs/ledger/TD-002.md"
 run --next; ! says "ann" && ok "7b a person only the archive names is one" || bad "7b"
 
+# 8. the clean-up turned off, with its reason (TD-425)
+off() { conf 'clean-up = "off"' 'clean-up-why = "a test"'; }
+OFF='the clean-up is turned off here: a test; recorded faults: 1'
+repo; ledger; put a.py < "$TMP/bug.py"; off; run --baseline; [ "$rc" = 0 ] && says "recorded faults: 1" && ! says "clean-up" && ! says "--next" && ok "8 --baseline asks for no clean-up entry" || bad "8"
+save x; for c in "" --check; do run --next $c; line "8b no piece, no command, and why${c:+, $c}" 0 "$OFF"; [ "${out##*: }" = 1 ] && ok "8c (and nothing after the count)" || bad "8c"; done
+td 001 "$(day 40)" "$C" '**Blocked by:** decision (ann)'; for c in "" --check; do run --next $c; line "8d an open clean-up entry is named, however old${c:+, $c}" 0 "$OFF; TD-001 is still open: archive it with \`ledger.py archive TD-n --dropped --why \"the clean-up was turned off\"\`, or, where somebody is working it, finish it and file no next"; done
+j --no-checker; got "8e --measure lists the pieces as before" '[e["count"] for e in rec["entries"]]' '[1]'
+conf 'clean-up = "off"' 'clean-up-why = """a,' 'test"""'; run --next --check; line "8f a reason of two lines is said on one" 0 "turned off here: a, test; recorded"
+conf 'clean-up = "off"'; run --next --check; [ "$rc" = 2 ] && says "needs its reason" && ok "8g off with no reason is not checked" || bad "8g"
+off; rm "$R/docs/ledger/TD-001.md"; printf 'x = None\nprint(x == None)\n' | put b.py; run; [ "$rc" = 1 ] && says "b.py:2" && ok "8h a new fault still fails" || bad "8h"; rm "$R/b.py"
+conf; run --next --check; line "8i the key taken out, the missing entry is named again" 1 "no clean-up entry is open: file the one"
+run --next; [ "$rc" = 0 ] && says "File it with:" && ok "8j and --next prints it" || bad "8j"
+conf 'clean-up = "on"'; run --next --check; line "8k as with it on" 1 "no clean-up entry is open: file the one"
+off; rm -r "$R/docs/ledger"; put docs/technical_debt.md <<< '# Debt'; run --next --check; line "8l a ledger that holds no entry it can read is said" 0 "$OFF; the ledger is one file, docs/technical_debt.md, so an open clean-up entry there is not named"
+rm "$R/docs/technical_debt.md"; run --next --check; line "8m and none is no ledger to look in" 0 "$OFF"; ! says "ledger" && ok "8n (not named)" || bad "8n"
+printf '# Ledger\n\nLedgerboard: 99\n' | put docs/ledger/README.md; run --next --check; [ "$rc" = 2 ] && says "docs/ledger cannot be read" && ok "8o a ledger that cannot be read is not checked" || bad "8o"
+ledger; sed -i 's/x == None/x is None/' "$R/a.py"; run --next --check; [ "$rc" = 2 ] && says "a marker here holds nothing" && ok "8p nor is a marker left on a cured fault" || bad "8p"
+run --fix-stale; run --next --check; line "8q nothing recorded still reads as finished" 0 "the clean-up is finished"
+
 finish

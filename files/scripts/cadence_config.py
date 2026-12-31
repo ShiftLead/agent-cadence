@@ -426,8 +426,8 @@ def _far_problems(label: str, v) -> list[str]:  # noqa: ANN001  [cadence-baselin
 LINT_TABLE = "lint"
 LINT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lint")
 LINT_TIERS = ("bug", "dead", "types", "complexity", "style", "format")   # the clean-up's order
-LINT_FIELDS = ("set", "none-why", "tiers", "type-checker", "exempt", "skip", "drop")
-LINT_DEFAULTS = {"tiers": "bug, dead, types, complexity, style", "type-checker": "off",
+LINT_FIELDS = ("set", "none-why", "clean-up", "clean-up-why", "tiers", "type-checker", "exempt", "skip", "drop")
+LINT_DEFAULTS = {"tiers": "bug, dead, types, complexity, style", "type-checker": "off", "clean-up": "on",
                  "exempt": ["tests/**", "**/test_*.py", "**/conftest.py"], "skip": [], "drop": {}}
 CHECKER = "basedpyright"   # the type checker `type-checker = "on"` runs
 LINT_ALWAYS = "RUF100"   # always on: without it a stale excuse would hide the next fault
@@ -482,7 +482,7 @@ def split_drop(key: str) -> tuple[str, str | None]:
 
 def lint_settings(files: list[tuple[str, dict]]) -> dict | None:
     """The repo's [lint] with its defaults filled in, or None with no table: `set` (a generation, "none", or None
-    when it is not written), `none-why`, `tiers` (a list, in LINT_TIERS' order), `type-checker`, `exempt`, `skip`,
+    when it is not written), `none-why`, `clean-up`, `clean-up-why`, `tiers` (a list, in LINT_TIERS' order), `type-checker`, `exempt`, `skip`,
     and `drops`, a list of (code, glob or None, why). Raises ConfigError, a line each, on what --check would name."""
     for label, table in files:
         if label != REPO_FILE or LINT_TABLE not in table:
@@ -491,7 +491,8 @@ def lint_settings(files: list[tuple[str, dict]]) -> dict | None:
         if problems:
             raise ConfigError("\n".join(problems))
         t = {**LINT_DEFAULTS, **table[LINT_TABLE]}
-        return {"set": t.get("set"), "none-why": t.get("none-why"), "tiers": _lint_tiers(t["tiers"]),
+        return {"set": t.get("set"), "none-why": t.get("none-why"),
+                "clean-up": t["clean-up"], "clean-up-why": t.get("clean-up-why"), "tiers": _lint_tiers(t["tiers"]),
                 "type-checker": t["type-checker"], "exempt": list(t["exempt"]), "skip": list(t["skip"]),
                 "drops": [(*split_drop(k), why) for k, why in t["drop"].items()]}
     return None
@@ -520,6 +521,20 @@ def _lint_tiers(v: str) -> list[str]:
     return [t for t in LINT_TIERS if t in names]
 
 
+def _no_reason(v: dict, key: str) -> bool:
+    why = v.get(key)
+    return not isinstance(why, str) or not why.strip()
+
+
+def _clean_up_problems(at: str, v: dict) -> list[str]:
+    """What is wrong with `clean-up` and its reason (TD-425, cadence.md §4.12.14)."""
+    if v.get("clean-up", "on") not in ("on", "off"):
+        return [f"{at} clean-up must be on or off, not {v['clean-up']!r}"]
+    if v.get("clean-up") == "off" and _no_reason(v, "clean-up-why"):
+        return [f"{at} clean-up = \"off\" needs its reason in `clean-up-why`, a non-empty string"]
+    return []
+
+
 def _lint_problems(label: str, v: object) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     if label != REPO_FILE:
         return [f"{label}: [{LINT_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
@@ -531,8 +546,7 @@ def _lint_problems(label: str, v: object) -> list[str]:  # noqa: C901  [cadence-
     if name is None:
         out.append(f"{at} has no `set`: name a generation ({', '.join(lint_generations()) or 'none here'}), or \"none\" with its reason in `none-why`")
     elif name == "none":
-        why = v.get("none-why")
-        if not isinstance(why, str) or not why.strip():
+        if _no_reason(v, "none-why"):
             out.append(f"{at} set = \"none\" needs its reason in `none-why`, a non-empty string")
     elif not isinstance(name, str) or not _GENERATION_RE.fullmatch(name):
         out.append(f"{at} set must be a generation (YYYY-MM) or \"none\", not {name!r}")
@@ -553,6 +567,7 @@ def _lint_problems(label: str, v: object) -> list[str]:  # noqa: C901  [cadence-
         if codes is not None and not lint_checker(str(name)):
             first = next((g for g in lint_generations() if lint_checker(g)), "none here")
             out.append(f"{at} type-checker = \"on\": the set {name} holds no type checker; the first that does is {first}")
+    out += _clean_up_problems(at, v)
     for k in ("exempt", "skip"):
         if not isinstance(v.get(k, []), list) or not all(isinstance(g, str) and g.strip() for g in v.get(k, [])):
             out.append(f"{at} {k} must be a list of glob strings, not {v[k]!r}")
