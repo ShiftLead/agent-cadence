@@ -2,16 +2,16 @@
  "id": "explain-TD-507",
  "seat": "explainer",
  "object": "TD-507",
- "team": null,
+ "team": "ac-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-agent-cadence-job-explain-td-507",
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T21:02:00Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {},
  "history": [],
@@ -21,5 +21,24 @@
  "words": null,
  "explained": null,
  "items": [],
- "given_up": null
+ "given_up": null,
+ "asked": {
+  "ask": "Shall we split this design, and do the clean-up of old worktrees first, without the new command?",
+  "answers": [
+   "Split it, clean-up first \u2014 a session cuts the design down to the clean-up, has it reviewed, and asks you for the go; the command becomes a separate, later piece of work",
+   "Go with both parts \u2014 a session records your go and lands the design as it stands; others then build the clean-up and after it the command",
+   "Drop it \u2014 the home closes the entry; the clean-up goes on leaving every locked worktree alone",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked"
+  ],
+  "recommend": "Split it, clean-up first",
+  "because": "Three review rounds in a row each found one more serious fault that reopened an earlier point, and the clean-up is worth having alone.",
+  "context": "The design is written and reviewed, and its rounds ended on a counted Hold: split or narrow, confirmed by the judge. Its reach is far-reaching, so the answer is Paul's.",
+  "pr": null,
+  "title": "A worktree made with plain git does not say which session made it, so the clean-up can remove one still in use",
+  "parent": null,
+  "parent_title": null,
+  "design_pr": null,
+  "waiting": [],
+  "given": []
+ }
 }
