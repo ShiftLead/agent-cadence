@@ -73,6 +73,7 @@ The record file's form (cadence.md §4.8.17, §4.8.18; Source: backfill only for
 The same design keeps a synopsis for the person in docs/synopses/TD-NNN.md (cadence.md
 §4.8.9, TD-249): plain words, at most 40 non-blank lines of at most 120 columns, headings
 counted, and under the title no finding ids, code or file references; rewritten whole by each round's PR.
+*What you will see* names each removal in plain words, with what is lost (§7.23).
 Its form, the title's backticks dropped:
 
 # TD-NNN: <the entry's title>
