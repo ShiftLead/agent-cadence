@@ -5,7 +5,7 @@
  "team": "ac-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-agent-cadence-job-explain-td-507",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T21:02:00Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2026-12-31T21:02:00Z",
  "question": "0a62549c9a360bd6",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "You asked for a helper that records which session made which worktree, so the clean-up never takes one in use. The design found a second fault: worktrees Claude Code makes stay locked after their session ends, so old ones pile up.",
+  "matters": "Splitting cures the pile-up first and puts off the helper you asked for. Until it comes, a session's second worktree can still vanish between two steps. That takes only finished, saved work, only when someone runs the clean-up, and no case is known.",
+  "weigh": [
+   "On this machine the clean-up part changes nothing today: none here holds a Claude Code lock. It helps where Claude Code makes the worktrees itself.",
+   "Splitting does not drop the hardest rule, how a session removes its own locked worktree. The clean-up needs it, so that rule still needs review."
+  ],
+  "recommend": "Split it, clean-up first",
+  "because": "The helper cannot be built before the clean-up anyway, so splitting delays it little. The clean-up cures a fault seen in trials; the helper guards against one nobody has met, and can be judged again later.",
+  "wait": "Waiting loses no work; both faults simply stay. Your answer frees the held design and its first build. After a split, you are asked once more for the go."
+ },
+ "explained": "2026-12-31T21:03:04Z",
  "items": [],
  "given_up": null,
  "asked": {
