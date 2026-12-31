@@ -67,7 +67,7 @@ A released lock no longer protects, and the worktree is judged as any other: lan
 
 **The removal** of a worktree that had a released lock asks again first, since time has passed and a session may have been resumed in it. Before `hydrate_worktree.sh --dehydrate`, and again before the unlock, the clean-up takes a new look at the processes. If one works in the worktree, or the lock is held, or its reason is not the one it judged, or the look cannot see everything, it leaves the worktree alone and says so. The reason is read last of all, right before the unlock. Then it runs `git worktree unlock` and `git worktree remove`. If the removal fails, it sets the lock again with the same reason. Where the worktree stays after the dehydration, for either reason, it runs `hydrate_worktree.sh` on it again, since a session may be there, and says so if that failed.
 
-**A worktree that had no lock** can gain one while the clean-up runs. So the clean-up reads the lock of every worktree again before its dehydration, and leaves alone one that has a lock now. One that stays after its dehydration is hydrated again too.
+**A worktree that had no lock** can gain one while the clean-up runs. So the clean-up reads the lock of every worktree again before its dehydration, and leaves alone one that had none and has one now. One that stays after its dehydration is hydrated again too.
 
 **A resumed session** is a new process, so its old locks are released:
 
@@ -80,7 +80,7 @@ A person's, another tool's, and git's *initializing* are left alone, as today. F
 
 A reason that begins `claude session ` or `claude agent ` and does not end as section 2 says is Claude Code's in a form we do not know. The lock stands, and the line says that the form has changed.
 
-*initializing* left by an interrupted add gets no rule of its own. Such a worktree has no finished checkout, or no directory, and the clean-up keeps either whatever its lock says. The help says how to clear one by hand: read what is in it, `git worktree unlock <path>`, then `git worktree remove <path>`, or `git worktree prune` where the directory is gone. An unfinished checkout shows its files as deleted, and git then refuses to remove it. Once you have seen that `git status` lists nothing else, a single `--force` removes it.
+*initializing* left by an interrupted add gets no rule of its own. Such a worktree has no finished checkout, or no directory, and the clean-up keeps either whatever its lock says. The help says how to clear one by hand: read what is in it, `git worktree unlock <path>`, then `git worktree remove <path>`, or `git worktree prune` where the directory is gone. An unfinished checkout shows its files as deleted, and those already written as untracked too, and git then refuses to remove it. Once you have seen that every untracked path is one of the commit's own files, a single `--force` removes it.
 
 ### 4. The helper
 
@@ -117,7 +117,7 @@ A worktree is yours to remove when your session works in it: you made it for you
 
 §1.2 says, once your work has merged:
 
-1. If the worktree is locked, go on only where the lock is **your own**, its reason Claude Code's or the helper's with the number of your own tool's process, or **released**, which the report of `reap_worktrees.sh` says: `unlocked=yes` in the worktree's row. Never judge by hand whether a process has ended: in a container or a sandbox it only looks so, and there the report says `unlocked=no`. Any other lock is somebody's wish to keep the worktree, or a session at work: stop, and leave it.
+1. If the worktree is locked, go on only where the lock is **your own**, its reason Claude Code's or the helper's with the number and the start of your own tool's process, or **released**, which the report of `reap_worktrees.sh` says: `unlocked=yes` in the worktree's row. Never judge by hand whether a process has ended: in a container or a sandbox it only looks so, and there the report says `unlocked=no`. Any other lock is somebody's wish to keep the worktree, or a session at work: stop, and leave it.
 2. In a constellation, `hydrate_worktree.sh --dehydrate <path>`, as today.
 3. `git worktree unlock <path>` if it was locked, then `git worktree remove <path>`. Never `remove -f -f`, which git's message offers and which deletes unsaved work.
 
