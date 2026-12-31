@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-31 — A finished entry says in plain words what was done
+Do: when you archive an entry as Resolved, give `ledger.py archive` its *What was done* with `--what-was-done FILE|-`, in the same pull request: at most 90 plain words for the person, saying what is different now, what they will notice, and what was asked and *Not done:*. A dropped or superseded entry, or a design with a synopsis, needs none; leave entries already archived as they are.
+See: cadence.md §2.8, §2.6; `ledger.py archive --help`; TD-431.
+
 ## 2026-12-31 — A repo on Bitbucket, Gitea or Forgejo can name it in the `forge` setting
 Do: set `forge = "bitbucket"` or `"gitea"` (the value for Forgejo too) in `docs/cadence.toml` once the repo's pin holds this; an older pin calls it a wrong setting. Its pull requests are still not checked, and every line that says so names the forge. Keep `"none"` for a repo with no pull requests at all.
 See: cadence.md §9.18; `forge.py --help`; TD-430.

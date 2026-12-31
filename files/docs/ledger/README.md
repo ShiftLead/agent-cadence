@@ -4,7 +4,7 @@ Ledgerboard: 2
 
 Known issues, compromises, and deferred work. Add an entry any time a problem is identified but not immediately fixed — no exceptions, however small (see `cadence.md` §2, the file `agent-cadence path cadence.md` prints). Every entry is written with `scripts/ledger.py` — `new`, `set`, `note`, `edit`, `archive`, `reopen`, `renumber` — never by hand (§2.12).
 
-**This directory holds the ledger:** one `TD-NNN.md` per open entry, and `archive/` (made by the first archive) for the resolved ones. When an entry is fully resolved, `scripts/ledger.py archive TD-n` moves it there and replaces **Fix** with the resolution date plus a pointer to whichever doc/code now carries the lasting content. An entry that is only *partly* resolved stays open, with what shipped and what remains spelled out in its **Status**.
+**This directory holds the ledger:** one `TD-NNN.md` per open entry, and `archive/` (made by the first archive) for the resolved ones. When an entry is fully resolved, `scripts/ledger.py archive TD-n` moves it there and replaces **Fix** with the resolution date plus a pointer to whichever doc/code now carries the lasting content; its `--what-was-done` writes the entry's **What was done**, at most 90 plain words for the person (`cadence.md` §2.8). An entry that is only *partly* resolved stays open, with what shipped and what remains spelled out in its **Status**.
 
 **What needs the person** (cadence.md §3.3) goes by the `Ledgerboard:` line above. With 4 it is on its entry here; with a lower number, on the board, `docs/user_attention/`.
 

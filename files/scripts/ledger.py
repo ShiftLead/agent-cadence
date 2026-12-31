@@ -8,6 +8,7 @@
     ledger.py fmt [TD-n …] [--check]  |  migrate-body [TD-n …] [--check] [--moved-from [COMMIT]]
     ledger.py new --title T --priority P --why FILE|- [--ask FILE|- [--context FILE|-]] [--answers A] [--lifts L] [--fix FILE|-] [--done-when FILE|-] [--type …] [--id TD-n] …
     ledger.py set TD-n --FIELD VALUE … [--title T] [--ask FILE|-] [--context FILE|-] [--answers A] [--lifts L]  |  note TD-n "words"  |  edit TD-n --section NAME --from FILE|- | --remove
+    ledger.py archive TD-n --why "…" [--what-was-done FILE|-] [--pr N] [--pointer "…"] [--as-is] [--superseded-by TD-n | --dropped]  |  reopen TD-n --why "…"
     ledger.py lift TD-n --gate "event (<name>)"|"until D" --by HOST [--evidence E]   (a host's lift, TD-219)
     ledger.py ask | step | answer | applied | found TD-n …  |  take-board …   (a repo at Ledgerboard: 4, TD-394)
     ledger.py prefix NAME   (SL: the repo's own name for its entries, SL-042 in place of TD-042, cadence.md §2.2)
@@ -140,7 +141,8 @@ refused; 2 a usage error, an unknown id, a v1 ledger, or no ledger at all; 4 a w
 
 ``archive`` and ``reopen`` (TD-200) move one entry between the ledger and ``archive/``: ``edit_entry()``'s
 archived or reopened form, ``relink()`` for the other directory, then ``git mv`` (a rename for a file git
-does not track), the move and its edit staged; a parent with an open part is refused; a link to the moved file
+does not track), the move and its edit staged. ``archive --what-was-done FILE|-`` writes the entry's *What was done*
+section (cadence.md §2.8) and the Log line *what was done written* in the same write (TD-431). A parent with an open part is refused; a link to the moved file
 from another file is named, never rewritten. ``renumber TD-old [TD-new]`` takes the new id from
 the counter (``TD-new``: one a take gave, else ``--claim``ed) and writes through ledgerboard's ``plan_renumber()``
 (TD-188): it moves the file, writes the take's nonce as ``Id take``, rewrites every Blocked by, Part of and
@@ -913,7 +915,7 @@ def canonical_flags(rel: str, now: tuple[LB.Ls, LB.Read], then: tuple[LB.Ls, LB.
 
 
 def archive_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archive: str | None) -> list[dict]:
-    """TD-179: the archive only grows (cadence.md §2.8). An id with a ``## TD-NNN:`` heading in the
+    """TD-179: the archive only grows (cadence.md §2.8.1). An id with a ``## TD-NNN:`` heading in the
     archive at REF and in neither the ledger nor the archive now is lost — an error (kind archive-loss),
     one flag naming every such id; an id gone from the archive into the ledger is reopened, ℹ
     (kind archive-reopened). Headings, not files, so a ``--split`` between REF and now loses nothing,
@@ -932,7 +934,7 @@ def archive_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_ar
     if lost:
         out.append({"level": "error", "id": None, "field": None, "kind": "archive-loss", "standing": False,
                     "text": f"⚠ the archive lost {ids(lost)}: an archived entry is never removed, so restore "
-                            "it from the ref the edit started at (cadence.md §2.8)"})
+                            "it from the ref the edit started at (cadence.md §2.8.1)"})
     if back:
         out.append({"level": "info", "id": None, "field": None, "kind": "archive-reopened", "standing": False,
                     "text": f"ℹ {ids(back)} left the archive for the ledger: reopened, not lost"})
@@ -943,7 +945,7 @@ OPEN_LOST = "⚠ the ledger lost "   # how open_loss_flags()'s error opens; chec
 
 
 def open_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archive: str | None) -> list[dict]:
-    """TD-499: an entry leaves the ledger only for the archive (cadence.md §2.8). Each one open at REF that is now in
+    """TD-499: an entry leaves the ledger only for the archive (cadence.md §2.8.1). Each one open at REF that is now in
     neither is lost: one error (kind open-loss) names them all, one with no number yet by its file. Read by number, not
     by file, so a ``--split`` loses nothing. A renumber, and a number given to an entry with none, leave no line that says
     so: each is known by the title it keeps, on an entry whose number REF does not hold, one such entry for each.
@@ -968,7 +970,7 @@ def open_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archi
     return [{"level": "error", "id": None, "field": None, "kind": "open-loss", "standing": False,
              "text": f"{OPEN_LOST}{', '.join(lost)}: an open entry is never deleted, so restore it from the ref the edit "
                      f"started at, and close it with `ledger.py archive`{first} (`--dropped` where it is not to be done); one "
-                     "given another number keeps its title in that pull request (cadence.md §2.8)"}]
+                     "given another number keeps its title in that pull request (cadence.md §2.8.1)"}]
 
 
 def _rel(ledger: Path) -> tuple[Path | None, str, str]:
@@ -1075,7 +1077,8 @@ SEED_V1_TO_V2 = (
      "*partly* resolved stays here, with what shipped and what remains spelled out in its **Status**.",
      "**This directory holds the ledger:** one `TD-NNN.md` per open entry, and `archive/` (made by the first archive) for "
      "the resolved ones. When an entry is fully resolved, `scripts/ledger.py archive TD-n` moves it there and replaces **Fix** with "
-     "the resolution date plus a pointer to whichever doc/code now carries the lasting content. An entry that is only "
+     "the resolution date plus a pointer to whichever doc/code now carries the lasting content; its `--what-was-done` writes "
+     "the entry's **What was done**, at most 90 plain words for the person (`cadence.md` §2.8). An entry that is only "
      "*partly* resolved stays open, with what shipped and what remains spelled out in its **Status**."),
 )
 
@@ -2806,6 +2809,35 @@ def _entry_file(w: "_Writer", cmd: str, tid: str) -> tuple[Path | None, bool, st
         return path, path.parent.name == LB.LEDGER_ARCHIVE and path.parent != w.ledger, f.read()
 
 
+DONE_SECTION = "What was done"   # an archived entry's summary for the person (cadence.md §2.8, TD-431)
+DONE_WORDS = 90
+DONE_LOG = "what was done written"   # ShiftLead reads a summary with no such Log line since the last reopen as out of date
+
+
+def _done_text(ap: argparse.ArgumentParser, a: argparse.Namespace) -> str | None:
+    """The words ``archive --what-was-done`` gives, or None without it; a usage error (exit 2) where it cannot stand."""
+    if a.what_was_done is None:
+        return None
+    if a.dropped or a.superseded_by is not None:
+        ap.error("--what-was-done says what a Resolved entry changed: not with --dropped or --superseded-by")
+    text = _read_body(ap, "--what-was-done", a.what_was_done).strip()
+    n = len(text.split())
+    if not n:
+        ap.error("--what-was-done is empty: say what is different now, or leave the option out; nothing was written")
+    if n > DONE_WORDS:
+        ap.error(f"--what-was-done is {n} words, and at most {DONE_WORDS} are kept (cadence.md §2.8); nothing was written")
+    return text
+
+
+def _with_done(w: "_Writer", led: "LBL.Ledger", base: "LBL.Ledger | None", tid: str, text: str) -> "LBL.Ledger":
+    """``led`` with ``text`` as the entry's *What was done* section and the Log line that dates it, each judged against
+    ``base`` as ``edit`` and ``note`` are: ``plan_archive()`` takes what the ledger it is given holds as standing."""
+    edited = LBL.plan_edit(led, "edit", tid, section=DONE_SECTION, words=text, base=base, resolve=w.roster.resolver, today=w.today)
+    led = led.overlay(edited.changes)
+    noted = LBL.plan_edit(led, "note", tid, words=DONE_LOG, base=base, resolve=w.roster.resolver, today=w.today)
+    return led.overlay(noted.changes)
+
+
 def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     """``ledger.py archive|reopen TD-n``: the move through ledgerboard's ``plan_archive()``/``plan_reopen()``
     (TD-216): the entry's edit, its relative links rewritten for the other directory, every link to it in
@@ -2821,6 +2853,10 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
         ap.add_argument("--pr", type=int, help="the PR that resolved it, as the forge numbered it")
         ap.add_argument("--pointer", help="where the lasting content now lives (a doc, test or code)")
         ap.add_argument("--as-is", action="store_true", help="keep the Fix, with the Resolved line after it")
+        ap.add_argument("--what-was-done", metavar="FILE", help=f"the entry's {DONE_SECTION} section from a file, or - for "
+                        f"stdin, in place of one it holds: at most {DONE_WORDS} plain words for the person, saying what is "
+                        "different now, then what they will notice, then a paragraph that opens Not done: where something "
+                        "asked for was not (cadence.md §2.8); not with --superseded-by or --dropped")
         how = ap.add_mutually_exclusive_group()
         how.add_argument("--superseded-by", metavar="TD-n", help="archive as superseded by that entry, Why and Fix kept")
         how.add_argument("--dropped", action="store_true",
@@ -2828,6 +2864,7 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     ap.add_argument("--ledger", help="a v2 directory; default: docs/ledger/ at the work tree's top")
     a = ap.parse_args(argv)
     a.id = _shaped(ap, a.id)
+    done = _done_text(ap, a) if cmd == "archive" else None
     w = _Writer.open(cmd, a.ledger)
     if isinstance(w, int):
         return w
@@ -2836,6 +2873,8 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     a.id = tid
     try:
         led, base = w.lb_ledgers()
+        if done is not None:
+            led = _with_done(w, led, base, a.id, done)
         if cmd == "archive":
             plan = LBL.plan_archive(led, a.id, a.why, pr=a.pr, pointer=a.pointer, as_is=a.as_is,
                                     superseded_by=a.superseded_by, dropped=a.dropped, base=base,
