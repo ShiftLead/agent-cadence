@@ -1,6 +1,6 @@
 # ADR 2026-12-31: a worktree a session makes is locked in that session's name, and the lock ends with the session
 
-**Status:** proposed; in its review rounds. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md`, which is in this repo's `[far-reaching]`), so the Go is the person's. Record: `docs/reviews/TD-507.md`; in plain words, `docs/synopses/TD-507.md`.
+**Status:** proposed, and held. Its five rounds ended on a counted **Hold: split or narrow**, which the judge confirmed: build-changing findings of the design reviews were 4, 2, 1, 1, 1, and rounds 3 to 5 each reopened an earlier one, most often on removing your own worktree (section 6). The person is asked. Class: **wide** (it changes what consumers run from the payload), cap 6. Reach: **far-reaching** (its builds change `files/docs/cadence.md`, which is in this repo's `[far-reaching]`), so the Go is the person's. Record: `docs/reviews/TD-507.md`; in plain words, `docs/synopses/TD-507.md`.
 **Date:** 2026-12-31
 **Related:** TD-507 (this design); its builds, TD-524 (the clean-up) and TD-525 (the helper); TD-492 and TD-493 (a worktree is in use when a process works in it: the design and its build, both landed); TD-139 (`open_worktree.sh` is the person's); cadence.md §1.1, §1.2, §1.5, §1.8, §1.9.
 
