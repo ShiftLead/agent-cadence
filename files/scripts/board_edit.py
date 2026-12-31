@@ -193,7 +193,7 @@ def reply_fills_form(item: LB.BoardItem | None, text: str) -> str | None:
     return LB.fill_form(text, item.answers)
 
 
-def person_text_refused(a) -> bool:  # noqa: ANN001  [cadence-baseline: ANN001]
+def person_text_refused(a: argparse.Namespace) -> bool:
     """TD-268: an ``add`` of a ``decide`` or ``act`` line is held to the person-text rules (``person_text.py``):
     every problem printed, True when one refuses the write (rules 1–3; rule 4 warns)."""
     if a.action != "add" or a.kind not in ("decide", "act"):

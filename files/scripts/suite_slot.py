@@ -815,7 +815,7 @@ def print_usage(rows: list[dict], path: Path) -> None:
         print(f"no runs recorded in {path}")
         return
 
-    def cell(v: list | None, show) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def cell(v: list | None, show: Callable[[float], str]) -> str:
         return " / ".join(show(x) for x in v) if v else "-"
 
     def secs(x: float) -> str:
