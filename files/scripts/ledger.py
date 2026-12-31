@@ -2872,6 +2872,8 @@ def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C9
     for ln in _links_to(w.root, src.name):
         if ln.split(":", 1)[0] not in written:
             w.say(cmd, f"check — a link to the moved file, left as it was: {ln[:200]}", 0)
+    if cmd == "archive" and w.moved():
+        P.warn_unlanded(w, led, base, tid)
     if cmd == "reopen":
         w.say(cmd, f"next: `ledger.py edit {tid} --section Fix --from -` with what is left to do", 0)
     return 0

@@ -194,6 +194,21 @@ as_lb "applied" applied TD-006 --why "stopped it" --session agent-1
 (cd "$W" && AGENT_NAME=agent-1 SHIFTLEAD_SESSION=s-2 python3 "$S/ledger.py" applied TD-006 --why "stopped it" >"$TMP/out" 2>"$TMP/err")
 log "$L/TD-006.md" "gate applied: decision (Robin) — by s-2; stopped it" && ok "\$SHIFTLEAD_SESSION goes before \$AGENT_NAME" || bad "session: $(said)"
 reset
+# an answer the default branch does not hold is ended all the same, with a warning (TD-513): TD-002's and TD-020's are new here
+NEW="is not on origin/main as last fetched"
+answer_here() { (cd "$W" && PYTHONPATH="$S" python3 -m ledgerboard.ledger answer "$1" "$2" --by Robin >/dev/null 2>"$TMP/lb") || bad "answer $1: $(cat "$TMP/lb")"; }
+answer_here TD-002 No; led applied TD-002 --why "stopped it" --session s-1; rc=$?
+[ $rc -eq 0 ] && log "$L/TD-002.md" "gate applied: decision (Robin) — by s-1; stopped it" && grep -q "answer on TD-002 $NEW.*a pull request of its own" "$TMP/err" \
+  && ok "applied writes and warns where the answer is not on the default branch" || bad "applied unlanded (rc=$rc): $(said)"
+reset; answer_here TD-020 No; led applied TD-020 --why "stopped them" --session s-1; rc=$?
+[ $rc -eq 0 ] && [ "$(grep -c "$NEW" "$TMP/err")" = 1 ] && ok "  ... once, where the question covers a part" || bad "applied unlanded cover (rc=$rc): $(said)"
+reset; answer_here TD-007 No; led applied TD-007 --why "stopped it" --session s-1; rc=$?
+[ $rc -eq 0 ] && grep -q "$NEW" "$TMP/err" && ok "  ... and where the default branch has Not clear" || bad "applied over Not clear (rc=$rc): $(said)"
+reset; led applied TD-006 --why "stopped it" --session s-1; rc=$?
+[ $rc -eq 0 ] && ! grep -q "$NEW" "$TMP/err" && ok "applied does not warn where the default branch holds the answer" || bad "applied landed (rc=$rc): $(said)"
+reset; led ask TD-001 --file "$TMP/q"; answer_here TD-001 No; led applied TD-001 --why "stopped it" --session s-1; rc=$?
+[ $rc -eq 0 ] && ! grep -q "$NEW" "$TMP/err" && ok "nor where the question is new here too, which the merge check passes" || bad "applied new question (rc=$rc): $(said)"
+reset
 refuses "applied is refused where no answer stands" 1 "no answer stands" applied TD-002 --why x --session s-1
 refuses "applied is refused where Not clear does" 1 "answers nothing" applied TD-007 --why x --session s-1
 led applied TD-010 --why "stopped them" --session s-1; rc=$?
@@ -274,7 +289,11 @@ refuses "archive of a covered part is refused, naming what covers it" 1 "TD-020"
 for t in TD-021 TD-010; do led archive $t --why x; rc=$?
 [ $rc -eq 1 ] && same && ! grep -q "end the gate first\|Traceback" "$TMP/err" && ok "  ... and $t's refusal gives no advice that would be refused" || bad "advice $t (rc=$rc): $(said)"; reset; done
 led archive TD-006 --why "stopped it"; rc=$?
-[ $rc -eq 0 ] && ok "archive over an answered gate is taken" || bad "archive answered (rc=$rc): $(said)"
+[ $rc -eq 0 ] && ! grep -q "$NEW" "$TMP/err" && ok "archive over an answered gate is taken, with no warning where the default branch holds the answer" || bad "archive answered (rc=$rc): $(said)"
+reset
+answer_here TD-002 No; led archive TD-002 --why "stopped it"; rc=$?
+[ $rc -eq 0 ] && [ -f "$L/archive/TD-002.md" ] && grep -q "answer on TD-002 $NEW.*a pull request of its own" "$TMP/err" \
+  && ok "archive writes and warns where it does not" || bad "archive unlanded (rc=$rc): $(said)"
 reset
 led archive TD-001 --why "built"; rc=$?
 [ $rc -eq 0 ] && grep -qx '\*\*Blocked by:\*\* event (live-td001)' "$L/TD-013.md" && grep -q 'file-contains acme/app@promote/live docs/ledger/TD-013.md' "$L/TD-013.md" \

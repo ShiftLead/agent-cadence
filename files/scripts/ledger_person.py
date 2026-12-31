@@ -76,6 +76,34 @@ def planned(w: L._Writer, make: Callable[[LBL.Ledger, LBL.Ledger | None], LBL.Pl
         return w.say(w.cmd, f"refused, nothing was written — {e}", 1)
 
 
+def answer_stands(text: str, gate: str, ledger: str) -> bool:
+    """Whether an answer of the person's that answers something stands on ``gate`` in the entry ``text``: not *Not
+    clear*, nor a text the preamble of ``ledger`` declares under ``Not answers:``. The merge check asks it too."""
+    nothing = LB.ledger_not_answers(ledger)
+    said = LB.answer_standing(text, gate, nothing)
+    return said is not None and not LB._answers_nothing(said["words"], nothing)
+
+
+def warn_unlanded(w: L._Writer, led: LBL.Ledger, base: LBL.Ledger | None, tid: str) -> None:
+    """Say it where the merge check would refuse what was just written (TD-513): ``applied`` or ``archive`` ended an answer
+    on ``tid``, as ``led`` had it, that origin's default branch, as last fetched, does not hold. An entry or a gate that
+    is not there yet is no gate lost, so nothing is said of it. A warning alone, since that copy may be old."""
+    if base is None:
+        return
+    try:
+        path, archived = base.entry_file(tid)
+    except LBL.Unusable:   # an entry this branch filed
+        return
+    if archived:
+        return
+    text, there = led.files[led.entry_file(tid)[0]], base.files[path]
+    for _, _, gate in LB._gates_of(text):
+        if answer_stands(text, gate, led.texts()[0]) and LB._holds(there, gate) and not answer_stands(there, gate, base.texts()[0]):
+            w.say(w.cmd, f"check — the person's answer on {tid} is not on {w.ref} as last fetched. The merge check's `gates` row "
+                         "refuses a pull request that ends an answer the default branch does not hold: land the answer first, in "
+                         "a pull request of its own, then merge the default branch into this one (cadence.md §3.5.8)", 0)
+
+
 def write(w: L._Writer, led: LBL.Ledger, plan: LBL.Plan) -> int:
     """Make the plan's write and say it: the paths on stdout, and on stderr its notes and what it lets go. A file that
     moved is staged with what the same write changed, as ``archive`` stages it. The exit code: 0, or 4."""
@@ -251,7 +279,9 @@ def ended(argv: list[str], cmd: str) -> int:
     """``applied`` and ``found``: the two ways a session takes a person's gate off."""
     says, why, make = {
         "applied": ("take off a gate whose answer you have acted on (a repo at Ledgerboard: 4). Refused where no answer of "
-                    "the person's stands, or the one that does is Not clear; and on a covered part, naming the entry that covers it",
+                    "the person's stands, or the one that does is Not clear; and on a covered part, naming the entry that covers it. "
+                    "The answer must be on the default branch first, landed in a pull request of its own: the merge check "
+                    "refuses one pull request that both holds an answer and ends it, and this warns of it (cadence.md §3.5.8)",
                     "one line: what was done with the answer", LBL.plan_applied),
         "found": ("take off a step you have found done, whoever did it; a last step archives the entry (a repo at "
                   "Ledgerboard: 4). Refused on a question, on a look, and on a step the person has answered, which "
@@ -267,7 +297,11 @@ def ended(argv: list[str], cmd: str) -> int:
     if (me := session_name(a.session)) is None:
         return w.say(cmd, "say which session you are: --session (no $SHIFTLEAD_SESSION and no $AGENT_NAME is set)", 2)
     done = planned(w, lambda led, base: make(led, a.id, a.why, me, base=base, resolve=w.roster.resolver, today=w.today))
-    return done if isinstance(done, int) else write(w, *done)
+    if isinstance(done, int):
+        return done
+    if (code := write(w, *done)) == 0 and cmd == "applied":
+        warn_unlanded(w, done[0], w.lb_ledgers()[1], a.id)
+    return code
 
 
 # -- moving a repo -----------------------------------------------------------------------------------------------
