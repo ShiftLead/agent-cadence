@@ -78,7 +78,7 @@ What a pull request may not do, against the merge-base of its base branch and it
       root ruff config (but its `select`, its `ignore`, and a code added to `extend-select`), a `requires-python`
       by which ruff, or the type checker, checks for an older Python, or one more `# ruff: noqa`, `# flake8: noqa`,
       `# ruff: file-ignore[…]`, `disable[…]` or `ignore[…]` of a rule that is on, where it stands in a place ruff obeys
-      it (obeyed() has the places);
+      it (obeyed() has the places); in brackets by its code, or by its name (`unused-import`) where the repo's ruff config turns `preview` on;
     - add an excuse with no reason after its codes, or change the line of one.
 `# isort: skip_file`, `# isort: off` and `# fmt: off` are not looked for: they are the review's to read.
 A file git tracks and an ignore file hides from ruff fails, whatever the pull request.
@@ -180,6 +180,7 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import redirect_stdout
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cached_property
 from pathlib import Path
 
 import tomllib
@@ -445,6 +446,7 @@ CONFIG_NAMES = (".ruff.toml", "ruff.toml", "pyproject.toml")   # in the order ru
 SETTLED = ("select", "ignore", "extend-ignore", "extend-select")   # what check_args() replaces or passes on itself
 ENABLED_RE = re.compile(r"linter\.rules\.enabled = \[(.*?)\]", re.S)
 TARGET_RE = re.compile(r"^analyze\.target_version = (\d+)\.(\d+)$", re.M)   # the linter's own line says `none` for ruff's default
+PREVIEW_RE = re.compile(r"^linter\.preview = (enabled|disabled)$", re.M)
 CODE_RE = re.compile(r"\b[A-Z]+[0-9]+\b")
 CODES_RE = re.compile(r"[A-Z]+[0-9]+")   # in the codes of a `noqa` that NOQA_RE or WIDE_RE read, which ruff takes joined too (`F401E711`)
 UNREAD = ["*.ipynb"]                     # what the set never reads; the format check leaves *.md out too
@@ -477,6 +479,7 @@ ISORT_RE = re.compile(rf"# (?P<what>(?:ruff: )?isort: ?(?:skip_file|(?<= )off))[
 HAS_EXCUSE = r"noqa|cadence-baseline|ruff[[:space:]]*:"   # in git's regex: every file one of the above can be in
 HAS_EXCUSE_RE = re.compile(HAS_EXCUSE.replace("[[:space:]]", r"\s"), re.I)
 PASSES = 5                               # how often --baseline writes and formats before it gives up
+KINDS_RE = re.compile(r"\(([^()]*)\)$")   # the end of a RUF100's message, which unused_kinds() reads
 NOT_RECORDED = {cadence_config.LINT_ALWAYS, "PGH004"}   # each is about an excuse, and is cured by changing that
 
 
@@ -624,6 +627,12 @@ def narrowed(comment: str, start: int, gone: set[str]) -> str:
 def trimmed(text: str) -> str:
     """The text less the space at its end, as ruff counts space: Python's `rstrip` takes \\x1c too, and `# noqa\\x1c` less that excuses every rule."""
     return re.sub(rf"[{SPACE}]+\Z", "", text)
+
+
+def unused_kinds(message: str) -> dict[str, list[str]]:
+    """What a RUF100 says of each excuse it reports, by kind (`unused`, `non-enabled`, …): codes, or names, as they are written there. {} for a bare one."""
+    m = KINDS_RE.search(message)
+    return {k: re.findall("`([^`]+)`", v) for k, _, v in (p.partition(": ") for p in m[1].split("; "))} if m else {}
 
 
 def wide_in_force(before: str, comment: str) -> Iterator[re.Match[str]]:
@@ -940,9 +949,8 @@ class Ruff:
         target = self.requires_python()
         return ["--isolated", *(["--config", f"target-version = {toml_value(target)}"] if target else [])]
 
-    def target(self, config: RuffConfig) -> tuple[int, int]:
-        """The Python version ruff checks for at the repo's root, as ruff itself settles it: with a config, one it does not
-        know in `requires-python`, too old or too new, gives way to its default in silence; with none, a newer one stops here."""
+    def settings_shown(self, config: RuffConfig) -> str:
+        """What `--show-settings` prints for the repo's root under its own config, or under none."""
         # the config is named as a file to read: by --config, ruff would not take `requires-python` from the pyproject.toml beside it
         args = [os.path.join(self.root, config.name)] if config.name else [*self.bare_args(), os.path.abspath(__file__)]
         p = self.call("check", "--no-force-exclude", "--show-settings", *args)
@@ -952,7 +960,12 @@ class Ruff:
                 raise CannotRun("", f"pyproject.toml: `requires-python` is \"{self.python_spec()}\", and ruff {self.version or 'here'} does not know Python "
                                     f"3.{name[3:]}: take a ruff that does, or write a `ruff.toml` at the root with the newest `target-version` this one knows")
             raise CannotRun("config-unreadable", f"{config.name or 'ruff'}: {p.stderr.strip()}")
-        m = TARGET_RE.search(p.stdout)
+        return p.stdout
+
+    def target(self, config: RuffConfig) -> tuple[int, int]:
+        """The Python version ruff checks for at the repo's root, as ruff itself settles it: with a config, one it does not
+        know in `requires-python`, too old or too new, gives way to its default in silence; with none, a newer one stops here."""
+        m = TARGET_RE.search(self.settings_shown(config))
         if not m:
             raise CannotRun("", "`ruff check --show-settings` no longer names its Python version as this script reads it")
         return int(m[1]), int(m[2])
@@ -990,14 +1003,14 @@ class Ruff:
         here: dict[tuple[str, int], set[str]] = {}
         for f in found:
             if f.code == cadence_config.LINT_ALWAYS:
-                here.setdefault((f.path, f.row), set()).update(CODE_RE.findall(f.message))
+                here.setdefault((f.path, f.row), set()).update(self.unused_codes(f))
         lost = []
         # with a config, ruff finds it: named by --config, it would not take `requires-python` from the pyproject.toml beside it
         for f in self.ask(["check", *([] if config.name else self.bare_args()), "--no-fix", "--no-fix-only", "--no-cache", "--force-exclude",
                            "--output-format", "json", "--", *paths]):
             if f.code != cadence_config.LINT_ALWAYS:
                 continue
-            at, named = (f.path, f.row), set(CODE_RE.findall(f.message))
+            at, named = (f.path, f.row), self.unused_codes(f)
             codes = (named & set(self.rules)) - here.get(at, set())
             if not named and at not in here:   # a bare `noqa`
                 codes = {"every rule"}
@@ -1092,7 +1105,7 @@ class Ruff:
             if m["form"] == "enable":
                 continue
             form = f"# ruff: {m['form']}" if m["form"] else "# " + re.sub(r"\s*:\s*", ": ", m["noqa"].lower())
-            for code in filter(CODES_RE.fullmatch, listed(m)) if m["form"] else listed(m) or [""]:
+            for code in filter(None, map(self.code_of, listed(m))) if m["form"] else listed(m) or [""]:
                 self.wide[form, code] += 1
                 self.wide_at.setdefault((form, code), []).append(f"{path}:{row}")
                 if quoted(comment, m.start()):
@@ -1100,6 +1113,32 @@ class Ruff:
         excuse = Excuse.read(before, comment)
         if excuse.named or excuse.marked:
             self.excuses[path, row] = excuse
+
+    @cached_property
+    def names(self) -> dict[str, str]:
+        """{a rule's name: its code} where the repo's config turns `preview` on, with which ruff obeys a name in brackets as it does a
+        code (tried on 0.16.3: to the letter, never in a `noqa`); {} where it is off, as ruff then obeys none."""
+        config = self.read_config()
+        if config.name is None:
+            return {}
+        m = PREVIEW_RE.search(self.settings_shown(config))
+        if not m:
+            raise CannotRun("", "`ruff check --show-settings` no longer says whether `preview` is on as this script reads it")
+        if m[1] == "disabled":
+            return {}
+        p = self.call("rule", "--all", "--output-format", "json")
+        try:
+            return {r["name"]: r["code"] for r in json.loads(p.stdout)}
+        except (ValueError, KeyError, TypeError):
+            raise CannotRun("", f"`ruff rule --all` no longer lists its rules as this script reads them (exit {p.returncode}): {p.stderr.strip()}") from None
+
+    def code_of(self, item: str) -> str | None:
+        """The code that ruff takes this item of a list in brackets for; None for one that names no rule."""
+        return item if CODES_RE.fullmatch(item) else self.names.get(item)
+
+    def unused_codes(self, f: Fault) -> set[str]:
+        """The codes a RUF100 calls unused, however the excuse writes them."""
+        return {c for items in unused_kinds(f.message).values() for c in map(self.code_of, items) if c}
 
     def wide_start(self, f: Fault) -> int | None:
         """Where in its line's comment the excuse this RUF100 reports opens, if it excuses more than its line."""
@@ -1138,8 +1177,7 @@ class Ruff:
             wide = self.wide_start(f)
             excuse = self.excuses.get((f.path, f.row)) if wide is None else None
             marked = excuse.marked if excuse else []
-            m = re.search(r"\(([^()]*)\)$", f.message)
-            kinds = {k: CODE_RE.findall(v) for k, _, v in (p.partition(": ") for p in m[1].split("; "))} if m else {}
+            m, kinds = KINDS_RE.search(f.message), unused_kinds(f.message)
             idle = [c for c in kinds.pop("non-enabled", []) if c in marked]
             if m and not kinds and not idle or not all_stale and not marked:
                 continue

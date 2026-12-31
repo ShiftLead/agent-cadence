@@ -50,6 +50,9 @@ conf; printf '[lint]\nselect = ["C901", "RUF100"]\n' | put ruff.toml
 conf 'tiers = "bug"'; put src/b.py <<< $'try:\n    X = 1\nexcept Exception:  # noqa\n    X = 2'; save x; g update-ref refs/remotes/origin/main HEAD
 fails "3f a bare noqa in use here fails too, with the dead tier off" "src/b.py:3 (every rule): excused here"
 
+conf; printf 'preview = true\n[lint]\nselect = ["F", "RUF100"]\n' | put ruff.toml; printf 'try:\n    X = 1\nexcept Exception:  # ruff: ignore[blind-except] why\n    X = 2\n' | put src/b.py; save x -m "Lint-change: a test"
+fails "3g one that names its rule in words is named by its code (TD-505)" "src/b.py:3 (BLE001): excused here"
+
 # 4. the Python version is the one the repo's own ruff takes, from the pyproject.toml beside its config
 alias() { put src/b.py <<< $'from typing import TypeAlias\n\nX: TypeAlias = int  # noqa: UP040 a reason'; printf '[project]\nname = "x"\nversion = "1"\nrequires-python = "%s"\n' "$1" | put pyproject.toml; }
 repo; alias '>=3.12'; printf '[lint]\nselect = ["UP", "RUF100"]\n' | put ruff.toml; run --baseline; [ "$rc" = 0 ] || bad "4 --baseline"

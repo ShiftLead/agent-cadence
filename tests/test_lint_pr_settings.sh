@@ -206,6 +206,34 @@ save x -m "Lint-change: a made file"; passes "5b with the trailer it passes"; g 
 g mv src/b.py src/c.py; passes "5c one that was there may move"
 printf '# ruff: noqa: T201\nprint(1)\n' | put src/d.py; passes "5d one of a code that is not on is the repo's own"
 
+# 5n. with preview on, ruff obeys a rule's name in brackets as it does its code, and it is counted as that code (TD-505)
+recorded; own 'preview = true' | put ruff.toml; save x; g update-ref refs/remotes/origin/main HEAD
+U='unused-import'
+holds "a file-ignore by name, with preview on," file-ignore "# ruff: file-ignore[$U]\nimport os\n"
+holds "a disable by name" disable "# ruff: disable[$U]\nimport os\n# ruff: enable[$U]\n"
+holds "an ignore by name" ignore "import os  # ruff: ignore[$U]\n"
+holds "a name beside one that is no rule's" ignore "import os  # ruff: ignore[no-such-rule, $U] why\n"
+idle "a name in capitals" '# ruff: file-ignore[Unused-Import]\nimport os\n'
+idle "a name in a noqa over the file" "# ruff: noqa: $U\nimport os\n"
+printf '# as in `# ruff: file-ignore[%s]`\nX = 1\n' "$U" | put src/b.py; passes "5n a file-ignore that a comment quotes does not open it, and is none"
+put src/b.py <<< "import os  # as in \`# ruff: ignore[$U]\`"; fails "5n1 a quoted ignore by name is asked as a quote" "src/b.py:1:" "quotes an excuse"
+printf '# ruff: file-ignore[print]\nprint(1)\n' | put src/b.py; passes "5n2 the name of a rule that is not on is the repo's own"
+printf '# ruff: file-ignore[%s]\nimport os\n' "$U" | put src/b.py; save x -m "Lint-change: a test"; passes "5n3 with the trailer it passes"; g update-ref refs/remotes/origin/main HEAD
+passes "5n4 one that was there is not asked"
+printf '# ruff: file-ignore[F401]\nimport os\n' | put src/b.py; passes "5n5 nor is it when it takes the code in place of the name"
+back; own | put ruff.toml; fails "5n6 with preview turned off the name excuses nothing" "imported but unused"
+back; own 'preview = true' 'lint.preview = false' | put ruff.toml; fails "5n7 nor with it off for the linter alone" "imported but unused"
+recorded
+idle "a file-ignore by name, with preview off," "# ruff: file-ignore[$U]\nimport os\n"
+idle "a disable by name, with preview off," "# ruff: disable[$U]\nimport os\n# ruff: enable[$U]\n"
+idle "an ignore by name, with preview off," "import os  # ruff: ignore[$U]\n"
+rm "$R/src/b.py"; printf '# ruff: file-ignore[%s]\nX = 1\n' "$U" | put src/n.py; save x; g update-ref refs/remotes/origin/main HEAD; own 'preview = true' | put ruff.toml; printf 'import os\n' >> "$R/src/n.py"
+fails "5n8 one that preview, turned on here, brings to life is asked" "\`# ruff: file-ignore\` of F401, one more than the merge-base has"
+fake '[[ " $* " = *" rule --all "* ]] && { echo "{}"; echo "[1]"; exit 0; }'; out=$(PATH="$TMP/bin:$PATH" python3 "$LINT" --repo "$R" 2>&1); rc=$?
+[ "$rc" = 2 ] && says "no longer lists its rules as this script reads them" && ok "5n9 a ruff whose list of names cannot be read stops the run" || bad "5n9"
+fake '[[ " $* " = *" --show-settings "* ]] && { '"$(command -v ruff)"' "$@" | grep -v ^linter.preview; exit 0; }'; out=$(PATH="$TMP/bin:$PATH" python3 "$LINT" --repo "$R" 2>&1); rc=$?
+[ "$rc" = 2 ] && says "no longer says whether \`preview\` is on" && ok "5n10 so does one that no longer says whether preview is on" || bad "5n10"
+
 # 6. an excuse gives its reason
 recorded 'tiers = "bug, dead, types"'; printf 'import os  # noqa: F401\nX = 1  # noqa: T201\n' | put src/old.py; save x; g update-ref refs/remotes/origin/main HEAD
 passes "6 an excuse with no reason that was there is not asked"
