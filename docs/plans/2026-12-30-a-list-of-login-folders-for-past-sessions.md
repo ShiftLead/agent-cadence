@@ -1,6 +1,6 @@
 # ADR 2026-12-30: past sessions are looked for in a list of login folders that a launcher writes, beside the folders known today
 
-**Status:** proposed. Its three rounds ended by the stop rule: build-changing findings of the design reviews were 1, 1, then 0, and a review has read every fix of one. The counted verdict is **Go**, which the judge confirmed. Class: **wide** (it changes what consumers run from the payload, and defines a file another repo writes), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and `files/docs/procedures/stranded-work.md`, both in this repo's `[far-reaching]`), so the Go is the person's. This is the past-sessions half of an earlier design, split off by the person's answer of 2026-12-30. Record: `docs/reviews/TD-494.md`; in plain words, `docs/synopses/TD-494.md`.
+**Status:** accepted, on Paul's Go of 2026-12-30. Its three rounds ended by the stop rule: build-changing findings of the design reviews were 1, 1, then 0, and a review has read every fix of one. The counted verdict is **Go**, which the judge confirmed. Class: **wide** (it changes what consumers run from the payload, and defines a file another repo writes), cap 6. Reach: **far-reaching** (its build changes `files/docs/cadence.md` and `files/docs/procedures/stranded-work.md`, both in this repo's `[far-reaching]`), so the Go was Paul's to give. Built by TD-512 here, and by an entry asked for in ShiftLead's ledger. This is the past-sessions half of an earlier design, split off by the person's answer of 2026-12-30. Record: `docs/reviews/TD-494.md`; in plain words, `docs/synopses/TD-494.md`.
 **Date:** 2026-12-30
 **Related:** TD-494 (this design); TD-492 and TD-493 (running sessions: the design and its build, both landed), and `docs/reviews/TD-492.md`, whose rounds 1 to 4 read the earlier draft (sections 2 to 5 of `docs/plans/2026-12-29-one-list-of-tool-homes.md` at commit 804fea9d, pull request #615); PR #613 and TD-491 (`claude_homes()`); TD-301 (`grok-homes`); TD-252, TD-109, TD-102 (the Grok, Gemini and Codex backends); cadence.md §1.13, §9.2, §9.18.6, §9.18.7.
 
@@ -36,7 +36,7 @@ Chosen: **6**.
 
 ## Decision
 
-Proposed: **yes, there is a list, for past sessions.** It is read beside today's homes and never in place of them, so no session found today is lost, but for one kind: those that Codex or Grok Build kept under a *relative* `CODEX_HOME` or `GROK_HOME` (section 2).
+**Yes, there is a list, for past sessions.** It is read beside today's homes and never in place of them, so no session found today is lost, but for one kind: those that Codex or Grok Build kept under a *relative* `CODEX_HOME` or `GROK_HOME` (section 2).
 
 **A tool's home**, below, is the folder that holds its files: the variable's folder, and for Gemini CLI the `.gemini` in it. *There*, *missing* and *each once* are said of that folder, links resolved. A tool's **session folder** is the one in its home that holds past sessions: `projects/` for Claude Code, `tmp/` for Gemini CLI, `sessions/` for the other two.
 
@@ -139,10 +139,10 @@ The file speaks for the machine it is on, as `~/.config` does, and a container c
 
 ### 7. The builds
 
-Filed when the person has said Go, as TD-494 says.
+Filed on Paul's Go, both at Low priority, as Paul agreed with it: nothing is lost meanwhile, since the sessions are still on disk.
 
-- **Here, one entry:** sections 2 to 5 for all four tools at once, and the file's reader. With it go, in `parity-pairs.md`, the format and the row that pairs `claude_homes()` with the memory guard's stand-in, which from then on differ by the file's homes; cadence.md §1.13, §9.2 and §9.18.7, and one new rule for the file, which is the format's home; the sweep's procedure; the rationale of §9.18.7; the list of files beside the roster in `docs/working-on-agent-cadence.md`; `docs/using.md`; and `cadence-changes.md`. Each row of section 3 has a test. Each suite that reaches the function of section 2, the memory guard's and `check_tmp.py`'s among them, unsets the four variables and `XDG_CONFIG_HOME` and sets `AGENT_CADENCE_REG_DIR` to a directory of its own, so that none reads the machine's file.
-- **In ShiftLead's ledger, one entry**, asked for with `ao td add --repo shiftlead` and waiting on the first: write the file as section 1 says, on the host and in each container it runs, from its logins and its forgotten ones, with its `claude-code` written as `claude`. A test or scratch copy of ShiftLead must not write the machine's file; how it knows itself for one is that entry's to settle. A write that fails is reported and stops nothing.
+- **Here, TD-512:** sections 2 to 5 for all four tools at once, and the file's reader. With it go, in `parity-pairs.md`, the format and the row that pairs `claude_homes()` with the memory guard's stand-in, which from then on differ by the file's homes; cadence.md §1.13, §9.2 and §9.18.7, and one new rule for the file, which is the format's home; the sweep's procedure; the rationale of §9.18.7; the list of files beside the roster in `docs/working-on-agent-cadence.md`; `docs/using.md`; and `cadence-changes.md`. Each row of section 3 has a test. Each suite that reaches the function of section 2, the memory guard's and `check_tmp.py`'s among them, unsets the four variables and `XDG_CONFIG_HOME` and sets `AGENT_CADENCE_REG_DIR` to a directory of its own, so that none reads the machine's file.
+- **In ShiftLead's ledger, one entry**, asked for on 2026-12-31 with `ao td add --repo shiftlead`, to wait on TD-512: write the file as section 1 says, on the host and in each container it runs, from its logins and its forgotten ones, with its `claude-code` written as `claude`. A test or scratch copy of ShiftLead must not write the machine's file; how it knows itself for one is that entry's to settle. A write that fails is reported and stops nothing.
 
 ## Consequences
 
