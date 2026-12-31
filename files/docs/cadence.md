@@ -392,7 +392,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - **The pull request that moves the repo** keeps every gate, and leaves notes alone on the board. It fails too for each question, gate, entry a question goes by, or `People:`, `Delegates:` or `Not answers:` line that the default branch has changed since the commit its `Moved from:` line names. A rebase alone does not cure that: rebase, then run `ledger.py take-board --put-back`, `migrate-body`, and `take-board` until it exits 0. That commit must be the pull request's base or behind it.
   - **A pull request opened before the repo moved** fails once the default branch has moved, if it changes the ledger or the board: rebase it.
 
-  The row fetches the default branch before it judges an open pull request, in any repo, and passes none where the fetch fails: it reads *unknown*, so nothing merges. Run it again. A clone with no `origin` is judged by what it holds (§3.4.1).
+  In any repo the row fetches the default branch first, and where that fails it passes no open pull request: it reads *unknown*, so run it again. A clone with no `origin` is the exception (§3.4.1).
 
   **In any other repo** it goes by this repo's own board:
   - **A gate dropped** needs one of: a new `Decided:` on a board item that covers it, a `gate reassigned` or `override:` Log line, or a `gate lifted … answer` line that fits the board. The commands of §2.4.7 to §2.4.9 write them.
