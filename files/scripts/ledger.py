@@ -2832,9 +2832,10 @@ def _done_text(ap: argparse.ArgumentParser, a: argparse.Namespace) -> str | None
 def _with_done(w: "_Writer", led: "LBL.Ledger", base: "LBL.Ledger | None", tid: str, text: str) -> "LBL.Ledger":
     """``led`` with ``text`` as the entry's *What was done* section and the Log line that dates it, each judged against
     ``base`` as ``edit`` and ``note`` are: ``plan_archive()`` takes what the ledger it is given holds as standing."""
-    for action, kw in (("edit", {"section": DONE_SECTION, "words": text}), ("note", {"words": DONE_LOG})):
-        led = led.overlay(LBL.plan_edit(led, action, tid, base=base, resolve=w.roster.resolver, today=w.today, **kw).changes)
-    return led
+    edited = LBL.plan_edit(led, "edit", tid, section=DONE_SECTION, words=text, base=base, resolve=w.roster.resolver, today=w.today)
+    led = led.overlay(edited.changes)
+    noted = LBL.plan_edit(led, "note", tid, words=DONE_LOG, base=base, resolve=w.roster.resolver, today=w.today)
+    return led.overlay(noted.changes)
 
 
 def move(cmd: str, argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
