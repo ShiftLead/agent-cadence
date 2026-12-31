@@ -6,46 +6,15 @@
  "holder": null,
  "branch": "build-td-507",
  "pr": 676,
- "entered_at": "2026-12-31T20:37:56Z",
+ "entered_at": "2026-12-31T21:23:32Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Split it, clean-up first": "build",
-  "Go with both parts": "build",
-  "Drop it": {
-   "archive": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "fcb82acad2d3-0a62549c9a360bd6",
-  "ask": "Shall we split this design, and do the clean-up of old worktrees first, without the new command?",
-  "context": "The design is written and reviewed, and its rounds ended on a counted Hold: split or narrow, confirmed by the judge. Its reach is far-reaching, so the answer is Paul's.",
-  "answers": {
-   "Split it, clean-up first \u2014 a session cuts the design down to the clean-up, has it reviewed, and asks you for the go; the command becomes a separate, later piece of work": "build",
-   "Go with both parts \u2014 a session records your go and lands the design as it stands; others then build the clean-up and after it the command": "build",
-   "Drop it \u2014 the home closes the entry; the clean-up goes on leaving every locked worktree alone": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "You asked for a helper that records which session made which worktree. The design adds a command that locks a worktree in its session's name. It also found that Claude Code's own locks outlive their sessions, so the clean-up never removes those worktrees. That second fault is the surer one.",
-   "rounds": [],
-   "open": "Whether the command is worth having: the risk it covers is small, no case is known, and no unsaved work is at stake. The rule for a session removing its own locked worktree was reopened most often, and the clean-up part needs it too. Its last fix has had only a fact-check. All is on TD-507, #676.",
-   "links": [],
-   "full": "The design is written and reviewed, and its rounds ended on a counted Hold: split or narrow, confirmed by the judge. Its reach is far-reaching, so the answer is Paul's.",
-   "recommend": "Split it, clean-up first",
-   "because": "Three review rounds in a row each found one more serious fault that reopened an earlier point, and the clean-up is worth having alone.",
-   "by": "ao-agent-cadence-build-td-507"
-  },
-  "at": "2026-12-31T21:01:21Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Split it, clean-up first \u2014 a session cuts the design down to the clean-up, has it reviewed, and asks you for the go; the command becomes a separate, later piece of work",
  "verdicts": {},
  "history": [
   {
@@ -95,6 +64,15 @@
     "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
    },
    "at": "2026-12-31T21:01:21Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Split it, clean-up first \u2014 a session cuts the design down to the clean-up, has it reviewed, and asks you for the go; the command becomes a separate, later piece of work",
+   "by": "Paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-31T21:23:32Z"
   }
  ],
  "intent": null,
@@ -106,5 +84,7 @@
   "ao-agent-cadence-build-td-507": {}
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
