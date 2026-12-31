@@ -469,5 +469,14 @@ alone "nor make a code of its reason" "import os  # noqa $M: E711" 'import os  #
 unsaid "one that excuses nothing goes whole with its marker" "X = 1  # noqa $M" 'X = 1' "a bare \`noqa\` 1" --fix-stale
 unsaid "--baseline still gives a bare one its codes" "import os  # noqa $M" "import os  # noqa: F401  $M" ""
 unsaid "a marker ahead of an excuse with codes goes, where it was refused" "import os  # ruff: disable[F401] $M # noqa: E501" 'import os  # ruff: disable[F401]  # noqa: E501' "" --fix-stale
+alone "a colon after a space does not void it" "import os  # noqa $M : why" 'import os  # noqa - : why'
+alone "a broken marker ahead takes nothing with it" "import os  # the [cadence-baseline tag # noqa $M" 'import os  # the [cadence-baseline tag # noqa'
+unsaid "an excuse that the marker held idle goes, and is said" "import os  #$M ruff: ignore[E501] # noqa" 'import os  # noqa' "E501 1" --fix-stale
+unsaid "words ahead that are like a marker stay" 'import os  # see [cadence-baseline] docs # noqa: F401, F841 why' 'import os  # see [cadence-baseline] docs  # noqa: F401 why' "F841 1" --fix-stale
+unsaid "and a marker they quote" "import os  # write \`$M\` after # noqa: F401, F841 why" "import os  # write \`$M\` after  # noqa: F401 why $M" "F841 1" --fix-stale
+put src/a.py <<< "import os  # write \`$M\` after # noqa"; cp "$R/src/a.py" "$TMP/a.py"; run --fix-stale
+[ "$rc" = 2 ] && says "src/a.py:1: the comment quotes an excuse" && cmp -s "$R/src/a.py" "$TMP/a.py" && ok "13 a quoted marker ahead of a bare one is refused, and named" || bad "13 a quoted marker ahead of a bare one"
+conf 'tiers = "bug"'
+unsaid "with \`dead\` off --baseline takes a bare one that excuses nothing" 'X = 1  # noqa' 'X = 1' "a bare \`noqa\` 1"
 
 finish

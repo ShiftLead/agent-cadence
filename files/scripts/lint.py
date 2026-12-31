@@ -506,6 +506,10 @@ class Excuse:
         codes = CODES_RE.findall(m["codes"]) if m and m["codes"] else []
         return Excuse(before, comment, bool(m), bool(m) and not codes and not m["broken"], codes, marker[1].split(", ") if marker else [])
 
+    def ahead(self, end: int) -> str:
+        """The comment up to `end`, where its `noqa` opens, less each whole marker; one that is quoted or broken is its author's words."""
+        return re.sub(rf"[{SPACE}]*{MARKER_RE.pattern}", lambda m: m[0] if quoted(self.comment, m.start(1)) else "", self.comment[:end])
+
     def parts(self) -> tuple[str, str]:
         """(what stands ahead of the `noqa`, what follows its codes), each less the marker. One that ruff cannot read follows whole: an
         excuse has to go ahead of it to count."""
@@ -514,7 +518,7 @@ class Excuse:
             cut = start if start >= 0 else len(self.comment)
             return trimmed(MARKER_LIKE_RE.sub("", self.comment[:cut])), MARKER_LIKE_RE.sub("", self.comment[cut:])
         # nothing comes off the end but the marker: `# noqa,` less its comma would excuse every rule
-        return trimmed(MARKER_LIKE_RE.sub("", self.comment[:m.start()])), re.sub(rf"^[{SPACE},]+", "", MARKER_LIKE_RE.sub("", self.comment[m.end():]))
+        return trimmed(self.ahead(m.start())), re.sub(rf"^[{SPACE},]+", "", MARKER_LIKE_RE.sub("", self.comment[m.end():]))
 
     def quote(self) -> str:
         """What becomes of an excuse the comment only quotes: "read" where ruff obeys it, "unread" where ruff cannot read
@@ -556,11 +560,11 @@ class Excuse:
     def unmarked(self) -> tuple[str, list[str]]:
         """(the whole line less its marker, its bare `noqa` as it was; what unwoken() cut)."""
         _, m = deciding(self.comment)
-        end = m.end() if m else 0
-        ahead, tail = (MARKER_LIKE_RE.sub("", part) for part in (self.comment[:end], self.comment[end:]))
+        start, end = m.span() if m else (0, 0)
+        tail = MARKER_LIKE_RE.sub("", self.comment[end:])
         if not re.match(rf"[{SPACE}]*(?:#|\Z)|[{SPACE}]+[^{SPACE}:]", tail):   # `# noqa: why`, its marker gone, would excuse nothing
             tail = f" - {tail.lstrip()}"
-        comment, cut = unwoken(self.before, ahead + tail, excused(self.before, self.comment))
+        comment, cut = unwoken(self.before, self.ahead(start) + self.comment[start:end] + tail, excused(self.before, self.comment))
         return f"{self.before}{comment}", cut
 
 
@@ -1379,6 +1383,8 @@ class Ruff:
         if excuse.blanket and not wanted and at not in emptied:
             line, idle = excuse.unmarked()
             self.note_cut(at, idle)
+            if line == f"{before}{comment}":   # the marker that is read is one the comment quotes
+                raise self.quote_refusal([at])
             return line
         new = sorted(wanted - set(excuse.codes))
         codes = [c for c in excuse.codes if c not in gone] + new
