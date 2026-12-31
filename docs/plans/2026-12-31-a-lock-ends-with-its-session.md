@@ -37,6 +37,7 @@ The clean-up reads the reason from the `locked` file in the worktree's git direc
 
 - its reason is, whole, `claude session <name> (pid <n> start <t>)` or `claude agent <name> (pid <n> start <t>)`;
 - the clean-up **sees every process of the machine**: TD-493's look found nothing that it cannot see, `/proc/self/ns/pid` is the machine's first set of process numbers (`pid:[4026531836]`, a constant of Linux), and `/proc/1/stat` can be read, which it cannot where other users' processes are hidden;
+- it **knows where every Claude Code process works**, whoever runs it. TD-493's look passes over another user's whose directory it cannot read, one that runs as root in a container for instance. While such a process runs, no lock is released, since it could be a session resumed in any of these worktrees;
 - no process that runs has the number `<n>` and the start `<t>`. A process in a container has several numbers, one for each set it is in, on the `NSpid` line of `/proc/<pid>/status`, and `<n>` may be any of them. A zombie does not count as running.
 
 Where something needed for this cannot be read, the lock stands.
@@ -50,12 +51,13 @@ Time passes between the report and the removal, and a session may have started o
 - a new look at the processes, by TD-493's test, finds none in the worktree and nothing that it cannot see. That is the test the report uses, so a clean-up inside a container still removes a worktree with no lock. Where a released lock is to be lifted, section 1's whole test must hold again;
 - its lock is as it was judged: none where there was none, and the same reason where there was a released one. This is read last.
 
-Then it runs `git worktree unlock` where there was a released lock, and `git worktree remove`. A removal can fail in two ways, and `git worktree list` tells them apart:
+Then it runs `git worktree unlock` where there was a released lock, and `git worktree remove`. Where the unlock fails, it removes nothing and says so. A removal can fail in three ways, and `git worktree list` and a look for the directory tell them apart:
 
 - **git refused**, and the worktree is still registered. The clean-up sets the lock again with the same reason, where it lifted one.
 - **The deletion stopped part way**, on a file this user may not delete for one. git has then dropped the registration all the same (seen on 2.48.1), so there is nothing to lock or to hydrate. The clean-up says that git no longer knows the worktree and names the directory left behind, for a person to delete. It does not say that it removed the worktree, and it keeps the branch. A later run deletes that as any landed branch with no worktree.
+- **It was gone already**, removed by hand or by a second run: not registered, and no directory. The clean-up says that.
 
-Where a worktree stays, still registered, though its dehydration ran, in full or in part, the clean-up runs `hydrate_worktree.sh` on it again, since a session may be there, and says so if that failed. That is the usual hydration, so it has its two limits: the worktree's `settings.local.json` is refreshed from the main checkout's, which drops a permission granted only there, and a nested worktree that `docs/nested-repos.txt` does not name is not made again.
+Where a worktree stays, still registered, though its dehydration ran, in full or in part, the clean-up runs `hydrate_worktree.sh` on it again, since a session may be there, and says so if that failed. That is the usual hydration, so it has its limits: the worktree's `settings.local.json` is refreshed from the main checkout's, which drops a permission granted only there, and a nested worktree that `docs/nested-repos.txt` does not name is not made again. In a constellation it also makes the nested worktrees that a worktree never hydrated did not have.
 
 A session that starts in the worktree in the instant between the last look and the removal is not seen, as today.
 
@@ -65,7 +67,7 @@ A person's lock, another tool's, and git's *initializing* are left alone, as tod
 
 A reason that begins `claude session ` or `claude agent ` and does not end as section 1 says is Claude Code's in a form we do not know. The lock stands, and the line says that the form has changed.
 
-*initializing* gets no rule of its own. Of the five known, the clean-up would keep each with no lock too: a worktree with no directory is not clean, and one with no branch never counts as landed. The help says how a person clears one by hand, and that a session puts the case to them: read what is in it, `git worktree unlock <path>`, then `git worktree remove <path>`, or `git worktree prune` where the directory is gone. An unfinished checkout shows its files as deleted, and those already written as untracked too, and git then refuses to remove it. Once you have seen that every untracked path is one of the commit's own files, a single `--force` removes it.
+*initializing* gets no rule of its own. Of the five known, the clean-up would keep each with no lock too: a worktree with no directory is not clean, and one with no branch never counts as landed. The help says how a person clears one by hand, and that a session puts the case to them: read what is in it, `git worktree unlock <path>`, then `git worktree remove <path>`, which works where the directory is gone too (seen on 2.48.1). Never `git worktree prune`, which also drops each worktree whose directory only a container can see. An unfinished checkout shows its files as deleted, and those already written as untracked too, and git then refuses to remove it. Once you have seen that every untracked path is one of the commit's own files, a single `--force` removes it.
 
 ### 4. What the rules tell a session
 
@@ -75,8 +77,9 @@ So a session needs no way to tell whose a lock is. The earlier design gave it on
 
 ### 5. What it does not see
 
-- **A resumed session** is a new process, so its old locks are released. In a worktree it works in, its process protects it (TD-493). A second worktree that Claude Code locked, a subagent's for instance, is then protected only while a command runs in it. **That is less than today**, when the old lock stands for good. An ended session and one that will be resumed cannot be told apart from outside.
+- **A resumed session** is a new process, so its old locks are released. In a worktree it works in, its process protects it (TD-493), or, where nobody can read which directory a Claude Code works in, no lock is released at all. A second worktree that Claude Code locked, a subagent's for instance, is then protected only while a command runs in it. **That is less than today**, when the old lock stands for good. An ended session and one that will be resumed cannot be told apart from outside.
 - **A clean-up run inside a container releases no lock**, as today: it cannot see the host's processes. One run on the host can judge a lock that Claude Code set in a container, by the second number, where both have the repo at the same path. Where only the container has it, a person clears the lock by hand, as today.
+- **Another user's process of any other kind**, a shell for instance, whose directory cannot be read, is not seen, as TD-493 says. In a worktree that Claude Code locked, that lock no longer covers it once its session has ended.
 - **WSL2** probably runs each distribution in a set of process numbers of its own (not tried). Then no lock is released there, as today, and the report's line says why.
 - **A virtual machine**, or another machine, that has the repo at the same path is not seen by any of these signs. A lock set there reads as released here, and the other way round, and its processes are not seen either. So any worktree of a session there can be removed while the session works in it, where today its lock keeps it. **That is less than today.**
 - **A container given a clock of its own** has other start times, so a lock set in it reads as released on the host. Its processes are seen there, so a worktree is then protected only while a process works in it.
@@ -93,7 +96,7 @@ In each case the most that can be lost is a worktree with landed work and nothin
 - the comment in `git-hooks/post-merge` that lists the guards; `cadence-changes.md`;
 - `tests/test_reap_worktrees.sh`, whose case 9 holds a worktree by a lock that names process 1 with a start it does not have, and so must name a process that runs; `tests/test_agent_sessions.sh`; and in `tests/test_internals_canary.sh` a test of the warning in section 3.
 
-The suites stand in for the functions that read `/proc` where a case needs a container or hidden processes, and for the test of seeing every process, so that they pass inside a container too. The release tests start a real process as the holder of a lock, end it, and run the clean-up. The cases: each of the two forms, held and released; a number used again with another start; any other reason, and a changed form; a lock that changes, or that is new, between the report and the removal; a session that starts in the worktree between the two; a removal that git refuses, one whose deletion stops part way, and one called off after the dehydration; a worktree with no lock, landed and clean, that a clean-up inside a container still removes; a holder in another set of process numbers; and each sign that not every process is seen.
+The suites stand in for the functions that read `/proc` where a case needs a container or hidden processes, and for the test of seeing every process, so that they pass inside a container too. A deletion that stops part way is played by a stand-in `git`, since a read-only directory does not stop root. The release tests start a real process as the holder of a lock, end it, and run the clean-up. The cases: each of the two forms, held and released; a number used again with another start; any other reason, and a changed form; a lock that changes, or that is new, between the report and the removal; a session that starts in the worktree between the two; a removal that git refuses, one whose deletion stops part way, and one called off after the dehydration; a worktree with no lock, landed and clean, that a clean-up inside a container still removes; a holder in another set of process numbers; each sign that not every process is seen; and another user's Claude Code whose directory cannot be read.
 
 ## Consequences
 
