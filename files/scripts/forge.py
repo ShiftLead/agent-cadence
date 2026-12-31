@@ -48,7 +48,8 @@ read*).
                                        the repo's own file can cure, that cure (its newlines as \\n).
                                        Exit 0 whatever the states. On a host no backend reads it asks
                                        nothing, prints where to look there, and exits 2; the advice to set
-                                       `forge` is left out where it is set to bitbucket or gitea
+                                       `forge` is left out for this checkout's own host where it is set
+                                       to bitbucket or gitea
     forge.py set-scanning SLUG name…   turn those on, each only where it reads as drift; for each not on already,
                                        a line, `applied` or `refused` with the forge's words; exit 1 on a refusal
     forge.py required-precheck [SLUG]  one line in the same form: whether the forge refuses a merge into the
@@ -2437,8 +2438,9 @@ def scanning_elsewhere(host: str | None) -> str | None:
         return None
     key = ".visualstudio.com" if host.endswith(".visualstudio.com") else host
     what = _SCANNING_ELSEWHERE.get(key)
-    if what is None:   # a host not known here: the setting may be what is missing, unless it names the forge already
-        what = _SCANNING_ELSEWHERE[""] + ("" if setting(".") in UNBUILT else _SET_FORGE)
+    if what is None:   # a host not known here: the setting may be what is missing, unless this checkout's names its forge
+        named = host == _origin(Path("."))[0] and setting(".") in UNBUILT
+        what = _SCANNING_ELSEWHERE[""] + ("" if named else _SET_FORGE)
     return f"scanning: not checked on {host}: {what}. `osv-scanner` reads a lock file by hand, whatever the host"
 
 

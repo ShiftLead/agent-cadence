@@ -651,6 +651,10 @@ for v in auto bitbucket gitea bitbuckt; do
   [ $rc = 2 ] && grep -q "^scanning: not checked on git.corp.example: look in the host's own settings" <<< "$out" && [ "$(grep -c 'set `forge`' <<< "$out")" = $want ] \
     && ok "15j scanning, forge=$v: the host's line, the advice to set forge $want time(s)" || bad "15j $v rc=$rc: $out"
 done
+out=$(cd "$R" && CADENCE_FORGE=gitea python3 "$S/forge.py" scanning other.example/x/y 2>/dev/null)
+grep -q '^scanning: not checked on other.example: .*set `forge`' <<< "$out" && ok "15j a repo named on another host keeps the advice" || bad "15j by name: $out"
+out=$(cd "$R" && CADENCE_FORGE=gitea python3 "$S/forge.py" scanning git.corp.example/o/r 2>/dev/null)
+grep -q '^scanning: not checked on git.corp.example: ' <<< "$out" && ! grep -q 'set `forge`' <<< "$out" && ok "15j this repo given by name does not" || bad "15j own by name: $out"
 # a repo given by name is read by its name, whatever this checkout sets
 seturl https://github.com/o/r.git
 out=$(cd "$R" && CADENCE_FORGE=gitea python3 "$S/forge.py" has-cli o/r 2>&1); rc=$?
@@ -658,6 +662,8 @@ out=$(cd "$R" && CADENCE_FORGE=gitea python3 "$S/forge.py" has-cli o/r 2>&1); rc
 # forge = "none" and a host no setting names keep their own words in the settings script
 out=$(cd "$R" && CADENCE_FORGE=none bash "$S/adopt_repo_settings.sh" 2>&1); rc=$?
 [ $rc = 2 ] && grep -q "origin is not a GitHub repo" <<< "$out" && ok "15l forge=none: adopt_repo_settings.sh says what it did" || bad "15l rc=$rc: $out"
+printf 'forge = "none"\n' > "$R/docs/cadence.toml"; out=$(cd "$W" && python3 "$S/event_checks.py" 2>&1); rm "$R/docs/cadence.toml"
+grep -qF "TD-001 event (m): error — repo: origin names no repo a forge can be asked about" <<< "$out" && ok "15l …and so does an event check" || bad "15l event: $out"
 # the documents that tell a person what to set name both
 D="$DC/files/docs"
 for f in "$D/cadence.md" "$D/cadence.toml" "$D/procedures/cadence.md" "$D/procedures/stranded-work.md" "$D/cadence-changes.md" "$S/cadence_config.py" "$DC/README.md"; do
