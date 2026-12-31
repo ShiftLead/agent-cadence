@@ -83,12 +83,6 @@ B_in, B_wide = block(inrepo, "in-repo"), block(wide, "wide")
 L_in, L_wide = l3(inrepo), l3(wide)
 P_in, P_wide = pb(inrepo), pb(wide)
 
-
-# a split by source kind and by era, for context
-def era(r: Record) -> str:
-    return "to 10-17" if r["date"] <= "2026-10-17" else "from 10-18"
-
-
 low = [r for r in inrepo if r["rounds"] <= 3]
 high = [r for r in inrepo if r["rounds"] > 3]
 P_low, P_high = pb(low), pb(high)
