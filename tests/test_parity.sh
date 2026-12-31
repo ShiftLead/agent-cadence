@@ -276,6 +276,27 @@ for phrase in ("function past 40 lines", "one past 100", "file past 1,000 lines"
 check("  ... and its page has a reviewer label it `minor` and never block on it alone",
       "labelled `minor` (§4.8.10), and never blocks on it alone" in size, size[-300:])
 
+# --- 5e) TD-511: a removal needs the person's yes by name. A guide carries the lead alone, so the lead says both what a designer
+#         may not do and what a reviewer calls it; the rules a designer follows to the person's Go each send them to it
+gone = PAGES.get("7.23", "")
+lead23 = re.match(r"- \*\*§7\.23\*\* \*\*(.+?)\*\* ", gone)
+lead23 = lead23.group(1) if lead23 else ""
+for phrase in ("that a user can see or use", "the person's yes to that removal by name", "a reviewer calls one with no such yes `build-changing`"):
+    check(f"cadence.md §7.23's lead says: {phrase}", phrase in lead23, lead23 or "no lead")
+for what, phrase in (("a Go is no yes to a removal its question did not name", "is no such yes, unless the person gave it and its question named the removal"),
+                     ("an example of a removal", "goes with it*: a removal, which needs its own yes"),
+                     ("an example of none", "does the same there*: none, and nobody is asked"),
+                     ("the gate that keeps the Go from the judge", "the design's entry carries `decision (<person>)`, so its Go is the person's and never the judge's (§4.8.15)"),
+                     ("a yes already given holds", "**A yes already given to the same removal by name holds**")):
+    check(f"  ... and its page gives {what}", phrase in gone, gone[:200] or "no page")
+for n in ("4.8.9", "4.8.15", "4.8.19", "7.17"):
+    check(f"cadence.md §{n} sends its reader to §7.23", "§7.23" in PAGES.get(n, ""), PAGES.get(n, "")[-200:])
+for guide in ("designer", "reviewer"):
+    lines_ = [CR.GUIDE_LINE_RE.match(l) for l in read(f"files/docs/guides/{guide}.md").splitlines()]
+    check(f"guides/{guide}.md carries §7.23's lead", any(m and m.group(1) == "7.23" for m in lines_), "no such line")
+for guide, line in (("reviewer", "- the change is a design, or takes something away: §7.23"), ("builder", "- a user loses something: §7.23")):
+    check(f"guides/{guide}.md says when to read the page: {line[2:]}", line in read(f"files/docs/guides/{guide}.md").splitlines())
+
 # --- 6) TD-093: every skill is a pointer to its procedure doc, which syncs — the
 #        procedure is the writer the pairs above read, so a step added back into a SKILL.md
 #        would be a second copy no test reads. Two pointer sets (TD-127): `.claude/skills/`

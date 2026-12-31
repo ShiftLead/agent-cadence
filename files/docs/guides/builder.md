@@ -4,7 +4,7 @@
 
 # Guide: a builder
 
-You take one ledger entry to a reviewed pull request, ready to merge. Read a rule's page with `agent-cadence rule 2.9`, or the launcher your brief names; with none, `python3 files/scripts/cadence_rule.py 2.9` in a clone of agent-cadence at the pin. `agent-cadence path procedures/cadence.md` finds a procedure (in the clone: `files/docs/`).
+You take one entry to a reviewed pull request, ready to merge. Read a rule's page with `agent-cadence rule 2.9`, or the launcher your brief names; with none, `python3 files/scripts/cadence_rule.py 2.9` in a clone of agent-cadence at the pin. `agent-cadence path procedures/cadence.md` finds a procedure (in the clone: `files/docs/`).
 
 ## Before you start
 
@@ -41,7 +41,8 @@ You take one ledger entry to a reviewed pull request, ready to merge. Read a rul
 - you finish part of an entry, or archive one: §2.7, §2.8
 - you write a test or a check: §7.11, §7.12
 - you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18
-- a push is refused for a secret, or not scanned: §7.20
+- a user loses something: §7.23
+- a push is refused for a secret or not scanned: §7.20
 - the precheck fails, waits or needs setup: §4.12
 - something waits on the person: §3.3, §3.5, §2.14
 - you have your change reviewed: `procedures/cadence.md` step 3, §4.9
@@ -49,7 +50,7 @@ You take one ledger entry to a reviewed pull request, ready to merge. Read a rul
 - your change is deployed, or needs a later look: §5.1, §6.1
 - you learned something: §7.1, §7.2, §7.13
 - you start another agent: §8.1, §8.2
-- your forge is GitLab, or a command is marked *adapt per repo*: §4.14
+- your forge is GitLab, or a command says *adapt per repo*: §4.14
 
 ## Example: an entry's title
 
