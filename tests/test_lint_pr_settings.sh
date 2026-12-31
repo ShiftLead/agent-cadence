@@ -25,6 +25,7 @@ put docs/lint-baseline.json <<< '{"tools": {"ruff": "0.99.0"}}'; weaker "another
 printf '[lint]\nselect = ["F"]\nextend-select = ["ICN001"]\nignore = ["T201"]\n[lint.per-file-ignores]\n"src/*" = ["T201"]\n' | put ruff.toml
 passes "4b a select, an ignore and a code added to extend-select need no trailer"; save x; g update-ref refs/remotes/origin/main HEAD
 swap ruff.toml 'extend-select = ["ICN001"]\n' ''; weaker "a code taken out of extend-select" "loses ICN001"
+conf 'clean-up = "off"' 'clean-up-why = "a test"' "$D" "$B"; passes "4c2 turning the clean-up off lets nothing pass, so it needs no trailer (TD-425)"; back
 conf; passes "4c nor does a drop taken away"; back
 printf 'nonsense' | put docs/cadence.toml; save x; g update-ref refs/remotes/origin/main HEAD; conf "$D" "$B"; g rm -q --cached src/a.py; mv "$R/src/a.py" "$TMP/"; put src/z.py <<< 'X = 1'
 fails "4d a merge-base whose settings cannot be read is not taken for one with none" "the merge-base's [lint] cannot be read"

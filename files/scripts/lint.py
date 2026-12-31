@@ -26,6 +26,7 @@ Only --baseline, --fix-stale and --fix-renames write. A repo takes a set in docs
     set = "2027-02"       # the generation, files/lint/<language>-<set>.toml here; or "none", with `none-why`
     tiers = "all"         # or by name: bug, dead, types, complexity, style, format; left out, all but format
     type-checker = "on"   # run basedpyright too, from the set 2027-01 on; "off" where it is left out
+    clean-up = "on"       # the default; "off", with `clean-up-why`: no entries to cure what is recorded (*The clean-up*, below)
     exempt = ["tests/**", "**/test_*.py", "**/conftest.py"]   # no `types` and no `complexity` here (the default)
     skip = []             # never read: vendored code
     [lint.drop]           # a code of the set turned off, and why; or in the files a glob names alone
@@ -155,6 +156,10 @@ the entry's text to add by hand. `--next --check` exits 1 for the sweep to act o
 is open, or two are, or the open one waits on something, was added over 30 days ago or has no date it can read, or there is no
 entry it can read. A marker that holds nothing stops both (exit 2) until --fix-stale has taken it away.
 With nothing recorded the clean-up is finished, and with no [lint], or `set = "none"`, there is none: both exit 0.
+`clean-up = "off"`, with its reason in `clean-up-why`, keeps the rules and leaves the recorded faults where they are: `--next`, with
+`--check` or without, then cuts no piece and exits 0 with one line, the reason, the number recorded and any clean-up entry still
+open; and `--baseline` asks for no entry. A new fault fails as before and the record may only shrink, so it needs no `Lint-change:`
+trailer. Take the key out, or write "on", and the clean-up goes on from what is still recorded.
 
 Notebooks are not read, since an excuse cannot be written into one, and the format check leaves Markdown out.
 
@@ -3128,7 +3133,7 @@ def next_steps(tool: Ruff | None, lint: dict, before: Counter[str], after: Count
         print(stops)
     if after - before:
         print(f"Commit it with the trailer `{TRAILER}: <why>`, then run `lint.py`.")
-    if after:
+    if after and lint["clean-up"] == "on":
         print("In the same pull request file the first clean-up entry, when none is open: `lint.py --next` prints it.")
 
 
@@ -3428,6 +3433,7 @@ class Books:
     archive: str = ""
     entries: list[dict] = field(default_factory=list)         # the open ones, as ledger.py reads them
     declared: dict[str, list[str]] = field(default_factory=dict)   # the values its `Fields:` line gives each field
+    one_file: bool = False                                    # there is a ledger, and it is one file
 
     @staticmethod
     def read(root: str) -> Books:
@@ -3435,7 +3441,7 @@ class Books:
         path = os.path.join(root, ledger.LEDGER_DIR_REL)
         if not os.path.isdir(path):
             one = os.path.isfile(os.path.join(root, ledger.LEDGER_REL))
-            return Books(why=f"the ledger is one file, {ledger.LEDGER_REL}" if one else "there is no ledger here")
+            return Books(why=f"the ledger is one file, {ledger.LEDGER_REL}" if one else "there is no ledger here", one_file=one)
         io = ledger.fs_io()
         text, archive = ledger.read_pair(path, None, io)
         broken = ledger.v2_unread(path, io) or ledger.LB.version_problem(text or "")
@@ -3562,6 +3568,17 @@ def check_clean_up(held: list[Fault], books: Books, title: str) -> int:
     return 0
 
 
+def show_turned_off(why: str, held: list[Fault], books: Books) -> None:
+    """The one line where the repo has turned the clean-up off and faults are recorded (TD-425)."""
+    found = [e["id"] for e in books.clean_ups()]
+    if found:
+        beside = (f"; {some(found)} is still open: archive it with `ledger.py archive --dropped`, saying the clean-up was turned off, "
+                  "or, where somebody is working it, finish it and file no next")
+    else:
+        beside = f"; {books.why}, so an open clean-up entry there is not named" if books.one_file else ""
+    print(f"lint.py: the clean-up is turned off here: {' '.join(why.split())}; recorded faults: {len(held)}{beside}")
+
+
 def all_recorded(root: str, tool: Ruff | None, js: Eslint | None, report: Report) -> list[Fault]:
     """Every fault on record, ruff's, the type checker's and ESLint's, each tool's record in force. `tool` is None where there is no Python."""
     held = tool.on_record() if tool else []
@@ -3607,6 +3624,9 @@ def next_piece(root: str, check: bool) -> int:
         print("lint.py: the clean-up is finished: no fault is recorded"
               + (f"; the tiers still off: {', '.join(off)}" if off else "")
               + (f"; {some(beside)} is still open: archive it" if beside else ""))
+        return 0
+    if lint["clean-up"] == "off":
+        show_turned_off(lint["clean-up-why"], held, books)
         return 0
     steps = {t: [f for f in held if step_of(tool, js, f.code) == t] for t in STEPS}
     tier = next(t for t, faults in steps.items() if faults)

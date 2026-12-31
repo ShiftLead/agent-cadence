@@ -152,7 +152,7 @@ lint_out 'set = "2026-12"
 "B008" = "a test"
 "F401 @ **/__init__.py" = "a test"'
 [ "$rc" = 0 ] && PYTHONPATH="$DC/files/scripts" python3 -c 'import cadence_config as c, sys; e = c.lint_settings(c.sources(sys.argv[1]))
-assert e == {"set": "2026-12", "none-why": None, "tiers": ["bug", "dead", "types", "complexity", "style"], "type-checker": "off", "skip": [],
+assert e == {"set": "2026-12", "none-why": None, "clean-up": "on", "clean-up-why": None, "tiers": ["bug", "dead", "types", "complexity", "style"], "type-checker": "off", "skip": [],
   "exempt": ["tests/**", "**/test_*.py", "**/conftest.py"], "drops": [("B008", None, "a test"), ("F401", "**/__init__.py", "a test")]}, e
 assert c.lint_from_text(open(sys.argv[1] + "/docs/cadence.toml").read()) == e
 assert c.lint_from_text("precheck = \"x\"") is None
@@ -167,6 +167,18 @@ S='set = "2026-12"'
 lint_bad "14k --check: no set" 'skip = []' '[lint] has no `set`: name a generation (2026-12'
 lint_bad "14k a set this payload does not hold" 'set = "2020-01"' "no lint set '2020-01'"
 lint_bad "14k set = none with no reason" 'set = "none"' 'needs its reason in `none-why`'
+lint_bad "14k the clean-up off with no reason (TD-425)" "$S
+clean-up = \"off\"" 'clean-up = "off" needs its reason in `clean-up-why`, a non-empty string'
+lint_bad "14k or with an empty one" "$S
+clean-up = \"off\"
+clean-up-why = \" \"" 'needs its reason in `clean-up-why`'
+lint_bad "14k a clean-up that is neither on nor off" "$S
+clean-up = false" 'clean-up must be on or off, not False'
+lint_out "$S
+clean-up = \"off\"
+clean-up-why = \"a test\""; [ "$rc" = 0 ] && ok "14k3 the clean-up off with its reason is clean" || bad "14k3 rc=$rc $out"
+lint_out "$S
+clean-up = \"on\""; [ "$rc" = 0 ] && ok "14k4 and on, which needs none" || bad "14k4 rc=$rc $out"
 lint_bad "14k an unknown key" "$S
 colour = 1" "[lint] unknown key 'colour'"
 lint_bad "14k an unknown tier" "$S

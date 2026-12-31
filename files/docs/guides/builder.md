@@ -4,7 +4,7 @@
 
 # Guide: a builder
 
-You take one entry to a reviewed pull request, ready to merge. Read a rule's page with `agent-cadence rule 2.9`, or the launcher your brief names; with none, `python3 files/scripts/cadence_rule.py 2.9` in a clone of agent-cadence at the pin. `agent-cadence path procedures/cadence.md` finds a procedure (in the clone: `files/docs/`).
+You take one entry to a reviewed, mergeable pull request. Read a rule's page with `agent-cadence rule 2.9`, or the launcher your brief names; with none, `python3 files/scripts/cadence_rule.py 2.9` in an agent-cadence clone at the pin. `agent-cadence path procedures/cadence.md` finds a procedure (in the clone: `files/docs/`).
 
 ## Before you start
 
@@ -30,7 +30,7 @@ You take one entry to a reviewed pull request, ready to merge. Read a rule's pag
 
 - **§4.12** Run the tests and the linter before you open the pull request, and the repo's `precheck` on its head before it merges.
 - **§4.12.13** Where `[lint]` names a set, run `lint.py` before you open a pull request.
-- **§4.12.14** While lint faults are recorded, keep one clean-up entry open: the pull request that closes one files the next.
+- **§4.12.14** While lint faults are recorded and the clean-up is on, keep one clean-up entry open: the pull request that closes one files the next.
 - **§4.8** Have another agent review every pull request you wrote, before it merges.
 - **§2.6** Move a finished entry to the archive, with `ledger.py archive` where the ledger is a directory; the live ledger holds open work only.
 - **§4.11** Leave the merge to the person, unless the repo or their layer says this kind merges without them.
@@ -38,16 +38,16 @@ You take one entry to a reviewed pull request, ready to merge. Read a rule's pag
 ## Read the page when
 
 - you file an entry: §2.3, §2.4, §2.10, §2.11, §2.13
-- you finish part of an entry, or archive one: §2.7, §2.8
+- you finish an entry, or part of one: §2.7, §2.8
 - you write a test or a check: §7.11, §7.12
 - you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18
 - a user loses something: §7.23
 - a push is refused for a secret or not scanned: §7.20
 - the precheck fails, waits or needs setup: §4.12
 - something waits on the person: §3.3, §3.5, §2.14
-- you have your change reviewed: `procedures/cadence.md` step 3, §4.9
+- your change is reviewed: `procedures/cadence.md` step 3, §4.9
 - you merge: `procedures/cadence.md` step 5, §4.2, §1.4
-- your change is deployed, or needs a later look: §5.1, §6.1
+- your change is deployed or needs a later look: §5.1, §6.1
 - you learned something: §7.1, §7.2, §7.13
 - you start another agent: §8.1, §8.2
 - your forge is GitLab, or a command says *adapt per repo*: §4.14
