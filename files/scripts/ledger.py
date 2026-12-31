@@ -915,7 +915,7 @@ def canonical_flags(rel: str, now: tuple[LB.Ls, LB.Read], then: tuple[LB.Ls, LB.
 
 
 def archive_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archive: str | None) -> list[dict]:
-    """TD-179: the archive only grows (cadence.md §2.8). An id with a ``## TD-NNN:`` heading in the
+    """TD-179: the archive only grows (cadence.md §2.8.1). An id with a ``## TD-NNN:`` heading in the
     archive at REF and in neither the ledger nor the archive now is lost — an error (kind archive-loss),
     one flag naming every such id; an id gone from the archive into the ledger is reopened, ℹ
     (kind archive-reopened). Headings, not files, so a ``--split`` between REF and now loses nothing,
@@ -934,7 +934,7 @@ def archive_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_ar
     if lost:
         out.append({"level": "error", "id": None, "field": None, "kind": "archive-loss", "standing": False,
                     "text": f"⚠ the archive lost {ids(lost)}: an archived entry is never removed, so restore "
-                            "it from the ref the edit started at (cadence.md §2.8)"})
+                            "it from the ref the edit started at (cadence.md §2.8.1)"})
     if back:
         out.append({"level": "info", "id": None, "field": None, "kind": "archive-reopened", "standing": False,
                     "text": f"ℹ {ids(back)} left the archive for the ledger: reopened, not lost"})
@@ -945,7 +945,7 @@ OPEN_LOST = "⚠ the ledger lost "   # how open_loss_flags()'s error opens; chec
 
 
 def open_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archive: str | None) -> list[dict]:
-    """TD-499: an entry leaves the ledger only for the archive (cadence.md §2.8). Each one open at REF that is now in
+    """TD-499: an entry leaves the ledger only for the archive (cadence.md §2.8.1). Each one open at REF that is now in
     neither is lost: one error (kind open-loss) names them all, one with no number yet by its file. Read by number, not
     by file, so a ``--split`` loses nothing. A renumber, and a number given to an entry with none, leave no line that says
     so: each is known by the title it keeps, on an entry whose number REF does not hold, one such entry for each.
@@ -970,7 +970,7 @@ def open_loss_flags(ledger: str, archive: str, old_ledger: str | None, old_archi
     return [{"level": "error", "id": None, "field": None, "kind": "open-loss", "standing": False,
              "text": f"{OPEN_LOST}{', '.join(lost)}: an open entry is never deleted, so restore it from the ref the edit "
                      f"started at, and close it with `ledger.py archive`{first} (`--dropped` where it is not to be done); one "
-                     "given another number keeps its title in that pull request (cadence.md §2.8)"}]
+                     "given another number keeps its title in that pull request (cadence.md §2.8.1)"}]
 
 
 def _rel(ledger: Path) -> tuple[Path | None, str, str]:

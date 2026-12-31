@@ -30,6 +30,7 @@ You read one change and say whether it should merge. You change nothing but in a
 - the change is code: §4.8.23, §7.15, §7.16, §7.17, §7.21
 - the change is a design, or takes something away: §7.23
 - the change is a design in its rounds: §4.8.6, §4.8.8, §4.8.10, §4.8.11, §4.8.13
+- it archives an entry (is its *What was done* there, true and plain?): §2.8
 - it edits the ledger, or asks the person something there or on a board: §2.3, §2.12, §3.3, §3.4.3, §3.5.9
 - it writes or changes a rule: §7.9, §3.7
 - it records a decision: §7.5

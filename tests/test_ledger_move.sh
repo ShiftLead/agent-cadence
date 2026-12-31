@@ -220,9 +220,16 @@ printf 'New words.\n\n**Fix:** a section of its own.\n' > "$TMP/lead"
 arch5 TD-003 --what-was-done "$TMP/lead" >/dev/null; rc=$?
 [ $rc -eq 1 ] && grep -q 'nothing was written' "$TMP/err" && cmp -s "$L5/TD-003.md" "$TMP/td3" && [ ! -e "$A5/TD-003.md" ] \
   && ok "words that would open another section are the writer's to refuse, writing nothing" || bad "a lead in the words (rc=$rc): $(cat "$TMP/err")"
+printf 'New words.\n**Status:** Dropped\n' > "$TMP/glued"
+arch5 TD-003 --what-was-done "$TMP/glued" >/dev/null; rc=$?
+[ $rc -eq 1 ] && grep -q 'glued' "$TMP/err" && cmp -s "$L5/TD-003.md" "$TMP/td3" && [ ! -e "$A5/TD-003.md" ] \
+  && ok "the words are judged as edit judges them: a field glued under them is refused, writing nothing" || bad "a glued field (rc=$rc): $(cat "$TMP/err")"
 arch5 TD-003 --what-was-done "$TMP/done.md" >/dev/null; rc=$?
 [ $rc -eq 0 ] && summarized "$A5/TD-003.md" 'A basket follows the shopper.' && ! grep -q 'old words' "$A5/TD-003.md" \
   && ok "a section the entry held is replaced" || bad "replace (rc=$rc): $(cat "$TMP/err") $(cat "$A5/TD-003.md" 2>/dev/null)"
+l5 reopen TD-003 --why "came back" >/dev/null 2>&1; arch5 TD-003 --what-was-done "$TMP/done.md" >/dev/null; rc=$?
+[ $rc -eq 0 ] && summarized "$A5/TD-003.md" 'A basket follows the shopper.' && sed -n '/reopened —/,$p' "$A5/TD-003.md" | grep -q 'what was done written' \
+  && ok "archived again after a reopen, the same words are dated again after the reopened line" || bad "reopened (rc=$rc): $(cat "$TMP/err") $(cat "$A5/TD-003.md" 2>/dev/null)"
 arch5 TD-004 >/dev/null; r4=$?; arch5 TD-005 >/dev/null; r5=$?
 printf '## TD-004: entry 4\n\n**Priority:** Low\n**Status:** Resolved %s\n\n**Why:** the reason.\n\n**Resolved:** %s (PR #7) — tests/x.sh\n\n**Log:**\n- %s: archived: Resolved — built it\n' "$TODAY" "$TODAY" "$TODAY" > "$TMP/want4"
 [ $r4 -eq 0 ] && cmp -s "$A5/TD-004.md" "$TMP/want4" && [ $r5 -eq 0 ] && grep -qxF '**What was done:** old words.' "$A5/TD-005.md" \
