@@ -19,7 +19,7 @@ tool, or a plan it puts up for approval, is a message of the agent's, and what c
   carries its whole list each time. `$rewindTo`, `$patch`'s removeIds and a `$set` of the messages take
   messages back: those are kept and marked *taken back*, since a run that is stopped rewinds the prompt it
   had not answered, which is just what a sweep looks for.
-  exit_plan_mode names the plan's file, read off its source and not seen live.
+  ask_user, and exit_plan_mode, which names the plan's file, are read off its source and were not seen live.
   The experimental tracker keeps its tasks outside the session, and they are not read.
 - codex: update_plan's whole list each time, as a call of its own. No plan was seen live. The code
   mode of 0.163.0 runs every tool from the JavaScript of an `exec` call, so a plan made there is given
@@ -307,7 +307,7 @@ def _gemini(path: Path) -> Tail:
         if m.get("type") in who and not text.lstrip().startswith(GEMINI_PREAMBLE):
             out.say(who[m["type"]] + back, text)
         _gemini_calls(out, m, back, lists)
-    out.steps = lists.get("") or next(iter(lists.values()), [])
+    out.steps = lists[""] if "" in lists else next(iter(lists.values()), [])  # one emptied stands too
     return out
 
 

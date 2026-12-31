@@ -186,6 +186,11 @@ fi
 chmod 700 "$CF"; mv "$TMP/.gemini" "$TMP/.grok" "$TMP/.codex" "$HOME/"; chmod 700 "$GD"
 CR=$(ls "$HOME"/.codex/sessions/*/*/*/*1.jsonl); chmod 000 "$CR"
 [ -r "$CR" ] && ok "5c'' skipped (running as root)" || check "5c'' an unreadable Codex rollout is named where agents does not list codex" has "$(AGENTS=claude ls_ --tail 1)" "NOT READ: codex $CR"
+H2="$TMP/home2"; mkdir -p "$H2"; cp -rp "$HOME/.codex" "$H2/" 2>/dev/null; mkdir -p "$H2/.codex/sessions/2026/01/02"; chmod 000 "$H2/.codex/sessions/2026/01/02"; rm -f "$H2"/.codex/sessions/*/*/01/*
+if [ -r "$H2/.codex/sessions/2026/01/02" ]; then ok "5c3 skipped (running as root)"; else
+    o=$(HOME="$H2" AGENTS=claude ls_ --tail 1); rc=$?
+    [ $rc = 0 ] && [ "$(grep -c '^NOT READ: [a-z]' <<< "$o")" = 1 ] && ok "5c3 nothing found and a store unreadable: said, and no tool that is not installed is" || bad "5c3 rc $rc: $o"
+fi
 chmod 700 "$CR"
 [ "$(PYTHONPATH="$S" python3 -c 'import session_tail as T; from pathlib import Path; print(T.unreadable("claude", Path("/"), [Path("/gone.jsonl")]), T.stores_unread())')" = "[] []" ] \
     && ok "5d' a file gone meanwhile, and stores that can be read: nothing to say" || bad "5d'"
@@ -222,6 +227,7 @@ eq("claude: and its answer", read("claude", use("AskUserQuestion", questions=Q),
 eq("claude: a plan put up for a yes", read("claude", use("ExitPlanMode", plan="do it"))[0][-1], ("agent", "asks for a yes to this plan:\ndo it"))
 eq("claude: another tool's result is no message", read("claude", use("Bash"), res())[0], [("agent", "said first")])
 eq("claude: a queued prompt with no user record", read("claude", queued("also migrate"), queued("a hook", "task-notification"))[0], [("user", "also migrate")])
+eq("claude: a queued prompt the harness wrote is no message", read("claude", queued("<task-notification>x"))[0], [])
 eq("claude: ... printed once where the record follows", read("claude", queued("x"), cl("user", "x"))[0], [("user", "x")])
 eq("claude: ... or comes before", read("claude", cl("user", "x"), queued("x"))[0], [("user", "x")])
 eq("claude: a real repeat is kept", read("claude", cl("user", "go on"), cl("user", "go on"))[0], [("user", "go on")] * 2)
@@ -237,6 +243,7 @@ eq("gemini: a history set anew", read("gemini", g("1", "old"), {"$set": {"messag
 def todo(i, t): return g(i, "", "gemini", toolCalls=[{"name": "write_todos", "args": {"todos": [{"description": t, "status": "pending"}]}}])
 eq("gemini: a list taken back does not replace one that stands", read("gemini", todo("1", "stands"), todo("2", "gone"), {"$rewindTo": "2"})[1], [("pending", "stands")])
 eq("gemini: of lists all taken back, the last", read("gemini", todo("1", "old"), todo("2", "new"), {"$rewindTo": "1"})[1], [("pending", "new")])
+eq("gemini: a list emptied stands over one taken back", read("gemini", todo("1", "gone"), {"$rewindTo": "1"}, g("2", "", "gemini", toolCalls=[{"name": "write_todos", "args": {"todos": []}}]))[1], [])
 eq("gemini: a rewind to a message not there takes all back", read("gemini", g("1", "a"), {"$rewindTo": "x"})[0], [("user (taken back)", "a")])
 eq("gemini: a message written again stands", read("gemini", g("1", "a"), {"$rewindTo": "1"}, g("1", "a"))[0], [("user", "a")])
 eq("gemini: ask_user and its answer", read("gemini", g("1", "", "gemini", toolCalls=[{"name": "ask_user", "args": {"questions": Q}, "result": "B"}]))[0], [("agent", ask), ("user", "B")])
