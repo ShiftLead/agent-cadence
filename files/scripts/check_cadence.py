@@ -264,8 +264,12 @@ never a fake pass):
               ledger, gates, sources and person, ask git what went before they answer na. Where the PR's
               commits cannot be found and its list names none of the row's files, the row says it was
               not checked: board, gates and sources read unknown on a PR that touches docs/, na on one
-              that does not or that is merged and not in this clone, and ledger only says so. Where
-              git has the commits and cannot compare them, all five are unknown (TD-485). An item the PR leaves
+              that does not or that is merged and not in this clone, and ledger only says so. An open
+              PR whose `git fetch origin` failed is read the same, for its base may be too old to
+              hold the file: board, gates, sources and person give no plain na, board and gates no
+              pass (unknown), and reach of a PR that names an entry gives neither. A clone
+              with no origin is judged by what it holds (TD-501). Where git has the commits
+              and cannot compare them, all five are unknown (TD-485). An item the PR leaves
               alone is never judged, and a People: fault only where the PR touches that line. A
               board still a v2 file at the head fails, split it first (merged: a ⚠), but for a
               pre-split cleanup (TD-277, §3.4.2): the base refused by split_board() and the head
@@ -415,6 +419,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import functools
 import itertools
 import json
 import os
@@ -1576,17 +1581,20 @@ def _named_first(errors: list[str], note: str) -> str:
 
 def _with_gone(pr: dict[str, Any], root: str | None) -> tuple[dict[str, Any], str]:
     """(the PR, its files with those it moved away, which are touched too (TD-485), the ledger row's note where that
-    could not be told and its list names no ledger file, or "": where it names one, ledger_edit_check() says why)."""
+    could not be told and its list names no ledger file, or where the default branch was not fetched (TD-501), or "": where
+    its list names one, ledger_edit_check() says why its commits were not found)."""
     files = list(pr.get("files") or [])
     gone, why = _gone_unlisted(pr, root) if root else ([], None)
     note = f"ledger not checked: {why}" if why and not ledger_touched(files) else ""
+    if root and pr["state"] != "merged" and (stale := _unfetched(root)):
+        note = "; ".join(filter(None, [note, f"a file moved away may be missed: {stale}"]))
     return {**pr, "files": files + gone}, note
 
 
 def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     pr, unseen = _with_gone(pr, root)
     errors, note = ledger_edit_check(pr, root)
-    note = note or unseen
+    note = "; ".join(filter(None, [note, unseen]))
     try:
         fails, warns = ledger_ids_check(pr, root)
     except ValueError as e:   # nudge_user_attention.FormatTooNew: a ledger in a newer format (TD-133)
@@ -1631,7 +1639,7 @@ def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
         "ledger",
         "fail",
         f"{', '.join(tds)} named in the title but the PR touches neither ledger file: write on the entry what the PR did — "
-        "in a split ledger `ledger.py note` or `archive` (cadence.md §2.6, §2.7)",
+        f"in a split ledger `ledger.py note` or `archive` (cadence.md §2.6, §2.7){note}",
     )
 
 
@@ -1664,6 +1672,36 @@ def fetch_once(root: str) -> str | None:
         except GhError as e:
             _UNFETCHED[root] = str(e)
     return _UNFETCHED.get(root)
+
+
+def _unfetched(root: str) -> str | None:
+    """What a row says where fetch_once() failed, so that the merge-base it goes by may be too old to hold a file the PR
+    moves away (TD-501). None where the fetch did not fail, and in a clone with no ``origin``: nothing can be fetched
+    there, now or later, so what it holds is all there is to judge by."""
+    why = fetch_once(root)
+    if not why or git(["config", "--get", "remote.origin.url"], cwd=root) is None:
+        return None
+    return f"the default branch as it stands was not read, since git fetch origin failed ({why}): run it again"
+
+
+_Row = Callable[[dict[str, Any], "str | None"], dict[str, Any]]
+
+
+def _base_fetched(*held: str, docs_only: bool = True) -> Callable[[_Row], _Row]:
+    """For a row judged from an open PR's merge-base: fetch first, and where that failed give no status of ``held``, those
+    a base too old can make wrong (TD-501). A pass is then unknown, and an n/a _unseen_status(), or unknown too for a row that
+    looks beyond ``docs/`` (``docs_only`` false), each with the reason."""
+    def wrap(judge: _Row) -> _Row:
+        @functools.wraps(judge)
+        def judged(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
+            why = _unfetched(root) if root and pr["state"] != "merged" else None
+            got = judge(pr, root)
+            if not why or got["status"] not in held:
+                return got
+            status = _unseen_status(pr, why) if docs_only and got["status"] == "na" else "unknown"
+            return row(got["rule"], status, f"not checked: {why}. As this clone has it: {got['detail']}")
+        return judged
+    return wrap
 
 
 def landed(root: str, wt: str | None, branch: str, fetch: bool = True) -> bool | None:
@@ -3173,13 +3211,14 @@ def _board_taken_out(root: str, old: str, new: str, is_open: bool) -> tuple[str,
     if left:
         return "fail", f"the board's directory is taken out and {', '.join(left)} is left: take that out too (cadence.md §3.4.10)"
     if is_open:
-        if why := fetch_once(root):
-            raise Unreadable(f"the default branch as it stands was not read, since git fetch origin failed ({why}): run it again")
+        if why := _unfetched(root):
+            raise Unreadable(why)
         if came := sorted(set(_board_files(root, default_ref(root))) - set(was)):
             return "fail", f"the default branch's board has gained {came[0]} since, which would be left there: rebase, and settle it (cadence.md §3.4.10)"
     return "pass", f"a moved repo takes its board out whole, no item open: {len(shut)} closed one(s) stay in git's history (cadence.md §3.4.10)"
 
 
+@_base_fetched("na", "pass")
 def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
     """TD-206, cadence §3.4: the board row. On a PR that changes the board, each item's net change across it —
     an open PR's merge-base against its head, a merged PR's merge commit against its parent — by the writers'
@@ -3328,8 +3367,8 @@ def come_since(pr: dict[str, Any], root: str, old: str, new: str, base: _DocsTre
         return [], None   # a ledger new at the head was moved from nothing: as uncovered_decisions() has it (`held`)
     if not moving and not is_open:
         return [], None
-    if is_open and (why := fetch_once(root)):
-        return [], f"the default branch as it stands was not read, since git fetch origin failed ({why}): run it again"
+    if is_open and (why := _unfetched(root)):
+        return [], why
     tip = default_ref(root) if is_open else old
     if not moving:
         now = _DocsTree(root, tip)
@@ -3369,6 +3408,7 @@ def _moved_behind(root: str, old: str, tip: str, head: _DocsTree) -> tuple[list[
         return [], str(e)
 
 
+@_base_fetched("na", "pass")
 def row_gates(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     """TD-218, ledgerboard v2.4 (SPEC *The merge gate's verdicts*): the gates row. On a PR that touches the
     ledger or the board, ledgerboard's tripwire() — each `decision (<p>)` an entry open at the base and at the
@@ -3522,6 +3562,7 @@ def _asking_touched(pr: dict[str, Any], root: str | None, old: str | None, new: 
     return touched
 
 
+@_base_fetched("na")
 def row_person(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     """TD-230: the person row. An open PR that changes one of PERSON_PATHS fails it: the person reads and
     merges that PR, never a session. Merged, it is a ⚠ (a sweep never fails history). TD-292: so does one that
@@ -3593,19 +3634,25 @@ def _far_globs(root: str, sha: str) -> tuple[list[str], str | None]:
     return far["paths"], None
 
 
-def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
+def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     """TD-290 (TD-281 rule 7): a far-reaching build waits for the person at merge when its design's Go was not
     theirs. A PR whose title names a build — an entry `**Part of:**` a design with a review record holding a
     `Reach:` line — and which changes a file a base-tree `[far-reaching]` glob matches, or takes one away (the forge
     lists one moved elsewhere by its new name alone, TD-500), fails while open
     unless that record's `Go by:` names a person (on the board's `People:`, where the base board has one, or in a moved
     repo the ledger's); merged, a ⚠. The globs, the record and that line are all read from the base, never the PR."""
+    if not pr.get("files") or not title_entries(pr):
+        return row("reach", "na", "the PR names no entry, or changes no file")
+    return _reach_judged(pr, root)
+
+
+@_base_fetched("na", "pass", docs_only=False)
+def _reach_judged(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
+    """row_reach() of a PR that names an entry and changes a file: each thing it reads is the base's (TD-501)."""
     import fnmatch
     files = pr.get("files") or []
     named = title_entries(pr)
     tds = sorted(named)
-    if not files or not tds:
-        return row("reach", "na", "the PR names no entry, or changes no file")
     if not root:
         return row("reach", "unknown", "no clone to read the base from")
     old, new, why = _ends_as_it_stands(pr, root)
@@ -3680,6 +3727,7 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  #
     return row("reach", "fail", f"{what}: the person reads and merges this build, never a session (cadence.md §3.4.7)")
 
 
+@_base_fetched("na")   # its pass is read off the head alone
 def row_sources(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     """TD-230 (ledgerboard TD-045 rule 13): on a PR that touches the ledger or log-sources.toml, ``hostlog.py
     validate --ledger`` over its head — log-sources.toml's checks, and each open entry's host-log check whose

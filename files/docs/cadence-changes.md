@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — The merge check says so where it could not fetch the default branch, in place of a plain n/a
+Do: where the `board`, `gates`, `sources`, `person` or `reach` row reads *unknown*, or a row says *git fetch origin failed*, put the fetch right and run the check again before you merge: the clone may be too old to show a file the pull request moves away.
+See: cadence.md §3.4.1, §3.4.7; `check_cadence.py --help`; TD-501.
+
 ## 2026-12-30 — Nothing a user can see or use is removed without the person's yes to that removal by name
 Do: designing, name each removal and what is lost in the question to the person and in the synopsis, and keep `decision (<person>)` on the design's entry until each has its yes. With no design, or one that did not name it, ask before the merge. Reviewing, look for a removal that no yes or open question names and call it `build-changing`. Dead code, and a change after which the user can still do all they could, need no yes.
 See: cadence.md §7.23, §4.8.9, §4.8.15, §4.8.19; TD-511.

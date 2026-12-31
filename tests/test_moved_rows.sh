@@ -971,8 +971,11 @@ expect("a pull request that changes neither says nothing of it", "gates", code, 
 got = rowed("gates", {**done, "state": "merged"})
 check("nor does a merged move, which needs no fetch", got["status"] == "pass" and "⚠" not in got["detail"], got)
 git("update-ref", "refs/remotes/origin/main", done["head_sha"])
-expect("once moved, a pull request is judged by its own change, with a fetch or none", "gates",
-       pr(edited("TD-001", ("Do the work.", "Do it all."))), "pass", "every person's gate")
+own = pr(edited("TD-001", ("Do the work.", "Do it all.")))
+expect("once moved, one whose fetch fails is not passed either: a gate newer than the clone may be the one dropped (TD-501)", "gates", own, "unknown", "git fetch origin failed")
+git("remote", "set-url", "origin", origin)
+lands(done["head_sha"])
+expect("... and with a fetch it is judged by its own change", "gates", own, "pass", "every person's gate")
 
 # a v1 ledger, one file with no README.md, has not moved
 V1 = "# Ledger\n\n" + entry("TD-001")
@@ -986,7 +989,7 @@ repo("first", {"src.txt": "code\n"})
 first_ledger = pr({"docs/ledger/README.md": README, at("TD-001"): entry("TD-001")})
 expect("a first ledger at 4 passes with no Moved from: line", "gates", first_ledger, "pass")
 C._UNFETCHED[os.getcwd()] = "no route"
-expect("and needs no fetch", "gates", first_ledger, "pass")
+expect("... and is unknown where the fetch fails, as any other", "gates", first_ledger, "unknown", "no route")
 
 # --- 10. a submodule moved beside a person's write, where .gitmodules says to ignore it
 repo("subs", {**{k: v for k, v in BASE.items() if isinstance(v, str)}, ".gitmodules": '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n'})
