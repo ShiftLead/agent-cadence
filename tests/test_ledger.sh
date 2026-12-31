@@ -477,6 +477,8 @@ want = {"acme/tools": "tools", "ACME/Tools": "tools", "group/acme/tools": "deep"
         "team/sub/solo": "only", "cme/tools": "not on this machine\x27s roster",
         "gitlab.example/team/sub/solo": "only"}
 assert got == want, got
+bare = r.resolve("TD-1")   # TD-522: no repo named: unresolved, and why, never a traceback
+assert bare["state"] == "unresolved" and "TD-1" in bare["why"] and "<repo>#TD-n" in bare["why"], bare
 print("ok")' 2>&1)
 [ "$chk" = ok ] && ok "owner/name: an exact origin path wins over a suffix one; a suffix alone still resolves; case-blind" \
   || bad "origin_path match: $chk"
