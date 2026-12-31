@@ -86,6 +86,7 @@ SYNC_FILES=(
     "scripts/ledgerboard/board.py"
     "scripts/ledgerboard/ledger.py"
     "scripts/list_sessions.py"
+    "scripts/session_tail.py"
     "scripts/generate_session_index.sh"
     "scripts/generate_workspace.sh"
     "scripts/open_worktree.sh"

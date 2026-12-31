@@ -1,6 +1,6 @@
 ---
 name: stranded-work
-description: Audit for work stranded by closed Claude Code sessions — approved plans never started, "awaiting the user" steps that evaporated, deploy-pending fixes, stale watch-items. Quick mode runs inline; pass "deep" to fan out agents including a session-transcript scan.
+description: Audit for work stranded by closed agent sessions — approved plans never started, "awaiting the user" steps that evaporated, deploy-pending fixes, stale watch-items. Quick mode runs inline; pass "deep" to fan out agents including a session-transcript scan.
 ---
 
 <!-- SYNCED FILE — canonical copy: ShiftLead/agent-cadence files/.claude/skills/stranded-work/SKILL.md

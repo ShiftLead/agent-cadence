@@ -612,6 +612,9 @@ def _started(pid: int) -> dict:
     return {} if started is None else {"startedAt": started * 1000}
 
 
+GEMINI_PREAMBLE = "<session_context>"  # what opens the user message Gemini CLI writes itself
+
+
 def _gemini_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
     """A Gemini message's text: a string, or a list of {text} parts."""
     if isinstance(content, str):
@@ -649,7 +652,7 @@ def gemini_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: 
                     continue
                 text = _gemini_text(obj.get("content"))
                 if obj.get("type") == "user" and not info["first_user"] and text.strip() \
-                        and not text.lstrip().startswith("<session_context>"):
+                        and not text.lstrip().startswith(GEMINI_PREAMBLE):
                     info["first_user"] = text
                 elif obj.get("type") == "gemini" and text.strip():
                     info["last_assistant"] = text
