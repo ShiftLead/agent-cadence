@@ -152,7 +152,7 @@ def _remove(path: str) -> None:
             shutil.rmtree(path, ignore_errors=True)
 
 
-def ensure_tree(source, ref):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def ensure_tree(source: str, ref: str) -> str:  # noqa: C901  [cadence-baseline: C901]
     """The read-only tree of ref from source, made on first use."""
     cache = cache_dir()
     tree = os.path.join(cache, "trees", ref)
@@ -212,7 +212,7 @@ def ensure_tree(source, ref):  # noqa: ANN001, ANN201, C901  [cadence-baseline: 
     return tree
 
 
-def resolve(word, start):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def resolve(word: str, start: str) -> tuple[str, str]:
     """(root, tree): the root whose pin is read and the agent-cadence tree that runs."""
     root = find_root(word, start)
     pin = read_pin(root)
@@ -224,7 +224,7 @@ def resolve(word, start):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, AN
     return root, ensure_tree(*pin)
 
 
-def check_interface(tree):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def check_interface(tree: str) -> None:
     path = os.path.join(tree, "launcher", "INTERFACE")
     try:
         with open(path, encoding="utf-8") as f:
@@ -236,7 +236,7 @@ def check_interface(tree):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, A
         raise Refusal(f"this pin needs launcher interface {need}; this launcher is {INTERFACE} — {INSTALL}")
 
 
-def main(argv):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def main(argv: list[str]) -> int:
     start = os.getcwd()
     if argv[:1] == ["-C"]:
         if len(argv) < 2:

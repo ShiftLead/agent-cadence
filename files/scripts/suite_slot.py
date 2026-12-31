@@ -99,7 +99,9 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
+
+_T = TypeVar("_T")
 
 SUITE_GB = 3.0          # what one full suite is reckoned to take, in GB
 SPARE_GB = 1.0          # kept free beside the suite itself
@@ -400,7 +402,7 @@ def _rusage(own: bool) -> float:
     return sum(r.ru_utime + r.ru_stime for r in rs)
 
 
-def _try_(fn):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _try_(fn: Callable[[], _T]) -> _T | None:
     """fn(), or None when it cannot say: a figure that cannot be had is null."""
     try:
         return fn()

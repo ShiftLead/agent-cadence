@@ -259,7 +259,7 @@ def narrow(entries: list[tuple[list[str], str]], paths: list[str] | None) -> tup
     return None
 
 
-def read_head(fg, n: int, root: str, fork_ok: bool = False) -> tuple[dict, str] | int:  # noqa: ANN001  [cadence-baseline: ANN001]
+def read_head(fg: F.GitHub | F.GitLab, n: int, root: str, fork_ok: bool = False) -> tuple[dict, str] | int:
     """(the PR, its head sha) once that head is fetched from origin, else the exit code, having
     said why. A fork's head, or one the forge does not say is not a fork's, is refused before it
     is fetched unless `fork_ok` (TD-207)."""
@@ -293,7 +293,7 @@ def read_head(fg, n: int, root: str, fork_ok: bool = False) -> tuple[dict, str] 
     return pr, sha
 
 
-def overtaken(fg, n: int, sha: str) -> str | None:  # noqa: ANN001  [cadence-baseline: ANN001]
+def overtaken(fg: F.GitHub | F.GitLab, n: int, sha: str) -> str | None:
     """TD-357: why PR ``n``'s head ``sha``, read before the wait for a suite slot, is no longer worth a run:
     the PR has another head, or is not open. None when it is as it was, or cannot be read (said here).
     Not read_head(): that refuses a PR it cannot read, and fetches."""
@@ -369,7 +369,7 @@ def passed_for(desc: str | None, cmd: str, merge_base: str) -> bool:
     return bool(m) and (desc or "").startswith("passed ") and m[1] == f"{base_tag(merge_base)} {cmd_tag(cmd)}"
 
 
-def same_tree_pass(fg, root: str, pr: dict, sha: str, cmd: str, merge_base: str) -> tuple[str, str] | None:  # noqa: ANN001  [cadence-baseline: ANN001]
+def same_tree_pass(fg: F.GitHub | F.GitLab, root: str, pr: dict, sha: str, cmd: str, merge_base: str) -> tuple[str, str] | None:
     """TD-245: (an earlier head of this PR whose tree is the head's own, the description of the passing
     `cadence/precheck` it carries for this same command and merge-base), else None. The candidates are local: the PR's own
     commits (the head's ancestors not on its base) and every value this clone saw its branch take (the
@@ -539,7 +539,7 @@ def comment_parts(sha: str, rc: int, names: list[str], cmd: str) -> list[str]:
     return out
 
 
-def post_names(fg, n: int | None, sha: str, parts: list[str]) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+def post_names(fg: F.GitHub | F.GitLab, n: int | None, sha: str, parts: list[str]) -> str:
     """Post the parts on PR ``n`` (on the commit when None), last first so each links to the next; the
     first one's URL, which the status links to."""
     url = ""
@@ -704,7 +704,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         if slot is not None and slot.waited >= 1:
             print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
             # TD-357: the head was read before the wait; a run on a commit since replaced would only hold the slot
-            gone = overtaken(fg, a.pr, sha) if a.pr is not None else None
+            gone = overtaken(fg, a.pr, sha) if a.pr is not None and fg is not None else None
             if gone:
                 slot.release()
                 use.finish(ended)
@@ -870,7 +870,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
     ok = rc == 0
     verdict = "passed" if ok else f"failed (exit {rc})"
     print(f"precheck: {verdict} in {took:.0f}s, on {sha}")
-    if a.no_record:
+    if a.no_record or fg is None:   # fg is None only under --no-record
         return 0 if ok else 1
     names = [] if ok else list(dict.fromkeys(failures))
     # $CADENCE_HOST, else host-alias, else no host: never the machine's own name (TD-240); a worker's is its `name`

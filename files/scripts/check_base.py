@@ -45,7 +45,7 @@ BEHIND_WARN = 20          # commits on origin/<default> past the fork point
 FETCH_STALE_HOURS = 24
 
 
-def _its_pr(root, branch):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _its_pr(root: str, branch: str) -> str:
     """" Its PR: <the forge's command>", or "" when the forge here has no backend (TD-103)."""
     try:
         import forge  # sibling SYNC script
@@ -54,7 +54,7 @@ def _its_pr(root, branch):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, A
         return ""
 
 
-def facts(root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def facts(root: str) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
     branch = (git(["symbolic-ref", "-q", "--short", "HEAD"], cwd=root) or "").strip()
     if not branch:
         return []  # detached: no branch of its own to judge
@@ -115,7 +115,7 @@ def facts(root):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN20
     return out if real else []
 
 
-def main(argv=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     hook = "--hook" in argv
     root = (git(["rev-parse", "--show-toplevel"], cwd=os.environ.get("CLAUDE_PROJECT_DIR") or None) or "").strip()
