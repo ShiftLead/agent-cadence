@@ -70,6 +70,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 REPO_FILE = "docs/cadence.toml"
 MACHINE_NAME = "cadence.toml"
@@ -375,7 +376,7 @@ def precheck_paths(files: list[tuple[str, dict]]) -> list[tuple[list[str], str]]
     return []
 
 
-def _paths_problems(label: str, v) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _paths_problems(label: str, v: object) -> list[str]:
     if label != REPO_FILE:
         return [f"{label}: [{PATHS_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
     if not isinstance(v, dict):
@@ -406,7 +407,7 @@ def far_reaching(files: list[tuple[str, dict]]) -> dict | None:
     return None
 
 
-def _far_problems(label: str, v) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _far_problems(label: str, v: object) -> list[str]:
     if label != REPO_FILE:
         return [f"{label}: [{FAR_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
     if not isinstance(v, dict):
@@ -779,7 +780,8 @@ def first(models: str) -> str:
     return models.split(",")[0].strip()
 
 
-def _valid(key: str, v, label: str):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+# Any: the key decides the value's type, as VALIDATE has it.
+def _valid(key: str, v: object, label: str) -> Any:
     if key not in VALIDATE:
         return v
     try:

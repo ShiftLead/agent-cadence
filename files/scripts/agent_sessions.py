@@ -45,6 +45,10 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from datetime import date
 
 BACKENDS = ("claude", "codex", "gemini", "grok")
 
@@ -615,7 +619,7 @@ def _started(pid: int) -> dict:
 GEMINI_PREAMBLE = "<session_context>"  # what opens the user message Gemini CLI writes itself
 
 
-def _gemini_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _gemini_text(content: object) -> str:
     """A Gemini message's text: a string, or a list of {text} parts."""
     if isinstance(content, str):
         return content
@@ -835,7 +839,7 @@ def codex_live(procs: list[Proc]) -> "tuple[list[dict], list[str]]":
     return out, blind
 
 
-def _codex_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _codex_text(content: object) -> str:
     """A Codex message's text: its list of {type: input_text|output_text, text} parts."""
     if isinstance(content, str):
         return content
@@ -1225,7 +1229,7 @@ def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-basel
 _PROC_BACKENDS = {"codex": codex_live, "gemini": gemini_live, "grok": lambda _procs: grok_live()}
 
 
-def _grok_text(content) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _grok_text(content: object) -> str:
     """An update's text: a {type: text, text} block, or a list of {type: content, content: {…}} wrappers."""
     if isinstance(content, dict):
         if isinstance(content.get("content"), dict):
@@ -1282,7 +1286,7 @@ def grok_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C9
     if isinstance(summary.get("session_summary"), str):
         info["summary"] = summary["session_summary"]
 
-    def when(v) -> "datetime | None":  # noqa: ANN001  [cadence-baseline: ANN001]
+    def when(v: object) -> "datetime | None":
         try:
             if isinstance(v, str):  # nanoseconds on 1.0.77: fromisoformat takes six digits at most
                 d = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", v.replace("Z", "+00:00")))
@@ -1686,7 +1690,7 @@ def person_session_refusal(env: "dict | None" = None) -> "str | None":
     return None
 
 
-def _answers_gate_added(decided, since, ends: "list[str]") -> bool:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _answers_gate_added(decided: "date", since: "date | None", ends: "list[str]") -> bool:
     """Whether an answer the board dates ``decided`` can be to the gate the Log dates ``since`` (None: no line, so
     any answer can). The board is dated by the local clock and the ledger by the UTC day (ledgerboard's SPEC), so
     west of UTC a gate added in the evening carries the next day's date, and a press that same evening reads a day
@@ -1701,7 +1705,7 @@ def _answers_gate_added(decided, since, ends: "list[str]") -> bool:  # noqa: ANN
     return decided >= first and not any(d >= decided.isoformat() for d in ends)
 
 
-def recorded_answer(root, entry_text: str, gate: str, label: str, ref: str,  # noqa: ANN001  [cadence-baseline: ANN001]
+def recorded_answer(root: "Path | str", entry_text: str, gate: str, label: str, ref: str,
                     board_rel: str = "docs/user_attention.md") -> "str | None":
     """Where the person recorded the answer ``label`` to this entry's ``gate`` (``decision (<p>)``) — None when
     nowhere (TD-260, ShiftLead TD-1796). A session ``person_session_refusal()`` refuses may still lift a gate

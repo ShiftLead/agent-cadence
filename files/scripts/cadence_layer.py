@@ -107,6 +107,10 @@ import socket
 import subprocess
 import sys
 import time
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cadence_config
@@ -169,7 +173,7 @@ def origin_state(d: str, fetch: bool = True) -> str:  # noqa: C901  [cadence-bas
             try:  # the fetch that signals its whole process group at the bound (TD-044), never a copy
                 from nudge_user_attention import run_graceful
             except ImportError:  # a partial install: a plain bounded run still holds the budget
-                def run_graceful(cmd, timeout, env):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+                def run_graceful(cmd: list[str], timeout: float, env: dict | None = None) -> subprocess.CompletedProcess:
                     return subprocess.run(cmd, capture_output=True, timeout=timeout, env=env,
                                           stdin=subprocess.DEVNULL, check=False)
             r = run_graceful(cmd, timeout, env)
@@ -204,7 +208,7 @@ def setting() -> list[dict]:
     return cadence_config._valid("layers", table["layers"], path)
 
 
-def own_layer():  # noqa: ANN201  [cadence-baseline: ANN201]
+def own_layer() -> Path | None:
     """The person's own layer file — the last layer with no `ref` — as a Path, or None. Where the
     memory harvest keeps its record and stamp (TD-125). Raises cadence_config.ConfigError."""
     from pathlib import Path

@@ -157,11 +157,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from types import ModuleType
 
+    from forge import GitHub, GitLab
     from ledger_needs import Needs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -212,7 +213,10 @@ class FormatTooNew(ValueError):
     """A ledger or board that declares a newer major of the formats than the ledgerboard package reads."""
 
 
-def checked(text, where: object):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+_Read = TypeVar("_Read", bound=str | Board | None)   # checked() gives back what it was given
+
+
+def checked(text: _Read, where: object) -> _Read:
     """`text` (a ledger's text, or a board's ``Board``) once ledgerboard's version_problem() finds nothing in it;
     else FormatTooNew naming
     `where` (TD-133, cadence.md §2.12.7). The spec's rule is that a reader meeting a newer major reads
@@ -628,7 +632,7 @@ except Exception as _e:  # noqa: BLE001
         return _FORGE_GONE
 
 
-def _forge(root: Path | None = None, **kw):  # noqa: ANN003, ANN202  [cadence-baseline: ANN003, ANN202]
+def _forge(root: Path | None = None, **kw: Path | str | dict | float | None) -> "GitHub | GitLab | None":
     """The backend for root, or None when there is none (no forge.py, an unsupported forge)."""
     if F is None:
         return None
@@ -1098,7 +1102,7 @@ class FetchResult:
 FETCH_CASES = ("skipped", "none", "matches", "behind", "local", "both", "unrelated")
 
 
-def default_branch(root: Path, run=None) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+def default_branch(root: Path, run: Callable[[list[str]], subprocess.CompletedProcess[bytes]] | None = None) -> str:
     """The repo's default branch NAME — cadence.md §9 "Default-branch rule": the first of
     origin/HEAD's target, init.defaultBranch, main, master that exists on origin (an
     unset or dangling origin/HEAD falls through); else main. Parity: the shell default_branch() copies and the other Python scripts
@@ -1497,7 +1501,7 @@ def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None)
     label = ", ".join("GitHub" if h == "github.com" else h for h in order) or "GitHub"
     lines[0] = f"-- Remote tier ({label}, pushed state only) --"
 
-    def why(rc: int, err: str, forge, fallback: str) -> str:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def why(rc: int, err: str, forge: "GitHub | GitLab", fallback: str) -> str:
         if rc == -3:
             return f"{forge.cli} not installed"
         return "budget exhausted" if rc == -2 else (err.strip().splitlines() or [fallback])[-1]
@@ -1610,7 +1614,7 @@ def _remote_board_lines(name: str, content: Board, today: date) -> list[str]:
     return lines or ["  (no open items)"]
 
 
-def _remote_ledgers(repos: list[tuple[str, "F.GitHub | F.GitLab", str]], failed: dict[str, str],
+def _remote_ledgers(repos: list[tuple[str, "GitHub | GitLab", str]], failed: dict[str, str],
                     why: Callable[..., str]) -> tuple[dict[str, list[str]], list[tuple[str, str]]]:
     """What waits on the person on the ledgers of ``repos`` ((shown name, forge, the forge's name)) that moved (TD-434):
     ({shown name: its section's lines}, [(shown name, why its ledger was not looked at)]). One call a repo reads its
@@ -1632,7 +1636,7 @@ def _remote_ledgers(repos: list[tuple[str, "F.GitHub | F.GitLab", str]], failed:
     return _remote_entries(moved, why) if moved else {}, unread
 
 
-def _remote_entries(moved: list[tuple[str, "F.GitHub | F.GitLab", str, str]], why: Callable[..., str]) -> dict[str, list[str]]:
+def _remote_entries(moved: list[tuple[str, "GitHub | GitLab", str, str]], why: Callable[..., str]) -> dict[str, list[str]]:
     """{shown name: its section's lines} of the ``moved`` repos ((shown name, forge, the forge's name, the ledger's
     ``README.md``)), whose entries are read here."""
     try:
@@ -1655,7 +1659,7 @@ def _remote_entries(moved: list[tuple[str, "F.GitHub | F.GitLab", str, str]], wh
     return out
 
 
-def _remote_file(forge: "F.GitHub | F.GitLab", name: str, path: str) -> tuple[int, str, str]:
+def _remote_file(forge: "GitHub | GitLab", name: str, path: str) -> tuple[int, str, str]:
     """The forge's ``read_file()``, a file that is not UTF-8 text a failure like any other, never the report's end."""
     try:
         return forge.read_file(name, path)
@@ -1663,7 +1667,7 @@ def _remote_file(forge: "F.GitHub | F.GitLab", name: str, path: str) -> tuple[in
         return 1, "", f"not UTF-8 text ({e.reason})" if isinstance(e, UnicodeDecodeError) else str(e)
 
 
-def _remote_reads(forge: "F.GitHub | F.GitLab", name: str, why: Callable[..., str]) -> tuple[Callable, Callable]:
+def _remote_reads(forge: "GitHub | GitLab", name: str, why: Callable[..., str]) -> tuple[Callable, Callable]:
     """(ls, get) over one remote repo: each gives what it read, or None and why not."""
     def ls(path: str) -> tuple[list[str] | None, str]:
         rc, got, err = forge.list_dir(name, path)
@@ -1679,7 +1683,7 @@ def _remote_unread(why: str) -> str:
     return f"  ⚠ ledger not read, or not all of it, so what waits on the person there may be missing here: {_clip(why)}"
 
 
-def _remote_board(forge, name: str, stub: str, today: date) -> Board:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _remote_board(forge: "GitHub | GitLab", name: str, stub: str, today: date) -> Board:
     """A remote repo's board (v3.0, TD-263), read through the forge: ``stub`` is ``docs/user_attention.md``'s
     text — a v2 board, or a v3 board's stub, whose directory is read through the forge's ``list_dir`` (GitHub's
     contents API, GitLab's repository tree: TD-266), its archive from this month alone (the remote tier shows
