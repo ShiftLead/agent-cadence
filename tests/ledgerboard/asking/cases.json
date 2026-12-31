@@ -2233,6 +2233,31 @@
    }
   },
   {
+   "name": "left_answer_bar_label",
+   "writer": "ledger",
+   "argv": [
+    "left-answer",
+    "--person",
+    "Pat",
+    "--file",
+    "q.md",
+    "--answer",
+    "A | B",
+    "--about",
+    "TD-1",
+    "--ledger",
+    "ledger",
+    "--today",
+    "2026-01-15",
+    "--json"
+   ],
+   "files": {
+    "ledger/README.md": "# Ledger\n\nLedgerboard: 4\nPeople: Pat, Robin\nFields: Owner = grinder | person; Kind = build | live-check\n",
+    "ledger/TD-001.md": "## TD-001: Ship the export\n\n**Priority:** High\n**Type:** feature\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** It is wanted.\n\n**Fix:** Write it.\n\n**Done when:** It is written.\n",
+    "q.md": "**Ask:** Which export?\n\n**Answers:** A \\| B | Stop\n"
+   }
+  },
+  {
    "name": "left_answer_missing_entry",
    "writer": "ledger",
    "argv": [

@@ -1,7 +1,7 @@
 {
  "archive_plan": {
   "another_repo_unresolved_refused": {
-   "refused": "the successor acme/tools#TD-4 cannot be resolved — a successor exists, open or Resolved"
+   "refused": "the successor acme/tools#TD-4 cannot be resolved: acme/tools#TD-4 is not in the case's resolver — a successor exists, open or Resolved"
   },
   "chain_ending_in_dropped_refused": {
    "refused": "the successor's chain (TD-423 → TD-422) ends in an entry archived Dropped — a successor is open or Resolved"
@@ -2529,6 +2529,9 @@
   "edit_adds_a_section_before_the_log": {
    "ok": "## TD-081: Notes written into the Status before the Log\n\n**Priority:** Low\n**Added:** 2026-01-02 found while building TD-80\n**Status:** Open 2026-01-04: half built 2026-01-06: the rest built — was: Resolved 2026-01-03: done too soon — was: Open\n\n**Why:** a reason.\n\n**Related:** TD-80.\n\n**Log:**\n- 2026-01-03: an earlier line\n- 2026-01-05: a later line\n"
   },
+  "edit_adds_a_section_that_is_a_list": {
+   "ok": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Findings:**\n* one\n\n**Fix:** a fix.\n\n**Done when:** done.\n"
+  },
   "edit_adds_after_why": {
    "ok": "## TD-040: An entry written by hand, its fields out of order, waiting on a person\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12: half built\n**Blocked by:** TD-012, decision (pat)\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Ask:** which way?\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n"
   },
@@ -2690,6 +2693,27 @@
   },
   "edit_words_only_logs_nothing": {
    "ok": "## TD-122: An entry waiting on a host's log\n\n**Priority:** Medium\n**Added:** 2026-01-02\n**Status:** Open\n**Blocked by:** event (apply)\n\n**Why:** w\n\n**Event (apply):** the build team's next Apply.\ncheck: host-log team-events kind press \"Apply\"\n\n**Log:**\n- 2026-01-02: gate added: event (apply)\n"
+  },
+  "edit_writes_a_code_block_before_another_section": {
+   "ok": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:**\n```\nmake it\n```\n\n**Done when:** done.\n\n**Log:**\n- 2026-01-20: a note after it.\n"
+  },
+  "edit_writes_a_code_block_last_and_it_takes_a_note": {
+   "ok": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** a fix.\n\n**Done when:**\n```\nmake it\n```\n\n**Log:**\n- 2026-01-20: a note after it.\n"
+  },
+  "edit_writes_a_list_under_the_lead": {
+   "ok": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:**\n- one\n- two\n\n**Done when:** done.\n"
+  },
+  "edit_writes_a_numbered_list_from_two_after_a_blank_line": {
+   "ok": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:**\n\n2. two\n3. three\n\n**Done when:** done.\n"
+  },
+  "edit_writes_a_table_under_the_lead": {
+   "ok": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:**\na | b\n:-- | --:\n1 | 2\n\n**Done when:** done.\n"
+  },
+  "edit_writes_an_event_beside_the_lead": {
+   "ok": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Event (release):** - the release is out\ncheck: merged #1\n\n**Fix:** a fix.\n\n**Done when:** done.\n"
+  },
+  "edit_writes_plain_words_beside_the_lead": {
+   "ok": "## TD-066: An entry to write sections on\n\n**Priority:** Low\n**Added:** 2026-01-03\n**Status:** Open\n\n**Why:** a reason.\n\n**Fix:** plain words\n- then a list\n\n**Done when:** done.\n"
   },
   "note": {
    "ok": "## TD-040: An entry written by hand, its fields out of order\n\n**Priority:** Medium\n**Type:** feature\n**Added:** 2026-01-10\n**Owner:** builder\n**Status:** Open 2026-01-12\n**Blocked by:** TD-012\n**Location:** `src/thing.py`\n**Tracker:** ABC-123\n**Pickable:** no\n\nSome words before the first lead, kept as they are.\n\n**Why:** the reason, in two paragraphs.\n\nThe second paragraph of the Why.\n\n**Fix (to design):** a qualified lead is its own section.\n\n**Fix:** the steps:\n- one\n- two\n\n**Location:** a body lead named like a field is a body section.\n\n```\n**Done when:** inside a fence, not a lead\n```\n\n**Done when:** the steps are done.\n\n**Related:** TD-012.\n\n**Log:**\n- 2026-01-12: half built\n- 2026-01-20: the second half built\n"
@@ -3130,6 +3154,15 @@
   },
   "refused_unnamed_later": {
    "refused": "only the first section may have no name — the text before the first lead"
+  },
+  "sections_open_a_numbered_list": {
+   "ok": "## TD-066: Numbered lists\n\n**Priority:** Low\n\n**Why:**\n1. one\n2. two\n\n**Fix:**\n\n3. three\n4. four\n\n**Done when:**\n1) one\n"
+  },
+  "sections_open_on_the_next_line": {
+   "ok": "## TD-066: A list, a code block and a table\n\n**Priority:** Low\n\n**Why:**\n- one\n- two\n\n**Fix:**\n```\nmake it\n\n**Name:** in the block\n```\nthen words.\n\n**Done when:**\na | b\n--|--\n1 | 2\n\n**Related:**\n| a |\n|---|\n| 1 |\n\n**Notes:**\n~~~text\nthe last section is a code block\n~~~\n"
+  },
+  "sections_written_beside_the_lead": {
+   "ok": "## TD-066: What stays on the lead's line\n\n**Priority:** Low\n\n**Why:** plain words\n- then a list\n\n**Fix:** **bold** words\n\n**Done when:** a | b with no delimiter row\nunder it\n\n**Ask:** - which?\n\n**Step:** 1. press it\n\n**Event (release):** - the release is out\ncheck: merged #1\n\n**Related:** ---\n"
   },
   "unreadable_blocked_by_written_as_given": {
    "ok": "## TD-123: t\n\n**Priority:** Low\n**Blocked by:** until soon, TD-3\n\n**Why:** w\n"

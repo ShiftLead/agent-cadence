@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — A table in an entry no longer raises the ledger's next id, and ledgerboard is v4.3
+Do: put another system's ids in an entry's table freely in a directory ledger, never in a second `## ABC-n: …` heading, which the readers refuse; a counter that has jumped stays there. Keep every Log line of its gate on an entry you renumber: the `gates` row now judges one that lost a line as a new gate. Expect a section that opens with a list, a table or a code block to start on the line under its lead; where the check refuses such an unnumbered entry an older pin wrote, file it again with the new one.
+See: `ledger_next_id.py --help`; cadence.md §2.10, §2.12; ledgerboard's `docs/spec/versions-v4.md`; TD-509.
+
 ## 2026-12-30 — A worktree is in use while any process works in it, whatever login its session has
 Do: where `reap_worktrees.sh` keeps a landed worktree with a line `in use by: <name> (pid <n>)`, leave it while that process is wanted, and close a shell or server left behind, by its pid. Where it warns that it cannot see every running process, run it outside the sandbox, or unset `CLAUDECODE` in a shell that outlived its session.
 See: cadence.md §1.9, §1.13, §9.18.3; `reap_worktrees.sh --help`; TD-493.

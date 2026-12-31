@@ -2735,6 +2735,22 @@
    "subject": null
   }
  },
+ "left_answer_bar_label": {
+  "changes": {
+   "ledger/TD-001.md": "## TD-001: Ship the export\n\n**Priority:** High\n**Type:** feature\n**Added:** 2026-01-02\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (Pat)\n\n**Why:** It is wanted.\n\n**Ask:** Which export?\n\n**Lifts:** A \\| B | Stop\n\n**Answers:** A \\| B | Stop\n\n**Fix:** Write it.\n\n**Done when:** It is written.\n\n**Log:**\n- 2026-01-15: gate added: decision (Pat)\n- 2026-01-15: answered: decision (Pat) — by Pat; answer \"A | B\"\n"
+  },
+  "exit": 0,
+  "out": {
+   "action": "left-answer",
+   "filed": false,
+   "id": "TD-001",
+   "notes": [],
+   "paths": [
+    "ledger/TD-001.md"
+   ],
+   "subject": null
+  }
+ },
  "left_answer_missing_entry": {
   "changes": {
    "ledger/TD-010.md": "## TD-010: What Pat said about the export\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-01-15\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** decision (Pat)\n\n**Why:** The person answered a question after whoever asked it had gone. It was about TD-007.\n\n**Ask:** Should the export be a file or a link?\n\n**Context:** Both are built.\n\n**Recommended:** A file works offline.\n\n**Caveats:** A link needs the server.\n\n**Lifts:** File | Link\n\n**Answers:** File (default) — I ship the file | Link — I ship the link | Other: <which> — I build it\n\n**Fix:** Do what the person answered: the answer is in the Log, and what it means is in the Answers.\n\n**Done when:** What the answer asks for is done, or it asks for nothing.\n\n**Log:**\n- 2026-01-15: gate added: decision (Pat)\n- 2026-01-15: answered: decision (Pat) — by Pat; answer \"Link\"\n"

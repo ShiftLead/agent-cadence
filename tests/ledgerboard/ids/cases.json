@@ -128,6 +128,43 @@
    }
   },
   {
+   "name": "a_directory_counts_no_table_row",
+   "files": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 2\n\n| TD-5001 | in the readme | Low |\n",
+    "docs/ledger/TD-600.md": "## TD-600: x\n\n**Priority:** Low\n\n| ABC-41999 | a | b |\n| TD-41998 | a | b |\n\n```\n| ABC-41997 | a | b |\n```\n",
+    "docs/ledger/archive/TD-121.md": "## TD-121: y\n\n**Status:** Resolved 2026-01-02\n\n| ABC-41996 | a | b |\n"
+   }
+  },
+  {
+   "name": "a_directory_as_two_joined_texts",
+   "files": {
+    "ledger": "# Ledger\n\nLedgerboard: 4\n\n## TD-600: x\n\n**Priority:** Low\n\n| ABC-41999 | a | b |\n",
+    "archive": "## TD-121: y\n\n**Status:** Resolved 2026-01-02\n\n| ABC-41996 | a | b |\n"
+   }
+  },
+  {
+   "name": "a_directory_counts_no_heading_of_anothers",
+   "files": {
+    "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 2\n",
+    "docs/ledger/TD-600.md": "## TD-600: x\n\n**Priority:** Low\n\n## ABC-41999: a record elsewhere\n\n## ABC-41998: one with a header line\n\n**Priority:** Low\n\n```\n## ABC-41997: quoted\n## TD-41996: quoted\n\nsome text\n```\n\n~~~text\n## TD-41995: the last line of its fence\n~~~\n",
+    "docs/ledger/SL-601.md": "## SL-601: an unlisted prefix, counted by its name\n\n**Priority:** Low\n",
+    "docs/ledger/archive/XY-121.md": "## XY-121: y\n\n**Priority:** Low\n"
+   }
+  },
+  {
+   "name": "a_directory_as_two_joined_texts_under_its_own_prefix",
+   "files": {
+    "ledger": "# Ledger\n\nLedgerboard: 4\nPrefix: SL\n\n## SL-600: x\n\n**Priority:** Low\n\n## ABC-41999: a record elsewhere\n",
+    "archive": "## SL-700: archived\n\n**Priority:** Low\n\n## TD-121: before the name\n\n**Priority:** Low\n"
+   }
+  },
+  {
+   "name": "an_unclosed_fence_hides_no_entry_of_a_joined_text",
+   "files": {
+    "ledger": "# Ledger\n\nLedgerboard: 2\n\n## TD-600: x\n\n**Priority:** Low\n\n```\nnever closed\n\n## TD-601: y\n\n**Priority:** Low\n\n```python\ncode\n```\n\n## TD-602: z\n\n**Priority:** Low\n\n```\ncode\n```\r\n\r\n## TD-603: w\r\n\r\n**Priority:** Low\n"
+   }
+  },
+  {
    "name": "a_newer_major_refused",
    "files": {
     "docs/ledger/README.md": "# Ledger\n\nLedgerboard: 3\n"

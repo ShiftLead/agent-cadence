@@ -69,7 +69,8 @@ A second paragraph.
 
 **Location:** x.py
 
-**Fix:** - one step
+**Fix:**
+- one step
 - another"
 if [ $rc -eq 0 ] && [ "$out" = "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "$want" ] && [ "$(last "$O")" = 3 ] \
    && [ ${#N1} -eq 32 ] && ! grep -q 'Taken by' "$f"; then

@@ -19,7 +19,8 @@ docs/plans/2026-10-22-ledger-ids.md in agent-cadence.
 3. The next id is ledgerboard's ``next_id()`` and the ids its ``ids_held()`` reads (TD-217): one above the
    highest of ``LAST`` (absent, or not a number of at most 18 digits: ignored, a warning), the
    ids in the ledger and archive on ``origin/<default>`` (headings and table rows, read as numbers, so
-   ``TD-28`` is 28; a v2 ledger's entry file names and headings, TD-160 — ``--ledger`` names either
+   ``TD-28`` is 28; a v2 ledger's entry file names and its entries' headings, never a table row, TD-160, TD-509:
+   ``ids_held()`` says which headings count — ``--ledger`` names either
    layout, and main is read in the one it has), and ``--floor``. The first take also reads the open PRs (``--prs`` forces it on
    a later one): before the counter exists, ids typed by hand into open PRs are the only ones it
    cannot otherwise see. A PR it could not read is named in ``unread``; the take still reserves.
@@ -124,7 +125,7 @@ def git(root: Path, *args: str, timeout: float = 60, env: dict | None = None,
 def ids_at(root: Path, ref: str, ledger: str, archive: str) -> set[int]:
     """Every id the ledger and archive at ``ref`` hold, in whichever layout ``ref`` has them
     (``ledger.layout_at()``): a v1 pair's headings and rows, or a v2 directory's (TD-160) entry file
-    names and the headings in them. LedgerUnread where git cannot list the ref, or lists a file of the ledger it
+    names and its entries' headings, never a table row (TD-509). LedgerUnread where git cannot list the ref, or lists a file of the ledger it
     cannot read: never a ledger with fewer ids (TD-489). The ids are ledgerboard's
     ``ids_held()`` of those files (TD-217); each text is first read through ``N.checked``, so a newer major of
     the format raises FormatTooNew here, as before."""

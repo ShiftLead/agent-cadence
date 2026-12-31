@@ -1,4 +1,4 @@
-# ledgerboard v4.2 sha256:09ace0931b97e81a91af3a95faf19a76b064ff62427104a330dda5015ea121da
+# ledgerboard v4.3 sha256:516984c70075e06d9ac5fce5a25e4cdbbf7a41983552f678a37c1b1a02f7311f
 # SYNCED FILE — canonical copy: ShiftLead/ledgerboard ledgerboard/board.py (vendored by agent-cadence as files/scripts/ledgerboard/board.py)
 # Edit it there and release; an edit made in a consumer's copy is overwritten by the next vendor or sync.
 """The board and rank writer: the module's board edits, read from and written to files (SPEC *The board writer*).
@@ -52,9 +52,11 @@ still carrying the gate writes nothing (v2.7): it reports ``left_open`` and prin
 beside it (``split_board()``), replaces the v2 file with ``board_stub()`` and removes its archive, as one write, and
 prints ``split_board_notes()``'s lines as warnings (``warnings`` in ``--json``).
 
-Exit, the package's one table (``ledger.py`` shares it): 0 written (or nothing to change); 1 refused; 2 usage
-(a bad ``--today`` among it), or (``decide`` and ``add --parts``) the ledger cannot be used as asked; 4 a write failed (every file restored). 3 is ``ledger.py``'s
-``needs`` and never the board writer's.
+Exit, the package's one table (``ledger.py`` shares it): 0 written (or nothing to change); 1 refused, nothing
+written; 2 usage (a bad ``--today`` among it), or (``decide`` and ``add --parts``) the ledger cannot be used as asked;
+4 a write failed (every file restored). 3 is ``ledger.py``'s ``needs`` and never the board writer's. Three of
+``ledger.py``'s writes may exit 1 having written: ``take-board``, ``fmt`` and ``migrate-body`` (SPEC *The ledger
+writer*).
 """
 
 from __future__ import annotations
@@ -67,9 +69,10 @@ import re
 import secrets
 import sys
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Concatenate, ParamSpec, TypeVar
 
 from . import (
     BOARD_ARCHIVE,
@@ -82,7 +85,10 @@ from . import (
     QUEUE_ACTIONS,
     Board,
     BoardItem,
+    Ls,
+    Read,
     Refused,
+    _as_item,
     _carried,
     _declared_major,
     _form_filled,
@@ -116,7 +122,6 @@ from . import (
     load,
     load_board,
     not_an_answer,
-    parse_item,
     parts_problems,
     people_problems,
     prefixed,
@@ -136,6 +141,8 @@ from . import (
 ACTIONS = ("list", "show", "add", "snooze", "due", "done", "decide", "reply", "fmt", "split", "rank")
 EDITS = ("snooze", "due", "done", "decide", "reply")
 TOOL = "ledgerboard"
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
 
 
 @dataclass
@@ -173,6 +180,98 @@ def read(path: str, missing_ok: bool = False) -> str:
     return text
 
 
+def _make_dirs(d: str, made: list[str]) -> None:
+    """Make `d` and each directory above it that is missing, each added to `made` as it is made."""
+    missing = []
+    while not os.path.isdir(d):
+        missing.append(d)
+        d = os.path.dirname(d)
+    for m in reversed(missing):
+        os.mkdir(m)
+        made.append(m)
+
+
+def _take_mode(tmp: str, path: str) -> None:
+    """Give `tmp` the mode of the file at `path`, which it is about to replace, or a new file's."""
+    if os.path.exists(path):
+        os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+    else:  # a new file takes the umask's mode, as open() would give it, not mkstemp's 0600
+        mask = os.umask(0)
+        os.umask(mask)
+        os.chmod(tmp, 0o666 & ~mask)
+
+
+def _stage(changes: Mapping[str, str | None], temps: list[tuple[str, str]], made: list[str]) -> None:
+    """Write each new text to a temporary file beside its path, adding (path, temporary) to `temps` and each
+    directory made to `made` as it goes, so that the caller can take back what a failure leaves."""
+    for path, text in changes.items():
+        if text is None:
+            continue
+        _make_dirs(os.path.dirname(os.path.abspath(path)), made)
+        fd, tmp = tempfile.mkstemp(prefix=".ledgerboard-", dir=os.path.dirname(os.path.abspath(path)))
+        temps.append((path, tmp))
+        with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(text)
+        _take_mode(tmp, path)
+
+
+def _olds(paths: Iterable[str]) -> dict[str, tuple[bytes, int] | None]:
+    """Each path's bytes and mode as they stand, None where there is no file."""
+    olds: dict[str, tuple[bytes, int] | None] = {}
+    for p in paths:
+        if os.path.exists(p):
+            with open(p, "rb") as f:
+                olds[p] = (f.read(), os.stat(p).st_mode & 0o7777)
+        else:
+            olds[p] = None
+    return olds
+
+
+def _put_old(done: Sequence[str], olds: Mapping[str, tuple[bytes, int] | None]) -> None:
+    """Put each file of `done`, already replaced or removed, back as `olds` has it."""
+    for path in done:
+        old = olds[path]
+        if old is None:
+            os.unlink(path)
+        else:
+            with open(path, "wb") as f:
+                f.write(old[0])
+            os.chmod(path, old[1])
+
+
+def _place(changes: Mapping[str, str | None], temps: Sequence[tuple[str, str]]) -> None:
+    """Rename each staged text into place, then make each removal; when one fails, put back those done."""
+    olds = _olds(changes)
+    done: list[str] = []
+    try:
+        for path, tmp in temps:
+            os.replace(tmp, path)
+            done.append(path)
+        for path, text in changes.items():
+            if text is None and olds[path] is not None:
+                os.unlink(path)
+                done.append(path)
+    except OSError:
+        _put_old(done, olds)
+        raise
+
+
+def _drop_temps(temps: Sequence[tuple[str, str]]) -> None:
+    """Remove each temporary file that was not renamed into place."""
+    for _, tmp in temps:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def _drop_dirs(made: Sequence[str]) -> None:
+    """Remove the directories a failed write made, the deepest first."""
+    for m in reversed(made):
+        try:
+            os.rmdir(m)
+        except OSError:  # one that something else has filled meanwhile stays; the write's own error is raised
+            pass
+
+
 def write(changes: Mapping[str, str | None]) -> list[str]:
     """Write every path's new text, or remove it (None), both or neither: each text to a temporary file beside
     it (its directory made when missing), then each renamed into place, then each removal; when a step
@@ -181,66 +280,14 @@ def write(changes: Mapping[str, str | None]) -> list[str]:
     temps: list[tuple[str, str]] = []
     made: list[str] = []
     try:
-        for path, text in changes.items():
-            if text is None:
-                continue
-            d = os.path.dirname(os.path.abspath(path))
-            missing = []
-            while not os.path.isdir(d):
-                missing.append(d)
-                d = os.path.dirname(d)
-            for m in reversed(missing):
-                os.mkdir(m)
-                made.append(m)
-            fd, tmp = tempfile.mkstemp(prefix=".ledgerboard-", dir=os.path.dirname(os.path.abspath(path)))
-            temps.append((path, tmp))
-            with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
-                f.write(text)
-            if os.path.exists(path):
-                os.chmod(tmp, os.stat(path).st_mode & 0o7777)
-            else:  # a new file takes the umask's mode, as open() would give it, not mkstemp's 0600
-                mask = os.umask(0)
-                os.umask(mask)
-                os.chmod(tmp, 0o666 & ~mask)
-        olds: dict[str, tuple[bytes, int] | None] = {}
-        for p in changes:
-            if os.path.exists(p):
-                with open(p, "rb") as f:
-                    olds[p] = (f.read(), os.stat(p).st_mode & 0o7777)
-            else:
-                olds[p] = None
-        done: list[str] = []
-        try:
-            for path, tmp in temps:
-                os.replace(tmp, path)
-                done.append(path)
-            for path, text in changes.items():
-                if text is None and olds[path] is not None:
-                    os.unlink(path)
-                    done.append(path)
-        except OSError:
-            for path in done:
-                if olds[path] is None:
-                    os.unlink(path)
-                else:
-                    with open(path, "wb") as f:
-                        f.write(olds[path][0])
-                    os.chmod(path, olds[path][1])
-            raise
+        _stage(changes, temps, made)
+        _place(changes, temps)
     except OSError:
-        for _, tmp in temps:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
-        for m in reversed(made):
-            try:
-                os.rmdir(m)
-            except OSError:
-                pass
+        _drop_temps(temps)
+        _drop_dirs(made)
         raise
     finally:
-        for _, tmp in temps:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+        _drop_temps(temps)
     return list(changes)
 
 
@@ -274,12 +321,13 @@ def board_dir(board: str) -> str:
     return path if os.path.isdir(path) or not path.endswith(".md") else path[:-3]
 
 
-def _prefixed(fn):
+def _prefixed(fn: Callable[Concatenate[str, _P], _R]) -> Callable[Concatenate[str, _P], _R]:
     """``fn(board, …)`` run with the prefixes of the ledger it is given (``ledger=``), else of ``ledger/`` beside the
     board, so its items' ``Context`` reads the repo's own ids (v4.0, SPEC *An entry's id*)."""
     @functools.wraps(fn)
-    def run(board, *args, **kwargs):
-        path = kwargs.get("ledger") or _ledger_beside(board)
+    def run(board: str, *args: _P.args, **kwargs: _P.kwargs) -> _R:
+        given = kwargs.get("ledger")
+        path = str(given) if given else _ledger_beside(board)
         if path and os.path.isdir(path):
             path = os.path.join(path, LEDGER_README)
         with prefixed(prefixes((fs_read(path) if path else None) or "")):
@@ -327,7 +375,7 @@ def _as_spelled(tid: str, spelled: Mapping[int, str], names: Sequence[str]) -> s
     return f"{name.upper()}-{num}"
 
 
-def _load(board: str, ls=fs_ls, rd=fs_read) -> Board:
+def _load(board: str, ls: Ls = fs_ls, rd: Read = fs_read) -> Board:
     """The board at ``board`` read whole (``load_board()``), Refused when it declares a newer major."""
     path = _norm(board)
     got = load_board(path, ls, rd)
@@ -346,7 +394,7 @@ def read_board(board: str) -> Board:
     return got
 
 
-def v3_problem(board: Board, ls=fs_ls) -> str | None:
+def v3_problem(board: Board, ls: Ls = fs_ls) -> str | None:
     """Why a write may not go to ``board`` (v3.0, SPEC *The board writer*), or None: a write needs a v3 board, a
     directory whose `README.md` exists and itself declares `Ledgerboard: 3`."""
     if board.form is None:
@@ -365,7 +413,7 @@ def v3_problem(board: Board, ls=fs_ls) -> str | None:
     return None
 
 
-def load_v3(board: str, ls=fs_ls, rd=fs_read) -> Board:
+def load_v3(board: str, ls: Ls = fs_ls, rd: Read = fs_read) -> Board:
     """The board for a write: read (``_load()``), then Refused unless it is a v3 board (``v3_problem()``)."""
     got = _load(board, ls, rd)
     why = v3_problem(got, ls)
@@ -374,7 +422,7 @@ def load_v3(board: str, ls=fs_ls, rd=fs_read) -> Board:
     return got
 
 
-def held(board: Board, ls=fs_ls) -> set[str]:
+def held(board: Board, ls: Ls = fs_ls) -> set[str]:
     """Every id whose name is taken on ``board`` (v3.0, D3): an open or closed item's id, and the stem of every
     `<id>.md` in the directory or under any `archive/<YYYY-MM>/`, read or not."""
     out = {it.id for it in [*board.items, *board.closed] if it.id is not None}
@@ -386,7 +434,7 @@ def held(board: Board, ls=fs_ls) -> set[str]:
     return out | {n[:-3] for n in names if n.endswith(".md") and is_item_id(n[:-3])}
 
 
-def _overlay(changes: Mapping[str, str | None], ls=fs_ls, rd=fs_read):
+def _overlay(changes: Mapping[str, str | None], ls: Ls = fs_ls, rd: Read = fs_read) -> tuple[Ls, Read]:
     """An ``ls`` and a ``read`` of the disk with ``changes`` (path to text, None removed) put in, nothing written."""
     want = {os.path.abspath(p): t for p, t in changes.items()}
 
@@ -528,6 +576,45 @@ def _one_line(value: str) -> bool:
     return not value or value.splitlines() == [value]
 
 
+def _spelled_parts(parts: Sequence[str] | None, beside: str | None) -> Sequence[str] | None:
+    """A `Parts:` snapshot spelled as the ledger directory `beside` spells its ids; as given where `beside` is
+    no directory, or there is no snapshot."""
+    if parts is None or not beside or not os.path.isdir(beside):
+        return parts
+    rank_file = os.path.join(beside, "rank.yml")
+    spelled, names = _ids_beside(rank_file), _names_of_rank(rank_file)
+    return [_as_spelled(x, spelled, names) for x in parts]
+
+
+def _add_pieces(parts: Sequence[str] | None, decided: str | None, doer: str | None, scope: str | None,
+                others: Sequence[object], said: str | None, by: str | None) -> None:
+    """Refuse the pieces of an add that do not go together; `others` are those a decided item takes none of."""
+    if decided is not None:
+        if parts is not None:
+            raise Refused("--parts is a decide's snapshot, asked as a question: a decided item takes none")
+        if doer is not None:
+            raise Refused(DOER_DECIDED)
+        if scope is not None:
+            raise Refused(SCOPE_DECIDED)
+        if any(v is not None for v in others):
+            raise Refused("a decided item takes its title, context, answers, default, words and who gave them alone")
+    elif (said is not None or by is not None) and (said is None or by is None):
+        raise Refused("an answered item needs both --said, the answer's words, and --by, who said it")
+
+
+def _with_said(item: str, said: str, by: str | None, today: str | date | None) -> str:
+    """The new item `item` with `said`, the answer already given by `by`, as its first reply."""
+    if not _one_line(said):
+        raise Refused("--said is one line: it holds a line break")
+    said_words = " ".join(said.split())
+    who = " ".join((by or "").split())
+    if not said_words or not who:
+        raise Refused("an answered item needs both --said, the answer's words, and --by, who said it")
+    if ":" in who or len(who) > 40:
+        raise Refused(f"--by {who!r} is a Log name: no `:`, at most 40 characters")
+    return edit_item(item, "reply", reply=said_words, by=who, today=_today(today))
+
+
 @_prefixed
 def plan_add(board: str, text: str, *, due: str | None = None, context: str | None = None,
              kind: str | None = None, answers: Sequence[str] | None = None, default: int | None = None,
@@ -546,24 +633,11 @@ def plan_add(board: str, text: str, *, due: str | None = None, context: str | No
     (v3.4), a decide's `Scope`."""
     day = _today(today).isoformat()
     _notes_alone(ledger or _ledger_beside(board), kind, due, said, decided)
-    if parts is not None and (beside := ledger or _ledger_beside(board)) and os.path.isdir(beside):
-        rank_file = os.path.join(beside, "rank.yml")
-        spelled, names = _ids_beside(rank_file), _names_of_rank(rank_file)
-        parts = [_as_spelled(x, spelled, names) for x in parts]
+    if parts is not None:
+        parts = _spelled_parts(parts, ledger or _ledger_beside(board))
     if ledger is not None and parts is None:
         raise Refused("--ledger on an add is the ledger a --parts snapshot is checked against: give --parts too")
-    if decided is not None:
-        if parts is not None:
-            raise Refused("--parts is a decide's snapshot, asked as a question: a decided item takes none")
-        if doer is not None:
-            raise Refused(DOER_DECIDED)
-        if scope is not None:
-            raise Refused(SCOPE_DECIDED)
-        if any(v is not None for v in (due, kind, detail, session, host, said, hide_until, lifts)):
-            raise Refused("a decided item takes its title, context, answers, default, words and who gave them alone")
-    elif said is not None or by is not None:
-        if said is None or by is None:
-            raise Refused("an answered item needs both --said, the answer's words, and --by, who said it")
+    _add_pieces(parts, decided, doer, scope, (due, kind, detail, session, host, said, hide_until, lifts), said, by)
     old = load_v3(board)
     new_id = _new_id(old, day, id)
     if decided is not None:
@@ -575,22 +649,14 @@ def plan_add(board: str, text: str, *, due: str | None = None, context: str | No
                         hide_until=hide_until, lifts=list(lifts) if lifts is not None else None,
                         parts=list(parts) if parts is not None else None, doer=doer, scope=scope)
         if said is not None:
-            if not _one_line(said):
-                raise Refused("--said is one line: it holds a line break")
-            said_words = " ".join(said.split())
-            who = " ".join(by.split())
-            if not said_words or not who:
-                raise Refused("an answered item needs both --said, the answer's words, and --by, who said it")
-            if ":" in who or len(who) > 40:
-                raise Refused(f"--by {who!r} is a Log name: no `:`, at most 40 characters")
-            new = edit_item(new, "reply", reply=said_words, by=who, today=_today(today))
+            new = _with_said(new, said, by, today)
         if parts is not None:
             _check_parts(board, new, ledger)
     d = board_dir(old.path)
     path = os.path.join(d, item_path(new_id))
     changes: dict[str, str | None] = {path: new}
     _gate(board, old, changes)
-    got = parse_item(new, item_path(new_id))
+    got = _as_item(new)
     msg = subject(tool, "append", got.words, session=session, id=new_id)
     after = load_board(old.path, *_overlay(changes))
     return Plan("add", msg, changes, {"id": new_id, "item_notes": _id_notes(after, new_id, _today(today))})
@@ -629,7 +695,7 @@ def _check_parts(board_path: str, new: str, ledger: str | None) -> None:
                       "keep it as ledger/ beside the board")
     led = L.Ledger.open(path)
     L._writable(led)
-    it = parse_item(new)
+    it = _as_item(new)
     ref, _ = _item_gate(it)
     texts: dict[str, str] = {}
     gone: list[str] = []
@@ -671,6 +737,69 @@ def _offered(board: Board, item: BoardItem, answer: str) -> None:
                   "--own-words when these are the answerer's own words")
 
 
+def _edit_when(action: str, to: str | None) -> date | None:
+    """The day a snooze or a due moves to; None for another edit."""
+    if action not in ("snooze", "due"):
+        return None
+    if not to:
+        raise Refused(f"a {action} needs --to")
+    return _today(to, "--to")
+
+
+def _edit_options(action: str, by: str | None, ledger: str | None, board_only: bool, delegate: str | None,
+                  own_words: bool, also: Sequence[str]) -> None:
+    """Refuse an option that the edit `action` does not take, or lacks."""
+    if action == "reply" and not (by and by.strip()):  # the edit's own refusals, after the id's (D7)
+        raise Refused("a reply needs --by, who says it")
+    if (ledger is not None or board_only) and action != "decide":
+        raise Refused("--ledger and --board-only are a decide's")
+    if delegate is not None and action != "decide":
+        raise Refused(DELEGATE_NOT_DECIDE)
+    if delegate is not None and board_only:
+        raise Refused(DELEGATE_BOARD_ONLY)
+    if own_words and action != "decide":
+        raise Refused(OWN_WORDS_DECIDE)
+    if also and action not in ("done", "decide"):
+        raise Refused("--also is a done's or a decide's: the edits that can close an item")
+
+
+def _edit_words(action: str, why: str | None, answer: str | None, item: BoardItem) -> tuple[str | None, str | None]:
+    """A done's `why` and a decide's `answer`, each as it is written."""
+    if action == "done" and why is not None:
+        why = re.sub(r"[\s.?!]+\Z", "", " ".join(why.split()))  # collapsed, then stripped, as v2.x's edit_line() did (D7)
+    if action == "decide" and isinstance(answer, str) and answer.strip():
+        answer = fill_form(answer, item.answers) or answer  # v2.8: filled once, so board, ledger and subject agree
+    return why, answer
+
+
+def _granted(old: Board, item: BoardItem, delegate: str, answerer: str) -> str:
+    """`delegate` as the board's grant spells it, refused with ``delegate_problem()``'s message (v3.4)."""
+    delegate = " ".join(delegate.split())
+    fault = delegate_problem(old, item, delegate, answerer)
+    if fault is not None:
+        raise Refused(fault)
+    return next(d for d, p, _ in board_delegates(old) or [] if p is not None and d.lower() == delegate.lower()
+                and p.lower() == answerer.lower())
+
+
+def _edit_files(board: str, old: Board, item: BoardItem, id: str, new: str, day: date,
+                changes: Mapping[str, str | None], others: Mapping[str, str]) -> dict[str, str | None]:
+    """The files an edit of `item` to `new` writes, `changes` (its ledger half) with them: the open file, or,
+    where the edit closes the item, the archived file, the removal and the files whose links move."""
+    d = board_dir(old.path)
+    here = os.path.join(d, item.path)
+    shut = _as_item(new).closed
+    if shut is None:
+        return {here: new, **changes}
+    moved = item_path(id, (shut[0] or day).isoformat())  # the edit wrote `day`
+    there = os.path.join(d, moved)
+    if os.path.exists(there):
+        raise Refused(f"{_norm(board)}: {moved} exists")
+    new = relink_item(new, item.path, moved)  # v4.0: its relative links name the same paths from archive/
+    files: dict[str, str | None] = {there: new, here: None}  # the archived file first, then the removal
+    return {**files, **changes, **_relinked(d, changes, others, here, there)}
+
+
 @_prefixed
 def plan_edit(board: str, action: str, id: str, *, to: str | None = None,
               why: str | None = None, answer: str | None = None, text: str | None = None,
@@ -694,51 +823,29 @@ def plan_edit(board: str, action: str, id: str, *, to: str | None = None,
     if action not in EDITS:
         raise Refused(f"an edit is one of {', '.join(EDITS)}, not {action!r}")
     day = _today(today)
-    when = None
-    if action in ("snooze", "due"):
-        if not to:
-            raise Refused(f"a {action} needs --to")
-        when = _today(to, "--to")
+    when = _edit_when(action, to)
     old = load_v3(board)
     it = _find(old, id)
-    if action == "reply" and not (by and by.strip()):  # the edit's own refusals, after the id's (D7)
-        raise Refused("a reply needs --by, who says it")
-    if (ledger is not None or board_only) and action != "decide":
-        raise Refused("--ledger and --board-only are a decide's")
-    if delegate is not None and action != "decide":
-        raise Refused(DELEGATE_NOT_DECIDE)
-    if delegate is not None and board_only:
-        raise Refused(DELEGATE_BOARD_ONLY)
-    if own_words and action != "decide":
-        raise Refused(OWN_WORDS_DECIDE)
-    if also and action not in ("done", "decide"):
-        raise Refused("--also is a done's or a decide's: the edits that can close an item")
+    _edit_options(action, by, ledger, board_only, delegate, own_words, also)
     others = _also(board_dir(old.path), also)
-    if action == "done" and why is not None:
-        why = re.sub(r"[\s.?!]+\Z", "", " ".join(why.split()))  # collapsed, then stripped, as v2.x's edit_line() did (D7)
-    if action == "decide" and isinstance(answer, str) and answer.strip():
-        answer = fill_form(answer, it.answers) or answer  # v2.8: filled once, so board, ledger and subject agree
+    why, answer = _edit_words(action, why, answer, it)
+    answerer = ""  # who answers a decide, the only action with a delegate or a ledger half
     if action == "decide":
-        by = who_answered(old, by)
+        by = answerer = who_answered(old, by)
     scope = None
     if delegate is not None:  # v3.4: D3's rules, before the item edit and the ledger half
-        delegate = " ".join(delegate.split())
-        fault = delegate_problem(old, it, delegate, by)
-        if fault is not None:
-            raise Refused(fault)
-        delegate = next(d for d, p, _ in board_delegates(old) or [] if p is not None and d.lower() == delegate.lower()
-                        and p.lower() == by.lower())  # as the grant spells it
+        delegate = _granted(old, it, delegate, answerer)
         scope = it.scope
     edit_item(it.raw, action, to=when, answer=answer, why=why or None, reply=text, by=by, today=day,
               delegate=delegate)  # its refusals first
     if action == "decide" and not own_words:
-        _offered(old, it, answer)
+        _offered(old, it, answer or "")  # edit_item() above refused a decide with none
     changes: dict[str, str | None] = {}
     info: dict = {"id": id}
     flagged: list[dict] = []  # v4.0: a `Parts:` id with another of the ledger's prefixes
     close = False
     if action == "decide":
-        close, changes, extra = _decide_ledger(board, old, it, answer, by, day, ledger, board_only, today,
+        close, changes, extra = _decide_ledger(board, old, it, answer, answerer, day, ledger, board_only, today,
                                                delegate=delegate, scope=scope)
         flagged = [{"id": id, "note": n} for n in extra.pop("wrong_prefix", [])]
         info = {"id": id, **extra}
@@ -752,19 +859,7 @@ def plan_edit(board: str, action: str, id: str, *, to: str | None = None,
     if new == it.raw and not changes:  # TD-283: e.g. a due or snooze to the date it carries
         info["item_notes"] = _id_notes(old, id, day)
         return Plan(action, None, {}, info)
-    d = board_dir(old.path)
-    here = os.path.join(d, it.path)
-    shut = parse_item(new).closed
-    if shut is not None:
-        moved = item_path(id, shut[0].isoformat())
-        there = os.path.join(d, moved)
-        if os.path.exists(there):
-            raise Refused(f"{_norm(board)}: {moved} exists")
-        new = relink_item(new, it.path, moved)  # v4.0: its relative links name the same paths from archive/
-        files: dict[str, str | None] = {there: new, here: None}  # the archived file first, then the removal
-        changes = {**files, **changes, **_relinked(d, changes, others, here, there)}
-    else:
-        changes = {here: new, **changes}
+    changes = _edit_files(board, old, it, id, new, day, changes, others)
     _gate(board, old, changes)
     if action != "done":  # a done leaves no open item; a decide that closes reports [] (D7)
         info["item_notes"] = _id_notes(load_board(old.path, *_overlay(changes)), id, day)
@@ -834,6 +929,60 @@ def _may_answer(board: Board, gate_: str, by: str) -> None:
         raise Refused(f"only {person} answers for {gate_} on a board whose Answered by is owner, not {by}")
 
 
+def _where(ids: Sequence[str], names: Sequence[str], entry_file: Callable[[str], tuple[str, bool]],
+           files: Mapping[str, str]) -> tuple[dict[str, str], list[str]]:
+    """Of the ids a decide lift names: each open one's file, by the id its heading spells, and each id only the
+    archive holds, as its heading spells it: an id, never a text (v2.6). One the ledger holds nowhere is in
+    neither. `names` are the ledger's prefixes."""
+    for x in ids:  # v4.0: an unlisted prefix names no entry, whatever its number
+        _listed(x, names)
+    found: dict[str, str] = {}
+    gone: list[str] = []
+    for x in ids:
+        try:
+            p, archived = entry_file(x)
+        except Refused:
+            continue
+        tid = entries(files[p])[0]["id"]
+        if archived:
+            gone.append(tid)
+        else:
+            found[tid] = p
+    return found, gone
+
+
+def _wrong_prefixes(parts: Sequence[str], spelled: Sequence[str]) -> list[str]:
+    """A note for each listed id of `parts` whose number the ledger holds under another prefix, of the ids
+    `spelled` as their headings spell them (v4.0)."""
+    held = {int(t.partition("-")[2]): t for t in spelled}
+    return [f"Parts: {x}, but the entry is {held[n]} — write it so" for x in parts
+            if "#" not in x and (n := int(x.partition("-")[2])) in held
+            and held[n].partition("-")[0] != x.partition("-")[0]]
+
+
+def _board_only_answer(item: BoardItem, label: str | None, base: Mapping[str, str], ids: Sequence[str],
+                       gate_: str, wrong: list[str]) -> tuple[bool, dict[str, str | None], dict]:
+    """``_decide_ledger()`` where the ledger is written already (``board_only``): nothing is written there."""
+    shut = closes(item.raw, label or "", base)
+    if not shut and _lifting(label or "", item.lifts, item.answers):  # v2.7: write it only when it closes
+        by_num = {_num(t): x for t, x in base.items()}
+        left = [x for x in ids if _carried(by_num.get(_num(x)), gate_) is not None]
+        return False, {}, {"entries": [], "board_only": True, "left_open": left, "gate": gate_,
+                           "wrong_prefix": wrong}
+    return shut, {}, {"entries": [], "board_only": True, "wrong_prefix": wrong}
+
+
+def _another_repos_answer(board: Board, item: BoardItem, label: str | None, by: str, ref: str, gate_: str,
+                          ledger: str | None, board_only: bool) -> tuple[bool, dict[str, str | None], dict]:
+    """``_decide_ledger()`` for an item naming another repo's entry: answered on the board alone (TD-188)."""
+    if ledger is not None:
+        raise Refused(f"{ref} is another repo's entry: its lift is a tool PR there, so no --ledger here")
+    if board_only:  # TD-188: no ledger half here for --board-only to say is written already
+        raise Refused(f"{ref} is another repo's entry: it is answered on the board alone, so no --board-only")
+    _may_answer(board, gate_, by)
+    return closes(item.raw, label or "", {}), {}, {"entries": [], "board_only": True}
+
+
 def _decide_ledger(board_path: str, board: Board, item: BoardItem, label: str | None, by: str, day: date,
                    ledger: str | None, board_only: bool, today: str | date | None, *, delegate: str | None = None,
                    scope: str | None = None) -> tuple[bool, dict[str, str | None], dict]:
@@ -854,12 +1003,7 @@ def _decide_ledger(board_path: str, board: Board, item: BoardItem, label: str | 
             raise Refused("--ledger and --board-only are for a decide item whose Context names one entry and one gate")
         return closes(file, label or "", {}), {}, {}  # with one gate, a waiting-only answer still closes it
     if "#" in ref:
-        if ledger is not None:
-            raise Refused(f"{ref} is another repo's entry: its lift is a tool PR there, so no --ledger here")
-        if board_only:  # TD-188: no ledger half here for --board-only to say is written already
-            raise Refused(f"{ref} is another repo's entry: it is answered on the board alone, so no --board-only")
-        _may_answer(board, gate_, by)
-        return closes(file, label or "", {}), {}, {"entries": [], "board_only": True}
+        return _another_repos_answer(board, item, label, by, ref, gate_, ledger, board_only)
     from . import ledger as L  # the ledger writer imports this module, so it is loaded here, when needed
     path = ledger or _ledger_beside(board_path)
     if path is None:
@@ -869,33 +1013,11 @@ def _decide_ledger(board_path: str, board: Board, item: BoardItem, label: str | 
         led = L.Ledger.open(path)
         L._writable(led)
         ids = [ref, *[x for x in item.parts if "#" not in x]]
-        for x in ids:  # v4.0: an unlisted prefix names no entry, whatever its number
-            _listed(x, L._names(led))
-        found = {}
-        gone = []  # each listed id only the archive holds, as its heading spells it: an id, never a text (v2.6)
-        for x in ids:
-            try:
-                p, archived = led.entry_file(x)
-            except Refused:
-                continue
-            tid = entries(led.files[p])[0]["id"]
-            if archived:
-                gone.append(tid)
-            else:
-                found[tid] = p
-        held = {int(t.partition("-")[2]): t for t in [*found, *gone]}
-        wrong = [f"Parts: {x}, but the entry is {held[n]} — write it so" for x in item.parts
-                 if "#" not in x and (n := int(x.partition("-")[2])) in held
-                 and held[n].partition("-")[0] != x.partition("-")[0]]
+        found, gone = _where(ids, L._names(led), led.entry_file, led.files)
+        wrong = _wrong_prefixes(item.parts, [*found, *gone])
         base = {tid: led.files[p] for tid, p in found.items()}
         if board_only:
-            shut = closes(file, label or "", base)
-            if not shut and _lifting(label or "", item.lifts, item.answers):  # v2.7: write it only when it closes
-                by_num = {_num(t): x for t, x in base.items()}
-                left = [x for x in ids if _carried(by_num.get(_num(x)), gate_) is not None]
-                return False, {}, {"entries": [], "board_only": True, "left_open": left, "gate": gate_,
-                                   "wrong_prefix": wrong}
-            return shut, {}, {"entries": [], "board_only": True, "wrong_prefix": wrong}
+            return _board_only_answer(item, label, base, ids, gate_, wrong)
         ledger_day = L._today(today)
         got = decide_lift(file, base, label or "", by, ledger_day, board_people(board), answered_by(board),
                           archived=gone, delegate=delegate, scope=scope)
@@ -950,7 +1072,8 @@ def _title(text: str, path: str) -> str:
 
 
 @_prefixed
-def plan_split(board_path: str, archive_path_: str | None = None, read=fs_read, exists=os.path.exists) -> Plan:
+def plan_split(board_path: str, archive_path_: str | None = None, read: Read = fs_read,
+               exists: Callable[[str], bool] = os.path.exists) -> Plan:
     """A v2 board split into its directory (v3.0, SPEC *The board writer*, ``split``): every file
     ``split_board()`` gives written into the directory beside the board, named the board's name less `.md`, the
     v2 file replaced by ``board_stub()`` and the archive (``archive_path_``, default ``<stem>_archive.md`` beside
@@ -1087,39 +1210,45 @@ def _parts_given(values: Sequence[str]) -> list[str] | None:
     return out
 
 
-def build(a: argparse.Namespace) -> Plan:
-    if a.action == "add":
-        if a.parts and a.decided is not None:  # step 1's order (SPEC *The board writer*): ahead of the pieces
-            raise Refused("--parts is a decide's snapshot, asked as a question: a decided item takes none")
-        if a.doer is not None and a.decided is not None:  # the same step (v2.8): a decided line is a decide
-            raise Refused(DOER_DECIDED)
-        if a.scope is not None and a.decided is not None:  # the same step (v3.4)
-            raise Refused(SCOPE_DECIDED)
-        parts = _parts_given(a.parts)
-        detail = None
-        if a.detail is not None:
-            try:
-                detail = json.loads(a.detail)
-            except ValueError as e:
-                raise Refused(f"--detail is a JSON object: {e}") from None
-            if not isinstance(detail, dict):
-                raise Refused("--detail is a JSON object")
-        return plan_add(a.board, a.text, due=a.due, context=a.context, kind=a.kind, hide_until=a.hide_until,
-                        answers=a.answer or None, default=a.default, lifts=a.lift or None, detail=detail, session=a.session,
-                        host=a.host, decided=a.decided, said=a.said, by=a.by, id=a.id,
-                        today=a.today, tool=a.tool, parts=parts, ledger=a.ledger, doer=a.doer, scope=a.scope)
-    if a.action in EDITS:
-        if a.action == "decide" and len(a.answer) != 1:
-            raise Refused("decide takes one --answer, the person's")
-        answer = a.answer[0] if a.action == "decide" else None
-        return plan_edit(a.board, a.action, a.id, to=a.to, why=a.why, answer=answer,
-                         text=a.text, by=a.by, today=a.today, tool=a.tool, session=a.session,
-                         ledger=a.ledger, board_only=a.board_only or False, delegate=a.delegate, also=a.also,
-                         own_words=a.own_words)
-    if a.action == "fmt":
-        return plan_fmt(a.board)
-    if a.action == "split":
-        return plan_split(a.board, a.archive)
+def _detail_given(detail: str | None) -> dict | None:
+    """``--detail``'s JSON object, None where the option was not given."""
+    if detail is None:
+        return None
+    try:
+        got = json.loads(detail)
+    except ValueError as e:
+        raise Refused(f"--detail is a JSON object: {e}") from None
+    if not isinstance(got, dict):
+        raise Refused("--detail is a JSON object")
+    return got
+
+
+def _build_add(a: argparse.Namespace) -> Plan:
+    if a.parts and a.decided is not None:  # step 1's order (SPEC *The board writer*): ahead of the pieces
+        raise Refused("--parts is a decide's snapshot, asked as a question: a decided item takes none")
+    if a.doer is not None and a.decided is not None:  # the same step (v2.8): a decided line is a decide
+        raise Refused(DOER_DECIDED)
+    if a.scope is not None and a.decided is not None:  # the same step (v3.4)
+        raise Refused(SCOPE_DECIDED)
+    parts = _parts_given(a.parts)
+    detail = _detail_given(a.detail)
+    return plan_add(a.board, a.text, due=a.due, context=a.context, kind=a.kind, hide_until=a.hide_until,
+                    answers=a.answer or None, default=a.default, lifts=a.lift or None, detail=detail, session=a.session,
+                    host=a.host, decided=a.decided, said=a.said, by=a.by, id=a.id,
+                    today=a.today, tool=a.tool, parts=parts, ledger=a.ledger, doer=a.doer, scope=a.scope)
+
+
+def _build_edit(a: argparse.Namespace) -> Plan:
+    if a.action == "decide" and len(a.answer) != 1:
+        raise Refused("decide takes one --answer, the person's")
+    answer = a.answer[0] if a.action == "decide" else None
+    return plan_edit(a.board, a.action, a.id, to=a.to, why=a.why, answer=answer,
+                     text=a.text, by=a.by, today=a.today, tool=a.tool, session=a.session,
+                     ledger=a.ledger, board_only=a.board_only or False, delegate=a.delegate, also=a.also,
+                     own_words=a.own_words)
+
+
+def _build_rank(a: argparse.Namespace) -> Plan:
     if a.queue == "respace":
         if a.set or a.drop:
             raise Refused("a respace sets and drops no lines: it rewrites the keys itself")
@@ -1129,6 +1258,18 @@ def build(a: argparse.Namespace) -> Plan:
     if a.ledger or a.fixed or a.repo:
         raise Refused("--ledger, --fixed and --repo are a respace's")
     return plan_rank(a.rank, a.queue, _pairs(a.set, a.drop), tool=a.tool)
+
+
+def build(a: argparse.Namespace) -> Plan:
+    if a.action == "add":
+        return _build_add(a)
+    if a.action in EDITS:
+        return _build_edit(a)
+    if a.action == "fmt":
+        return plan_fmt(a.board)
+    if a.action == "split":
+        return plan_split(a.board, a.archive)
+    return _build_rank(a)
 
 
 # Which options each action takes; any other given is a usage error (exit 2).
@@ -1160,7 +1301,7 @@ DEFAULTS = {"tool": TOOL, "hidden": False, "answer": [], "lift": [], "parts": []
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="ledgerboard.board", description=__doc__.split("\n", 1)[0])
+    ap = argparse.ArgumentParser(prog="ledgerboard.board", description=(__doc__ or "").split("\n", 1)[0])
     ap.add_argument("action", choices=ACTIONS)
     ap.add_argument("--board", help="the board: a v3 directory, or the stub beside it (list and show: a v2 file too)")
     ap.add_argument("--archive", help="split: the v2 board's archive (default: <board>_archive.md beside it)")
@@ -1217,9 +1358,8 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = parser()
-    a = ap.parse_args(argv)
+def _check_args(ap: argparse.ArgumentParser, a: argparse.Namespace) -> None:
+    """End with a usage error where the action does not take an option given, or lacks one it needs."""
     if a.action == "show" and (a.json or a.plan):
         ap.error("show prints the board as text: it takes no --json or --plan")
     given = {k for k, v in vars(a).items()
@@ -1230,27 +1370,58 @@ def main(argv: list[str] | None = None) -> int:
     missing = [o for o in NEEDS_OPT[a.action] if getattr(a, o) in (None, [])]
     if missing:
         ap.error(f"{a.action} needs {', '.join('--' + ('action' if o == 'queue' else o) for o in missing)}")
+
+
+def _print_read(a: argparse.Namespace) -> None:
+    """``list`` or ``show``, which write nothing."""
+    if a.action == "show":
+        sys.stdout.write(show(a.board, a.today, a.hidden))
+        return
+    got = items(a.board, a.today)
+    if a.json:
+        print(json.dumps({"action": "list", "items": got}, ensure_ascii=False, default=str))
+    else:
+        for r in got:
+            print(f"{r['id'] or '-'}\t{r['due_tag'] or '-'}\t{r['text']}")
+
+
+def _print_refused(a: argparse.Namespace, e: Exception) -> int:
+    """Say a refusal; the exit code."""
+    from . import ledger as L  # loaded here, as in decide: the ledger writer imports this module
+    code = 2 if isinstance(e, (BadToday, L.Unusable)) else 1  # 2 as ledger.py gives them
+    if a.json or a.plan:
+        print(json.dumps({"action": a.action, "refused": str(e)}, ensure_ascii=False))
+    else:
+        print(f"ledgerboard.board: refused: {e}", file=sys.stderr)
+    return code
+
+
+def _print_written(a: argparse.Namespace, plan: Plan, paths: Sequence[str]) -> None:
+    if a.json:
+        print(json.dumps({"action": plan.action, "subject": plan.subject, "paths": paths, **plan.info},
+                         ensure_ascii=False))
+        return
+    if plan.subject:
+        print(plan.subject)
+    for p in paths:
+        print(p)
+    for r in plan.info.get("refused", []):
+        print(f"{r['id']}: kept: {r['why']}", file=sys.stderr)
+    for r in plan.info.get("item_notes", []):
+        print(f"{r['id']}: ℹ {r['note']}", file=sys.stderr)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = parser()
+    a = ap.parse_args(argv)
+    _check_args(ap, a)
     try:
-        if a.action == "list":
-            got = items(a.board, a.today)
-            if a.json:
-                print(json.dumps({"action": "list", "items": got}, ensure_ascii=False, default=str))
-            else:
-                for r in got:
-                    print(f"{r['id'] or '-'}\t{r['due_tag'] or '-'}\t{r['text']}")
-            return 0
-        if a.action == "show":
-            sys.stdout.write(show(a.board, a.today, a.hidden))
+        if a.action in ("list", "show"):
+            _print_read(a)
             return 0
         plan = build(a)
     except Refused as e:
-        from . import ledger as L  # loaded here, as in decide: the ledger writer imports this module
-        code = 2 if isinstance(e, (BadToday, L.Unusable)) else 1  # 2 as ledger.py gives them
-        if a.json or a.plan:
-            print(json.dumps({"action": a.action, "refused": str(e)}, ensure_ascii=False))
-        else:
-            print(f"ledgerboard.board: refused: {e}", file=sys.stderr)
-        return code
+        return _print_refused(a, e)
     for w in plan.warn:
         print(w, file=sys.stderr)
     if a.plan:
@@ -1261,18 +1432,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as e:
         print(f"ledgerboard.board: the write failed, every file restored: {e}", file=sys.stderr)
         return 4
-    if a.json:
-        print(json.dumps({"action": plan.action, "subject": plan.subject, "paths": paths, **plan.info},
-                         ensure_ascii=False))
-    else:
-        if plan.subject:
-            print(plan.subject)
-        for p in paths:
-            print(p)
-        for r in plan.info.get("refused", []):
-            print(f"{r['id']}: kept: {r['why']}", file=sys.stderr)
-        for r in plan.info.get("item_notes", []):
-            print(f"{r['id']}: ℹ {r['note']}", file=sys.stderr)
+    _print_written(a, plan, paths)
     return 0
 
 
@@ -1281,5 +1441,5 @@ if __name__ == "__main__":
     # goes out on stdout as the byte it was, and on stderr as its backslash escape; a closed stream is None.
     for _stream, _errors in ((sys.stdout, "surrogateescape"), (sys.stderr, "backslashreplace")):
         if _stream is not None:
-            _stream.reconfigure(encoding="utf-8", errors=_errors)
+            _stream.reconfigure(encoding="utf-8", errors=_errors)  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
     sys.exit(main())

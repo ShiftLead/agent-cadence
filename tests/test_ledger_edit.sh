@@ -76,6 +76,20 @@ printf 'add one.\n' | lp edit TD-004 --section Fix --from - >/dev/null 2>"$TMP/e
 [ $rc -eq 0 ] && [ "$(sed -n '/^\*\*Why/,$p' "$L/TD-004.md" | grep '^\*\*' | cut -d'*' -f3)" = "$(printf 'Why:\nFix:\nRelated:')" ] \
   && ok "edit adds a Fix the entry lacks after its Why (from stdin)" || bad "edit add (rc=$rc): $(cat "$TMP/err") $(cat "$L/TD-004.md")"
 
+# 3b) TD-509: a list, a table or a code block that opens a section goes under its lead, where Markdown draws it (ledgerboard v4.3)
+cp "$L/TD-003.md" "$TMP/td3"
+for text in '- one\n- two' '| a | b |\n|---|---|\n| 1 | 2 |' '```\nrun it\n```'; do
+  printf '%b\n' "$text" > "$TMP/fix.md"
+  lp edit TD-003 --section Fix --from "$TMP/fix.md" >/dev/null 2>"$TMP/err"; rc=$?
+  got=$(sed -n '/^\*\*Fix:\*\*/,/^\*\*Done when/p' "$L/TD-003.md" | sed '$d')
+  first=$(head -1 "$TMP/fix.md")
+  lp note TD-003 "after $first" >/dev/null 2>>"$TMP/err"; rn=$?
+  [ $rc -eq 0 ] && [ $rn -eq 0 ] && [ "$(head -1 <<< "$got")" = "**Fix:**" ] && grep -qxF -- "$first" <<< "$got" \
+    && lp fmt --check TD-003 >/dev/null 2>&1 && ok "edit writes a section that opens '$first' under its lead, and the entry still takes a note" \
+    || bad "edit block '$first' (rc=$rc, note $rn): $(cat "$TMP/err") $got"
+done
+cp "$TMP/td3" "$L/TD-003.md"
+
 # --- 4) Refusals leave the file as it was.
 cp "$L/TD-003.md" "$TMP/td3"
 lp set TD-003 --type nonsense >/dev/null 2>"$TMP/err"; rc=$?
