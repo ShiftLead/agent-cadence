@@ -443,7 +443,7 @@ out=$(dc "$RK" bump "$K4"); rc=$?
 out=$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import agent_cadence as A
 h = [(n, v) for n, f in vars(A).items() if getattr(f, "__module__", "") == A.__name__ for v in getattr(f, "__annotations__", {}).values()]
 print(len(h), [n for n, v in h if not isinstance(v, str)])' "$DC/launcher" 2>&1)
-[[ "$out" =~ ^[1-9][0-9]*\ \[\]$ ]] && ok "the launcher evaluates none of its type hints, so an older Python is refused with a reason" || bad "hints evaluated: $out"
+[[ "$out" =~ ^[1-9][0-9]*\ \[\]$ ]] && ok "the launcher evaluates none of its type hints, so none of them stops an older Python before its refusal" || bad "hints evaluated: $out"
 
 # A cached tree is read-only, and a plain `rm -rf` leaves it behind (TD-365): a suite here that names the launcher's path
 # to run it makes its files writable in its last EXIT trap. One that runs an installed copy by name is not seen.
