@@ -104,8 +104,12 @@ elsewhere() {  # on a host no backend reads: a line for each of the two on where
     [ "$NO_GATE" = 1 ] || python3 -B "$FORGE" required-precheck "$@" 2>/dev/null | grep '^required_precheck: not checked on ' >&2
 }
 if [ -z "$REPO" ]; then
-    REPO="$(python3 -B "$FORGE" origin-slug 2>/dev/null)" || REPO=""
-    if [ -z "$REPO" ]; then
+    REPO="$(python3 -B "$FORGE" origin-slug 2>/dev/null)"; rc=$?
+    if [ "$rc" = 3 ]; then   # the forge setting's value is why, whatever origin is (TD-430)
+        echo "cannot verify: $(python3 -B "$FORGE" origin-slug 2>&1 >/dev/null)" >&2
+        elsewhere; exit 2
+    fi
+    if [ "$rc" != 0 ] || [ -z "$REPO" ]; then
         url="$(git remote get-url origin 2>/dev/null)" || url=""
         # never echo a credential an https origin may carry (user:token@)
         shown="$(printf '%s' "${url%/}" | sed -E 's#//[^@/]+@#//#')"

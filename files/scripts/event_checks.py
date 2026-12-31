@@ -105,10 +105,12 @@ class Runner:
 
     def _backend(self, root: Path) -> tuple[F.GitHub | F.GitLab, str]:
         """(backend, slug) of the repo at ``root``, from its origin; ForgeUnreadable when the forge has
-        no backend or is a host's this does not ask yet."""
+        no backend, by its host or by the repo's `forge` setting, or is a host's this does not ask yet."""
         kind, slug = F.origin_forge(root)
         if kind == "gitlab" and slug:
             return F.GitLab(slug=slug, per_call=self.timeout), slug
+        if slug and F.by_setting(slug):
+            raise F.ForgeUnreadable(f"{root.name}: {F.forge_unread_line(slug)}")
         if kind != "github" or not slug:
             raise F.ForgeUnreadable(f"{root.name}: origin names no repo a forge can be asked about")
         if host := F.github_host(root):

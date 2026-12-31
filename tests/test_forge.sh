@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # TD-103: the forge adapter. scripts/forge.py is the one place a script runs the forge's CLI;
-# the `forge` setting picks the backend (auto / github / gitlab / none); an unsupported forge
+# the `forge` setting picks the backend (auto / github / gitlab / bitbucket / gitea / none); an unsupported forge
 # reads "PRs not checked" from every caller, never an empty answer; a `host/owner/repo` line in
 # remote_repos.txt / no_auto_delete.txt equals its `owner/repo` form on github.com; the squash's
 # parent count comes from git when the clone holds the merge commit.
@@ -48,9 +48,9 @@ rm "$R/docs/cadence.toml"
 seturl https://github.com/o/r.git
 [ "$(CADENCE_FORGE=gitlab classify)" = "gitlab github.com/o/r" ] && ok "1d forge=gitlab: GitLab, whatever the host (TD-104)" || bad "1d: $(CADENCE_FORGE=gitlab classify)"
 [ "$(CADENCE_FORGE=none classify)" = "other none" ] && ok "1e forge=none: other (TD-105)" || bad "1e: $(CADENCE_FORGE=none classify)"
-[ "$(CADENCE_FORGE=bitbucket classify)" = "other !bitbucket" ] && ok "1f an unknown forge value is other, naming it" || bad "1f: $(CADENCE_FORGE=bitbucket classify)"
-out=$(cd "$R" && CADENCE_FORGE=bitbucket python3 "$S/check_cadence.py" --pr 1 2>&1)
-grep -q "the forge setting 'bitbucket' is not one of auto, github, gitlab, none" <<< "$out" && ! grep -q "origin is" <<< "$out" && ok "1h a bad setting is named as the setting, not blamed on origin" || bad "1h: $out"
+[ "$(CADENCE_FORGE=bitbuckt classify)" = "other !bitbuckt" ] && ok "1f an unknown forge value is other, naming it" || bad "1f: $(CADENCE_FORGE=bitbuckt classify)"
+out=$(cd "$R" && CADENCE_FORGE=bitbuckt python3 "$S/check_cadence.py" --pr 1 2>&1)
+grep -q "the forge setting 'bitbuckt' is not one of auto, github, gitlab, bitbucket, gitea, none" <<< "$out" && ! grep -q "origin is" <<< "$out" && ok "1h a bad setting is named as the setting, not blamed on origin" || bad "1h: $out"
 [ "$(classify)" = "github o/r" ] && ok "1g auto on github.com: github, owner/repo" || bad "1g: $(classify)"
 
 # 2. an unsupported forge says "PRs not checked" from every caller, and asks gh nothing
@@ -579,6 +579,89 @@ PY
 printf 'pr 4\nexpect abc1234\nReview: x (SHIP)\n' > "$QF/g4"
 out=$(cd "$Q" && PATH="$B3:$PATH" AGENT_NAME=g1 python3 "$S/forge.py" squash-message 4 --gate "$QF/g4" --out "$QF/o6" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$(cat "$QF/o6/subject")" = "t (#4)" ] && ok "14b squash-message reads no file: a list that cannot be read whole does not stop it" || bad "14b rc=$rc: $out"
+
+# 15. TD-430: `bitbucket` and `gitea` are right settings for a forge with no backend: every reader names that forge as
+# one the cadence cannot read yet, whatever origin is, and asks neither gh nor glab. A value that is no forge keeps
+# the line that lists them. The event check is asked of a roster repo that sets it, from a ledger on github.com.
+cat > "$BIN/glab" <<'SHIM'
+#!/usr/bin/env bash
+echo "glab $*" >> "$GH_LOG"; exit 64
+SHIM
+chmod +x "$BIN/glab"
+W="$TMP/own15"; git init -q -b main "$W"; git -C "$W" commit -q --allow-empty -m base; git -C "$W" remote add origin https://github.com/o/own.git
+mkdir -p "$W/docs/ledger/archive"; printf '# Ledger\n' > "$W/docs/ledger/README.md"
+printf '## TD-001: x\n\n**Priority:** Medium\n**Added:** 2026-01-01\n**Status:** Open\n**Blocked by:** event (m)\n**Location:** x\n\n**Why:** y\n\n**Event (m):** it happens.\ncheck: pr-merged repo#5\n' > "$W/docs/ledger/TD-001.md"
+echo "$R" > "$AGENT_CADENCE_REG_DIR/repos.txt"
+git init -q --bare -b main "$TMP/bare15.git"; git -C "$R" push -q "$TMP/bare15.git" main
+mkdir -p "$R/docs"; printf '# Attention\n' > "$R/docs/user_attention.md"
+# readers LABEL LINE: every reader of $R, with the setting as it stands, gives LINE after its own opening words
+readers() {
+  local said="$2" bare="${2#PRs not checked: }" o rc lines
+  o=$(cd "$R" && python3 "$S/forge.py" check 2>&1); rc=$?
+  [ $rc = 2 ] && [ "$o" = "$said" ] && ok "15a $1: forge.py check" || bad "15a $1 rc=$rc: $o"
+  o=$(cd "$R" && python3 "$S/check_cadence.py" --pr 1 2>&1); rc=$?
+  [ $rc = 2 ] && [ "$o" = "CANNOT CHECK: $said" ] && ok "15b $1: check_cadence.py --pr" || bad "15b $1 rc=$rc: $o"
+  lines=$(python3 - "$S" "$R" <<'PY'
+import sys, pathlib, time
+sys.path.insert(0, sys.argv[1]); import nudge_user_attention as N
+root = pathlib.Path(sys.argv[2])
+print(*N.open_pr_lines(root, time.monotonic() + 30), N.settings_line(root, {"t": 0.0, "hit": False}), sep="\n")
+PY
+)
+  [ "$lines" = "⚠ $said"$'\n'"⚙ repo settings not checked: $bare" ] && ok "15c $1: the open PR line and the settings line" || bad "15c $1: $lines"
+  o=$(cd "$R" && bash "$S/adopt_repo_settings.sh" 2>&1); rc=$?
+  [ $rc = 2 ] && grep -qxF "cannot verify: $said" <<< "$o" && ! grep -q "origin is not a GitHub repo" <<< "$o" && ok "15d $1: adopt_repo_settings.sh, no repo named" || bad "15d $1 rc=$rc: $o"
+  o=$(cd "$W" && python3 "$S/event_checks.py" 2>&1); rc=$?
+  [ $rc = 1 ] && grep -qF "TD-001 event (m): error — repo: $said" <<< "$o" && ok "15e $1: an event check that names the repo" || bad "15e $1 rc=$rc: $o"
+  [ ! -s "$GH_LOG" ] && ok "15f $1: neither gh nor glab is called" || bad "15f $1: $(cat "$GH_LOG")"
+}
+unread15() { echo "PRs not checked: the forge setting (docs/cadence.toml or CADENCE_FORGE) says $1, which the cadence cannot read yet (TD-097)"; }
+pair15() {   # pair15 N <value:Name> <origin>: in a subshell, with a repo, a roster and a call log of its own
+  local v="$2" u="$3"
+  mkdir -p "$TMP/p15-$1/reg"; cp -r "$R" "$TMP/p15-$1/repo"; R="$TMP/p15-$1/repo"
+  export AGENT_CADENCE_REG_DIR="$TMP/p15-$1/reg" GH_LOG="$TMP/p15-$1/gh.log"; echo "$R" > "$AGENT_CADENCE_REG_DIR/repos.txt"
+  seturl "$u"
+  printf 'forge = "%s"\n' "${v%:*}" > "$R/docs/cadence.toml"
+  readers "${v%:*} in cadence.toml, origin ${u:-missing}" "$(unread15 "${v#*:}")"
+  rm "$R/docs/cadence.toml"; export CADENCE_FORGE="${v%:*}"
+  readers "${v%:*} in CADENCE_FORGE, origin ${u:-missing}" "$(unread15 "${v#*:}")"
+}
+n15=0; for v in bitbucket:Bitbucket gitea:Gitea; do for u in https://github.com/o/r.git https://gitlab.com/o/r.git https://git.corp.example/o/r.git ""; do
+  n15=$((n15+1)); (pair15 $n15 "$v" "$u") > "$TMP/pair15.$n15" 2>&1 &
+done; done; wait
+cat "$TMP"/pair15.*; PASS=$((PASS + $(cat "$TMP"/pair15.* | grep -c '^PASS: '))); FAIL=$((FAIL + $(cat "$TMP"/pair15.* | grep -c '^FAIL: ')))
+# a pair whose subshell died would else say nothing: 8 pairs, the setting from 2 places, 6 lines each
+[ "$(cat "$TMP"/pair15.* | grep -cE '^(PASS|FAIL): 15')" = 96 ] && ok "15 every pair ran whole" || bad "15 pairs: $(cat "$TMP"/pair15.*)"
+seturl https://github.com/o/r.git; printf 'forge = "bitbuckt"\n' > "$R/docs/cadence.toml"
+readers "a misspelled value" "PRs not checked: the forge setting 'bitbuckt' is not one of auto, github, gitlab, bitbucket, gitea, none (docs/cadence.toml or CADENCE_FORGE)"
+# the same two lines as the session start and the fetched report print them, from an origin git can fetch offline
+for v in bitbucket:Bitbucket gitea:Gitea; do
+  seturl "$TMP/bare15.git"; printf 'forge = "%s"\n' "${v%:*}" > "$R/docs/cadence.toml"; said=$(unread15 "${v#*:}")
+  out=$(cd "$R" && python3 "$S/nudge_user_attention.py" --report --due-only --fetch --own-board "$R/docs/user_attention.md" 2>&1)
+  grep -qxF "⚠ $said" <<< "$out" && ok "15g ${v%:*}: the session start's line" || bad "15g ${v%:*}: $out"
+  out=$(cd "$R" && python3 "$S/nudge_user_attention.py" --report --fetch --board "$R/docs/user_attention.md" 2>&1)
+  grep -qF "⚙ repo settings not checked: ${said#PRs not checked: }" <<< "$out" && ok "15h ${v%:*}: the fetched report's line" || bad "15h ${v%:*}: $out"
+  [ ! -s "$GH_LOG" ] && ok "15i ${v%:*}: …and neither gh nor glab is called" || bad "15i ${v%:*}: $(cat "$GH_LOG")"
+done
+# forge.py scanning answers by origin's host still, without the advice to set what is set
+seturl https://git.corp.example/o/r.git; rm "$R/docs/cadence.toml"
+for v in auto bitbucket gitea bitbuckt; do
+  out=$(cd "$R" && CADENCE_FORGE=$v python3 "$S/forge.py" scanning 2>/dev/null); rc=$?
+  case $v in bitbucket|gitea) want=0 ;; *) want=1 ;; esac
+  [ $rc = 2 ] && grep -q "^scanning: not checked on git.corp.example: look in the host's own settings" <<< "$out" && [ "$(grep -c 'set `forge`' <<< "$out")" = $want ] \
+    && ok "15j scanning, forge=$v: the host's line, the advice to set forge $want time(s)" || bad "15j $v rc=$rc: $out"
+done
+# a repo given by name is read by its name, whatever this checkout sets
+seturl https://github.com/o/r.git
+out=$(cd "$R" && CADENCE_FORGE=gitea python3 "$S/forge.py" has-cli o/r 2>&1); rc=$?
+[ $rc = 0 ] && ok "15k a repo given by name is read by its name" || bad "15k rc=$rc: $out"
+# forge = "none" and a host no setting names keep their own words in the settings script
+out=$(cd "$R" && CADENCE_FORGE=none bash "$S/adopt_repo_settings.sh" 2>&1); rc=$?
+[ $rc = 2 ] && grep -q "origin is not a GitHub repo" <<< "$out" && ok "15l forge=none: adopt_repo_settings.sh says what it did" || bad "15l rc=$rc: $out"
+# the documents that tell a person what to set name both
+for f in files/docs/cadence.md files/docs/cadence.toml files/docs/procedures/cadence.md files/docs/procedures/stranded-work.md files/docs/cadence-changes.md files/scripts/cadence_config.py README.md; do
+  grep -q bitbucket "$DC/$f" && grep -q gitea "$DC/$f" && grep -q Forgejo "$DC/$f" && ok "15m $f names bitbucket and gitea, Forgejo's value too" || bad "15m $f"
+done
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
