@@ -141,7 +141,7 @@ off() { conf 'clean-up = "off"' 'clean-up-why = "a test"'; }
 OFF='the clean-up is turned off here: a test; recorded faults: 1'
 repo; ledger; put a.py < "$TMP/bug.py"; off; run --baseline; [ "$rc" = 0 ] && says "recorded faults: 1" && ! says "clean-up" && ! says "--next" && ok "8 --baseline asks for no clean-up entry" || bad "8"
 save x; for c in "" --check; do run --next $c; line "8b no piece, no command, and why${c:+, $c}" 0 "$OFF"; [ "${out##*: }" = 1 ] && ok "8c (and nothing after the count)" || bad "8c"; done
-td 001 "$(day 40)" "$C" '**Blocked by:** decision (ann)'; for c in "" --check; do run --next $c; line "8d an open clean-up entry is named, however old${c:+, $c}" 0 "$OFF; TD-001 is still open: archive it with \`ledger.py archive --dropped\`, saying the clean-up was turned off, or, where somebody is working it, finish it and file no next"; done
+td 001 "$(day 40)" "$C" '**Blocked by:** decision (ann)'; for c in "" --check; do run --next $c; line "8d an open clean-up entry is named, however old${c:+, $c}" 0 "$OFF; TD-001 is still open: archive it with \`ledger.py archive TD-n --dropped --why \"the clean-up was turned off\"\`, or, where somebody is working it, finish it and file no next"; done
 j --no-checker; got "8e --measure lists the pieces as before" '[e["count"] for e in rec["entries"]]' '[1]'
 conf 'clean-up = "off"' 'clean-up-why = """a,' 'test"""'; run --next --check; line "8f a reason of two lines is said on one" 0 "turned off here: a, test; recorded"
 conf 'clean-up = "off"'; run --next --check; [ "$rc" = 2 ] && says "needs its reason" && ok "8g off with no reason is not checked" || bad "8g"

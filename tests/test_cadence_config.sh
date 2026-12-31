@@ -172,6 +172,9 @@ clean-up = \"off\"" 'clean-up = "off" needs its reason in `clean-up-why`, a non-
 lint_bad "14k or with an empty one" "$S
 clean-up = \"off\"
 clean-up-why = \" \"" 'needs its reason in `clean-up-why`'
+lint_bad "14k or with one that is no string" "$S
+clean-up = \"off\"
+clean-up-why = 5" 'needs its reason in `clean-up-why`'
 lint_bad "14k a clean-up that is neither on nor off" "$S
 clean-up = false" 'clean-up must be on or off, not False'
 lint_out "$S

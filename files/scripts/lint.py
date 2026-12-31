@@ -3581,7 +3581,7 @@ def no_piece(lint: dict, held: list[Fault], beside: list[str], books: Books) -> 
         return False
     more = ""
     if beside:
-        more = (f"; {some(beside)} is still open: archive it with `ledger.py archive --dropped`, saying the clean-up was turned off, "
+        more = (f"; {some(beside)} is still open: archive it with `ledger.py archive TD-n --dropped --why \"the clean-up was turned off\"`, "
                 "or, where somebody is working it, finish it and file no next")
     elif books.one_file:
         more = f"; {books.why}, so an open clean-up entry there is not named"

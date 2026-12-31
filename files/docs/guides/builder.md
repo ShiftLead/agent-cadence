@@ -4,7 +4,7 @@
 
 # Guide: a builder
 
-You take one entry to a reviewed, mergeable pull request. Read a rule's page with `agent-cadence rule 2.9`, or the launcher your brief names; with none, `python3 files/scripts/cadence_rule.py 2.9` in an agent-cadence clone at the pin. `agent-cadence path procedures/cadence.md` finds a procedure (in the clone: `files/docs/`).
+You take one entry to a reviewed, mergeable pull request. Read a rule's page with `agent-cadence rule 2.9`, or your brief's launcher; with none, `python3 files/scripts/cadence_rule.py 2.9` in an agent-cadence clone at the pin. `agent-cadence path procedures/cadence.md` finds a procedure (in the clone: `files/docs/`).
 
 ## Before you start
 
@@ -38,7 +38,7 @@ You take one entry to a reviewed, mergeable pull request. Read a rule's page wit
 ## Read the page when
 
 - you file an entry: §2.3, §2.4, §2.10, §2.11, §2.13
-- you finish an entry, or part of one: §2.7, §2.8
+- you finish part of an entry, or archive one: §2.7, §2.8
 - you write a test or a check: §7.11, §7.12
 - you add a boundary, or add or upgrade a dependency: §7.10.1, §4.12.15, §7.18
 - a user loses something: §7.23
