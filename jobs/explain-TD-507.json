@@ -5,7 +5,7 @@
  "team": "ac-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-agent-cadence-job-explain-td-507",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T22:40:24Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2026-12-31T22:40:24Z",
  "question": "5c3dfba73fe63d86",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "Claude Code locks each work folder it makes, and the lock can outlast its session, so our clean-up leaves that folder behind. You chose to fix that first. Your original wish, a record of which session made which folder, is separate later work.",
+  "matters": "If you skip it, a finished folder can linger where no session stays open long enough for Claude Code to drop its lock, and someone unlocks it by hand. If you build it, our clean-up removes those too, but could occasionally take a folder still in use.",
+  "weigh": [
+   "Either way, only folders whose work has landed and that hold nothing unsaved can be removed, so no work is at stake.",
+   "Nobody measured how many locks Claude Code misses. Your sessions' folders are made without its locks, so you gain little; other users might gain more."
+  ],
+  "recommend": "Skip it, correct the help",
+  "because": "The build would add delicate rules, which reviews kept finding holes in, to cure clutter you do not have. Correcting the help still matters, because it wrongly says nothing ever clears these locks.",
+  "wait": "Waiting costs little: the help stays wrong and the pull request stays open. Skipping also clears the way for designing the separate command, TD-525."
+ },
+ "explained": "2026-12-31T22:41:19Z",
  "items": [],
  "given_up": null,
  "asked": {
