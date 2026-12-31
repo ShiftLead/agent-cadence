@@ -4124,7 +4124,7 @@ def row_person_write_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] 
     return ordinary
 
 
-def _appends_gate_answer(root: str, sha: str, files: Iterable[str]) -> bool:
+def _appends_gate_answer(root: str, sha: str, files: list[str]) -> bool:
     """Whether a board append at ``sha`` adds an item that carries a `Decided:` and whose Context names a gate
     (ledgerboard's _item_gate, as gate_answer reads it): a gate's answer, which lands as a decide lift (TD-218)
     and is never an append's. True when the board's change cannot be read."""
