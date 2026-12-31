@@ -99,7 +99,7 @@ KEYS = {
 }
 
 
-def _count(v) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _count(v: object) -> int:
     """A threshold (TD-134): a whole number >= 1, as a TOML integer or a string of one."""
     if isinstance(v, bool) or not (isinstance(v, int) or (isinstance(v, str) and v.strip().isascii() and v.strip().isdigit())):
         raise ValueError(f"must be a whole number of 1 or more, not {v!r}")
@@ -113,7 +113,7 @@ COUNT_KEYS = ("sweep-every", "deep-sweep-every", "pr-stale-days", "escalate-over
               "design-rounds", "design-rounds-wide", "design-hold-rounds")
 
 
-def _hold_rounds(v) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _hold_rounds(v: object) -> int:
     """design-hold-rounds (TD-281): a count of at least 2 — one round cannot show a trend."""
     try:
         n = _count(v)
@@ -341,7 +341,7 @@ PIN_FIELDS = ("source", "ref")
 PIN_SOURCE_RE = r"[A-Za-z][A-Za-z0-9+.-]*://\S+|[^/\s:]+:\S+|/\S*"   # the launcher's SOURCE_RE
 
 
-def _pin_problems(label: str, v) -> list[str]:  # noqa: ANN001  [cadence-baseline: ANN001]
+def _pin_problems(label: str, v: object) -> list[str]:
     if label != REPO_FILE:
         return [f"{label}: [{PIN_TABLE}] is the repo's pin — put it in {REPO_FILE}; not read here"]
     if not isinstance(v, dict):

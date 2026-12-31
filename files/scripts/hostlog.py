@@ -58,8 +58,10 @@ import tarfile
 import time
 import zipfile
 import zlib
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable, Iterable, Iterator
+from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
+from typing import IO, Any
 
 try:
     import tomllib
@@ -449,7 +451,7 @@ class Budget:
             raise LimitHit(f"max_seconds ({self.lim['max_seconds']}) reached")
 
 
-def zip_entries(raw, size: int) -> int | None:  # noqa: ANN001  [cadence-baseline: ANN001]
+def zip_entries(raw: IO[bytes], size: int) -> int | None:
     """A zip's entry count from its end-of-central-directory record, read before the directory is parsed
     (None when it cannot be found, or the zip64 marker stands in it: the size charge bounds those)."""
     tail = min(size, 22 + 65535)
@@ -479,7 +481,7 @@ def sniff(head: bytes) -> str | None:
     return None
 
 
-def _decompressor(kind: str):  # noqa: ANN202  [cadence-baseline: ANN202]
+def _decompressor(kind: str) -> zlib._Decompress | bz2.BZ2Decompressor | lzma.LZMADecompressor:
     if kind == "gzip":
         return zlib.decompressobj(16 + zlib.MAX_WBITS)
     if kind == "bzip2":
@@ -496,7 +498,7 @@ class Stream(io.RawIOBase):
 
     OUT = CHUNK * 4
 
-    def __init__(self, raw, kind: str | None, budget: Budget, head: bytes = b"") -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def __init__(self, raw: IO[bytes], kind: str | None, budget: Budget, head: bytes = b"") -> None:
         self.raw, self.kind, self.budget = raw, kind, budget
         self.d = _decompressor(kind) if kind else None
         self.pending, self.tail, self.out = head, b"", b""
@@ -543,7 +545,7 @@ class Stream(io.RawIOBase):
         self.budget.take(len(got))
         return got
 
-    def readinto(self, b) -> int:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def readinto(self, b: bytearray | memoryview) -> int:
         while not self.out and not self.eof:
             self.out = self._more()
         n = min(len(b), len(self.out))
@@ -568,7 +570,7 @@ def read_n(s: Stream, n: int) -> bytes:
 # Rule 12: records
 # ---------------------------------------------------------------------------------------------
 
-def parse_iso_time(value: str, tz) -> datetime | None:  # noqa: ANN001  [cadence-baseline: ANN001]
+def parse_iso_time(value: str, tz: tzinfo) -> datetime | None:
     """jsonl's `at` string, in the design's ISO subset only (never fromisoformat): an aware UTC time, or
     None when the form or a value is out of range. A time with no zone is read in ``tz`` (fold=0)."""
     m = ISO_RE.fullmatch(value)
@@ -617,7 +619,7 @@ class Lines:
     """`records = "lines"`: strftime formats tried in order, the first to match locking the file in; a line
     that matches no format (or another one, once locked) continues the record before it."""
 
-    def __init__(self, src: dict, tz, mtime: float, skip) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def __init__(self, src: dict, tz: tzinfo, mtime: float, skip: Callable[[str], None]) -> None:
         self.formats = [(f, len(f.split()), not re.search(r"%[Yy]", f.replace("%%", ""))) for f in src["at"]]
         self.tz, self.kind, self.skip = tz, src.get("kind"), skip
         try:
@@ -645,7 +647,7 @@ class Lines:
             return dt, rest
         return None
 
-    def records(self, lines, max_record: int):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+    def records(self, lines: Iterable[str], max_record: int) -> Iterator[dict[str, Any]]:
         cur: dict | None = None
         size = 0
         for line in lines:
@@ -674,7 +676,7 @@ class Lines:
             yield cur
 
 
-def jsonl_records(lines, src: dict, tz, skip):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def jsonl_records(lines: Iterable[str], src: dict, tz: tzinfo, skip: Callable[[str], None]) -> Iterator[dict[str, Any]]:
     fields = {"at": "at", **src.get("fields", {})}
     for line in lines:
         try:
@@ -696,7 +698,7 @@ def jsonl_records(lines, src: dict, tz, skip):  # noqa: ANN001, ANN201  [cadence
                "repo": _str(_dotted(obj, fields["repo"])) if "repo" in fields else None}
 
 
-def split_lines(stream, max_line: int, skip):  # noqa: ANN001, ANN201, C901  [cadence-baseline: ANN001, ANN201, C901]
+def split_lines(stream: Stream, max_line: int, skip: Callable[[str], None]) -> Iterator[str]:  # noqa: C901  [cadence-baseline: C901]
     """Decoded lines (UTF-8, invalid bytes replaced), a line past ``max_line`` bytes skipped and counted."""
     buf = b""
     over = False
@@ -876,7 +878,7 @@ class Reader:
         else:
             self.errors.append(f"{name}: {e}")
 
-    def archive(self, p: str, raw, head: bytes, kind: str | None, young: bool, vis: str) -> None:  # noqa: ANN001, C901  [cadence-baseline: ANN001, C901]
+    def archive(self, p: str, raw: IO[bytes], head: bytes, kind: str | None, young: bool, vis: str) -> None:  # noqa: C901  [cadence-baseline: C901]
         outer = Stream(raw, kind if kind in ("gzip", "bzip2", "xz") else None, self.budget, head)
         members = self.src.get("members", ["**/*"])
         try:
@@ -915,7 +917,7 @@ class Reader:
             else:
                 self.errors.append(f"{p}: a corrupt archive: {e}")
 
-    def zip_members(self, p: str, fobj, members: list[str], vis: str, young: bool) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def zip_members(self, p: str, fobj: IO[bytes], members: list[str], vis: str, young: bool) -> None:
         with zipfile.ZipFile(fobj) as zf:
             for info in zf.infolist():
                 self.budget.tick()
@@ -936,7 +938,7 @@ class Reader:
                 except Exception as e:  # noqa: BLE001 — encrypted, an unsupported method, a corrupt member
                     self.errors.append(f"{p}!{info.filename}: cannot be read: {type(e).__name__}: {e}")
 
-    def tar_members(self, p: str, stream, members: list[str], vis: str, young: bool) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def tar_members(self, p: str, stream: Stream, members: list[str], vis: str, young: bool) -> None:
         with tarfile.open(fileobj=stream, mode="r|") as tf:
             for ti in tf:
                 self.budget.tick()
@@ -952,7 +954,7 @@ class Reader:
                 if m is not None:
                     self.member(f"{p}!{ti.name}", m, ti.mtime, vis, young)
 
-    def member(self, name: str, m, mtime: float, vis: str, young: bool) -> None:  # noqa: ANN001  [cadence-baseline: ANN001]
+    def member(self, name: str, m: IO[bytes], mtime: float, vis: str, young: bool) -> None:
         """An archive member, read in memory, never extracted: one layer of its own compression."""
         head = m.read(512)
         kind = sniff(head)
