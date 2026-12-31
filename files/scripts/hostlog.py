@@ -89,6 +89,7 @@ SOURCE_KEYS = ("shape", "path", "match", "exclude", "members", "records", "field
                "enabled", "unset")
 HOST_ONLY_KEYS = ("public_kinds", "require_repo", "repos")
 LIST_KEYS = ("match", "exclude", "members", "at")
+NO_TOMLLIB = "this Python has no tomllib (3.11+)"
 # Which keys each shape and each record format reads (rule 10's *Keys*); a key outside them is ignored,
 # and validate names it as a warning.
 SHAPE_KEYS = {"file": set(), "directory": {"match", "exclude"}, "rotated": {"exclude"},
@@ -187,6 +188,8 @@ def source_problems(table: object, where: str, *, host: bool = False) -> list[st
 
 
 def parse_toml(text: str, what: str) -> dict:
+    if tomllib is None:
+        raise ConfigError(f"{what} is not read: {NO_TOMLLIB}")
     try:
         return tomllib.loads(text)
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
@@ -355,7 +358,7 @@ def effective_problems(t: dict) -> list[str]:
 
 
 def unused_keys(t: dict) -> list[str]:
-    used = ALWAYS_KEYS | SHAPE_KEYS.get(t.get("shape"), set()) | RECORD_KEYS.get(t.get("records"), set())
+    used = ALWAYS_KEYS | SHAPE_KEYS.get(t.get("shape", ""), set()) | RECORD_KEYS.get(t.get("records", ""), set())
     return sorted(k for k in t if k not in used)
 
 
@@ -481,6 +484,10 @@ def sniff(head: bytes) -> str | None:
     return None
 
 
+# The two that keep the input they have not used; zlib's hands it back, for the caller to give again.
+KEEPS_INPUT = (bz2.BZ2Decompressor, lzma.LZMADecompressor)
+
+
 def _decompressor(kind: str) -> zlib._Decompress | bz2.BZ2Decompressor | lzma.LZMADecompressor:
     if kind == "gzip":
         return zlib.decompressobj(16 + zlib.MAX_WBITS)
@@ -514,7 +521,7 @@ class Stream(io.RawIOBase):
         return data
 
     def _more(self) -> bytes:
-        if self.d is None:
+        if self.d is None or self.kind is None:
             got = self._input()
             self.eof = not got
         else:
@@ -528,18 +535,18 @@ class Stream(io.RawIOBase):
                     return b""
                 data = data.lstrip(b"\0")
                 self.d, self.tail = _decompressor(self.kind), b""
-            elif (not self.tail) if self.kind == "gzip" else self.d.needs_input:
+            elif self.d.needs_input if isinstance(self.d, KEEPS_INPUT) else not self.tail:
                 data = self._input()
                 if not data:
                     raise Truncated(f"the {self.kind} stream ends early")
             else:
                 data = b""
             try:
-                if self.kind == "gzip":
+                if isinstance(self.d, KEEPS_INPUT):
+                    got = self.d.decompress(data, self.OUT)
+                else:
                     got = self.d.decompress(self.tail + data, self.OUT)
                     self.tail = self.d.unconsumed_tail
-                else:
-                    got = self.d.decompress(data, self.OUT)
             except (zlib.error, OSError, EOFError, lzma.LZMAError, ValueError) as e:
                 raise Truncated(f"the {self.kind} stream is corrupt: {e}") from None
         self.budget.take(len(got))
@@ -746,7 +753,7 @@ class Reader:
         self.seen: set[str] = set()
         self.budget = Budget(limits, time.time())
         self.listing: list[str] | None = None
-        self.keep = None  # run_check's: drops, as it reads, a record count_host_log would never count
+        self.keep: Callable[[dict], bool] | None = None  # run_check's: drops, as it reads, a record count_host_log would never count
 
     def skip(self, why: str, n: int = 1) -> None:
         self.skipped[why] = self.skipped.get(why, 0) + n
@@ -1030,6 +1037,8 @@ def run_check(line: str, *, repo_text: str, host_path: str, repo: str, visibilit
     if chk.get("problem"):
         return result("error", problem=f"the check is refused: {chk['problem']}")
     # (0) the host's own file
+    if tomllib is None:
+        return result("none", problem=NO_TOMLLIB)
     if not os.path.exists(host_path):
         return result("none", problem="no host file")
     try:
@@ -1142,6 +1151,7 @@ def validate_text(text: str, where: str, ledger_text: str | None) -> tuple[list[
     for name in sorted(declared):
         views = ([("defaults", effective(rc, {}, name, []))] if name in rc.get("sources", {}) else []) + \
                 [(f"profile {p}", effective(rc, {}, name, [p])) for p in profs if name in profs[p].get("sources", {})]
+        views = [(w, t) for w, t in views if t is not None]   # each declares it, so none goes
         for where, t in views:
             u = unused_keys(t)
             if u:
@@ -1177,9 +1187,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     a = ap.parse_args(argv)
     if tomllib is None:
         if a.cmd == "check":
-            print(json.dumps(result("none", problem="this Python has no tomllib (3.11+)")))
+            print(json.dumps(result("none", problem=NO_TOMLLIB)))
             return 0
-        print("hostlog.py validate: this Python has no tomllib (3.11+)", file=sys.stderr)
+        print(f"hostlog.py validate: {NO_TOMLLIB}", file=sys.stderr)
         return 2
     try:
         locale.setlocale(locale.LC_TIME, "C")  # %a %b %p in English, the same on every host

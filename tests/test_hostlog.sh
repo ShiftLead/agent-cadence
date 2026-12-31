@@ -617,6 +617,18 @@ r = subprocess.run([sys.executable, "-c", "import runpy, sys; sys.modules['tomll
 expect("check on a Python without tomllib: outcome none, exit 0", {"o": json.loads(r.stdout or "{}").get("outcome"), "rc": r.returncode},
        o="none", rc=0)
 
+# TD-526: the same for a caller that imports the reader: a stated answer, never an AttributeError
+toml, H.tomllib = H.tomllib, None
+try:
+    got = {"o": H.run_check('host-log s "x"', repo_text="", host_path=str(V / "ls.toml"), repo="o/r", visibility="private", since=None),
+           "v": H.validate_text("", "ls.toml", None)}
+except AttributeError as e:
+    got = {"o": {"outcome": f"raised {e}"}, "v": None}
+finally:
+    H.tomllib = toml
+expect("imported on a Python without tomllib: outcome none, and validate names the reason",
+       {"o": got["o"]["outcome"], "v": got["v"]}, o="none", v=(["ls.toml is not read: this Python has no tomllib (3.11+)"], []))
+
 print(f"{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
 PY
