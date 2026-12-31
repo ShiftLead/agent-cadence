@@ -3,18 +3,18 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-507",
+ "holder": null,
  "branch": "build-td-507",
  "pr": 676,
  "entered_at": "2026-12-31T23:00:59Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: Don't rely on any one tool's behaviour. Don't build the reading of Claude Code's locks. The clean-up leaves any lock that isn't ours alone, reports its reason, and its help says how to clear it by hand, without promising that a tool will. Then design TD-525 as the way that works for every tool: our own command, our own mark, and a clean-up that reads that mark.",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -153,6 +153,77 @@
    "to": "build",
    "head": null,
    "at": "2026-12-31T23:00:59Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-507",
+   "to": "merge",
+   "head": "ccd12e56ed36b71d6bf791a3052bf78d24c487fb",
+   "run": {
+    "session": "ao-agent-cadence-build-td-507",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T23:12:21Z",
+    "ended": "2026-12-31T23:43:31Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2713884,
+      "cache_write": 157919,
+      "input": 50,
+      "output": 30389,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4141
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 1216301,
+      "cache_write": 131476,
+      "input": 30,
+      "output": 24068,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8883
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 248,
+      "output": 119019,
+      "cache_read": 18113588,
+      "cache_write": 460339,
+      "turns": 99,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.6868
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 326,
+      "output": 268249,
+      "cache_read": 10664446,
+      "cache_write": 1780461,
+      "turns": 160,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.8714
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-31T23:43:31Z"
   }
  ],
  "intent": null,
@@ -188,6 +259,11 @@
  },
  "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
  "check_waits": null,
- "merging": null,
- "gate_after_merge": false
+ "merging": {
+  "head": "ccd12e56ed36b71d6bf791a3052bf78d24c487fb",
+  "stage": "build",
+  "outcome": "work-pushed"
+ },
+ "gate_after_merge": false,
+ "last_step": null
 }
