@@ -558,21 +558,27 @@ out=$(CADENCE_FORGE=github take "$W" --without-take --ledger docs/ledger --archi
 rm -f "$TMP/bin/gh"
 
 # 24. TD-509: in a v2 ledger what an entry's body quotes is no id: another system's record in a table or a heading, or a
-#     heading of this ledger's in a code fence (ledgerboard v4.3). A counter that has jumped stays where it is
-mkv2() {  # $1 origin dir, $2 clone dir: a directory ledger of TD-001, then TD-002, whose body quotes three numbers
+#     heading of this ledger's in a code fence (ledgerboard v4.3), each alone. A counter that has jumped stays where it is
+mkv2() {  # $1 origin dir, $2 clone dir, $3 text: a directory ledger of TD-001, and TD-002 not yet committed, whose body ends in $3
   rm -rf "$1" "$2" "$TMP/seed"; git init -q --bare -b main "$1"; git init -q -b main "$TMP/seed"; mkdir -p "$TMP/seed/docs/ledger/archive"
   printf '# Ledger\n\nLedgerboard: 2\n' > "$TMP/seed/docs/ledger/README.md"
   printf '## TD-001: t\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** x.\n' > "$TMP/seed/docs/ledger/TD-001.md"
   git -C "$TMP/seed" add -A; git -C "$TMP/seed" commit -qm seed; git -C "$TMP/seed" push -q "$1" main
   git clone -q "$1" "$2"; git -C "$2" config user.email t@t
-  cp "$2/docs/ledger/TD-001.md" "$2/docs/ledger/TD-002.md"; sed -i 's/^## TD-001/## TD-002/' "$2/docs/ledger/TD-002.md"
-  printf '\n%s\n' '| Record | Hits |' '|---|---|' '| TD-90001 | 3 |' '## INC-90002: theirs' '```' '## TD-90003: quoted' '```' >> "$2/docs/ledger/TD-002.md"
+  { sed 's/^## TD-001/## TD-002/' "$2/docs/ledger/TD-001.md"; printf '\n%b\n' "$3"; } > "$2/docs/ledger/TD-002.md"
 }
-mkv2 "$O" "$W"; git -C "$W" add -A; git -C "$W" commit -qm quoted; git -C "$W" push -q origin HEAD:main
-out=$(take "$W" --ledger docs/ledger --archive docs/ledger/archive); rc=$?
-[ "$rc" = 0 ] && [ "$out" = TD-003 ] && [ "$(last "$O")" = 3 ] \
-  && ok "24 a table row, another system's heading and a fenced heading in an entry raise no id: TD-003 is next" \
-  || bad "24 rc=$rc out='$out' last=$(last "$O") $(cat "$TMP/err")"
+TABLE='| Record | Hits | Seen |\n|---|---|---|\n| TD-90001 | 3 | today |'
+for q in "a table row=$TABLE" "another system's heading=## INC-90002: theirs" 'a fenced heading=```\n## TD-90003: quoted\n```'; do
+  mkv2 "$O" "$W" "${q#*=}"; git -C "$W" add -A; git -C "$W" commit -qm quoted; git -C "$W" push -q origin HEAD:main
+  out=$(take "$W" --ledger docs/ledger --archive docs/ledger/archive); rc=$?
+  [ "$rc" = 0 ] && [ "$out" = TD-003 ] && [ "$(last "$O")" = 3 ] && ok "24 ${q%%=*} in an entry's body raises no id: TD-003 is next" \
+    || bad "24 ${q%%=*}: rc=$rc out='$out' last=$(last "$O") $(cat "$TMP/err")"
+done
+# 24b. so an edit that writes the table adds no id nobody handed out: the ledger's own check asks about TD-002 alone
+mkv2 "$O" "$W" "$TABLE"; take "$W" --ledger docs/ledger --archive docs/ledger/archive >/dev/null   # the counter gave TD-002
+out=$(cd "$W" && python3 "$DC/files/scripts/ledger.py" --check --since origin/main 2>&1)
+grep -q "TD-002" <<< "$out" && ! grep -q "TD-90001" <<< "$out" && ok "24b ledger.py --check --since names no table row as an id the edit adds" \
+  || bad "24b out='$out' last=$(last "$O")"
 
 # 23. TD-182: a take is never a probe. §2.10's own read command prints the last id given and spends nothing
 RULE=$(python3 "$DC/files/scripts/cadence_rule.py" 2.10)
