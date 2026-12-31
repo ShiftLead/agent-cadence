@@ -52,6 +52,8 @@ fails "3f a bare noqa in use here fails too, with the dead tier off" "src/b.py:3
 
 conf; printf 'preview = true\n[lint]\nselect = ["F", "RUF100"]\n' | put ruff.toml; printf 'try:\n    X = 1\nexcept Exception:  # ruff: ignore[blind-except] why\n    X = 2\n' | put src/b.py; save x -m "Lint-change: a test"
 fails "3g one that names its rule in words is named by its code (TD-505)" "src/b.py:3 (BLE001): excused here"
+printf '# ruff: file-ignore[unused-import]\nX = 1\n' | put src/b.py; run
+[ "$rc" = 1 ] && says "src/b.py:1:1: RUF100" && ! says "excused here" && ok "3h and one by name that both call unused is stale, and no more" || bad "3h"
 
 # 4. the Python version is the one the repo's own ruff takes, from the pyproject.toml beside its config
 alias() { put src/b.py <<< $'from typing import TypeAlias\n\nX: TypeAlias = int  # noqa: UP040 a reason'; printf '[project]\nname = "x"\nversion = "1"\nrequires-python = "%s"\n' "$1" | put pyproject.toml; }
