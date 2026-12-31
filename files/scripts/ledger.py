@@ -439,10 +439,14 @@ def has_ref(root: Path, ref: str) -> bool:
     return _git(root, "rev-parse", "--verify", "-q", ref) is not None
 
 
-def why_lost(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read], ref: str) -> str:
-    """What every reader of a ledger at ``ref`` says of its ``lost_files()``, or "" where there are none."""
+def why_lost(ledger: str, archive: str | None, io: tuple[LB.Ls, LB.Read], ref: str | None) -> str:
+    """What every reader of a ledger at ``ref`` (None: the working tree) says of its ``lost_files()``, or "" where there
+    are none."""
     lost = lost_files(ledger, archive, io)
-    return f"git cannot read {lost[0]} at {ref}" + (f" (+{len(lost) - 1} more)" if lost[1:] else "") if lost else ""
+    if not lost:
+        return ""
+    where = f"git cannot read {lost[0]} at {ref}" if ref else f"cannot read {lost[0]} in the working tree"
+    return where + (f" (+{len(lost) - 1} more)" if lost[1:] else "")
 
 
 def layout_at(rel: str, arel: str | None, io: tuple[LB.Ls, LB.Read]) -> tuple[str, str | None]:
@@ -561,7 +565,8 @@ class Roster:
                 fls, fread = fs_io()
                 io = (lambda p: fls(str(root / p))), (lambda p: fread(str(root / p)))
             rel = ledger_at(root, io)
-            led, arch = read_pair(rel, ARCHIVE_REL if rel == LEDGER_REL else None, io)
+            arel = ARCHIVE_REL if rel == LEDGER_REL else None
+            led, arch = read_pair(rel, arel, io)
             unlisted = f"git could not list {ref}" if fetched and listed is None else ""
             # whether it has a ledger, read or not: a tree git could not list may hold one (TD-457)
             there = bool(unlisted) or io[0](rel) is not None or PurePosixPath(rel).name in (io[0]("docs") or [])
@@ -573,7 +578,8 @@ class Roster:
             try:   # a ledger in a newer format is not read at all (TD-133): the block stays
                 for where, text in tops.items():
                     N.checked(text, where)
-                newer = unlisted or v2_unread(rel, io)
+                # a file that is there and lost is no file that is not there: what it held is not known (TD-503)
+                newer = unlisted or why_lost(rel, arel, io, ref if fetched else None) or v2_unread(rel, io)
             except N.FormatTooNew as e:
                 newer = str(e)
             if newer:
