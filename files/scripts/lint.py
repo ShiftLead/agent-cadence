@@ -59,7 +59,7 @@ It never records RUF100 (it takes the stale excuse away), a fault only the repo'
 format. It names the codes of a bare `# noqa`, formats again each file that was formatted before, and writes the version
 of each tool it ran to docs/lint-baseline.json, a tool's file. Another version may judge the same code differently, so a run
 that fails under one says so first. A marker whose code is dropped, off or exempt there is stale, as one that excuses
-nothing is: --fix-stale takes both away. In an excuse of more than its line (`# ruff: noqa: F811`, `# flake8: noqa: F811`,
+nothing is: --fix-stale takes both away, but of a bare `# noqa` that still excuses a fault only the marker beside it. In an excuse of more than its line (`# ruff: noqa: F811`, `# flake8: noqa: F811`,
 `# ruff: file-ignore[…]`, `disable[…]` with its `enable[…]`, `ignore[…]`) a stale code goes in the same way.
 What goes from an excuse with no marker is counted apart, and its lines are named as they stood; so is a code that its author
 wrote and ruff did not obey (`# noqa: T201, F401. debug`). An excuse that lay idle behind the one that goes (ruff obeys only the
@@ -506,15 +506,19 @@ class Excuse:
         codes = CODES_RE.findall(m["codes"]) if m and m["codes"] else []
         return Excuse(before, comment, bool(m), bool(m) and not codes and not m["broken"], codes, marker[1].split(", ") if marker else [])
 
+    def ahead(self, end: int) -> str:
+        """The comment up to `end`, where its `noqa` opens, less each whole marker; one that is quoted or broken is its author's words."""
+        return re.sub(rf"[{SPACE}]*{MARKER_RE.pattern}", lambda m: m[0] if quoted(self.comment, m.start(1)) else "", self.comment[:end])
+
     def parts(self) -> tuple[str, str]:
-        """(what stands ahead of the `noqa`, what follows its codes less the marker). One that ruff cannot read follows whole: an
+        """(what stands ahead of the `noqa`, what follows its codes), each less the marker. One that ruff cannot read follows whole: an
         excuse has to go ahead of it to count."""
         start, m = deciding(self.comment)
         if not m:
             cut = start if start >= 0 else len(self.comment)
             return trimmed(MARKER_LIKE_RE.sub("", self.comment[:cut])), MARKER_LIKE_RE.sub("", self.comment[cut:])
         # nothing comes off the end but the marker: `# noqa,` less its comma would excuse every rule
-        return trimmed(self.comment[:m.start()]), re.sub(rf"^[{SPACE},]+", "", MARKER_LIKE_RE.sub("", self.comment[m.end():]))
+        return trimmed(self.ahead(m.start())), re.sub(rf"^[{SPACE},]+", "", MARKER_LIKE_RE.sub("", self.comment[m.end():]))
 
     def quote(self) -> str:
         """What becomes of an excuse the comment only quotes: "read" where ruff obeys it, "unread" where ruff cannot read
@@ -552,6 +556,16 @@ class Excuse:
         allowed = {**excused(self.before, self.comment), "noqa": set(codes)}
         comment, cut = unwoken(self.before, "  ".join(filter(None, [ahead, excuse])), allowed)
         return f"{self.before}{comment}" if comment else self.before.rstrip(), cut
+
+    def unmarked(self) -> tuple[str, list[str]]:
+        """(the whole line less its marker, its bare `noqa` as it was; what unwoken() cut)."""
+        _, m = deciding(self.comment)
+        start, end = m.span() if m else (0, 0)
+        tail = MARKER_LIKE_RE.sub("", self.comment[end:])
+        if not re.match(rf"[{SPACE}]*(?:#|\Z)|[{SPACE}]+[^{SPACE}:]", tail):   # `# noqa: why`, its marker gone, would excuse nothing
+            tail = f" - {tail.lstrip()}"
+        comment, cut = unwoken(self.before, self.ahead(start) + self.comment[start:end] + tail, excused(self.before, self.comment))
+        return f"{self.before}{comment}", cut
 
 
 def quoted(comment: str, start: int) -> bool:
@@ -778,6 +792,7 @@ class Ruff:
         self.wide_at: dict[tuple[str, str], list[str]] = {}
         self.wide_quotes: list[WideQuote] = []                # those of them that a comment only quotes
         self.said: dict[tuple[str, int], tuple[str, str]] = {}   # (path, row): a line's text ahead of its comment, and that
+        self.idle_bare: set[tuple[str, int]] = set()         # where a bare `noqa` stands that ruff calls unused
         self.wide_stale: dict[tuple[str, int], list[tuple[int, set[str]]]] = {}   # where in it one of `wide` opens, its stale codes
         self.taken: list[tuple[tuple[str, int], str]] = []    # ((path, row), code): what settle() took from an excuse with no marker
 
@@ -1166,10 +1181,10 @@ class Ruff:
 
     def judge(self, found: list[Fault], on: set[str], all_stale: bool) -> tuple[list[Fault], dict[tuple[str, int], set[str]]]:
         """(the faults that count, the codes to take out of each stale excuse of a line), `self.wide_stale` for those of
-        more than a line, and `self.record`. ruff reports an excuse for a code it was not asked for there as *non-enabled*:
+        more than a line, `self.idle_bare`, and `self.record`. ruff reports an excuse for a code it was not asked for there as *non-enabled*:
         stale where the baseline wrote it, else its author's."""
         faults, stale, off = [], {}, {}
-        self.wide_stale = {}
+        self.wide_stale, self.idle_bare = {}, set()
         for f in found:
             if f.code != cadence_config.LINT_ALWAYS:
                 faults.append(f)
@@ -1185,6 +1200,8 @@ class Ruff:
             gone = {c for codes in kinds.values() for c in codes} - twice | set(idle)
             if wide is None:
                 stale[f.path, f.row], off[f.path, f.row] = gone, set(idle)
+                if excuse and excuse.blanket:
+                    self.idle_bare.add((f.path, f.row))
             else:
                 self.note_wide(f, wide, gone)
             said = [f"{k}: {', '.join(f'`{c}`' for c in v)}" for k, v in [*kinds.items(), ("recorded, and not on here", idle)] if v]
@@ -1358,9 +1375,17 @@ class Ruff:
         self.note_cut(at, cut)
         return comment, f"{before}{comment}" if comment else before.rstrip()
 
-    def settled_line(self, at: tuple[str, int], before: str, comment: str, gone: set[str], wanted: set[str], on: set[str]) -> str:
-        """The whole line, its own excuse less the codes `gone` and with those `wanted`."""
+    def settled_line(self, at: tuple[str, int], before: str, comment: str, gone: set[str], wanted: set[str], on: set[str],
+                     emptied: set[tuple[str, int]]) -> str:
+        """The whole line, its own excuse less the codes `gone` and with those `wanted`. A bare one that is not in `emptied`
+        still excuses a fault: its marker alone goes."""
         excuse = Excuse.read(before, self.settled_wide(at, before, comment)[0])
+        if excuse.blanket and not wanted and at not in emptied:
+            line, idle = excuse.unmarked()
+            self.note_cut(at, idle)
+            if line == f"{before}{comment}":   # the marker that is read is one the comment quotes
+                raise self.quote_refusal([at])
+            return line
         new = sorted(wanted - set(excuse.codes))
         codes = [c for c in excuse.codes if c not in gone] + new
         line, idle = excuse.rewritten(codes, [c for c in excuse.marked if c not in gone] + [c for c in new if c in on])
@@ -1384,7 +1409,8 @@ class Ruff:
             if at in bare and f.code not in NOT_RECORDED:
                 named[at].add(f.code)
         self.refuse_quoted({*stale, *add, *bare})
-        self.note_taken(stale, {at for at, e in self.excuses.items() if e.blanket and at in {*stale, *bare} and not add.get(at) and not named.get(at)})
+        emptied = {at for at in bare | self.idle_bare if not add.get(at) and not named.get(at)}   # each bare one that goes whole
+        self.note_taken(stale, emptied)
         edits: dict[tuple[str, int], str | None] = {}
         cut_quotes: list[tuple[str, int]] = []
         texts: dict[str, tuple[list[str], dict[int, tuple[str, str]]]] = {}   # a file's lines, and its comments by row
@@ -1400,7 +1426,7 @@ class Ruff:
             line = lines[row - 1].rstrip("\r\n")
             before, comment = said.get(row, (f"{line.rstrip()}  ", ""))
             try:
-                edits[at] = self.settled_line(at, before, comment, stale.get(at, set()), add.get(at, set()) | named.get(at, set()), on) \
+                edits[at] = self.settled_line(at, before, comment, stale.get(at, set()), add.get(at, set()) | named.get(at, set()), on, emptied) \
                     if at in {*stale, *add, *bare} else self.settled_wide(at, before, comment)[1] or None
             except QuoteCut:
                 cut_quotes.append(at)
