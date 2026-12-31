@@ -50,15 +50,18 @@ Time passes between the report and the removal, and a session may have started o
 - a new look at the processes, by TD-493's test, finds none in the worktree and nothing that it cannot see. That is the test the report uses, so a clean-up inside a container still removes a worktree with no lock. Where a released lock is to be lifted, section 1's whole test must hold again;
 - its lock is as it was judged: none where there was none, and the same reason where there was a released one. This is read last.
 
-Then it runs `git worktree unlock` where there was a released lock, and `git worktree remove`. If the removal fails, it sets the lock again with the same reason.
+Then it runs `git worktree unlock` where there was a released lock, and `git worktree remove`. A removal can fail in two ways, and `git worktree list` tells them apart:
 
-Where a worktree stays though its dehydration ran, in full or in part, the clean-up runs `hydrate_worktree.sh` on it again, since a session may be there, and says so if that failed. That is the usual hydration, so it has its two limits: the worktree's `settings.local.json` is refreshed from the main checkout's, which drops a permission granted only there, and a nested worktree that `docs/nested-repos.txt` does not name is not made again.
+- **git refused**, and the worktree is still registered. The clean-up sets the lock again with the same reason, where it lifted one.
+- **The deletion stopped part way**, on a file this user may not delete for one. git has then dropped the registration all the same (seen on 2.48.1), so there is nothing to lock or to hydrate. The clean-up says that git no longer knows the worktree and names the directory left behind, for a person to delete. It does not say that it removed the worktree, and it keeps the branch.
+
+Where a worktree stays, still registered, though its dehydration ran, in full or in part, the clean-up runs `hydrate_worktree.sh` on it again, since a session may be there, and says so if that failed. That is the usual hydration, so it has its two limits: the worktree's `settings.local.json` is refreshed from the main checkout's, which drops a permission granted only there, and a nested worktree that `docs/nested-repos.txt` does not name is not made again.
 
 A session that starts in the worktree in the instant between the last look and the removal is not seen, as today.
 
-### 3. Any other lock
+### 3. A lock that stands
 
-A person's, another tool's, and git's *initializing* are left alone, as today. For a worktree that is locked, landed and clean, the report adds a line with the reason, `locked: <reason>`, with control characters shown as `?`. The hook's report stays silent where nothing can be removed, as today.
+A person's lock, another tool's, and git's *initializing* are left alone, as today. For every worktree that is landed and clean and whose lock stands, one of Claude Code's too, the report adds a line with the reason, `locked: <reason>`, with control characters shown as `?`. For one of Claude Code's the line goes on with why it stands: its process runs, or this run cannot tell, and what it could not see. The hook's report stays silent where nothing can be removed, as today.
 
 A reason that begins `claude session ` or `claude agent ` and does not end as section 1 says is Claude Code's in a form we do not know. The lock stands, and the line says that the form has changed.
 
@@ -66,7 +69,7 @@ A reason that begins `claude session ` or `claude agent ` and does not end as se
 
 ### 4. What the rules tell a session
 
-A session lifts no lock. §1.2 says, for a worktree whose work has merged: **where it is locked, leave it.** The clean-up removes it once its lock is Claude Code's and released, by section 1. Any other lock, and one that no clean-up can judge, is for a person to lift. A session never runs `git worktree unlock`, nor `remove -f -f`, which git's message offers and which deletes unsaved work. Its tool's own command for leaving a worktree, `ExitWorktree` in Claude Code, stays the way to remove one that it made with `EnterWorktree` in the same session. §1.5, for a worktree it entered and did not make, says the same of a removal that git refuses for a lock.
+A session lifts no lock. §1.2 says, for a worktree whose work has merged: **where it is locked, leave it.** The clean-up removes it once its lock is Claude Code's and released, by section 1. Any other lock, and one that no clean-up can judge, is for a person to lift. A session never runs `git worktree unlock`, nor `remove -f -f`, which git's message offers and which deletes unsaved work. Its tool's own command for leaving a worktree, `ExitWorktree` in Claude Code, stays the way to remove one that it made with `EnterWorktree` in the same session. §1.5, for a worktree it entered and did not make, says the same, and has the session look for a lock before it dehydrates: a locked worktree is left as it is, hydrated.
 
 So a session needs no way to tell whose a lock is. The earlier design gave it one, and four of its five rounds raised a finding on that rule, build-changing in three. The cost is that a worktree under Claude Code's lock stays until its session has ended and someone runs `--reap`.
 
@@ -74,10 +77,11 @@ So a session needs no way to tell whose a lock is. The earlier design gave it on
 
 - **A resumed session** is a new process, so its old locks are released. In a worktree it works in, its process protects it (TD-493). A second worktree that Claude Code locked, a subagent's for instance, is then protected only while a command runs in it. **That is less than today**, when the old lock stands for good. An ended session and one that will be resumed cannot be told apart from outside.
 - **A clean-up run inside a container releases no lock**, as today: it cannot see the host's processes. One run on the host can judge a lock that Claude Code set in a container, by the second number, where both have the repo at the same path. Where only the container has it, a person clears the lock by hand, as today.
+- **WSL2** probably runs each distribution in a set of process numbers of its own (not tried). Then no lock is released there, as today, and the report's line says why.
 - **A virtual machine**, or another machine, that has the repo at the same path is not seen by any of these signs. A lock set there reads as released here, and the other way round, and its processes are not seen either. So any worktree of a session there can be removed while the session works in it, where today its lock keeps it. **That is less than today.**
 - **A container given a clock of its own** has other start times, so a lock set in it reads as released on the host. Its processes are seen there, so a worktree is then protected only while a process works in it.
 
-In each case what can be lost is a worktree with landed work and nothing unsaved.
+In each case the most that can be lost is a worktree with landed work and nothing unsaved.
 
 ### 6. The build
 
@@ -89,7 +93,7 @@ In each case what can be lost is a worktree with landed work and nothing unsaved
 - the comment in `git-hooks/post-merge` that lists the guards; `cadence-changes.md`;
 - `tests/test_reap_worktrees.sh`, whose case 9 holds a worktree by a lock that names process 1 with a start it does not have, and so must name a process that runs; `tests/test_agent_sessions.sh`; and in `tests/test_internals_canary.sh` a test of the warning in section 3.
 
-The suites stand in for the functions that read `/proc` where a case needs a container or hidden processes, and for the test of seeing every process, so that they pass inside a container too. The release tests start a real process as the holder of a lock, end it, and run the clean-up. The cases: each of the two forms, held and released; a number used again with another start; any other reason, and a changed form; a lock that changes, or that is new, between the report and the removal; a session that starts in the worktree between the two; a removal that fails, and one called off after the dehydration; a worktree with no lock, landed and clean, that a clean-up inside a container still removes; a holder in another set of process numbers; and each sign that not every process is seen.
+The suites stand in for the functions that read `/proc` where a case needs a container or hidden processes, and for the test of seeing every process, so that they pass inside a container too. The release tests start a real process as the holder of a lock, end it, and run the clean-up. The cases: each of the two forms, held and released; a number used again with another start; any other reason, and a changed form; a lock that changes, or that is new, between the report and the removal; a session that starts in the worktree between the two; a removal that git refuses, one whose deletion stops part way, and one called off after the dehydration; a worktree with no lock, landed and clean, that a clean-up inside a container still removes; a holder in another set of process numbers; and each sign that not every process is seen.
 
 ## Consequences
 
@@ -98,6 +102,6 @@ The suites stand in for the functions that read `/proc` where a case needs a con
 
 ## Revisit triggers
 
-- Claude Code changes its reason. The lock then reads as any other and is kept, and the report says that the form has changed.
+- Claude Code changes the end of its reason. The lock then reads as any other and is kept, and the report says that the form has changed. A changed beginning is kept too, with no such word.
 - Claude Code releases its own locks when a session ends.
 - A worktree is found removed under a session that was using it.
