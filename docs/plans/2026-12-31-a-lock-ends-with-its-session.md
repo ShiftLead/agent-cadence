@@ -74,7 +74,8 @@ So a session needs no way to tell whose a lock is. The earlier design gave it on
 
 - **A resumed session** is a new process, so its old locks are released. In a worktree it works in, its process protects it (TD-493). A second worktree that Claude Code locked, a subagent's for instance, is then protected only while a command runs in it. **That is less than today**, when the old lock stands for good. An ended session and one that will be resumed cannot be told apart from outside.
 - **A clean-up run inside a container releases no lock**, as today: it cannot see the host's processes. One run on the host can judge a lock that Claude Code set in a container, by the second number, where both have the repo at the same path. Where only the container has it, a person clears the lock by hand, as today.
-- **A virtual machine**, or another machine, that has the repo at the same path is not seen by any of these signs, nor is a container given a clock of its own, whose start times differ. A lock set there reads as released here, and the other way round, and its processes are not seen either. So any worktree of a session there can be removed while the session works in it, where today its lock keeps it. **That is less than today.**
+- **A virtual machine**, or another machine, that has the repo at the same path is not seen by any of these signs. A lock set there reads as released here, and the other way round, and its processes are not seen either. So any worktree of a session there can be removed while the session works in it, where today its lock keeps it. **That is less than today.**
+- **A container given a clock of its own** has other start times, so a lock set in it reads as released on the host. Its processes are seen there, so a worktree is then protected only while a process works in it.
 
 In each case what can be lost is a worktree with landed work and nothing unsaved.
 
