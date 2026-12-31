@@ -179,7 +179,16 @@ if [ -r "$CF" ]; then ok "5c, 5d unreadable: skipped (running as root)"; else
     check "5c an unreadable transcript, and an unreadable session directory, are named" has "$(ls_ --tail 1)" "${want[@]}"
     check "5d ... with --mentioning" has "$(ls_ --roster --mentioning "$O" --tail 1)" "${want[@]}"
 fi
-chmod 700 "$CF" "$GD"
+mv "$HOME/.gemini" "$HOME/.grok" "$TMP/"; chmod 700 "$CF" "$GD" 2>/dev/null; chmod 000 "$CF"; mv "$HOME/.codex" "$TMP/"
+if [ -r "$CF" ]; then ok "5c' skipped (running as root)"; else
+    o=$(ls_ --tail 1); rc=$?; [ $rc = 0 ] && check "5c' the only transcript is unreadable: said, not 'none found'" has "$o" "NOT READ: claude $CF" "0 session(s) printed: none." || bad "5c' rc $rc: $o"
+fi
+chmod 700 "$CF"; mv "$TMP/.gemini" "$TMP/.grok" "$TMP/.codex" "$HOME/"; chmod 700 "$GD"
+CR=$(ls "$HOME"/.codex/sessions/*/*/*/*1.jsonl); chmod 000 "$CR"
+[ -r "$CR" ] && ok "5c'' skipped (running as root)" || check "5c'' an unreadable Codex rollout is named where agents does not list codex" has "$(AGENTS=claude ls_ --tail 1)" "NOT READ: codex $CR"
+chmod 700 "$CR"
+[ "$(PYTHONPATH="$S" python3 -c 'import session_tail as T; from pathlib import Path; print(T.unreadable("claude", Path("/"), [Path("/gone.jsonl")]), T.stores_unread())')" = "[] []" ] \
+    && ok "5d' a file gone meanwhile, and stores that can be read: nothing to say" || bad "5d'"
 
 # --- 5e) the main listing's flags, limits and days hold in this mode
 WT="$(dirname "$CF")--claude-worktrees-w1"; mkdir -p "$WT"
@@ -227,6 +236,14 @@ eq("gemini: a bare patch", read("gemini", g("1", "old"), {"$patch": {"id": "1", 
 eq("gemini: a history set anew", read("gemini", g("1", "old"), {"$set": {"messages": [g("2", "new")]}})[0], [("user (taken back)", "old"), ("user", "new")])
 def todo(i, t): return g(i, "", "gemini", toolCalls=[{"name": "write_todos", "args": {"todos": [{"description": t, "status": "pending"}]}}])
 eq("gemini: a list taken back does not replace one that stands", read("gemini", todo("1", "stands"), todo("2", "gone"), {"$rewindTo": "2"})[1], [("pending", "stands")])
+eq("gemini: of lists all taken back, the last", read("gemini", todo("1", "old"), todo("2", "new"), {"$rewindTo": "1"})[1], [("pending", "new")])
+eq("gemini: a rewind to a message not there takes all back", read("gemini", g("1", "a"), {"$rewindTo": "x"})[0], [("user (taken back)", "a")])
+eq("gemini: a message written again stands", read("gemini", g("1", "a"), {"$rewindTo": "1"}, g("1", "a"))[0], [("user", "a")])
+eq("gemini: ask_user and its answer", read("gemini", g("1", "", "gemini", toolCalls=[{"name": "ask_user", "args": {"questions": Q}, "result": "B"}]))[0], [("agent", ask), ("user", "B")])
+eq("gemini: a plan put up for a yes", read("gemini", g("1", "", "gemini", toolCalls=[{"name": "exit_plan_mode", "args": {"plan_filename": "p.md"}}]))[0], [("agent", "asks for a yes to its plan, in the file p.md")])
+eq("claude: a prompt typed again after a reply is kept", read("claude", queued("go on"), cl("assistant", [{"type": "text", "text": "no"}]), cl("user", "go on"))[0], [("user", "go on"), ("agent", "no"), ("user", "go on")])
+eq("claude: a queued prompt's record is left out once", read("claude", queued("x"), cl("user", "x"), cl("user", "x"))[0], [("user", "x")] * 2)
+eq("claude: another agent's message is not the user's", [w for w, _ in read("claude", queued("<agent-message from=a>hi"), cl("user", "<cross-session-message>yo"))[0]], ["another agent"] * 2)
 eq("gemini: ask_user", read("gemini", g("1", "", "gemini", toolCalls=[{"name": "ask_user", "args": {"questions": Q}}]))[0], [("agent", ask)])
 def cx(kind, **p): return {"type": kind, "payload": p}
 eq("codex: the closing message where it is the only copy", read("codex", cx("event_msg", type="task_complete", last_agent_message="end"))[0], [("agent", "end")])
@@ -237,6 +254,8 @@ eq("codex: a question and its answer", read("codex", cx("response_item", type="f
 def gk(kind, **u): return {"params": {"update": {"sessionUpdate": kind, **u}}}
 eq("grok: a question and its answer", read("grok", gk("tool_call", toolCallId="c", title="ask_user_question", rawInput={"questions": Q}),
    gk("tool_call_update", toolCallId="c", status="completed", rawOutput={"picked": "B"}))[0], [("agent", ask), ("user", '{"picked": "B"}')])
+eq("grok: a plan put up, not yet answered", read("grok", gk("tool_call", toolCallId="c", title="exit_plan_mode", rawInput={}),
+   gk("tool_call_update", toolCallId="c", status="in_progress", rawOutput={"x": 1}))[0], [("agent", "asks for a yes to its plan")])
 read("claude", cl("user", "half \ud83d pair"), use("TodoWrite", todos=[{"content": "c", "status": "cancelled"}, {"content": "p", "status": "pending"}]))
 lines = T.tail_lines("claude", f, 5)
 eq("half a surrogate pair can be printed", "\n".join(lines).encode() != b"" and "  | half ? pair" in lines, True)

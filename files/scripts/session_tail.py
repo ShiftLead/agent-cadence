@@ -12,19 +12,21 @@ tool, or a plan it puts up for approval, is a message of the agent's, and what c
 
 - claude: TodoWrite's list, and TaskCreate / TaskUpdate, the list that replaced it. A reply the API
   refused is an assistant record marked isApiErrorMessage. A prompt typed while a turn ran is an attachment,
-  `queued_command`, and most often a user record as well: it is printed once.
+  `queued_command`, and most often a user record as well: it is printed once where no reply is between
+  the two. Another agent's message comes the same ways, and is not marked as the user's.
 - gemini (0.68.0's own reader and a live run, 2026-12-31): a message is written again, whole, under its
   id as it grows, and `$patch` changes one in place or gives the messages a new order. `write_todos`
   carries its whole list each time. `$rewindTo`, `$patch`'s removeIds and a `$set` of the messages take
   messages back: those are kept and marked *taken back*, since a run that is stopped rewinds the prompt it
   had not answered, which is just what a sweep looks for.
+  exit_plan_mode names the plan's file, read off its source and not seen live.
   The experimental tracker keeps its tasks outside the session, and they are not read.
 - codex: update_plan's whole list each time, as a call of its own. No plan was seen live. The code
   mode of 0.163.0 runs every tool from the JavaScript of an `exec` call, so a plan made there is given
   as that call's text. Its request_user_input was not seen live either.
 - grok (1.0.92, a live run, 2026-12-31): a `plan` update with the whole list each time; a `retry_state`
   of `failed` or `exhausted` is a prompt that got only an error. ask_user_question is read by the tool's own
-  definition; no question was seen live.
+  definition, and exit_plan_mode by its name alone: neither was seen live.
 
 Stdlib only; imported by list_sessions.py.
 """
@@ -39,12 +41,17 @@ from pathlib import Path
 from agent_sessions import (
     CODEX_PREAMBLE_RE,
     GEMINI_PREAMBLE,
+    _claude_dirs,
     _codex_text,
+    _codex_unreadable,
+    _gemini_dir,
     _gemini_text,
     _grok_text,
+    _unreadable,
+    grok_groups,
 )
 
-USER, AGENT, ERROR = "user", "agent", "error"
+USER, AGENT, ERROR, OTHER = "user", "agent", "error", "another agent"
 DONE = {"completed", "cancelled"}
 
 
@@ -95,7 +102,7 @@ def _records(path: Path, *marks: str) -> Iterator[dict]:
                 yield obj
 
 
-def _asked(args: dict) -> str:
+def _asked(args: dict, name: str = "") -> str:
     """The questions a tool call puts to the person, each with its options, or the plan it asks them to approve; ""
     where it does neither."""
     out = []
@@ -104,6 +111,8 @@ def _asked(args: dict) -> str:
         out += [f"  - {o.get('label') or ''}" for o in _dicts(q.get("options"))]
     if args.get("plan") and isinstance(args["plan"], str):
         out.append(f"asks for a yes to this plan:\n{args['plan']}")
+    elif name == "exit_plan_mode":
+        out.append(f"asks for a yes to its plan{', in the file ' + str(args['plan_filename']) if args.get('plan_filename') else ''}")
     return "\n".join(out)
 
 
@@ -178,7 +187,24 @@ def _claude_queued(rec: dict) -> str:
     if a.get("type") != "queued_command" or a.get("commandMode") != "prompt":
         return ""
     prompt = a.get("prompt")
-    return prompt if isinstance(prompt, str) else _codex_text(prompt)
+    text = prompt if isinstance(prompt, str) else _codex_text(prompt)
+    return "" if is_harness_noise(text) else text
+
+
+def _claude_said(out: Tail, text: str, queued: "set[str] | None" = None) -> bool:
+    """Add a prompt, unless it is the second record of one typed mid-turn. `queued` holds the prompts printed from
+    their attachment, and is given for a user record; None says this is the attachment.
+    True where it was added."""
+    who = OTHER if re.match(r"\s*<(agent-message|cross-session-message)\b", text) else USER
+    since = 0  # the messages since the last reply, among which the other record is
+    while since < len(out.messages) and out.messages[-1 - since][0] in (USER, OTHER):
+        since += 1
+    if (who, text) in out.messages[len(out.messages) - since:] and (queued is None or text in queued):
+        if queued is not None:
+            queued.discard(text)
+        return False
+    out.say(who, text)
+    return True
 
 
 def _claude_calls(out: Tail, rec: dict, blocks: list[dict], tasks: _ClaudeTasks, asked: set[str]) -> None:
@@ -198,7 +224,7 @@ def _claude_calls(out: Tail, rec: dict, blocks: list[dict], tasks: _ClaudeTasks,
 def _claude(path: Path) -> Tail:
     out, tasks = Tail(), _ClaudeTasks()
     asked: set[str] = set()   # the calls that put something to the person
-    queued: set[str] = set()  # the prompts printed from their attachment, whose user record may follow
+    queued: set[str] = set()
     for rec in _records(path, '"type":"user"', '"type":"assistant"', '"queued_command"'):
         if rec.get("isSidechain") or rec.get("isMeta") or rec.get("isCompactSummary"):
             continue
@@ -206,15 +232,12 @@ def _claude(path: Path) -> Tail:
         blocks = [{"type": "text", "text": content}] if isinstance(content, str) else _dicts(content)
         text = "\n".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text")
         waiting = _claude_queued(rec)
-        if waiting and (USER, waiting) not in out.messages[-10:]:
-            out.say(USER, waiting)
+        if waiting and _claude_said(out, waiting):
             queued.add(waiting)
         elif rec.get("type") == "assistant":
             out.say(ERROR if rec.get("isApiErrorMessage") else AGENT, text)
-        elif rec.get("type") == "user" and text in queued:
-            queued.discard(text)
         elif rec.get("type") == "user" and not is_harness_noise(text):
-            out.say(USER, text)
+            _claude_said(out, text, queued)
         _claude_calls(out, rec, blocks, tasks, asked)
     out.steps = tasks.steps()
     return out
@@ -259,19 +282,20 @@ class _GeminiChat:
                 self.put(m)
 
 
-def _gemini_calls(out: Tail, m: dict, back: str) -> None:
+def _gemini_calls(out: Tail, m: dict, back: str, lists: dict[str, list[Step]]) -> None:
     for call in _dicts(m.get("toolCalls")):
         args = _dict(call.get("args"))
-        if call.get("name") == "write_todos" and not (back and out.steps):  # a list taken back stands only alone
-            out.steps = _steps(args.get("todos"), "description")
-        elif call.get("name") == "ask_user":
-            out.say(AGENT + back, _asked(args))
+        if call.get("name") == "write_todos":
+            lists[back] = _steps(args.get("todos"), "description")
+        elif call.get("name") in ("ask_user", "exit_plan_mode"):
+            out.say(AGENT + back, _asked(args, str(call["name"])))
             if call.get("result"):
                 out.say(USER + back, _plain(call["result"]))
 
 
 def _gemini(path: Path) -> Tail:
     out, who, chat = Tail(), {"user": USER, "gemini": AGENT, "error": ERROR}, _GeminiChat()
+    lists: dict[str, list[Step]] = {}  # the last step list that stands (""), and the last one taken back
     for rec in _records(path):
         chat.read(rec)
     for i, m in chat.messages.items():
@@ -282,7 +306,8 @@ def _gemini(path: Path) -> Tail:
         text = _gemini_text(content)
         if m.get("type") in who and not text.lstrip().startswith(GEMINI_PREAMBLE):
             out.say(who[m["type"]] + back, text)
-        _gemini_calls(out, m, back)
+        _gemini_calls(out, m, back, lists)
+    out.steps = lists.get("") or next(iter(lists.values()), [])
     return out
 
 
@@ -346,9 +371,9 @@ def _codex(path: Path) -> Tail:
 def _grok_call(out: Tail, up: dict, asked: set[str]) -> None:
     """A tool call that asks the person something, or the answer to one."""
     call = str(up.get("toolCallId"))
-    if up.get("sessionUpdate") == "tool_call" and up.get("title") == "ask_user_question":
+    if up.get("sessionUpdate") == "tool_call" and up.get("title") in ("ask_user_question", "exit_plan_mode"):
         asked.add(call)
-        out.say(AGENT, _asked(_dict(up.get("rawInput"))))
+        out.say(AGENT, _asked(_dict(up.get("rawInput")), str(up["title"])))
     elif call in asked and up.get("status") in ("completed", "failed"):
         out.say(USER, _grok_text(up.get("content")) or _plain(up.get("rawOutput")))
 
@@ -385,6 +410,14 @@ def read_tail(tool: str, path: Path) -> Tail:
     if tool not in READERS:
         raise ValueError(f"no reader for {tool}'s messages")
     return READERS[tool](path)
+
+
+def stores_unread() -> list[str]:
+    """Each tool whose transcripts are there and cannot all be found, with why. history_dirs() says it only of a tool
+    the repo lists; a tool that is not installed ("no <its folder>") is nothing to say here."""
+    stores = {"claude": _claude_dirs("projects")[1], "codex": _codex_unreadable(),
+              "gemini": _unreadable(_gemini_dir("tmp")), "grok": grok_groups()[1]}
+    return [f"{tool} {why}" for tool, why in stores.items() if why and not why.startswith("no ")]
 
 
 def unreadable(tool: str, d: Path, files: list[Path]) -> list[str]:

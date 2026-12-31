@@ -78,7 +78,7 @@ from nudge_user_attention import (
     declares_moved,  # the one reading of what a moved repo is (TD-438)
     read_registry,  # the roster's one parser (TD-366)
 )
-from session_tail import is_harness_noise, tail_lines, unreadable
+from session_tail import is_harness_noise, stores_unread, tail_lines, unreadable
 
 
 def short_path(p: Path) -> str:
@@ -615,7 +615,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     missing = []
     moved: list[Path] = []   # the repos asked for whose questions are on the ledger (TD-438)
     blind: list[str] = []
-    unread: list[str] = []   # --tail: the transcripts there and not readable (TD-510)
+    unread = stores_unread() if args.tail else []   # the transcripts there and not readable (TD-510)
     for repo in repos + elsewhere:
         if repo not in elsewhere and declares_moved(repo / "docs" / "ledger"):
             moved.append(repo)   # before the look for transcripts: a session of another repo may have asked here
