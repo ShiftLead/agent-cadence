@@ -6,7 +6,7 @@
 # rewritten one level down, a link to it from another ledger file repointed and staged, one from outside
 # the ledger named; reopen moves it back, links one level up; --dropped archives as Dropped and is
 # refused while an entry is Blocked by it;
-# archiving again leaves one **Resolved:** section; --superseded-by keeps the Fix; a parent with an open
+# archiving again leaves one **Resolved:** section; --what-was-done writes the summary and its Log line (TD-431); --superseded-by keeps the Fix; a parent with an open
 # part is refused, as is an archived entry archived again or an open one reopened; renumber takes its id
 # from the counter, moves the file, rewrites its dependents' Blocked by and Part of (in ledger/ and
 # archive/) and the rank file,
@@ -180,6 +180,55 @@ f="$L4/archive/TD-002.md"
   && ok "--dropped archives the entry Dropped" || bad "dropped (rc=$rc): $(cat "$TMP/err") $(cat "$f" 2>/dev/null)"
 (cd "$TMP/w4" && python3 "$LEDGER_PY" archive TD-001 --why x --dropped --superseded-by TD-002) >/dev/null 2>&1; rc=$?
 [ $rc -eq 2 ] && ok "--dropped and --superseded-by together are a usage error" || bad "dropped+superseded (rc=$rc)"
+
+# --- 8) archive --what-was-done (TD-431): the section and the Log line that dates it, in the archive's one write; each
+# refusal writes nothing; with no option the archived file is what it was.
+rm -rf "$TMP/o5" "$TMP/w5" "$TMP/seed"; git init -q --bare -b main "$TMP/o5"; git init -q -b main "$TMP/seed"
+L5="$TMP/seed/docs/ledger"; mkdir -p "$L5"; printf '# Ledger\n\nLedgerboard: 2\n' > "$L5/README.md"
+for n in 1 2 3 4 5; do printf '## TD-00%s: entry %s\n\n**Priority:** Low\n**Status:** Open\n\n**Why:** the reason.\n\n**Fix:** do it.\n' $n $n > "$L5/TD-00$n.md"; done
+printf '\n**What was done:** old words.\n' | tee -a "$L5/TD-003.md" >> "$L5/TD-005.md"
+git -C "$TMP/seed" add -A; git -C "$TMP/seed" commit -qm seed; git -C "$TMP/seed" push -q "$TMP/o5" main; git clone -q "$TMP/o5" "$TMP/w5"
+L5="$TMP/w5/docs/ledger"; A5="$L5/archive"
+l5() { (cd "$TMP/w5" && python3 "$LEDGER_PY" "$@"); }
+summarized() {  # <file> <the section's first line>: its Why, section, Resolved line and both Log lines, the section once
+  grep -qxF '**Why:** the reason.' "$1" && grep -qxF "**What was done:** $2" "$1" && [ "$(grep -c '^\*\*What was done:' "$1")" = 1 ] \
+    && grep -qx "\*\*Resolved:\*\* $TODAY (PR #7) — tests/x.sh" "$1" && grep -qx -- "- $TODAY: archived: Resolved — built it" "$1" \
+    && grep -qx -- "- $TODAY: what was done written" "$1"; }
+arch5() { l5 archive "$1" --why "built it" --pr 7 --pointer tests/x.sh "${@:2}" 2>"$TMP/err"; }
+printf 'A basket follows the shopper.\n\nNot done: the old baskets, which TD-004 has.\n' > "$TMP/done.md"
+arch5 TD-001 --what-was-done "$TMP/done.md" >/dev/null; rc=$?
+[ $rc -eq 0 ] && summarized "$A5/TD-001.md" 'A basket follows the shopper.' && grep -qxF 'Not done: the old baskets, which TD-004 has.' "$A5/TD-001.md" \
+  && [ ! -e "$L5/TD-001.md" ] && git -C "$TMP/w5" diff --quiet \
+  && ok "archive --what-was-done FILE writes the section, its Not done: paragraph and its Log line with the archive" \
+  || bad "what-was-done file (rc=$rc): $(cat "$TMP/err") $(cat "$A5/TD-001.md" 2>/dev/null)"
+python3 -c 'print(" ".join(["word"] * 90))' > "$TMP/90"; python3 -c 'print(" ".join(["word"] * 91))' > "$TMP/91"
+arch5 TD-002 --what-was-done - < "$TMP/90" >/dev/null; rc=$?
+[ $rc -eq 0 ] && summarized "$A5/TD-002.md" "$(cat "$TMP/90")" && ok "archive --what-was-done - reads standard input, and 90 words are kept" \
+  || bad "what-was-done stdin (rc=$rc): $(cat "$TMP/err")"
+cp "$L5/TD-003.md" "$TMP/td3"; : > "$TMP/none"; printf ' \n\n' > "$TMP/blank"
+nothing5() {  # <label> <words the refusal says> <archive args…>
+  arch5 TD-003 "${@:3}" >/dev/null; rc=$?
+  [ $rc -eq 2 ] && grep -qF -- "$2" "$TMP/err" && ! grep -q Traceback "$TMP/err" && cmp -s "$L5/TD-003.md" "$TMP/td3" && [ ! -e "$A5/TD-003.md" ] \
+    && ok "archive --what-was-done: $1 is refused, writing nothing" || bad "$1 (rc=$rc): $(cat "$TMP/err")"; }
+nothing5 "an empty text" "is empty" --what-was-done "$TMP/none"
+nothing5 "a text of white space" "is empty" --what-was-done "$TMP/blank"
+nothing5 "a text of 91 words" "is 91 words" --what-was-done "$TMP/91"
+nothing5 "a file that cannot be read" "cannot read" --what-was-done "$TMP/no-such"
+nothing5 "the option beside --dropped" "not with --dropped" --dropped --what-was-done "$TMP/done.md"
+nothing5 "the option beside --superseded-by" "not with --dropped" --superseded-by TD-004 --what-was-done "$TMP/done.md"
+printf 'New words.\n\n**Fix:** a section of its own.\n' > "$TMP/lead"
+arch5 TD-003 --what-was-done "$TMP/lead" >/dev/null; rc=$?
+[ $rc -eq 1 ] && grep -q 'nothing was written' "$TMP/err" && cmp -s "$L5/TD-003.md" "$TMP/td3" && [ ! -e "$A5/TD-003.md" ] \
+  && ok "words that would open another section are the writer's to refuse, writing nothing" || bad "a lead in the words (rc=$rc): $(cat "$TMP/err")"
+arch5 TD-003 --what-was-done "$TMP/done.md" >/dev/null; rc=$?
+[ $rc -eq 0 ] && summarized "$A5/TD-003.md" 'A basket follows the shopper.' && ! grep -q 'old words' "$A5/TD-003.md" \
+  && ok "a section the entry held is replaced" || bad "replace (rc=$rc): $(cat "$TMP/err") $(cat "$A5/TD-003.md" 2>/dev/null)"
+arch5 TD-004 >/dev/null; r4=$?; arch5 TD-005 >/dev/null; r5=$?
+printf '## TD-004: entry 4\n\n**Priority:** Low\n**Status:** Resolved %s\n\n**Why:** the reason.\n\n**Resolved:** %s (PR #7) — tests/x.sh\n\n**Log:**\n- %s: archived: Resolved — built it\n' "$TODAY" "$TODAY" "$TODAY" > "$TMP/want4"
+[ $r4 -eq 0 ] && cmp -s "$A5/TD-004.md" "$TMP/want4" && [ $r5 -eq 0 ] && grep -qxF '**What was done:** old words.' "$A5/TD-005.md" \
+  && ! grep -q 'what was done written' "$A5/TD-005.md" \
+  && ok "with no option the archived file is as it was, a section it held kept" || bad "no option (rc=$r4 $r5): $(cat "$A5/TD-004.md" "$A5/TD-005.md")"
+c=$(l5 --check 2>&1) && ok "the ledger passes --check with the summaries" || bad "check with summaries: $c"
 
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

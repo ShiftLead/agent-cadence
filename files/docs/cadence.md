@@ -129,7 +129,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - **A conflict at the archive's tail:** keep both entries, in number order.
   - **Rebase the branch right before the merge.** In a split ledger this matters more, since a command rewrites the whole entry file: where two PRs touched one entry, take the other side's file and redo your own change with the command, never merge the entry's text by hand.
 - **§2.6** **Move a finished entry to the archive, with `ledger.py archive` where the ledger is a directory; the live ledger holds open work only.** In a split ledger:
-  - `ledger.py archive TD-n --why "…" [--pr N] [--pointer "…"] [--as-is] [--superseded-by TD-n | --dropped]` writes the archived form (§2.8), moves the file to `docs/ledger/archive/` and repoints the ledger's links to it. It names each link from outside the ledger, for you to fix. It refuses a parent with an open part and, in a moved repo (§3.3), an entry with a question or a step the person has not answered: a step found done is closed by `found` (§3.5.9), and any other gate is theirs.
+  - `ledger.py archive TD-n --why "…" [--what-was-done FILE|-] [--pr N] [--pointer "…"] [--as-is] [--superseded-by TD-n | --dropped]` writes the archived form (§2.8), moves the file to `docs/ledger/archive/` and repoints the ledger's links to it. It names each link from outside the ledger, for you to fix. It refuses a parent with an open part and, in a moved repo (§3.3), an entry with a question or a step the person has not answered: a step found done is closed by `found` (§3.5.9), and any other gate is theirs.
   - `ledger.py reopen TD-n --why "…"` is the reverse. Neither commits.
 
   In a one-file ledger, move the whole body to the end of `docs/technical_debt_archive.md` *and delete its summary row*: no `Resolved (archived)` rows, no hand-kept list of retired IDs.
@@ -138,6 +138,13 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - **Resolved:** the Fix is replaced by one line, `**Resolved:** YYYY-MM-DD (PR #n) — <pointer>`, the pointer naming the doc, test or code that now carries the lasting content. With nothing lasting to promote, archive it as it is (`--as-is`): the Fix stays, with the line after it.
   - **Superseded** (`--superseded-by TD-n`): an entry overtaken by another is archived, not left open. First write into TD-n whatever it still asked for that TD-n does not cover, so that no requirement is lost. Its Why and Fix stay as written.
   - **Dropped** (`--dropped`): no longer needed, and nothing replaces it. Refused while another entry is Blocked by it: rewire that one first.
+
+  **A session that archives an entry as Resolved writes its *What was done* section in the same pull request:** at most 90 plain words for the person, who reads them in place of the pull request. `ledger.py archive --what-was-done FILE|-` writes it with the archive, and the Log line *what was done written*; in a one-file ledger, write both by hand. In this order:
+  1. what is different now, as the person meets it, the first sentence standing alone;
+  2. what they will notice, or that they will notice nothing, and why it was done;
+  3. only where something asked for was not done, a paragraph that opens *Not done:* and names the entry that has it now, if one does.
+
+  It names no file, function, path or pull request number, and does not repeat the title or say how the work was checked. It stands beside the `**Resolved:**` line and the Log's, which stay as they are. An entry *Dropped* or *Superseded* needs none, nor does a design that has a synopsis (§4.8.9), which is its summary already. Entries archived before this rule are left as they are. No check fails for a missing one: whether it is there, true and plain is the reviewer's to judge.
 
   **A PR number is the forge's:** write one into the ledger, a doc or a PR body only after the forge returned it (the URL `gh pr create` prints), never as the next number you expect.
 
