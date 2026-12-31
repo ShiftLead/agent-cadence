@@ -310,7 +310,8 @@ out=$(run_guard "$R")
 grep -q "memory file(s) in the default fallback" <<< "$out" \
   && ok "TD-095: an unreadable agents setting fails safe (the Claude checks run)" || bad "td095 unreadable: $out"
 
-# --- TD-140: a memory [[link]] names the target's name: slug; check #7 warns (never fails) otherwise
+# --- TD-140: a memory [[link]] names the target's name: slug; check #7 warns (never fails) where it names a file.
+#     TD-502: a link that names nothing is a memory not yet written: no warning, a run by hand names it, the hook does not
 R="$TMP/links"; mkrepo "$R"; M="$R/docs/claude-memory"; mkdir -p "$M"
 printf -- '- [A](feedback_alpha_rule.md)\n' > "$M/MEMORY.md"
 printf -- '---\nname: alpha-rule\ndescription: a\n---\nSee [[beta-rule]].\n' > "$M/feedback_alpha_rule.md"
@@ -321,12 +322,47 @@ out=$(run_guard "$R"); rc=$?
 printf -- '---\nname: gamma-rule\ndescription: c\n---\nSee [[feedback_alpha_rule]] and [[delta-rule]].\n' > "$M/feedback_gamma_rule.md"
 git -C "$R" add -A && git -C "$R" commit -qm mem2
 out=$(run_guard "$R"); rc=$?
-[ $rc = 0 ] && grep -q "2 memory link(s) match no memory's name:" <<< "$out" \
+[ $rc = 0 ] && grep -q "1 memory link(s) match no memory's name:" <<< "$out" \
   && grep -qF "feedback_gamma_rule.md: [[feedback_alpha_rule]] names a file — use its name: [[alpha-rule]]" <<< "$out" \
-  && grep -qF "feedback_gamma_rule.md: [[delta-rule]] is no memory's name: (a memory not yet written is fine" <<< "$out" \
-  && ok "TD-140: a filename link names its slug; a dangling link is named, never a failure (exit 0)" || bad "td140 bad links rc=$rc: $out"
-grep -q "memory link" <<< "$(HOME="$FAKEHOME" XDG_CONFIG_HOME="$TMP/xdg" CLAUDE_PROJECT_DIR="$R" bash "$GUARD" --hook 2>&1)" \
-  && ok "TD-140: the warning reaches the SessionStart hook's output" || bad "td140 hook"
+  && ok "TD-140: a filename link names its slug, never a failure (exit 0)" || bad "td140 bad links rc=$rc: $out"
+unwritten() { grep -q "^ℹ $1 memory link(s) to a memory not yet written.*: feedback_gamma_rule.md: \[\[delta-rule\]\]" <<< "$out"; }
+unwritten 1 && ! grep "•" <<< "$out" | grep -q "delta-rule" && ! grep -q "^OK:" <<< "$out" \
+  && ok "TD-502: beside a warning, a run by hand names the unwritten link on a line of its own" || bad "td502 by hand, warned: $out"
+hook() { HOME="$FAKEHOME" XDG_CONFIG_HOME="$TMP/xdg" CLAUDE_PROJECT_DIR="$R" bash "$GUARD" --hook 2>&1; }
+out=$(hook)
+grep -qF "[[feedback_alpha_rule]] names a file — use its name: [[alpha-rule]]" <<< "$out" && ! grep -q "delta-rule\|not yet written" <<< "$out" \
+  && ok "TD-140, TD-502: the warning reaches the SessionStart hook's output, the unwritten link does not" || bad "td140 hook: $out"
+printf -- '---\nname: gamma-rule\ndescription: c\n---\nSee [[delta-rule]], [[e1]], [[e2]], [[e3]], [[e4]] and [[e5]].\n' > "$M/feedback_gamma_rule.md"
+git -C "$R" add -A && git -C "$R" commit -qm mem3
+out=$(run_guard "$R"); rc=$?
+[ $rc = 0 ] && grep -q "^OK: 4 memory files" <<< "$out" && unwritten 6 && grep -qF "[[e5]]" <<< "$out" && ! grep -q "⚠️" <<< "$out" \
+  && ok "TD-502: unwritten links alone: a run by hand prints OK: and names every one" || bad "td502 by hand, ok rc=$rc: $out"
+out=$(hook); rc=$?
+[ $rc = 0 ] && [ -z "$out" ] && ok "TD-502: unwritten links alone: the hook prints nothing" || bad "td502 hook rc=$rc: $out"
+printf 'No frontmatter.\n' > "$M/feedback_epsilon.md"
+printf -- '---\nname: gamma-rule\ndescription: c\n---\nSee [[feedback_epsilon]] and [[MEMORY]].\n' > "$M/feedback_gamma_rule.md"
+git -C "$R" add -A && git -C "$R" commit -qm mem4
+for out in "$(run_guard "$R")" "$(hook)"; do
+  grep -qF "[[feedback_epsilon]] names a file with no name: this check can read — give feedback_epsilon.md a name:" <<< "$out" \
+    && grep -qF "[[MEMORY]] names the index" <<< "$out" && ! grep -q "not yet written" <<< "$out" \
+    && ok "TD-502: a link to a file with no name: is warned of, saying the file needs one; one to the index is not told that" || bad "td502 no name: $out"
+done
+printf -- '---\nname: epsilon\n---\n' > "$M/feedback_epsilon.md"; git -C "$R" add -A && git -C "$R" commit -qm mem5
+out=$(run_guard "$R")
+grep -qF "use its name: [[epsilon]]" <<< "$out" && ! grep -q "^ℹ" <<< "$out" \
+  && ok "TD-502: a warning with no unwritten link: no ℹ line" || bad "td502 no note: $out"
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$M/feedback_epsilon.md"; out=$(run_guard "$R"); chmod 644 "$M/feedback_epsilon.md"
+  grep -qF "[[feedback_epsilon]] names a file with no name: this check can read" <<< "$out" \
+    && ok "TD-502: a linked file that cannot be read is warned of, never called unwritten" || bad "td502 unreadable: $out"
+fi
+# a file name with a newline, or with bytes that are no UTF-8 (not every filesystem takes one), loses neither line
+printf 'See [[feedback_epsilon]] and [[z1]].\n' > "$M/a"$'\n'"b.md"
+{ printf 'See [[z2]].\n' > "$M/z"$'\xff'".md"; } 2>/dev/null
+out=$(run_guard "$R")
+grep "•" <<< "$out" | grep -qF "a b.md: [[feedback_epsilon]] names a file — use its name: [[epsilon]]" \
+  && grep "^ℹ" <<< "$out" | grep -qF "a b.md: [[z1]]" \
+  && ok "TD-502: an odd file name costs neither the warning nor the note" || bad "td502 odd names: $out"
 
 
 # --- TD-491: a second login (CLAUDE_CONFIG_DIR) keeps its user settings and its fallback memory in its own folder.

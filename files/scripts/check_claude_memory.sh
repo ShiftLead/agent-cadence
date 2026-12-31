@@ -20,8 +20,9 @@
 #      Skipped in a cloud session (CLAUDE_CODE_REMOTE=true), which gets one note instead (TD-063).
 #   4. The memory directory isn't version-controlled at all (autoMemoryDirectory
 #      points outside any git repo) → memory is machine-local and dies with it.
-#   5. A memory's [[link]] that names no memory's `name:` slug — most often a filename
-#      written for the slug — fails silently: the reader never finds the target (check #7).
+#   5. A memory's [[link]] that names a file and not its `name:` slug, or a file that has
+#      no `name:`, fails silently: the reader never finds the target (check #7). A link that
+#      names nothing here is a memory not yet written, which is allowed: no warning (TD-502).
 #
 # 1 (and the setting checks, #0) is Claude Code's alone: it runs only while `claude` is
 # in the `agents` setting (TD-095, cadence.md §7.2). 2–4, #6 and #7 run for every tool.
@@ -39,7 +40,8 @@
 # the directory the setting names.
 #
 # Usage:
-#   scripts/check_claude_memory.sh          # standalone: prints OK or warnings
+#   scripts/check_claude_memory.sh          # standalone: prints OK or warnings, then an ℹ line
+#                                           # naming each link to a memory not yet written
 #   scripts/check_claude_memory.sh --hook   # SessionStart hook: stdout → session context
 #
 # As a SessionStart hook its stdout is injected into the session (exit 0, non-blocking),
@@ -550,13 +552,16 @@ fi
 # 7) Memory links (TD-140, cadence.md §7.1): a `[[x]]` in a memory names the target's
 #    frontmatter `name:` slug. Filenames are underscored and slugs hyphenated, so a link
 #    "fixed" into a filename breaks silently — the reader just never finds the memory.
-#    Warn (never fail) for each link that is no memory's name:, saying the slug when it
-#    names an existing file; a link to a memory not yet written is allowed, so it is
-#    named as such, not as an error. Cost: a grep, then one python spawn only when some
+#    Warn (never fail) for each link that names an existing file, saying its slug, or that
+#    it needs a name:. A link that names nothing is a memory not yet written, which is
+#    allowed: no warning, and nothing in the hook, but a run by hand names each one, since
+#    it may be a misspelled slug (TD-502). Cost: a grep, then one python spawn only when some
 #    memory holds a `[[` (the common path pays no spawn). Fenced and inline code is skipped.
+unwritten_note=""
 if [ -d "$MEM_DIR" ] && command -v python3 >/dev/null 2>&1 \
    && grep -lsq -F '[[' "$MEM_DIR"/*.md 2>/dev/null; then
-  link_warn=$(python3 - "$MEM_DIR" <<'PY' 2>/dev/null
+  # the program prints two lines, either of them empty: the warning, then the note
+  link_out=$(python3 - "$MEM_DIR" <<'PY' 2>/dev/null
 import os, re, sys
 d = sys.argv[1]
 names, stems, texts = {}, {}, {}
@@ -566,6 +571,7 @@ for f in sorted(os.listdir(d)):
     try:
         t = open(os.path.join(d, f), encoding="utf-8", errors="replace").read()
     except OSError:
+        stems[f[:-3]] = None  # the file is there, so a link to it is not to one unwritten
         continue
     texts[f] = t
     m = re.match(r"﻿?---\r?\n(.*?)\r?\n---", t, re.S)
@@ -579,7 +585,7 @@ for f in sorted(os.listdir(d)):
     if n:
         names[n] = f
     stems[f[:-3]] = n
-bad = []
+bad, unwritten = [], []
 for f, t in texts.items():
     t = re.sub(r"```.*?```", "", t, flags=re.S)
     t = re.sub(r"`[^`\n]*`", "", t)
@@ -588,17 +594,31 @@ for f, t in texts.items():
         if x in names:
             continue
         stem = x[:-3] if x.endswith(".md") else x
-        if stem in stems and stems[stem]:
+        if stem not in stems:
+            unwritten.append(f"{f}: [[{x}]]")
+        elif stems[stem]:
             bad.append(f"{f}: [[{x}]] names a file — use its name: [[{stems[stem]}]]")
+        elif stem == "MEMORY":
+            bad.append(f"{f}: [[{x}]] names the index, which is no memory — link the memory itself")
         else:
-            bad.append(f"{f}: [[{x}]] is no memory's name: (a memory not yet written is fine; else fix the slug)")
+            bad.append(f"{f}: [[{x}]] names a file with no name: this check can read — give {stem}.md a name: and link that")
+warning = note = ""
 if bad:
     more = f" (+{len(bad) - 5} more)" if len(bad) > 5 else ""
-    print(f"{len(bad)} memory link(s) match no memory's name: — " + "; ".join(bad[:5]) + more
-          + ". A [[link]] names the target's frontmatter name:, never its filename (cadence.md §7.1).")
+    warning = (f"{len(bad)} memory link(s) match no memory's name: — " + "; ".join(bad[:5]) + more
+               + ". A [[link]] names the target's frontmatter name:, never its filename (cadence.md §7.1).")
+if unwritten:
+    note = (f"{len(unwritten)} memory link(s) to a memory not yet written, which is allowed (cadence.md §7.1); "
+            "if one should name a memory that exists, fix its slug: " + "; ".join(unwritten))
+# an odd file name costs its own letters, never the two lines: a newline in one is a space, what cannot be printed a ?
+sys.stdout.reconfigure(errors="replace")
+for line in (warning, note):
+    print(line.replace("\n", " "))
 PY
-  ) || link_warn=""
+  ) || link_out=""
+  link_warn=${link_out%%$'\n'*}
   [ -n "$link_warn" ] && warns+=("$link_warn")
+  case "$link_out" in *$'\n'*) unwritten_note=${link_out#*$'\n'} ;; esac
 fi
 
 [ -n "$cloud_note" ] && echo "ℹ $cloud_note"
@@ -608,10 +628,12 @@ if [ "${#warns[@]}" -eq 0 ]; then
     fallback_ok="no strays in fallback"
     [ "$CLAUDE_LISTED" = 0 ] && fallback_ok="no fallback check (Claude Code is not in agents)"
     echo "OK: $n memory files tracked in $MEM_DIR${mem_setting_src:+ (autoMemoryDirectory from $mem_setting_src)}; $fallback_ok; clean working tree; per-clone guards enabled."
+    [ -n "$unwritten_note" ] && echo "ℹ $unwritten_note"
   fi
   exit 0
 fi
 
 echo "⚠️  Claude auto-memory check found issue(s):"
 for w in "${warns[@]}"; do echo "  • $w"; done
+[ "$HOOK_MODE" -eq 0 ] && [ -n "$unwritten_note" ] && echo "ℹ $unwritten_note"
 exit 0

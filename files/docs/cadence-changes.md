@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-30 — The memory check no longer warns about a link to a memory not yet written
+Do: leave such a link; the session-start check says nothing of it. Run by hand, `check_claude_memory.sh` names each on an `ℹ` line after its `OK:` or its warnings: look there for a misspelled slug. Where it says a linked file has no `name:`, give the file one and link that.
+See: cadence.md §7.1; `scripts/check_claude_memory.sh` check #7; TD-502.
+
 ## 2026-12-30 — The merge check says so where it could not fetch the default branch, in place of a plain n/a
 Do: where the `board`, `gates`, `sources`, `person` or `reach` row reads *unknown*, or a row says *git fetch origin failed*, put the fetch right and run the check again before you merge: the clone may be too old to show a file the pull request moves away.
 See: cadence.md §3.4.1, §3.4.7; `check_cadence.py --help`; TD-501.
