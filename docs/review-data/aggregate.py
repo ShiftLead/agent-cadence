@@ -10,17 +10,21 @@ import json
 import os
 import statistics as st
 from collections import Counter
+from collections.abc import Sequence
+from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = json.load(open(os.path.join(HERE, "design-rounds.json")))
+# One design, or one review inside it, as design-rounds.json holds it: which keys it has, and which are null, differ by its source.
+Record = dict[str, Any]
 AGED_BEFORE = "2026-10-27"  # a design counts as "aged" for post-build purposes if reviewed before this date
 
 
-def med(xs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def med(xs: Sequence[float]) -> float | None:
     return st.median(xs) if xs else None
 
 
-def fmt(x):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def fmt(x: float | None) -> str:
     if x is None:
         return "n/a"
     return ("%g" % x) if isinstance(x, float) else str(x)
@@ -31,11 +35,11 @@ parallel = [r for r in D if r.get("mode") == "parallel"]
 no_count = [r for r in D if r.get("mode", "rounds") == "rounds" and not (r.get("reviews") and r.get("rounds"))]
 
 
-def by(cls, recs=None):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def by(cls: str, recs: list[Record] | None = None) -> list[Record]:
     return [r for r in (recs if recs is not None else rounds_recs) if r["class"] == cls]
 
 
-def last3(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def last3(r: Record) -> int | None:
     """Index (1-based) of the last review with >=3 findings; None if findings are not known for at least half the reviews."""
     d = r.get("reviews_detail") or []
     if not d:
@@ -47,7 +51,7 @@ def last3(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return max(idx) if idx else 0
 
 
-def block(recs, label):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def block(recs: list[Record], label: str) -> dict[str, Any]:
     rv = [r["reviews"] for r in recs]
     rd = [r["rounds"] for r in recs]
     cnt = Counter(rd)
@@ -59,7 +63,7 @@ def block(recs, label):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN2
     return dict(n=len(recs), rv=(med(rv), max(rv) if rv else None, min(rv) if rv else None), rd=(med(rd), max(rd) if rd else None, min(rd) if rd else None), dist=dist, within=out)
 
 
-def l3(recs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def l3(recs: list[Record]) -> dict[str, float | None]:
     vals = [(r, last3(r)) for r in recs]
     vals = [(r, v) for r, v in vals if v is not None]
     idx = [v for r, v in vals]
@@ -67,7 +71,7 @@ def l3(recs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return dict(n=len(vals), med_idx=med(idx), min=min(idx) if idx else None, max=max(idx) if idx else None, med_rounds=med(rds))
 
 
-def pb(recs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def pb(recs: list[Record]) -> dict[str, int]:
     aged = [r for r in recs if r["date"] < AGED_BEFORE]
     hard = [r for r in aged if any(not d["what"].startswith("(questionable)") for d in r["post_build_defects"])]
     soft = [r for r in aged if r["post_build_defects"] and r not in hard]
@@ -81,7 +85,7 @@ P_in, P_wide = pb(inrepo), pb(wide)
 
 
 # a split by source kind and by era, for context
-def era(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def era(r: Record) -> str:
     return "to 10-17" if r["date"] <= "2026-10-17" else "from 10-18"
 
 
@@ -96,7 +100,7 @@ ntok = sum(1 for r in D for x in (r.get("reviews_detail") or []) if x.get("token
 nrev = sum(r["reviews"] or 0 for r in D)
 
 
-def per_review(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def per_review(r: Record) -> str:
     d = r.get("reviews_detail")
     if not d:
         return ""
@@ -107,11 +111,11 @@ def per_review(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return " ".join(s)
 
 
-def pbtxt(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def pbtxt(r: Record) -> str:
     return "; ".join(d["where"] for d in r["post_build_defects"]) or "-"
 
 
-def row(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def row(r: Record) -> str:
     return "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
         r["repo"],
         r["plan"][:70].replace("|", "/"),
@@ -151,7 +155,7 @@ CAVEATS = """## Caveats (where the data is thin)
 """
 
 
-def w(s=""):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def w(s: str = "") -> None:
     lines.append(s)
 
 

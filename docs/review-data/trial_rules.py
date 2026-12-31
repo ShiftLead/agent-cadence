@@ -23,10 +23,14 @@ import json
 import os
 import statistics
 from collections import Counter
+from collections.abc import Sequence
+from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "design-rounds.json")
 OUT = os.path.join(HERE, "trial-rev18.md")
+# One design, or one review inside it, as design-rounds.json holds it: which keys it has, and which are null, differ by its source.
+Record = dict[str, Any]
 VARIANTS = ("primary", "strict")
 CAPS = {"in-repo": 4, "wide": 6}
 
@@ -45,7 +49,7 @@ JUDGE = {
 }
 
 
-def load():  # noqa: ANN201  [cadence-baseline: ANN201]
+def load() -> tuple[list[Record], Counter[str]]:
     with open(DATA) as f:
         data = json.load(f)
     kept, skipped = [], Counter()
@@ -59,11 +63,11 @@ def load():  # noqa: ANN201  [cadence-baseline: ANN201]
     return kept, skipped
 
 
-def is_ready(v):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def is_ready(v: str | None) -> bool:
     return v is not None and v.strip().lower() in ("ready", "no findings")
 
 
-def raises(r, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def raises(r: Record, variant: str) -> bool:
     bc = r.get("build_changing")
     if bc is not None:
         return bc >= 1
@@ -79,17 +83,17 @@ def raises(r, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN2
     return tf is None or tf >= 1 or False
 
 
-def is_unknown(r):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def is_unknown(r: Record) -> bool:
     return r.get("build_changing") is None and r.get("verdict") is None and r.get("total_findings") is None
 
 
-def size_of(d):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def size_of(d: Record) -> int:
     models = d.get("models") or []
     det = {r["model"] for r in d["reviews_detail"]}
     return max(len(models), len(det), 1)
 
 
-def simulate(d, cap, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def simulate(d: Record, cap: int, variant: str) -> dict[str, Any]:
     rv = d["reviews_detail"]
     size = size_of(d)
     n = len(rv)
@@ -104,26 +108,26 @@ def simulate(d, cap, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN00
     return dict(end="open", round=len(chunks), sim=n, n=n, size=size)
 
 
-def real_defects(d):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def real_defects(d: Record) -> list[Record]:
     return [x for x in d.get("post_build_defects") or [] if not x["what"].startswith("(questionable)")]
 
 
-def judge_key(d):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def judge_key(d: Record) -> str | None:
     for k in JUDGE:
         if k in d["plan"]:
             return k
     return None
 
 
-def pct(a, b):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def pct(a: int, b: int) -> str:
     return "%d/%d (%d%%)" % (a, b, round(100 * a / b)) if b else "0/0"
 
 
-def med(xs):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def med(xs: Sequence[float]) -> float:
     return statistics.median(xs) if xs else float("nan")
 
 
-def aggregate(designs, caps, variant):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def aggregate(designs: list[Record], caps: dict[str, int], variant: str) -> dict[str, dict[str, Any]]:
     out = {}
     for cls in ("in-repo", "wide"):
         ds = [d for d in designs if d["class"] == cls]
@@ -141,7 +145,7 @@ def aggregate(designs, caps, variant):  # noqa: ANN001, ANN201  [cadence-baselin
     return out
 
 
-def main():  # noqa: ANN201, C901  [cadence-baseline: ANN201, C901]
+def main() -> None:  # noqa: C901  [cadence-baseline: C901]
     designs, skipped = load()
     L = []
     w = L.append
