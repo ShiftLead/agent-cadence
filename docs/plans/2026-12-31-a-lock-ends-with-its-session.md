@@ -53,7 +53,7 @@ Time passes between the report and the removal, and a session may have started o
 Then it runs `git worktree unlock` where there was a released lock, and `git worktree remove`. A removal can fail in two ways, and `git worktree list` tells them apart:
 
 - **git refused**, and the worktree is still registered. The clean-up sets the lock again with the same reason, where it lifted one.
-- **The deletion stopped part way**, on a file this user may not delete for one. git has then dropped the registration all the same (seen on 2.48.1), so there is nothing to lock or to hydrate. The clean-up says that git no longer knows the worktree and names the directory left behind, for a person to delete. It does not say that it removed the worktree, and it keeps the branch.
+- **The deletion stopped part way**, on a file this user may not delete for one. git has then dropped the registration all the same (seen on 2.48.1), so there is nothing to lock or to hydrate. The clean-up says that git no longer knows the worktree and names the directory left behind, for a person to delete. It does not say that it removed the worktree, and it keeps the branch. A later run deletes that as any landed branch with no worktree.
 
 Where a worktree stays, still registered, though its dehydration ran, in full or in part, the clean-up runs `hydrate_worktree.sh` on it again, since a session may be there, and says so if that failed. That is the usual hydration, so it has its two limits: the worktree's `settings.local.json` is refreshed from the main checkout's, which drops a permission granted only there, and a nested worktree that `docs/nested-repos.txt` does not name is not made again.
 
@@ -61,7 +61,7 @@ A session that starts in the worktree in the instant between the last look and t
 
 ### 3. A lock that stands
 
-A person's lock, another tool's, and git's *initializing* are left alone, as today. For every worktree that is landed and clean and whose lock stands, one of Claude Code's too, the report adds a line with the reason, `locked: <reason>`, with control characters shown as `?`. For one of Claude Code's the line goes on with why it stands: its process runs, or this run cannot tell, and what it could not see. The hook's report stays silent where nothing can be removed, as today.
+A person's lock, another tool's, and git's *initializing* are left alone, as today. For every worktree that is landed and clean and whose lock stands, one of Claude Code's too, the report adds a line with the reason, `locked: <reason>`, with control characters shown as `?`. For one in a form of section 1 the line goes on with why it stands: its process runs, or this run cannot tell, and what it could not see. The hook's report stays silent where nothing can be removed, as today.
 
 A reason that begins `claude session ` or `claude agent ` and does not end as section 1 says is Claude Code's in a form we do not know. The lock stands, and the line says that the form has changed.
 
