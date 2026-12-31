@@ -3,7 +3,7 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-507",
+ "holder": null,
  "branch": "build-td-507",
  "pr": 676,
  "entered_at": "2026-12-31T21:23:32Z",
@@ -14,7 +14,7 @@
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Split it, clean-up first \u2014 a session cuts the design down to the clean-up, has it reviewed, and asks you for the go; the command becomes a separate, later piece of work",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -73,9 +73,107 @@
    "to": "build",
    "head": null,
    "at": "2026-12-31T21:23:32Z"
+  },
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "The narrowed design is reviewed, but a trial showed that Claude Code releases these locks itself, so its session now advises against building it; whether to build is Paul's.",
+   "by": "ao-agent-cadence-build-td-507",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-agent-cadence-build-td-507",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T21:38:20Z",
+    "ended": "2026-12-31T22:39:40Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 10268056,
+      "cache_write": 237142,
+      "input": 138,
+      "output": 59209,
+      "turns": 55,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.1355
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 6432980,
+      "cache_write": 812328,
+      "input": 174,
+      "output": 124382,
+      "turns": 84,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.1367
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 104,
+      "output": 58520,
+      "cache_read": 7070158,
+      "cache_write": 218925,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3362
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 152,
+      "output": 143867,
+      "cache_read": 4231466,
+      "cache_write": 968133,
+      "turns": 76,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7347
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2026-12-31T22:39:40Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "Paul",
+  "ask": "Shall we skip building the clean-up of old worktree locks, now that Claude Code turns out to drop such locks itself?",
+  "context": "The narrowed design is reviewed, but a trial showed that Claude Code releases these locks itself, so its session now advises against building it; whether to build is Paul's.",
+  "answers": {
+   "Skip it, correct the help \u2014 a session cuts TD-524 down to correcting the clean-up's help text, records why, and closes TD-507; the separate command stays as TD-525 for later": "build",
+   "Build it all the same \u2014 a session records your go and lands the design, and another session then builds TD-524": "build",
+   "Drop everything \u2014 the home closes the entry and its pull request; the help text stays wrong, and the notes on the separate command are lost with it; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "You chose to do the clean-up first. Claude Code locks each worktree it makes, and that lock can outlast its session, so our clean-up leaves the worktree alone. A trial on the installed version showed Claude Code drops such locks itself when a session stays open about ten minutes in that repo, though not every time.",
+   "rounds": [],
+   "open": "How many locks Claude Code misses was not measured. It covers only the repo a session is open in, and not on every start. The reviews ended on a counted Hold, and the judge says whether to build is yours. The fixes from the last check have had no second look. All is on TD-507,",
+   "links": [
+    "[Pull request #676](https://github.com/ShiftLead/agent-cadence/pull/676)"
+   ],
+   "full": "The narrowed design is reviewed, but a trial showed that Claude Code releases these locks itself, so its session now advises against building it; whether to build is Paul's.",
+   "recommend": "Skip it, correct the help",
+   "because": "Claude Code already drops these locks where a session stays open, no worktree on your machine has such a lock, and the build makes some rare cases less safe.",
+   "by": "ao-agent-cadence-build-td-507"
+  },
+  "at": "2026-12-31T22:39:40Z",
+  "nonce": "caca0715de83-5c3dfba73fe63d86",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
