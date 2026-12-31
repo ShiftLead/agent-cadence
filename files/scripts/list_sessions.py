@@ -95,13 +95,13 @@ RECAP_BOILERPLATE = re.compile(
 
 
 def _first_text(content: object) -> str:
-    """Plain text from a message content field (string or block list)."""
+    """Plain text from a message content field (string or block list): the first block whose text is a string (TD-523)."""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
         for block in content:
-            if isinstance(block, dict) and block.get("type") == "text":
-                return block.get("text", "")
+            if isinstance(block, dict) and block.get("type") == "text" and isinstance(text := block.get("text"), str):
+                return text
     return ""
 
 
