@@ -38,6 +38,9 @@ Python >= 3.11 (tomllib).
 Exit codes: the word's own once exec'd; 2 when nothing could be resolved (usage, no repo, no pin,
 a bad pin, a fetch that failed, an interface this launcher is too old for).
 """
+# no hint is evaluated, so a Python too old for `str | None` still reaches read_pin()'s refusal, which names the one it needs
+from __future__ import annotations
+
 import fcntl
 import hashlib
 import os
@@ -66,7 +69,8 @@ class Refusal(Exception):
     pass
 
 
-def _git(*args, cwd=None, check=True, env=None, timeout=None):  # noqa: ANN001, ANN002, ANN202  [cadence-baseline: ANN001, ANN002, ANN202]
+def _git(*args: str, cwd: str | None = None, check: bool = True, env: dict[str, str] | None = None,
+         timeout: float | None = None) -> subprocess.CompletedProcess[str]:
     e = {k: v for k, v in os.environ.items() if k not in GIT_ENV_DROP}
     e.update(GIT_TERMINAL_PROMPT="0", **(env or {}))   # a credential prompt would hold the lock forever
     try:
@@ -81,7 +85,7 @@ def _git(*args, cwd=None, check=True, env=None, timeout=None):  # noqa: ANN001, 
     return p
 
 
-def find_root(word, start):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def find_root(word: str, start: str) -> str:
     """The checkout whose pin is read: the main checkout's for `hook`, else the one at start."""
     p = _git("rev-parse", "--show-toplevel", cwd=start, check=False)
     if p.returncode != 0:
@@ -96,7 +100,7 @@ def find_root(word, start):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, 
     return main
 
 
-def read_pin(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
+def read_pin(root: str) -> tuple[str, str] | None:
     """(source, ref) from [agent-cadence] in docs/cadence.toml, or None when there is no pin."""
     path = os.path.join(root, "docs", "cadence.toml")
     if not os.path.isfile(path):
@@ -123,12 +127,12 @@ def read_pin(root):  # noqa: ANN001, ANN201  [cadence-baseline: ANN001, ANN201]
     return source.strip(), ref
 
 
-def cache_dir():  # noqa: ANN201  [cadence-baseline: ANN201]
+def cache_dir() -> str:
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return os.path.join(base, "agent-cadence")
 
 
-def _writable(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _writable(path: str) -> None:
     """Give back write permission under path, so a half-made or stale tree can be removed."""
     if os.path.islink(path):
         return
@@ -139,7 +143,7 @@ def _writable(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
                 os.chmod(os.path.join(d, name), 0o755)
 
 
-def _remove(path):  # noqa: ANN001, ANN202  [cadence-baseline: ANN001, ANN202]
+def _remove(path: str) -> None:
     if os.path.lexists(path):
         _writable(path)
         if os.path.islink(path):
