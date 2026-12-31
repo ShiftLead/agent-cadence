@@ -104,10 +104,13 @@
 #
 # - No directory: `git worktree remove` clears the record. First be sure that it is gone, and
 #   not just out of sight: where containers share the repo, a worktree made on one side looks
-#   gone from the other (WHY NOT A CRON, above). `git worktree prune` drops every such one.
+#   gone from the other (WHY NOT A CRON, above). `git worktree prune` drops every
+#   unlocked one that looks so.
 # - An add that was interrupted (`initializing`): files read as deleted, and those already
-#   written as untracked too. `git -C <path> reset` makes the status true. If it then shows
-#   only deleted files (` D`), no file is lost, and `git worktree remove --force <path>` removes it.
+#   written as untracked too. `git -C <path> reset` makes the status true. (Where it says that
+#   `index.lock` exists, and no git process is at work there, delete that file and run it again.)
+#   If the first command of the list then shows only deleted files (` D`), no file is lost, and
+#   `git worktree remove --force <path>` removes it.
 # - Never `remove -f -f`, which git's own message offers: it skips the lock and deletes unsaved work.
 #
 # IGNORED FILES ARE SCRATCH TOO (TD-054)
