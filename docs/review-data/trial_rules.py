@@ -29,7 +29,7 @@ from typing import Any
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "design-rounds.json")
 OUT = os.path.join(HERE, "trial-rev18.md")
-# One design, or one review inside it, as design-rounds.json holds it: which keys it has, and which are null, differ by its source.
+# One design, or one review or post-build defect inside it, as design-rounds.json holds it: which keys it has, and which are null, differ by its source.
 Record = dict[str, Any]
 VARIANTS = ("primary", "strict")
 CAPS = {"in-repo": 4, "wide": 6}
