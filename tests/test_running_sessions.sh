@@ -139,6 +139,32 @@ has "$out" "(pid $P)" && bad "3c: $out" || ok "3c list_sessions says nothing of 
 row "$TMP/profile/sessions" "$P" named-by-its-row /not/where/it/is
 [ "$(CLAUDE_CONFIG_DIR="$TMP/profile" ask live)" = "claude named-by-its-row $R" ] \
     && ok "3d a registry row gives its id; the directory is the process's" || bad "3d: $(CLAUDE_CONFIG_DIR="$TMP/profile" ask live)"
+# TD-538: a row whose id is no usable string stops nothing: the past sessions are listed and this one is counted as
+# running, with /proc and without it
+PS="$HOME/.claude/projects/$(PYTHONPATH="$S" python3 -c 'import sys, pathlib, agent_sessions as A; print(A.munge(pathlib.Path(sys.argv[1])))' "$R")"
+mkdir -p "$PS" "$HOME/.claude/sessions"
+printf '{"type":"user","timestamp":"%s","message":{"content":"past work"}}\n' "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > "$PS/bbbbbbbb-0000-0000-0000-000000000000.jsonl"
+cat > "$TMP/index.py" <<'PY'
+import sys
+import agent_sessions as A, list_sessions as L
+if sys.argv.pop(1) == "no-proc":
+    A.procfs_available = lambda: False
+raise SystemExit(L.main())
+PY
+for v in '["x"]' '{"a":1}' 5 true null '""'; do
+    printf '{"sessionId":%s,"pid":%s,"cwd":"%s","procStart":"%s"}\n' "$v" "$P" "$R" "$(start_of "$P")" > "$HOME/.claude/sessions/$P.json"
+    for how in proc no-proc; do
+        out=$(PYTHONPATH="$S" python3 "$TMP/index.py" "$how" --repo "$R" 2>&1); rc=$?
+        [ "$rc" = 0 ] && has "$out" "^● bbbbbbbb-" && has "$out" "a Claude Code (pid $P) is running in .*/repo, and which session it is cannot be told" \
+            && ok "3f a running session whose id is $v ($how): the list is made, and the session counted" || bad "3f $v ($how): rc=$rc $out"
+    done
+    [ "$(ask live)" = "claude claude:$P $R" ] && has "$(hook)" "claude session claude:$P (pid $P" \
+        && ok "3g an id of $v: the session is claude:<pid>, to the anchor guard too" || bad "3g $v: $(ask live) / $(hook)"
+done
+printf '{"sessionId":["x"],"pid":%s}\n' "$P" > "$HOME/.claude/sessions/$P.json"
+out=$(PYTHONPATH="$S" python3 "$TMP/index.py" no-proc --repo "$R" 2>&1); rc=$?
+[ "$rc" = 0 ] && has "$out" "^● bbbbbbbb-" && ok "3h with no /proc, a row with no usable id and no directory: the list is made" || bad "3h: rc=$rc $out"
+rm -rf "$HOME/.claude"
 down "$P"; up "$R" bash -c 'echo up > "$UP"; exec sleep 300'
 [ -z "$(hook)" ] && ok "3e a shell in the checkout is no second session" || bad "3e: $(hook)"
 down "$P"

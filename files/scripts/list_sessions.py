@@ -214,11 +214,11 @@ def active_sessions(repos: "list[Path] | tuple[()]" = ()) -> dict[str, str]:
     reused low pid) — the index then said "already running" for a dead session nobody
     resumed (TD-043). What the adapter cannot see is named once on stderr: those
     sessions' ACTIVE-NOW flags are unknown, not false (TD-100). So is a Claude Code running in
-    one of `repos` that no registry read here names: it has no id to mark a session by (TD-493)."""
+    one of `repos` that no registry read here gives a usable id: nothing marks its session (TD-493, TD-538)."""
     seen = agent_sessions.live()
     if seen.blind:
         print(f"note: {agent_sessions.cannot_see(seen)} — ACTIVE-NOW flags are unknown.", file=sys.stderr)
-    unnamed = [s for s in seen.items if s["id"] == f"claude:{s.get('pid')}"] if repos else []
+    unnamed = [s for s in seen.items if s["id"] == f"claude:{s.get('pid')}" and s.get("cwd")] if repos else []
     mains = {main_checkout(str(r)) or r for r in repos} if unnamed else set()
     for s in unnamed:
         cwd = Path(s["cwd"])
