@@ -161,9 +161,15 @@ for v in '["x"]' '{"a":1}' 5 true null '""'; do
     [ "$(ask live)" = "claude claude:$P $R" ] && has "$(hook)" "claude session claude:$P (pid $P" \
         && ok "3g an id of $v: the session is claude:<pid>, to the anchor guard too" || bad "3g $v: $(ask live) / $(hook)"
 done
-printf '{"sessionId":["x"],"pid":%s}\n' "$P" > "$HOME/.claude/sessions/$P.json"
+for rest in "\"pid\":$P" "\"pid\":$P,\"cwd\":[\"x\"]" "\"pid\":$P,\"cwd\":7"; do
+    printf '{"sessionId":["x"],%s}\n' "$rest" > "$HOME/.claude/sessions/$P.json"
+    out=$(PYTHONPATH="$S" python3 "$TMP/index.py" no-proc --repo "$R" 2>&1); rc=$?
+    [ "$rc" = 0 ] && has "$out" "^● bbbbbbbb-" && ok "3h with no /proc, a row with no usable id and no usable directory ($rest): the list is made" || bad "3h $rest: rc=$rc $out"
+done
+printf '{"sessionId":null,"cwd":"%s"}\n' "$R" > "$HOME/.claude/sessions/$P.json"
 out=$(PYTHONPATH="$S" python3 "$TMP/index.py" no-proc --repo "$R" 2>&1); rc=$?
-[ "$rc" = 0 ] && has "$out" "^● bbbbbbbb-" && ok "3h with no /proc, a row with no usable id and no directory: the list is made" || bad "3h: rc=$rc $out"
+[ "$rc" = 0 ] && has "$out" "^● bbbbbbbb-" && has "$out" "a Claude Code (pid ?) is running in .*/repo" \
+    && ok "3i with no /proc, a row with no usable id and no pid: the list is made, and the session counted" || bad "3i: rc=$rc $out"
 rm -rf "$HOME/.claude"
 down "$P"; up "$R" bash -c 'echo up > "$UP"; exec sleep 300'
 [ -z "$(hook)" ] && ok "3e a shell in the checkout is no second session" || bad "3e: $(hook)"

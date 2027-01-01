@@ -208,7 +208,7 @@ def live(repo: "Path | str | None" = None) -> Seen:
                 out.items += items
                 out.blind += hidden
             else:
-                out.items += [{**s, "tool": "claude", "id": _claude_id(s, s.get("pid"))} for s in live_sessions()]
+                out.items += [{**s, "tool": "claude", "id": _claude_id(s, s.get("pid", "?"))} for s in live_sessions()]
         elif seen_procs:
             items, partial = _PROC_BACKENDS[tool](procs)
             out.items += items
