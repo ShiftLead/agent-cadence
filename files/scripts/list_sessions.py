@@ -105,6 +105,12 @@ def _first_text(content: object) -> str:
     return ""
 
 
+def _message_text(obj: dict) -> str:
+    """The text of a transcript line's message: none where `message` is not an object, as in `"message": null` (TD-527)."""
+    message = obj.get("message")
+    return _first_text(message.get("content")) if isinstance(message, dict) else ""
+
+
 def _is_real_user_text(text: str) -> bool:
     # skip harness noise and interrupts
     return bool(text.strip()) and not is_harness_noise(text) and not text.lstrip().startswith("[Request interrupted")
@@ -156,7 +162,7 @@ def scan_session(path: Path, chars: int) -> dict | None:  # noqa: C901  [cadence
                 if not info["first_user"] and '"type":"user"' in line:
                     obj = obj or _try_json(line)
                     if obj and obj.get("type") == "user" and not obj.get("isCompactSummary"):
-                        text = _first_text(obj.get("message", {}).get("content"))
+                        text = _message_text(obj)
                         if _is_real_user_text(text):
                             info["first_user"] = _clip(text, chars)
                 if '"type":"assistant"' in line and '"type":"text"' in line:
@@ -168,14 +174,11 @@ def scan_session(path: Path, chars: int) -> dict | None:  # noqa: C901  [cadence
     except OSError:
         return None
 
-    for raw, key, extract in (
-        (last_assistant_line, "last_assistant", lambda o: _first_text(o.get("message", {}).get("content"))),
-        (last_recap_line, "recap", lambda o: _first_text(o.get("message", {}).get("content"))),
-    ):
+    for raw, key in ((last_assistant_line, "last_assistant"), (last_recap_line, "recap")):
         if raw:
             obj = _try_json(raw)
             if obj:
-                text = extract(obj)
+                text = _message_text(obj)
                 if key == "recap":
                     text = RECAP_BOILERPLATE.sub("", text)
                 if text.strip():
