@@ -1469,8 +1469,8 @@ def started_at(entry: dict) -> "datetime | None":
 
 def directory(entry: dict) -> str:
     """An item's or a registry row's cwd where it is an absolute path, else "": a value of another type, or a string no
-    path can hold (a NUL, half of a surrogate pair), stops whoever asks the disk about it, and a relative one names a
-    different place to each reader (TD-541)."""
+    path can hold (a NUL, half of a surrogate pair that stands for no byte), stops whoever asks the disk about it, and a
+    relative one names a different place to each reader (TD-541)."""
     cwd = first_str(entry.get("cwd")) or ""
     try:
         return cwd if os.path.isabs(cwd) and b"\0" not in os.fsencode(cwd) else ""
