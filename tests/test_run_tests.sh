@@ -102,6 +102,41 @@ run -j 2 "$O"
 gone=""; for s in $LONG; do [ -f "$DC/tests/$s" ] || gone="$gone $s"; done
 [ -z "$gone" ] && ok "every suite the longest-first list names exists" || bad "LONGEST names no such suite:$gone"
 
+# --- the day changes while a suite runs (TD-530). The clock is a stand-in `date` that reads the day from a file,
+# which a suite moves on; `-u` and the local day have a file each.
+V="$TMP/day"; B="$TMP/datebin"; mkdir -p "$B"
+mk "$B" date 'f=local; [ "${1:-}" != -u ] || f=utc; cat "$M/$f"'; chmod +x "$B/date"
+on_day() { rm -rf "$M" "$V"; mkdir -p "$M"; echo 2030-01-01 > "$M/utc"; echo 2030-01-01 > "$M/local"; }
+# reads its day once at the start, as the real suites do; $1 = the clock midnight comes to, on its first run
+DATED='echo run >> "$M/runs"; was=$(date -u; date); [ -e "$M/passed-midnight" ] || { touch "$M/passed-midnight"; echo 2030-01-02 > "$M/CLOCK"; }
+[ "$was" = "$(date -u; date)" ] && echo "1 passed, 0 failed" || { echo "FAIL: its date is not today"; echo "0 passed, 1 failed"; exit 1; }'
+AGAIN='\(run again: the day changed during its first run, which failed\)$'
+runs() { grep -c . "$M/runs"; }
+for clock in utc local; do
+    on_day; mk "$V" a.sh "${DATED//CLOCK/$clock}"; mk "$V" b.sh 'echo "2 passed, 0 failed"'
+    PATH="$B:$PATH" run "$V"
+    [ $rc -eq 0 ] && [ "$(runs)" = 2 ] && grep -Eq "^a.sh +1 passed, 0 failed  ok  [0-9]+s  $AGAIN" <<< "$out" \
+        && grep -q "^2 suites, 3 passed, 0 failed" <<< "$out" && ! grep -q '^b.sh.*run again' <<< "$out" \
+        && ok "a suite that failed as the $clock day changed is run again, its line says so, and its second run counts" || bad "midnight $clock rc=$rc runs=$(runs): $out"
+done
+on_day; mk "$V" a.sh 'echo run >> "$M/runs"; echo "FAIL: broke it"; echo "1 passed, 1 failed"; exit 1'
+PATH="$B:$PATH" run "$V"
+[ $rc -eq 1 ] && [ "$(runs)" = 1 ] && grep -qx "FAILED: a.sh" <<< "$out" && ! grep -q "run again" <<< "$out" \
+    && ok "a suite that fails within one day fails, and is not run again" || bad "one day rc=$rc runs=$(runs): $out"
+# midnight on every run, so that a run that goes on until it passes would show
+on_day; mk "$V" a.sh 'echo run >> "$M/runs"; echo "day $(grep -c . "$M/runs")" > "$M/utc"; [ "$(grep -c . "$M/runs")" -lt 5 ] || { echo "1 passed, 0 failed"; exit; }
+echo "FAIL: broke it"; echo "1 passed, 1 failed"; exit 1'
+PATH="$B:$PATH" run "$V"
+[ $rc -eq 1 ] && [ "$(runs)" = 2 ] && grep -Eq "^a.sh +1 passed, 1 failed  FAIL  [0-9]+s  $AGAIN" <<< "$out" && grep -q "^1 suites, 1 passed, 1 failed" <<< "$out" \
+    && ok "a suite that fails again after midnight fails the run, after one more run and no other" || bad "fails twice rc=$rc runs=$(runs): $out"
+on_day; mk "$V" a.sh 'echo run >> "$M/runs"; echo 2030-01-02 > "$M/utc"; echo "1 passed, 0 failed"'
+PATH="$B:$PATH" run "$V"
+[ $rc -eq 0 ] && [ "$(runs)" = 1 ] && ! grep -q "run again" <<< "$out" && ok "a suite that passes as the day changes is not run again" || bad "passes rc=$rc runs=$(runs): $out"
+on_day; mk "$V" a.sh 'echo run >> "$M/runs"; rm "$M/utc"; echo "0 passed, 1 failed"'
+PATH="$B:$PATH" run "$V"
+[ $rc -eq 1 ] && [ "$(runs)" = 1 ] && ok "a day that could not be read is no reason to run a suite again" || bad "no day rc=$rc runs=$(runs): $out"
+rm -rf "$M"; mkdir -p "$M"
+
 # a worker ended from outside: its suite is a failure, not a gap
 D="$TMP/dead"; mk "$D" a.sh 'echo "1 passed, 0 failed"'; mk "$D" k.sh 'kill -9 $PPID; echo "1 passed, 0 failed"'
 run -j 2 "$D"
