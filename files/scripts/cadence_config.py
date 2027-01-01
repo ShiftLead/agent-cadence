@@ -540,45 +540,47 @@ def _clean_up_problems(at: str, v: dict) -> list[str]:
     return []
 
 
-def _lint_problems(label: str, v: object) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
-    if label != REPO_FILE:
-        return [f"{label}: [{LINT_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
-    if not isinstance(v, dict):
-        return [f"{label}: {LINT_TABLE} must be a table ([{LINT_TABLE}]), not {v!r}"]
-    at = f"{label}: [{LINT_TABLE}]"
-    out = [f"{at} unknown key {k!r} (known: {', '.join(LINT_FIELDS)})" for k in v if k not in LINT_FIELDS]
-    codes, name = None, v.get("set")
+def _set_problems(at: str, v: dict) -> tuple[list[str], set[str] | None]:
+    """(what is wrong with `set`, the codes of the generation it names or None where it names none this payload holds)."""
+    name = v.get("set")
     if name is None:
-        out.append(f"{at} has no `set`: name a generation ({', '.join(lint_generations()) or 'none here'}), or \"none\" with its reason in `none-why`")
-    elif name == "none":
-        if _no_reason(v, "none-why"):
-            out.append(f"{at} set = \"none\" needs its reason in `none-why`, a non-empty string")
-    elif not isinstance(name, str) or not _GENERATION_RE.fullmatch(name):
-        out.append(f"{at} set must be a generation (YYYY-MM) or \"none\", not {name!r}")
-    else:
-        try:
-            codes = {c for lang in lint_generation(name).values() for c in lang.get("rule", {})}
-        except ConfigError as e:
-            out.append(f"{at} set: {e}")
-    if "tiers" in v:
-        try:
-            _lint_tiers(v["tiers"])
-        except ValueError as e:
-            out.append(f"{at} tiers {e}")
+        return [f"{at} has no `set`: name a generation ({', '.join(lint_generations()) or 'none here'}), or \"none\" with its reason in `none-why`"], None
+    if name == "none":
+        return ([f"{at} set = \"none\" needs its reason in `none-why`, a non-empty string"] if _no_reason(v, "none-why") else []), None
+    if not isinstance(name, str) or not _GENERATION_RE.fullmatch(name):
+        return [f"{at} set must be a generation (YYYY-MM) or \"none\", not {name!r}"], None
+    try:
+        return [], {c for lang in lint_generation(name).values() for c in lang.get("rule", {})}
+    except ConfigError as e:
+        return [f"{at} set: {e}"], None
+
+
+def _tier_problems(at: str, v: dict) -> list[str]:
+    if "tiers" not in v:
+        return []
+    try:
+        _lint_tiers(v["tiers"])
+    except ValueError as e:
+        return [f"{at} tiers {e}"]
+    return []
+
+
+def _checker_problems(at: str, v: dict, codes: set[str] | None) -> list[str]:
+    """What is wrong with `type-checker`; ``codes`` as _set_problems() gives them."""
     if v.get("type-checker", "off") not in ("on", "off"):
-        out.append(f"{at} type-checker must be on or off, not {v['type-checker']!r}")
-    elif v.get("type-checker") == "on":
-        # `codes` is set where `set` names a generation this payload holds
-        if codes is not None and not lint_checker(str(name)):
-            first = next((g for g in lint_generations() if lint_checker(g)), "none here")
-            out.append(f"{at} type-checker = \"on\": the set {name} holds no type checker; the first that does is {first}")
-    out += _clean_up_problems(at, v)
-    for k in ("exempt", "skip"):
-        if not isinstance(v.get(k, []), list) or not all(isinstance(g, str) and g.strip() for g in v.get(k, [])):
-            out.append(f"{at} {k} must be a list of glob strings, not {v[k]!r}")
+        return [f"{at} type-checker must be on or off, not {v['type-checker']!r}"]
+    if v.get("type-checker") == "on" and codes is not None and not lint_checker(str(v.get("set"))):
+        first = next((g for g in lint_generations() if lint_checker(g)), "none here")
+        return [f"{at} type-checker = \"on\": the set {v.get('set')} holds no type checker; the first that does is {first}"]
+    return []
+
+
+def _drop_problems(label: str, v: dict, codes: set[str] | None) -> list[str]:
+    """What is wrong with the [lint.drop] table; ``codes`` as _set_problems() gives them."""
     drops = v.get("drop", {})
     if not isinstance(drops, dict):
-        return [*out, f"{at} drop must be a table ([{LINT_TABLE}.drop]), not {drops!r}"]
+        return [f"{label}: [{LINT_TABLE}] drop must be a table ([{LINT_TABLE}.drop]), not {drops!r}"]
+    out = []
     for k, why in drops.items():
         code, glob = split_drop(k)
         if code == LINT_ALWAYS:
@@ -586,10 +588,25 @@ def _lint_problems(label: str, v: object) -> list[str]:  # noqa: C901  [cadence-
         elif not code or glob == "" or "@" in code:
             out.append(f"{label}: [{LINT_TABLE}.drop] {k!r} must be a code, or \"<code> @ <glob>\"")
         elif codes is not None and code not in codes:
-            out.append(f"{label}: [{LINT_TABLE}.drop] {k!r}: the set {name} holds no {code}")
+            out.append(f"{label}: [{LINT_TABLE}.drop] {k!r}: the set {v.get('set')} holds no {code}")
         if not isinstance(why, str) or not why.strip():
             out.append(f"{label}: [{LINT_TABLE}.drop] {k!r} needs its reason, a non-empty string, not {why!r}")
     return out
+
+
+def _lint_problems(label: str, v: object) -> list[str]:
+    if label != REPO_FILE:
+        return [f"{label}: [{LINT_TABLE}] is the repo's decision — put it in {REPO_FILE}; not read here"]
+    if not isinstance(v, dict):
+        return [f"{label}: {LINT_TABLE} must be a table ([{LINT_TABLE}]), not {v!r}"]
+    at = f"{label}: [{LINT_TABLE}]"
+    out = [f"{at} unknown key {k!r} (known: {', '.join(LINT_FIELDS)})" for k in v if k not in LINT_FIELDS]
+    wrong, codes = _set_problems(at, v)
+    out += wrong + _tier_problems(at, v) + _checker_problems(at, v, codes) + _clean_up_problems(at, v)
+    for k in ("exempt", "skip"):
+        if not isinstance(v.get(k, []), list) or not all(isinstance(g, str) and g.strip() for g in v.get(k, [])):
+            out.append(f"{at} {k} must be a list of glob strings, not {v[k]!r}")
+    return out + _drop_problems(label, v, codes)
 
 
 # How long a document may grow (TD-478, cadence.md §7.22): `[docs]`, `[docs.words]` and `[docs.section-words]` in the
@@ -751,31 +768,27 @@ def sources(repo: str | None) -> list[tuple[str, dict]]:
     return out
 
 
-def resolve(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:  # noqa: C901  [cadence-baseline: C901]
-    if key in REPO_KEYS:
-        for label, table in files:
-            if label == REPO_FILE and key in table:
-                v = table[key]
-                if not isinstance(v, str) or not v.strip():
-                    raise ConfigError(f"{label}: {key} must be a non-empty string, not {v!r}")
-                return v, label
-        return None, "unset"
-    if key in MACHINE_KEYS:
-        for label, table in files:
-            if label != REPO_FILE and key in table:
-                return _valid(key, table[key], label), label
-        return None, "unset"
-    v = (os.environ.get(env_name(key)) or "").strip()
-    if v:
-        return _valid(key, v, "env " + env_name(key)), "env " + env_name(key)
+def _of_repo(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:
+    """A key only the repo's own file may hold."""
     for label, table in files:
-        if key in table:
+        if label == REPO_FILE and key in table:
             v = table[key]
-            if key in COUNT_KEYS:   # an integer is the natural way to write one
-                return _valid(key, v, label), label
-            if not isinstance(v, str) or not v:
+            if not isinstance(v, str) or not v.strip():
                 raise ConfigError(f"{label}: {key} must be a non-empty string, not {v!r}")
-            return _valid(key, v, label), label
+            return v, label
+    return None, "unset"
+
+
+def _of_machine(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:
+    """A key only the machine's file may hold."""
+    for label, table in files:
+        if label != REPO_FILE and key in table:
+            return _valid(key, table[key], label), label
+    return None, "unset"
+
+
+def _default_of(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:
+    """What a key nobody set stands for."""
     if key == "fact-check-model":   # unset: round one's reviewer checks the facts too
         models, src = resolve("review-model", files)
         return first(str(models)), f"first review-model, {src}"
@@ -783,6 +796,24 @@ def resolve(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:  # n
     if default is not None and key in VALIDATE:
         default = VALIDATE[key](default)
     return default, "default" if default is not None else "unset"
+
+
+def resolve(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:
+    if key in REPO_KEYS:
+        return _of_repo(key, files)
+    if key in MACHINE_KEYS:
+        return _of_machine(key, files)
+    v = (os.environ.get(env_name(key)) or "").strip()
+    if v:
+        return _valid(key, v, "env " + env_name(key)), "env " + env_name(key)
+    for label, table in files:
+        if key in table:
+            v = table[key]
+            # an integer is the natural way to write a count
+            if key not in COUNT_KEYS and (not isinstance(v, str) or not v):
+                raise ConfigError(f"{label}: {key} must be a non-empty string, not {v!r}")
+            return _valid(key, v, label), label
+    return _default_of(key, files)
 
 
 def first(models: str) -> str:
@@ -800,55 +831,68 @@ def _valid(key: str, v: object, label: str) -> Any:
         raise ConfigError(f"{label}: {key} {e}") from None
 
 
-def check(files: list[tuple[str, dict]]) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
-    problems = []
-    for label, table in files:
-        for k, v in table.items():
-            if k in OPTOUT_TABLES:
-                if label != REPO_FILE:
-                    problems.append(f"{label}: [{k}] is the repo's decision — put it in {REPO_FILE}; not read here")
-                elif not isinstance(v, dict):
-                    problems.append(f"{label}: {k} must be a table ([{k}]), not {v!r}")
-                else:
-                    problems += [f"{label}: [{k}] {name!r} must name its ADR as a string, not {adr!r}"
-                                 for name, adr in v.items() if not isinstance(adr, str)]
-            elif k == PIN_TABLE:
-                problems += _pin_problems(label, v)
-            elif k == PATHS_TABLE:
-                problems += _paths_problems(label, v)
-            elif k == FAR_TABLE:
-                problems += _far_problems(label, v)
-            elif k == LINT_TABLE:
-                problems += _lint_problems(label, v)
-            elif k == DOCS_TABLE:
-                problems += _docs_problems(label, v)
-            elif k in REPO_KEYS and label != REPO_FILE:
-                problems.append(f"{label}: {k} is the repo's decision — put it in {REPO_FILE}; not read here")
-            elif k in MACHINE_KEYS and label == REPO_FILE:
-                problems.append(f"{label}: {k} is the person's, not the repo's — put it in the machine's "
-                                f"{MACHINE_NAME} ({machine_path()}); not read here")
-            elif k in MACHINE_KEYS:
-                try:
-                    VALIDATE[k](v)
-                except ValueError as e:
-                    problems.append(f"{label}: {k} {e}")
-            elif k in REPO_KEYS:
-                if not isinstance(v, str) or not v.strip():
-                    problems.append(f"{label}: {k} must be a non-empty string, not {v!r}")
-                elif k in REPO_CHOICES and v.strip().lower() not in REPO_CHOICES[k]:
-                    problems.append(f"{label}: {k} must be one of {', '.join(REPO_CHOICES[k])}, not {v!r}")
-            elif k in RETIRED_KEYS:
-                problems.append(f"{label}: {k} is retired — {RETIRED_KEYS[k]}; delete the line")
-            elif k not in KEYS:
-                problems.append(f"{label}: unknown key '{k}' — nothing reads it (known: {', '.join(ALL_KEYS)})")
-            elif k not in COUNT_KEYS and (not isinstance(v, str) or not v):
-                problems.append(f"{label}: {k} must be a non-empty string, not {v!r}")
-            elif k in VALIDATE:
-                try:
-                    VALIDATE[k](v)
-                except ValueError as e:
-                    problems.append(f"{label}: {k} {e}")
-    return problems
+def _optout_problems(label: str, k: str, v: object) -> list[str]:
+    if label != REPO_FILE:
+        return [f"{label}: [{k}] is the repo's decision — put it in {REPO_FILE}; not read here"]
+    if not isinstance(v, dict):
+        return [f"{label}: {k} must be a table ([{k}]), not {v!r}"]
+    return [f"{label}: [{k}] {name!r} must name its ADR as a string, not {adr!r}"
+            for name, adr in v.items() if not isinstance(adr, str)]
+
+
+def _invalid(label: str, k: str, v: object) -> list[str]:
+    """What the key's own check says of its value, where it has one."""
+    if k in VALIDATE:
+        try:
+            VALIDATE[k](v)
+        except ValueError as e:
+            return [f"{label}: {k} {e}"]
+    return []
+
+
+def _repo_key_problems(label: str, k: str, v: object) -> list[str]:
+    if label != REPO_FILE:
+        return [f"{label}: {k} is the repo's decision — put it in {REPO_FILE}; not read here"]
+    if not isinstance(v, str) or not v.strip():
+        return [f"{label}: {k} must be a non-empty string, not {v!r}"]
+    if k in REPO_CHOICES and v.strip().lower() not in REPO_CHOICES[k]:
+        return [f"{label}: {k} must be one of {', '.join(REPO_CHOICES[k])}, not {v!r}"]
+    return []
+
+
+def _machine_key_problems(label: str, k: str, v: object) -> list[str]:
+    if label == REPO_FILE:
+        return [f"{label}: {k} is the person's, not the repo's — put it in the machine's "
+                f"{MACHINE_NAME} ({machine_path()}); not read here"]
+    return _invalid(label, k, v)
+
+
+TABLE_PROBLEMS: dict[str, Callable[[str, object], list[str]]] = {
+    PIN_TABLE: _pin_problems, PATHS_TABLE: _paths_problems, FAR_TABLE: _far_problems, LINT_TABLE: _lint_problems,
+    DOCS_TABLE: _docs_problems}
+
+
+def _key_problems(label: str, k: str, v: object) -> list[str]:
+    """What is wrong with one top-level key of the settings file ``label``."""
+    if k in OPTOUT_TABLES:
+        return _optout_problems(label, k, v)
+    if k in TABLE_PROBLEMS:
+        return TABLE_PROBLEMS[k](label, v)
+    if k in REPO_KEYS:
+        return _repo_key_problems(label, k, v)
+    if k in MACHINE_KEYS:
+        return _machine_key_problems(label, k, v)
+    if k in RETIRED_KEYS:
+        return [f"{label}: {k} is retired — {RETIRED_KEYS[k]}; delete the line"]
+    if k not in KEYS:
+        return [f"{label}: unknown key '{k}' — nothing reads it (known: {', '.join(ALL_KEYS)})"]
+    if k not in COUNT_KEYS and (not isinstance(v, str) or not v):
+        return [f"{label}: {k} must be a non-empty string, not {v!r}"]
+    return _invalid(label, k, v)
+
+
+def check(files: list[tuple[str, dict]]) -> list[str]:
+    return [p for label, table in files for k, v in table.items() for p in _key_problems(label, k, v)]
 
 
 def legacy_optouts(path: str) -> list[tuple]:
@@ -922,7 +966,7 @@ def optouts(repo: str) -> list[str]:
     return out
 
 
-def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
+def _args(argv: list[str]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", nargs="?", choices=["get", "opt-outs"])
     ap.add_argument("key", nargs="?")
@@ -935,12 +979,45 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         ap.error("get needs a key")
     if a.first and (a.cmd != "get" or a.key != "review-model"):
         ap.error("--first goes with get review-model")
+    return a
+
+
+def _print_lines(lines: list[str]) -> None:
+    for ln in lines:
+        print(ln)
+
+
+def _main_get(key: str, files: list[tuple[str, dict]], head_only: bool) -> int:
+    """`get`: the value alone; exit 1 where it is unset."""
+    value, _ = resolve(key, files)
+    if value is None:
+        return 1
+    if head_only:
+        value = first(str(value))
+    print(value if isinstance(value, str) else json.dumps(value))
+    return 0
+
+
+def _print_settings(files: list[tuple[str, dict]], as_json: bool) -> int:
+    """Every key with its value and where it came from."""
+    rows = {k: dict(zip(("value", "from"), resolve(k, files), strict=True)) for k in ALL_KEYS}
+    if as_json:
+        print(json.dumps(rows, indent=1))
+        return 0
+    for k, r in rows.items():
+        v = r["value"]
+        shown = "-" if v is None else v if isinstance(v, str) else json.dumps(v)
+        print(f"{k:<14} {shown:<12} ({r['from']})")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    a = _args(argv)
     if a.cmd == "opt-outs":
         if not a.repo or not os.path.isdir(a.repo):
             print("cadence_config: opt-outs needs --repo DIR, an existing directory", file=sys.stderr)
             return 2
-        for ln in optouts(a.repo):
-            print(ln)
+        _print_lines(optouts(a.repo))
         return 0
     if a.key and a.key not in ALL_KEYS:
         print(f"cadence_config: unknown key '{a.key}' (known: {', '.join(ALL_KEYS)})", file=sys.stderr)
@@ -952,29 +1029,14 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         files = sources(root)
         if a.check:
             problems = check(files)
-            for p in problems:
-                print(p)
+            _print_lines(problems)
             return 1 if problems else 0
         if a.cmd == "get":
-            value, _ = resolve(a.key, files)
-            if value is None:
-                return 1
-            if a.first:
-                value = first(str(value))
-            print(value if isinstance(value, str) else json.dumps(value))
-            return 0
-        rows = {k: dict(zip(("value", "from"), resolve(k, files), strict=True)) for k in ALL_KEYS}
+            return _main_get(a.key, files, a.first)
+        return _print_settings(files, a.json)
     except ConfigError as e:
         print(f"cadence_config: {e}", file=sys.stderr)
         return 2
-    if a.json:
-        print(json.dumps(rows, indent=1))
-    else:
-        for k, r in rows.items():
-            v = r["value"]
-            shown = "-" if v is None else v if isinstance(v, str) else json.dumps(v)
-            print(f"{k:<14} {shown:<12} ({r['from']})")
-    return 0
 
 
 if __name__ == "__main__":

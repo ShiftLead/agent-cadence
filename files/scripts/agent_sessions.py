@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from datetime import date, datetime
 
 BACKENDS = ("claude", "codex", "gemini", "grok")
@@ -242,46 +243,84 @@ def working(repo: "Path | str | None" = None) -> Seen:
     return out
 
 
-def history_dirs(repo: Path) -> Seen:  # noqa: C901  [cadence-baseline: C901]
+def _claude_history(repo: Path) -> "tuple[list[tuple[str, Path, str | None]], str | None]":
+    items = [("claude", d, d.name.split(WORKTREE_MARKER, 1)[1] if WORKTREE_MARKER in d.name else None) for d in project_dirs(repo)]
+    return items, _claude_dirs("projects")[1]
+
+
+def _codex_history(repo: Path) -> "tuple[list[tuple[str, Path, str | None]], str | None]":
+    why = _codex_unreadable()
+    return [] if why else [("codex", Path(cwd), wt) for cwd, wt in _codex_cwds(repo)], why
+
+
+def _gemini_history(repo: Path) -> "tuple[list[tuple[str, Path, str | None]], str | None]":
+    why = _unreadable(_gemini_dir("tmp"))
+    return [] if why else [("gemini", d, wt) for d, wt in gemini_chat_dirs(repo)], why
+
+
+def _grok_history(repo: Path) -> "tuple[list[tuple[str, Path, str | None]], str | None]":
+    return [("grok", d, wt) for d, wt in _grok_cwds(repo)], grok_groups()[1]
+
+
+# each tool's history_dirs() items, and why they may be short: one home unread hides no other home's sessions
+_HISTORY = {"claude": _claude_history, "codex": _codex_history, "gemini": _gemini_history, "grok": _grok_history}
+
+
+def history_dirs(repo: Path) -> Seen:
     """Where each tool keeps this repo's transcripts: items are (tool, dir, worktree name or
     None), each dir's files listed by transcripts(). A listed tool with no transcript store
     at all is blind; one whose store exists but holds nothing for this repo is simply empty.
     Codex keeps every rollout in one dated tree, so its "dir" is the cwd its rollouts name."""
     out, want = Seen(), wanted(repo)
     for tool in sorted(set(BACKENDS) | set(want)):
-        if tool == "claude":
-            why = _claude_dirs("projects")[1]
-            if why and tool in want:
-                out.blind.append(f"claude transcripts: {why}")
-            for d in project_dirs(repo):
-                wt = d.name.split(WORKTREE_MARKER, 1)[1] if WORKTREE_MARKER in d.name else None
-                out.items.append(("claude", d, wt))
-        elif tool == "gemini":
-            why = _unreadable(_gemini_dir("tmp"))
-            if why:
-                if tool in want:
-                    out.blind.append(f"gemini transcripts: {why}")
-                continue
-            out.items += [("gemini", d, wt) for d, wt in gemini_chat_dirs(repo)]
-        elif tool == "codex":
-            why = _codex_unreadable()
-            if why:
-                if tool in want:
-                    out.blind.append(f"codex transcripts: {why}")
-                continue
-            out.items += [("codex", Path(cwd), wt) for cwd, wt in _codex_cwds(repo)]
-        elif tool == "grok":
-            why = grok_groups()[1]
-            if why and tool in want:
-                out.blind.append(f"grok transcripts: {why}")
-            # one home unread hides no other home's sessions
-            out.items += [("grok", d, wt) for d, wt in _grok_cwds(repo)]
-        else:
+        if tool not in _HISTORY:
             out.blind.append(_blind_line(tool, "transcripts"))
+            continue
+        items, why = _HISTORY[tool](repo)
+        if why and tool in want:
+            out.blind.append(f"{tool} transcripts: {why}")
+        out.items += items
     return out
 
 
-def ever_ran(repo: Path) -> "bool | None":  # noqa: C901  [cadence-baseline: C901]
+def _under(cwd: str, repo: Path) -> bool:
+    """Whether a directory a tool recorded is the repo or lies in it."""
+    me = str(Path(repo).resolve())
+    return cwd == me or cwd.startswith(me + "/")
+
+
+def _claude_ran(repo: Path) -> tuple[bool, bool]:
+    bases, why = _claude_dirs("projects")
+    me = munge(repo)
+    return any(any(d.glob("*.jsonl")) for base in bases for d in base.iterdir()
+               if d.is_dir() and (d.name == me or d.name.startswith(me + "-"))), bool(why)
+
+
+def _codex_ran(repo: Path) -> tuple[bool, bool]:
+    if _codex_unreadable():
+        return False, True
+    return any(_under(cwd, repo) for cwd in codex_rollouts()), False
+
+
+def _gemini_ran(repo: Path) -> tuple[bool, bool]:
+    if _unreadable(_gemini_dir("tmp")):
+        return False, True
+    return any(_under(path, repo) and any(_gemini_dir("tmp", slug, "chats").glob("*.jsonl"))
+               for path, slug in gemini_projects().items()), False
+
+
+def _grok_ran(repo: Path) -> tuple[bool, bool]:
+    groups, why = grok_groups()
+    # os.listdir, never glob(): an unreadable group or session is blind, not "never ran"
+    return any(_under(cwd, repo) and any(GROK_LOG in os.listdir(group / s) for s in os.listdir(group) if (group / s).is_dir())
+               for cwd, group in groups), bool(why)
+
+
+# whether a tool has a session of the repo's, and whether part of its history could not be looked at; an OSError is that too
+_RAN = {"claude": _claude_ran, "codex": _codex_ran, "gemini": _gemini_ran, "grok": _grok_ran}
+
+
+def ever_ran(repo: Path) -> "bool | None":
     """Whether any session ever ran in this repo, its worktrees or a subdirectory: True,
     False, or None when a listed tool cannot be looked at. Deliberately broad for Claude:
     every project dir whose name starts with the repo's munged path counts, which also
@@ -290,46 +329,17 @@ def ever_ran(repo: Path) -> "bool | None":  # noqa: C901  [cadence-baseline: C90
     same way: a history in any directory under the repo counts."""
     blind, want = False, wanted(repo)
     for tool in sorted(set(BACKENDS) | set(want)):
-        if tool == "claude":
-            bases, why = _claude_dirs("projects")
-            if why:  # a session found in another home still says "ran"
-                blind = blind or tool in want
-            me = munge(repo)
-            try:
-                if any(any(d.glob("*.jsonl")) for base in bases for d in base.iterdir()
-                       if d.is_dir() and (d.name == me or d.name.startswith(me + "-"))):
-                    return True
-            except OSError:
-                blind = True
-        elif tool == "gemini":
-            if _unreadable(_gemini_dir("tmp")):
-                blind = blind or tool in want
-                continue
-            me = str(Path(repo).resolve())
-            for path, slug in gemini_projects().items():
-                if (path == me or path.startswith(me + "/")) and any(_gemini_dir("tmp", slug, "chats").glob("*.jsonl")):
-                    return True
-        elif tool == "codex":
-            if _codex_unreadable():
-                blind = blind or tool in want
-                continue
-            me = str(Path(repo).resolve())
-            if any(cwd == me or cwd.startswith(me + "/") for cwd in codex_rollouts()):
-                return True
-        elif tool == "grok":
-            groups, why = grok_groups()
-            if why:  # a session found in another home still says "ran"
-                blind = blind or tool in want
-            me = str(Path(repo).resolve())
-            try:  # os.listdir, never glob(): an unreadable group or session is blind, not "never ran"
-                for cwd, group in groups:
-                    if (cwd == me or cwd.startswith(me + "/")) and any(
-                            GROK_LOG in os.listdir(group / s) for s in os.listdir(group) if (group / s).is_dir()):
-                        return True
-            except OSError:
-                blind = True
-        else:
+        if tool not in _RAN:
             blind = True
+            continue
+        try:
+            ran, partial = _RAN[tool](repo)
+        except OSError:
+            blind = True
+            continue
+        if ran:  # a session found in another home still says "ran"
+            return True
+        blind = blind or (partial and tool in want)
     return None if blind else False
 
 
@@ -635,47 +645,65 @@ def _gemini_text(content: object) -> str:
     return ""
 
 
-def gemini_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C901]
+def _objects(path: Path) -> "Iterator[tuple[int, dict]]":
+    """Each line of a JSONL file that is a JSON object, with its line's number from 0. Raises OSError."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for i, line in enumerate(f):
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(obj, dict):
+                yield i, obj
+
+
+def _mtime(path: Path) -> "datetime":
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+
+
+def _last_time(said: object, mtime: "datetime") -> "datetime":
+    """The time a transcript last says, UTC where it names no zone, or the file's ``mtime`` where it says none that reads."""
+    from datetime import datetime, timezone
+    try:
+        last = datetime.fromisoformat(str(said).replace("Z", "+00:00")) if said else mtime
+    except ValueError:
+        last = mtime
+    return last if last.tzinfo is not None else last.replace(tzinfo=timezone.utc)
+
+
+def _gemini_add(info: dict, obj: dict) -> None:
+    """Take what one record after a chat's first adds to gemini_scan()'s info, `last` as the file writes it."""
+    patch = obj.get("$set")
+    if isinstance(patch, dict):
+        info["last"] = patch.get("lastUpdated") or info["last"]
+        if isinstance(patch.get("summary"), str):
+            info["summary"] = patch["summary"]
+        return
+    text = _gemini_text(obj.get("content"))
+    if obj.get("type") == "user" and not info["first_user"] and text.strip() \
+            and not text.lstrip().startswith(GEMINI_PREAMBLE):
+        info["first_user"] = text
+    elif obj.get("type") == "gemini" and text.strip():
+        info["last_assistant"] = text
+
+
+def gemini_scan(path: Path) -> "dict | None":
     """One chat file: its id and start from the first record, `last` from the newest
     lastUpdated (a $set's, else the file's mtime), the first user text past Gemini's own
     <session_context> preamble, the last model reply and a $set summary."""
-    from datetime import datetime, timezone
     info = {"id": None, "file": path, "start": None, "last": None, "first_user": "", "last_assistant": "", "summary": ""}
-    last = None
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for i, line in enumerate(f):
-                try:
-                    obj = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(obj, dict):
-                    continue
-                if i == 0:
-                    info["id"], info["start"] = first_str(obj.get("sessionId")), first_str(obj.get("startTime"))
-                    last = obj.get("lastUpdated") or last
-                    continue
-                patch = obj.get("$set")
-                if isinstance(patch, dict):
-                    last = patch.get("lastUpdated") or last
-                    if isinstance(patch.get("summary"), str):
-                        info["summary"] = patch["summary"]
-                    continue
-                text = _gemini_text(obj.get("content"))
-                if obj.get("type") == "user" and not info["first_user"] and text.strip() \
-                        and not text.lstrip().startswith(GEMINI_PREAMBLE):
-                    info["first_user"] = text
-                elif obj.get("type") == "gemini" and text.strip():
-                    info["last_assistant"] = text
-        mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+        for i, obj in _objects(path):
+            if i == 0:
+                info["id"], info["start"] = first_str(obj.get("sessionId")), first_str(obj.get("startTime"))
+                info["last"] = obj.get("lastUpdated") or None
+            else:
+                _gemini_add(info, obj)
+        mtime = _mtime(path)
     except OSError:
         return None
-    try:
-        info["last"] = datetime.fromisoformat(str(last).replace("Z", "+00:00")) if last else mtime
-    except ValueError:
-        info["last"] = mtime
-    if info["last"].tzinfo is None:
-        info["last"] = info["last"].replace(tzinfo=timezone.utc)
+    info["last"] = _last_time(info["last"], mtime)
     if not info["id"] or not (info["first_user"] or info["last_assistant"] or info["summary"]):
         return None
     return info
@@ -856,48 +884,39 @@ def _codex_text(content: object) -> str:
     return ""
 
 
-def codex_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C901]
+def _codex_add(info: dict, obj: dict) -> None:
+    """Take what one record of a rollout adds to codex_scan()'s info, `last` as the file writes it."""
+    info["last"] = obj.get("timestamp") or info["last"]
+    p, kind = obj.get("payload"), obj.get("type")
+    if not isinstance(p, dict):
+        return
+    if kind == "session_meta":
+        info["id"] = info["id"] or first_str(p.get("id"), p.get("session_id"))
+        info["start"] = info["start"] or first_str(p.get("timestamp"), obj.get("timestamp"))
+    elif kind == "response_item" and p.get("type") == "message":
+        text = _codex_text(p.get("content"))
+        if p.get("role") == "user" and not info["first_user"] and text.strip() \
+                and not CODEX_PREAMBLE_RE.match(text.lstrip()):
+            info["first_user"] = text
+        elif p.get("role") == "assistant" and text.strip():
+            info["last_assistant"] = text
+    elif kind == "event_msg" and p.get("type") == "task_complete" \
+            and isinstance(p.get("last_agent_message"), str) and p["last_agent_message"].strip():
+        info["last_assistant"] = p["last_agent_message"]
+
+
+def codex_scan(path: Path) -> "dict | None":
     """One rollout: its id and start from session_meta, `last` from the newest record's
     timestamp, the first user text past Codex's own preamble, and the last assistant text —
     a response_item from the assistant, or a task_complete's last_agent_message."""
-    from datetime import datetime, timezone
     info = {"id": None, "file": path, "start": None, "last": None, "first_user": "", "last_assistant": "", "summary": ""}
-    last = None
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                try:
-                    obj = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(obj, dict):
-                    continue
-                last = obj.get("timestamp") or last
-                p, kind = obj.get("payload"), obj.get("type")
-                if not isinstance(p, dict):
-                    continue
-                if kind == "session_meta":
-                    info["id"] = info["id"] or first_str(p.get("id"), p.get("session_id"))
-                    info["start"] = info["start"] or first_str(p.get("timestamp"), obj.get("timestamp"))
-                elif kind == "response_item" and p.get("type") == "message":
-                    text = _codex_text(p.get("content"))
-                    if p.get("role") == "user" and not info["first_user"] and text.strip() \
-                            and not CODEX_PREAMBLE_RE.match(text.lstrip()):
-                        info["first_user"] = text
-                    elif p.get("role") == "assistant" and text.strip():
-                        info["last_assistant"] = text
-                elif kind == "event_msg" and p.get("type") == "task_complete" \
-                        and isinstance(p.get("last_agent_message"), str) and p["last_agent_message"].strip():
-                    info["last_assistant"] = p["last_agent_message"]
-        mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+        for _, obj in _objects(path):
+            _codex_add(info, obj)
+        mtime = _mtime(path)
     except OSError:
         return None
-    try:
-        info["last"] = datetime.fromisoformat(str(last).replace("Z", "+00:00")) if last else mtime
-    except ValueError:
-        info["last"] = mtime
-    if info["last"].tzinfo is None:
-        info["last"] = info["last"].replace(tzinfo=timezone.utc)
+    info["last"] = _last_time(info["last"], mtime)
     if not info["id"] or not (info["first_user"] or info["last_assistant"]):
         return None
     return info
@@ -1177,7 +1196,50 @@ def _grok_open_rows(homes: list[Path]) -> "tuple[list[tuple[Path, dict]], list[s
     return rows, blind
 
 
-def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-baseline: C901]
+def _grok_rows_by_proc(procs: dict[int, list[str]], leaders: list[int]) -> "tuple[dict[tuple[int, int], list[dict]], list[str]]":
+    """The open-session rows of each running Grok Build process, by (pid, start), and the blind lines of the rows that
+    name none."""
+    rows, blind = _grok_open_rows(grok_homes(procs, leaders))
+    by_proc: dict[tuple[int, int], list[dict]] = {}
+    for reg, row in rows:
+        pid, start = (row.get("pid"), row.get("pid_start")) if isinstance(row, dict) else (None, None)
+        if not (isinstance(pid, int) and isinstance(start, int)):
+            blind.append(f"grok sessions: {reg} holds a row naming no pid and pid_start ({str(row)[:80]})")
+        elif pid in procs and _proc_start_ticks(pid) == start:
+            by_proc.setdefault((pid, start), []).append(row)
+        elif pid not in leaders:  # a leader's own rows are its line's
+            blind.append(f"grok sessions: {reg} lists session {row.get('session_id')} (pid {pid}), "
+                         "which /proc does not show running")
+    return by_proc, blind
+
+
+def _grok_roots(procs: dict[int, list[str]]) -> dict[int, list[int]]:
+    """The processes that are one session each, by its root: a grok child of one in the same cwd is folded into it."""
+    roots: dict[int, list[int]] = {}
+    for pid in sorted(procs):
+        root, cwd = pid, _grok_cwd(pid, procs[pid])
+        while (parent := _ppid(root)) in procs and parent != root and _grok_cwd(parent, procs[parent]) == cwd:
+            root = parent
+        roots.setdefault(root, []).append(pid)
+    return roots
+
+
+def _grok_named(root: int, here: str, held: list[dict]) -> list[tuple[str, str]]:
+    """The (id, cwd) of each session the process ``root`` holds, each once: its rows', and one in ``here``, the
+    directory /proc shows, where no row names that."""
+    named: list[tuple[str, str]] = []
+    for row in held:
+        sid, cwd = first_str(row.get("session_id")) or f"grok:{root}", here
+        if isinstance(row.get("cwd"), str) and row["cwd"].startswith("/"):
+            cwd = _codex_key(row["cwd"])
+        if (sid, cwd) not in named:
+            named.append((sid, cwd))
+    if not held or here and _codex_key(here) not in {cwd for _, cwd in named}:
+        named.append((f"grok:{root}", here))  # the directory /proc shows is never dropped
+    return named
+
+
+def grok_live() -> "tuple[list[dict], list[str]]":
     """Running Grok Build sessions, from /proc, and what keeps the answer partial. A grok
     process (a grok child of one in the same cwd folded into it) is one item for each row its
     home's active_sessions.json holds for it (same pid and pid_start), with the row's id and
@@ -1193,38 +1255,13 @@ def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-basel
     procs, leaders = found
     blind = [f"grok sessions: a leader (pid {p}) is running, and the sessions it holds name no directory /proc shows"
              for p in leaders]
-    rows, partial = _grok_open_rows(grok_homes(procs, leaders))
+    by_proc, partial = _grok_rows_by_proc(procs, leaders)
     blind += partial
-    by_proc: dict[tuple[int, int], list[dict]] = {}
-    for reg, row in rows:
-        pid, start = (row.get("pid"), row.get("pid_start")) if isinstance(row, dict) else (None, None)
-        if not (isinstance(pid, int) and isinstance(start, int)):
-            blind.append(f"grok sessions: {reg} holds a row naming no pid and pid_start ({str(row)[:80]})")
-        elif pid in procs and _proc_start_ticks(pid) == start:
-            by_proc.setdefault((pid, start), []).append(row)
-        elif pid not in leaders:  # a leader's own rows are its line's
-            blind.append(f"grok sessions: {reg} lists session {row.get('session_id')} (pid {pid}), "
-                         "which /proc does not show running")
-    roots: dict[int, list[int]] = {}
-    for pid in sorted(procs):
-        root, cwd = pid, _grok_cwd(pid, procs[pid])
-        while (parent := _ppid(root)) in procs and parent != root and _grok_cwd(parent, procs[parent]) == cwd:
-            root = parent
-        roots.setdefault(root, []).append(pid)
     out = []
-    for root in sorted(roots):
-        held = [row for p in sorted(roots[root], key=lambda p: p != root)
+    for root, pids in sorted(_grok_roots(procs).items()):
+        held = [row for p in sorted(pids, key=lambda p: p != root)
                 if (ticks := _proc_start_ticks(p)) is not None for row in by_proc.get((p, ticks), ())]
-        here = _grok_cwd(root, procs[root])
-        named: list[tuple[str, str]] = []  # (id, cwd), each once
-        for row in held:
-            sid, cwd = first_str(row.get("session_id")) or f"grok:{root}", here
-            if isinstance(row.get("cwd"), str) and row["cwd"].startswith("/"):
-                cwd = _codex_key(row["cwd"])
-            if (sid, cwd) not in named:
-                named.append((sid, cwd))
-        if not held or here and _codex_key(here) not in {cwd for _, cwd in named}:
-            named.append((f"grok:{root}", here))  # the directory /proc shows is never dropped
+        named = _grok_named(root, _grok_cwd(root, procs[root]), held)
         if not all(cwd for _, cwd in named):
             blind += _hidden("grok", root)
         out += [{"tool": "grok", "id": sid, "pid": root, "cwd": cwd, **_started(root)} for sid, cwd in named if cwd]
@@ -1246,7 +1283,49 @@ def _grok_text(content: object) -> str:
     return ""
 
 
-def grok_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C901]
+def _grok_time(v: object) -> "datetime | None":
+    """A time as Grok Build writes it, an ISO string or seconds, with a zone; None where it is neither."""
+    from datetime import datetime, timezone
+    try:
+        if isinstance(v, str):  # nanoseconds on 1.0.77: fromisoformat takes six digits at most
+            d = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", v.replace("Z", "+00:00")))
+        elif isinstance(v, (int, float)):
+            d = datetime.fromtimestamp(v, tz=timezone.utc)
+        else:
+            return None
+    except (ValueError, OverflowError, OSError):
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _grok_summary(path: Path) -> dict:
+    """The summary.json beside a session's log; {} where there is none that reads."""
+    try:
+        summary = json.loads((path.parent / GROK_SUMMARY).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return summary if isinstance(summary, dict) else {}
+
+
+def _grok_add(info: dict, rec: dict, before: "tuple[object, str]") -> "tuple[object, str]":
+    """Take what one record adds to grok_scan()'s info. ``before`` and the answer: the last update's kind, and the agent
+    message so far, whose chunks are joined while no other update comes between them."""
+    params = rec.get("params")
+    up = params.get("update") if isinstance(params, dict) else None
+    if not isinstance(up, dict):
+        return before
+    kind_was, msg = before
+    kind, text = up.get("sessionUpdate"), _grok_text(up.get("content"))
+    if kind == "user_message_chunk" and not info["first_user"] and text.strip():
+        info["first_user"] = text
+    elif kind == "agent_message_chunk" and text:
+        msg = msg + text if kind_was == kind else text
+        if msg.strip():
+            info["last_assistant"] = msg
+    return kind, msg
+
+
+def grok_scan(path: Path) -> "dict | None":
     """One session's updates.jsonl: its id is its directory's name, its start summary.json's
     created_at (else the first record's time), `last` the newest record's time, the first
     user prompt and the last agent message (chunks of one message joined)."""
@@ -1254,58 +1333,23 @@ def grok_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C9
     info = {"id": path.parent.name, "file": path, "start": None, "last": None, "first_user": "", "last_assistant": "",
             "summary": ""}
     first = last = None
-    kind_was, msg = None, ""
+    said: tuple[object, str] = (None, "")
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                try:
-                    rec = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(rec, dict):
-                    continue
-                ts = rec.get("timestamp")
-                if isinstance(ts, (int, float)) and not isinstance(ts, bool):
-                    first = ts if first is None else first
-                    last = ts
-                params = rec.get("params")
-                up = params.get("update") if isinstance(params, dict) else None
-                if not isinstance(up, dict):
-                    continue
-                kind, text = up.get("sessionUpdate"), _grok_text(up.get("content"))
-                if kind == "user_message_chunk" and not info["first_user"] and text.strip():
-                    info["first_user"] = text
-                elif kind == "agent_message_chunk" and text:
-                    msg = msg + text if kind_was == kind else text
-                    if msg.strip():
-                        info["last_assistant"] = msg
-                kind_was = kind
+        for _, rec in _objects(path):
+            ts = rec.get("timestamp")
+            if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+                first = ts if first is None else first
+                last = ts
+            said = _grok_add(info, rec, said)
         mtime = path.stat().st_mtime
     except OSError:
         return None
-    try:
-        summary = json.loads((path.parent / GROK_SUMMARY).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        summary = {}
-    if not isinstance(summary, dict):
-        summary = {}
+    summary = _grok_summary(path)
     if isinstance(summary.get("session_summary"), str):
         info["summary"] = summary["session_summary"]
-
-    def when(v: object) -> "datetime | None":
-        try:
-            if isinstance(v, str):  # nanoseconds on 1.0.77: fromisoformat takes six digits at most
-                d = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", v.replace("Z", "+00:00")))
-            elif isinstance(v, (int, float)):
-                d = datetime.fromtimestamp(v, tz=timezone.utc)
-            else:
-                return None
-        except (ValueError, OverflowError, OSError):
-            return None
-        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
-    start = when(summary.get("created_at")) or when(first)  # an ISO string, as the other backends give it
+    start = _grok_time(summary.get("created_at")) or _grok_time(first)  # an ISO string, as the other backends give it
     info["start"] = start.strftime("%Y-%m-%dT%H:%M:%SZ") if start else None
-    info["last"] = when(last) or datetime.fromtimestamp(mtime, tz=timezone.utc)
+    info["last"] = _grok_time(last) or datetime.fromtimestamp(mtime, tz=timezone.utc)
     if not (info["first_user"] or info["last_assistant"]):
         return None
     return info

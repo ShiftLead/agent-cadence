@@ -124,6 +124,7 @@ import statistics
 import sys
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
 
@@ -295,88 +296,125 @@ def record_id(td: int, path: Path | str) -> str:
     return I.spell(td, I.prefix(stem) if I.shaped(stem) == stem else I.TD)
 
 
-def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict | None, list[str]]:  # noqa: C901  [cadence-baseline: C901]
-    """read_record() on a record's text, wherever it was read (the gate sweep reads origin's tree, TD-344);
-    ``path`` names it in the problems."""
-    probs: list[str] = []
-    dropped: list[str] = []  # the problems that leave a row out of the counts
-    head = {m.group(1).lower(): m.group(2) for m in HEADER_RE.finditer(uncommented(text))}
-    cls = LB.first_word(head.get("class"))
-    if cls not in CLASSES:
-        return None, [f"{path}: Class {head.get('class')!r} is neither in-repo nor wide"]
+@dataclass
+class _Problems:
+    """What a record's reading says of it: every problem, and those that leave a row out of the counts."""
+    path: Path | str
+    said: list[str] = field(default_factory=list)
+    dropped: list[str] = field(default_factory=list)
+
+    def say(self, what: str) -> None:
+        self.said.append(f"{self.path}: {what}")
+
+    def drop(self, what: str) -> None:
+        self.say(what)
+        self.dropped.append(self.said[-1])
+
+
+def _source_of(head: dict[str, str], probs: _Problems) -> str:
+    """The header's Source: rounds, unless it says backfill."""
     source = LB.first_word(head.get("source")) or "rounds"
-    if source not in ("rounds", "backfill"):
-        probs.append(f"{path}: Source {head.get('source')!r} read as rounds")
-        source = "rounds"
+    if source in ("rounds", "backfill"):
+        return source
+    probs.say(f"Source {head.get('source')!r} read as rounds")
+    return "rounds"
+
+
+def _decided_of(head: dict[str, str], probs: _Problems) -> str:
+    """The header's Decided: its date, or pending."""
     dm = DATE_RE.match(head.get("decided") or "")
-    decided = dm.group(0) if dm else "pending"
-    if dm:
-        try:
-            dt.date.fromisoformat(decided)
-        except ValueError:
-            probs.append(f"{path}: Decided {decided!r} is no date (read as pending)")
-            decided = "pending"
-    rhead, rrows = table(text, "review")
-    rcol, err = columns(rhead, ("review", "round", "role", "model", "tokens", "date"), path, "Reviews")
-    fhead, frows = table(text, "id")
-    fcol, ferr = columns(fhead, ("id", "round", "by", "topic", "finding", "class", "status"), path, "findings")
-    if rcol is None or fcol is None:
-        return None, probs + [e for e in (err, ferr) if e]
-    rhead, fhead = (h if isinstance(h, list) else [] for h in (rhead, fhead))   # no table: no header, and no row to hold to it
+    if not dm:
+        return "pending"
+    try:
+        dt.date.fromisoformat(dm.group(0))
+    except ValueError:
+        probs.say(f"Decided {dm.group(0)!r} is no date (read as pending)")
+        return "pending"
+    return dm.group(0)
+
+
+def _read_reviews(rows: list[list[str] | str], col: dict[str, int], head: list[str], probs: _Problems) -> dict[str, dict]:
+    """{its id: the review} of each row of the Reviews table that reads."""
     reviews: dict[str, dict] = {}
-    for c in rrows:
-        if why := _not_read(c, rhead):
-            probs.append(f"{path}: Reviews row {why}")
-            dropped.append(probs[-1])
+    for c in rows:
+        if why := _not_read(c, head):
+            probs.drop(f"Reviews row {why}")
             continue
-        rv, rnd, role, model, tokens, date = (c[rcol[k]] for k in ("review", "round", "role", "model", "tokens", "date"))
+        rv, rnd, role, model, tokens, date = (c[col[k]] for k in ("review", "round", "role", "model", "tokens", "date"))
         if not re.fullmatch(r"R\d+", rv) or not rnd.isdigit() or not 1 <= int(rnd) <= MAX_ROUND:
-            probs.append(f"{path}: Reviews row {' | '.join(c)!r} not read")
-            dropped.append(probs[-1])
+            probs.drop(f"Reviews row {' | '.join(c)!r} not read")
             continue
         if rv in reviews:
-            probs.append(f"{path}: {rv} is in the Reviews table twice (the first row read)")
-            dropped.append(probs[-1])
+            probs.drop(f"{rv} is in the Reviews table twice (the first row read)")
             continue
         kind = role_kind(role)
         if role.strip().lower() not in ROLE_KINDS:
-            probs.append(f"{path}: {rv} role {role!r} read as {kind}")
+            probs.say(f"{rv} role {role!r} read as {kind}")
         tok = int(tokens.replace(",", "")) if tokens.replace(",", "").isdigit() else None
         reviews[rv] = {"review": rv, "round": int(rnd), "role": kind, "model": model or "?", "tokens": tok,
                        "date": date, "build_changing": 0, "minor": 0, "unlabelled": 0}
-    dropped_reviews = list(dropped)
+    return reviews
+
+
+def _finding_class(fid: str, cell: str, source: str, probs: _Problems) -> str:
+    k = cell.lower()
+    if k == "unlabelled" and source != "backfill":
+        probs.say(f"{fid} is unlabelled in a rounds record (read as the proxy)")
+    elif k not in FINDING_CLASSES:
+        probs.say(f"{fid} class {cell!r} unknown (read as unlabelled)")
+        return "unlabelled"
+    return k
+
+
+def _read_findings(rows: list[list[str] | str], col: dict[str, int], head: list[str], probs: _Problems, *,
+                   reviews: dict[str, dict], source: str) -> list[dict]:
+    """Each row of the findings table that reads, counted on the review in ``reviews`` that raised it."""
     findings: list[dict] = []
-    for c in frows:
-        if why := _not_read(c, fhead):
-            probs.append(f"{path}: findings row {why}")
-            dropped.append(probs[-1])
+    for c in rows:
+        if why := _not_read(c, head):
+            probs.drop(f"findings row {why}")
             continue
-        fid, rnd, by, topic, cls_cell, status = (c[fcol[k]].strip() for k in ("id", "round", "by", "topic", "class", "status"))
+        fid, rnd, by, topic, cls_cell, status = (c[col[k]].strip() for k in ("id", "round", "by", "topic", "class", "status"))
         r = reviews.get(by)
         if r is None and by.lower() != "person":
-            probs.append(f"{path}: {fid} names review {by!r}, which the Reviews table has not")
-            dropped.append(probs[-1])
+            probs.drop(f"{fid} names review {by!r}, which the Reviews table has not")
             continue
-        k = cls_cell.lower()
-        if k == "unlabelled" and source != "backfill":
-            probs.append(f"{path}: {fid} is unlabelled in a rounds record (read as the proxy)")
-        elif k not in FINDING_CLASSES:
-            probs.append(f"{path}: {fid} class {cls_cell!r} unknown (read as unlabelled)")
-            k = "unlabelled"
+        k = _finding_class(fid, cls_cell, source, probs)
         if r is not None and r["role"] == "judge":
-            probs.append(f"{path}: {fid} is raised by a judge row ({by}), which raises no findings (not counted)")
-            dropped.append(probs[-1])
+            probs.drop(f"{fid} is raised by a judge row ({by}), which raises no findings (not counted)")
             continue
         if r is not None:
             r[k.replace("-", "_")] += 1
         findings.append({"id": fid, "round": int(rnd) if rnd.isdigit() else None, "by": r["review"] if r else "person",
                          "topic": topic, "class": k, "status": status})
+    return findings
+
+
+def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict | None, list[str]]:
+    """read_record() on a record's text, wherever it was read (the gate sweep reads origin's tree, TD-344);
+    ``path`` names it in the problems."""
+    probs = _Problems(path)
+    head = {m.group(1).lower(): m.group(2) for m in HEADER_RE.finditer(uncommented(text))}
+    cls = LB.first_word(head.get("class"))
+    if cls not in CLASSES:
+        return None, [f"{path}: Class {head.get('class')!r} is neither in-repo nor wide"]
+    source, decided = _source_of(head, probs), _decided_of(head, probs)
+    rhead, rrows = table(text, "review")
+    rcol, err = columns(rhead, ("review", "round", "role", "model", "tokens", "date"), path, "Reviews")
+    fhead, frows = table(text, "id")
+    fcol, ferr = columns(fhead, ("id", "round", "by", "topic", "finding", "class", "status"), path, "findings")
+    if rcol is None or fcol is None:
+        return None, probs.said + [e for e in (err, ferr) if e]
+    rhead, fhead = (h if isinstance(h, list) else [] for h in (rhead, fhead))   # no table: no header, and no row to hold to it
+    reviews = _read_reviews(rrows, rcol, rhead, probs)
+    dropped_reviews = list(probs.dropped)
+    findings = _read_findings(frows, fcol, fhead, probs, reviews=reviews, source=source)
     order = sorted(reviews.values(), key=lambda r: int(r["review"][1:]))
     return {"repo": repo, "td": td, "id": record_id(td, path), "design": head.get("design") or "", "class": cls, "decided": decided,
             "source": source, "reviews": order, "findings": findings,
             "reach": head.get("reach"), "verdict": head.get("verdict"), "go_by": head.get("go by"),
-            "holds": head.get("holds"), "bought": head.get("bought"), "dropped": dropped,
-            "dropped_reviews": dropped_reviews}, probs
+            "holds": head.get("holds"), "bought": head.get("bought"), "dropped": probs.dropped,
+            "dropped_reviews": dropped_reviews}, probs.said
 
 
 def role_kind(cell: str) -> str:
@@ -858,7 +896,47 @@ def where_cited(body: str, start: int) -> str:
     return label
 
 
-def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:  # noqa: C901  [cadence-baseline: C901]
+def _design_cited(scope: Scope, root: Path, ents: dict[str, dict], eid: str, m: re.Match[str]) -> tuple[Path, int, str | None] | None:
+    """(the repo, the number, how it was reached) of the design an id in the text of entry ``eid`` leads to: one with a
+    review record, or the parent of a part of one. None where it leads to none."""
+    repo, n, ref = m["repo"], int(m["n"]), m[0]
+    if not repo and n == L._num(eid):
+        return None   # an entry naming itself
+    state, droot, dn, _ = scope.resolve(root, ref)
+    hop = None
+    tgt = next((v for k, v in ents.items() if L._num(k) == n), None) if not repo else None
+    if state != "resolved" and tgt is not None:
+        parent, _bad = LB.parse_part_of(tgt.get("part_of_raw"))
+        if parent and L._num(parent) != L._num(eid):
+            state, droot, dn, _ = scope.resolve(root, parent)
+            hop = f"{ref} (Part of: {parent})"
+    if state != "resolved" or droot is None or dn is None:   # a resolved one has both
+        return None
+    return droot, dn, hop
+
+
+def _cites_of(scope: Scope, root: Path, ents: dict[str, dict], eid: str, body: str) -> list[dict]:
+    """The designs the text of entry ``eid`` names, each once for each place it is named in."""
+    e = ents[eid]
+    am = DATE_RE.search(e["fields"].get("added") or "")
+    cites, seen = [], set()
+    for m in I.prose(scope.names[str(root)]).finditer(body):
+        found = _design_cited(scope, root, ents, eid, m)
+        if found is None:
+            continue
+        droot, dn, hop = found
+        where = where_cited(body, m.start())
+        key = (str(droot), dn, where)
+        if key in seen:
+            continue
+        seen.add(key)
+        cites.append({"repo": root.name, "id": eid, "title": e["title"], "archived": e["archived"],
+                      "added": am.group(0) if am else None, "design": f"{Path(droot).name}#{scope.id_of(droot, dn)}",
+                      "where": where, "via": hop})
+    return cites
+
+
+def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:
     """{cites: [...], designs_without_record: [...]} — the backfill's mechanical half; judges nothing."""
     cites = []
     for root in scope.roots:
@@ -868,33 +946,8 @@ def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:  #
             if "escaped from" in e["fields"]:
                 continue
             am = DATE_RE.search(e["fields"].get("added") or "")
-            if since and (not am or am.group(0) < since):
-                continue
-            body = bodies.get(eid, "")
-            seen = set()
-            for m in I.prose(scope.names[str(root)]).finditer(body):
-                repo, n, ref = m["repo"], int(m["n"]), m[0]
-                if not repo and n == L._num(eid):
-                    continue   # an entry naming itself
-                where = where_cited(body, m.start())
-                state, droot, dn, _ = scope.resolve(root, ref)
-                hop = None
-                tgt = next((v for k, v in ents.items() if L._num(k) == n), None) if not repo else None
-                if state != "resolved" and tgt is not None:
-                    parent, _bad = LB.parse_part_of(tgt.get("part_of_raw"))
-                    if parent and L._num(parent) != L._num(eid):
-                        st2, droot, dn, _ = scope.resolve(root, parent)
-                        if st2 == "resolved":
-                            state, hop = "resolved", f"{ref} (Part of: {parent})"
-                if state != "resolved" or droot is None or dn is None:   # a resolved one has both
-                    continue
-                key = (str(droot), dn, where)
-                if key in seen:
-                    continue
-                seen.add(key)
-                cites.append({"repo": root.name, "id": eid, "title": e["title"], "archived": e["archived"],
-                              "added": am.group(0) if am else None, "design": f"{Path(droot).name}#{scope.id_of(droot, dn)}",
-                              "where": where, "via": hop})
+            if not since or (am and am.group(0) >= since):
+                cites += _cites_of(scope, root, ents, eid, bodies.get(eid, ""))
     missing = [e for e in escapes if e["state"] == "unresolved" and e["design"]]
     return {"cites": cites, "designs_without_record": missing}
 

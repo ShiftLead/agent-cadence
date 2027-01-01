@@ -143,7 +143,42 @@ def git(cwd: str, *args: str) -> tuple[int, str]:
     return p.returncode, p.stdout
 
 
-def origin_state(d: str, fetch: bool = True) -> str:  # noqa: C901  [cadence-baseline: C901]
+def _fetch_upstream(d: str, remote: str, merge: str, timeout: float) -> str | None:
+    """Fetch the one branch, stopped after ``timeout``; None when done, else why origin was not fetched."""
+    env = {**GIT_ENV, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=3"}
+    # the remote's own refspec maps the branch to its tracking ref (git updates it opportunistically)
+    cmd = ["git", "-C", d, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "fetch.writeCommitGraph=false",
+           "fetch", "-q", "--no-prune", "--no-tags", "--no-recurse-submodules", remote, merge]
+    try:
+        try:  # the fetch that signals its whole process group at the bound (TD-044), never a copy
+            from nudge_user_attention import run_graceful
+        except ImportError:  # a partial install: a plain bounded run still holds the budget
+            def run_graceful(cmd: list[str], timeout: float, env: dict | None = None) -> subprocess.CompletedProcess:
+                return subprocess.run(cmd, capture_output=True, timeout=timeout, env=env,
+                                      stdin=subprocess.DEVNULL, check=False)
+        r = run_graceful(cmd, timeout, env)
+    except (OSError, subprocess.SubprocessError):
+        return f"the fetch was stopped after {timeout:.0f}s"
+    if r.returncode == 0:
+        return None
+    err = [ln for ln in r.stderr.decode("utf-8", errors="replace").strip().splitlines() if ln.strip()]
+    return f"the fetch failed: {err[0] if err else 'no message'}"
+
+
+def _ahead_behind(d: str, fetched: bool) -> tuple[int, int] | None:
+    """How many commits HEAD is ahead of its upstream and behind it, or None where git cannot say. ``fetched``: the
+    upstream was fetched just now, so FETCH_HEAD stands in for a tracking ref the remote's refspec does not keep."""
+    rc, counts = git(d, "rev-list", "--left-right", "--count", "HEAD...@{upstream}")
+    if rc != 0 and fetched:
+        rc, counts = git(d, "rev-list", "--left-right", "--count", "HEAD...FETCH_HEAD")
+    try:
+        ahead, behind = (int(x) for x in counts.split())
+    except ValueError:
+        return None
+    return ahead, behind
+
+
+def origin_state(d: str, fetch: bool = True) -> str:
     """One's own layer against its upstream (TD-126 (3)): fetch that one branch, bounded, with no
     prune, no tags and no gc, then say how far behind or ahead the clone is. "" when level.
     fetch=False compares with the last fetch and says nothing more when level."""
@@ -159,36 +194,17 @@ def origin_state(d: str, fetch: bool = True) -> str:  # noqa: C901  [cadence-bas
         return f"its upstream is the local branch {merge.removeprefix('refs/heads/')}: an edit here reaches no other machine"
     shown = f"{remote}/{merge.removeprefix('refs/heads/')}"
     timeout = min(FETCH_TIMEOUT, _deadline - time.monotonic() - FETCH_RESERVE)
-    stale = None   # why origin was not fetched just now; the counts are then the last fetch's
+    # stale: why origin was not fetched just now; the counts are then the last fetch's
     if not fetch:
         stale = "not fetched now"
     elif timeout <= 0.5:
         stale = "the hook's time budget was spent"
     else:
-        env = {**GIT_ENV, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=3"}
-        # the remote's own refspec maps the branch to its tracking ref (git updates it opportunistically)
-        cmd = ["git", "-C", d, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "fetch.writeCommitGraph=false",
-               "fetch", "-q", "--no-prune", "--no-tags", "--no-recurse-submodules", remote, merge]
-        try:
-            try:  # the fetch that signals its whole process group at the bound (TD-044), never a copy
-                from nudge_user_attention import run_graceful
-            except ImportError:  # a partial install: a plain bounded run still holds the budget
-                def run_graceful(cmd: list[str], timeout: float, env: dict | None = None) -> subprocess.CompletedProcess:
-                    return subprocess.run(cmd, capture_output=True, timeout=timeout, env=env,
-                                          stdin=subprocess.DEVNULL, check=False)
-            r = run_graceful(cmd, timeout, env)
-            if r.returncode != 0:
-                err = [ln for ln in r.stderr.decode("utf-8", errors="replace").strip().splitlines() if ln.strip()]
-                stale = f"the fetch failed: {err[0] if err else 'no message'}"
-        except (OSError, subprocess.SubprocessError):
-            stale = f"the fetch was stopped after {timeout:.0f}s"
-    rc, counts = git(d, "rev-list", "--left-right", "--count", "HEAD...@{upstream}")
-    if rc != 0 and stale is None:  # a tracking ref the remote's refspec does not keep: the fetch itself
-        rc, counts = git(d, "rev-list", "--left-right", "--count", "HEAD...FETCH_HEAD")
-    try:
-        ahead, behind = (int(x) for x in counts.split())
-    except ValueError:
+        stale = _fetch_upstream(d, remote, merge, timeout)
+    counts = _ahead_behind(d, stale is None)
+    if counts is None:
         return f"not compared with {shown}" + (f" ({stale})" if stale else "")
+    ahead, behind = counts
     said = []
     if behind:
         said.append(f"{behind} commit{'s' if behind > 1 else ''} behind {shown} — pull it: this session reads the older rules")
@@ -216,59 +232,57 @@ def own_layer() -> Path | None:
     return Path(os.path.expanduser(own[-1]["path"])) if own else None
 
 
-def read(entry: dict, fetch: bool = True) -> dict:  # noqa: C901  [cadence-baseline: C901]
+def _read_pinned(d: str, name: str, ref: str) -> dict:
+    """read()'s {commit, text} for ``name`` in the clone at ``d`` as ``ref`` has it, or its {error}."""
+    rc, sha = git(d, "rev-parse", "--verify", "--quiet", "--short", f"{ref}^{{commit}}")
+    if rc != 0:
+        return {"error": f"ref {ref} is not in the clone (a pinned layer is never fetched: fetch it, or move the pin)"}
+    commit = sha.strip()
+    rc, prefix = git(d, "rev-parse", "--show-prefix")
+    rc2, text = git(d, "show", f"{ref}:{prefix.strip()}{name}")
+    if rc or rc2:
+        return {"commit": commit, "error": f"no {name} at {ref}"}
+    return {"commit": commit, "text": text}
+
+
+def _read_own(path: str, in_git: bool, fetch: bool) -> dict:
+    """read()'s fields for one's own layer: its text on disk, and how the clone stands."""
+    d, name = os.path.split(path)
+    if not os.path.isfile(path):
+        return {"error": "not found" if not os.path.lexists(path) else "not a file"}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read(MAX_BYTES + 1)
+    except OSError as e:
+        return {"error": f"cannot read ({e.strerror or e})"}
+    if not in_git:
+        return {"text": text, "note": "not in a git clone: it is on this machine alone"}
+    st = git(d, "status", "--porcelain", "--ignored", "--", name)[1]
+    if st.startswith(("??", "!!")):
+        return {"text": text, "note": "not committed: it is on this machine alone"}
+    rc, sha = git(d, "rev-parse", "--short", "HEAD")
+    return {"text": text, "commit": sha.strip() if rc == 0 else None, "note": "with uncommitted edits" if st.strip() else "",
+            "origin": origin_state(d, fetch)}
+
+
+def read(entry: dict, fetch: bool = True) -> dict:
     """One layer: {shown, kind, commit, note, text, error, origin}; text is None when it was not
     read. fetch=False leaves one's own layer's upstream alone (origin stays "")."""
     shown, ref = entry["path"], entry.get("ref")
-    if _deadline - time.monotonic() <= 0.5:   # every git call would fail: say why, not a wrong reason
-        return {"shown": shown, "kind": f"pinned {ref}" if ref else "own", "commit": None, "note": "",
-                "text": None, "error": f"the hook's {RUN_BUDGET:.0f} s budget was spent before this layer", "origin": ""}
-    path = os.path.expanduser(shown)
-    d, name = os.path.dirname(path), os.path.basename(path)
     out = {"shown": shown, "kind": f"pinned {ref}" if ref else "own", "commit": None,
            "note": "", "text": None, "error": None, "origin": ""}
+    if _deadline - time.monotonic() <= 0.5:   # every git call would fail: say why, not a wrong reason
+        return {**out, "error": f"the hook's {RUN_BUDGET:.0f} s budget was spent before this layer"}
+    path = os.path.expanduser(shown)
+    d, name = os.path.split(path)
     if not name:
-        out["error"] = "not a file (the path ends in /)"
-        return out
+        return {**out, "error": "not a file (the path ends in /)"}
     in_git = os.path.isdir(d) and git(d, "rev-parse", "--is-inside-work-tree")[1].strip() == "true"
-    if ref:
-        if not in_git:
-            out["error"] = "not in a git clone, so its pinned ref cannot be read"
-            return out
-        rc, sha = git(d, "rev-parse", "--verify", "--quiet", "--short", f"{ref}^{{commit}}")
-        if rc != 0:
-            out["error"] = f"ref {ref} is not in the clone (a pinned layer is never fetched: fetch it, or move the pin)"
-            return out
-        out["commit"] = sha.strip()
-        rc, prefix = git(d, "rev-parse", "--show-prefix")
-        rc2, text = git(d, "show", f"{ref}:{prefix.strip()}{name}")
-        if rc or rc2:
-            out["error"] = f"no {name} at {ref}"
-            return out
-        out["text"] = text
-        return out
-    if not os.path.isfile(path):
-        out["error"] = "not found" if not os.path.lexists(path) else "not a file"
-        return out
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            out["text"] = f.read(MAX_BYTES + 1)
-    except OSError as e:
-        out["error"] = f"cannot read ({e.strerror or e})"
-        return out
+    if not ref:
+        return {**out, **_read_own(path, in_git, fetch)}
     if not in_git:
-        out["note"] = "not in a git clone: it is on this machine alone"
-        return out
-    st = git(d, "status", "--porcelain", "--ignored", "--", name)[1]
-    if st.startswith(("??", "!!")):
-        out["note"] = "not committed: it is on this machine alone"
-        return out
-    rc, sha = git(d, "rev-parse", "--short", "HEAD")
-    out["commit"] = sha.strip() if rc == 0 else None
-    if st.strip():
-        out["note"] = "with uncommitted edits"
-    out["origin"] = origin_state(d, fetch)
-    return out
+        return {**out, "error": "not in a git clone, so its pinned ref cannot be read"}
+    return {**out, **_read_pinned(d, name, ref)}
 
 
 def where(r: dict) -> str:
@@ -400,7 +414,47 @@ def summary(eff: dict) -> list[str]:
     return said
 
 
-def hook() -> int:  # noqa: C901  [cadence-baseline: C901]
+def _hook_layer(i: int, n: int, entry: dict) -> str | None:
+    """Print one layer at session start, whole or cut at MAX_BYTES, or why it was not read; the text printed, or None."""
+    try:
+        r = read(entry)
+    except Exception as e:  # noqa: BLE001 — a detector never fails the session start (cadence §7)
+        print(f"--- layer {i} of {n}: {entry['path']} — not read: {type(e).__name__}: {e}; this session runs without it")
+        return None
+    if r["text"] is None:
+        print(f"--- layer {i} of {n}: {where(r)} — not read: {r['error']}; this session runs without it")
+        return None
+    text = r["text"]
+    cut = len(text.encode("utf-8", errors="replace")) > MAX_BYTES
+    if cut:
+        text = text.encode("utf-8", errors="replace")[:MAX_BYTES].decode("utf-8", errors="ignore")
+    print(f"--- layer {i} of {n}: {where(r)}")
+    if r["origin"]:
+        print(f"--- layer {i}: {r['origin']}")
+    print(text.rstrip("\n"))
+    if cut:
+        print(f"--- layer {i} cut at {MAX_BYTES // 1024} KiB: read the rest from the file itself")
+    print(f"--- end of layer {i}")
+    return text
+
+
+def _hook_summary(seen: list[tuple[int, str]]) -> None:
+    """Print the layers' rules by §, and the first few warnings about them."""
+    try:
+        eff = effective(seen)
+        said = "; ".join(summary(eff)) if eff["rules"] or eff["problems"] else ""
+    except Exception as e:  # noqa: BLE001 — the rules above were printed whole; only the by-§ view is lost
+        print(f"--- the layers' rules by §: not worked out ({type(e).__name__}: {e})")
+        return
+    if said:
+        print("--- the layers' rules by § (cadence_layer.py --effective shows each): " + said)
+        for p in eff["problems"][:HOOK_WARNINGS]:
+            print(f"--- warning: {p}")
+        if len(eff["problems"]) > HOOK_WARNINGS:
+            print(f"--- and {len(eff['problems']) - HOOK_WARNINGS} more warnings: cadence_layer.py --effective lists them")
+
+
+def hook() -> int:
     try:
         layers = setting()
     except cadence_config.ConfigError as e:
@@ -415,38 +469,10 @@ def hook() -> int:  # noqa: C901  [cadence-baseline: C901]
           f"cannot replace a shared script or turn off a gate.")
     seen = []
     for i, entry in enumerate(layers, 1):
-        try:
-            r = read(entry)
-        except Exception as e:  # noqa: BLE001 — a detector never fails the session start (cadence §7)
-            print(f"--- layer {i} of {n}: {entry['path']} — not read: {type(e).__name__}: {e}; this session runs without it")
-            continue
-        if r["text"] is None:
-            print(f"--- layer {i} of {n}: {where(r)} — not read: {r['error']}; this session runs without it")
-            continue
-        text = r["text"]
-        cut = len(text.encode("utf-8", errors="replace")) > MAX_BYTES
-        if cut:
-            text = text.encode("utf-8", errors="replace")[:MAX_BYTES].decode("utf-8", errors="ignore")
-        print(f"--- layer {i} of {n}: {where(r)}")
-        if r["origin"]:
-            print(f"--- layer {i}: {r['origin']}")
-        print(text.rstrip("\n"))
-        if cut:
-            print(f"--- layer {i} cut at {MAX_BYTES // 1024} KiB: read the rest from the file itself")
-        print(f"--- end of layer {i}")
-        seen.append((i, text))
-    try:
-        eff = effective(seen)
-        said = "; ".join(summary(eff)) if eff["rules"] or eff["problems"] else ""
-    except Exception as e:  # noqa: BLE001 — the rules above were printed whole; only the by-§ view is lost
-        print(f"--- the layers' rules by §: not worked out ({type(e).__name__}: {e})")
-        return 0
-    if said:
-        print("--- the layers' rules by § (cadence_layer.py --effective shows each): " + said)
-        for p in eff["problems"][:HOOK_WARNINGS]:
-            print(f"--- warning: {p}")
-        if len(eff["problems"]) > HOOK_WARNINGS:
-            print(f"--- and {len(eff['problems']) - HOOK_WARNINGS} more warnings: cadence_layer.py --effective lists them")
+        text = _hook_layer(i, n, entry)
+        if text is not None:
+            seen.append((i, text))
+    _hook_summary(seen)
     return 0
 
 
@@ -601,45 +627,40 @@ def accept_hint(repo: str | None, settings: list[tuple[str, dict]], found_in: li
     return ""
 
 
-def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
+class CannotCheck(Exception):
+    """publish_check() cannot give a verdict: it says why, and exits 2."""
+
+
+def _accept_rules(accept: str | None) -> list[list] | None:
+    """The accept list's rules, or None where the run is given none."""
+    if accept is None:
+        return None
     try:
-        targets, notes = publish_targets(files)
-        repo = cadence_config.repo_root(os.getcwd())
-        settings = cadence_config.sources(repo)
-        gate_key, _ = cadence_config.resolve("publish-gate", settings)
-    except cadence_config.ConfigError as e:
-        print(f"cadence_layer: {e}", file=sys.stderr)
-        return 2
-    rules = None
-    if accept is not None:
-        try:
-            rules = read_accept(accept)
-        except (OSError, UnicodeError, ValueError) as e:
-            print(f"cadence_layer: the accept list {accept} cannot be read ({getattr(e, 'strerror', None) or e})", file=sys.stderr)
-            return 2
-    for n in notes:
-        print(f"note: {n}")
-    if not targets:
-        print("cadence_layer: nothing to check — no layer of your own is set, and no file was named", file=sys.stderr)
-        return 2
-    names: dict[str, str] = {}
+        return read_accept(accept)
+    except (OSError, UnicodeError, ValueError) as e:
+        raise CannotCheck(f"the accept list {accept} cannot be read ({getattr(e, 'strerror', None) or e})") from None
+
+
+def _roster_names() -> dict[str, str]:
+    """{name: why it is private} for each repo on this machine's roster."""
     try:
         from nudge_user_attention import read_registry
-        for repo_ in read_registry() or []:
-            if len(repo_.name) >= 3 and repo_.name.lower() not in TOOL_NAMES:
-                names[repo_.name] = "a repo on this machine's roster"
+        return {repo.name: "a repo on this machine's roster" for repo in read_registry() or []
+                if len(repo.name) >= 3 and repo.name.lower() not in TOOL_NAMES}
     except ImportError:
         print("note: the roster was not read (nudge_user_attention.py is not beside this script)")
-    try:
-        listed, _ = cadence_config.resolve("publish-names", cadence_config.sources(None))
-    except cadence_config.ConfigError as e:
-        print(f"cadence_layer: {e}", file=sys.stderr)
-        return 2
-    if gate_key == "required" and rules is not None and not listed:
-        print(f"cadence_layer: this repo's docs/cadence.toml sets publish-gate = \"required\", and this machine "
-              f"has no publish-names ({cadence_config.machine_path()}) — the gate cannot run here: it would "
-              f"pass every name the list would flag (TD-189)", file=sys.stderr)
-        return 2
+        return {}
+
+
+def _private_names(gate: bool) -> dict[str, str]:
+    """{name: why it is private}: the roster's repos, the person's publish-names and this machine's own. ``gate``: the
+    run is a gate its repo requires, which cannot pass with no publish-names."""
+    names = _roster_names()
+    listed, _ = cadence_config.resolve("publish-names", cadence_config.sources(None))
+    if gate and not listed:
+        raise CannotCheck(f"this repo's docs/cadence.toml sets publish-gate = \"required\", and this machine "
+                          f"has no publish-names ({cadence_config.machine_path()}) — the gate cannot run here: it would "
+                          f"pass every name the list would flag (TD-189)")
     for n in listed if isinstance(listed, list) else ():   # unset: none
         if n.lower() in TOOL_NAMES:
             print(f"note: publish-names lists {n}, the tool's own name — not flagged")
@@ -651,15 +672,39 @@ def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: 
     short = host.split("-")[0]
     if len(short) >= 3 and short != host:
         names.setdefault(short, "this machine's short name")
+    return names
+
+
+def _private_in(line: str, home: str, names: dict[str, tuple[str, re.Pattern[str]]]) -> list[str]:
+    """What a line holds that is not for the public. ``names``: {name: (why, its pattern)}."""
+    hits = [f"an email address ({m})" for m in EMAIL_RE.findall(line) if not RESERVED_EMAIL_RE.search(m)]
+    # a stand-in name is no finding, except where it is this machine's own home (HOME=/home/user)
+    paths = [m for m in MACHINE_PATH_RE.findall(line) if m == home or not PLACEHOLDER_HOME_RE.search(m)]
+    hits += [f"a machine path ({m})" for m in paths]
+    if home not in ("/", "") and home in line and home not in paths:
+        hits.append(f"this machine's home directory ({home})")
+    return hits + [f"{why} ({n})" for n, (why, word) in names.items() if word.search(line)]
+
+
+def _dead_links(f: str, line: str, there: set[str]) -> list[str]:
+    """The links of a line of the document ``f`` into what is not ``there``, which go dead once it is public."""
+    base = os.path.dirname(f)
+    return [f"a link to a file the tree lacks ({t})"
+            for t in DEAD_LINK_RE.findall(CODE_SPAN_RE.sub("", line))   # `](path)` in a code span is an example
+            if os.path.normpath(os.path.abspath(os.path.join(base, t))) not in there]
+
+
+def _scan(targets: list[str], names: dict[str, str], links: bool) -> tuple[list[tuple[str, int, str, str]], int]:
+    """([(path, line, what, the line's text)] over the targets, how many of them were read). ``links``: look for dead
+    links in the documents too."""
     home = os.path.expanduser("~")
-    word = {n: re.compile(rf"(?<![\w-]){re.escape(n)}(?![\w-])", re.IGNORECASE) for n in names}
-    found = read = 0
-    findings: list[tuple[str, int, str, str]] = []   # (path, line, what, the line's text)
+    words = {n: (why, re.compile(rf"(?<![\w-]){re.escape(n)}(?![\w-])", re.IGNORECASE)) for n, why in names.items()}
     # a link resolves when it names a file being checked (or a directory holding one): a gate judges
     # the files it was handed (the index, the snapshot), never whatever else is on disk
-    named = {os.path.normpath(os.path.abspath(t)) for t in targets}
-    named_dirs = {os.path.dirname(t) for t in named}
-    named_dirs |= {d for t in named_dirs for d in _parents(t)}
+    there = {os.path.normpath(os.path.abspath(t)) for t in targets}
+    there |= {d for f in there for d in (os.path.dirname(f), *_parents(os.path.dirname(f)))}
+    findings: list[tuple[str, int, str, str]] = []
+    read = 0
     for f in targets:
         try:
             with open(f, encoding="utf-8", errors="replace") as fh:
@@ -669,50 +714,69 @@ def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: 
             continue
         read += 1
         for i, line in enumerate(lines, 1):
-            hits = [f"an email address ({m})" for m in EMAIL_RE.findall(line) if not RESERVED_EMAIL_RE.search(m)]
-            # a stand-in name is no finding, except where it is this machine's own home (HOME=/home/user)
-            paths = [m for m in MACHINE_PATH_RE.findall(line) if m == home or not PLACEHOLDER_HOME_RE.search(m)]
-            hits += [f"a machine path ({m})" for m in paths]
-            if home not in ("/", "") and home in line and home not in paths:
-                hits.append(f"this machine's home directory ({home})")
-            hits += [f"{why} ({n})" for n, why in names.items() if word[n].search(line)]
-            if rules is not None and f.endswith(".md"):   # the gate: a link into what is not there goes dead
-                base = os.path.dirname(f)
-                for t in DEAD_LINK_RE.findall(CODE_SPAN_RE.sub("", line)):   # `](path)` in a code span is an example
-                    at = os.path.normpath(os.path.abspath(os.path.join(base, t)))
-                    if at not in named and at not in named_dirs:
-                        hits.append(f"a link to a file the tree lacks ({t})")
+            hits = _private_in(line, home, words) + (_dead_links(f, line, there) if links and f.endswith(".md") else [])
             findings += [(f, i, h, line) for h in hits]
-            found += len(hits)
-    accepted = 0
+    return findings, read
+
+
+def _accepted(finding: tuple[str, int, str, str], rules: list[list]) -> bool:
+    """Whether a rule of the accept list covers the finding, which that rule then counts as a use."""
+    f, _, what, line = finding
     cwd = os.getcwd()
-    for f, i, h, line in findings:
-        # an accept glob is a path from where the check runs (the repo root, in a precheck)
-        rel = os.path.relpath(f, cwd) if os.path.isabs(f) and os.path.abspath(f).startswith(cwd + os.sep) else f
-        for r in rules or []:
-            if fnmatch.fnmatchcase(rel, r[1]) and fnmatch.fnmatchcase(h, r[2]) and (r[3] is None or fnmatch.fnmatchcase(line, r[3])):
-                r[4] += 1
-                accepted += 1
-                break
-        else:
-            print(f"{f}:{i}: {h}")
+    # an accept glob is a path from where the check runs (the repo root, in a precheck)
+    rel = os.path.relpath(f, cwd) if os.path.isabs(f) and os.path.abspath(f).startswith(cwd + os.sep) else f
+    for r in rules:
+        if fnmatch.fnmatchcase(rel, r[1]) and fnmatch.fnmatchcase(what, r[2]) and (r[3] is None or fnmatch.fnmatchcase(line, r[3])):
+            r[4] += 1
+            return True
+    return False
+
+
+def _gate_verdict(rules: list[list], left: int, accepted: int, partial: bool) -> None:
+    """Print the gate's last lines: the accept lines nothing used, and what is left to judge."""
+    for n, p, w, t, used in rules:
+        if not used:
+            print(f"note: accept line {n} ({p} {w}{' :: ' + t if t is not None else ''}) matched nothing — drop it if it is stale")
+    print(f"gate: {left} finding{'s' if left != 1 else ''} to judge, {accepted} accepted"
+          + ("" if left else " — clean" if not partial else " — but not every file was read"))
+
+
+def _publish_check(files: list[str], accept: str | None) -> int:
+    targets, notes = publish_targets(files)
+    repo = cadence_config.repo_root(os.getcwd())
+    settings = cadence_config.sources(repo)
+    gate_key, _ = cadence_config.resolve("publish-gate", settings)
+    rules = _accept_rules(accept)
+    for n in notes:
+        print(f"note: {n}")
+    if not targets:
+        raise CannotCheck("nothing to check — no layer of your own is set, and no file was named")
+    names = _private_names(gate=gate_key == "required" and rules is not None)
+    findings, read = _scan(targets, names, links=rules is not None)
+    to_judge = [x for x in findings if not _accepted(x, rules or [])]
+    for f, i, h, _ in to_judge:
+        print(f"{f}:{i}: {h}")
+    found, left = len(findings), len(to_judge)
     print(f"{found} line{'s' if found != 1 else ''} to look at in {read} file{'s' if read != 1 else ''}"
           + (f" ({len(targets) - read} not read)" if read < len(targets) else "")
-          + (" — each is yours to judge: scrub it, or keep it if it is meant to be public" if found - accepted else "")
+          + (" — each is yours to judge: scrub it, or keep it if it is meant to be public" if left else "")
           + " — the current tree only: git history goes public too, and is not read")
     partial = read < len(targets) or any("no clean bill" in n for n in notes)
     if rules is None:
         hint = accept_hint(repo, settings, [f for f, *_ in findings])
         if hint:
             print(hint)
-        return 1 if found else (2 if partial else 0)
-    for n, p, w, t, used in rules:
-        if not used:
-            print(f"note: accept line {n} ({p} {w}{' :: ' + t if t is not None else ''}) matched nothing — drop it if it is stale")
-    left = found - accepted
-    print(f"gate: {left} finding{'s' if left != 1 else ''} to judge, {accepted} accepted"
-          + ("" if left else " — clean" if not partial else " — but not every file was read"))
+    else:
+        _gate_verdict(rules, left, found - left, partial)
     return 1 if left else (2 if partial else 0)
+
+
+def publish_check(files: list[str], accept: str | None = None) -> int:
+    try:
+        return _publish_check(files, accept)
+    except (cadence_config.ConfigError, CannotCheck) as e:
+        print(f"cadence_layer: {e}", file=sys.stderr)
+        return 2
 
 
 def show_effective() -> int:
@@ -866,52 +930,100 @@ def _headers(text: str) -> list[int]:
     return [i for i, ln in enumerate(text.splitlines(keepends=True)) if LAYERS_HEADER_RE.match(ln)]
 
 
-def follow(source: str, ref: str, file: str | None, clone_dir: str | None) -> int:  # noqa: C901  [cadence-baseline: C901]
-    file = file or DEFAULT_FILE
-    if os.path.isabs(file) or ".." in file.split("/"):
-        raise Refused(f"--file is a path inside the layer's repo, not {file!r}")
-    src = os.path.expanduser(source)
-    if os.path.isdir(src) and git(src, "rev-parse", "--is-inside-work-tree")[1].strip() == "true":
-        if clone_dir:
-            raise Refused("--dir names where to clone a URL; this is already a clone")
-        d = git(src, "rev-parse", "--show-toplevel")[1].strip()
-        if git(d, "remote")[1].strip():
-            rc, err = _net(["fetch", "-q", "--tags"], d)
-            print(f"fetched {_shown(d)}'s tags" if rc == 0 else f"warning: fetching {_shown(d)}'s tags failed ({err}): checking what the clone has")
-        else:
-            print(f"{_shown(d)} has no remote: checking what the clone has")
+def _local_clone(src: str) -> str:
+    """The top of the clone ``src`` is in, its tags fetched where it has a remote."""
+    d = git(src, "rev-parse", "--show-toplevel")[1].strip()
+    if git(d, "remote")[1].strip():
+        rc, err = _net(["fetch", "-q", "--tags"], d)
+        print(f"fetched {_shown(d)}'s tags" if rc == 0 else f"warning: fetching {_shown(d)}'s tags failed ({err}): checking what the clone has")
     else:
-        name = re.sub(r"\.git$", "", re.split(r"[/:]", source.rstrip("/"))[-1])
-        if not clone_dir and not name:
-            raise Refused(f"cannot name a clone directory from {source!r}: give --dir")
-        d = os.path.abspath(os.path.expanduser(clone_dir or os.path.join("~", "src", name)))
-        if os.path.lexists(d):
-            if not (os.path.isdir(d) and git(d, "rev-parse", "--show-toplevel")[1].strip() == os.path.realpath(d)):
-                raise Refused(f"{_shown(d)} exists and is not a clone's top: give another --dir")
-            url = git(d, "remote", "get-url", "origin")[1].strip()
-            if url != source:
-                raise Refused(f"{_shown(d)} is a clone of {url or 'nothing (no origin)'}, not {source}: give another --dir")
-            rc, err = _net(["fetch", "-q", "--tags", "origin"], d)
-            print(f"reusing {_shown(d)}; fetched its tags" if rc == 0 else f"warning: fetching {_shown(d)}'s tags failed ({err}): checking what the clone has")
-        else:
-            rc, err = _net(["clone", "-q", "--", source, d])
-            if rc != 0:
-                raise Refused(f"cloning {source} failed: {err}")
-            print(f"cloned {source} into {_shown(d)}")
-    commit = check_ref(d, ref, file)
-    path = os.path.join(d, file)
-    shown = _shown(path)
-    try:
-        layers = setting()
-    except cadence_config.ConfigError as e:
-        raise Refused(f"the setting cannot be read: {e}") from None
+        print(f"{_shown(d)} has no remote: checking what the clone has")
+    return d
+
+
+def _url_clone(source: str, clone_dir: str | None) -> str:
+    """The clone of the URL ``source``, made in ``clone_dir`` or ~/src, or the one that is there already."""
+    name = re.sub(r"\.git$", "", re.split(r"[/:]", source.rstrip("/"))[-1])
+    if not clone_dir and not name:
+        raise Refused(f"cannot name a clone directory from {source!r}: give --dir")
+    d = os.path.abspath(os.path.expanduser(clone_dir or os.path.join("~", "src", name)))
+    if not os.path.lexists(d):
+        rc, err = _net(["clone", "-q", "--", source, d])
+        if rc != 0:
+            raise Refused(f"cloning {source} failed: {err}")
+        print(f"cloned {source} into {_shown(d)}")
+        return d
+    if not (os.path.isdir(d) and git(d, "rev-parse", "--show-toplevel")[1].strip() == os.path.realpath(d)):
+        raise Refused(f"{_shown(d)} exists and is not a clone's top: give another --dir")
+    url = git(d, "remote", "get-url", "origin")[1].strip()
+    if url != source:
+        raise Refused(f"{_shown(d)} is a clone of {url or 'nothing (no origin)'}, not {source}: give another --dir")
+    rc, err = _net(["fetch", "-q", "--tags", "origin"], d)
+    print(f"reusing {_shown(d)}; fetched its tags" if rc == 0 else f"warning: fetching {_shown(d)}'s tags failed ({err}): checking what the clone has")
+    return d
+
+
+def _refuse_named(layers: list[dict], path: str) -> None:
+    """Refuse to follow a file a layer names already."""
     for i, e in enumerate(layers, 1):
         if os.path.realpath(os.path.expanduser(e["path"])) == os.path.realpath(path):
             raise Refused(f"layer {i} already names {e['path']}" + (f" (at {e['ref']})" if e.get("ref") else " (your own)")
                           + (": move its pin with --update" if e.get("ref") else ""))
-    own = [i for i, e in enumerate(layers) if not e.get("ref")]
-    pos = own[0] if own else len(layers)
-    new = {"path": shown, "ref": ref}
+
+
+def _with_layer(text: str, head: int | None, block: str) -> str:
+    """The setting's text with the new layer's ``block`` before the [[layers]] line ``head``, or at the end for None."""
+    if head is None:
+        return text + ("" if not text else ("\n" if text.endswith("\n") else "\n\n")) + block
+    lines = text.splitlines(keepends=True)
+    while head > 0 and lines[head - 1].lstrip().startswith("#"):   # the comment over one's own stays with it
+        head -= 1
+    return "".join(lines[:head]) + block + "\n" + "".join(lines[head:])
+
+
+def _add_layer(layers: list[dict], pos: int, new: dict) -> None:
+    """Write the new layer into this machine's setting as number pos + 1, and say so."""
+    block = f"[[layers]]\npath = {_toml_str(new['path'])}\nref = {_toml_str(new['ref'])}\n"
+    own = pos < len(layers)   # there is one's own layer to go before
+    cfg = cadence_config.machine_path()
+    before = open(cfg, "rb").read() if os.path.isfile(cfg) else None
+    text = before.decode("utf-8") if before is not None else ""
+    heads = _headers(text)
+    if layers and len(heads) != len(layers):
+        raise Refused(f"{cfg} writes its layers in a form this tool does not edit (not one [[layers]] table each): "
+                      f"add this {'before your own' if own else 'after the others'} by hand —\n{block}")
+    after = _with_layer(text, heads[pos] if own else None, block)
+    where_ = f"before your own layer ({layers[pos]['path']})" if own else "at the end"
+    table = cadence_config.load(cfg) or {}
+    want = {**table, "layers": [*table.get("layers", [])[:pos], new, *table.get("layers", [])[pos:]]}
+    why = _write_checked(cfg, before, after, want, f"the same settings with the new layer at {pos + 1}")
+    if why:
+        raise Refused(f"{cfg} not changed — {why}; add this by hand —\n{block}")
+    print(f"added to {cfg} as layer {pos + 1}, {where_}:\n{block.rstrip()}")
+
+
+def _layers_or_refuse() -> list[dict]:
+    try:
+        return setting()
+    except cadence_config.ConfigError as e:
+        raise Refused(f"the setting cannot be read: {e}") from None
+
+
+def follow(source: str, ref: str, file: str | None, clone_dir: str | None) -> int:
+    file = file or DEFAULT_FILE
+    if os.path.isabs(file) or ".." in file.split("/"):
+        raise Refused(f"--file is a path inside the layer's repo, not {file!r}")
+    src = os.path.expanduser(source)
+    local = os.path.isdir(src) and git(src, "rev-parse", "--is-inside-work-tree")[1].strip() == "true"
+    if local and clone_dir:
+        raise Refused("--dir names where to clone a URL; this is already a clone")
+    d = _local_clone(src) if local else _url_clone(source, clone_dir)
+    commit = check_ref(d, ref, file)
+    path = os.path.join(d, file)
+    layers = _layers_or_refuse()
+    _refuse_named(layers, path)
+    pos = next((i for i, e in enumerate(layers) if not e.get("ref")), len(layers))   # before one's own
+    new = {"path": _shown(path), "ref": ref}
     r = read(new, fetch=False)
     print(f"--- {file} at {ref} ({commit}): the text that will steer your sessions")
     print((r["text"] or "").rstrip("\n"))
@@ -920,68 +1032,28 @@ def follow(source: str, ref: str, file: str | None, clone_dir: str | None) -> in
     rs = [read(e, fetch=False) for e in layers]
     rs.insert(pos, r)
     effective_view(rs)
-    block = f"[[layers]]\npath = {_toml_str(shown)}\nref = {_toml_str(ref)}\n"
-    cfg = cadence_config.machine_path()
-    before = open(cfg, "rb").read() if os.path.isfile(cfg) else None
-    text = before.decode("utf-8") if before is not None else ""
-    lines = text.splitlines(keepends=True)
-    heads = _headers(text)
-    if layers and len(heads) != len(layers):
-        raise Refused(f"{cfg} writes its layers in a form this tool does not edit (not one [[layers]] table each): "
-                      f"add this {'before your own' if own else 'after the others'} by hand —\n{block}")
-    if own:
-        at = heads[pos]
-        while at > 0 and lines[at - 1].lstrip().startswith("#"):   # the comment over one's own stays with it
-            at -= 1
-        after = "".join(lines[:at]) + block + "\n" + "".join(lines[at:])
-        where_ = f"before your own layer ({layers[pos]['path']})"
-    else:
-        sep = "" if not text else ("\n" if text.endswith("\n") else "\n\n")
-        after = text + sep + block
-        where_ = "at the end"
-    table = cadence_config.load(cfg) or {}
-    want = {**table, "layers": [*table.get("layers", [])[:pos], new, *table.get("layers", [])[pos:]]}
-    why = _write_checked(cfg, before, after, want, f"the same settings with the new layer at {pos + 1}")
-    if why:
-        raise Refused(f"{cfg} not changed — {why}; add this by hand —\n{block}")
-    print(f"added to {cfg} as layer {pos + 1}, {where_}:\n{block.rstrip()}")
+    _add_layer(layers, pos, new)
     print(f"the next session start reads it at {ref}; move the pin with: cadence_layer.py --update {pos + 1}")
     return 0
 
 
-def update(n_arg: str, ref: str | None) -> int:  # noqa: C901  [cadence-baseline: C901]
-    try:
-        layers = setting()
-    except cadence_config.ConfigError as e:
-        raise Refused(f"the setting cannot be read: {e}") from None
-    if not n_arg.isdigit() or not 1 <= int(n_arg) <= len(layers):
-        raise Refused(f"--update takes a layer's number, 1 to {len(layers)} (cadence_layer.py lists them), not {n_arg!r}")
-    n = int(n_arg)
-    entry = layers[n - 1]
-    old = entry.get("ref")
-    if not old:
-        raise Refused(f"layer {n} ({entry['path']}) is your own, read from its working tree: there is no pin to move")
-    path = os.path.expanduser(entry["path"])
-    d, file = os.path.dirname(path), os.path.basename(path)
-    if not (os.path.isdir(d) and git(d, "rev-parse", "--is-inside-work-tree")[1].strip() == "true"):
-        raise Refused(f"layer {n}'s directory {_shown(d)} is not a git clone")
-    rc, err = _net(["fetch", "-q", "--tags"], d)
-    print(f"fetched {_shown(d)}'s tags" if rc == 0 else f"warning: fetching {_shown(d)}'s tags failed ({err}): using what the clone has")
-    rc, old_sha = git(d, "rev-parse", "--verify", "--quiet", f"{old}^{{commit}}")
-    old_sha = old_sha.strip() if rc == 0 else ""
-    if ref is None:
-        if not old_sha:
-            print(f"the pin {old} is not in the clone: nothing to compare with")
-            return 1
-        newer = [t for t in git(d, "tag", "--contains", old_sha, "--sort=-creatordate")[1].split()
-                 if git(d, "rev-parse", f"{t}^{{commit}}")[1].strip() != old_sha]
-        if not newer:
-            print(f"layer {n} is pinned at {old}: no newer tag")
-            return 0
-        print(f"layer {n} is pinned at {old}; newer tags: {', '.join(newer)}")
-        print(f"read one with: cadence_layer.py --update {n} --ref <tag>")
+def _newer_tags(d: str, n: int, old: str, old_sha: str) -> int:
+    """`--update N` with no --ref: the tags after the pin, for the person to read one."""
+    if not old_sha:
+        print(f"the pin {old} is not in the clone: nothing to compare with")
+        return 1
+    newer = [t for t in git(d, "tag", "--contains", old_sha, "--sort=-creatordate")[1].split()
+             if git(d, "rev-parse", f"{t}^{{commit}}")[1].strip() != old_sha]
+    if not newer:
+        print(f"layer {n} is pinned at {old}: no newer tag")
         return 0
-    commit = check_ref(d, ref, file)
+    print(f"layer {n} is pinned at {old}; newer tags: {', '.join(newer)}")
+    print(f"read one with: cadence_layer.py --update {n} --ref <tag>")
+    return 0
+
+
+def _show_move(d: str, file: str, old: str, old_sha: str, ref: str) -> None:
+    """Print what moving the pin from ``old`` to ``ref`` changes in the layer."""
     if old_sha and git(d, "merge-base", "--is-ancestor", old_sha, f"{ref}^{{commit}}")[0] != 0:
         print(f"warning: {ref} does not descend from {old}: the layer's history was rewritten or this is another line — read the whole file, not just the diff")
     prefix = git(d, "rev-parse", "--show-prefix")[1].strip()
@@ -990,23 +1062,32 @@ def update(n_arg: str, ref: str | None) -> int:  # noqa: C901  [cadence-baseline
         print(f"--- git diff {old} {ref} -- {prefix}{file}")
         print(diff.rstrip("\n") or "(no change to the file)")
         print("--- end of the diff")
+
+
+def _ref_line(lines: list[str], head: int) -> tuple[int, re.Match[str]] | None:
+    """The line that is the ref of the [[layers]] table opened on line ``head``, and its match."""
+    for i in range(head + 1, len(lines)):
+        if TABLE_HEADER_RE.match(lines[i]):
+            return None
+        m = REF_LINE_RE.match(lines[i].rstrip("\r\n"))
+        if m:
+            return i, m
+    return None
+
+
+def _move_ref(n: int, count: int, ref: str) -> str:
+    """Write ``ref`` as the pin of layer ``n`` of ``count`` into this machine's setting, and return the file's path."""
     cfg = cadence_config.machine_path()
     before = open(cfg, "rb").read()
     text = before.decode("utf-8")
     lines = text.splitlines(keepends=True)
     heads = _headers(text)
-    if len(heads) != len(layers):
+    if len(heads) != count:
         raise Refused(f"{cfg} writes its layers in a form this tool does not edit: move layer {n}'s ref to {ref!r} by hand")
-    at = m = None
-    for i in range(heads[n - 1] + 1, len(lines)):
-        if TABLE_HEADER_RE.match(lines[i]):
-            break
-        m = REF_LINE_RE.match(lines[i].rstrip("\r\n"))
-        if m:
-            at = i
-            break
-    if at is None or m is None:
+    found = _ref_line(lines, heads[n - 1])
+    if found is None:
         raise Refused(f"{cfg}: layer {n}'s ref is not on a line of its own: move it to {ref!r} by hand")
+    at, m = found
     nl = lines[at][len(lines[at].rstrip("\r\n")):]
     lines[at] = m.group(1) + _toml_str(ref) + m.group(3) + nl
     table = cadence_config.load(cfg)
@@ -1016,6 +1097,30 @@ def update(n_arg: str, ref: str | None) -> int:  # noqa: C901  [cadence-baseline
     why = _write_checked(cfg, before, "".join(lines), want, f"the same settings with layer {n} at {ref}")
     if why:
         raise Refused(f"{cfg} not changed — {why}")
+    return cfg
+
+
+def update(n_arg: str, ref: str | None) -> int:
+    layers = _layers_or_refuse()
+    if not n_arg.isdigit() or not 1 <= int(n_arg) <= len(layers):
+        raise Refused(f"--update takes a layer's number, 1 to {len(layers)} (cadence_layer.py lists them), not {n_arg!r}")
+    n = int(n_arg)
+    entry = layers[n - 1]
+    old = entry.get("ref")
+    if not old:
+        raise Refused(f"layer {n} ({entry['path']}) is your own, read from its working tree: there is no pin to move")
+    d, file = os.path.split(os.path.expanduser(entry["path"]))
+    if not (os.path.isdir(d) and git(d, "rev-parse", "--is-inside-work-tree")[1].strip() == "true"):
+        raise Refused(f"layer {n}'s directory {_shown(d)} is not a git clone")
+    rc, err = _net(["fetch", "-q", "--tags"], d)
+    print(f"fetched {_shown(d)}'s tags" if rc == 0 else f"warning: fetching {_shown(d)}'s tags failed ({err}): using what the clone has")
+    rc, old_sha = git(d, "rev-parse", "--verify", "--quiet", f"{old}^{{commit}}")
+    old_sha = old_sha.strip() if rc == 0 else ""
+    if ref is None:
+        return _newer_tags(d, n, old, old_sha)
+    commit = check_ref(d, ref, file)
+    _show_move(d, file, old, old_sha, ref)
+    cfg = _move_ref(n, len(layers), ref)
     print(f"layer {n}: ref {old} -> {ref} ({commit}) in {cfg}")
     return 0
 
@@ -1090,68 +1195,83 @@ def report_line(rep: dict) -> str:
             f"{each}{tail}{warn} — cadence_layer.py --effective shows each")
 
 
-def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
-    global _deadline
-    _deadline = time.monotonic() + RUN_BUDGET
-    if argv and argv[0] in ("-h", "--help"):
-        print(__doc__)
-        return 0
-    if argv == ["--hook"]:
-        return hook()
-    if argv == ["--effective"]:
-        return show_effective()
-    if argv == ["--json"]:
-        return listing_json()
-    if argv[:1] in (["--publish-check"], ["--follow"], ["--update"]):
-        global GIT_TIMEOUT
-        _deadline = time.monotonic() + 3600   # run by hand, never at session start: no 8 s budget
-        GIT_TIMEOUT = 120
-    if argv[:1] == ["--publish-check"]:
-        rest, opts = argv[1:], {}
-        while rest[:1] in (["--accept"], ["--files-from"]):
-            if len(rest) < 2 or rest[0] in opts:
-                print(USAGE, file=sys.stderr)
-                return 2
-            opts[rest[0]], rest = rest[1], rest[2:]
-        if "--files-from" in opts:
-            # one run over the whole list (TD-241): xargs splits a long one into batches, each with
-            # its own summary and its own judgement of --accept, so one batch calls stale a line
-            # another batch needs, and a link into the other batch reads as dead
-            src = opts["--files-from"]
-            try:
-                if src == "-":
-                    raw = sys.stdin.buffer.read()
-                else:
-                    with open(src, "rb") as fh:
-                        raw = fh.read()
-            except OSError as e:
-                print(f"cadence_layer: the file list {src} cannot be read ({e.strerror or e})", file=sys.stderr)
-                return 2
-            listed = [f for f in raw.decode("utf-8", "surrogateescape").split("\0") if f]
-            if not listed and not rest:   # an empty list is never "check my layers" instead
-                print(f"cadence_layer: nothing to check — the file list {src} is empty", file=sys.stderr)
-                return 2
-            rest = rest + listed
-        return publish_check(rest, accept=opts.get("--accept"))
-    if argv[:1] in (["--follow"], ["--update"]):
-        opts, rest = {}, argv[2:]
-        while len(rest) >= 2 and rest[0] in ("--ref", "--file", "--dir") and rest[0] not in opts:
-            opts[rest[0]], rest = rest[1], rest[2:]
-        allowed = ("--ref", "--file", "--dir") if argv[0] == "--follow" else ("--ref",)
-        if len(argv) < 2 or rest or set(opts) - set(allowed) or (argv[0] == "--follow" and "--ref" not in opts):
-            print(USAGE, file=sys.stderr)
-            return 2
+def _listed_files(src: str) -> list[str]:
+    """The paths of a --files-from list, each ended by a NUL. One run over the whole list (TD-241): xargs splits a long
+    one into batches, each with its own summary and its own judgement of --accept, so one batch calls stale a line
+    another batch needs, and a link into the other batch reads as dead."""
+    try:
+        if src == "-":
+            raw = sys.stdin.buffer.read()
+        else:
+            with open(src, "rb") as fh:
+                raw = fh.read()
+    except OSError as e:
+        raise CannotCheck(f"the file list {src} cannot be read ({e.strerror or e})") from None
+    return [f for f in raw.decode("utf-8", "surrogateescape").split("\0") if f]
+
+
+def _usage() -> int:
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+def _main_publish(rest: list[str]) -> int:
+    """`--publish-check` with its options and files."""
+    opts: dict[str, str] = {}
+    while rest[:1] in (["--accept"], ["--files-from"]):
+        if len(rest) < 2 or rest[0] in opts:
+            return _usage()
+        opts[rest[0]], rest = rest[1], rest[2:]
+    if "--files-from" in opts:
+        src = opts["--files-from"]
         try:
-            if argv[0] == "--follow":
-                return follow(argv[1], opts["--ref"], opts.get("--file"), opts.get("--dir"))
-            return update(argv[1], opts.get("--ref"))
-        except Refused as e:
-            print(f"cadence_layer: refused — {e}", file=sys.stderr)
-            return 1
-    if argv:
-        print(USAGE, file=sys.stderr)
-        return 2
-    return listing()
+            listed = _listed_files(src)
+            if not listed and not rest:   # an empty list is never "check my layers" instead
+                raise CannotCheck(f"nothing to check — the file list {src} is empty")
+        except CannotCheck as e:
+            print(f"cadence_layer: {e}", file=sys.stderr)
+            return 2
+        rest = rest + listed
+    return publish_check(rest, accept=opts.get("--accept"))
+
+
+def _main_layers(argv: list[str]) -> int:
+    """`--follow` and `--update` with their options."""
+    opts, rest = {}, argv[2:]
+    while len(rest) >= 2 and rest[0] in ("--ref", "--file", "--dir") and rest[0] not in opts:
+        opts[rest[0]], rest = rest[1], rest[2:]
+    allowed = ("--ref", "--file", "--dir") if argv[0] == "--follow" else ("--ref",)
+    if len(argv) < 2 or rest or set(opts) - set(allowed) or (argv[0] == "--follow" and "--ref" not in opts):
+        return _usage()
+    try:
+        if argv[0] == "--follow":
+            return follow(argv[1], opts["--ref"], opts.get("--file"), opts.get("--dir"))
+        return update(argv[1], opts.get("--ref"))
+    except Refused as e:
+        print(f"cadence_layer: refused — {e}", file=sys.stderr)
+        return 1
+
+
+def _show_help() -> int:
+    print(__doc__)
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    global _deadline, GIT_TIMEOUT
+    _deadline = time.monotonic() + RUN_BUDGET
+    if not argv:
+        return listing()
+    if argv[0] in ("-h", "--help"):
+        return _show_help()
+    alone = {"--hook": hook, "--effective": show_effective, "--json": listing_json}
+    if len(argv) == 1 and argv[0] in alone:
+        return alone[argv[0]]()
+    if argv[0] not in ("--publish-check", "--follow", "--update"):
+        return _usage()
+    _deadline = time.monotonic() + 3600   # run by hand, never at session start: no 8 s budget
+    GIT_TIMEOUT = 120
+    return _main_publish(argv[1:]) if argv[0] == "--publish-check" else _main_layers(argv)
 
 
 if __name__ == "__main__":

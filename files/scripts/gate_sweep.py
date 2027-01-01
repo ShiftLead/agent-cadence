@@ -220,14 +220,9 @@ def ledger_texts(root: Path, io: tuple[LB.Ls, LB.Read]) -> tuple[str, str | None
     return rel, text, arch
 
 
-def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, today_local: date,  # noqa: C901  [cadence-baseline: C901]
-         reask_days: int = LB.SWEEP_REASK_DAYS, event_age_days: int = LB.SWEEP_EVENT_AGE_DAYS) -> dict:
-    """The sweep's plan for the repo at ``top``: sweep()'s ``{to_file, to_close, lifts}`` (a moved ledger's with its
-    ``builds`` and ``unnumbered``), with ``repo``,
-    ``source``, ``boards`` (each board read, by its sweep name) and ``checks`` (each event gate's outcome).
-    Raises LB.Refused when it cannot be made."""
-    url = origin_url(top)
-    repo = LB.origin_path(url) or top.name
+def _own_files(top: Path, runner: E.Runner) -> tuple[tuple[LB.Ls, LB.Read], str, str, str, tuple | None]:
+    """(the tree this repo is read from, that tree's name, its ledger's text, the ledger's archive, its board or None), with the host-log
+    sources given to ``runner``. Raises LB.Refused where there is no plan to make."""
     try:
         io, source = tree_io(top)
         rel, text, arch = ledger_texts(top, io)
@@ -238,19 +233,22 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
         raise LB.Refused(str(e)) from None
     if text is None:
         raise LB.Refused(f"no ledger at {rel} ({source})")
-    moved = L.is_moved(text)
-    if own is None and not moved:   # a moved repo files nothing on one, and may keep none
+    if own is None and not L.is_moved(text):   # a moved repo files nothing on one, and may keep none
         raise LB.Refused(f"no board at {LB.BOARD_DIR}/ or {LB.BOARD_V2_PATH} ({source}): the sweep's event items go "
                          "on this repo's own board")
-    names = I.names(text)
-    I.speak(names)   # the boards' words may name an entry by this repo's own prefix: open until main() ends
-    boards, seen = [own] if own else [], {LB.origin_key(url) or str(top.resolve())}
-    read_from = [{"board": LB.origin_key(url) or top.name, "source": source}] if own else []
+    return io, source, text, arch, own
+
+
+def _roster_boards(roster: list[Path], seen: set[str]) -> tuple[list[tuple], list[dict], list[str]]:
+    """(each board of the roster, where each was read, the ones that could not be read), one for each origin not in
+    ``seen``: this repo's other worktrees, and a second clone of one repo, are read once."""
+    boards: list[tuple] = []
+    read_from: list[dict] = []
     unread: list[str] = []
-    for root in [] if moved else roster:   # a moved ledger's questions are on its entries: no other board is asked
+    for root in roster:
         key = LB.origin_key(origin_url(root)) or str(root.resolve())
         if key in seen:
-            continue   # this repo's other worktrees, and a second clone of one repo, are read once
+            continue
         try:
             b, src = board_of(root)
         except Unreadable as e:
@@ -261,6 +259,35 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
         seen.add(key)
         boards.append(b)
         read_from.append({"board": LB.origin_key(b[0]) or b[1], "source": src})
+    return boards, read_from, unread
+
+
+def _add_unanswered(out: dict, board: str, filing: list[dict], closing: list[str]) -> None:
+    """Add unanswered()'s items to the plan ``out``, as writes on ``board``."""
+    for it in filing:
+        out["to_file"].setdefault(board, []).append(it)
+    for k in closing:
+        if k not in out["to_close"].setdefault(board, []):
+            out["to_close"][board].append(k)
+
+
+def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, today_local: date,
+         reask_days: int = LB.SWEEP_REASK_DAYS, event_age_days: int = LB.SWEEP_EVENT_AGE_DAYS) -> dict:
+    """The sweep's plan for the repo at ``top``: sweep()'s ``{to_file, to_close, lifts}`` (a moved ledger's with its
+    ``builds`` and ``unnumbered``), with ``repo``,
+    ``source``, ``boards`` (each board read, by its sweep name) and ``checks`` (each event gate's outcome).
+    Raises LB.Refused when it cannot be made."""
+    url = origin_url(top)
+    repo = LB.origin_path(url) or top.name
+    io, source, text, arch, own = _own_files(top, runner)
+    moved = L.is_moved(text)
+    names = I.names(text)
+    I.speak(names)   # the boards' words may name an entry by this repo's own prefix: open until main() ends
+    # a moved ledger's questions are on its entries: no other board is asked
+    boards, read_from, unread = _roster_boards([] if moved else roster, {LB.origin_key(url) or str(top.resolve())})
+    if own:
+        boards.insert(0, own)
+        read_from.insert(0, {"board": LB.origin_key(url) or top.name, "source": source})
     checks = [{**g, **runner.run(g)} for g in E.gates(text)]
     # no outcome (a host-log check this host does not answer): left out. In a moved repo what a check that did not pass
     # said goes on with it, for the entry that asks a session to see to it
@@ -277,13 +304,7 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
     if moved or own is None:   # with no board it is a moved one: refused above
         out["records"] = logged_gos([text, arch], repo, read_at, records_unread, names)
     else:
-        filing, closing = unanswered(text, checks, boards, repo, today_utc, event_age_days)
-        name = LB._board_name(own)
-        for it in filing:
-            out["to_file"].setdefault(name, []).append(it)
-        for k in closing:
-            if k not in out["to_close"].setdefault(name, []):
-                out["to_close"][name].append(k)
+        _add_unanswered(out, LB._board_name(own), *unanswered(text, checks, boards, repo, today_utc, event_age_days))
         out["records"] = unrecorded_gos([text, arch], boards, repo, read_at, records_unread, names)
     return {"repo": repo, "source": source, "boards": read_from, "unread": unread, "records_unread": records_unread,
             "moved": moved,
@@ -346,7 +367,55 @@ def unanswered(text: str, checks: list[dict], boards: list, repo: str, today_utc
 ROUNDS_ANSWER = "one more round"   # the answer only a design's end-of-rounds item offers (cadence.md §4.8.19)
 
 
-def unrecorded_gos(texts: list[str | None], boards: list, repo: str,  # noqa: C901  [cadence-baseline: C901]
+def _round_answers(boards: list, repo: str) -> dict[int, list[dict]]:
+    """The answered end-of-rounds items on the boards, by the number of the design each is about."""
+    answered: dict[int, list[dict]] = {}
+    for r in LB._read_boards(boards, repo):
+        it = r["item"]
+        if (r["ctx"] is not None and it.kind == "decide" and it.decided and not r["ctx"][2]
+                and r["ctx"][1].startswith("decision (")
+                and ROUNDS_ANSWER in (a.lower() for a in LB._labels(it.answers or []))):
+            answered.setdefault(r["ctx"][0], []).append(r)
+    return answered
+
+
+def _persons_go(reads: list[dict]) -> tuple[dict, str, date] | None:
+    """(the item read, the person, its day) where the latest of a design's answered items is *Go*, by the gate's own
+    person on that board's ``People:`` and not a delegate's; else None."""
+    day = max(r["item"].decided[1] for r in reads)
+    # two answers on one day: the Go is read as the later, since the others keep the gate and it is gone (below)
+    r = next((r for r in reads if r["item"].decided[1] == day and r["item"].decided[0].strip().lower() == "go"), None)
+    if r is None or r["item"].decided_delegate:
+        return None
+    by = (r["item"].decided_by or "").lower()
+    person = next((p for p in r["people"] or [] if p.lower() == by), None)
+    if person is None or r["ctx"][1] != LB._gate_key(f"decision ({person})"):
+        return None
+    return r, person, day
+
+
+def _go_stands(body: str, person: str, day: date, rec: dict | None) -> bool:
+    """Whether ``person``'s Go of ``day`` is what ended the design's wait, by its entry's Log, with no gate added and no
+    review run since. Raises LB.Refused or ValueError on a Log or a date that cannot be read."""
+    # a `gate lift skipped` line, which decide_lift() writes after the lift, is about a part's gate, not this one
+    gates = [ln for ln in LB.log_lines(body) if ln["kind"] != "gate-lift-skipped"
+             and LB._gate_key(ln.get("gate") or "").startswith("decision (")]
+    last = gates[-1] if gates else {}
+    if not (last.get("kind") == "gate-lifted" and LB._gate_key(last["gate"]) == LB._gate_key(f"decision ({person})")
+            and not last.get("delegate")
+            and (last.get("by") or "").lower() == person.lower() and (last.get("label") or "").strip().lower() == "go"):
+        return False   # what ended the wait was not this Go: another answer, an override, a gate put back since
+    # an earlier round of the gate ended on the answer's day or later: the answer may be that round's, unless
+    # the last lift is the answer's own, on its day (the Log's UTC day may be the next one)
+    if (any(ln["kind"] in ("gate-lifted", "gate-reassigned") and ln["date"] >= day.isoformat() for ln in gates[:-1])
+            and date.fromisoformat(last["date"]) > day + timedelta(days=1)):
+        return False
+    since = [*(ln["date"] for ln in gates if ln["kind"] == "gate-added"),
+             *(v["date"] for v in (rec["reviews"] if rec else []) if RS.DATE_RE.fullmatch(v["date"]))]
+    return all(A._answers_gate_added(day, date.fromisoformat(d), []) for d in since)
+
+
+def unrecorded_gos(texts: list[str | None], boards: list, repo: str,
                    read_at: Callable[[str], str | None],
                    unread: list[str], names: tuple[str, ...] = (I.TD,)) -> list[dict]:
     """Each design whose person's Go is on a board and not in its review record (TD-344): ``{id, path, person,
@@ -362,26 +431,13 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str,  # noqa: C9
     still ``pending``; what it already says otherwise is never changed. A record that cannot be read is named in
     ``unread``: one the reader refuses whole (a table's header with no closing pipe, TD-371) only where the Go would
     otherwise be recorded, since its reviews may be later than the Go."""
-    answered: dict[int, list[dict]] = {}
-    for r in LB._read_boards(boards, repo):
-        it = r["item"]
-        if (r["ctx"] is not None and it.kind == "decide" and it.decided and not r["ctx"][2]
-                and r["ctx"][1].startswith("decision (")
-                and ROUNDS_ANSWER in (a.lower() for a in LB._labels(it.answers or []))):
-            answered.setdefault(r["ctx"][0], []).append(r)
     bodies = {LB._num(tid): body for t in reversed(texts) if t for tid, body in LB._entry_texts(t).items()}
     out = []
-    for num, reads in sorted(answered.items()):
-        day = max(r["item"].decided[1] for r in reads)
-        # two answers on one day: the Go is read as the later, since the others keep the gate and it is gone (below)
-        r = next((r for r in reads if r["item"].decided[1] == day and r["item"].decided[0].strip().lower() == "go"), None)
-        body = bodies.get(num)
-        if r is None or body is None or r["item"].decided_delegate:
+    for num, reads in sorted(_round_answers(boards, repo).items()):
+        go, body = _persons_go(reads), bodies.get(num)
+        if go is None or body is None:
             continue
-        gate, by = r["ctx"][1], (r["item"].decided_by or "").lower()
-        person = next((p for p in r["people"] or [] if p.lower() == by), None)
-        if person is None or gate != LB._gate_key(f"decision ({person})"):
-            continue
+        r, person, day = go
         entry = LB.entries(body)[0]
         if re.search(r"\bdecision\s*\(", entry["blocked_raw"] or "", re.I):
             continue
@@ -390,24 +446,10 @@ def unrecorded_gos(texts: list[str | None], boards: list, repo: str,  # noqa: C9
             continue
         path, rec, probs = found
         try:
-            # a `gate lift skipped` line, which decide_lift() writes after the lift, is about a part's gate, not this one
-            gates = [ln for ln in LB.log_lines(body) if ln["kind"] != "gate-lift-skipped"
-                     and LB._gate_key(ln.get("gate") or "").startswith("decision (")]
-            last = gates[-1] if gates else {}
-            if not (last.get("kind") == "gate-lifted" and LB._gate_key(last["gate"]) == gate and not last.get("delegate")
-                    and (last.get("by") or "").lower() == by and (last.get("label") or "").strip().lower() == "go"):
-                continue   # what ended the wait was not this Go: another answer, an override, a gate put back since
-            # an earlier round of the gate ended on the answer's day or later: the answer may be that round's, unless
-            # the last lift is the answer's own, on its day (the Log's UTC day may be the next one)
-            if (any(ln["kind"] in ("gate-lifted", "gate-reassigned") and ln["date"] >= day.isoformat() for ln in gates[:-1])
-                    and date.fromisoformat(last["date"]) > day + timedelta(days=1)):
-                continue
-            since = [*(ln["date"] for ln in gates if ln["kind"] == "gate-added"),
-                     *(v["date"] for v in (rec["reviews"] if rec else []) if RS.DATE_RE.fullmatch(v["date"]))]
-            fresh = all(A._answers_gate_added(day, date.fromisoformat(d), []) for d in since)
+            stands = _go_stands(body, person, day, rec)
         except (LB.Refused, ValueError):
             continue   # a Log or a date that cannot be read: not known to be this Go's
-        if fresh and _read_whole(rec, probs, unread):
+        if stands and _read_whole(rec, probs, unread):
             out.append({"id": entry["id"], "path": path, "person": person, "date": day.isoformat(), "item": r["item"].id})
     return out
 
@@ -1209,31 +1251,9 @@ def _moved_writes(top: Path, p: dict, refused: list[tuple[dict, str]], be: F.Git
             + (_give_numbers(top, be, default) if p["unnumbered"] else []))
 
 
-def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, now: datetime, by: str) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
-    """Make the plan's writes on this repo's forge (§4.4), ``now`` the pass's UTC time: its lifts as one PR (TD-384), each recorded Go as
-    its own, and the items and closes on this repo's own board as one sweep PR; in a moved repo ``_moved_writes()`` in place of the last. What was done or skipped, one line each; RuntimeError /
-    ForgeUnreadable stop only the PR they hit."""
-    today_utc = now.date()
-    if not (p["lifts"] or p["records"] or p.get("builds") or p.get("unnumbered") or any(p["to_file"].values()) or any(p["to_close"].values())):
-        return []
-    default = N.default_branch(top)
-    base = f"origin/{default}"
-    opened = be.open_prs_files()
-    said = [f"note: {q['files_cut']}; where a lift or a Go turns on it, its diff is read instead" for q in opened if q["files_cut"]]
-    io, _ = tree_io(top)
-    rel = L.ledger_at(top, io)
-    refused: list[tuple[dict, str]] = []
-    if p["lifts"]:
-        did, refused = _apply_lifts(top, p["lifts"], Held(be, opened), rel=rel, default=default, by=by, now=now)
-        said += did
-    extra = [] if p["moved"] else _ask_about(refused, io, top.name, be, said=said)   # filed with the sweep's own items
-
-    said += [_record_go(top, x, opened, be, default) for x in p["records"]]
-    if p["moved"]:
-        return said + _moved_writes(top, p, refused, be, opened, default, today_local=today_local, now=now, by=by)
-    own = p["boards"][0]["board"]
-
-    roots: dict[str, str] = {}   # each board's clone: the first on the roster of its origin with a board, as plan()
+def _clones(p: dict, own: str) -> dict[str, str]:
+    """The clone to write each other board of the plan from: the first on the roster of its origin with a board, as plan()."""
+    roots: dict[str, str] = {}
     for root in N.read_registry() or []:
         k = LB.origin_key(origin_url(root))
         if k and k != own and k not in roots and k in {*p["to_file"], *p["to_close"]}:
@@ -1242,38 +1262,38 @@ def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, now
                     roots[k] = str(root)
             except Unreadable:
                 continue
-    for board in sorted({*p["to_file"], *p["to_close"]} - {own}):
-        got, ks = list(p["to_file"].get(board, [])), list(p["to_close"].get(board, []))
-        if got or ks:
-            said.append(_other_board(top, p["repo"], board, roots.get(board), got, ks,
-                                     today_local=today_local, today_utc=today_utc, by=by))
+    return roots
 
-    items = list(p["to_file"].get(own, [])) + extra
-    keys = list(p["to_close"].get(own, []))
-    if not (items or keys):
-        return said
+
+def _write_board(board: str, items: list[dict], keys: list[str], *, today_local: date, by: str) -> int:
+    """File ``items`` on the board at the path ``board`` and close those of ``keys`` that are open; how many it closed."""
+    session = os.environ.get("SHIFTLEAD_SESSION", "").strip() or "gate-sweep"
+    for it in items:
+        LBB.apply(LBB.plan_add(board, it["text"], due=today_local.isoformat(), context=it["context"],
+                               kind=it["kind"], answers=it["answers"], default=it["default"],
+                               detail=it["detail"], lifts=it["lifts"], session=session, host=by,
+                               today=today_local, tool="gate-sweep"))
+    closed = 0
+    for key in _closes(board, keys):
+        LBB.apply(LBB.plan_edit(board, "done", key, why="the gate sweep: its condition no longer holds",
+                                today=today_local, tool="gate-sweep"))
+        closed += 1
+    return closed
+
+
+def _own_board(top: Path, own: str, items: list[dict], keys: list[str], be: F.GitHub | F.GitLab, opened: list[dict],
+               default: str, *, today_local: date, today_utc: date, by: str) -> str:
+    """File ``items`` on, and close ``keys`` on, this repo's own board by one sweep PR. What was done, in one line."""
     earlier = [q for q in opened if str(q["head"] or "").startswith(SWEEP_BRANCH)]
     if earlier:
-        said.append(f"board: an earlier sweep PR #{earlier[0]['number']} is open — merge or close it, then sweep "
-                    f"({len(items)} to file, {len(keys)} to close wait)")
-        return said
+        return (f"board: an earlier sweep PR #{earlier[0]['number']} is open — merge or close it, then sweep "
+                f"({len(items)} to file, {len(keys)} to close wait)")
     branch = f"{SWEEP_BRANCH}{today_utc.isoformat()}"
     try:
-        with Scratch(top, base, branch) as wt:
+        with Scratch(top, f"origin/{default}", branch) as wt:
             board = str(wt / LB.BOARD_V2_PATH)   # the stub names the directory; a v2 board is refused (split first)
             _writable(board, own)
-            host = by
-            session = os.environ.get("SHIFTLEAD_SESSION", "").strip() or "gate-sweep"
-            for it in items:
-                LBB.apply(LBB.plan_add(board, it["text"], due=today_local.isoformat(), context=it["context"],
-                                       kind=it["kind"], answers=it["answers"], default=it["default"],
-                                       detail=it["detail"], lifts=it["lifts"], session=session, host=host,
-                                       today=today_local, tool="gate-sweep"))
-            closed = 0
-            for key in _closes(board, keys):
-                LBB.apply(LBB.plan_edit(board, "done", key, why="the gate sweep: its condition no longer holds",
-                                        today=today_local, tool="gate-sweep"))
-                closed += 1
+            closed = _write_board(board, items, keys, today_local=today_local, by=by)
             # No TD-n in the subject: the cadence check's ledger row reads one as work the PR does, and this PR
             # touches no ledger file (TD-276); the body names agent-cadence#TD-219 as the tool's origin,
             # never bare: the repo swept has a TD-219 of its own (cadence.md §2.2, TD-382).
@@ -1282,14 +1302,68 @@ def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, now
                              + [f"- file: [{it['kind']}] {it['text']} — Context: {it['context']}" for it in items]
                              + [f"- close: {k}" for k in keys])
             url = _ship(top, wt, be, branch, default, subject, body)
-        said.append(f"board: opened {url}")
+        return f"board: opened {url}"
     except (RuntimeError, LB.Refused, F.ForgeUnreadable, OSError, subprocess.SubprocessError) as e:
-        said.append(f"board: not done — {e}")
+        return f"board: not done — {e}"
+
+
+def apply(top: Path, p: dict, be: F.GitHub | F.GitLab, *, today_local: date, now: datetime, by: str) -> list[str]:
+    """Make the plan's writes on this repo's forge (§4.4), ``now`` the pass's UTC time: its lifts as one PR (TD-384), each recorded Go as
+    its own, and the items and closes on this repo's own board as one sweep PR; in a moved repo ``_moved_writes()`` in place of the last. What was done or skipped, one line each; RuntimeError /
+    ForgeUnreadable stop only the PR they hit."""
+    today_utc = now.date()
+    if not (p["lifts"] or p["records"] or p.get("builds") or p.get("unnumbered") or any(p["to_file"].values()) or any(p["to_close"].values())):
+        return []
+    default = N.default_branch(top)
+    opened = be.open_prs_files()
+    said = [f"note: {q['files_cut']}; where a lift or a Go turns on it, its diff is read instead" for q in opened if q["files_cut"]]
+    io, _ = tree_io(top)
+    refused: list[tuple[dict, str]] = []
+    if p["lifts"]:
+        did, refused = _apply_lifts(top, p["lifts"], Held(be, opened), rel=L.ledger_at(top, io), default=default, by=by, now=now)
+        said += did
+    extra = [] if p["moved"] else _ask_about(refused, io, top.name, be, said=said)   # filed with the sweep's own items
+
+    said += [_record_go(top, x, opened, be, default) for x in p["records"]]
+    if p["moved"]:
+        return said + _moved_writes(top, p, refused, be, opened, default, today_local=today_local, now=now, by=by)
+    own = p["boards"][0]["board"]
+    roots = _clones(p, own)
+    for board in sorted({*p["to_file"], *p["to_close"]} - {own}):
+        got, ks = list(p["to_file"].get(board, [])), list(p["to_close"].get(board, []))
+        if got or ks:
+            said.append(_other_board(top, p["repo"], board, roots.get(board), got, ks,
+                                     today_local=today_local, today_utc=today_utc, by=by))
+    items = list(p["to_file"].get(own, [])) + extra
+    keys = list(p["to_close"].get(own, []))
+    if items or keys:
+        said.append(_own_board(top, own, items, keys, be, opened, default, today_local=today_local, today_utc=today_utc, by=by))
     return said
 
 
+def _plan_reads(p: dict) -> list[str]:
+    """What the plan was made from, a line each: the boards, what could not be read, the event checks."""
+    return [*(f"board {b['board']} ({b['source']})" for b in p["boards"]),
+            *(f"⚠ board not read: {u} — an item there is not seen, so the plan may file it again" for u in p["unread"]),
+            *(f"⚠ review record not read: {u} — a Go it lacks waits for the next sweep" for u in p["records_unread"]),
+            *(f"check {c['id']} event ({c['name']}): {c['outcome'] or 'no outcome'} — {c['evidence'] or c['why']}" for c in p["checks"])]
+
+
+def _plan_writes(p: dict) -> list[str]:
+    """What the plan would write, a line each."""
+    return [*(f"file on {board}: [{it['kind']}] {it['text']} — Context: {it['context']}"
+              for board, items in p["to_file"].items() for it in items),
+            *(f"close on {board}: {k}" for board, keys in p["to_close"].items() for k in keys),
+            *(f"lift {x['id']} {x['gate']} — {x['evidence']}" for x in p["lifts"]),
+            *(f"record {x['id']} Go by {x['person']}, {x['date']} — in {x['path']}, from "
+              + (f"board item {x['item']}" if x["item"] else "its entry's Log") for x in p["records"]),
+            *(f"file an entry about {x['id']} {x['gate']}: {x['wrong']}" + (f" — {x['evidence']}" if x["evidence"] else "")
+              for x in p.get("builds", [])),
+            *(f"give a number to {f}" for f in p.get("unnumbered", []))]
+
+
 @LB.prefixed(())   # what plan() reads of the ledger's prefixes ends with the run
-def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--timeout", type=float, default=E.TIMEOUT, help="seconds per forge call of an event check")
@@ -1319,35 +1393,13 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     if a.json:
         print(json.dumps({**p, **({"applied": done} if done is not None else {})}, indent=2, ensure_ascii=False,
                          default=str))
-        return 1 if done and any(": not done — " in d for d in done) else 0
-    print(f"gate sweep of {p['repo']} ({p['source']}; {len(p['boards'])} board(s) read) — "
-          + ("applied" if a.apply else "a plan: nothing written"))
-    for b in p["boards"]:
-        print(f"  board {b['board']} ({b['source']})")
-    for u in p["unread"]:
-        print(f"  ⚠ board not read: {u} — an item there is not seen, so the plan may file it again")
-    for u in p["records_unread"]:
-        print(f"  ⚠ review record not read: {u} — a Go it lacks waits for the next sweep")
-    for c in p["checks"]:
-        print(f"  check {c['id']} event ({c['name']}): {c['outcome'] or 'no outcome'} — {c['evidence'] or c['why']}")
-    for board, items in p["to_file"].items():
-        for it in items:
-            print(f"  file on {board}: [{it['kind']}] {it['text']} — Context: {it['context']}")
-    for board, keys in p["to_close"].items():
-        for k in keys:
-            print(f"  close on {board}: {k}")
-    for x in p["lifts"]:
-        print(f"  lift {x['id']} {x['gate']} — {x['evidence']}")
-    for x in p["records"]:
-        print(f"  record {x['id']} Go by {x['person']}, {x['date']} — in {x['path']}, from " + (f"board item {x['item']}" if x["item"] else "its entry's Log"))
-    for x in p.get("builds", []):
-        print(f"  file an entry about {x['id']} {x['gate']}: {x['wrong']}" + (f" — {x['evidence']}" if x["evidence"] else ""))
-    for f in p.get("unnumbered", []):
-        print(f"  give a number to {f}")
-    if not (p["to_file"] or p["to_close"] or p["lifts"] or p["records"] or p.get("builds") or p.get("unnumbered")):
-        print("  nothing to file, close, lift or record")
-    for d in done or []:
-        print(f"  → {d}")
+    else:
+        print(f"gate sweep of {p['repo']} ({p['source']}; {len(p['boards'])} board(s) read) — "
+              + ("applied" if a.apply else "a plan: nothing written"))
+        nothing = not (p["to_file"] or p["to_close"] or p["lifts"] or p["records"] or p.get("builds") or p.get("unnumbered"))
+        for ln in [*_plan_reads(p), *_plan_writes(p), *(["nothing to file, close, lift or record"] if nothing else []),
+                   *(f"→ {d}" for d in done or [])]:
+            print(f"  {ln}")
     return 1 if done and any(": not done — " in d for d in done) else 0
 
 

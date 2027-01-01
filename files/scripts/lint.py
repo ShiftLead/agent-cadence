@@ -375,17 +375,21 @@ class Base:
         p = subprocess.run(["git", "-C", self.root, "cat-file", "blob", f"{self.commit}:{path}"], capture_output=True, check=False)
         return p.stdout if p.returncode == 0 else None
 
-    def export(self, dest: str, pattern: str) -> None:  # noqa: C901  [cadence-baseline: C901]
+    def matching(self, pattern: str) -> set[str]:
+        """The files whose text at the merge-base matches this extended regex."""
+        p = subprocess.run(["git", "-C", self.root, "grep", "-l", "-z", "-I", "-i", "-E", "-e", pattern, self.commit, "--"],
+                           capture_output=True, text=True, errors="surrogateescape", check=False)
+        if p.returncode not in (0, 1):   # 1: no file matches
+            raise CannotRun("", f"git cannot search the merge-base {self.commit[:12]}: {p.stderr.strip()}")
+        return {f.partition(":")[2] for f in p.stdout.split("\0") if f}
+
+    def export(self, dest: str, pattern: str) -> None:
         """Write to `dest` the files whose text matches this extended regex, and those that say what a linter reads
         (every TOML file and the ignore files), so that it can be run on them as they were."""
         listed = git(self.root, "ls-tree", "-r", "-z", self.commit)
         if listed is None:
             raise CannotRun("", f"git cannot list the merge-base {self.commit[:12]}")
-        p = subprocess.run(["git", "-C", self.root, "grep", "-l", "-z", "-I", "-i", "-E", "-e", pattern, self.commit, "--"],
-                           capture_output=True, text=True, errors="surrogateescape", check=False)
-        if p.returncode not in (0, 1):   # 1: no file matches
-            raise CannotRun("", f"git cannot search the merge-base {self.commit[:12]}: {p.stderr.strip()}")
-        held = {f.partition(":")[2] for f in p.stdout.split("\0") if f}
+        held = self.matching(pattern)
         if git(dest, "init", "-q") is None:   # ruff reads a .gitignore only inside a repository
             raise CannotRun("", f"git cannot make a repository in {dest}")
         links = []
@@ -395,16 +399,20 @@ class Base:
                 links.append(path)
             elif mode.startswith("100") and (path in held or path.endswith(".toml") or os.path.basename(path) in (".gitignore", ".ignore")):
                 self.write(dest, path, self.read(path) or b"")
-        for path in links:
-            target = os.path.normpath(os.path.join(os.path.dirname(path), (self.read(path) or b"").decode(errors="surrogateescape")))
-            if path.endswith(".toml"):   # a config: what it says, whatever its target is called
-                text = self.read(target)
-                if text is not None:
-                    self.write(dest, path, text)
-            elif not target.startswith(("..", "/")) and os.path.isfile(os.path.join(dest, target)):
-                to = os.path.join(dest, path)
-                os.makedirs(os.path.dirname(to), exist_ok=True)
-                os.symlink(os.path.join(dest, target), to)
+        for path in links:   # once every file they may lead to is there
+            self.export_link(dest, path)
+
+    def export_link(self, dest: str, path: str) -> None:
+        """Write to `dest` what the link `path` was: a config's text, or a link to the file it led to, where that is there."""
+        target = os.path.normpath(os.path.join(os.path.dirname(path), (self.read(path) or b"").decode(errors="surrogateescape")))
+        if path.endswith(".toml"):   # a config: what it says, whatever its target is called
+            text = self.read(target)
+            if text is not None:
+                self.write(dest, path, text)
+        elif not target.startswith(("..", "/")) and os.path.isfile(os.path.join(dest, target)):
+            to = os.path.join(dest, path)
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            os.symlink(os.path.join(dest, target), to)
 
     @staticmethod
     def write(dest: str, path: str, data: bytes) -> None:
@@ -2862,88 +2870,141 @@ def recorded_at(root: str, tool: Ruff | None, base: Base, code: str) -> list[str
     return [path for path in held if path in base.came_from] or held   # a type error can come from a file that is not touched
 
 
-def compare(root: str, base: Base, lint: dict, tool: Ruff | None, js: Eslint | None, checker: Basedpyright | None, report: Report) -> int | None:  # noqa: C901  [cadence-baseline: C901]
-    """Hold a pull request to its merge-base; `tool` has run, or is None where there was nothing to run it on. Returns
-    how many faults the merge-base records, None where that cannot be read."""
+@dataclass
+class Comparison:
+    """What compare() has found so far of a pull request and its merge-base."""
+    old: dict | None                  # the merge-base's [lint], None where it has none or it cannot be read
+    known: bool                       # whether all that the merge-base records could be read
+    weaker: list[str]                 # what lets more pass than the merge-base does
+    wide: list[str] = field(default_factory=list)              # the excuses for a whole file that were added
+    before: Counter[str] = field(default_factory=Counter)      # the faults recorded at the merge-base, by code
+    now: Counter[str] = field(default_factory=Counter)         # and here
+
+    @property
+    def had_set(self) -> bool:
+        return bool(self.old) and self.old["set"] != "none"
+
+    @property
+    def had_checker(self) -> bool:
+        return self.had_set and bool(self.old) and self.old["type-checker"] == "on"
+
+    def count(self, before: Counter[str], unread: list[str]) -> None:
+        """Take the counts one more record of the merge-base brings them to, or why it cannot be read."""
+        self.before = before
+        self.weaker += unread
+        self.known = self.known and not unread
+
+
+def compare_settings(root: str, base: Base, lint: dict) -> Comparison:
+    """The comparison begun, with the [lint] tables and the tools' versions."""
     weaker: list[str] = []
     try:
         old = cadence_config.lint_from_text((base.read(cadence_config.REPO_FILE) or b"").decode())
     except (ValueError, cadence_config.ConfigError) as e:   # a UnicodeDecodeError is a ValueError
         old, weaker = None, [f"{cadence_config.REPO_FILE}: the merge-base's [lint] cannot be read, so nobody can tell what this lets pass: {e}"]
-    known = not weaker
-    weaker += lets_more_pass(old, lint)
+    found = Comparison(old, known=not weaker, weaker=weaker)
+    found.weaker += lets_more_pass(old, lint)
     data = base.read(RECORD)
     before_tools, now_tools = read_record(root, data) if data is not None else {}, read_record(root) or {}
-    weaker += [f"{RECORD}: {t} moves from {v} to {now_tools[t]}" for t, v in (before_tools or {}).items() if now_tools.get(t, v) != v]
-    before: Counter[str] = Counter()
-    wide: list[str] = []
+    found.weaker += [f"{RECORD}: {t} moves from {v} to {now_tools[t]}" for t, v in (before_tools or {}).items() if now_tools.get(t, v) != v]
+    return found
+
+
+def compare_ruff(found: Comparison, tree: str, old: dict, base: Base, tool: Ruff | None, checker: Basedpyright | None) -> None:
+    """Count what ruff's excuses record in the merge-base's `tree`, and hold the root ruff config to the one there."""
+    try:
+        was = Ruff(tree, cadence_config.lint_generation(old["set"])[Ruff.language], old)
+        if was.has_code():   # with no Python there need be no ruff
+            found.before = was.recorded()
+        if not tool:
+            return
+        then, now = was.read_config(), tool.read_config()
+        found.weaker += older_target(was, then, tool, now)
+        found.weaker += older_checked(was, checker, base) if checker and old["type-checker"] == "on" else []
+        lost = [c for c in then.extend_select if c not in now.extend_select]
+        if then.rest != now.rest or lost:
+            found.weaker.append(f"{now.name or then.name}: the root ruff config is not the merge-base's"
+                                + (f" (`extend-select` loses {some(lost)})" if lost else ""))
+    except CannotRun as e:
+        found.known = False
+        found.weaker.append(f"the merge-base cannot be read as this set reads it, so its record counts as empty: {e.line}")
+
+
+def compare_wide(found: Comparison, tree: str, base: Base, lint: dict, tool: Ruff, report: Report) -> None:
+    """Find ruff's excuses for a whole file that the merge-base's `tree` has not."""
+    on, _ = tool.codes_on(tool.read_config())
+    try:
+        held, held_quotes = Ruff(tree, tool.spec, lint).wide_excuses()
+    except CannotRun as e:   # nothing is known to have been there, so each one counts as new
+        held, held_quotes = Counter(), []
+        if not found.weaker:
+            found.weaker.append(f"the merge-base's ruff config cannot be read: {e.line}")
+    more = Counter({(form, code): n for (form, code), n in (tool.wide - held).items() if not code or code in on})
+    more, quotes = quotes_added(more, [q for q in tool.wide_quotes if not q.key[1] or q.key[1] in on], held_quotes, base.came_from)
+    report.refused += quotes
+    found.wide += [f"{some(tool.wide_at[form, code])}: `{form}` {'of ' + code if code else 'of every rule'}, one more than the merge-base has"
+                   for form, code in sorted(more)]
+
+
+def compare_js(found: Comparison, root: str, base: Base, js: Eslint | None, report: Report) -> None:
+    """Hold ESLint's record and config to the merge-base's."""
+    if found.old and found.had_set:
+        found.count(*compare_suppressions(base, found.before))
+        found.weaker += js.config_lost(base, found.old["skip"]) if js else []
+    if js:
+        found.now += totals(read_suppressions(root))
+        report.refused += [("js-no-reason", line) for line in js.unexplained(base)]
+
+
+def compare_types(found: Comparison, root: str, base: Base, checker: Basedpyright | None, report: Report) -> None:
+    """Hold the type checker's record, config and excuses to the merge-base's."""
+    if found.had_checker:
+        found.count(*compare_types_record(base, found.before))
+        moved = checker.config_moved(base) if checker else None
+        found.weaker += [moved] if moved else []
+    if checker:
+        found.now += rules_of(read_types(root))
+        refused, whole = checker.excuses_added(base)
+        report.refused += refused
+        found.wide += whole
+
+
+def note_change(found: Comparison, why: str, changed: list[str], report: Report) -> None:
+    """Say what a pull request with a `Lint-change:` trailer changes, which refuses nothing, to the precheck too."""
+    line = f"lint-change +{(found.now - found.before).total()} -{(found.before - found.now).total()} fn {len(changed)}"
+    report.notes += [f"{TRAILER}: {why}", line, *(f"  {w}" for w in [*found.weaker, *found.wide])]
+    note = os.environ.get("CADENCE_PRECHECK_NOTE")
+    if note:
+        with open(note, "w", encoding="utf-8") as f:
+            f.write(line + "\n")
+
+
+def compare(root: str, base: Base, lint: dict, tool: Ruff | None, js: Eslint | None, checker: Basedpyright | None, report: Report) -> int | None:
+    """Hold a pull request to its merge-base; `tool` has run, or is None where there was nothing to run it on. Returns
+    how many faults the merge-base records, None where that cannot be read."""
+    found = compare_settings(root, base, lint)
     with tempfile.TemporaryDirectory(prefix="lint-base-") as tmp:
         tree = os.path.realpath(tmp)
         base.export(tree, HAS_EXCUSE)
-        if old and old["set"] != "none":
-            try:
-                was = Ruff(tree, cadence_config.lint_generation(old["set"])[Ruff.language], old)
-                before = was.recorded() if was.has_code() else before   # with no Python there need be no ruff
-                if tool:
-                    then, now = was.read_config(), tool.read_config()
-                    weaker += older_target(was, then, tool, now)
-                    weaker += older_checked(was, checker, base) if checker and old["type-checker"] == "on" else []
-                    lost = [c for c in then.extend_select if c not in now.extend_select]
-                    if then.rest != now.rest or lost:
-                        weaker.append(f"{now.name or then.name}: the root ruff config is not the merge-base's"
-                                      + (f" (`extend-select` loses {some(lost)})" if lost else ""))
-            except CannotRun as e:
-                known = False
-                weaker.append(f"the merge-base cannot be read as this set reads it, so its record counts as empty: {e.line}")
+        if found.old and found.had_set:
+            compare_ruff(found, tree, found.old, base, tool, checker)
         if tool:
-            on, _ = tool.codes_on(tool.read_config())
-            try:
-                held, held_quotes = Ruff(tree, tool.spec, lint).wide_excuses()
-            except CannotRun as e:   # nothing is known to have been there, so each one counts as new
-                held, held_quotes = Counter(), []
-                if not weaker:
-                    weaker.append(f"the merge-base's ruff config cannot be read: {e.line}")
-            more = Counter({(form, code): n for (form, code), n in (tool.wide - held).items() if not code or code in on})
-            more, quotes = quotes_added(more, [q for q in tool.wide_quotes if not q.key[1] or q.key[1] in on], held_quotes, base.came_from)
-            report.refused += quotes
-            wide = [f"{some(tool.wide_at[form, code])}: `{form}` {'of ' + code if code else 'of every rule'}, one more than the merge-base has"
-                    for form, code in sorted(more)]
-    now_held = tool.record.copy() if tool else Counter()
-    if old and old["set"] != "none":
-        before, unread = compare_suppressions(base, before)
-        weaker += [*unread, *(js.config_lost(base, old["skip"]) if js else [])]
-        known = known and not unread
-    if js:
-        now_held += totals(read_suppressions(root))
-        report.refused += [("js-no-reason", line) for line in js.unexplained(base)]
-    if old and old["set"] != "none" and old["type-checker"] == "on":
-        before, unread = compare_types_record(base, before)
-        weaker += unread
-        known = known and not unread
-        moved = checker.config_moved(base) if checker else None
-        weaker += [moved] if moved else []
-    if checker:
-        now_held += rules_of(read_types(root))
-        refused, whole = checker.excuses_added(base)
-        report.refused += refused
-        wide += whole
-    grew, changed = now_held - before, tool.changed_functions(base) if tool else []
+            compare_wide(found, tree, base, lint, tool, report)
+    found.now = tool.record.copy() if tool else Counter()
+    compare_js(found, root, base, js, report)
+    compare_types(found, root, base, checker, report)
+    changed = tool.changed_functions(base) if tool else []
     report.refused += tool.unexplained(base) if tool else []
     if base.why:
-        line = f"lint-change +{grew.total()} -{(before - now_held).total()} fn {len(changed)}"
-        report.notes += [f"{TRAILER}: {base.why}", line, *(f"  {w}" for w in [*weaker, *wide])]
-        note = os.environ.get("CADENCE_PRECHECK_NOTE")
-        if note:
-            with open(note, "w", encoding="utf-8") as f:
-                f.write(line + "\n")
-        return before.total() if known else None
-    report.refused += [("record-grew", f"{code}: {now_held[code]} recorded here, and {before[code]} at the merge-base"
-                        + f"; among {some(recorded_at(root, tool, base, code))}")
-                       for code in sorted(grew)]
-    report.refused += [("changed-function", line) for line in changed]
-    report.refused += [("lets-more-pass", line) for line in weaker]
-    report.refused += [("file-excuse", line) for line in wide]
-    return before.total() if known else None
+        note_change(found, base.why, changed, report)
+    else:
+        report.refused += [("record-grew", f"{code}: {found.now[code]} recorded here, and {found.before[code]} at the merge-base"
+                            + f"; among {some(recorded_at(root, tool, base, code))}")
+                           for code in sorted(found.now - found.before)]
+        report.refused += [("changed-function", line) for line in changed]
+        report.refused += [("lets-more-pass", line) for line in found.weaker]
+        report.refused += [("file-excuse", line) for line in found.wide]
+    return found.before.total() if found.known else None
 
 
 def no_set(lint: dict) -> bool:
@@ -3284,9 +3345,9 @@ def advise_checker(spec: dict, own: dict | None, share: dict | None, remarks: li
     return "off"
 
 
-def measure(root: str, generation: str | None, part: str, checked: bool, trusted: bool) -> tuple[dict, list[str]]:  # noqa: C901  [cadence-baseline: C901]
-    """(what --json prints, the remarks beside it), over the files under `part`, "." for all. `checked`: the type checker's
-    errors too; `trusted`: the Python of the repo's own `.venv` may be run for them."""
+def measured_set(root: str, generation: str | None) -> tuple[dict | None, dict[str, dict], dict]:
+    """(the repo's own [lint] or None, the files of the set to measure with, by language, the settings to measure with:
+    every tier, whatever the repo has on)."""
     try:
         own = cadence_config.lint_settings([(cadence_config.REPO_FILE, cadence_config.load(os.path.join(root, cadence_config.REPO_FILE)) or {})])
     except cadence_config.ConfigError as e:
@@ -3294,57 +3355,77 @@ def measure(root: str, generation: str | None, part: str, checked: bool, trusted
     try:
         name = generation or (own["set"] if own and own["set"] != "none" else cadence_config.lint_generations()[-1])
         held = cadence_config.lint_generation(name)
-        spec = held[Ruff.language]
         lint = own or cadence_config.lint_table(cadence_config.REPO_FILE, {"set": name})
     except cadence_config.ConfigError as e:
         raise CannotRun("", str(e)) from None
-    taken = own["tiers"] if own and own["set"] != "none" else []
-    lint = {**lint, "set": name, "tiers": list(cadence_config.LINT_TIERS)}
+    return own, held, {**lint, "set": name, "tiers": list(cadence_config.LINT_TIERS)}
+
+
+@dataclass
+class PyMeasure:
+    """What --measure finds of Python: ruff's faults, and the type checker's (new, recorded) where it ran."""
+    new: list[Fault] = field(default_factory=list)
+    recorded: list[Fault] = field(default_factory=list)
+    types: tuple[list[Fault], list[Fault]] | None = None
+
+
+def measure_python(tool: Ruff, checked: bool, trusted: bool, inside: Callable[[str], bool], out: dict, remarks: list[str]) -> PyMeasure:
+    """Measure Python into `out`, its counts left to the caller."""
+    if not tool.has_code():
+        return PyMeasure()
+    report = tool.run()
+    out["tools"]["ruff"] = tool.version
+    remarks += [*(line for _, line in report.refused), *report.notes]
+    if any(key == "per-file-ignore" for key, _ in report.refused):
+        remarks.append("turn each per-file ignore above into a drop with its reason, in `[lint.drop]`: `\"<code> @ <glob>\" = \"<why>\"`")
+    files = [f for f in tool.files if inside(f)]
+    found = PyMeasure([f for f in report.faults if inside(f.path) and tool.tier_of(f.code)], [f for f in tool.held if inside(f.path)])
+    if files:
+        typed, total, unread = tool.typed_share(files)
+        unread += [f.path for f in found.new if f.code in ("invalid-syntax", "E902")]
+        remarks += [f"{path}: it cannot be parsed, so its functions are not in the typed share" for path in sorted(set(unread))]
+        out["languages"][Ruff.language] = {"measured": True, "tiers": {}, "files": [], "typed_share": {"typed": typed, "total": total}}
+        if checked and cadence_config.CHECKER in tool.spec["tool"] and any(f.endswith((".py", ".pyi")) for f in files):
+            found.types = measure_types(tool, trusted, files, out, remarks)
+    return found
+
+
+def worklist(steps: dict[str, tuple[list[Fault], list[Fault]]], js: JsMeasure, worked: list[str]) -> list[dict]:
+    """The clean-up's entries: the pieces of each step that is worked, then the whole of each that is to be turned on."""
+    both = {t: ([*a, *b], [f for part in js.of(t) for f in part]) for t, (a, b) in steps.items()}   # a piece holds one tool's faults
+    entries = [entry(t, piece) for t in worked for faults in both[t] for piece in pieces(faults)]
+    return entries + [entry(t, sorted([*a, *b]), turn_on=True) for t, (a, b) in both.items() if t not in worked and (a or b)]
+
+
+def measure(root: str, generation: str | None, part: str, checked: bool, trusted: bool) -> tuple[dict, list[str]]:
+    """(what --json prints, the remarks beside it), over the files under `part`, "." for all. `checked`: the type checker's
+    errors too; `trusted`: the Python of the repo's own `.venv` may be run for them."""
+    own, held, lint = measured_set(root, generation)
+    spec = held[Ruff.language]
     tool = Ruff(root, spec, lint, measuring=True)
 
     def inside(path: str) -> bool:
         return part in (".", path) or path.startswith(part + "/")
 
-    out: dict = {"schema": 1, "set": name, "tools": {}, "languages": {}}
+    out: dict = {"schema": 1, "set": lint["set"], "tools": {}, "languages": {}}
     remarks: list[str] = []
-    new: list[Fault] = []
-    recorded: list[Fault] = []
-    types = None
-    if tool.has_code():
-        report = tool.run()
-        out["tools"]["ruff"] = tool.version
-        remarks += [*(line for _, line in report.refused), *report.notes]
-        if any(key == "per-file-ignore" for key, _ in report.refused):
-            remarks.append("turn each per-file ignore above into a drop with its reason, in `[lint.drop]`: `\"<code> @ <glob>\" = \"<why>\"`")
-        files = [f for f in tool.files if inside(f)]
-        new = [f for f in report.faults if inside(f.path) and tool.tier_of(f.code)]
-        recorded = [f for f in tool.held if inside(f.path)]
-        if files:
-            typed, total, unread = tool.typed_share(files)
-            unread += [f.path for f in new if f.code in ("invalid-syntax", "E902")]
-            remarks += [f"{path}: it cannot be parsed, so its functions are not in the typed share" for path in sorted(set(unread))]
-            out["languages"][Ruff.language] = {"measured": True, "tiers": {}, "files": [], "typed_share": {"typed": typed, "total": total}}
-            if checked and cadence_config.CHECKER in spec["tool"] and any(f.endswith((".py", ".pyi")) for f in files):
-                types = measure_types(tool, trusted, files, out, remarks)
+    py = measure_python(tool, checked, trusted, inside, out, remarks)
     steps: dict[str, tuple[list[Fault], list[Fault]]] = {
-        t: ([f for f in new if tool.tier_of(f.code) == t], [f for f in recorded if tool.tier_of(f.code) == t]) if t != "checker" else types or ([], [])
+        t: ([f for f in py.new if tool.tier_of(f.code) == t], [f for f in py.recorded if tool.tier_of(f.code) == t]) if t != "checker" else py.types or ([], [])
         for t in STEPS}
     tiers = {t: steps[t] for t in cadence_config.LINT_TIERS}
     if Ruff.language in out["languages"]:
         python = out["languages"][Ruff.language]
-        for t, (a, b) in tiers.items():
-            python["tiers"][t] = by_rule(a, b)
-        if types:
-            python["checker"] = by_rule(*types)
+        python["tiers"] = {t: by_rule(a, b) for t, (a, b) in tiers.items()}
+        if py.types:
+            python["checker"] = by_rule(*py.types)
         python["files"] = by_file(steps)
     js = measure_js(root, held, lint, trusted, inside, out, remarks)
+    taken = own["tiers"] if own and own["set"] != "none" else []
     on = [t for t, (a, b) in tiers.items() if t in ALWAYS_ON or t in taken or js.whole and not any([a, b, *js.of(t)])]
     checker = advise_checker(spec, own, out["languages"].get(Ruff.language, {}).get("typed_share"), remarks)
     worked = [t for t in STEPS if t in on or t == "checker" and checker == "on"]
-    both = {t: ([*a, *b], [f for part in js.of(t) for f in part]) for t, (a, b) in steps.items()}   # a piece holds one tool's faults
-    entries = [entry(t, piece) for t in worked for faults in both[t] for piece in pieces(faults)]
-    entries += [entry(t, sorted([*a, *b]), turn_on=True) for t, (a, b) in both.items() if t not in worked and (a or b)]
-    out["recommend"] = {"tiers": on, "type_checker": checker, "entries": entries}
+    out["recommend"] = {"tiers": on, "type_checker": checker, "entries": worklist(steps, js, worked)}
     stops = tool.would_stop(on) if "ruff" in out["tools"] else None
     if part != ".":
         remarks.append(f"only {part} was counted, so what is recommended is for it alone")
@@ -3365,33 +3446,42 @@ def quiet_first(tool: Ruff) -> str | None:
     return f"before the first excuse or `--baseline`: {cure}" if cure else None
 
 
-def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:  # noqa: C901  [cadence-baseline: C901]
+def show_language(language: str, said: dict, every_file: bool) -> None:
+    """One language's counts: by step and rule, by file, and the share of its functions with every hint."""
+    if not said["measured"]:
+        print(f"\n{language}: not measured: {said['why']}")
+        return
+    print(f"\n{language:<16}{'new':>8}{'recorded':>10}")
+    shown_steps = {**said["tiers"], **({"checker": said["checker"]} if "checker" in said else {})}
+    for tier, t in sorted(shown_steps.items(), key=lambda s: STEPS.index(s[0])):
+        print(f"{tier:<16}{t['new']:>8}{t['recorded']:>10}")
+        for code, n in t["rules"].items():
+            print(f"  {code:<14}{n['new']:>{max(1, 22 - max(14, len(code)))}}{n['recorded']:>10}")
+    show_files(said["files"], every_file)
+    if "typed_share" in said:
+        typed, total = said["typed_share"].values()
+        print(f"\ntyped share: {f'{typed} of {total} functions ({typed / total:.0%})' if total else 'no functions'}")
+
+
+def show_files(rows: list[dict], every_file: bool) -> None:
+    """The files with the most faults, or every one that has any."""
+    files: dict[str, list[dict]] = {}
+    for row in rows:
+        files.setdefault(row["path"], []).append(row)
+    most = sorted(files, key=lambda p: (-sum(r["new"] + r["recorded"] for r in files[p]), p))
+    shown = most if every_file else most[:20]
+    if shown:
+        print(f"\nfiles, by faults new + recorded{'' if len(shown) == len(most) else f' (20 of {len(most)}: --files lists them all)'}")
+    for path in shown:
+        print(f"  {path}: " + ", ".join(f"{r['tier']} {r['new']}+{r['recorded']}" for r in files[path]))
+
+
+def show_measure(found: dict, remarks: list[str], every_file: bool) -> None:
     print(f"lint.py --measure: set {found['set']}{''.join(f'; {t} {v}' for t, v in found['tools'].items())}")
     if not found["languages"]:
         print("no code here that a set covers")
     for language, said in found["languages"].items():
-        if not said["measured"]:
-            print(f"\n{language}: not measured: {said['why']}")
-            continue
-        print(f"\n{language:<16}{'new':>8}{'recorded':>10}")
-        shown_steps = {**said["tiers"], **({"checker": said["checker"]} if "checker" in said else {})}
-        for tier, t in sorted(shown_steps.items(), key=lambda s: STEPS.index(s[0])):
-            print(f"{tier:<16}{t['new']:>8}{t['recorded']:>10}")
-            for code, n in t["rules"].items():
-                print(f"  {code:<14}{n['new']:>{max(1, 22 - max(14, len(code)))}}{n['recorded']:>10}")
-        files: dict[str, list[dict]] = {}
-        for row in said["files"]:
-            files.setdefault(row["path"], []).append(row)
-        most = sorted(files, key=lambda p: (-sum(r["new"] + r["recorded"] for r in files[p]), p))
-        shown = most if every_file else most[:20]
-        if shown:
-            print(f"\nfiles, by faults new + recorded{'' if len(shown) == len(most) else f' (20 of {len(most)}: --files lists them all)'}")
-        for path in shown:
-            print(f"  {path}: " + ", ".join(f"{r['tier']} {r['new']}+{r['recorded']}" for r in files[path]))
-        if "typed_share" not in said:
-            continue
-        typed, total = said["typed_share"].values()
-        print(f"\ntyped share: {f'{typed} of {total} functions ({typed / total:.0%})' if total else 'no functions'}")
+        show_language(language, said, every_file)
     advice = found["recommend"]
     print(f"\nrecommended, in {cadence_config.REPO_FILE}'s [lint]: tiers = \"{', '.join(advice['tiers'])}\", type-checker = \"{advice['type_checker']}\"")
     if advice["entries"]:

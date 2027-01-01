@@ -153,8 +153,8 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
@@ -1545,7 +1545,107 @@ def settings_line(root: Path, spent: dict) -> str | None:
             f"`{C.script_command('adopt_repo_settings.sh')} --check` for the detail (never applied from here)")
 
 
-def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
+def _forge_why(rc: int, err: str, forge: "GitHub | GitLab", fallback: str) -> str:
+    """Why a forge call gave no answer, in a few words."""
+    if rc == -3:
+        return f"{forge.cli} not installed"
+    return "budget exhausted" if rc == -2 else (err.strip().splitlines() or [fallback])[-1]
+
+
+def _shown_repo(host: str, name: str) -> str:
+    return name if host == "github.com" else f"{host}/{name}"
+
+
+def _discovered_owners(host: str, forge: "GitHub | GitLab", lines: list[str]) -> list[str] | None:
+    """The forge's user and the orgs or groups they are in, with a line for what could not be asked; None where the
+    user could not be named."""
+    on, kind = ("", "org") if host == "github.com" else (f" on {host}", "group")
+    rc, out, err = forge.whoami()
+    if rc != 0:
+        lines.append(f"⚠ remote tier unavailable{on} ({_forge_why(rc, err, forge, f'{forge.cli} could not name the user')})")
+        return None
+    user = out.strip()
+    rc, out, err = forge.owners()
+    if rc == 0:
+        return [user, *(o for o in out.split() if o)]
+    lines.append(f"⚠ {kind} discovery failed{on} ({_forge_why(rc, err, forge, f'{kind} listing failed')})"
+                 f" — {kind} repos not covered")
+    return [user]
+
+
+def _owner_repos(host: str, owner: str, forge: "GitHub | GitLab", lines: list[str]) -> list[str]:
+    """The names of an owner's repos that are not archived, with a line where they were not all listed."""
+    at = _shown_repo(host, owner)
+    rc, out, err = forge.list_repos(owner, GH_LIST_LIMIT)
+    if rc != 0:
+        lines.append(f"⚠ repo list failed for {at} ({_forge_why(rc, err, forge, 'repo list failed')})"
+                     " — that owner not covered")
+        return []
+    try:
+        listed = json.loads(out)
+        names = [r["name"] for r in listed if not r.get("archived")]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        lines.append(f"⚠ repo list unparseable for {at} — that owner not covered")
+        return []
+    if len(listed) >= GH_LIST_LIMIT:
+        lines.append(f"⚠ repo list truncated at {GH_LIST_LIMIT} for {at} — remote coverage incomplete")
+    return names
+
+
+def _host_repos(host: str, spec: dict, forge: "GitHub | GitLab", lines: list[str]) -> tuple[list[tuple[str, str]], bool]:
+    """([(host, repo as that forge names it)] to look for a board in, whether the host's user could be asked for)."""
+    owners, asked = list(spec["owners"]), True
+    if spec["discover"]:
+        found = _discovered_owners(host, forge, lines)
+        asked = found is not None
+        # the forge's user first, then the ones the filter names, then the user's orgs
+        owners = [*found[:1], *owners, *found[1:]] if found is not None else owners
+    repos = [(host, r) for r in spec["repos"]]
+    for owner in owners:
+        repos += [(host, n) for n in _owner_repos(host, owner, forge, lines)]
+    return repos, asked
+
+
+def _probe_boards(probes: list[tuple[str, str]], forges: dict, today: date) -> tuple[dict[str, Board], list[tuple[str, str]], int]:
+    """(each board found, by its repo as shown; the repos that could not be asked and why; how many were asked before
+    the budget ran out)."""
+    boards: dict[str, Board] = {}
+    unprobeable: list[tuple[str, str]] = []
+    probed = 0
+    for h, name in probes:
+        forge = forges[h]
+        rc, out, err = forge.read_file(name, "docs/user_attention.md")
+        if rc == -2:
+            break
+        probed += 1
+        if rc == 0:
+            boards[_shown_repo(h, name)] = _remote_board(forge, name, out, today)
+        elif F is None or rc != F.NOT_FOUND:        # no board: silent by design
+            unprobeable.append((_shown_repo(h, name), _forge_why(rc, err, forge, "probe failed")))
+    return boards, unprobeable, probed
+
+
+def _remote_unread_line(unread: list[tuple[str, str]]) -> str:
+    """The one line for the remote ledgers that were not read, by why."""
+    by_reason: dict[str, list[str]] = {}
+    for name, reason in unread:
+        by_reason.setdefault(reason, []).append(name)
+    return (f"⚠ ledger not read in {len(unread)} repo(s), so what waits on the person there is not known: "
+            + "; ".join(f"{', '.join(names)} ({_clip(reason)})" for reason, names in by_reason.items()))
+
+
+def _remote_sections(boards: dict[str, Board], ledgers: dict[str, list[str]], today: date) -> list[str]:
+    """A section for each remote repo with a board or a moved ledger."""
+    lines: list[str] = []
+    for name in sorted({*boards, *ledgers}):
+        lines += ["", f"== {name} (remote-only, pushed state)"]
+        if name in boards:
+            lines += _remote_board_lines(name, boards[name], today)
+        lines += ledgers.get(name, [])
+    return lines
+
+
+def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None) -> list[str]:
     """Render the remote-only tier (TD-6): discover boards on GitHub — and on a GitLab host
     remote_repos.txt names (TD-110) — that no local row covers. Returns printable lines;
     every failure mode degrades to a ⚠ note — a per-repo failure must never ride the same
@@ -1568,78 +1668,23 @@ def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None)
     label = ", ".join("GitHub" if h == "github.com" else h for h in order) or "GitHub"
     lines[0] = f"-- Remote tier ({label}, pushed state only) --"
 
-    def why(rc: int, err: str, forge: "GitHub | GitLab", fallback: str) -> str:
-        if rc == -3:
-            return f"{forge.cli} not installed"
-        return "budget exhausted" if rc == -2 else (err.strip().splitlines() or [fallback])[-1]
-
     forges: dict = {}
-    candidates: list[tuple[str, str]] = []   # (host, repo as that forge names it)
-    unavailable = 0
+    candidates: list[tuple[str, str]] = []
+    unavailable = False
     for h in order:
-        spec = hosts[h]
         kw = {"spent": spent, "per_call": GH_TIMEOUT, "total": GH_BUDGET}
-        forge = forges[h] = F.GitHub(**kw) if h == "github.com" else F.GitLab(slug=h, **kw)
-        on, at = ("", "") if h == "github.com" else (f" on {h}", f"{h}/")
-        owners = list(spec["owners"])
-        if spec["discover"]:
-            rc, out, err = forge.whoami()
-            if rc != 0:
-                lines.append(f"⚠ remote tier unavailable{on} ({why(rc, err, forge, f'{forge.cli} could not name the user')})")
-                unavailable += 1
-            else:
-                owners = [out.strip(), *owners]
-                rc, out, err = forge.owners()
-                if rc == 0:
-                    owners += [o for o in out.split() if o]
-                else:
-                    kind = "org" if h == "github.com" else "group"
-                    lines.append(f"⚠ {kind} discovery failed{on} ({why(rc, err, forge, f'{kind} listing failed')})"
-                                 f" — {kind} repos not covered")
-        candidates += [(h, r) for r in spec["repos"]]
-        for owner in owners:
-            rc, out, err = forge.list_repos(owner, GH_LIST_LIMIT)
-            if rc != 0:
-                lines.append(f"⚠ repo list failed for {at}{owner} ({why(rc, err, forge, 'repo list failed')})"
-                             " — that owner not covered")
-                continue
-            try:
-                listed = json.loads(out)
-                names = [r["name"] for r in listed if not r.get("archived")]
-            except (ValueError, KeyError, TypeError, AttributeError):
-                lines.append(f"⚠ repo list unparseable for {at}{owner} — that owner not covered")
-                continue
-            if len(listed) >= GH_LIST_LIMIT:
-                lines.append(f"⚠ repo list truncated at {GH_LIST_LIMIT} for {at}{owner} — remote coverage incomplete")
-            candidates += [(h, n) for n in names]
+        forges[h] = F.GitHub(**kw) if h == "github.com" else F.GitLab(slug=h, **kw)
+        found, asked = _host_repos(h, hosts[h], forges[h], lines)
+        candidates += found
+        unavailable = unavailable or not asked
 
     local = {u for u in (_local_origin(r) for r in local_roots) if u}
-    seen: set[tuple[str, str]] = set()
-    probes = [c for c in candidates
-              if not (c in seen or seen.add(c))                       # order-preserving dedup
-              and f"https://{c[0]}/{c[1]}".lower() not in local]      # local rows win (fresher)
+    probes = sorted((c for c in dict.fromkeys(candidates)
+                     if f"https://{c[0]}/{c[1]}".lower() not in local),      # local rows win (fresher)
+                    key=lambda c: _shown_repo(*c))
     if not probes and unavailable:
         return lines
-
-    def shown(h: str, name: str) -> str:
-        return name if h == "github.com" else f"{h}/{name}"
-
-    boards: dict[str, Board] = {}
-    unprobeable: list[tuple[str, str]] = []
-    probed = 0
-    for h, name in sorted(probes, key=lambda c: shown(*c)):
-        forge = forges[h]
-        rc, out, err = forge.read_file(name, "docs/user_attention.md")
-        if rc == -2:
-            break
-        probed += 1
-        if rc == 0:
-            boards[shown(h, name)] = _remote_board(forge, name, out, today)
-        elif rc == F.NOT_FOUND:
-            continue                                # no board — silent by design
-        else:
-            unprobeable.append((shown(h, name), why(rc, err, forge, "probe failed")))
-
+    boards, unprobeable, probed = _probe_boards(probes, forges, today)
     if spent["hit"]:
         lines.append(f"⚠ remote tier incomplete (budget exhausted after {probed} of {len(probes)} repos)")
     if unprobeable:
@@ -1647,23 +1692,13 @@ def remote_tier(local_roots: list[Path], today: date, spent: dict | None = None)
         lines.append(f"⚠ {n} repo(s) unprobeable (first: {first}: {reason})")
 
     # TD-434: the ledgers after every board, so that they cost no board its place in the budget
-    ledgers, unread = _remote_ledgers([(shown(h, name), forges[h], name) for h, name in
-                                       sorted(probes, key=lambda c: shown(*c))], dict(unprobeable), why)
+    ledgers, unread = _remote_ledgers([(_shown_repo(h, name), forges[h], name) for h, name in probes], dict(unprobeable), _forge_why)
     if unread:
-        by_reason: dict[str, list[str]] = {}
-        for name, reason in unread:
-            by_reason.setdefault(reason, []).append(name)
-        lines.append(f"⚠ ledger not read in {len(unread)} repo(s), so what waits on the person there is not known: "
-                     + "; ".join(f"{', '.join(names)} ({_clip(reason)})" for reason, names in by_reason.items()))
+        lines.append(_remote_unread_line(unread))
 
     lines[0] = (f"-- Remote tier ({label}, pushed state only) — {len(boards)} remote-only "
                 f"board(s){f' and {len(ledgers)} moved ledger(s)' if ledgers else ''} across {probed} repo(s) probed --")
-    for name in sorted({*boards, *ledgers}):
-        lines += ["", f"== {name} (remote-only, pushed state)"]
-        if name in boards:
-            lines += _remote_board_lines(name, boards[name], today)
-        lines += ledgers.get(name, [])
-    return lines
+    return lines + _remote_sections(boards, ledgers, today)
 
 
 def _remote_board_lines(name: str, content: Board, today: date) -> list[str]:
@@ -1795,7 +1830,46 @@ def _names_for(root: Path | None, items: Iterable[BoardItem], cache: dict) -> tu
     return names[str(root)]
 
 
-def ref_states(refs: list[str], root: Path | None, fetch: bool, cache: dict) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
+def _find_siblings() -> None:
+    """Let an import find the scripts beside this one, wherever it is run from."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+
+
+def _pr_state(n: int, root: Path, cache: dict) -> tuple[str | None, str]:
+    """(the state of a pull request in the board's repo or None, why not), asked of the forge once per report."""
+    key = (str(root), n)
+    if key not in cache.setdefault("prs", {}):
+        _find_siblings()
+        import forge as F  # sibling SYNC script: the forge's PR read
+        try:
+            # cwd: the board's repo — `gh pr view N` names no repo, so it asks the one it runs in
+            fg = cache.setdefault("forges", {}).get(str(root)) or F.backend(root, cwd=str(root))
+            cache["forges"][str(root)] = fg
+            cache["prs"][key] = ((fg.pr(n).get("state") or "").lower() or None, "")
+        except F.ForgeUnreadable as e:
+            cache["prs"][key] = (None, f"the forge did not answer: {e}")
+    return cache["prs"][key]
+
+
+def _entry_state(ref: str, root: Path | None, cache: dict) -> dict:
+    """What ref_states() says of an entry, through ledger.py's resolver."""
+    if "roster" not in cache:
+        _find_siblings()
+        import ledger as L  # sibling SYNC script: the TD resolver (it imports this one)
+        cache["roster"] = L.Roster()
+    if "#" in ref:
+        st = cache["roster"].resolve(ref)
+    elif root is None:
+        st = {"state": "unresolved", "resolved": None, "why": "no repo for this board"}
+    else:
+        st = cache["roster"].state(root, ref)
+    warning = f"not this repo's: write `<repo>#{ref}`" if "#" not in ref and st.get("missing") else None
+    return {"state": st["state"], "resolved": st.get("resolved"), "why": st.get("why") or "", "warning": warning}
+
+
+def ref_states(refs: list[str], root: Path | None, fetch: bool, cache: dict) -> list[dict]:
     """TD-152: the state of each TD and PR an item's ``Context:`` names — stated, never judged: a board
     item whose refs are all done is still the person's until it is closed (stranded-work step 1).
     A bare ``TD-NNN`` is the board's own repo's and ``<repo>#TD-NNN`` a roster repo's, each read
@@ -1813,44 +1887,14 @@ def ref_states(refs: list[str], root: Path | None, fetch: bool, cache: dict) -> 
             continue
         rec: dict = {"ref": ref, "state": None, "resolved": None, "why": "", "warning": None}
         try:
-            if ref.startswith("PR #"):
-                if not fetch:
-                    rec["why"] = "not looked up (no --fetch)"
-                elif root is None:
-                    rec["why"] = "no repo for this board"
-                else:
-                    n = int(ref[4:])
-                    key = (str(root), n)
-                    if key not in cache.setdefault("prs", {}):
-                        here = os.path.dirname(os.path.abspath(__file__))
-                        if here not in sys.path:
-                            sys.path.insert(0, here)
-                        import forge as F  # sibling SYNC script: the forge's PR read
-                        try:
-                            # cwd: the board's repo — `gh pr view N` names no repo, so it asks the one it runs in
-                            fg = cache.setdefault("forges", {}).get(str(root)) or F.backend(root, cwd=str(root))
-                            cache["forges"][str(root)] = fg
-                            cache["prs"][key] = ((fg.pr(n).get("state") or "").lower() or None, "")
-                        except F.ForgeUnreadable as e:
-                            cache["prs"][key] = (None, f"the forge did not answer: {e}")
-                    rec["state"], rec["why"] = cache["prs"][key]
+            if not ref.startswith("PR #"):
+                rec.update(_entry_state(ref, root, cache))
+            elif not fetch:
+                rec["why"] = "not looked up (no --fetch)"
+            elif root is None:
+                rec["why"] = "no repo for this board"
             else:
-                if "roster" not in cache:
-                    here = os.path.dirname(os.path.abspath(__file__))
-                    if here not in sys.path:
-                        sys.path.insert(0, here)
-                    import ledger as L  # sibling SYNC script: the TD resolver (it imports this one)
-                    cache["roster"] = L.Roster()
-                ros = cache["roster"]
-                if "#" in ref:
-                    st = ros.resolve(ref)
-                elif root is None:
-                    st = {"state": "unresolved", "resolved": None, "why": "no repo for this board"}
-                else:
-                    st = ros.state(root, ref)
-                    if st.get("missing"):
-                        rec["warning"] = f"not this repo's: write `<repo>#{ref}`"
-                rec.update(state=st["state"], resolved=st.get("resolved"), why=st.get("why") or "")
+                rec["state"], rec["why"] = _pr_state(int(ref[4:]), root, cache)
         except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7): the ref says why it is unread
             rec["why"] = f"not read — {type(e).__name__}: {e}"
         out.append(rec)
@@ -2063,7 +2107,609 @@ def needs_section(K: "ModuleType", n: "Needs", today: date) -> list[str]:  # noq
 NO_BOARD = "no board (docs/user_attention.md not found)"
 
 
-def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: bool = False,  # noqa: C901  [cadence-baseline: C901]
+# One row a repo: its label; its board's path, None where there is none to read; its root, None where the
+# roster's path is no git repo; and a note about the row, or None.
+Row = tuple[str, Path | None, Path | None, str | None]
+
+
+@dataclass
+class ReportRows:
+    """The rows of a report."""
+    rows: list[Row] = field(default_factory=list)
+    # Board paths that are absent on disk, by row index — still fetchable
+    # (TD-030): a clone that predates the board's first commit, or a locally
+    # deleted board, has origin's copy as the only readable one.
+    missing: dict[int, Path] = field(default_factory=dict)
+
+    def add(self, board: Path, root: Path, absent: str | None) -> None:
+        """A row for the repo at ``root``; ``absent``: its note where ``board`` is not on disk."""
+        there = board_exists(board)
+        if not there:
+            self.missing[len(self.rows)] = board
+        self.rows.append((root.name, board if there else None, root, None if there else absent))
+
+    def add_roster(self, entries: list[Path]) -> None:
+        for root in entries:
+            if not root.is_dir():
+                self.rows.append((root.name, None, None, f"roster path missing ({root})"))
+            elif not (root / ".git").exists():
+                self.rows.append((root.name, None, None, f"roster path is not a git repo ({root})"))
+            else:
+                self.add(root / "docs" / "user_attention.md", root, NO_BOARD)   # a v2 board, or a v3 board's stub (load_local)
+
+    def add_checkout(self, due_only: bool) -> int | None:
+        """The one row of a machine with no roster, this checkout's; the exit code where there is nothing to show."""
+        here_root = _default_boards()[-1].parent.parent
+        no_board = not any(board_exists(p) for p in _default_boards())
+        if no_board and has_ledger(here_root):   # TD-393: a repo may keep no board, and its ledger still asks
+            self.missing[0] = _default_boards()[-1]
+            self.rows.append((here_root.name, None, here_root, NO_BOARD))
+            return None
+        if due_only and no_board:
+            # SessionStart hook path (TD-7): a repo with no board yet has
+            # nothing due — exit 0 with NO output and no ERROR log, per the
+            # hooks-never-break-a-session rule (cadence.md §1).
+            return 0
+        board = resolve_board(None)
+        if board is None:
+            return 1
+        root = board.resolve().parent.parent
+        self.rows.append((root.name, board, root, "no machine roster — showing this checkout's board only"))
+        return None
+
+    def named(self, name: str) -> int | str:
+        """The row of a name as the headings print it, or of a roster path where two repos share a name; else why not."""
+        want = Path(name).expanduser().resolve() if os.sep in name else None
+        hits = [i for i, r in enumerate(self.rows) if (r[2] is not None and r[2].resolve() == want) if want] \
+            or [i for i, r in enumerate(self.rows) if r[0] == name]
+        if len(hits) == 1:
+            return hits[0]
+        if hits:
+            return (f"{len(hits)} roster repos are named {name!r}: give its path — "
+                    + ", ".join(str(self.rows[i][2]) for i in hits))
+        return (f"no repo named {name!r} on this machine's roster "
+                f"(known: {', '.join(r[0] for r in self.rows) or 'none'})")
+
+    def of_board(self, own_board: str, due_only: bool) -> int | None:
+        """The row of the repo whose board is ``own_board``, added where the roster has none; None where there is
+        nothing of it to show in full."""
+        ob = Path(own_board).resolve()
+        own_main = current_repo(ob.parent if ob.parent.is_dir() else None)
+        for i, (_l, _b, root, _n) in enumerate(self.rows):
+            if root is not None and own_main is not None and root.resolve() == own_main:
+                return i
+        ob_root = root_of(ob)
+        if not board_exists(ob) and not due_only and not has_ledger(ob_root):
+            return None   # a repo off the roster with no board and no ledger: every board is shown in full (more, never less)
+        self.add(ob, ob_root, None)   # not on the roster (or no roster): the board named is the row
+        return len(self.rows) - 1
+
+
+class Report:
+    """One run of the report over its rows: what was fetched, and the boards and ledgers read so far."""
+
+    def __init__(self, found: ReportRows, today: date, own_idx: int | None, *, fetch: bool, due_only: bool, unattended: bool) -> None:
+        self.rows, self.missing, self.today, self.own_idx = found.rows, found.missing, today, own_idx
+        self.fetch, self.due_only, self.unattended = fetch, due_only, unattended
+        self.here = current_repo() if fetch else None  # resolved before the budget's clock starts
+        # TD-030: with --fetch, each row's board may be read from origin/<default>
+        # when the local clone is merely behind. Full report: no aggregate budget
+        # (serial, FETCH_TIMEOUT per repo, as before). --due-only: hard aggregate
+        # budget so the SessionStart hook never waits on the network for long.
+        self.deadline = time.monotonic() + DUE_FETCH_BUDGET if (fetch and due_only) else None
+        self.fetched: dict[int, FetchResult] = {}
+        if fetch:
+            self.fetch_boards()
+        self.on_disk: dict[int, Board] = {}
+        self.ref_cache: dict = {}   # TD-152: one roster read, one PR lookup per (repo, PR) per report
+        self.led = LedgerRows(self.rows, self.shown_board)
+
+    def fetch_boards(self) -> None:
+        # TD-044: the repo this session runs in is fetched FIRST — the changes hook that
+        # runs next reads its origin/<default>, and a slow remote earlier on the roster
+        # must not starve it. The rest follow in roster order; rows print in roster order.
+        order = sorted(range(len(self.rows)),
+                       key=lambda i: 0 if (top := self.rows[i][2]) is not None and self.here is not None
+                       and top.resolve() == self.here else 1)
+        starved: list[str] = []
+        for i in order:
+            label, board, root, _note = self.rows[i]
+            bpath = board if board is not None else self.missing.get(i)
+            if bpath is None or root is None or (self.due_only and self.folded(i)):
+                continue   # TD-146: at session start another repo's row is counted from disk, never fetched
+            fr = _fetch_board(root, bpath, self.deadline)
+            self.fetched[i] = fr
+            if fr.case == "skipped" and fr.why == "budget exhausted":
+                starved.append(label)
+            if board is None and fr.content is not None:
+                # Missing locally, present on origin: origin's copy IS the row.
+                self.rows[i] = (label, bpath, root, None)
+        if starved and self.due_only:
+            # --due-only is silent about rows by design; a budget that ran out is the one
+            # thing it must not hide, or "nothing due" reads as "checked everything".
+            print(f"attention: fetch budget ({DUE_FETCH_BUDGET:g}s) ran out — {len(starved)} repo(s) "
+                  f"read from their last fetch: {', '.join(starved)}", file=sys.stderr)
+
+    def folded(self, i: int) -> bool:
+        """Whether row ``i`` is another repo's beside the one shown in full (TD-146)."""
+        return self.own_idx is not None and i != self.own_idx
+
+    def source(self, i: int) -> str | None:
+        """Where row ``i``'s board was read, when it was not the disk."""
+        fr = self.fetched.get(i)
+        return fr.source if fr is not None and fr.source else None
+
+    def read_board(self, i: int, board: Path) -> Board:
+        """The row's board (v3.0): origin's, where --fetch found the clone merely behind, else the disk's."""
+        fr = self.fetched.get(i)
+        if fr is not None and fr.content is not None:
+            return checked(fr.content, f"{board} ({fr.source})")
+        if i not in self.on_disk:   # read once: the ledger's reading asks for it too
+            self.on_disk[i] = load_local(board)
+        return checked(self.on_disk[i], board)
+
+    def shown_board(self, i: int) -> Board | None:
+        """The row's board as this report shows it, None where there is none or it cannot be read (its row says so)."""
+        board = self.rows[i][1]
+        try:
+            return self.read_board(i, board) if board is not None else None
+        except (OSError, FormatTooNew):
+            return None
+
+    def board_or_why(self, i: int) -> tuple[Board | None, str | None]:
+        """(row ``i``'s board or None, why it cannot be read)."""
+        board = self.rows[i][1]
+        try:
+            return (self.read_board(i, board) if board is not None else None), None
+        except OSError as e:
+            return None, f"unreadable board: {e}"
+        except FormatTooNew as e:
+            return None, f"not read: {e}"
+
+    def stale(self, i: int) -> str | None:
+        """Row ``i``'s staleness_line(). Its pin is beside its board, or where a moved repo's would be."""
+        _label, board, root, _note = self.rows[i]
+        return staleness_line(root / "docs" / "user_attention.md" if board is None and root is not None and self.led.moved(i) else board)
+
+
+def _json_board(run: Report, i: int, row: dict) -> None:
+    """Put what the --json report says of row ``i``'s board into ``row``."""
+    content, why = run.board_or_why(i)
+    if why:
+        row["note"] = why
+    if content is None:
+        return
+    root, today = run.rows[i][2], run.today
+    if not run.led.moved(i):   # a moved repo's stamps are on its ledger
+        row["sweep"] = sweep_note_for(content.preamble, today, root)
+    row["archive"] = board_problems_note(content)   # v3.0: no archive prompt; the read's problems
+    row["size"] = size_note(content.items)  # TD-039
+    with LB.prefixed(_names_for(root, content.items, run.ref_cache)):
+        row["items"] = [_item_json(it, today) for it in content.items if not run.due_only or surfaces_at_start(it, today)]
+    for rec in row["items"]:   # TD-152: each ref's state, stated not judged
+        # no PR lookups for --due-only: a session start pays no forge call (TD-152)
+        rec["ref_states"] = ref_states(rec.get("refs") or [], root, run.fetch and not run.due_only, run.ref_cache)
+
+
+def _json_row(run: Report, i: int, spent: dict) -> dict:
+    """Row ``i`` of the --json report. Items come back in board order with their ids (v3.0, TD-263) so a
+    consumer can edit the board (snooze, due, done, decide, reply) by `--id`."""
+    label, board, root, note = run.rows[i]
+    limits_problems = use_limits(root)   # TD-134: this board's repo's thresholds
+    fr = run.fetched.get(i)
+    row: dict = {"label": label, "board": str(board) if board else None,
+                 "root": str(root) if root else None,
+                 "source": run.source(i),
+                 "note": note, "fetch_note": fr.note if fr is not None else None,
+                 # TD-075: the same outcome as a word (FETCH_CASES); null when no fetch was asked
+                 "fetch_case": fr.case if fr is not None else None,
+                 "fetch_why": fr.why if fr is not None else None,
+                 # stale: same gate as the text report — only a fetched row
+                 # pays for the best-effort ls-remote (None = current/unknown)
+                 "stale": run.stale(i) if fr is not None else None,
+                 # TD-034: the merge-settings drift line — fetched rows of the full
+                 # report only, never --due-only (a session start pays no gh call)
+                 "settings": (settings_line(root, spent)
+                              if fr is not None and root is not None and not run.due_only else None),
+                 "sweep": None, "archive": None, "size": None, "items": [],
+                 "limits": dict(LIMITS), "limits_note": "; ".join(limits_problems) or None,
+                 # TD-393: what waits on the person on the repo's ledger; null when it has none
+                 "ledger": None}
+    needs = run.led.row(i)
+    if needs is not None:
+        row["ledger"] = needs.as_json(run.due_only)
+        if needs.moved:
+            row["sweep"] = sweep_note_for(needs.readme, run.today, root)
+            if board is None:
+                row["note"] = None   # a moved repo may keep no board
+    elif run.led.unread(i):
+        row["ledger"] = {"source": None, "moved": None, "problem": run.led.unread(i), "unnumbered": [], "needs": []}
+    _json_board(run, i, row)
+    return row
+
+
+def _report_json(run: Report) -> None:
+    """One object, every row, no delivery — the tool-facing twin of the text report."""
+    spent = {"t": 0.0, "hit": False}
+    doc = {"today": run.today.isoformat(), "due_only": run.due_only, "boards": [_json_row(run, i, spent) for i in range(len(run.rows))]}
+    if not run.due_only:
+        layer_lines = own_layer_lines(run.fetch)
+        if layer_lines:
+            doc["layers"] = layer_lines
+        scan_line = secret_scan_line(ask=False)
+        if scan_line:
+            doc["secret_scan"] = scan_line
+    print(json.dumps(doc, indent=2))
+
+
+@dataclass
+class StartLines:
+    """What the session-start line has to say of the boards it lists."""
+    newer: list[str] = field(default_factory=list)   # boards in a newer format, not read (TD-133)
+    decided: list[str] = field(default_factory=list)
+    due: list[str] = field(default_factory=list)
+    due_items: list[BoardItem] = field(default_factory=list)
+    bad: list[str] = field(default_factory=list)
+    watch: list[str] = field(default_factory=list)
+    oversized: list[str] = field(default_factory=list)
+    escalate: int = 0
+    persons: list[BoardItem] = field(default_factory=list)   # TD-351: the due items an unattended session gets as counts
+    persons_late: int = 0
+
+    def add(self, item: BoardItem, line: str) -> None:
+        if item.decided is not None:
+            self.decided.append(line)
+        elif item.bad_due is not None:
+            self.bad.append(line)
+        elif item.kind == "watch":
+            self.watch.append(line)
+        else:
+            self.due.append(line)
+            self.due_items.append(item)
+
+    def counts(self, unattended: bool) -> list[str]:
+        """How many of each there are, for the line's head; none when there is nothing to list."""
+        kinds = f" ({kind_counts(self.due_items)})" if any(it.kind for it in self.due_items) else ""
+        return [f"{len(lines)} {what}" for lines, what in (
+            (self.due, "attention item(s) due" + (" with a reply" if unattended else "") + kinds),
+            (self.decided, "decided item(s) waiting on a session"),
+            (self.bad, "with a due date that cannot be read"),
+            (self.watch, "watch item(s) to check"),
+            (self.newer, "board(s) in a newer format, not read")) if lines]
+
+
+@dataclass
+class Elsewhere:
+    """TD-146: what the other repos' boards and ledgers hold for the person, by repo, and the most overdue of it."""
+    boards: dict[str, int] = field(default_factory=dict)
+    ledgers: dict[str, int] = field(default_factory=dict)
+    worst: tuple[int, str] | None = None
+
+    def add(self, counts: dict[str, int], label: str, late: int | None) -> None:
+        counts[label] = counts.get(label, 0) + 1
+        if late is not None and late > 0 and (self.worst is None or late > self.worst[0]):
+            self.worst = (late, label)
+
+    def line(self) -> str | None:
+        if not self.boards and not self.ledgers:
+            return None
+        worst = f"most overdue: {self.worst[1]} {self.worst[0]}d" if self.worst else "none overdue"
+        counts = [f"{sum(self.boards.values())} due"] if self.boards else []
+        counts += [f"{sum(self.ledgers.values())} on the ledger waiting on the person"] if self.ledgers else []
+        return (f"ℹ {' and '.join(counts)} in {len({*self.boards, *self.ledgers})} other repo(s) ({worst})"
+                " — /attention all for every repo (cadence.md §3.9)")
+
+
+def _start_row(run: Report, i: int, board: Path, said: StartLines) -> None:
+    """Take the surfacing items of row ``i``'s board, one the session-start line lists."""
+    label, today = run.rows[i][0], run.today
+    use_limits(run.rows[i][2])   # TD-134: an unreadable setting is said by the full report, never here
+    try:
+        content = run.read_board(i, board)
+    except OSError:
+        return
+    except FormatTooNew as e:
+        said.newer.append(f"  ⚠ {label}: not read — {e}")
+        return
+    tag = f" [{run.source(i)} — local clone behind, pull]" if run.source(i) else ""
+    if len(content.items) > LIMITS["board-size-warn"]:
+        said.oversized.append(f"{label} {len(content.items)}")
+    for item in sorted(content.items, key=lambda it: _report_sort_key(it, today)):
+        if not surfaces_at_start(item, today):
+            continue
+        late = escalation(item, today) is not None
+        if run.unattended and not for_a_session(item, today):
+            said.persons.append(item)
+            said.persons_late += late
+            continue
+        said.escalate += late
+        said.add(item, f"  • {label}{tag}: ({item_tag(item, today, escalate=not run.unattended)}) {_clip_keep_replies(item)}")
+
+
+def _start_boards(run: Report) -> tuple[StartLines, Elsewhere]:
+    """Read every board for the session-start line: the rows it lists, and the counts of the others."""
+    said, other = StartLines(), Elsewhere()
+    for i, (label, board, _root, _note) in enumerate(run.rows):
+        if board is None:
+            continue
+        if not run.folded(i):
+            _start_row(run, i, board, said)
+            continue
+        content = run.shown_board(i)   # the full report names an unreadable board; the count is a pointer
+        for item in content.items if content is not None else []:
+            if surfaces_at_start(item, run.today):
+                other.add(other.boards, label, item.overdue_days(run.today))
+    return said, other
+
+
+def _start_items(said: StartLines, where: str, unattended: bool) -> Iterator[str]:
+    """The session-start lines of the boards' items, none when nothing surfaces."""
+    parts = said.counts(unattended)
+    if not parts:
+        return
+    yield (f"⚠ {' and '.join(parts)} {where} — "
+           "run /attention for the full report (cadence.md §3):")
+    yield from _capped(said.newer + said.decided + said.due + said.bad + said.watch)
+    if said.escalate and not unattended:
+        # Counts every surfacing item, listed or past the cap — so never "of them".
+        yield (f"⚠ {said.escalate} item(s) overdue past their repo's escalate-overdue-days across these boards — "
+               "`ledger.py new` each as a TD, then `board_edit.py done` it on the board (cadence.md §3.3.4)")
+
+
+def _persons_line(led: LedgerRows, mine: list[int], said: StartLines, where: str) -> str | None:
+    """TD-351: the one line that counts for an unattended session what waits on the person and not on it."""
+    asked = [r for i in mine if (n := led.row(i)) is not None for r in n.asked()]
+    if not said.persons and not asked:
+        return None
+    late_note = f"; {said.persons_late} past escalate-overdue-days" if said.persons_late else ""
+    what = [f"{len(said.persons)} due item(s)"] if said.persons else []
+    counts = [f"{kind_counts(said.persons)}{late_note}"] if said.persons else []
+    if asked:
+        what.append(f"{len(asked)} on the ledger")
+        counts.append(led.reader.kinds(asked))
+    return (f"ℹ {' and '.join(what)} {where} wait on the person, not on this session "
+            f"({'; '.join(counts)}) — cadence.md §3.9.3")
+
+
+def _count_ledgers(run: Report, mine: list[int], other: Elsewhere) -> list[tuple[str, str]]:
+    """Count what the ledgers of the rows not in ``mine`` ask the person; (repo, why) of each not read."""
+    led, unread = run.led, []
+    led.left, led.count = DUE_LEDGER_BUDGET, True
+    for i in range(len(run.rows)):
+        if i in mine:
+            continue
+        label, why = run.rows[i][0], led.unread(i)
+        if why:
+            unread.append((label, why))
+        n = led.row(i)
+        for r in n.asked() if n is not None else []:
+            other.add(other.ledgers, label, (led.today - date.fromisoformat(r["due"])).days if r["due"] else None)
+    return unread
+
+
+def _start_lines(run: Report) -> Iterator[str | None]:
+    """The session-start wake-up (--due-only), line by line, None where one has nothing to say: see report()."""
+    said, other = _start_boards(run)
+    led, own = run.led, run.own_idx
+    # `mine` is what the first lines are about: this repo's, or in the machine-wide line all.
+    mine = [own] if own is not None else list(range(len(run.rows)))
+    where = f"in {run.rows[own][0]}" if own is not None else "across this machine's repos"
+    yield from _start_items(said, where, run.unattended)
+    # TD-393: the ledgers
+    if own is None:   # the machine-wide line lists every repo's: the budget holds there too
+        led.left = DUE_LEDGER_BUDGET
+    unread = [(run.rows[i][0], why) for i in mine if (why := led.unread(i))]
+    if run.unattended:
+        yield from start_answers(led, mine, where, unattended=True)
+        yield _persons_line(led, mine, said, where)
+    else:
+        yield from start_needs(led, mine, where)
+        if said.oversized:
+            yield (f"⚠ board(s) over their repo's board-size-warn — triage them (`board_edit.py done`; durable debt "
+                   f"`ledger.py new` first): {', '.join(said.oversized)}")
+    unread += _count_ledgers(run, mine, other)
+    yield other.line()
+    if not run.unattended:
+        yield from start_answers(led, mine, where, unattended=False)
+    yield ledger_unread_line(unread)
+    if run.fetch and run.here is not None:
+        use_limits(run.here)
+        yield from open_pr_lines(run.here, run.deadline)
+    yield secret_scan_line(ask=True)
+
+
+@dataclass
+class Totals:
+    """What the full report's first line counts."""
+    boards: int = 0
+    items: list[BoardItem] = field(default_factory=list)
+    due: int = 0
+    decided: int = 0
+    watch: int = 0
+    ledger: int = 0
+
+    def add(self, items: list[BoardItem], today: date) -> None:
+        """Count a board and the items on it that need the person."""
+        self.boards += 1
+        self.items += items
+        self.due += sum(1 for i in items if i.decided is None and i.todo and i.overdue_days(today) is not None)
+        self.watch += sum(1 for i in items if i.decided is None and i.kind == "watch" and i.overdue_days(today) is not None)
+        self.decided += sum(1 for i in items if i.decided is not None)
+
+    def line(self) -> str:
+        decided_note = f", {self.decided} decided (waiting on a session)" if self.decided else ""
+        decided_note += f", {self.watch} watch item(s) to check" if self.watch else ""
+        decided_note += f", {self.ledger} on the ledger waiting on the person" if self.ledger else ""
+        kinds_note = f" ({kind_counts(self.items)})" if any(i.kind for i in self.items) else ""
+        return (f"Attention report — {self.boards} board(s), {len(self.items)} open item(s){kinds_note}, "
+                f"{self.due} due/overdue{decided_note}")
+
+
+@dataclass
+class Section:
+    """A row's section of the full report."""
+    body: list[str] = field(default_factory=list)
+    routine: set[str] = field(default_factory=set)   # the board's own upkeep lines, which a folded row leaves out (TD-146)
+    items: list[BoardItem] | None = None   # the board's that need the person; None where no board was read
+    asked: int = 0                         # the needs on the ledger
+
+    def upkeep(self, line: str | None) -> None:
+        if line:
+            self.body.append(f"  {line}")
+            self.routine.add(self.body[-1])
+
+
+def _item_lines(run: Report, i: int, items: list[BoardItem]) -> list[str]:
+    """The items of row ``i``'s board, the first due first, each with what it says and the state of what it names."""
+    root, today = run.rows[i][2], run.today
+    names = _names_for(root, items, run.ref_cache)
+    out = []
+    for item in sorted(items, key=lambda i: _report_sort_key(i, today)):
+        out.append(f"  • ({item_tag(item, today)}) {_clip(item_words(item))}")
+        out.extend(_detail_lines(item))  # TD-084
+        with LB.prefixed(names):
+            refs = item_context_refs(item)
+        refs_ln = ref_states_line(ref_states(refs, root, run.fetch, run.ref_cache))
+        if refs_ln:   # TD-152
+            out.append(refs_ln)
+    return out
+
+
+def _add_board(run: Report, i: int, sec: Section, totals: Totals) -> None:
+    """Row ``i``'s board in the full report, counted in ``totals``."""
+    # errors="replace" where it is read: one mis-encoded board must degrade to mojibake in
+    # its own row, never crash the whole multi-repo report (review finding)
+    content, why = run.board_or_why(i)
+    if why:
+        sec.body.append(f"  ⚠ {why}")
+    if content is None:
+        return
+    sec.items = needing(content, run.today)   # TD-213: an item hidden until a later date is left out
+    totals.add(sec.items, run.today)
+    sec.body += _item_lines(run, i, sec.items) if sec.items else ["  (no open items)"]
+    hidden = len(content.items) - len(sec.items)
+    if hidden > 0:
+        sec.upkeep(f"({hidden} hidden (Hide until:) — on the board, out of this report until their date)")
+    # Deliberately OUTSIDE the open-items gate (TD-14, decided
+    # 2026-08-12): the sweep covers PRs, worktrees, unpushed
+    # commits, and memories — an empty board proves nothing about
+    # those, so staleness warns unconditionally.
+    if not run.led.moved(i):
+        sec.upkeep(sweep_note_for(content.preamble, run.today, run.rows[i][2]))
+    sec.upkeep(size_note(content.items))
+    sec.upkeep(board_problems_note(content))
+
+
+def _add_ledger(run: Report, i: int, sec: Section) -> bool:
+    """Row ``i``'s ledger in the full report; whether the repo has moved to it, and may keep no board."""
+    needs = run.led.row(i)
+    sec.asked = len(needs.asked()) if needs is not None else 0
+    lines = ledger_section(run.led, i)
+    sec.routine.update(lines)   # a folded row has the count
+    sec.body += lines
+    if needs is None or not needs.moved:
+        return False
+    sec.upkeep(sweep_note_for(needs.readme, run.today, run.rows[i][2]))   # its stamps are on the ledger
+    return True
+
+
+def _fetch_lines(run: Report, i: int, fr: "FetchResult", spent: dict) -> list[str]:
+    """What the fetch of row ``i`` came to, and what only a fetched row is asked for."""
+    _label, board, root, _note = run.rows[i]
+    said = ["fetched" if board is None and fr.case == "none" and run.led.moved(i) else fr.note, run.stale(i),
+            settings_line(root, spent) if root is not None else None]
+    return [f"  {said[0]}", *(f"  {ln}" for ln in said[1:] if ln)]
+
+
+def _folded_body(run: Report, i: int, sec: Section) -> list[str]:
+    """TD-146: a folded row — its counts in one line, and every line saying the row could not be read
+    or judged (its note, an unreadable board or setting, a fetch or sync problem) kept; its
+    sweep, size and archive warnings wait for /attention <repo>."""
+    label, _board, root, _note = run.rows[i]
+    body = [ln for ln in sec.body if ln.startswith(("  ⚠", "  note:")) and ln not in sec.routine]
+    if sec.items is None and not sec.asked:
+        return body
+    counts = []
+    if sec.items is not None:
+        n_due = sum(1 for it in sec.items if surfaces_at_start(it, run.today))
+        worst = max((d for it in sec.items if (d := it.overdue_days(run.today))), default=0)
+        counts.append(f"{len(sec.items)} open, {n_due} due" + (f" (most overdue {worst}d)" if worst else ""))
+    if sec.asked:
+        counts.append(f"{sec.asked} on the ledger waiting on the person")
+    name = label if sum(1 for r in run.rows if r[0] == label) == 1 else str(root)
+    return [f"  {', '.join(counts)} — /attention {name} for its items", *body]
+
+
+def _section(run: Report, i: int, totals: Totals, spent: dict) -> str:
+    """Row ``i`` of the full report."""
+    label, board, root, note = run.rows[i]
+    limits_problems = use_limits(root)   # TD-134: this board's repo's thresholds
+    sec = Section()
+    _add_board(run, i, sec, totals)
+    moved = _add_ledger(run, i, sec)
+    totals.ledger += sec.asked
+    why = ledger_unread_line([(label, lacks)] if (lacks := run.led.unread(i)) else [])
+    if why:
+        sec.body.append(f"  {why}")
+    sec.body += [f"  ⚠ a threshold setting cannot be read: {why} (cadence.md §9.18.3)" for why in limits_problems]
+    if note and not (moved and board is None):
+        sec.body.append(f"  note: {note}")
+    fr = run.fetched.get(i)
+    if fr is not None:
+        sec.body += _fetch_lines(run, i, fr, spent)
+    folded = run.folded(i)
+    head = f"== {label}" + (f" ({board})" if board and not folded else "") + (f" — showing {run.source(i)}" if run.source(i) else "")
+    return "\n".join([head, *(_folded_body(run, i, sec) if folded else sec.body)])
+
+
+def _report_full(run: Report, remote: bool) -> None:
+    """The full report: every row's section, and what is the machine's."""
+    spent = {"t": 0.0, "hit": False}  # one gh budget for the settings lines and the remote tier
+    totals = Totals()
+    sections = [_section(run, i, totals, spent) for i in range(len(run.rows))]
+    print(totals.line())
+    if run.own_idx is not None:   # TD-146: the repo shown in full leads, the folded ones follow in roster order
+        sections.insert(0, sections.pop(run.own_idx))
+    for s in sections:
+        print()
+        print(s)
+    layer_lines = own_layer_lines(run.fetch)
+    if layer_lines:
+        print()
+        print("== your cadence layers (the machine's cadence.toml, cadence.md §9.18 — not on the roster)")
+        for ln in layer_lines:
+            print(f"  {ln}")
+    scan_line = secret_scan_line(ask=False)
+    if scan_line:
+        print()
+        print(scan_line)
+    if remote:
+        # Dedup compares against the rows actually rendered above, however
+        # they were sourced (registry or explicit --board) — plan D-amendment.
+        print()
+        for ln in remote_tier([r for _, _, r, _ in run.rows if r is not None], run.today, spent):
+            print(ln)
+
+
+def _report_rows(boards_cli: list[str], own_board: str | None, due_only: bool) -> ReportRows | int:
+    """The rows of a report: the boards named, else the roster's repos; the exit code where there is nothing to show."""
+    found = ReportRows()
+    if boards_cli:
+        for b in boards_cli:
+            board = Path(b).resolve()
+            found.add(board, root_of(board), f"missing board file ({board})")
+        return found
+    entries = read_registry()
+    if entries is not None:
+        found.add_roster(entries)
+    elif own_board is None:   # TD-146: else no roster, nothing to count — the board named is the one row (of_board())
+        code = found.add_checkout(due_only)
+        if code is not None:
+            return code
+    return found
+
+
+def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: bool = False,
            as_json: bool = False, own_board: str | None = None, own_repo: str | None = None,
            unattended: bool = False) -> int:
     """Machine-wide attention report to stdout. Report mode never delivers:
@@ -2090,507 +2736,33 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
     Beside each board, what waits on the person on the repo's ledger (TD-393, LedgerRows). A moved repo's
     board holds notes, so there the ledger is the whole of it and a missing board is not said."""
     today = date.today()  # noqa: DTZ011  # local civil dates by design (TD-15: one-day skew tolerated at the sweep comparisons)
-    # One row a repo: its label; its board's path, None where there is none to read; its root, None where the
-    # roster's path is no git repo; and a note about the row, or None.
-    rows: list[tuple[str, Path | None, Path | None, str | None]] = []
-    # Board paths that are absent on disk, by row index — still fetchable
-    # (TD-030): a clone that predates the board's first commit, or a locally
-    # deleted board, has origin's copy as the only readable one.
-    missing: dict[int, Path] = {}
-    if boards_cli:
-        for b in boards_cli:
-            board = Path(b).resolve()
-            root = root_of(board)
-            if not board_exists(board):
-                missing[len(rows)] = board
-            rows.append((root.name, board if board_exists(board) else None, root,
-                         None if board_exists(board) else f"missing board file ({board})"))
-    else:
-        entries = read_registry()
-        if entries is None and own_board is not None:
-            pass   # TD-146: no roster, nothing to count — the board named is the one row (appended below)
-        elif entries is None:
-            here_root = _default_boards()[-1].parent.parent
-            no_board = not any(board_exists(p) for p in _default_boards())
-            if no_board and has_ledger(here_root):   # TD-393: a repo may keep no board, and its ledger still asks
-                missing[0] = _default_boards()[-1]
-                rows.append((here_root.name, None, here_root, NO_BOARD))
-            elif due_only and no_board:
-                # SessionStart hook path (TD-7): a repo with no board yet has
-                # nothing due — exit 0 with NO output and no ERROR log, per the
-                # hooks-never-break-a-session rule (cadence.md §1). The JSON
-                # twin still owes its consumer a parseable object (review
-                # finding on #82): empty, never empty stdout.
-                if as_json:
-                    print(json.dumps({"today": today.isoformat(), "due_only": True, "boards": []}))
-                return 0
-            if not rows:
-                board = resolve_board(None)
-                if board is None:
-                    return 1
-                root = board.resolve().parent.parent
-                rows.append((root.name, board, root, "no machine roster — showing this checkout's board only"))
-        else:
-            for root in entries:
-                if not root.is_dir():
-                    rows.append((root.name, None, None, f"roster path missing ({root})"))
-                    continue
-                if not (root / ".git").exists():
-                    rows.append((root.name, None, None, f"roster path is not a git repo ({root})"))
-                    continue
-                board = root / "docs" / "user_attention.md"   # a v2 board, or a v3 board's stub (load_local)
-                if not board_exists(board):
-                    missing[len(rows)] = board
-                rows.append((root.name, board if board_exists(board) else None, root,
-                             None if board_exists(board) else NO_BOARD))
-
+    found = _report_rows(boards_cli, own_board, due_only)
+    if isinstance(found, int):
+        if found == 0 and as_json:   # the JSON twin still owes its consumer a parseable object (review finding on #82)
+            print(json.dumps({"today": today.isoformat(), "due_only": True, "boards": []}))
+        return found
     own_idx: int | None = None
     if own_repo is not None:
-        # a name as the headings print it, or a roster path where two repos share a name
-        want = Path(own_repo).expanduser().resolve() if os.sep in own_repo else None
-        hits = [i for i, r in enumerate(rows) if (r[2] is not None and r[2].resolve() == want) if want] \
-            or [i for i, r in enumerate(rows) if r[0] == own_repo]
-        if len(hits) != 1:
-            why = (f"{len(hits)} roster repos are named {own_repo!r}: give its path — "
-                   + ", ".join(str(rows[i][2]) for i in hits)) if hits else \
-                  (f"no repo named {own_repo!r} on this machine's roster "
-                   f"(known: {', '.join(r[0] for r in rows) or 'none'})")
-            print(f"attention: {why}", file=sys.stderr)
+        named = found.named(own_repo)
+        if isinstance(named, str):
+            print(f"attention: {named}", file=sys.stderr)
             return 2
-        own_idx = hits[0]
+        own_idx = named
     elif own_board is not None:
-        ob = Path(own_board).resolve()
-        own_main = current_repo(ob.parent if ob.parent.is_dir() else None)
-        for i, (_l, _b, root, _n) in enumerate(rows):
-            if root is not None and own_main is not None and root.resolve() == own_main:
-                own_idx = i
-                break
-        ob_root = root_of(ob)
-        if own_idx is None and not board_exists(ob) and not due_only and not has_ledger(ob_root):
-            pass   # a repo off the roster with no board and no ledger: nothing to show in full — every board is (more, never less)
-        elif own_idx is None:   # not on the roster (or no roster): the board named is the row
-            own_idx = len(rows)
-            root = ob_root
-            if not board_exists(ob):
-                missing[own_idx] = ob
-            rows.append((root.name, ob if board_exists(ob) else None, root, None))
-
-    # TD-030: with --fetch, each row's board may be read from origin/<default>
-    # when the local clone is merely behind. Full report: no aggregate budget
-    # (serial, FETCH_TIMEOUT per repo, as before). --due-only: hard aggregate
-    # budget so the SessionStart hook never waits on the network for long.
-    here = current_repo() if fetch else None  # resolved before the budget's clock starts
-    deadline = time.monotonic() + DUE_FETCH_BUDGET if (fetch and due_only) else None
-    fetched: dict[int, FetchResult] = {}
-    if fetch:
-        # TD-044: the repo this session runs in is fetched FIRST — the changes hook that
-        # runs next reads its origin/<default>, and a slow remote earlier on the roster
-        # must not starve it. The rest follow in roster order; rows print in roster order.
-        order = sorted(range(len(rows)),
-                       key=lambda i: 0 if (top := rows[i][2]) is not None and here is not None
-                       and top.resolve() == here else 1)
-        starved: list[str] = []
-        for i in order:
-            label, board, root, note = rows[i]
-            bpath = board if board is not None else missing.get(i)
-            if bpath is None or root is None or (due_only and own_idx is not None and i != own_idx):
-                continue   # TD-146: at session start another repo's row is counted from disk, never fetched
-            fr = _fetch_board(root, bpath, deadline)
-            fetched[i] = fr
-            if fr.case == "skipped" and fr.why == "budget exhausted":
-                starved.append(label)
-            if board is None and fr.content is not None:
-                # Missing locally, present on origin: origin's copy IS the row.
-                rows[i] = (label, bpath, root, None)
-        if starved and due_only:
-            # --due-only is silent about rows by design; a budget that ran out is the one
-            # thing it must not hide, or "nothing due" reads as "checked everything".
-            print(f"attention: fetch budget ({DUE_FETCH_BUDGET:g}s) ran out — {len(starved)} repo(s) "
-                  f"read from their last fetch: {', '.join(starved)}", file=sys.stderr)
-
-    on_disk: dict[int, Board] = {}
-
-    def read_board(i: int, board: Path) -> Board:
-        """The row's board (v3.0): origin's, where --fetch found the clone merely behind, else the disk's."""
-        fr = fetched.get(i)
-        if fr is not None and fr.content is not None:
-            return checked(fr.content, f"{board} ({fr.source})")
-        if i not in on_disk:   # read once: the ledger's reading asks for it too
-            on_disk[i] = load_local(board)
-        return checked(on_disk[i], board)
-
-    def shown_board(i: int) -> Board | None:
-        """The row's board as this report shows it, None where there is none or it cannot be read (its row says so)."""
-        board = rows[i][1]
-        try:
-            return read_board(i, board) if board is not None else None
-        except (OSError, FormatTooNew):
-            return None
-
-    led = LedgerRows(rows, shown_board)
-
-    def pin_beside(i: int, board: Path | None) -> Path | None:
-        """The path staleness_line() finds the row's pin beside: its board's, or where a moved repo's would be."""
-        root = rows[i][2]
-        return root / "docs" / "user_attention.md" if board is None and root is not None and led.moved(i) else board
-
-    ref_cache: dict = {}   # TD-152: one roster read, one PR lookup per (repo, PR) per report
+        own_idx = found.of_board(own_board, due_only)
+    run = Report(found, today, own_idx, fetch=fetch, due_only=due_only, unattended=unattended)
     if as_json:
-        json_gh_spent = {"t": 0.0, "hit": False}
-        # One object, every row, no delivery — the tool-facing twin of the text
-        # report. Items come back in board order with their ids (v3.0, TD-263) so a
-        # consumer can edit the board (snooze, due, done, decide, reply) by `--id`.
-        out_rows: list[dict] = []
-        for i, (label, board, root, note) in enumerate(rows):
-            limits_problems = use_limits(root)   # TD-134: this board's repo's thresholds
-            fr = fetched.get(i)
-            row: dict = {"label": label, "board": str(board) if board else None,
-                         "root": str(root) if root else None,
-                         "source": fr.source if fr is not None and fr.source else None,
-                         "note": note, "fetch_note": fr.note if fr is not None else None,
-                         # TD-075: the same outcome as a word (FETCH_CASES); null when no fetch was asked
-                         "fetch_case": fr.case if fr is not None else None,
-                         "fetch_why": fr.why if fr is not None else None,
-                         # stale: same gate as the text report — only a fetched row
-                         # pays for the best-effort ls-remote (None = current/unknown)
-                         "stale": staleness_line(pin_beside(i, board)) if fr is not None else None,
-                         # TD-034: the merge-settings drift line — fetched rows of the full
-                         # report only, never --due-only (a session start pays no gh call)
-                         "settings": (settings_line(root, json_gh_spent)
-                                      if fr is not None and root is not None and not due_only else None),
-                         "sweep": None, "archive": None, "size": None, "items": [],
-                         "limits": dict(LIMITS), "limits_note": "; ".join(limits_problems) or None,
-                         # TD-393: what waits on the person on the repo's ledger; null when it has none
-                         "ledger": None}
-            needs = led.row(i)
-            if needs is not None:
-                row["ledger"] = needs.as_json(due_only)
-                if needs.moved:
-                    row["sweep"] = sweep_note_for(needs.readme, today, root)
-                    if board is None:
-                        row["note"] = None   # a moved repo may keep no board
-            elif led.unread(i):
-                row["ledger"] = {"source": None, "moved": None, "problem": led.unread(i), "unnumbered": [], "needs": []}
-            if board is not None:
-                try:
-                    content = read_board(i, board)
-                except OSError as e:
-                    row["note"] = f"unreadable board: {e}"
-                    content = None
-                except FormatTooNew as e:
-                    row["note"] = f"not read: {e}"
-                    content = None
-                if content is not None:
-                    if not led.moved(i):   # a moved repo's stamps are on its ledger (above)
-                        row["sweep"] = sweep_note_for(content.preamble, today, root)
-                    row["archive"] = board_problems_note(content)   # v3.0: no archive prompt; the read's problems
-                    all_items = content.items
-                    row["size"] = size_note(all_items)  # TD-039
-                    with LB.prefixed(_names_for(root, all_items, ref_cache)):
-                        row["items"] = [_item_json(it, today) for it in all_items
-                                        if not due_only or surfaces_at_start(it, today)]
-                    for rec in row["items"]:   # TD-152: each ref's state, stated not judged
-                        # no PR lookups for --due-only: a session start pays no forge call (TD-152)
-                        rec["ref_states"] = ref_states(rec.get("refs") or [], root, fetch and not due_only, ref_cache)
-            out_rows.append(row)
-        doc = {"today": today.isoformat(), "due_only": due_only, "boards": out_rows}
-        if not due_only:
-            layer_lines = own_layer_lines(fetch)
-            if layer_lines:
-                doc["layers"] = layer_lines
-            scan_line = secret_scan_line(ask=False)
-            if scan_line:
-                doc["secret_scan"] = scan_line
-        print(json.dumps(doc, indent=2))
-        return 0
-
-    if due_only:
-        due_lines: list[str] = []
-        due_items: list[BoardItem] = []
-        persons: list[BoardItem] = []   # TD-351: the due items an unattended session gets as counts
-        persons_late = 0
-        decided_lines: list[str] = []
-        bad_lines: list[str] = []
-        newer_lines: list[str] = []   # boards in a newer format, not read (TD-133)
-        watch_lines: list[str] = []
-        oversized: list[str] = []
-        n_escalate = 0
-        elsewhere: dict[str, int] = {}          # TD-146: another repo's surfacing items, by repo
-        most_overdue: tuple[int, str] | None = None
-        for i, (label, board, _root, _note) in enumerate(rows):
-            if board is None:
-                continue
-            if own_idx is not None and i != own_idx:
-                try:
-                    other = read_board(i, board).items
-                except (OSError, FormatTooNew):
-                    continue   # the full report names an unreadable board; the count is a pointer
-                for item in other:
-                    if surfaces_at_start(item, today):
-                        elsewhere[label] = elsewhere.get(label, 0) + 1
-                        d = item.overdue_days(today)
-                        if d and (most_overdue is None or d > most_overdue[0]):
-                            most_overdue = (d, label)
-                continue
-            use_limits(_root)   # TD-134: an unreadable setting is said by the full report, never here
-            try:
-                content = read_board(i, board)
-            except OSError:
-                continue
-            except FormatTooNew as e:
-                newer_lines.append(f"  ⚠ {label}: not read — {e}")
-                continue
-            fr = fetched.get(i)
-            tag = f" [{fr.source} — local clone behind, pull]" if fr is not None and fr.source else ""
-            items = content.items
-            if len(items) > LIMITS["board-size-warn"]:
-                oversized.append(f"{label} {len(items)}")
-            for item in sorted(items, key=lambda it: _report_sort_key(it, today)):
-                if not surfaces_at_start(item, today):
-                    continue
-                late = escalation(item, today) is not None
-                if unattended and not for_a_session(item, today):
-                    persons.append(item)
-                    persons_late += late
-                    continue
-                n_escalate += late
-                ln = f"  • {label}{tag}: ({item_tag(item, today, escalate=not unattended)}) {_clip_keep_replies(item)}"
-                if item.decided is not None:
-                    decided_lines.append(ln)
-                elif item.bad_due is not None:
-                    bad_lines.append(ln)
-                elif item.kind == "watch":
-                    watch_lines.append(ln)
-                else:
-                    due_lines.append(ln)
-                    due_items.append(item)
-        if due_lines or decided_lines or bad_lines or watch_lines or newer_lines:
-            parts = []
-            if due_lines:
-                kinds = kind_counts(due_items)
-                parts.append(f"{len(due_lines)} attention item(s) due" + (" with a reply" if unattended else "")
-                             + (f" ({kinds})" if any(it.kind for it in due_items) else ""))
-            if decided_lines:
-                parts.append(f"{len(decided_lines)} decided item(s) waiting on a session")
-            if bad_lines:
-                parts.append(f"{len(bad_lines)} with a due date that cannot be read")
-            if watch_lines:
-                parts.append(f"{len(watch_lines)} watch item(s) to check")
-            if newer_lines:
-                parts.append(f"{len(newer_lines)} board(s) in a newer format, not read")
-            where = f"in {rows[own_idx][0]}" if own_idx is not None else "across this machine's repos"
-            print(f"⚠ {' and '.join(parts)} {where} — "
-                  "run /attention for the full report (cadence.md §3):")
-            listed = newer_lines + decided_lines + due_lines + bad_lines + watch_lines
-            for ln in _capped(listed):
+        _report_json(run)
+    elif due_only:
+        for ln in _start_lines(run):   # each as it is known: what comes after may fail
+            if ln:
                 print(ln)
-            if n_escalate and not unattended:
-                # Counts every surfacing item, listed or past the cap — so never "of them".
-                print(f"⚠ {n_escalate} item(s) overdue past their repo's escalate-overdue-days across these boards — "
-                      "`ledger.py new` each as a TD, then `board_edit.py done` it on the board (cadence.md §3.3.4)")
-        # TD-393: the ledgers. `mine` is what the lines above are about: this repo's, or in the machine-wide line all.
-        mine = [own_idx] if own_idx is not None else list(range(len(rows)))
-        where = f"in {rows[own_idx][0]}" if own_idx is not None else "across this machine's repos"
-        if own_idx is None:   # the machine-wide line lists every repo's: the budget holds there too
-            led.left = DUE_LEDGER_BUDGET
-        unread = [(rows[i][0], why) for i in mine if (why := led.unread(i))]
-        if unattended:
-            for ln in start_answers(led, mine, where, unattended=True):
-                print(ln)
-            asked = [r for i in mine if (n := led.row(i)) is not None for r in n.asked()]
-            if persons or asked:
-                late_note = f"; {persons_late} past escalate-overdue-days" if persons_late else ""
-                what = [f"{len(persons)} due item(s)"] if persons else []
-                counts = [f"{kind_counts(persons)}{late_note}"] if persons else []
-                if asked:
-                    what.append(f"{len(asked)} on the ledger")
-                    counts.append(led.reader.kinds(asked))
-                print(f"ℹ {' and '.join(what)} {where} wait on the person, not on this session "
-                      f"({'; '.join(counts)}) — cadence.md §3.9.3")
-        else:
-            for ln in start_needs(led, mine, where):
-                print(ln)
-        if oversized and not unattended:
-            print(f"⚠ board(s) over their repo's board-size-warn — triage them (`board_edit.py done`; durable debt "
-                  f"`ledger.py new` first): {', '.join(oversized)}")
-        led_elsewhere: dict[str, int] = {}
-        led.left, led.count = DUE_LEDGER_BUDGET, True
-        for i in range(len(rows)):
-            if i in mine:
-                continue
-            if led.unread(i):
-                unread.append((rows[i][0], str(led.unread(i))))
-            n = led.row(i)
-            for r in n.asked() if n is not None else []:
-                led_elsewhere[rows[i][0]] = led_elsewhere.get(rows[i][0], 0) + 1
-                d = (led.today - date.fromisoformat(r["due"])).days if r["due"] else 0
-                if d > 0 and (most_overdue is None or d > most_overdue[0]):
-                    most_overdue = (d, rows[i][0])
-        if elsewhere or led_elsewhere:
-            worst = f"most overdue: {most_overdue[1]} {most_overdue[0]}d" if most_overdue else "none overdue"
-            counts = [f"{sum(elsewhere.values())} due"] if elsewhere else []
-            counts += [f"{sum(led_elsewhere.values())} on the ledger waiting on the person"] if led_elsewhere else []
-            print(f"ℹ {' and '.join(counts)} in {len({*elsewhere, *led_elsewhere})} other repo(s) ({worst})"
-                  " — /attention all for every repo (cadence.md §3.9)")
-        if not unattended:
-            for ln in start_answers(led, mine, where, unattended=False):
-                print(ln)
-        unread_ln = ledger_unread_line(unread)
-        if unread_ln:
-            print(unread_ln)
-        if fetch and here is not None:
-            use_limits(here)
-            for ln in open_pr_lines(here, deadline):
-                print(ln)
-        scan_line = secret_scan_line(ask=True)
-        if scan_line:
-            print(scan_line)
-        return 0
-
-    sections: list[str] = []
-    gh_spent = {"t": 0.0, "hit": False}  # one gh budget for the settings lines and the remote tier
-    total_items = 0
-    total_due = 0
-    total_decided = 0
-    total_watch = 0
-    total_ledger = 0
-    all_items: list[BoardItem] = []
-    n_boards = 0
-    for i, (label, board, root, note) in enumerate(rows):
-        limits_problems = use_limits(root)   # TD-134: this board's repo's thresholds
-        fr = fetched.get(i)
-        head = f"== {label}" + (f" ({board})" if board else "")
-        if fr is not None and fr.source:
-            head += f" — showing {fr.source}"
-        body: list[str] = []
-        routine: set[str] = set()   # the board's own upkeep lines, which a folded row leaves out (TD-146)
-        content = None
-        items = []
-        if board is not None:
-            try:
-                # errors="replace": one mis-encoded board must degrade to mojibake in
-                # its own row, never crash the whole multi-repo report (review finding)
-                content = read_board(i, board)
-            except OSError as e:
-                body.append(f"  ⚠ unreadable board: {e}")
-                content = None
-            except FormatTooNew as e:
-                body.append(f"  ⚠ not read: {e}")
-                content = None
-            if content is not None:
-                n_boards += 1
-                on_board = content.items
-                items = needing(content, today)   # TD-213: an item hidden until a later date is left out
-                total_items += len(items)
-                all_items += items
-                total_due += sum(1 for i in items if i.decided is None and i.todo and i.overdue_days(today) is not None)
-                total_watch += sum(1 for i in items if i.decided is None and i.kind == "watch"
-                                   and i.overdue_days(today) is not None)
-                total_decided += sum(1 for i in items if i.decided is not None)
-                if items:
-                    names = _names_for(root, items, ref_cache)
-                    for item in sorted(items, key=lambda i: _report_sort_key(i, today)):
-                        body.append(f"  • ({item_tag(item, today)}) {_clip(item_words(item))}")
-                        body.extend(_detail_lines(item))  # TD-084
-                        with LB.prefixed(names):
-                            refs = item_context_refs(item)
-                        refs_ln = ref_states_line(ref_states(refs, root, fetch, ref_cache))
-                        if refs_ln:   # TD-152
-                            body.append(refs_ln)
-                else:
-                    body.append("  (no open items)")
-                if len(on_board) > len(items):
-                    body.append(f"  ({len(on_board) - len(items)} hidden (Hide until:) — on the board, "
-                                "out of this report until their date)")
-                    routine.add(body[-1])
-                # Deliberately OUTSIDE the open-items gate (TD-14, decided
-                # 2026-08-12): the sweep covers PRs, worktrees, unpushed
-                # commits, and memories — an empty board proves nothing about
-                # those, so staleness warns unconditionally.
-                sweep = None if led.moved(i) else sweep_note_for(content.preamble, today, root)
-                if sweep:
-                    body.append(f"  {sweep}")
-                    routine.add(body[-1])
-                for extra in (size_note(on_board), board_problems_note(content)):
-                    if extra:
-                        body.append(f"  {extra}")
-                        routine.add(body[-1])
-        needs = led.row(i)
-        n_led = len(needs.asked()) if needs is not None else 0
-        total_ledger += n_led
-        led_body = ledger_section(led, i)
-        routine.update(led_body)   # a folded row has the count
-        body += led_body
-        if needs is not None and needs.moved:   # its stamps are on the ledger, and it may keep no board
-            sweep = sweep_note_for(needs.readme, today, root)
-            if sweep:
-                body.append(f"  {sweep}")
-                routine.add(body[-1])
-            if board is None:
-                note = None
-        why = ledger_unread_line([(label, lacks)] if (lacks := led.unread(i)) else [])
-        if why:
-            body.append(f"  {why}")
-        for why in limits_problems:
-            body.append(f"  ⚠ a threshold setting cannot be read: {why} (cadence.md §9.18.3)")
-        if note:
-            body.append(f"  note: {note}")
-        if fr is not None:
-            body.append("  fetched" if board is None and fr.case == "none" and led.moved(i) else f"  {fr.note}")
-            stale = staleness_line(pin_beside(i, board))
-            if stale:
-                body.append(f"  {stale}")
-            if root is not None:
-                drift = settings_line(root, gh_spent)
-                if drift:
-                    body.append(f"  {drift}")
-        if own_idx is not None and i != own_idx:
-            # TD-146: folded — its counts in one line, and every line saying the row could not be read
-            # or judged (its note, an unreadable board or setting, a fetch or sync problem) kept; its
-            # sweep, size and archive warnings wait for /attention <repo>
-            head = f"== {label}" + (f" — showing {fr.source}" if fr is not None and fr.source else "")
-            body = [ln for ln in body if ln.startswith(("  ⚠", "  note:")) and ln not in routine]
-            if content is not None or n_led:
-                n_due = sum(1 for it in items if surfaces_at_start(it, today))
-                worst = max((d for it in items if (d := it.overdue_days(today))), default=0)
-                name = label if sum(1 for r in rows if r[0] == label) == 1 else str(root)
-                on_led = f"{n_led} on the ledger waiting on the person" if n_led else ""
-                counts = f"{len(items)} open, {n_due} due" + (f" (most overdue {worst}d)" if worst else "")
-                body.insert(0, "  " + ", ".join(c for c in (counts if content is not None else "", on_led) if c)
-                            + f" — /attention {name} for its items")
-        sections.append("\n".join([head, *body]))
-
-    decided_note = f", {total_decided} decided (waiting on a session)" if total_decided else ""
-    decided_note += f", {total_watch} watch item(s) to check" if total_watch else ""
-    decided_note += f", {total_ledger} on the ledger waiting on the person" if total_ledger else ""
-    kinds_note = f" ({kind_counts(all_items)})" if any(i.kind for i in all_items) else ""
-    print(f"Attention report — {n_boards} board(s), {total_items} open item(s){kinds_note}, "
-          f"{total_due} due/overdue{decided_note}")
-    if own_idx is not None:   # TD-146: the repo shown in full leads, the folded ones follow in roster order
-        sections.insert(0, sections.pop(own_idx))
-    for s in sections:
-        print()
-        print(s)
-    layer_lines = own_layer_lines(fetch)
-    if layer_lines:
-        print()
-        print("== your cadence layers (the machine's cadence.toml, cadence.md §9.18 — not on the roster)")
-        for ln in layer_lines:
-            print(f"  {ln}")
-    scan_line = secret_scan_line(ask=False)
-    if scan_line:
-        print()
-        print(scan_line)
-    if remote:
-        # Dedup compares against the rows actually rendered above, however
-        # they were sourced (registry or explicit --board) — plan D-amendment.
-        print()
-        for ln in remote_tier([r for _, _, r, _ in rows if r is not None], today, gh_spent):
-            print(ln)
+    else:
+        _report_full(run, remote)
     return 0
 
 
-def main() -> int:  # noqa: C901  [cadence-baseline: C901]
+def _parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--board", action="append",
                     help="Path to user_attention.md (default: $USER_ATTENTION_BOARD, then this checkout). "
@@ -2626,55 +2798,58 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
                          "line numbers and parsed due dates) for other tools; --due-only filters "
                          "items the same way. --remote is text-only and is refused with --json.")
     args = ap.parse_args()
+    wrong = _args_problem(args)
+    if wrong:
+        ap.error(wrong)
+    return args
 
-    if args.fetch and not args.report:
-        ap.error("--fetch requires --report")
-    if args.remote and not args.report:
-        ap.error("--remote requires --report")
-    if args.due_only and not args.report:
-        ap.error("--due-only requires --report")
-    if args.json and not args.report:
-        ap.error("--json requires --report")
-    if (args.own_board or args.repo) and (not args.report or args.json or args.board):
-        ap.error("--own-board and --repo go with --report, without --json or --board")
-    if args.own_board and args.repo:
-        ap.error("--own-board and --repo are one choice: give one")
-    if args.unattended and not (args.due_only and args.own_board):
-        ap.error("--unattended goes with --report --due-only --own-board")
-    if args.json and args.remote:
-        ap.error("--json does not cover --remote (the remote tier is text-only)")
-    if args.report:
-        return report(args.board or [], args.fetch or args.remote, args.due_only, args.remote, args.json,
-                      args.own_board, args.repo, args.unattended)
-    if args.board and len(args.board) > 1:
-        ap.error("nudge mode takes at most one --board (use --report for a multi-board view)")
 
-    def ledger_of(path: Path, content: Board | None) -> LedgerRows:
-        root = root_of(path)
-        return LedgerRows([(root.name, path, root, None)], lambda _i: content)
+def _args_problem(a: argparse.Namespace) -> str | None:
+    """The first thing wrong with the options together, or None."""
+    return next((why for bad, why in (
+        (a.fetch and not a.report, "--fetch requires --report"),
+        (a.remote and not a.report, "--remote requires --report"),
+        (a.due_only and not a.report, "--due-only requires --report"),
+        (a.json and not a.report, "--json requires --report"),
+        ((a.own_board or a.repo) and (not a.report or a.json or a.board), "--own-board and --repo go with --report, without --json or --board"),
+        (a.own_board and a.repo, "--own-board and --repo are one choice: give one"),
+        (a.unattended and not (a.due_only and a.own_board), "--unattended goes with --report --due-only --own-board"),
+        (a.json and a.remote, "--json does not cover --remote (the remote tier is text-only)"),
+        (not a.report and a.board and len(a.board) > 1, "nudge mode takes at most one --board (use --report for a multi-board view)"),
+    ) if bad), None)
 
-    def moved(path: Path) -> bool:
-        """Its ledger is where what needs the person is: at origin's default branch, or on disk where that is not readable.
-        Only of a path a board has: a mistyped one is an error, never a repo with no board."""
-        return path.name in ("user_attention.md", "user_attention") and (
-            declares_moved(root_of(path) / "docs" / "ledger") or (has_ledger(root_of(path)) and ledger_of(path, None).moved(0)))
 
-    board = resolve_board(args.board[0] if args.board else None, moved)
+def _ledger_of(path: Path, content: Board | None) -> LedgerRows:
+    """The ledger of the repo whose board is at ``path``, as the one row."""
+    root = root_of(path)
+    return LedgerRows([(root.name, path, root, None)], lambda _i: content)
+
+
+def _asks_on_ledger(path: Path) -> bool:
+    """Its ledger is where what needs the person is: at origin's default branch, or on disk where that is not readable.
+    Only of a path a board has: a mistyped one is an error, never a repo with no board."""
+    return path.name in ("user_attention.md", "user_attention") and (
+        declares_moved(root_of(path) / "docs" / "ledger") or (has_ledger(root_of(path)) and _ledger_of(path, None).moved(0)))
+
+
+def _nudge(named: str | None, dry_run: bool, force_weekly: bool) -> int:
+    """Send the person what needs them on one board and its ledger, where anything does."""
+    board = resolve_board(named, _asks_on_ledger)
     if board is None:
         return 1
     today = date.today()  # noqa: DTZ011  # local civil dates by design (TD-15: one-day skew tolerated at the sweep comparisons)
-    weekly = args.force_weekly or today.weekday() == 0  # Monday
+    weekly = force_weekly or today.weekday() == 0  # Monday
     content, board_unread = None, []
     try:
         if board_exists(board):
             content = checked(load_local(board), board)
     except FormatTooNew as e:
         logger.error("not read: %s", e)
-        if not moved(board):
+        if not _asks_on_ledger(board):
             return 1
         board_unread = [f"⚠ board not read: {e}"]   # it holds notes alone: the questions are still sent
     items = needing(content, today) if content is not None else []
-    led = ledger_of(board, content)
+    led = _ledger_of(board, content)
     needs, unread = led.row(0), led.unread(0)
     said = led.reader.message_lines(needs, led.today, weekly, _clip) if needs is not None else []
     asks = bool(said) and led.moved(0)
@@ -2689,12 +2864,20 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     stale = staleness_line(board)
     if stale:
         message += "\n\n" + stale
-    if args.dry_run:
+    if dry_run:
         print(message)
         return 0
     sent = deliver(message)
     logger.info("Nudge %s (%d open item(s), board: %s)", "sent" if sent else "NOT sent", len(items), board)
     return 0 if sent else 1
+
+
+def main() -> int:
+    args = _parse_args()
+    if args.report:
+        return report(args.board or [], args.fetch or args.remote, args.due_only, args.remote, args.json,
+                      args.own_board, args.repo, args.unattended)
+    return _nudge(args.board[0] if args.board else None, args.dry_run, args.force_weekly)
 
 
 if __name__ == "__main__":
