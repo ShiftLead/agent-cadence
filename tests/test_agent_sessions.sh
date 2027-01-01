@@ -489,14 +489,23 @@ cp "$NB/grok-main.py" "$TMP/tooldir/leader"
 (cd "$R/.claude/worktrees/gw5" && PIDFILE="$TMP/gp4" exec timeout 300 "$NB/grok-linux-x86_64" "$NB/grok-main.py" child) & GP4=$!
 (cd "$TMP/tooldir" && PIDFILE="$TMP/gp5" exec timeout 300 "$NB/grok" leader list) & GP5=$!
 started "$TMP/gp1" "$TMP/gp2" "$TMP/gp3" "$TMP/gp4" "$TMP/gp5"
+# as_leaders(pids): from here on this one python process reads those pids' command lines as a leader's
+cat > "$TMP/fakeleader.py" <<'PY'
+import agent_sessions as A
+def as_leaders(pids):
+    argv = A._grok_argv
+    A._grok_argv = lambda pid: ["grok", "agent", "leader"] if pid in pids else argv(pid)
+    procs, leaders = A._grok_procs()
+    assert all(p in leaders and p not in procs for p in pids), f"{pids} not read as leaders"
+PY
 # gl [pid]: with a pid, that process's command line is read as a leader's. A real grok on the host adds its own home, whose
 # rows are not this run's, and may be a leader: only the fixture's count, any of its stand-ins read as a leader among them
 cat > "$TMP/gl.py" <<'PY'
 import sys, agent_sessions as A
+from fakeleader import as_leaders
 tmp, led = sys.argv[1], [int(p) for p in sys.argv[2:]]
 mine = [int(open(f"{tmp}/gp{i}").read()) for i in range(1, 6)]
-argv = A._grok_argv
-A._grok_argv = lambda pid: ["grok", "agent", "leader"] if pid in led else argv(pid)
+as_leaders(led)
 s = A.live()
 def ours(b):
     if "a leader (pid" in b:
@@ -558,7 +567,16 @@ rm "$GROK_HOME/active_sessions.json"
 # there while it runs, beside the default home's; once it quits, only the machine's grok-homes names it (TD-301, 11v)
 PH="$TMP/profilehome"; GS0="$GS"; GS="$PH/sessions"
 gsession "$PGID" "$R/.claude/worktrees/gw6" "from a profile" "ok"; GS="$GS0"
-gh6() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; h = A.history_dirs("."); print([b for b in h.blind if sys.argv[1] in b], [str(i[1]) for i in h.items if i[0] == "grok" and i[2] == "gw6"])' "$TMP"); }
+# gh6 [pid]: with a pid, that process's command line is read as a leader's, in this run's look alone (as gl does, above)
+cat > "$TMP/gh6.py" <<'PY'
+import sys, agent_sessions as A
+from fakeleader import as_leaders
+tmp, led = sys.argv[1], [int(p) for p in sys.argv[2:]]
+as_leaders(led)
+h = A.history_dirs(".")
+print([b for b in h.blind if tmp in b], [str(i[1]) for i in h.items if i[0] == "grok" and i[2] == "gw6"])
+PY
+gh6() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 "$TMP/gh6.py" "$TMP" "$@"); }
 [ "$(gh6)" = "[] []" ] && ok "11t a profile's home with no grok running: not read" || bad "11t: $(gh6)"
 mkdir -p "$R/.claude/worktrees/gw6"; rm -f "$TMP/grok.pid"
 (cd "$R/.claude/worktrees/gw6" && GROK_HOME="$PH" PIDFILE="$TMP/grok.pid" exec timeout 300 "$NB/grok" "$NB/grok-main.py" child) & GP=$!
@@ -571,6 +589,22 @@ echo "[$(grow "$PGID" "$GPID" "$(pstart "$GPID")" "$R/.claude/worktrees/gw6")]" 
     && ok "11t'' and its open-session row there gives it its id" || bad "11t'': $(gi)"
 out=$(cd "$R" && CADENCE_AGENTS="claude,grok" python3 "$S/list_sessions.py" --repo "$R" 2>&1)
 grep -q "started: from a profile" <<< "$out" && ok "11t''' list_sessions shows the profile's session" || bad "11t''': $out"
+# a leader's own home is read too, though the leader is no session: the sessions it held are history there (TD-535)
+[ "$(gh6 "$GPID")" = "[] ['$PH/sessions/$(enc "$R/.claude/worktrees/gw6")']" ] \
+    && ok "11t4 a running leader's own GROK_HOME: its transcripts are read" || bad "11t4: $(gh6 "$GPID")"
+# the live look reads the list of open sessions there as well. Which homes it asks for is looked at, not a bad row put
+# there: that would blind every other run on the machine (TD-532)
+out=$(cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S:$TMP" python3 - "$PH" "$GPID" <<'PY'
+import sys, agent_sessions as A
+from fakeleader import as_leaders
+as_leaders([int(sys.argv[2])])
+asked, rows = [], A._grok_open_rows
+A._grok_open_rows = lambda homes: (asked.extend(map(str, homes)), rows(homes))[1]
+A.grok_live()
+print(asked.count(sys.argv[1]))
+PY
+)
+[ "$out" = 1 ] && ok "11t5 a running leader's own GROK_HOME: its list of open sessions is read" || bad "11t5: $out"
 rm "$PH/active_sessions.json"
 kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 # a process's home: GROK_HOME (a relative one from its cwd), else HOME/.grok
