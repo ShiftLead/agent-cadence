@@ -3,7 +3,8 @@
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
 """Say which documents have grown too long, what nothing refers to, and which references are dead (TD-478, cadence.md §7.22).
 
-    doc_check.py            three lists, each with its total and at most ten rows; exit 0 whatever they hold
+    doc_check.py            three lists, each with its total and at most ten rows, a memory index too long always among them; exit 0
+                            whatever they hold
     doc_check.py --links    the links alone, every dead one; exit 1 on one, 2 where they could not be looked at
     --json                  the same as one object, for a program, with every row
     --repo DIR              DIR's repo instead of the current directory's
@@ -13,7 +14,8 @@ that wants that puts `--links` in its `precheck`.
 
 The lists:
     too long         each document or section past its limit, the furthest past in proportion first, with its words, the limit and the title
-                     of its longest part: a document's longest section, or the section itself
+                     of its longest part: a document's longest section, or the section itself. The memory index has a limit of its own
+                     too, below
     named nowhere    each document that no other file links to or names by its path; and, in the documents judged by their sections, the
                      longest sections that nothing else names. A question to ask of it, not a fault: people read from top to bottom too
     dead references  each link to a file or a heading that is not there; and each `§<n> *<title>*` whose title is nowhere in the document
@@ -38,6 +40,12 @@ The limits are the repo's, in docs/cadence.toml, over these defaults:
     "docs/decisions/**" = 0     # 0: no limit, and its sections are not judged
     [docs.section-words]        # each section, for a document read by its parts; the whole then has no limit
     # "docs/design/**" = 3000   # a repo's own line: no default names one
+
+The memory index, docs/claude-memory/MEMORY.md, is too long past 200 lines or 25,000 bytes as well, whatever its words: Claude Code loads the
+first 200 lines or 25 KB of it when a session starts, so a memory listed further down is one the session is not told of. Its row says which
+limit it passed, its lines and bytes, and the first line past the limit. Claude Code counts characters and leaves some text out first, so what
+it loads ends at that line or after it; in --json these are its `index`, and its `limit` is null where
+its words are within theirs. No line in docs/cadence.toml moves these two, and `skip` leaves the index out as it does any document.
 
 The repo's lines come before the defaults, and within a table the last line that matches a file wins. A file that lines of the repo's in both
 tables match goes by its [docs.words] one. In [docs.section-words] a 0 sets no limit, and what names each section is still looked for.
@@ -69,6 +77,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
+from itertools import accumulate
 from urllib.parse import unquote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -116,11 +125,21 @@ class Section:
 
 
 @dataclass
+class IndexSize:
+    """How a memory index stands past what is loaded of it."""
+    lines: int
+    bytes: int
+    passed: list[str]          # "lines", "bytes" or both
+    first_past: int            # the first line that is not whole within the limits, from 1
+
+
+@dataclass
 class Document:
     path: str
     text: str
     limit: int                 # 0: none
     by_section: bool
+    index: IndexSize | None = None   # of the memory index alone, where it is past a limit
     words: int = 0
     sections: list[Section] = field(default_factory=list)
 
@@ -133,7 +152,15 @@ class Row:
     kind: str                  # "document" or "section"
     words: int
     title: str | None = None
-    limit: int | None = None
+    limit: int | None = None   # the one its words are past; None where they are past none
+    index: IndexSize | None = None
+
+    def past(self) -> float:
+        """How far past its limit it is, in proportion; the furthest, where it is past more than one."""
+        sizes = [(self.words, self.limit)] if self.limit else []
+        if self.index:
+            sizes += [(self.index.lines, cadence_config.MEMORY_INDEX_LINES), (self.index.bytes, cadence_config.MEMORY_INDEX_BYTES)]
+        return max((n / limit for n, limit in sizes), default=0)
 
 
 @dataclass
@@ -264,14 +291,30 @@ def tracked(root: str) -> list[str]:
     return [f for f in out if os.path.lexists(os.path.join(root, f))]
 
 
-def read(root: str, path: str) -> str | None:
-    """A file's text, or None for one that is not text."""
+def read_bytes(root: str, path: str) -> bytes:
     try:
         with open(os.path.join(root, path), "rb") as f:
-            data = f.read()
+            return f.read()
     except OSError as e:
         raise CannotLook(f"{path} cannot be read: {e.strerror or e}") from None
+
+
+def read(root: str, path: str) -> str | None:
+    """A file's text, or None for one that is not text."""
+    data = read_bytes(root, path)
     return None if b"\0" in data[:8192] else data.decode("utf-8-sig", "replace").replace("\r\n", "\n")
+
+
+def index_size(data: bytes) -> IndexSize | None:
+    """A memory index past what is loaded of it, or None for one within both limits. Its bytes are the file's own, as on disk."""
+    lines = data.splitlines(keepends=True)
+    most_lines, most_bytes = cadence_config.MEMORY_INDEX_LINES, cadence_config.MEMORY_INDEX_BYTES
+    first_past = {}
+    if len(lines) > most_lines:
+        first_past["lines"] = most_lines + 1
+    if len(data) > most_bytes:
+        first_past["bytes"] = bisect_right(list(accumulate(map(len, lines))), most_bytes) + 1
+    return IndexSize(len(lines), len(data), list(first_past), min(first_past.values())) if first_past else None
 
 
 Table = list[tuple[re.Pattern[str], int]]
@@ -319,6 +362,8 @@ def look(root: str, files: list[tuple[str, dict]]) -> Tree:
             if text is not None:
                 documents[path] = Document(path, text, *limits.of(path))
                 cut(documents[path])
+                if path == cadence_config.MEMORY_INDEX:
+                    documents[path].index = index_size(read_bytes(root, path))
     return Tree(root, paths, documents, skip)
 
 
@@ -327,14 +372,13 @@ def look(root: str, files: list[tuple[str, dict]]) -> Tree:
 def too_long(documents: Iterable[Document]) -> list[Row]:
     out = []
     for d in documents:
-        if not d.limit:
-            continue
-        if d.by_section:
+        if d.limit and d.by_section:
             out += [Row(s.path, s.line, "section", s.words, s.title, d.limit) for s in d.sections if s.words > d.limit]
-        elif d.words > d.limit:
+        wordy = bool(d.limit) and not d.by_section and d.words > d.limit
+        if wordy or d.index:
             longest = max(d.sections, key=lambda s: s.words, default=None)
-            out.append(Row(d.path, 1, "document", d.words, longest.title if longest else None, d.limit))
-    return sorted(out, key=lambda r: (-r.words / (r.limit or 1), r.path, r.line))
+            out.append(Row(d.path, 1, "document", d.words, longest.title if longest else None, d.limit if wordy else None, d.index))
+    return sorted(out, key=lambda r: (-r.past(), r.path, r.line))
 
 
 class Names:
@@ -456,12 +500,21 @@ def check_links(tree: Tree) -> Links:
 
 # ---- what is printed ---------------------------------------------------------------------------------------
 
+def shown_index(size: IndexSize) -> str:
+    limits = {"lines": cadence_config.MEMORY_INDEX_LINES, "bytes": cadence_config.MEMORY_INDEX_BYTES}
+    passed = " and ".join(f"{limits[unit]:,} {unit}" for unit in size.passed)
+    return (f"{size.lines:,} line{'' if size.lines == 1 else 's'} and {size.bytes:,} bytes, limit {passed}; "
+            f"line {size.first_past:,} is the first past it")
+
+
 def shown(row: Row) -> str:
+    if row.index and row.limit is None:
+        return f"  {row.path} — {shown_index(row.index)}"
     size = f"{row.words:,} word{'' if row.words == 1 else 's'}" + (f", limit {row.limit:,}" if row.limit else "")
     if row.kind == "section":
         return f"  {row.path}:{row.line} — {size}: section \"{row.title}\""
     longest = "" if row.limit is None else f"; longest part \"{row.title}\"" if row.title is not None else "; it has no parts"
-    return f"  {row.path} — {size}{longest}"
+    return f"  {row.path} — {size}{longest}" + (f"; {shown_index(row.index)}" if row.index else "")
 
 
 def counted(rows: list[Row]) -> str:
@@ -477,8 +530,13 @@ def some(rows: list[Row]) -> list[Row]:
     return documents[:first] + sections[:ROWS - len(documents[:first])]
 
 
+def some_long(long: list[Row]) -> list[Row]:
+    """The first ROWS of them; a memory index further down takes the last place, since nothing else says that the rest of it is not loaded."""
+    return long[:ROWS] if any(r.index for r in long[:ROWS]) else [*long[:ROWS - 1], *([r for r in long[ROWS - 1:] if r.index] or long[ROWS - 1:ROWS])]
+
+
 def report(long: list[Row], nowhere: list[Row], dead: list[Dead], links: Links) -> str:
-    out = [f"Too long: {counted(long)}", *map(shown, long[:ROWS]),
+    out = [f"Too long: {counted(long)}", *map(shown, some_long(long)),
            f"Named nowhere: {counted(nowhere)}", *map(shown, some(nowhere)),
            f"Dead references: {len(dead) or 'none'}", *(f"  {d.path}:{d.line}: {d.what}" for d in dead[:ROWS])]
     if not links.checked:
