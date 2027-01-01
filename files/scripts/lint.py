@@ -742,7 +742,7 @@ def functions(text: str) -> dict[str, list[ast.FunctionDef | ast.AsyncFunctionDe
         scope, node = todo.pop()
         for child in ast.iter_child_nodes(node):
             name = f"{scope}{child.name}" if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else ""
-            if name and not isinstance(child, ast.ClassDef):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 found.setdefault(name, []).append(child)
             todo.append((f"{name}." if name else scope, child))
     return found
@@ -2508,7 +2508,7 @@ class Eslint:
             code = self.BROKEN
         elif code is None and said.startswith("File ignored"):
             self.unread.add(path)
-        elif code not in self.on or not self.counts(path, code):
+        elif code is None or code not in self.on or not self.counts(path, code):
             code = None
         if code:
             yield Fault(path, m.get("line") or 1, m.get("column") or 1, code, said)
@@ -2728,7 +2728,7 @@ def settings(root: str) -> dict:
         if isinstance(lint, dict) and "set" not in lint:
             held = ", ".join(cadence_config.lint_generations()) or "none"
             raise CannotRun("no-set", f"{cadence_config.REPO_FILE}: no `[lint] set` (this agent-cadence holds: {held})")
-        return cadence_config.lint_settings([(cadence_config.REPO_FILE, table)])
+        return cadence_config.lint_table(cadence_config.REPO_FILE, lint)
     except cadence_config.ConfigError as e:
         raise CannotRun("settings", str(e)) from None
 
@@ -3295,7 +3295,7 @@ def measure(root: str, generation: str | None, part: str, checked: bool, trusted
         name = generation or (own["set"] if own and own["set"] != "none" else cadence_config.lint_generations()[-1])
         held = cadence_config.lint_generation(name)
         spec = held[Ruff.language]
-        lint = own or cadence_config.lint_settings([(cadence_config.REPO_FILE, {cadence_config.LINT_TABLE: {"set": name}})])
+        lint = own or cadence_config.lint_table(cadence_config.REPO_FILE, {"set": name})
     except cadence_config.ConfigError as e:
         raise CannotRun("", str(e)) from None
     taken = own["tiers"] if own and own["set"] != "none" else []
@@ -3484,7 +3484,7 @@ def clean_up_entry(spec: dict, lint: dict, held: list[Fault], tier: str, piece: 
     cures = []
     for code in sorted({f.code for f in piece}):
         text = text_for(code, spec) or {}
-        said = " ".join(filter(None, [text.get("lead"), "cure" in text and f"Cure: {text['cure']}"]))
+        said = " ".join(filter(None, [text.get("lead"), f"Cure: {text['cure']}" if "cure" in text else ""]))
         cures.append(f"- {code}: {said or f'`ruff rule {code}` explains it.'}")
     named = not CODE_RE.fullmatch(piece[0].code)   # a rule of ESLint's; a piece holds one tool's faults
     typed = tier == "checker"
