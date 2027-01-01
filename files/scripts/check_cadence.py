@@ -603,18 +603,12 @@ def row_pr(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     )
 
 
-def row_review(pr: dict[str, Any]) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
-    try:
-        comments = FORGE.comments(pr["number"])
-    except F.ForgeUnreadable as e:
-        return row("review", "unknown", f"comments unreadable: {e}")
-    merged_at = parse_ts(pr.get("merged_at"))
-    if pr["state"] == "merged" and merged_at is None:
-        return row(
-            "review",
-            "unknown",
-            f"merged but {FORGE.cli} gave no mergedAt — cannot place the review before the merge",
-        )
+# one review comment: when it was written, when it was last edited, its verdict, and the rest of its line
+_Review = tuple[Any, Any, str, str]
+
+
+def _review_lines(comments: list[dict[str, Any]]) -> tuple[list[_Review], list[tuple[Any, str]]]:
+    """(the reviews among a PR's comments; those whose verdict REVIEW_RE refuses, each its time and that word)."""
     found = []
     odd = []  # (created, word) of comments whose only cadence-review: lines REVIEW_RE refuses
     for c in comments:
@@ -639,58 +633,52 @@ def row_review(pr: dict[str, Any]) -> dict[str, Any]:  # noqa: C901  [cadence-ba
             )
         elif word := odd_verdict(c.get("body") or ""):
             odd.append((parse_ts(c["created_at"]), word))
-    if not found and odd:
-        return row("review", "fail", odd_sentence(odd))
-    if not found:
+    return found, odd
+
+
+def _reviews_at_merge(found: list[_Review], merged_at: dt.datetime) -> list[_Review] | dict[str, Any]:
+    """The reviews a merged PR had when it merged, or the row where none of them can count."""
+    before = [f for f in found if f[0] <= merged_at]
+    if not before and found[-1][2] == "BLOCK":
+        # a late review that says BLOCK is something to act on, never "nothing to do"
         return row(
-            "review", "fail", "no `cadence-review:` comment on the PR — " + REVIEW_FIX
+            "review",
+            "fail",
+            f"merged with no review, and the late one says BLOCK ({found[-1][3]}) — act on what it names "
+            "(cadence.md §4.9)",
         )
-    found.sort(key=lambda t: t[0])
-    if merged_at:
-        before = [f for f in found if f[0] <= merged_at]
-        if not before and found[-1][2] == "BLOCK":
-            # a late review that says BLOCK is something to act on, never "nothing to do"
-            return row(
-                "review",
-                "fail",
-                f"merged with no review, and the late one says BLOCK ({found[-1][3]}) — act on what it names "
-                "(cadence.md §4.9)",
-            )
-        if not before:
-            # Nothing a session does now can turn this row green: the merge went out
-            # unreviewed. But the late review IS what an honest author does next, and a
-            # caller counting "a second fail on the same PR" must be able to tell that
-            # author from one who did nothing (TD-076, ShiftLead PR #128).
-            out = row(
-                "review",
-                "fail",
-                f"acknowledged — merged with no review; a late one is on record "
-                f"({found[0][2]} · {found[0][3]}, {found[0][0].isoformat()} > merge). "
-                "Nothing clears this row; nothing more to do",
-            )
-            out["acknowledged"] = True
-            return out
-        edited = [f for f in before if f[1] and f[1] > merged_at]
-        if edited:
-            return row(
-                "review",
-                "fail",
-                f"review comment edited after the merge ({edited[0][1].isoformat()}) — nothing "
-                "clears this row now: never edit a posted review (cadence.md §4.9)",
-            )
-        seen = before
-    else:
-        seen = found
+    if not before:
+        # Nothing a session does now can turn this row green: the merge went out
+        # unreviewed. But the late review IS what an honest author does next, and a
+        # caller counting "a second fail on the same PR" must be able to tell that
+        # author from one who did nothing (TD-076, ShiftLead PR #128).
+        out = row(
+            "review",
+            "fail",
+            f"acknowledged — merged with no review; a late one is on record "
+            f"({found[0][2]} · {found[0][3]}, {found[0][0].isoformat()} > merge). "
+            "Nothing clears this row; nothing more to do",
+        )
+        out["acknowledged"] = True
+        return out
+    edited = [f for f in before if f[1] and f[1] > merged_at]
+    if edited:
+        return row(
+            "review",
+            "fail",
+            f"review comment edited after the merge ({edited[0][1].isoformat()}) — nothing "
+            "clears this row now: never edit a posted review (cadence.md §4.9)",
+        )
+    return before
+
+
+def _review_passed(seen: list[_Review], odd: list[tuple[Any, str]], merged_at: dt.datetime | None) -> dict[str, Any]:
+    """The passing row, which names the first of ``seen`` as the review."""
     # The FIRST comment is the review: a second `cadence-review:` line is usually the
     # author saying what they did about the findings, and naming that one made the row
     # read "reviewed by <the author's own model>" (TD-076, seen in a consumer).
     created, _, verdict, rest = seen[0]
     later = seen[1:]
-    if seen[-1][2] == "BLOCK":
-        # the one thing the latest comment decides: an older SHIP never outvotes a BLOCK
-        return row("review", "fail", f"latest review says BLOCK ({seen[-1][3]}) — " + (
-            "it was merged so, and no later comment clears this row: land the fix by a PR" if merged_at
-            else "fix what it names, have it read again and post the new verdict") + " (cadence.md §4.9.1)")
     when = (
         f"{(merged_at - created).total_seconds() / 60:.0f} min before merge"
         if merged_at
@@ -710,6 +698,34 @@ def row_review(pr: dict[str, Any]) -> dict[str, Any]:  # noqa: C901  [cadence-ba
     out = row("review", "pass", f"{verdict} · {rest} · {when}{tail} (self-attested)")
     out["reviews"] = [{"model": review_model(r), "verdict": v} for _, _, v, r in seen]
     return out
+
+
+def row_review(pr: dict[str, Any]) -> dict[str, Any]:
+    try:
+        comments = FORGE.comments(pr["number"])
+    except F.ForgeUnreadable as e:
+        return row("review", "unknown", f"comments unreadable: {e}")
+    merged_at = parse_ts(pr.get("merged_at"))
+    if pr["state"] == "merged" and merged_at is None:
+        return row(
+            "review",
+            "unknown",
+            f"merged but {FORGE.cli} gave no mergedAt — cannot place the review before the merge",
+        )
+    found, odd = _review_lines(comments)
+    if not found:
+        return row("review", "fail", odd_sentence(odd) if odd
+                   else "no `cadence-review:` comment on the PR — " + REVIEW_FIX)
+    found.sort(key=lambda t: t[0])
+    seen = _reviews_at_merge(found, merged_at) if merged_at else found
+    if isinstance(seen, dict):
+        return seen
+    if seen[-1][2] == "BLOCK":
+        # the one thing the latest comment decides: an older SHIP never outvotes a BLOCK
+        return row("review", "fail", f"latest review says BLOCK ({seen[-1][3]}) — " + (
+            "it was merged so, and no later comment clears this row: land the fix by a PR" if merged_at
+            else "fix what it names, have it read again and post the new verdict") + " (cadence.md §4.9.1)")
+    return _review_passed(seen, odd, merged_at)
 
 
 def review_model(rest: str) -> str:
@@ -858,7 +874,90 @@ def _flow_filters(text: str) -> dict[str, list[str]]:
     return got
 
 
-def workflow_triggers(text: str) -> dict[str, dict[str, list[str]]] | None:  # noqa: C901  [cadence-baseline: C901]
+def _flow_triggers(inline: str) -> dict[str, dict[str, list[str]]]:
+    """{event: {filter: [values]}} of an `on:` whose value is on its own line: a name, a list or a flow mapping."""
+    if not inline.startswith("{"):
+        return {n: {} for n in _names(inline)}
+    out = {}   # on: {pull_request: {paths: [a]}, push: …}
+    for item in _split(inline[1:-1] if inline.endswith("}") else inline[1:]):
+        k, _, rest = item.partition(":")
+        out[k.strip().strip("'\"")] = _flow_filters(rest)
+    return out
+
+
+def _on_block(lines: Iterable[str]) -> list[str]:
+    """The lines of the block under `on:`, ``lines`` being those after it."""
+    block = []
+    for line in lines:
+        t = _strip(line)
+        if not t.strip():
+            continue
+        if not line[:1].isspace() and not t.startswith("- "):   # `- push` may sit at column 0
+            break
+        block.append(t)
+    return block
+
+
+class _BlockTriggers:
+    """workflow_triggers()'s reading of the block under `on:`, line by line: the event and the filter a line belongs to,
+    and a flow list not closed yet."""
+
+    def __init__(self) -> None:
+        self.out: dict[str, dict[str, list[str]]] = {}
+        self.ev: str | None = None
+        self.filt: str | None = None
+        self.wrap: str | None = None
+
+    def keep(self, values: list[str]) -> None:
+        if self.ev is not None and self.filt is not None:
+            self.out[self.ev][self.filt] = values
+
+    def event(self, body: str) -> None:
+        """A line at the block's own indent: `- push`, or `push:` with what follows it."""
+        self.filt = None
+        if body.startswith("- "):
+            self.out[body[2:].strip().strip("'\"")] = {}
+            self.ev = None
+            return
+        k, _, rest = body.partition(":")
+        self.ev = k.strip().strip("'\"")
+        self.out[self.ev] = _flow_filters(rest) if rest.strip().startswith("{") else {}
+
+    def below(self, body: str) -> None:
+        """A line below an event: one of its filters, or a value of the last."""
+        if self.ev is None:
+            return
+        if body.startswith("- "):
+            if self.filt:
+                self.out[self.ev][self.filt].append(body[2:].strip().strip("'\""))
+            return
+        k, _, rest = body.partition(":")
+        k = k.strip().strip("'\"")
+        self.filt = k if k in TRIGGER_FILTERS else None   # `types:` ends a list too
+        if rest.strip().startswith("[") and "]" not in rest and self.filt:
+            self.wrap = rest.strip()
+        else:
+            self.keep(_names(rest) if rest.strip() else [])
+
+    def read(self, block: list[str]) -> dict[str, dict[str, list[str]]]:
+        ind = min(len(t) - len(t.lstrip()) for t in block)
+        for t in block:
+            d, body = len(t) - len(t.lstrip()), t.strip()
+            if self.wrap is not None:   # a flow list wrapped over lines: `branches: [main,` then `'**']`
+                self.wrap += " " + body
+                if "]" in body:
+                    self.keep(_names(self.wrap))
+                    self.wrap = None
+            elif d == ind:
+                self.event(body)
+            else:
+                self.below(body)
+        if self.wrap is not None:   # a list never closed: read it as matching everything, never as narrower
+            self.keep(["**"])
+        return self.out
+
+
+def workflow_triggers(text: str) -> dict[str, dict[str, list[str]]] | None:
     """{event: {filter: [values]}} for a workflow file's top-level `on:` — enough YAML for
     the trigger shapes GitHub documents (a name, a list, a mapping with filter lists, flow or
     block), read without a parser (stdlib only). None when the file has no `on:` this can read."""
@@ -873,58 +972,10 @@ def workflow_triggers(text: str) -> dict[str, dict[str, list[str]]] | None:  # n
     closer = {"[": "]", "{": "}"}.get(inline[:1])
     if closer and not inline.endswith(closer):
         return None   # a flow list or mapping wrapped over lines: unread, so it fails closed (TD-163)
-    if inline.startswith("{"):   # on: {pull_request: {paths: [a]}, push: …}
-        out = {}
-        for item in _split(inline[1:-1] if inline.endswith("}") else inline[1:]):
-            k, _, rest = item.partition(":")
-            out[k.strip().strip("'\"")] = _flow_filters(rest)
-        return out
     if inline:
-        return {n: {} for n in _names(inline)}
-    block = []
-    for line in lines:
-        t = _strip(line)
-        if not t.strip():
-            continue
-        if not line[:1].isspace() and not t.startswith("- "):   # `- push` may sit at column 0
-            break
-        block.append(t)
-    if not block:
-        return None
-    ind = min(len(t) - len(t.lstrip()) for t in block)
-    out, ev, filt, wrap = {}, None, None, None
-    for t in block:
-        d, body = len(t) - len(t.lstrip()), t.strip()
-        if wrap is not None:   # a flow list wrapped over lines: `branches: [main,` then `'**']`
-            wrap += " " + body
-            if "]" in body:
-                out[ev][filt], wrap = _names(wrap), None
-            continue
-        if d == ind:
-            if body.startswith("- "):
-                out[body[2:].strip().strip("'\"")] = {}
-                ev = None
-                continue
-            k, _, rest = body.partition(":")
-            ev, filt = k.strip().strip("'\""), None
-            out[ev] = _flow_filters(rest) if rest.strip().startswith("{") else {}
-            continue
-        if ev is None:
-            continue
-        if body.startswith("- "):
-            if filt:
-                out[ev][filt].append(body[2:].strip().strip("'\""))
-            continue
-        k, _, rest = body.partition(":")
-        k = k.strip().strip("'\"")
-        filt = k if k in TRIGGER_FILTERS else None   # `types:` ends a list too
-        if filt and rest.strip().startswith("[") and "]" not in rest:
-            wrap = rest.strip()
-        elif filt:
-            out[ev][filt] = _names(rest) if rest.strip() else []
-    if wrap is not None:   # a list never closed: read it as matching everything, never as narrower
-        out[ev][filt] = ["**"]
-    return out
+        return _flow_triggers(inline)
+    block = _on_block(lines)
+    return _BlockTriggers().read(block) if block else None
 
 
 def _hits(patterns: list[str], default: str) -> bool:
@@ -968,16 +1019,13 @@ def _fork_only_if(cond: str) -> bool:
     return True
 
 
-def fork_only(text: str) -> bool:  # noqa: C901  [cadence-baseline: C901]
-    """Whether every job of a workflow file has an `if:` that skips a same-repo pull_request — the
-    fork-only form, which runs a fork's PR in the forge's sandbox and no other PR (TD-207). False
-    when it has no `jobs:` this can read, or a job with no such `if:` — one that is a block scalar,
-    wraps onto another line or holds a `#` (a comment, or a string `_strip` would cut) included."""
+def _jobs_body(text: str) -> list[str]:
+    """The lines under a workflow file's `jobs:`; none where it has no `jobs:` this can read."""
     lines = [x.rstrip() for x in text.splitlines()]
     try:
         i = next(n for n, t in enumerate(lines) if re.fullmatch(r"jobs\s*:", _strip(t)))
     except StopIteration:
-        return False
+        return []
     body = []
     for t in lines[i + 1:]:
         if not t.strip() or t.lstrip().startswith("#"):   # a comment at column 0 ends nothing
@@ -985,14 +1033,17 @@ def fork_only(text: str) -> bool:  # noqa: C901  [cadence-baseline: C901]
         if not t[:1].isspace():
             break
         body.append(t)
-    if not body:
-        return False
+    return body
+
+
+def _job_conditions(body: list[str]) -> list[str | None]:
+    """Each job's `if:` value, None for a job with none this can read whole; none at all where ``body`` is no mapping."""
     ind = len(body[0]) - len(body[0].lstrip())
     jobs, key_ind, in_if = [], None, False
     for t in body:
         d = len(t) - len(t.lstrip())
         if d < ind:
-            return False
+            return []
         if d == ind:
             jobs.append(None)
             key_ind, in_if = None, False
@@ -1006,6 +1057,16 @@ def fork_only(text: str) -> bool:  # noqa: C901  [cadence-baseline: C901]
         m = re.match(r"""(?:if|"if"|'if')\s*:(.*)$""", t.strip())
         jobs[-1] = m.group(1) if m and "#" not in m.group(1) else (None if m else jobs[-1])
         in_if = bool(m)
+    return jobs
+
+
+def fork_only(text: str) -> bool:
+    """Whether every job of a workflow file has an `if:` that skips a same-repo pull_request — the
+    fork-only form, which runs a fork's PR in the forge's sandbox and no other PR (TD-207). False
+    when it has no `jobs:` this can read, or a job with no such `if:` — one that is a block scalar,
+    wraps onto another line or holds a `#` (a comment, or a string `_strip` would cut) included."""
+    body = _jobs_body(text)
+    jobs = _job_conditions(body) if body else []
     return bool(jobs) and all(c is not None and _fork_only_if(c) for c in jobs)
 
 
@@ -1167,7 +1228,27 @@ def row_ci(pr: dict, root: str | None = None) -> dict:
     return r
 
 
-def _row_ci(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
+def _statuses_fall_short(pr: dict[str, Any], root: str | None, sha: str, statuses: list[dict[str, Any]]) -> str | None:
+    """Why the head's commit ``statuses`` cannot stand in for the check runs this token may not read, or None."""
+    # TD-156: a fine-grained token reads commit statuses but can hold no Checks permission.
+    # The statuses may stand in only when they are the whole gate: the repo sets `precheck`,
+    # its status is on the head, and no workflow at the head could have posted a check run here.
+    # A GitHub App that posts check runs is not visible from the clone — the one blind spot.
+    want, unread = _precheck()
+    wfs = head_workflows(root, sha, default_branch(root) if root else None, pr.get("head"),
+                         pr.get("cross_repo"))
+    if unread or not want:
+        return "the repo sets no `precheck` (docs/cadence.toml) to judge on instead"
+    if wfs is None:
+        return f"no clone holding {sha[:7]} here to tell whether a workflow runs on PRs — fetch it"
+    if wfs:
+        return f"{', '.join(wfs)} may post check runs this token cannot see"
+    if not any(st.get("name") == PRECHECK for st in statuses):
+        return f"{sha[:7]} carries no {PRECHECK} status — run {_command('precheck.py')} --pr {pr.get('number')}"
+    return None
+
+
+def _row_ci(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     sha = pr.get("head_sha")
     if not sha:
         return row("ci", "unknown", "no head sha")
@@ -1175,22 +1256,7 @@ def _row_ci(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:  # n
     try:
         runs = FORGE.check_runs(sha)
     except F.ChecksForbidden as e:
-        # TD-156: a fine-grained token reads commit statuses but can hold no Checks permission.
-        # The statuses may stand in only when they are the whole gate: the repo sets `precheck`,
-        # its status is on the head, and no workflow at the head could have posted a check run here.
-        # A GitHub App that posts check runs is not visible from the clone — the one blind spot.
-        want, unread = _precheck()
-        wfs = head_workflows(root, sha, default_branch(root) if root else None, pr.get("head"),
-                             pr.get("cross_repo"))
-        why = None
-        if unread or not want:
-            why = "the repo sets no `precheck` (docs/cadence.toml) to judge on instead"
-        elif wfs is None:
-            why = f"no clone holding {sha[:7]} here to tell whether a workflow runs on PRs — fetch it"
-        elif wfs:
-            why = f"{', '.join(wfs)} may post check runs this token cannot see"
-        elif not any(st.get("name") == PRECHECK for st in e.statuses):
-            why = f"{sha[:7]} carries no {PRECHECK} status — run {_command('precheck.py')} --pr {pr.get('number')}"
+        why = _statuses_fall_short(pr, root, sha, e.statuses)
         if why:
             return row("ci", "unknown", f"check runs for {sha[:7]} unreadable ({e}): the token lacks "
                        f"Checks, and commit statuses alone cannot stand in — {why} (cadence.md §4.12.12)")
@@ -1416,14 +1482,8 @@ def row_base(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     )
 
 
-def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # noqa: C901  [cadence-baseline: C901]
-    """TD-073: `ledger.py --check --since` on this PR's ledger edit. Returns (errors, note):
-    errors is a list of flag texts that fail the row, note a clause for the row's detail
-    ("" when there is nothing to say). Reads commits, never the working tree — the check
-    may run from the anchor, from another worktree, or a week later in a --since sweep."""
-    files = pr.get("files") or []
-    if not root or not ledger_touched(files):   # the archive alone too: what it lost is judged (TD-179)
-        return [], ""
+def _edit_ends(pr: dict[str, Any], root: str) -> tuple[str | None, str | None, str | None]:
+    """(the commit this PR's ledger edit is judged from, the one it is judged at, why they are not here or None)."""
     if pr["state"] == "merged":
         new = pr.get("merge_sha")
         old = f"{new}^" if new else None
@@ -1431,16 +1491,48 @@ def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # n
         new = pr.get("head_sha")
         old = None
     if not new:
-        return [], f"ledger fields not checked: {FORGE.cli} gave no commit"
+        return None, None, f"{FORGE.cli} gave no commit"
     if git(["cat-file", "-e", f"{new}^{{commit}}"], cwd=root) is None:
         fetch_once(root)
         if git(["cat-file", "-e", f"{new}^{{commit}}"], cwd=root) is None:
-            return [], f"ledger fields not checked: {new[:7]} is not in this clone"
+            return None, None, f"{new[:7]} is not in this clone"
     if old is None:
         base = git(["merge-base", default_ref(root), new], cwd=root)
         if not base:
-            return [], f"ledger fields not checked: no merge-base of {new[:7]} with {default_ref(root)}"
+            return None, None, f"no merge-base of {new[:7]} with {default_ref(root)}"
         old = base.strip()
+    return old, new, None
+
+
+def _ledger_note(recs: list[dict[str, Any]], lost: list[dict[str, Any]], behind: list[dict[str, Any]],
+                 asked: list[dict[str, Any]]) -> str:
+    """The clause for the row's detail where the fields were checked: what the flags warn of and do not fail."""
+    xrepo = [r["text"] for r in recs if r["kind"] == "cross-repo" and not r["standing"]]   # an error or a note (TD-421)
+    note = "ledger fields checked"
+    for r in [*lost, *behind]:
+        if r["level"] == "info":
+            note += f" (⚠ {r['text'].removeprefix('ℹ ')})"
+    if xrepo:
+        note += f" ({len(xrepo)} cross-repo blocker(s) this machine cannot resolve: {xrepo[0]})"
+    # TD-122: an entry this PR added or edited that waits on the person with no Ask: line warns, never fails
+    asks = [r for r in asked if not r["standing"]]
+    if asks:
+        note += f" (⚠ {asks[0]['text'].removeprefix('ℹ ')}"
+        note += f"; also {', '.join(r['id'] for r in asks[1:])})" if len(asks) > 1 else ")"
+    return note
+
+
+def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:
+    """TD-073: `ledger.py --check --since` on this PR's ledger edit. Returns (errors, note):
+    errors is a list of flag texts that fail the row, note a clause for the row's detail
+    ("" when there is nothing to say). Reads commits, never the working tree — the check
+    may run from the anchor, from another worktree, or a week later in a --since sweep."""
+    files = pr.get("files") or []
+    if not root or not ledger_touched(files):   # the archive alone too: what it lost is judged (TD-179)
+        return [], ""
+    old, new, why = _edit_ends(pr, root)
+    if old is None or new is None:
+        return [], f"ledger fields not checked: {why}"
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import ledger as L  # sibling SYNC script
@@ -1477,25 +1569,42 @@ def ledger_edit_check(pr: dict, root: str | None) -> tuple[list[str], str]:  # n
             recs += L.canonical_flags(lp, now_io, then_io)
     errors = [r["text"] for r in recs if r["level"] == "error" and r["kind"] != "cross-repo"]
     errors = [r["text"] for r in lost if r["level"] == "error"] + errors
-    xrepo = [r["text"] for r in recs if r["kind"] == "cross-repo" and not r["standing"]]   # an error or a note (TD-421)
-    note = "ledger fields checked"
-    for r in lost:
-        if r["level"] == "info":
-            note += f" (⚠ {r['text'].removeprefix('ℹ ')})"
-    for r in behind:
-        if r["level"] == "info":
-            note += f" (⚠ {r['text'].removeprefix('ℹ ')})"
-    if xrepo:
-        note += f" ({len(xrepo)} cross-repo blocker(s) this machine cannot resolve: {xrepo[0]})"
-    # TD-122: an entry this PR added or edited that waits on the person with no Ask: line warns, never fails
-    asks = [r for r in L.ask_flags(text, arch, before) if not r["standing"]]
-    if asks:
-        note += f" (⚠ {asks[0]['text'].removeprefix('ℹ ')}"
-        note += f"; also {', '.join(r['id'] for r in asks[1:])})" if len(asks) > 1 else ")"
-    return errors, note
+    return errors, _ledger_note(recs, lost, behind, L.ask_flags(text, arch, before))
 
 
-def ledger_ids_check(pr: dict[str, Any], root: str | None) -> tuple[list[str], list[str]]:  # noqa: C901  [cadence-baseline: C901]
+def _ids_ends(pr: dict[str, Any], root: str) -> tuple[str | None, str | None, str | None]:
+    """(the PR's head, its merge-base with the default branch, why one is not here or None)."""
+    head = pr.get("head_sha")
+    if not head or git(["cat-file", "-e", f"{head}^{{commit}}"], cwd=root) is None:
+        fetch_once(root)
+        if not head or git(["cat-file", "-e", f"{head}^{{commit}}"], cwd=root) is None:
+            return None, None, f"{(head or 'its head')[:7]} is not in this clone"
+    base = git(["merge-base", default_ref(root), head], cwd=root)
+    if not base:
+        return None, None, f"no merge-base of {head[:7]} with {default_ref(root)}"
+    return head, base.strip(), None
+
+
+def _ids_elsewhere(X: ModuleType, pr: dict[str, Any], root: str, head: str, new: set[int],
+                   prs: dict[int, dict[str, Any]]) -> list[tuple[int, set[int]]]:
+    """(each other open PR's number, those of this one's ``new`` ids it adds as new too)."""
+    from pathlib import Path
+    out = []
+    for n, rec in sorted(prs.items()):
+        if n == pr["number"] or rec["base"] is None:
+            continue
+        both = new & (rec["head"] - rec["base"])
+        # what the two heads share is not a collision: a stack (one under the other), or two
+        # PRs stacked on one parent, whose ids both carry
+        shared = git(["merge-base", head, rec["sha"]], cwd=root) if both else None
+        if shared:
+            both -= X.ids_at(Path(root), shared.strip(), *LEDGER_FILES)
+        if both:
+            out.append((n, both))
+    return out
+
+
+def ledger_ids_check(pr: dict[str, Any], root: str | None) -> tuple[list[str], list[str]]:
     """TD-124, on an open PR only: (fails, warns) for the ids it adds — those in its head's ledger
     and archive and not in its merge-base's, so an archive move and main merged in are not new.
     A new id main already holds, or another open PR also adds as new, fails (named with that PR;
@@ -1513,16 +1622,11 @@ def ledger_ids_check(pr: dict[str, Any], root: str | None) -> tuple[list[str], l
     except ImportError:
         return [], ["ids not checked: no ledger_next_id.py beside this script"]
     from pathlib import Path
-    head = pr.get("head_sha")
-    if not head or git(["cat-file", "-e", f"{head}^{{commit}}"], cwd=root) is None:
-        fetch_once(root)
-        if not head or git(["cat-file", "-e", f"{head}^{{commit}}"], cwd=root) is None:
-            return [], [f"ids not checked: {(head or 'its head')[:7]} is not in this clone"]
-    base = git(["merge-base", default_ref(root), head], cwd=root)
-    if not base:
-        return [], [f"ids not checked: no merge-base of {head[:7]} with {default_ref(root)}"]
+    head, base, unseen = _ids_ends(pr, root)
+    if head is None or base is None:
+        return [], [f"ids not checked: {unseen}"]
     r = Path(root)
-    new = X.ids_at(r, head, *LEDGER_FILES) - X.ids_at(r, base.strip(), *LEDGER_FILES)
+    new = X.ids_at(r, head, *LEDGER_FILES) - X.ids_at(r, base, *LEDGER_FILES)
     if not new:
         return [], []
     fails, warns = [], []
@@ -1537,18 +1641,8 @@ def ledger_ids_check(pr: dict[str, Any], root: str | None) -> tuple[list[str], l
         fails.append(f"{said(on_main)} already on {default_ref(root)} — renumber it "
                      "from `ledger_next_id.py` or the front end")
     prs, unread = X.read_prs(r, *LEDGER_FILES, base=True, be=FORGE)
-    for n, rec in sorted(prs.items()):
-        if n == pr["number"] or rec["base"] is None:
-            continue
-        both = new & (rec["head"] - rec["base"])
-        # what the two heads share is not a collision: a stack (one under the other), or two
-        # PRs stacked on one parent, whose ids both carry
-        shared = git(["merge-base", head, rec["sha"]], cwd=root) if both else None
-        if shared:
-            both -= X.ids_at(r, shared.strip(), *LEDGER_FILES)
-        if both:
-            fails.append(f"{said(both)} also added by {FORGE.ref(n)} — renumber it "
-                         "from `ledger_next_id.py` or the front end")
+    fails += [f"{said(both)} also added by {FORGE.ref(n)} — renumber it from `ledger_next_id.py` or the front end"
+              for n, both in _ids_elsewhere(X, pr, root, head, new, prs)]
     me = FORGE.ref(pr["number"])
     unread = [u for u in unread if u != me and not u.startswith(me + " ")]
     if unread:
@@ -1918,26 +2012,8 @@ def landed_since_edited(root: str, branch: str, squash: str | None = None,
     return "reverted" if undone else "yes"
 
 
-def row_worktree(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
-    if pr["state"] != "merged":
-        why = "closed unmerged"
-        if pr["state"] != "closed":
-            why = "open PR — the worktree is in use"
-        return row("worktree", "na", why)
-    if not root:
-        return row("worktree", "na", "no clone here")
-    branch = pr["head"]
-    wts = worktrees(root)
-    if branch not in wts and (
-        git(["rev-parse", "--verify", "-q", f"refs/heads/{branch}"], cwd=root) is None
-    ):
-        # Not this machine's branch: the PR was made elsewhere, and whatever worktree it
-        # lives in there — clean or dirty — is out of sight. `pass` would give --since a
-        # green row for work this check never saw.
-        return row("worktree", "na", f"{branch} is not a local branch here")
-    if branch not in wts:
-        return row("worktree", "pass", f"no local worktree on {branch}")
-    wt = wts[branch]
+def _judge_worktree(pr: dict[str, Any], root: str, wt: str | None, branch: str) -> dict[str, Any]:
+    """The row of a merged PR whose branch is checked out here, in ``wt``."""
     status = git(["status", "--porcelain", "--untracked-files=all"], cwd=wt)
     if status is None:
         return row("worktree", "unknown", f"cannot read {wt}")
@@ -1975,6 +2051,28 @@ def row_worktree(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noq
     return row(
         "worktree", "fail", f"{wt} has commits on {branch} that are not on {default_ref(root)}"
     )
+
+
+def row_worktree(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
+    if pr["state"] != "merged":
+        why = "closed unmerged"
+        if pr["state"] != "closed":
+            why = "open PR — the worktree is in use"
+        return row("worktree", "na", why)
+    if not root:
+        return row("worktree", "na", "no clone here")
+    branch = pr["head"]
+    wts = worktrees(root)
+    if branch not in wts and (
+        git(["rev-parse", "--verify", "-q", f"refs/heads/{branch}"], cwd=root) is None
+    ):
+        # Not this machine's branch: the PR was made elsewhere, and whatever worktree it
+        # lives in there — clean or dirty — is out of sight. `pass` would give --since a
+        # green row for work this check never saw.
+        return row("worktree", "na", f"{branch} is not a local branch here")
+    if branch not in wts:
+        return row("worktree", "pass", f"no local worktree on {branch}")
+    return _judge_worktree(pr, root, wts[branch], branch)
 
 
 def row_pushed(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
@@ -2549,7 +2647,61 @@ def _added_and_closed(it: Any, people: list[str] | None, gated: bool, where: str
     return None
 
 
-def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tuple[str, str]]:  # noqa: C901  [cadence-baseline: C901]
+class _BoardChange:
+    """A change of the board from the Board ``base`` to the Board ``head``, as board_change_problems() judges each item
+    of its head."""
+
+    def __init__(self, base: Any, head: Any, asking: Any) -> None:
+        lb = _lb()
+        self.moves = _closes(base, head)
+        self.moved = asking is not None
+        self.asking = asking or head
+        self.people = lb.board_people(self.asking) if self.asking.form else None
+        self.base_by = {it.id: it for it in [*base.items, *base.closed] if it.id is not None}
+        self.is_dir = head.form == "dir"
+        self.gate: dict[str, str] = {}
+        if self.is_dir:
+            try:
+                self.gate = {p: why for p, why in lb.board_problems(head, base) if p != lb.BOARD_README and not why.startswith("ℹ")}
+            except lb.Refused:
+                self.gate = {}
+
+    def problem(self, it: Any) -> str | None:   # a ledgerboard BoardItem
+        """Why the change may not leave ``it`` as it stands, or None."""
+        where = it.path or "an item"
+        if it.id is None:
+            return f"{where}: not an item file the writers write (its name is no id) — board_edit.py add"
+        if it.closed is not None and it.closed[0] is None:
+            return f"{where}: under archive/ with no Closed: date the writers write — board_edit.py done"
+        b = self.base_by.get(it.id)
+        if b is not None:
+            return None if b.raw == it.raw and b.path == it.path else self.changed(b, it, where)
+        if it.closed is not None:
+            return _added_and_closed(it, self.people, self.is_dir, where, self.asking, self.moved)
+        if it.path != _lb().item_path(it.id):
+            return f"{where}: an open item is <id>.md directly in the board — board_edit.py add"
+        return _new_item_problem(it, self.people, self.gate.get(where), where, self.asking, self.moved)
+
+    def changed(self, b: Any, it: Any, where: str) -> str | None:
+        """Why ``it`` is not what a writer makes of ``b``, the same item at the base, or None."""
+        lb, moves = _lb(), self.moves
+        if b.closed is not None:
+            if moves and b.path == it.path and it.raw == _relinked(b.raw, b.path, b.path, moves):
+                return None
+            return f"{where}: an archived item changed — no writer edits a closed item"
+        if not writers_made(b.raw, it.raw, b.path, it.path, moves):
+            cmd = "done" if it.closed else "fmt"
+            return (f"{where}: not what the writers make of its base file — board_edit.py {cmd} "
+                    "(or the command for the field it changes)")
+        want = lb.item_path(it.id, it.closed[0].isoformat()) if it.closed else lb.item_path(it.id)
+        if it.path != want:
+            return f"{where}: the writers put this item at {want}"
+        if _answered_anew(b, it, moves):
+            return _decided_check(it, self.people, where, self.asking, it.closed is not None)
+        return None
+
+
+def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tuple[str, str]]:
     """[(status, message)] — `fail` or `info` — for a change of the board from the Board ``base`` to the Board
     ``head`` (design §3, ledgerboard v3.0): each item's net change, paired by id. An item the change leaves
     byte-equal is never judged; a changed open item is what the writers make of its base (writers_made), at the
@@ -2566,65 +2718,13 @@ def board_change_problems(base: Any, head: Any, asking: Any = None) -> list[tupl
     copy taken out may read as deleted there: no class it gives lets a deletion through in any case.
     ``asking`` is the Board of _asking_tree() at the head, given in a moved repo alone, whose lines say who may
     answer; without one ``head`` says it."""
-    lb = _lb()
-    out = []
-    moves = _closes(base, head)
-    moved = asking is not None
-    asking = asking or head
-    people = lb.board_people(asking) if asking.form else None
-    base_by = {it.id: it for it in [*base.items, *base.closed] if it.id is not None}
-    gate = {}
-    if head.form == "dir":
-        try:
-            gate = {p: why for p, why in lb.board_problems(head, base) if p != lb.BOARD_README and not why.startswith("ℹ")}
-        except lb.Refused:
-            gate = {}
-    seen = set()
-    for it in [*head.items, *head.closed]:
-        where = it.path or "an item"
-        if it.id is None:
-            out.append(("fail", f"{where}: not an item file the writers write (its name is no id) — board_edit.py add"))
-            continue
-        seen.add(it.id)
-        if it.closed is not None and it.closed[0] is None:
-            out.append(("fail", f"{where}: under archive/ with no Closed: date the writers write — board_edit.py done"))
-            continue
-        b = base_by.get(it.id)
-        if b is not None:
-            if b.raw == it.raw and b.path == it.path:
-                continue
-            if b.closed is not None:
-                if not (moves and b.path == it.path and it.raw == _relinked(b.raw, b.path, b.path, moves)):
-                    out.append(("fail", f"{where}: an archived item changed — no writer edits a closed item"))
-                continue
-            if not writers_made(b.raw, it.raw, b.path, it.path, moves):
-                cmd = "done" if it.closed else "fmt"
-                out.append(("fail", f"{where}: not what the writers make of its base file — board_edit.py {cmd} "
-                                    "(or the command for the field it changes)"))
-                continue
-            want = lb.item_path(it.id, it.closed[0].isoformat()) if it.closed else lb.item_path(it.id)
-            if it.path != want:
-                out.append(("fail", f"{where}: the writers put this item at {want}"))
-                continue
-            if _answered_anew(b, it, moves):
-                why = _decided_check(it, people, where, asking, it.closed is not None)
-                if why:
-                    out.append(("fail", why))
-            continue
-        if it.closed is not None:
-            why = _added_and_closed(it, people, head.form == "dir", where, asking, moved)
-            if why:
-                out.append(("fail", why))
-            continue
-        if it.path != lb.item_path(it.id):
-            out.append(("fail", f"{where}: an open item is <id>.md directly in the board — board_edit.py add"))
-            continue
-        why = _new_item_problem(it, people, gate.get(where), where, asking, moved)
-        if why:
-            out.append(("fail", why))
+    change = _BoardChange(base, head, asking)
+    here = [*head.items, *head.closed]
+    out = [("fail", why) for it in here if (why := change.problem(it))]
+    seen = {it.id for it in here}
     old_problems = set(base.problems)
     for p, why in head.problems:
-        if (p, why) not in old_problems and not p.endswith(lb.BOARD_README):
+        if (p, why) not in old_problems and not p.endswith(_lb().BOARD_README):
             out.append(("fail", f"{p}: {why} — board_edit.py add"))
     for b in [*base.items, *base.closed]:
         if b.id is None or b.id in seen:
@@ -2784,49 +2884,87 @@ def _filed_again(LBL: Any, led: Any, path: str, text: str) -> str:   # the packa
     return next(iter(plan.changes.values()))
 
 
-def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) -> tuple[str, str]:  # noqa: C901  [cadence-baseline: C901]
-    """(class, detail) for one direct commit; class is stamp | board-append | board-edit | board-v2 | unnumbered | fail
-    (ledgerboard v3.0: the board is a directory, TD-263). In a moved repo (TD-396) the stamps are the ledger's README.md's
-    too, and a service account files an entry with no number in place of a board item."""
-    try:
-        moved = bool(files) and moved_at(root, f"{sha}^")
-    except Unreadable as e:
-        return "fail", f"whether the repo had moved cannot be told: {e}"
-    if moved and files == [LEDGER_README]:
+def _only_stamps(lines: Iterable[str] | None) -> bool:
+    """Whether the lines a commit removed and added (None: unreadable) are the sweep's stamps, and nothing else."""
+    changed = [x for x in lines or [] if x.strip()]
+    return bool(changed) and all(_lb().is_stamp(x, SWEEP_STAMPS) for x in changed)
+
+
+def _classify_moved(root: str, sha: str, files: list[str]) -> tuple[str, str] | None:
+    """classify_direct() for a commit in a moved repo that writes the ledger; None for one to the board or elsewhere."""
+    if files == [LEDGER_README]:
         diff = _board_diff(root, sha, LEDGER_README)
-        changed = [x for x in (diff[0] + [a for _, a in diff[1]] if diff else []) if x.strip()]
-        if changed and all(_lb().is_stamp(x, SWEEP_STAMPS) for x in changed):
+        if _only_stamps(diff[0] + [a for _, a in diff[1]] if diff else None):
             return "stamp", "only the Swept:/Swept-deep: stamp lines in the ledger's README.md"
         return "fail", "the ledger's README.md changed beyond its Swept:/Swept-deep: stamp lines"
-    if moved and any(f.startswith(UNNUMBERED) for f in files):
-        try:
-            why = unnumbered_problem(root, f"{sha}^", sha, files)
-        except Unreadable as e:
-            why = str(e)
-        return ("fail", why) if why else ("unnumbered", f"{len(files)} new entry file(s) with no number yet, each as the "
-                                          "ledger's writer makes it")
-    if not files or not all(board_path(f) for f in files):
-        return "fail", "touches " + (", ".join(files[:6]) + (" …" if len(files) > 6 else "") or "nothing")
+    if not any(f.startswith(UNNUMBERED) for f in files):
+        return None
+    try:
+        why = unnumbered_problem(root, f"{sha}^", sha, files)
+    except Unreadable as e:
+        why = str(e)
+    return ("fail", why) if why else ("unnumbered", f"{len(files)} new entry file(s) with no number yet, each as the "
+                                      "ledger's writer makes it")
+
+
+def _classify_v2(root: str, sha: str, subject: str | None, files: list[str]) -> tuple[str, str]:
+    """classify_direct() for a commit that leaves the board a v2 file."""
+    if files == [BOARD_STUB]:
+        diff = _board_diff(root, sha, BOARD_STUB)
+        if _only_stamps(diff[0] + [a for _, a in diff[1]] if diff else None):
+            return "stamp", "only the Swept:/Swept-deep: stamp lines (a v2 board)"
+    v2_subject = any(r.match(subject or "") for r in (_lb().EDIT_SUBJECT_RE, _lb().APPEND_SUBJECT_RE,
+                                                      _lb().ARCHIVE_SUBJECT_RE))
+    if not (v2_subject and set(files) <= {BOARD_STUB, BOARD_V2_ARCHIVE}):
+        return "fail", ("a direct write to a v2 board (docs/user_attention.md) that is not a v2 writer's: "
+                        "its fixed message, the board and its archive alone")
+    return "board-v2", ("⚠ a write to a v2 board (docs/user_attention.md), before its split: ledgerboard v3.0's "
+                        "writers write none, so it is not replayed (TD-263)")
+
+
+def _classify_appended(rels: list[str], head: Any, bad: str) -> tuple[str, str]:   # a ledgerboard Board
+    """classify_direct() for a commit that adds item files and nothing else; ``bad``: what the writers' rules refuse."""
+    new = {it.path: it for it in head.items}
+    if any(r in new and _scoped(new[r]) is not None for r in rels):
+        return "fail", ("an appended item with a Scope: (one a delegate may answer, ledgerboard v3.4) lands by a "
+                        "reviewed PR, never a carve-out (TD-292)")
+    if all(r in new and new[r].due is not None and not new[r].detail for r in rels):
+        if bad:
+            return "fail", bad
+        return "board-append", f"{len(rels)} new item file(s), each with a Due: and no detail block"
+    return "fail", ("an appended item that is not an open item file with a Due: and no detail block "
+                    "(one with a detail block lands by a reviewed PR)")
+
+
+def _classify_one_item(b: Any, h: Any, subject: str | None, moves: dict[str, str], bad: str,  # ledgerboard BoardItems
+                       relinked: bool) -> tuple[str, str]:
+    """classify_direct() for a commit that changes one item, ``b`` at its parent and ``h`` at it. ``relinked``: other
+    files too, whose links alone its close rewrote."""
+    lb, iid = _lb(), h.id
+    if _scoped(h) is not None and _scoped(h) != _scoped(b):
+        return "fail", ("the item gains a Scope: (one a delegate may answer, ledgerboard v3.4), which lands by "
+                        "a reviewed PR, never a carve-out (TD-292)")
+    if gate_answer(b, h, moves):
+        return "fail", ("a gate item's answer lands by PR only (ledgerboard SPEC *The merge gate's verdicts*, "
+                        "(d)): the item's Context names a gate, and it gains a Decided:")
+    if lb.subject_kind(subject) == "edit" and lb.subject_id(subject) == iid:
+        if bad:
+            return "fail", bad
+        return "board-edit", ("one item's Due:/Hide until:/Closed:/Decided:/reply, under board_edit.py's message"
+                              + (", with the links its close rewrote" if relinked else ""))
+    return "fail", "a one-item board edit without board_edit.py's fixed message (naming its id)"
+
+
+def _classify_board(root: str, sha: str, subject: str | None, files: list[str], moved: bool) -> tuple[str, str]:
+    """classify_direct() for a commit that changes the board and nothing else."""
     base_t, head_t = _board_tree(root, f"{sha}^", files), _board_tree(root, sha, files)
     if base_t is None or head_t is None or _odd_tree(base_t) or _odd_tree(head_t):
         return "fail", "the board holds a line break other than a newline (or is unreadable), which no carve-out reads"
-    lb = _lb()
     base, head = board_of(base_t), board_of(head_t)
     if head.form is None and base.form is not None:
         return "fail", "the commit removes the board"
     if head.form == "file":
-        if files == [BOARD_STUB]:
-            diff = _board_diff(root, sha, BOARD_STUB)
-            changed = [x for x in (diff[0] + [a for _, a in diff[1]] if diff else []) if x.strip()]
-            if changed and all(lb.is_stamp(x, SWEEP_STAMPS) for x in changed):
-                return "stamp", "only the Swept:/Swept-deep: stamp lines (a v2 board)"
-        v2_subject = any(r.match(subject or "") for r in (lb.EDIT_SUBJECT_RE, lb.APPEND_SUBJECT_RE,
-                                                          lb.ARCHIVE_SUBJECT_RE))
-        if not (v2_subject and set(files) <= {BOARD_STUB, BOARD_V2_ARCHIVE}):
-            return "fail", ("a direct write to a v2 board (docs/user_attention.md) that is not a v2 writer's: "
-                            "its fixed message, the board and its archive alone")
-        return "board-v2", ("⚠ a write to a v2 board (docs/user_attention.md), before its split: ledgerboard v3.0's "
-                            "writers write none, so it is not replayed (TD-263)")
+        return _classify_v2(root, sha, subject, files)
     if BOARD_STUB in files or BOARD_V2_ARCHIVE in files:
         return "fail", "changes the board's stub or its v2 archive, which no writer writes once the board is split"
     base = _as_v3(base, base_t)
@@ -2837,28 +2975,28 @@ def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) 
     odd = [m for r in rels if (m := _board_rel_problem(r))]
     if odd:
         return "fail", odd[0]
-    if rels == [lb.BOARD_README]:
-        changed = [x for x in (_readme_diff_lines(root, sha) or []) if x.strip()]
-        if changed and all(lb.is_stamp(x, SWEEP_STAMPS) for x in changed):
+    if rels == [_lb().BOARD_README]:
+        if _only_stamps(_readme_diff_lines(root, sha)):
             return "stamp", "only the Swept:/Swept-deep: stamp lines in README.md"
         return "fail", "README.md changed beyond its Swept:/Swept-deep: stamp lines"
+    return _classify_items(rels, (base, base_t), (head, head_t), subject, moved)
+
+
+def _classify_items(rels: list[str], was: tuple[Any, dict[str, str]], now: tuple[Any, dict[str, str]],  # Boards
+                    subject: str | None, moved: bool) -> tuple[str, str]:
+    """classify_direct() for a commit that changes files of the board's directory, ``rels``; ``was`` and ``now``: the board
+    and its tree before and after."""
+    (base, base_t), (head, head_t) = was, now
+    pre = BOARD_DIR + "/"
     found = board_change_problems(base, head)
     bad = "; ".join(m for st, m in found if st == "fail")
     added = [r for r in rels if f"{pre}{r}" not in base_t]
     if moved and added and any("/" not in r for r in added):
         return "fail", ("a new item on a moved repo's board: work or a question goes in an entry with no number yet, "
                         f"`ledger.py new --unnumbered`, in {UNNUMBERED}")
-    if added == rels and all("/" not in r and r.endswith(".md") and lb.is_item_id(r[:-3]) for r in rels):
-        new = {it.path: it for it in head.items}
-        if any(r in new and _scoped(new[r]) is not None for r in rels):
-            return "fail", ("an appended item with a Scope: (one a delegate may answer, ledgerboard v3.4) lands by a "
-                            "reviewed PR, never a carve-out (TD-292)")
-        if all(r in new and new[r].due is not None and not new[r].detail for r in rels):
-            if bad:
-                return "fail", bad
-            return "board-append", f"{len(rels)} new item file(s), each with a Due: and no detail block"
-        return "fail", ("an appended item that is not an open item file with a Due: and no detail block "
-                        "(one with a detail block lands by a reviewed PR)")
+    if added == rels and all("/" not in r and r.endswith(".md") and _lb().is_item_id(r[:-3]) for r in rels):
+        return _classify_appended(rels, head, bad)
+    n_files = len(rels)
     moves = _closes(base, head)
     if len(moves) == 1:   # the one item's close, and the board files whose links it pointed at the archived item (TD-346)
         rels = [r for r in rels if not ((pre + r) in base_t and (pre + r) in head_t
@@ -2869,19 +3007,23 @@ def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) 
         b = next((it for it in base.items if it.id == iid), None)
         h = next((it for it in [*head.items, *head.closed] if it.id == iid), None)
         if b is not None and h is not None:
-            if _scoped(h) is not None and _scoped(h) != _scoped(b):
-                return "fail", ("the item gains a Scope: (one a delegate may answer, ledgerboard v3.4), which lands by "
-                                "a reviewed PR, never a carve-out (TD-292)")
-            if gate_answer(b, h, moves):
-                return "fail", ("a gate item's answer lands by PR only (ledgerboard SPEC *The merge gate's verdicts*, "
-                                "(d)): the item's Context names a gate, and it gains a Decided:")
-            if lb.subject_kind(subject) == "edit" and lb.subject_id(subject) == iid:
-                if bad:
-                    return "fail", bad
-                return "board-edit", ("one item's Due:/Hide until:/Closed:/Decided:/reply, under board_edit.py's message"
-                                      + (", with the links its close rewrote" if len(rels) < len(files) else ""))
-            return "fail", "a one-item board edit without board_edit.py's fixed message (naming its id)"
-    return "fail", f"board change outside the carve-outs ({len(files)} file(s))"
+            return _classify_one_item(b, h, subject, moves, bad, len(rels) < n_files)
+    return "fail", f"board change outside the carve-outs ({n_files} file(s))"
+
+
+def classify_direct(root: str, sha: str, subject: str | None, files: list[str]) -> tuple[str, str]:
+    """(class, detail) for one direct commit; class is stamp | board-append | board-edit | board-v2 | unnumbered | fail
+    (ledgerboard v3.0: the board is a directory, TD-263). In a moved repo (TD-396) the stamps are the ledger's README.md's
+    too, and a service account files an entry with no number in place of a board item."""
+    try:
+        moved = bool(files) and moved_at(root, f"{sha}^")
+    except Unreadable as e:
+        return "fail", f"whether the repo had moved cannot be told: {e}"
+    if moved and (got := _classify_moved(root, sha, files)):
+        return got
+    if not files or not all(board_path(f) for f in files):
+        return "fail", "touches " + (", ".join(files[:6]) + (" …" if len(files) > 6 else "") or "nothing")
+    return _classify_board(root, sha, subject, files, moved)
 
 
 DAY_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
@@ -2997,7 +3139,124 @@ def _v2_notes_alone(gained: tuple[str, ...], others: list[tuple[str, tuple[str, 
     return True
 
 
-def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, str],  # noqa: C901  [cadence-baseline: C901]
+def _v2_refusal(t: dict[str, str]) -> str:
+    """Why split_board() refuses the v2 board of the tree ``t``, or ""."""
+    lb = _lb()
+    try:
+        lb.split_board(t.get(BOARD_STUB) or "", t.get(BOARD_V2_ARCHIVE) or "")
+        return ""
+    except lb.Refused as e:
+        return str(e)
+
+
+def _v2_twice(t: dict[str, str]) -> int:
+    """How many duplicates the board of the tree ``t`` holds."""
+    return sum(why.startswith("duplicate:") for _, why in board_of(t).problems)
+
+
+_V2Line = tuple[str, tuple[str, ...]]   # a v2 item: its line and its detail lines
+
+
+class _V2Cleanup:
+    """v2_cleanup()'s reading of a change, block by block: the closes it dates, each (path, line, day, id), and the copies
+    it drops, each (id, the copy, the lines kept for it, open or item)."""
+
+    def __init__(self, base_t: dict[str, str], head_t: dict[str, str]) -> None:
+        self.trees = base_t, head_t
+        self.dated: list[tuple[str, str, str, str | None]] = []
+        self.dropped: list[tuple[str, _V2Line, list[_V2Line], str]] = []
+        kept_ids: dict[tuple[str, str], list[_V2Line]] = {}
+        base_ids: dict[tuple[str, str], list[_V2Line]] = {}
+        for path in (BOARD_STUB, BOARD_V2_ARCHIVE):
+            for t, by in ((head_t, kept_ids), (base_t, base_ids)):
+                for kind, line, detail in _v2_blocks(t.get(path) or "", path == BOARD_STUB):
+                    if kind != "text":
+                        by.setdefault(_v2_ident(kind, line), []).append((line, detail))
+        self.kept_ids, self.base_ids = kept_ids, base_ids
+
+    def dates(self, path: str, b: tuple[str, str, tuple[str, ...]], h: tuple[str, str, tuple[str, ...]]) -> bool:
+        """Whether ``h`` is the closed line ``b`` with the `Closed:` date it lacked."""
+        if not (b[0] == h[0] == "item" and b[2] == h[2]):
+            return False
+        bid, bday, bwords = _v2_closed(b[1])
+        hid, hday, hwords = _v2_closed(h[1])
+        if bday is None and hday is not None and hwords == b[1].rstrip() and hid == bid \
+                and CLEANUP_CLOSED_RE.match(h[1][len(hwords):]):
+            self.dated.append((path, b[1], hday, bid))
+            return True
+        return False
+
+    def notes(self, b: tuple[str, str, tuple[str, ...]], h: tuple[str, str, tuple[str, ...]]) -> bool:
+        """Whether ``h`` is the line ``b`` with nothing gained but notes of the base's other copies of it."""
+        if not (b[0] != "text" and b[:2] == h[:2] and h[2][:len(b[2])] == b[2]):
+            return False
+        others = list(self.base_ids[_v2_ident(b[0], b[1])])
+        others.remove(b[1:])
+        return _v2_notes_alone(h[2][len(b[2]):], others)
+
+    def drops(self, b: tuple[str, str, tuple[str, ...]]) -> str | bool:
+        """Whether ``b`` is a copy of a line the head keeps; why it may not go, where it alone holds something."""
+        ident = _v2_ident(b[0], b[1])
+        twins = self.kept_ids.get(ident) or []
+        if b[0] == "text" or not twins:
+            return False
+        lost = _v2_only_in(b, twins)
+        if any(_v2_under(k[1], b[1:]) for k in twins):
+            lost = [w for w in lost if w == "a Decided:"]
+        if lost:
+            return f"{ident[1]}: a dropped copy alone holds {' and '.join(lost)}, which dropping it loses"
+        self.dropped.append((ident[1], (b[1], b[2]), twins, b[0]))
+        return True
+
+    def read(self, path: str) -> str | None:
+        """Reads one file of the board at both ends; the first change no cleanup makes, or None."""
+        base_b, head_b = (_v2_blocks(t.get(path) or "", path == BOARD_STUB) for t in self.trees)
+        i = j = 0
+        while i < len(base_b) or j < len(head_b):
+            b = base_b[i] if i < len(base_b) else None
+            h = head_b[j] if j < len(head_b) else None
+            if b and h and (b == h or self.dates(path, b, h) or self.notes(b, h)):
+                i, j = i + 1, j + 1
+                continue
+            gone = self.drops(b) if b else False
+            if isinstance(gone, str):
+                return gone
+            if not gone:
+                where = f"{path}: " + ((b[1] if b else h[1] if h else "")[:60] + "…")
+                return f"a change no pre-split cleanup makes ({where})"
+            i += 1
+        return None
+
+
+def _v2_date_problem(first: dict[str, set[str]], old: str, line: str, day: str, iid: str | None) -> str | None:
+    """Why the close a cleanup dates ``day`` has no such day on record (``first``: _v2_first_seen()'s), or None."""
+    lb = _lb()
+    days = first.get(line)
+    if not days:
+        return f"{iid}: the commit that wrote its line is not in {old[:7]}'s history, so its date cannot be checked"
+    it = (lb.parse_closed_items(line) or [None])[0]
+    own = sorted({d for d in DAY_RE.findall(lb.CLOSED_ITEM_RE.match(line).group("text")) if lb._real_day(d)}
+                 - {iid[:10] if iid else None, str(getattr(it, "due", None) or "")})  # its own Added and Due days are no evidence
+    added = iid[:10] if iid else None
+    named = {d for d in own if d <= max(days) and (added is None or d >= added)}
+    if day not in days | named:
+        return (f"{iid}: dated Closed: {day}, but its close is on record on {'/'.join(sorted(days))} "
+                f"and names {', '.join(own) or 'no day'} — a cleanup dates a close by its evidence (cadence.md §3.4.2)")
+    return None
+
+
+def _v2_differs(gone: tuple[str, tuple[str, ...]], kept: tuple[str, tuple[str, ...]]) -> str:
+    """Where a dropped copy and the one kept first part: each one's text around that point."""
+    a, k = "\n".join([gone[0], *gone[1]]), "\n".join([kept[0], *kept[1]])
+    p = next((x for x in range(min(len(a), len(k))) if a[x] != k[x]), min(len(a), len(k)))
+    cut = max(0, p - 25)
+
+    def show(s: str) -> str:
+        return ("…" if cut else "") + s[cut:p + 45].replace("\n", " ⏎ ")
+    return f"dropped «{show(a)}», kept «{show(k)}»"
+
+
+def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, str],
                files: list[str]) -> tuple[str, str] | None:
     """TD-277, cadence §3.4: a pre-split cleanup of a v2 board, which ledgerboard's split_board() refuses at the
     base ("date it first", "keep one") and accepts at the head, or refuses there with fewer duplicates left
@@ -3010,92 +3269,19 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
     (_v2_noted()), which then loses nothing but a `Decided:`; and changes nothing else."""
     if set(files) - {BOARD_STUB, BOARD_V2_ARCHIVE}:
         return None
-    lb = _lb()
-
-    def refusal(t: dict[str, str]) -> str:
-        try:
-            lb.split_board(t.get(BOARD_STUB) or "", t.get(BOARD_V2_ARCHIVE) or "")
-            return ""
-        except lb.Refused as e:
-            return str(e)
-
-    def twice(t: dict[str, str]) -> int:
-        return sum(why.startswith("duplicate:") for _, why in board_of(t).problems)
-    still = refusal(head_t)
-    if not refusal(base_t) or (still and twice(head_t) >= twice(base_t)):
+    still = _v2_refusal(head_t)
+    if not _v2_refusal(base_t) or (still and _v2_twice(head_t) >= _v2_twice(base_t)):
         return None
-    kept_ids, base_ids = {}, {}
-    for path in (BOARD_STUB, BOARD_V2_ARCHIVE):
-        for t, by in ((head_t, kept_ids), (base_t, base_ids)):
-            for kind, line, detail in _v2_blocks(t.get(path) or "", path == BOARD_STUB):
-                if kind != "text":
-                    by.setdefault(_v2_ident(kind, line), []).append((line, detail))
-    dated, dropped, fails = [], [], []
-    for path in (BOARD_STUB, BOARD_V2_ARCHIVE):
-        base_b, head_b = (_v2_blocks(t.get(path) or "", path == BOARD_STUB) for t in (base_t, head_t))
-        i = j = 0
-        while i < len(base_b) or j < len(head_b):
-            b = base_b[i] if i < len(base_b) else None
-            h = head_b[j] if j < len(head_b) else None
-            if b is not None and b == h:
-                i, j = i + 1, j + 1
-                continue
-            if b and h and b[0] == h[0] == "item" and b[2] == h[2]:
-                bid, bday, bwords = _v2_closed(b[1])
-                hid, hday, hwords = _v2_closed(h[1])
-                if bday is None and hday is not None and hwords == b[1].rstrip() and hid == bid \
-                        and CLEANUP_CLOSED_RE.match(h[1][len(hwords):]):
-                    dated.append((path, b[1], hday, bid))
-                    i, j = i + 1, j + 1
-                    continue
-            if b and h and b[0] != "text" and b[:2] == h[:2] and h[2][:len(b[2])] == b[2]:
-                others = list(base_ids[_v2_ident(b[0], b[1])])
-                others.remove(b[1:])
-                if _v2_notes_alone(h[2][len(b[2]):], others):
-                    i, j = i + 1, j + 1
-                    continue
-            if b and b[0] != "text":
-                ident = _v2_ident(b[0], b[1])
-                bid = ident[1]
-                twins = kept_ids.get(ident) or []
-                lost = _v2_only_in(b, twins) if twins else []
-                if any(_v2_under(k[1], b[1:]) for k in twins):
-                    lost = [w for w in lost if w == "a Decided:"]
-                if lost:
-                    fails.append(f"{bid}: a dropped copy alone holds {' and '.join(lost)}, which dropping it loses")
-                    break
-                if twins:
-                    dropped.append((bid, (b[1], b[2]), twins, b[0]))
-                    i += 1
-                    continue
-            where = f"{path}: " + ((b[1] if b else h[1] if h else "")[:60] + "…")
-            fails.append(f"a change no pre-split cleanup makes ({where})")
-            break
-    if fails:
-        return "fail", fails[0] + " — a cleanup only dates closed lines and drops copies of a kept line (cadence.md §3.4.2)"
+    change = _V2Cleanup(base_t, head_t)
+    why = change.read(BOARD_STUB) or change.read(BOARD_V2_ARCHIVE)
+    if why:
+        return "fail", why + " — a cleanup only dates closed lines and drops copies of a kept line (cadence.md §3.4.2)"
+    dated, dropped = change.dated, change.dropped
     first = _v2_first_seen(root, old, {line for _, line, _, _ in dated})
     for _path, line, day, iid in dated:
-        days = first.get(line)
-        if not days:
-            return "fail", f"{iid}: the commit that wrote its line is not in {old[:7]}'s history, so its date cannot be checked"
-        it = (lb.parse_closed_items(line) or [None])[0]
-        own = sorted({d for d in DAY_RE.findall(lb.CLOSED_ITEM_RE.match(line).group("text")) if lb._real_day(d)}
-                     - {iid[:10] if iid else None, str(getattr(it, "due", None) or "")})  # its own Added and Due days are no evidence
-        added = iid[:10] if iid else None
-        named = {d for d in own if d <= max(days) and (added is None or d >= added)}
-        if day not in days | named:
-            return "fail", (f"{iid}: dated Closed: {day}, but its close is on record on {'/'.join(sorted(days))} "
-                            f"and names {', '.join(own) or 'no day'} — a cleanup dates a close by its evidence (cadence.md §3.4.2)")
-    def differs(gone: tuple[str, tuple[str, ...]], kept: tuple[str, tuple[str, ...]]) -> str:
-        """Where a dropped copy and the one kept first part: each one's text around that point."""
-        a, k = "\n".join([gone[0], *gone[1]]), "\n".join([kept[0], *kept[1]])
-        p = next((x for x in range(min(len(a), len(k))) if a[x] != k[x]), min(len(a), len(k)))
-        cut = max(0, p - 25)
-
-        def show(s: str) -> str:
-            return ("…" if cut else "") + s[cut:p + 45].replace("\n", " ⏎ ")
-        return f"dropped «{show(a)}», kept «{show(k)}»"
-    odd = [(i, differs(gone, twins[0])) for i, gone, twins, _ in dropped if gone not in twins]
+        if why := _v2_date_problem(first, old, line, day, iid):
+            return "fail", why
+    odd = [(i, _v2_differs(gone, twins[0])) for i, gone, twins, _ in dropped if gone not in twins]
     n_open = sum(kind == "open" for *_, kind in dropped)
     msg = (f"a pre-split cleanup of the v2 board: {len(dated)} close(s) dated, {len(dropped) - n_open} closed copy(ies) of a "
            "kept id dropped" + (f", {n_open} open copy(ies) of a kept open line dropped" if n_open else "")
@@ -3219,49 +3405,35 @@ def _board_taken_out(root: str, old: str, new: str, is_open: bool) -> tuple[str,
     return "pass", f"a moved repo takes its board out whole, no item open: {len(shut)} closed one(s) stay in git's history (cadence.md §3.4.10)"
 
 
-@_base_fetched("na", "pass")
-def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
-    """TD-206, cadence §3.4: the board row. On a PR that changes the board, each item's net change across it —
-    an open PR's merge-base against its head, a merged PR's merge commit against its parent — by the writers'
-    rules (board_change_problems), items paired by id (ledgerboard v3.0, TD-263). A change across the board's
-    split (a v2 file at the base, the directory at the head) reads the base as its split gives it. A board still
-    a v2 file at the head is not replayed: open, the row fails (split first); merged, a ⚠. A moved repo that takes its
-    board out whole is _board_taken_out()'s to judge. A hard failure."""
-    files = pr.get("files") or []
-    if other := _untouched("board", pr, root, board_path, "the PR does not change the board"):
-        return other
-    if not root:
-        return row("board", "unknown", "no clone to read the board's change from")
+def _v2_board_row(pr: dict[str, Any]) -> dict[str, Any]:
+    """The row of a PR that leaves the board a v2 file, and is no pre-split cleanup of it."""
+    what = ("the board is a v2 file (docs/user_attention.md) at the head: ledgerboard v3.0's writers write none, "
+            "so its change is not replayed")
+    if pr["state"] == "merged":
+        return row("board", "pass", f"⚠ {what} (merged before the board's split)")
+    return row("board", "fail", f"{what} — split it first (ledgerboard's board.py split; cadence.md §3.3, §3.4.2)")
+
+
+def _board_ends(pr: dict[str, Any], root: str) -> tuple[str, str, dict[str, str], dict[str, str]] | str:
+    """(the two commits a PR's board is read at, its tree at each), or why they cannot be read."""
     old, new, why = pr_ends(pr, root)
     if why or old is None or new is None:
-        return row("board", "unknown", why or "no base or no head commit to read the board at")
+        return why or "no base or no head commit to read the board at"
     gone = _files_gone(root, old, new, BOARD_DIR + "/")
     if gone is None:
-        return row("board", "unknown", f"git cannot say which board files went between {old[:7]} and {new[:7]}")
-    read = [*files, *gone, *_twins_of(root, new, gone)]
+        return f"git cannot say which board files went between {old[:7]} and {new[:7]}"
+    read = [*(pr.get("files") or []), *gone, *_twins_of(root, new, gone)]
     base_t, head_t = _board_tree(root, old, read), _board_tree(root, new, read)
     if base_t is None or head_t is None:
-        return row("board", "unknown", f"the board at {old[:7]} or {new[:7]} is unreadable")
-    if taken := _board_taken_out(root, old, new, pr["state"] != "merged"):
-        return row("board", *taken)
-    base, head = board_of(base_t), board_of(head_t)
-    if head.form == "file" and base.form == "file":
-        got = v2_cleanup(root, old, base_t, head_t, files)
-        if got is not None:
-            return row("board", *got)
-    if head.form == "file":
-        what = ("the board is a v2 file (docs/user_attention.md) at the head: ledgerboard v3.0's writers write none, "
-                "so its change is not replayed")
-        if pr["state"] == "merged":
-            return row("board", "pass", f"⚠ {what} (merged before the board's split)")
-        return row("board", "fail", f"{what} — split it first (ledgerboard's board.py split; cadence.md §3.3, §3.4.2)")
-    odd = [m for f in files if f.startswith(BOARD_DIR + "/") and (m := _board_rel_problem(f[len(BOARD_DIR) + 1:]))]
-    if odd:
-        return row("board", "fail", "; ".join(odd[:3]))
-    split = base.form == "file"
-    base = _as_v3(base, base_t)
-    if base is None:
-        return row("board", "unknown", f"the v2 board at {old[:7]} does not split (ledgerboard split_board())")
+        return f"the board at {old[:7]} or {new[:7]} is unreadable"
+    return old, new, base_t, head_t
+
+
+def _board_replayed(root: str, new: str, was: tuple[Any, dict[str, str]], now: tuple[Any, dict[str, str]],  # Boards
+                    split: bool) -> dict[str, Any]:
+    """The row of a change between two boards read as v3's, ``was`` and ``now`` each a board and its tree. ``split``: the
+    base's is a v2 file's split."""
+    (base, base_t), (head, head_t) = was, now
     moved = moved_at(root, new)
     asking = _asking_tree(root, new) if moved else None
     if moved and asking is None:
@@ -3281,6 +3453,38 @@ def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: 
     return row("board", "pass", "every changed item file is one the writers would write"
                + (" (the board split from its v2 file)" if split else "")
                + (f" — ℹ {'; '.join(infos)}" if infos else ""))
+
+
+@_base_fetched("na", "pass")
+def row_board(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
+    """TD-206, cadence §3.4: the board row. On a PR that changes the board, each item's net change across it —
+    an open PR's merge-base against its head, a merged PR's merge commit against its parent — by the writers'
+    rules (board_change_problems), items paired by id (ledgerboard v3.0, TD-263). A change across the board's
+    split (a v2 file at the base, the directory at the head) reads the base as its split gives it. A board still
+    a v2 file at the head is not replayed: open, the row fails (split first); merged, a ⚠. A moved repo that takes its
+    board out whole is _board_taken_out()'s to judge. A hard failure."""
+    files = pr.get("files") or []
+    if other := _untouched("board", pr, root, board_path, "the PR does not change the board"):
+        return other
+    if not root:
+        return row("board", "unknown", "no clone to read the board's change from")
+    ends = _board_ends(pr, root)
+    if isinstance(ends, str):
+        return row("board", "unknown", ends)
+    old, new, base_t, head_t = ends
+    if taken := _board_taken_out(root, old, new, pr["state"] != "merged"):
+        return row("board", *taken)
+    base, head = board_of(base_t), board_of(head_t)
+    if head.form == "file":
+        got = v2_cleanup(root, old, base_t, head_t, files) if base.form == "file" else None
+        return row("board", *got) if got is not None else _v2_board_row(pr)
+    odd = [m for f in files if f.startswith(BOARD_DIR + "/") and (m := _board_rel_problem(f[len(BOARD_DIR) + 1:]))]
+    if odd:
+        return row("board", "fail", "; ".join(odd[:3]))
+    as_v3 = _as_v3(base, base_t)
+    if as_v3 is None:
+        return row("board", "unknown", f"the v2 board at {old[:7]} does not split (ledgerboard split_board())")
+    return _board_replayed(root, new, (as_v3, base_t), (head, head_t), base.form == "file")
 
 
 class _DocsTree(dict):
@@ -3678,13 +3882,88 @@ def row_reach(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
     return _reach_judged(pr, root)
 
 
+def _build_entry(root: str, old: str, new: str, n: int) -> str:
+    """The text of the build's entry at the base, else as the PR adds it (never the PR's edit of one); "" where neither
+    has it."""
+    for rev in (old, new):
+        for p in (f"{LEDGER_DIR}/{d}{x}" for d in ("", "archive/") for x in _ids().file_names(n, _ids().here())):
+            entry = _show(root, rev, p)
+            if entry is not None:
+                return entry
+    return ""
+
+
+def _design_go(root: str, old: str, title: str, entry: str) -> tuple[str, str, str]:
+    """("note" | "bad" | "by", its words, who the Go is by where it is "by") of the design that the build ``entry``, named
+    ``title``, is part of, its review record read at ``old``."""
+    m = re.search(PART_OF_RE.format(_ids().ID), entry, re.M)
+    if not m:
+        return "note", f"{title} is part of no design", ""
+    num = _ids().number(m[1])
+    d = _ids().spell(num, _ids().prefix(m[1]))
+    rec = next(filter(None, (_show(root, old, f"{REVIEWS_DIR}/{x}") for x in _ids().file_names(num, _ids().here()))), None)
+    if rec is None:
+        return "note", f"design {d} has no review record", ""
+    head = {k.lower(): v for k, v in RECORD_LINE_RE.findall(rec)}
+    if "reach" not in head:
+        return "note", f"design {d}'s record has no Reach: line (it predates TD-281)", ""
+    go_by = (head.get("go by") or "").strip()
+    who = (go_by.split() or [""])[0].strip("*_`.,;:")
+    if not who or who.lower() in ("judge", "pending", "none"):
+        return "bad", f"design {d}'s Go is by {go_by or 'nobody yet (no Go by: line)'}", ""
+    return "by", f"design {d}'s Go is by {who}", who
+
+
+def _who_may_go(root: str, old: str) -> tuple[list[str] | None, str]:
+    """(the people on the `People:` line at ``old``, or None where there is none to read; what holds that line)."""
+    tree = _asking_tree(root, old)
+    board = board_of(tree) if tree is not None else None
+    return _lb().board_people(board) if board else None, "ledger" if moved_at(root, old) else "board"
+
+
+def _designs_go(root: str, old: str, new: str, named: dict[int, str]) -> tuple[list[str], list[str], list[str], str]:
+    """(what is said of the designs the ``named`` builds are part of; each whose Go is no person's; each whose Go names
+    someone there is no People: line to check against; what holds that line)."""
+    notes, bad, unverified = [], [], []
+    asked: tuple[list[str] | None, str] | None = None   # read once, where a Go names someone
+    for n in sorted(named):
+        kind, words, who = _design_go(root, old, named[n], _build_entry(root, old, new, n))
+        if kind != "by":
+            (bad if kind == "bad" else notes).append(words)
+            continue
+        asked = asked or _who_may_go(root, old)
+        people, where = asked
+        if people is None:
+            unverified.append(f"{words}, and the base has no {where} People: line to check the name against")
+        elif who.lower() not in {p.lower() for p in people}:
+            bad.append(f"{words}, who is not on the {where}'s People: ({', '.join(people)})")
+        else:
+            notes.append(words)
+    return notes, bad, unverified, asked[1] if asked else "board"
+
+
+def _reach_row(pr: dict[str, Any], hit: list[str], notes: list[str], bad: list[str], unverified: list[str], where: str) -> dict[str, Any]:
+    """The row of a PR that changes the far-reaching files ``hit``, by what _designs_go() found."""
+    shown = ", ".join(hit[:3]) + (f" and {len(hit) - 3} more" if len(hit) > 3 else "")
+    if unverified and not bad:
+        what = f"{shown} far-reaching; " + "; ".join(unverified)
+        if pr["state"] == "merged":
+            return row("reach", "pass", f"⚠ {what}")
+        return row("reach", "unknown", f"{what} — add People: to the {where}, or the person merges this build (cadence.md §3.4.7)")
+    if not bad:
+        return row("reach", "na" if not any("Go is by" in x for x in notes) else "pass",
+                   f"{shown} far-reaching; " + "; ".join(notes))
+    what = f"{shown} far-reaching (the base's [far-reaching]), and " + "; ".join(bad)
+    if pr["state"] == "merged":
+        return row("reach", "pass", f"⚠ {what}: merged — the person merges such a build")
+    return row("reach", "fail", f"{what}: the person reads and merges this build, never a session (cadence.md §3.4.7)")
+
+
 @_base_fetched("na", "pass", docs_only=False)
-def _reach_judged(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # noqa: C901  [cadence-baseline: C901]
+def _reach_judged(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     """row_reach() of a PR that names an entry and changes a file: each thing it reads is the base's (TD-501)."""
     import fnmatch
     files = pr.get("files") or []
-    named = title_entries(pr)
-    tds = sorted(named)
     if not root:
         return row("reach", "unknown", "no clone to read the base from")
     old, new, why = _ends_as_it_stands(pr, root)
@@ -3703,60 +3982,7 @@ def _reach_judged(pr: dict[str, Any], root: str | None) -> dict[str, Any]:  # no
     hit = [f for f in dict.fromkeys([*files, *gone]) if any(fnmatch.fnmatch(f, g) for g in globs)]
     if not hit:
         return row("reach", "na", "the PR changes no far-reaching path")
-    people, notes, bad, unverified = None, [], [], []
-    board, where = None, "board"
-    for n in tds:
-        entry = None
-        for rev in (old, new):   # the build's entry at the base, else as the PR adds it (never the PR's edit of one)
-            for p in (f"{LEDGER_DIR}/{d}{x}" for d in ("", "archive/") for x in _ids().file_names(n, _ids().here())):
-                entry = _show(root, rev, p)
-                if entry is not None:
-                    break
-            if entry is not None:
-                break
-        m = re.search(PART_OF_RE.format(_ids().ID), entry or "", re.M)
-        if not m:
-            notes.append(f"{named[n]} is part of no design")
-            continue
-        num = _ids().number(m[1])
-        d = _ids().spell(num, _ids().prefix(m[1]))
-        rec = next(filter(None, (_show(root, old, f"{REVIEWS_DIR}/{x}") for x in _ids().file_names(num, _ids().here()))), None)
-        if rec is None:
-            notes.append(f"design {d} has no review record")
-            continue
-        head = {k.lower(): v for k, v in RECORD_LINE_RE.findall(rec)}
-        if "reach" not in head:
-            notes.append(f"design {d}'s record has no Reach: line (it predates TD-281)")
-            continue
-        go_by = (head.get("go by") or "").strip()
-        who = (go_by.split() or [""])[0].strip("*_`.,;:")
-        if not who or who.lower() in ("judge", "pending", "none"):
-            bad.append(f"design {d}'s Go is by {go_by or 'nobody yet (no Go by: line)'}")
-            continue
-        if board is None:
-            tree = _asking_tree(root, old)
-            board = board_of(tree) if tree is not None else False
-            where = "ledger" if moved_at(root, old) else "board"
-            people = _lb().board_people(board) if board else None
-        if people is None:
-            unverified.append(f"design {d}'s Go is by {who}, and the base has no {where} People: line to check the name against")
-        elif who.lower() not in {p.lower() for p in people}:
-            bad.append(f"design {d}'s Go is by {who}, who is not on the {where}'s People: ({', '.join(people)})")
-        else:
-            notes.append(f"design {d}'s Go is by {who}")
-    shown = ", ".join(hit[:3]) + (f" and {len(hit) - 3} more" if len(hit) > 3 else "")
-    if unverified and not bad:
-        what = f"{shown} far-reaching; " + "; ".join(unverified)
-        if pr["state"] == "merged":
-            return row("reach", "pass", f"⚠ {what}")
-        return row("reach", "unknown", f"{what} — add People: to the {where}, or the person merges this build (cadence.md §3.4.7)")
-    if not bad:
-        return row("reach", "na" if not any("Go is by" in x for x in notes) else "pass",
-                   f"{shown} far-reaching; " + "; ".join(notes))
-    what = f"{shown} far-reaching (the base's [far-reaching]), and " + "; ".join(bad)
-    if pr["state"] == "merged":
-        return row("reach", "pass", f"⚠ {what}: merged — the person merges such a build")
-    return row("reach", "fail", f"{what}: the person reads and merges this build, never a session (cadence.md §3.4.7)")
+    return _reach_row(pr, hit, *_designs_go(root, old, new, title_entries(pr)))
 
 
 @_base_fetched("na")   # its pass is read off the head alone
@@ -4253,7 +4479,33 @@ def board_edit_or_review(pr: dict[str, Any], root: str | None) -> dict[str, Any]
     return out
 
 
-def direct_commits(root: str | None, when: str) -> dict[str, Any] | None:  # noqa: C901  [cadence-baseline: C901]
+def _classify_commit(root: str, sha: str, parents: str, subject: str) -> tuple[str, str]:
+    """(class, detail) of a commit no PR made: classify_direct()'s, or what its parents or its own review line say."""
+    no_forge = FORGE is not None and FORGE.name == "none"
+    review = body_review(root, sha) if no_forge else None
+    if len(parents.split()) > 1:
+        return "fail", "a merge commit no PR made"
+    if review:
+        verdict_, rest = review
+        if verdict_ == "BLOCK":
+            return "fail", f"its cadence-review: line says BLOCK{rest}"
+        return "reviewed", f"cadence-review: {verdict_}{rest} in the commit body (no forge, §4.9)"
+    # a submodule moved is a change too, whatever .gitmodules says to ignore
+    names = git(["diff-tree", "--no-commit-id", "--name-only", "--ignore-submodules=none", "-r", "-z", sha], cwd=root)
+    if names is None:
+        return "fail", "files unreadable"
+    cls, detail = classify_direct(root, sha, subject, [f for f in names.split("\0") if f])
+    if cls == "fail" and no_forge:
+        word = odd_verdict(git(["log", "-1", "--format=%b", sha], cwd=root) or "")
+        detail += (
+            f"; its cadence-review: line says {word}: the verdict is SHIP, FIXED or BLOCK (no forge, §4.9)"
+            if word
+            else "; no cadence-review: line in its body (no forge, §4.9)"
+        )
+    return cls, detail
+
+
+def direct_commits(root: str | None, when: str) -> dict[str, Any] | None:
     """Every first-parent commit on the default branch since `when` that no PR made,
     classified. None when there is no clone to read (the section is then n/a)."""
     if not root:
@@ -4275,29 +4527,7 @@ def direct_commits(root: str | None, when: str) -> dict[str, Any] | None:  # noq
         # also covers a merge past its limit) a subject carrying the backend's PR marker
         if not parents or (FORGE or F.GitHub).subject_re.search(subject) or sha in _PR_MERGE_SHAS:
             continue  # a root commit, or a PR's merge
-        review = body_review(root, sha) if FORGE is not None and FORGE.name == "none" else None
-        if len(parents.split()) > 1:
-            cls, detail = "fail", "a merge commit no PR made"
-        elif review:
-            verdict_, rest = review
-            if verdict_ == "BLOCK":
-                cls, detail = "fail", f"its cadence-review: line says BLOCK{rest}"
-            else:
-                cls, detail = "reviewed", f"cadence-review: {verdict_}{rest} in the commit body (no forge, §4.9)"
-        else:
-            # a submodule moved is a change too, whatever .gitmodules says to ignore
-            names = git(["diff-tree", "--no-commit-id", "--name-only", "--ignore-submodules=none", "-r", "-z", sha], cwd=root)
-            if names is None:
-                cls, detail = "fail", "files unreadable"
-            else:
-                cls, detail = classify_direct(root, sha, subject, [f for f in names.split("\0") if f])
-                if cls == "fail" and FORGE is not None and FORGE.name == "none":
-                    word = odd_verdict(git(["log", "-1", "--format=%b", sha], cwd=root) or "")
-                    detail += (
-                        f"; its cadence-review: line says {word}: the verdict is SHIP, FIXED or BLOCK (no forge, §4.9)"
-                        if word
-                        else "; no cadence-review: line in its body (no forge, §4.9)"
-                    )
+        cls, detail = _classify_commit(root, sha, parents, subject)
         commits.append({"sha": sha[:7], "subject": subject, "class": cls,
                         "status": "fail" if cls == "fail" else "pass", "detail": detail})
     status = "fail" if any(c["status"] == "fail" for c in commits) else "pass"
@@ -4318,7 +4548,31 @@ def body_review(root: str, sha: str) -> tuple[str, str] | None:
     return hits[-1].group("verdict").upper(), hits[-1].group("rest").strip(" ·-")
 
 
-def merged_outside(root: str | None, results: list[dict[str, Any]]) -> dict[str, Any] | None:  # noqa: C901  [cadence-baseline: C901]
+def _merged_by(log: str) -> tuple[dict[str, tuple[int, bool]], tuple[int, str] | None]:
+    """({sha: (its index, newest first; whether it carries a `Merged-by:`)}, (index, sha) of the oldest that does, or None)
+    of merged_outside()'s ``git log``."""
+    order, cutoff = {}, None
+    for i, rec in enumerate(r for r in log.split("\x1e") if r.strip()):
+        sha, _, value = rec.strip("\n").partition("\0")
+        order[sha] = (i, bool(value.strip()))
+        if value.strip():
+            cutoff = (i, sha)
+    return order, cutoff
+
+
+def _outside_kind(res: dict[str, Any], where: tuple[int, bool] | None, cutoff: int) -> str | None:
+    """Which of merged_outside()'s lists a merged PR belongs on, its commit at ``where`` in _merged_by()'s order, or None."""
+    if where is None:
+        return "unreadable"
+    idx, has = where
+    if idx > cutoff:
+        return "before"
+    if has:
+        return None
+    return "tool" if any(r.get("carve_out") for r in res.get("rows", []) if r.get("rule") == "review") else "listed"
+
+
+def merged_outside(root: str | None, results: list[dict[str, Any]]) -> dict[str, Any] | None:
     """TD-234 (TD-177's design 4): the window's merged PRs whose squash commit carries no
     `Merged-by:` — merged around the procedure's step 5 line (the web UI, a bare forge merge command, a
     session on an older pin; git cannot say which). A detector, never a verdict. Only merges after
@@ -4336,33 +4590,18 @@ def merged_outside(root: str | None, results: list[dict[str, Any]]) -> dict[str,
     if log is None:
         out["error"] = f"git log {ref} failed"
         return out
-    order, cutoff = {}, None   # sha -> index, newest first; cutoff: the oldest with a Merged-by
-    for i, rec in enumerate(r for r in log.split("\x1e") if r.strip()):
-        sha, _, value = rec.strip("\n").partition("\0")
-        order[sha] = (i, bool(value.strip()))
-        if value.strip():
-            cutoff = (i, sha)
+    order, cutoff = _merged_by(log)
     if cutoff is None:
         return out
     out["cutoff"] = cutoff[1][:7]
     for res in results:
         if res.get("state") != "MERGED":
             continue
-        sha = res.get("merge_sha") or ""
-        where = order.get(sha)
-        if where is None:
-            out["unreadable"].append(res["pr"])
-            continue
-        idx, has = where
-        if idx > cutoff[0]:
+        kind = _outside_kind(res, order.get(res.get("merge_sha") or ""), cutoff[0])
+        if kind == "before":
             out["before"] += 1
-            continue
-        if has:
-            continue
-        if any(r.get("carve_out") for r in res.get("rows", []) if r.get("rule") == "review"):
-            out["tool"].append(res["pr"])
-        else:
-            out["listed"].append(res["pr"])
+        elif kind:
+            out[kind].append(res["pr"])
     return out
 
 
@@ -4607,7 +4846,7 @@ def gate_file(res: dict[str, Any], code: int) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--pr", type=int)
@@ -4626,63 +4865,149 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     ap.add_argument("--host-config", metavar="FILE",
                     help="the host file for the host-log checks a gate sweep's lifts are read again by (default: "
                          "host-log.toml in the machine-scope directory, as event_checks.py reads it)")
-    args = ap.parse_args(argv)
-    global HOST_CONFIG  # noqa: PLW0603 — one run's setting, as FORGE is
-    HOST_CONFIG = args.host_config
+    return ap
+
+
+def _usage_refused(args: argparse.Namespace) -> bool:
+    """Whether the flags cannot be run together, or --trailers' file cannot be emptied; said."""
     if args.trailers is not None:
         # every run empties FILE first, so a stale gate file never outlives the run that replaced it
         try:
             write_whole(args.trailers, "")
         except OSError as e:
             print(f"CANNOT CHECK: --trailers {args.trailers}: {e}", file=sys.stderr)
-            return 2
+            return True
         if not args.pr:
             print("--trailers takes --pr only (a usage error with --branch or --since)", file=sys.stderr)
-            return 2
+            return True
 
     if args.structural and (args.since or args.trailers is not None):
         # a structural pass judges no CI, so it never feeds a merge's trailers; the week is judged whole
         print("--structural takes --pr or --branch, and never --trailers or --since", file=sys.stderr)
-        return 2
+        return True
 
     if args.expect is not None and args.since:
         print("--expect takes --pr or --branch, never --since", file=sys.stderr)
-        return 2
+        return True
+    return False
 
-    root = repo_root()
+
+def _forge_refused(args: argparse.Namespace, root: str | None) -> bool:
+    """Whether this repo's forge cannot be asked, or not for --since's window; said."""
     unread = load_forge(root)
     if unread:  # before the CLI check: gh is not the reason a GitLab origin cannot be read
         print(f"CANNOT CHECK: {unread}", file=sys.stderr)
-        return 2
+        return True
     gone = FORGE.missing()
     if gone:
         print(f"CANNOT CHECK: {gone}", file=sys.stderr)
-        return 2
+        return True
     if args.since:
         try:
             since_date(args.since)
         except ValueError as e:
             print(f"bad --since: {e}", file=sys.stderr)
-            return 2
+            return True
+    return False
+
+
+def _judge_prs(args: argparse.Namespace, root: str | None) -> list[dict[str, Any]] | None:
+    """Each PR's result, or None, said, where one cannot be checked."""
     expect, wait = None, 0.0
     if args.expect is not None:
         try:
             expect, wait = F.expected_head(root or ".", args.expect), F.head_wait()
         except ValueError as e:
             print(f"CANNOT CHECK: {e}", file=sys.stderr)
-            return 2
+            return None
     try:
         numbers = select_prs(args)
-        results = [check_pr(n, root, STRUCTURAL if args.structural else None, expect, wait, bool(args.since)) for n in numbers]
+        return [check_pr(n, root, STRUCTURAL if args.structural else None, expect, wait, bool(args.since)) for n in numbers]
     except (GhError, F.ForgeUnreadable) as e:
         print(f"CANNOT CHECK: {e}", file=sys.stderr)
-        return 2
+        return None
     except Exception as e:  # noqa: BLE001 — malformed gh output, a missing field: cannot check (2), never a verdict (1)
         print(f"CANNOT CHECK: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+def _overall(results: list[dict[str, Any]], direct: dict[str, Any] | None, truncated: bool) -> str:
+    """The run's verdict: pass, fail, unknown, or none for an empty window."""
+    dstat = direct["status"] if direct else None
+    if any(r["verdict"] == "fail" for r in results) or dstat == "fail":
+        return "fail"
+    if dstat == "unknown":  # before "none": an unreadable history is not an empty window
+        return "unknown"
+    if not results and not (direct and direct["commits"]):
+        return "none"
+    if truncated or any(r["verdict"] == "unknown" for r in results):
+        return "unknown"
+    return "pass"
+
+
+def _print_json(args: argparse.Namespace, results: list[dict[str, Any]], overall: str, direct: dict[str, Any] | None,
+                outside: dict[str, Any] | None, truncated: bool) -> None:
+    acked, (layers, _) = acknowledged(results), layers_report()
+    out = {"prs": results, "verdict": overall}
+    if args.structural:
+        out["structural"] = list(STRUCTURAL) if all(judged(r) for r in results) else []
+    if args.since:
+        out["direct"] = direct
+        out["merged_outside"] = outside["listed"] if outside else []
+        out["outside"] = outside
+    if truncated:
+        out["truncated"] = SINCE_LIMIT
+    if acked:
+        out["acknowledged"] = acked
+    if layers.get("error") or layers.get("layers"):
+        out["layers"] = layers
+    print(json.dumps(out, indent=1))
+
+
+def _print_report(args: argparse.Namespace, results: list[dict[str, Any]], overall: str, direct: dict[str, Any] | None,
+                  outside: dict[str, Any] | None, truncated: bool) -> None:
+    acked, (layers, layer_line) = acknowledged(results), layers_report()
+    print_text(results)
+    if args.structural and all(judged(r) for r in results):
+        print(f"structural rows only ({', '.join(STRUCTURAL)}): "
+              + ("fix the fails before spending a precheck" if overall == "fail" else
+                 "now precheck.py, then the full check — this verdict merges nothing"))
+    if not results:
+        print("no PRs in the window")
+    if args.since:
+        print_direct(direct)
+        print_outside(outside)
+    if acked:
+        nfail = sum(r["verdict"] == "fail" for r in results)
+        print(
+            f"ACKNOWLEDGED: {len(acked)} of {nfail} failing PR(s) fail only on a late review "
+            f"already on record ({', '.join(f'#{n}' for n in acked)}) — nothing to act on there"
+        )
+    said = layer_line(layers) if layer_line else (f"layers: not read — {layers['error']}" if layers.get("error") else "")
+    if said:
+        print(said)
+    if truncated:
+        print(
+            f"TRUNCATED: the window returned {SINCE_LIMIT} PRs, the list limit — "
+            "older merges in it were not checked; narrow --since"
+        )
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    global HOST_CONFIG  # noqa: PLW0603 — one run's setting, as FORGE is
+    HOST_CONFIG = args.host_config
+    if _usage_refused(args):
+        return 2
+    root = repo_root()
+    if _forge_refused(args, root):
+        return 2
+    results = _judge_prs(args, root)
+    if results is None:
         return 2
     # A window that filled the list may have lost PRs past the limit: say so, and never
     # let the verdict read as a clean week (it was not all checked).
-    truncated = bool(args.since) and len(numbers) >= SINCE_LIMIT
+    truncated = bool(args.since) and len(results) >= SINCE_LIMIT
     # TD-040: the window's commits that no PR made — the carve-outs' audit
     direct = None
     if args.since:
@@ -4694,58 +5019,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         with _lb().prefixed(names):
             direct = direct_commits(root, since_date(args.since))
     outside = merged_outside(root, results) if args.since else None   # TD-234: never moves the verdict
-    dstat = direct["status"] if direct else None
-    overall = "pass"
-    if any(r["verdict"] == "fail" for r in results) or dstat == "fail":
-        overall = "fail"
-    elif dstat == "unknown":  # before "none": an unreadable history is not an empty window
-        overall = "unknown"
-    elif not results and not (direct and direct["commits"]):
-        overall = "none"
-    elif truncated or dstat == "unknown" or any(r["verdict"] == "unknown" for r in results):
-        overall = "unknown"
-    acked = acknowledged(results)
-    layers, layer_line = layers_report()
-    if args.json:
-        out = {"prs": results, "verdict": overall}
-        if args.structural:
-            out["structural"] = list(STRUCTURAL) if all(judged(r) for r in results) else []
-        if args.since:
-            out["direct"] = direct
-            out["merged_outside"] = outside["listed"] if outside else []
-            out["outside"] = outside
-        if truncated:
-            out["truncated"] = SINCE_LIMIT
-        if acked:
-            out["acknowledged"] = acked
-        if layers.get("error") or layers.get("layers"):
-            out["layers"] = layers
-        print(json.dumps(out, indent=1))
-    else:
-        print_text(results)
-        if args.structural and all(judged(r) for r in results):
-            print(f"structural rows only ({', '.join(STRUCTURAL)}): "
-                  + ("fix the fails before spending a precheck" if overall == "fail" else
-                     "now precheck.py, then the full check — this verdict merges nothing"))
-        if not results:
-            print("no PRs in the window")
-        if args.since:
-            print_direct(direct)
-            print_outside(outside)
-        if acked:
-            nfail = sum(r["verdict"] == "fail" for r in results)
-            print(
-                f"ACKNOWLEDGED: {len(acked)} of {nfail} failing PR(s) fail only on a late review "
-                f"already on record ({', '.join(f'#{n}' for n in acked)}) — nothing to act on there"
-            )
-        said = layer_line(layers) if layer_line else (f"layers: not read — {layers['error']}" if layers.get("error") else "")
-        if said:
-            print(said)
-        if truncated:
-            print(
-                f"TRUNCATED: the window returned {SINCE_LIMIT} PRs, the list limit — "
-                "older merges in it were not checked; narrow --since"
-            )
+    overall = _overall(results, direct, truncated)
+    (_print_json if args.json else _print_report)(args, results, overall, direct, outside, truncated)
     code = {"pass": 0, "fail": 1, "none": 2, "unknown": 3}[overall]
     if args.trailers is not None and results:
         # last, after the output: a run that fails before here leaves FILE empty, never a

@@ -1241,7 +1241,7 @@ class _SplitLinks(NamedTuple):
             if new != body and not os.access(f, os.W_OK):
                 print(f"ledger: --split: {f.relative_to(root)}: not writable — repoint its links into the v1 files by hand", file=sys.stderr)
             elif new != body:
-                    out.append((f, new))
+                out.append((f, new))
         return out
 
 
@@ -3727,7 +3727,7 @@ def _check_mode(a: argparse.Namespace, ledger: Path, archive: Path, v2: bool, io
                 text: str, arch: str) -> int:
     """``--check``, with ``--since`` or without."""
     rank_text = io[1](LB.rank_path(str(ledger)))  # None: no rank file, every entry's key is its implicit one
-    old = None
+    old, since = None, []
     if a.since is not None:
         then = _since_texts(ledger, a.since, None if v2 else archive)
         if isinstance(then, int):
@@ -3741,8 +3741,7 @@ def _check_mode(a: argparse.Namespace, ledger: Path, archive: Path, v2: bool, io
     # `adopt` (which runs it) never refuses a repo for one; --since, the writers and the ledger row refuse it
     recs += [r if a.since is not None else dict(r, level="info", text="ℹ" + r["text"][1:])
              for r in ungated_flags(text, arch, old)]
-    if a.since is not None:
-        recs += since
+    recs += since
     errors = [r for r in recs if r["level"] == "error"]
     if a.json:
         print(json.dumps({"flags": recs, "errors": len(errors)}, indent=2, ensure_ascii=False))
