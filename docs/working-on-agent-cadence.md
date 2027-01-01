@@ -79,8 +79,8 @@ basedpyright (TD-448), which takes about 30 seconds. `tests/test_lint.sh` runs i
 
 - Both tools must be on `PATH`, best at the versions `docs/lint-baseline.json` names, which judged the record. With no basedpyright `lint.py` says
   *not checked* and the line that installs it, and exits 2.
-- An old fault is marked on its line, `# noqa: … [cadence-baseline: …]`, and the old type errors are in `docs/lint-types.json`. Neither is ever
-  written by hand. The type checker's settings are in `pyrightconfig.json`.
+- An old fault is marked on its line, `# noqa: … [cadence-baseline: …]`, and never by hand. No old type error is left, so there is no
+  `docs/lint-types.json` to record them (TD-533). The type checker's settings are in `pyrightconfig.json`.
 
 ## Documents
 

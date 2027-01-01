@@ -43,6 +43,18 @@ take()    { (cd "$1" && shift && python3 "$NEXT" "$@" 2>"$TMP/err"); }
 
 O="$TMP/o"; W="$TMP/w"; mkrepo "$O" "$W"
 
+# 0. TD-533: an origin with no counter is an empty map of takes, never None, which its callers read as a failure
+out=$(python3 - "$DC/files/scripts" "$W" <<'PY' 2>&1
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import ledger_next_id as X
+takes, why = X.counter_takes(Path(sys.argv[2]))
+print(type(takes).__name__, takes, takes.all, repr(why))
+PY
+)
+[ "$out" = "Takes {} [] ''" ] && ok "0 no counter: an empty Takes, and no why" || bad "0 $out"
+
 # 1. the first take: no counter yet — one above the ledger's highest (unpadded ids read as numbers)
 out=$(take "$W"); rc=$?
 [ "$rc" = 0 ] && [ "$out" = TD-125 ] && [ "$(last "$O")" = 125 ] \
