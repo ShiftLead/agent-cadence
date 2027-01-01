@@ -454,16 +454,17 @@ cp "$NB/grok-main.py" "$TMP/tooldir/leader"
 (cd "$TMP/tooldir" && PIDFILE="$TMP/gp5" exec timeout 300 "$NB/grok" leader list) & GP5=$!
 started "$TMP/gp1" "$TMP/gp2" "$TMP/gp3" "$TMP/gp4" "$TMP/gp5"
 # gl [pid]: with a pid, that process's command line is read as a leader's. A real grok on the host adds its own home, whose
-# rows are not this run's, and may be a leader: only the fixture's count
+# rows are not this run's, and may be a leader: only the fixture's count, any of its stand-ins read as a leader among them
 cat > "$TMP/gl.py" <<'PY'
 import sys, agent_sessions as A
 tmp, led = sys.argv[1], [int(p) for p in sys.argv[2:]]
+mine = [int(open(f"{tmp}/gp{i}").read()) for i in range(1, 6)]
 argv = A._grok_argv
 A._grok_argv = lambda pid: ["grok", "agent", "leader"] if pid in led else argv(pid)
 s = A.live()
 def ours(b):
     if "a leader (pid" in b:
-        return any(f"(pid {p})" in b for p in led)
+        return any(f"(pid {p})" in b for p in mine)
     return "active_sessions.json" not in b or tmp in b
 print(sorted((x["tool"], x["cwd"]) for x in s.items if x["tool"] == "grok" and x["cwd"].startswith(tmp)), "|", [b for b in s.blind if ours(b)])
 PY
