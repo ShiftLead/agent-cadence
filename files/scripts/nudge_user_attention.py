@@ -695,7 +695,59 @@ def _git_out(root: Path, *args: str) -> tuple[int, str]:
     return r.returncode, r.stdout.decode(errors="replace").strip()
 
 
-def staleness_line(board: Path | None) -> str | None:  # noqa: C901  [cadence-baseline: C901]
+def _behind_in_clone(root: Path, tip: str, ref: str) -> tuple[bool, str | None]:
+    """(whether the upstream clone at ``root`` can tell, the line when the pin ``ref`` is behind its ``tip``)."""
+    rc, upstream = _git_out(root, "log", "-1", "--format=%H", tip, "--", *PAYLOAD_PATHS)
+    if rc != 0 or not upstream or _git_out(root, "cat-file", "-e", f"{ref}^{{commit}}")[0] != 0:
+        return False, None
+    if _git_out(root, "merge-base", "--is-ancestor", upstream, ref)[0] == 0:
+        return True, None
+    _, n = _git_out(root, "rev-list", "--count", f"{ref}..{tip}", "--", *PAYLOAD_PATHS)
+    return True, (f"🔄 cadence pin behind ({n or '?'} payload commit(s) since the pin {ref[:8]} → "
+                  f"upstream {upstream[:8]}): move it with an `agent-cadence bump` PR in this repo.")
+
+
+def _moved_at_remote(url: str, ref: str) -> str | None:
+    """The fallback's line, where the remote's HEAD is not the pin ``ref``."""
+    r = subprocess.run(
+        ["git", "ls-remote", url, "HEAD"],
+        check=False,
+        capture_output=True,
+        timeout=5,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+    )
+    if r.returncode != 0 or not r.stdout:
+        return None
+    head = r.stdout.split()[0].decode("ascii", errors="replace")
+    if head == ref:
+        return None
+    return (
+        f"🔄 cadence upstream moved (pin {ref[:8]} → upstream {head[:8]}) — possibly only files "
+        f"outside the payload; `agent-cadence bump` with no argument lists what is new."
+    )
+
+
+def _staleness(docs: Path) -> str | None:
+    """staleness_line()'s answer for the repo whose docs/ is ``docs``, a failure raised."""
+    pin = _read_pin(docs / "cadence.toml")
+    if pin is None:
+        if (docs / "cadence-sync.lock").is_file():
+            return ("🔄 this repo still carries synced cadence copies (docs/cadence-sync.lock), and "
+                    "nothing syncs them any more: `sync.sh --pin <repo>` moves it to a pin (TD-129).")
+        return None
+    source, ref = pin
+    url = _normalize_source_url(source)
+    if url is None:
+        return None
+    clone = _fresh_upstream_clone(url)
+    if clone is not None:
+        told, line = _behind_in_clone(*clone, ref)
+        if told:
+            return line
+    return _moved_at_remote(url, ref)
+
+
+def staleness_line(board: Path | None) -> str | None:
     """One extra report line if the board repo runs an older cadence than upstream holds.
 
     `board` is `Path | None` because a roster repo may have no board at all, and two of the
@@ -723,42 +775,7 @@ def staleness_line(board: Path | None) -> str | None:  # noqa: C901  [cadence-ba
     if board is None:
         return None
     try:
-        pin = _read_pin(board.parent / "cadence.toml")
-        if pin is None:
-            if (board.parent / "cadence-sync.lock").is_file():
-                return ("🔄 this repo still carries synced cadence copies (docs/cadence-sync.lock), and "
-                        "nothing syncs them any more: `sync.sh --pin <repo>` moves it to a pin (TD-129).")
-            return None
-        source, ref = pin
-        url = _normalize_source_url(source)
-        if url is None:
-            return None
-        clone = _fresh_upstream_clone(url)
-        if clone is not None:
-            root, tip = clone
-            rc, upstream = _git_out(root, "log", "-1", "--format=%H", tip, "--", *PAYLOAD_PATHS)
-            if rc == 0 and upstream and _git_out(root, "cat-file", "-e", f"{ref}^{{commit}}")[0] == 0:
-                if _git_out(root, "merge-base", "--is-ancestor", upstream, ref)[0] == 0:
-                    return None
-                _, n = _git_out(root, "rev-list", "--count", f"{ref}..{tip}", "--", *PAYLOAD_PATHS)
-                return (f"🔄 cadence pin behind ({n or '?'} payload commit(s) since the pin {ref[:8]} → "
-                        f"upstream {upstream[:8]}): move it with an `agent-cadence bump` PR in this repo.")
-        r = subprocess.run(
-            ["git", "ls-remote", url, "HEAD"],
-            check=False,
-            capture_output=True,
-            timeout=5,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        )
-        if r.returncode != 0 or not r.stdout:
-            return None
-        head = r.stdout.split()[0].decode("ascii", errors="replace")
-        if head == ref:
-            return None
-        return (
-            f"🔄 cadence upstream moved (pin {ref[:8]} → upstream {head[:8]}) — possibly only files "
-            f"outside the payload; `agent-cadence bump` with no argument lists what is new."
-        )
+        return _staleness(board.parent)
     except (OSError, subprocess.SubprocessError, UnicodeDecodeError, ValueError):
         # The best-effort family the docstring means: the file unreadable (a TOML error is a
         # ValueError), git missing or timing out, a remote that will not answer. Nothing to
@@ -857,14 +874,53 @@ def sweep_mode(meta: str | None) -> str | None:
     return None
 
 
-def sweep_note(content: str, today: date) -> str | None:  # noqa: C901  [cadence-baseline: C901]
+def _civil_date(text: str) -> date | None:
+    """A stamp's date, or None where it names no day of the calendar."""
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date()  # noqa: DTZ007  # local civil dates by design (TD-15)
+    except ValueError:
+        return None
+
+
+def _deep_sweep_note(content: str, today: date, swept_on: date, mode: str | None) -> str | None:
+    """sweep_note()'s second half, once the Swept: stamp (its day and ``mode``) reads healthy: the deep sweep's own
+    warning.
+
+    TD-13: deep coverage has its own slot and threshold. One `Swept:` slot let
+    a quick sweep overwrite the record of the last deep one, so a
+    permanently-quick repo read as fully healthy while the transcript scan —
+    the thing that recovers closed-session work — was deferred forever with
+    no signal. Checked only after the main stamp reads healthy: the more
+    urgent warning wins, and re-running the sweep refreshes both."""
+    deep_on = None
+    dm = SWEEP_DEEP_RE.search(content)
+    if dm is not None:
+        deep_on = _civil_date(dm.group("date"))
+        if deep_on is None:
+            return "⚠ unparseable Swept-deep: header — fix the date or re-run /stranded-work deep"
+        if (today - deep_on).days < -1:
+            return f"⚠ Swept-deep: date is in the future ({dm.group('date')}) — fix the stamp"
+    # A Swept: stamp whose own mode is deep is a deep sweep on record — the
+    # second header only exists to PRESERVE that recency, so its absence next
+    # to a fresh deep-mode stamp (a pre-TD-13 writer) must not warn "never".
+    if mode == "deep" and (deep_on is None or swept_on > deep_on):
+        deep_on = swept_on
+    if deep_on is None:
+        return (f"{NO_DEEP_SWEEP} (quick sweeps only) — the transcript scan that "
+                "recovers closed-session work has not run; run /stranded-work deep (cadence.md §3.10)")
+    if (today - deep_on).days > LIMITS["deep-sweep-every"]:
+        return (f"⚠ last deep sweep {(today - deep_on).days}d ago — quick sweeps since keep the "
+                "board fresh but do not scan transcripts; run /stranded-work deep")
+    return None
+
+
+def sweep_note(content: str, today: date) -> str | None:
     """Staleness warning for the Swept: stamp in ``content``, the board's README.md or a moved ledger's; None when fresh."""
     m = SWEEP_RE.search(content)
     if m is None:
         return "⚠ never swept (no Swept: header) — run /stranded-work in this repo (cadence.md §3.10)"
-    try:
-        swept_on = datetime.strptime(m.group("date"), "%Y-%m-%d").date()  # noqa: DTZ007  # local civil dates by design (TD-15)
-    except ValueError:
+    swept_on = _civil_date(m.group("date"))
+    if swept_on is None:
         return "⚠ unparseable Swept: header — fix the date or re-run /stranded-work"
     age = (today - swept_on).days
     if age < -1:
@@ -880,37 +936,11 @@ def sweep_note(content: str, today: date) -> str | None:  # noqa: C901  [cadence
     # also fixes a missing marker, so the more urgent line is the one to show.
     # A date alone is not a coverage claim — without this, `Swept: <today>` with no
     # mode read as full health, which is the illusion TD-12 exists to remove.
-    if sweep_mode(m.group("meta")) is None:
+    mode = sweep_mode(m.group("meta"))
+    if mode is None:
         return (f"⚠ Swept: {m.group('date')} claims no quick|deep mode — re-run "
                 "/stranded-work so the stamp records the coverage it actually had")
-    # TD-13: deep coverage has its own slot and threshold. One `Swept:` slot let
-    # a quick sweep overwrite the record of the last deep one, so a
-    # permanently-quick repo read as fully healthy while the transcript scan —
-    # the thing that recovers closed-session work — was deferred forever with
-    # no signal. Checked only after the main stamp reads healthy: the more
-    # urgent warning wins, and re-running the sweep refreshes both.
-    deep_on = None
-    dm = SWEEP_DEEP_RE.search(content)
-    if dm is not None:
-        try:
-            deep_on = datetime.strptime(dm.group("date"), "%Y-%m-%d").date()  # noqa: DTZ007  # local civil dates by design (TD-15)
-        except ValueError:
-            return "⚠ unparseable Swept-deep: header — fix the date or re-run /stranded-work deep"
-        deep_age = (today - deep_on).days
-        if deep_age < -1:
-            return f"⚠ Swept-deep: date is in the future ({dm.group('date')}) — fix the stamp"
-    # A Swept: stamp whose own mode is deep is a deep sweep on record — the
-    # second header only exists to PRESERVE that recency, so its absence next
-    # to a fresh deep-mode stamp (a pre-TD-13 writer) must not warn "never".
-    if sweep_mode(m.group("meta")) == "deep" and (deep_on is None or swept_on > deep_on):
-        deep_on = swept_on
-    if deep_on is None:
-        return (f"{NO_DEEP_SWEEP} (quick sweeps only) — the transcript scan that "
-                "recovers closed-session work has not run; run /stranded-work deep (cadence.md §3.10)")
-    if (today - deep_on).days > LIMITS["deep-sweep-every"]:
-        return (f"⚠ last deep sweep {(today - deep_on).days}d ago — quick sweeps since keep the "
-                "board fresh but do not scan transcripts; run /stranded-work deep")
-    return None
+    return _deep_sweep_note(content, today, swept_on, mode)
 
 
 NO_DEEP_SWEEP = "⚠ no deep sweep on record"
@@ -1127,7 +1157,121 @@ def default_branch(root: Path, run: Callable[[list[str]], subprocess.CompletedPr
     return "main"
 
 
-def _fetch_board(root: Path, board: Path, deadline: float | None = None) -> FetchResult:  # noqa: C901  [cadence-baseline: C901]
+class _OriginBoard:
+    """One repo's board, here and at its origin, each git call under _fetch_board()'s limits."""
+
+    def __init__(self, root: Path, deadline: float | None) -> None:
+        self.root, self.deadline = root, deadline
+        self.env = {
+            **os.environ,
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=5",
+        }
+
+    def git(self, args: list[str], cap: float) -> subprocess.CompletedProcess:
+        # Every call — the network fetch AND the local show/merge-base calls —
+        # is clipped to the remaining aggregate deadline, so a wedged .git
+        # cannot push --due-only past its budget any more than a dead remote can.
+        timeout = cap
+        if self.deadline is not None:
+            timeout = min(timeout, self.deadline - time.monotonic())
+            if timeout <= 0.05:
+                raise subprocess.TimeoutExpired(args, 0)
+        return subprocess.run(["git", "-C", str(self.root), *args],
+                              check=False, capture_output=True, timeout=timeout, env=self.env)
+
+    def snapshot(self, ref: str, rels: list[str]) -> dict[str, str]:
+        """{path: blob sha} of every file of the board at ``ref``: its file (or stub), a v2 archive, and each file
+        under a v3 board's directory (v3.0, TD-263: a directory board is compared whole, never by its stub).
+        Without --full-tree, git reads and prints the paths from ``root``, as local_snapshot() does: ``root`` may
+        lie below the repo's top, and --full-tree then names the board at the top, another one (TD-369)."""
+        r = self.git(["ls-tree", "-r", ref, "--", *rels], 10)
+        if r.returncode != 0:
+            return {}
+        out: dict[str, str] = {}
+        for ln in r.stdout.decode("utf-8", errors="replace").splitlines():
+            meta, _, path = ln.partition("\t")
+            parts = meta.split()
+            if len(parts) == 3 and parts[1] == "blob":
+                out[path] = parts[2]
+        return out
+
+    def local_snapshot(self, rels: list[str]) -> dict[str, str]:
+        """The working tree's files of the board, as snapshot() lists a ref's (git's blob sha of each)."""
+        out: dict[str, str] = {}
+        for rel in rels:
+            p = self.root / rel
+            files = [p] if p.is_file() else sorted(q for q in p.rglob("*") if q.is_file()) if p.is_dir() else []
+            for f in files:
+                data = f.read_bytes()
+                out[f.relative_to(self.root).as_posix()] = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()  # noqa: S324  # git's object id, not a security hash
+        return out
+
+    def board_at(self, ref: str, rel: str, snap: dict[str, str]) -> Board:
+        """The board at ``ref`` through load_board(), its ls from the snapshot's paths, its reads by blob."""
+        def ls(path: str) -> list[str] | None:
+            pre = path.rstrip("/") + "/"
+            names = {k[len(pre):].split("/", 1)[0] + ("/" if "/" in k[len(pre):] else "") for k in snap if k.startswith(pre)}
+            return sorted(names) if names else None
+
+        def read(path: str) -> str | None:
+            sha = snap.get(path)
+            if sha is None:
+                return None
+            r = self.git(["cat-file", "blob", sha], 10)
+            return r.stdout.decode("utf-8", errors="replace") if r.returncode == 0 else None
+        return load_board(rel, ls, read)
+
+    def fetch(self, branch: str) -> str | None:
+        """Fetches the default branch alone; why it failed, or None.
+        TD-044: only the default branch, and never --prune — this is a reader; it must
+        not delete remote-tracking refs as a side effect. A clone with no ref for the
+        default yet gets a plain fetch (still unpruned) so it can learn one."""
+        have = self.git(["rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}"], 10).returncode == 0
+        timeout = FETCH_TIMEOUT
+        if self.deadline is not None:  # the SIGTERM grace comes out of the budget, not on top of it
+            timeout = min(timeout, self.deadline - time.monotonic() - FETCH_TERM_GRACE)
+            if timeout <= 0.05:
+                raise subprocess.TimeoutExpired("git fetch", 0)
+        # an explicit refspec: `fetch origin <branch>` updates only FETCH_HEAD where
+        # remote.origin.fetch is narrowed, and the compare would read a stale ref as current
+        r = run_graceful(["git", "-C", str(self.root), "fetch", "-q", "--no-prune", "origin",
+                          *([f"+refs/heads/{branch}:refs/remotes/origin/{branch}"] if have else [])],
+                         timeout, self.env)
+        if r.returncode == 0:
+            return None
+        err = r.stderr.decode("utf-8", errors="replace").strip().splitlines()
+        return err[-1] if err else "git fetch failed"
+
+    def compare(self, board: Path, ref: str) -> FetchResult:
+        """The three-way compare of _fetch_board()'s text, at ``ref`` once fetched."""
+        root = self.root
+        rel = (board.relative_to(root) if board.is_relative_to(root) else Path("docs/user_attention.md")).as_posix()
+        stem = rel[:-3] if rel.endswith(".md") else rel
+        rels = [rel, f"{stem}_archive.md", stem] if rel.endswith(".md") else [rel]
+        origin = self.snapshot(ref, rels)
+        if not origin:
+            return FetchResult(f"fetched; no board at {ref}", case="none")
+        local = self.local_snapshot(rels)
+        if origin == local:
+            return FetchResult(f"fetched; board matches {ref}", case="matches")
+        mb = self.git(["merge-base", "HEAD", ref], 10)
+        if mb.returncode != 0:
+            return FetchResult(f"fetched; board DIFFERS from {ref} (no common history to compare) — pull/push; showing local",
+                               case="unrelated")
+        base = self.snapshot(mb.stdout.decode().strip(), rels)
+        if local == base:
+            return FetchResult(
+                f"fetched; local clone is behind — showing {ref}'s board (pull to catch up)",
+                content=self.board_at(ref, rel, origin), source=ref, case="behind")
+        if origin == base:
+            return FetchResult(f"fetched; board DIFFERS from {ref} (local edits not pushed) — push for the cross-machine view",
+                               case="local")
+        return FetchResult(f"fetched; board DIFFERS from {ref} (both sides changed) — pull/push; showing local",
+                           case="both")
+
+
+def _fetch_board(root: Path, board: Path, deadline: float | None = None) -> FetchResult:
     """Opt-in origin comparison for one repo; NEVER hangs, never raises.
 
     Mandatory hang-proofing (plan P2.5): GIT_TERMINAL_PROMPT=0 + BatchMode ssh
@@ -1153,110 +1297,13 @@ def _fetch_board(root: Path, board: Path, deadline: float | None = None) -> Fetc
     Reading origin's blob never mutates the clone beyond the fetch itself — a
     report must not fast-forward repos it is only inspecting.
     """
-    env = {
-        **os.environ,
-        "GIT_TERMINAL_PROMPT": "0",
-        "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=5",
-    }
-
-    def git(args: list[str], cap: float) -> subprocess.CompletedProcess:
-        # Every call — the network fetch AND the local show/merge-base calls —
-        # is clipped to the remaining aggregate deadline, so a wedged .git
-        # cannot push --due-only past its budget any more than a dead remote can.
-        timeout = cap
-        if deadline is not None:
-            timeout = min(timeout, deadline - time.monotonic())
-            if timeout <= 0.05:
-                raise subprocess.TimeoutExpired(args, 0)
-        return subprocess.run(["git", "-C", str(root), *args],
-                              check=False, capture_output=True, timeout=timeout, env=env)
-
-    def snapshot(ref: str, rels: list[str]) -> dict[str, str]:
-        """{path: blob sha} of every file of the board at ``ref``: its file (or stub), a v2 archive, and each file
-        under a v3 board's directory (v3.0, TD-263: a directory board is compared whole, never by its stub).
-        Without --full-tree, git reads and prints the paths from ``root``, as local_snapshot() does: ``root`` may
-        lie below the repo's top, and --full-tree then names the board at the top, another one (TD-369)."""
-        r = git(["ls-tree", "-r", ref, "--", *rels], 10)
-        if r.returncode != 0:
-            return {}
-        out: dict[str, str] = {}
-        for ln in r.stdout.decode("utf-8", errors="replace").splitlines():
-            meta, _, path = ln.partition("\t")
-            parts = meta.split()
-            if len(parts) == 3 and parts[1] == "blob":
-                out[path] = parts[2]
-        return out
-
-    def local_snapshot(rels: list[str]) -> dict[str, str]:
-        """The working tree's files of the board, as snapshot() lists a ref's (git's blob sha of each)."""
-        out: dict[str, str] = {}
-        for rel in rels:
-            p = root / rel
-            files = [p] if p.is_file() else sorted(q for q in p.rglob("*") if q.is_file()) if p.is_dir() else []
-            for f in files:
-                data = f.read_bytes()
-                out[f.relative_to(root).as_posix()] = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()  # noqa: S324  # git's object id, not a security hash
-        return out
-
-    def board_at(ref: str, rel: str, snap: dict[str, str]) -> Board:
-        """The board at ``ref`` through load_board(), its ls from the snapshot's paths, its reads by blob."""
-        def ls(path: str) -> list[str] | None:
-            pre = path.rstrip("/") + "/"
-            names = {k[len(pre):].split("/", 1)[0] + ("/" if "/" in k[len(pre):] else "") for k in snap if k.startswith(pre)}
-            return sorted(names) if names else None
-
-        def read(path: str) -> str | None:
-            sha = snap.get(path)
-            if sha is None:
-                return None
-            r = git(["cat-file", "blob", sha], 10)
-            return r.stdout.decode("utf-8", errors="replace") if r.returncode == 0 else None
-        return load_board(rel, ls, read)
-
+    boards = _OriginBoard(root, deadline)
     try:
-        # TD-044: only the default branch, and never --prune — this is a reader; it must
-        # not delete remote-tracking refs as a side effect. A clone with no ref for the
-        # default yet gets a plain fetch (still unpruned) so it can learn one.
-        branch = default_branch(root, run=lambda a: git(a, 10))
-        have = git(["rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}"], 10).returncode == 0
-        timeout = FETCH_TIMEOUT
-        if deadline is not None:  # the SIGTERM grace comes out of the budget, not on top of it
-            timeout = min(timeout, deadline - time.monotonic() - FETCH_TERM_GRACE)
-            if timeout <= 0.05:
-                raise subprocess.TimeoutExpired("git fetch", 0)
-        # an explicit refspec: `fetch origin <branch>` updates only FETCH_HEAD where
-        # remote.origin.fetch is narrowed, and the compare would read a stale ref as current
-        r = run_graceful(["git", "-C", str(root), "fetch", "-q", "--no-prune", "origin",
-                          *([f"+refs/heads/{branch}:refs/remotes/origin/{branch}"] if have else [])],
-                         timeout, env)
-        if r.returncode != 0:
-            err = r.stderr.decode("utf-8", errors="replace").strip().splitlines()
-            why = err[-1] if err else "git fetch failed"
+        branch = default_branch(root, run=lambda a: boards.git(a, 10))
+        why = boards.fetch(branch)
+        if why is not None:
             return FetchResult(f"fetch skipped ({why})", why=why)
-        ref = f"origin/{branch}"
-        rel = (board.relative_to(root) if board.is_relative_to(root) else Path("docs/user_attention.md")).as_posix()
-        stem = rel[:-3] if rel.endswith(".md") else rel
-        rels = [rel, f"{stem}_archive.md", stem] if rel.endswith(".md") else [rel]
-        origin = snapshot(ref, rels)
-        if not origin:
-            return FetchResult(f"fetched; no board at {ref}", case="none")
-        local = local_snapshot(rels)
-        if origin == local:
-            return FetchResult(f"fetched; board matches {ref}", case="matches")
-        mb = git(["merge-base", "HEAD", ref], 10)
-        if mb.returncode != 0:
-            return FetchResult(f"fetched; board DIFFERS from {ref} (no common history to compare) — pull/push; showing local",
-                               case="unrelated")
-        base = snapshot(mb.stdout.decode().strip(), rels)
-        if local == base:
-            return FetchResult(
-                f"fetched; local clone is behind — showing {ref}'s board (pull to catch up)",
-                content=board_at(ref, rel, origin), source=ref, case="behind")
-        if origin == base:
-            return FetchResult(f"fetched; board DIFFERS from {ref} (local edits not pushed) — push for the cross-machine view",
-                               case="local")
-        return FetchResult(f"fetched; board DIFFERS from {ref} (both sides changed) — pull/push; showing local",
-                           case="both")
+        return boards.compare(board, f"origin/{branch}")
     except subprocess.TimeoutExpired:
         if deadline is not None and time.monotonic() >= deadline - FETCH_TERM_GRACE - 0.05:
             return FetchResult("fetch skipped (budget exhausted)", why="budget exhausted")
@@ -1326,7 +1373,49 @@ def _read_remote_filter() -> tuple[dict[str, dict], list[str]]:
     return hosts, elsewhere
 
 
-def open_pr_lines(root: Path, deadline: float | None) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
+def _last_verdict(pr: dict) -> str | None:
+    """The review verdict its comments leave standing, or None.
+    A `cadence-review:` counts only from someone with a say in the repo, since comments come from anyone who can
+    open a PR. Its verdict may sit on any line, the last one counting (TD-087)."""
+    verdicts = []
+    for c in pr.get("comments") or []:
+        if not c.get("trusted"):
+            continue
+        hits = re.findall(r"^[ \t]*cadence-review:[ \t]*(SHIP|FIXED|BLOCK)\b",
+                          c.get("body") or "", re.I | re.M)
+        if hits:
+            verdicts.append(hits[-1].upper())
+    return verdicts[-1] if verdicts else None
+
+
+def _old_pr(root: Path, forge: "GitHub | GitLab", pr: dict, deadline: float | None) -> tuple[int, str] | None:
+    """(its age in days, its line) of a pull request open pr-stale-days or longer; None for a younger one, a draft,
+    or one with no readable date."""
+    if F is None or pr.get("draft"):
+        return None            # a draft is work in progress, not parked work
+    try:
+        created = datetime.fromisoformat(pr["created_at"].replace("Z", "+00:00"))
+    except (KeyError, ValueError, AttributeError):
+        return None
+    age = (datetime.now(timezone.utc) - created).days
+    if age < LIMITS["pr-stale-days"]:
+        return None
+    verdict = _last_verdict(pr)
+    mark = f", reviewed {verdict} — unmerged" if verdict else ""
+    # TD-114: a PR whose changes all landed by another PR reads like any stale one, and a
+    # session had to diff it to find nothing to merge (shiftlead#1728). Local git, bounded
+    # by what is left of the budget; "cannot tell" says nothing.
+    left = 5.0 if deadline is None else min(5.0, deadline - time.monotonic())
+    if left > 0.5 and F.nothing_left(root, pr.get("base"), pr.get("head_sha"), left):
+        mark = ", nothing left to merge — close it as superseded"
+    # This text lands in every session's context (TD-051), and titles come from anyone who can
+    # open a PR: a title is one line of plain words, clipped.
+    title = " ".join("".join(ch if ch.isprintable() else " " for ch in str(pr.get("title") or "")).split())
+    num = forge.ref(pr["number"]) if isinstance(pr.get("number"), int) else "?"   # #N, or GitLab's !N
+    return age, f"  • {num} {title[:100]} ({age}d open{mark})"
+
+
+def open_pr_lines(root: Path, deadline: float | None) -> list[str]:
     """TD-052: the SessionStart line's other half — this repo's open PRs older than
     pr-stale-days (its repo's key, TD-134), a reviewed-but-unmerged one marked as such (the highest-value case:
     PR #89 sat seven days reviewed FIXED and nothing said so), and one with nothing left to
@@ -1349,40 +1438,7 @@ def open_pr_lines(root: Path, deadline: float | None) -> list[str]:  # noqa: C90
         prs = forge.open_prs(30, timeout)
     except (F.ForgeUnreadable, OSError, ValueError, TypeError):
         return []
-    now = datetime.now(timezone.utc)
-    old = []
-    for pr in prs:
-        if pr.get("draft"):
-            continue            # a draft is work in progress, not parked work
-        try:
-            created = datetime.fromisoformat(pr["created_at"].replace("Z", "+00:00"))
-        except (KeyError, ValueError, AttributeError):
-            continue
-        age = (now - created).days
-        if age < LIMITS["pr-stale-days"]:
-            continue
-        # This text lands in every session's context (TD-051), and titles and comments come
-        # from anyone who can open a PR: a title is one line of plain words, clipped, and a
-        # `cadence-review:` counts only from someone with a say in the repo.
-        # Its verdict may sit on any line, the last one counting (TD-087).
-        verdicts = []
-        for c in pr.get("comments") or []:
-            if not c.get("trusted"):
-                continue
-            hits = re.findall(r"^[ \t]*cadence-review:[ \t]*(SHIP|FIXED|BLOCK)\b",
-                              c.get("body") or "", re.I | re.M)
-            if hits:
-                verdicts.append(hits[-1].upper())
-        mark = f", reviewed {verdicts[-1]} — unmerged" if verdicts else ""
-        # TD-114: a PR whose changes all landed by another PR reads like any stale one, and a
-        # session had to diff it to find nothing to merge (shiftlead#1728). Local git, bounded
-        # by what is left of the budget; "cannot tell" says nothing.
-        left = 5.0 if deadline is None else min(5.0, deadline - time.monotonic())
-        if left > 0.5 and F.nothing_left(root, pr.get("base"), pr.get("head_sha"), left):
-            mark = ", nothing left to merge — close it as superseded"
-        title = " ".join("".join(ch if ch.isprintable() else " " for ch in str(pr.get("title") or "")).split())
-        num = forge.ref(pr["number"]) if isinstance(pr.get("number"), int) else "?"   # #N, or GitLab's !N
-        old.append((age, f"  • {num} {title[:100]} ({age}d open{mark})"))
+    old = [o for o in (_old_pr(root, forge, pr, deadline) for pr in prs) if o is not None]
     if not old:
         return []
     old.sort(key=lambda p: -p[0])
@@ -1429,7 +1485,25 @@ def _no_auto_delete() -> set[str]:
     return out
 
 
-def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadence-baseline: C901]
+def _settings_off(want: dict, got: dict) -> list[str] | None:
+    """Each setting of ``want`` that ``got``, the forge's JSON, has otherwise; None where one cannot be read."""
+    off = []
+    for name, value in want.items():
+        have = got.get(name)
+        # Not readable here: GitHub reads a non-admin's as null, GitLab leaves the key out (its
+        # squash template is null until set, which is drift) — cannot say, so say nothing.
+        if name not in got or (have is None and isinstance(value, bool)):
+            return None
+        if have == value:
+            continue
+        if isinstance(value, bool):
+            off.append(f"{name} {'on' if have else 'off'}")
+        else:
+            off.append(f"{name} {'unset' if have is None or F is None else F.show(have)}")
+    return off
+
+
+def settings_line(root: Path, spent: dict) -> str | None:
     """One "⚙ repo settings" line when the repo's merge settings (GitHub's, or GitLab's since
     TD-104), or a public GitHub repo's secret scanning, disagree with the cadence; None when they agree, there is no origin, or the forge
     cannot answer (offline, unauthenticated, a non-admin cannot see them) — never a guess,
@@ -1456,16 +1530,9 @@ def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadenc
         got = json.loads(out)
     except ValueError:
         return None
-    off = []
-    for name, value in want.items():
-        have = got.get(name)
-        # Not readable here: GitHub reads a non-admin's as null, GitLab leaves the key out (its
-        # squash template is null until set, which is drift) — cannot say, so say nothing.
-        if name not in got or (have is None and isinstance(value, bool)):
-            return None
-        if have != value:
-            off.append(f"{name} {'on' if have else 'off'}" if isinstance(value, bool)
-                       else f"{name} {'unset' if have is None else F.show(have)}")
+    off = _settings_off(want, got)
+    if off is None:
+        return None
     # GitLab's automatic rebase (TD-469): one its JSON does not show adds nothing.
     off += [f"{r.name} off" for r in forge.merge_scans(got) if r.state == "drift"]
     # A public repo's secret scanning, judged from the JSON already read (TD-372). An unreadable one adds
