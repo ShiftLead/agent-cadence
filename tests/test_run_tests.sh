@@ -117,7 +117,8 @@ for clock in utc local; do
     PATH="$B:$PATH" run "$V"
     [ $rc -eq 0 ] && [ "$(runs)" = 2 ] && grep -Eq "^a.sh +1 passed, 0 failed  ok  [0-9]+s  $AGAIN" <<< "$out" \
         && grep -q "^2 suites, 3 passed, 0 failed" <<< "$out" && ! grep -q '^b.sh.*run again' <<< "$out" \
-        && ok "a suite that failed as the $clock day changed is run again, its line says so, and its second run counts" || bad "midnight $clock rc=$rc runs=$(runs): $out"
+        && grep -qx "    first run: FAIL: its date is not today" <<< "$out" \
+        && ok "a suite that failed as the $clock day changed is run again, its line says so with what failed first, and its second run counts" || bad "midnight $clock rc=$rc runs=$(runs): $out"
 done
 on_day; mk "$V" a.sh 'echo run >> "$M/runs"; echo "FAIL: broke it"; echo "1 passed, 1 failed"; exit 1'
 PATH="$B:$PATH" run "$V"
@@ -132,9 +133,18 @@ PATH="$B:$PATH" run "$V"
 on_day; mk "$V" a.sh 'echo run >> "$M/runs"; echo 2030-01-02 > "$M/utc"; echo "1 passed, 0 failed"'
 PATH="$B:$PATH" run "$V"
 [ $rc -eq 0 ] && [ "$(runs)" = 1 ] && ! grep -q "run again" <<< "$out" && ok "a suite that passes as the day changes is not run again" || bad "passes rc=$rc runs=$(runs): $out"
-on_day; mk "$V" a.sh 'echo run >> "$M/runs"; rm "$M/utc"; echo "0 passed, 1 failed"'
+odd=""
+for gone in utc local; do for when in before after; do   # the day not read before the suite, or after it
+    on_day; mv "$M/$gone" "$M/kept"; move='mv "$M/kept" "$M/GONE"'
+    [ $when = before ] || { mv "$M/kept" "$M/$gone"; move='rm "$M/GONE"'; }
+    mk "$V" a.sh 'echo run >> "$M/runs"; '"${move/GONE/$gone}"'; echo "0 passed, 1 failed"'
+    PATH="$B:$PATH" run "$V"
+    [ $rc -eq 1 ] && [ "$(runs)" = 1 ] || odd="$odd [$gone $when rc=$rc runs=$(runs): $out]"
+done; done
+[ -z "$odd" ] && ok "a day that could not be read is no reason to run a suite again" || bad "no day:$odd"
+on_day; mk "$V" a.sh 'echo run >> "$M/runs"; echo 2030-01-02 > "$M/utc"; kill -TERM $PPID; echo "0 passed, 1 failed"'
 PATH="$B:$PATH" run "$V"
-[ $rc -eq 1 ] && [ "$(runs)" = 1 ] && ok "a day that could not be read is no reason to run a suite again" || bad "no day rc=$rc runs=$(runs): $out"
+[ $rc -eq 1 ] && [ "$(runs)" = 1 ] && ok "no suite is run again once its worker was told to stop" || bad "told to stop rc=$rc runs=$(runs): $out"
 rm -rf "$M"; mkdir -p "$M"
 
 # a worker ended from outside: its suite is a failure, not a gap

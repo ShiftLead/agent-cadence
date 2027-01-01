@@ -16,7 +16,7 @@
 # One failure is run again, once: a suite that failed while the day changed, by UTC or by the local
 # clock (TD-530). Such a suite read the date before midnight and the scripts it calls read it after, so
 # it can fail on code that is right. The second run's result counts, whatever it is, and the suite's line
-# says "run again". A suite that fails within one day is never run again.
+# says "run again", with what failed in the first run under it. A suite that fails within one day is never run again.
 #
 # SKIPs read green in a suite's own tally (TD-046), so they are counted here: every line
 # starting "SKIP:" is listed in the summary, and with --strict — or CI set, as GitHub
@@ -152,6 +152,7 @@ summary() {   # $1 = a suite's index, $2 = its exit code, $3 = its seconds, $4 =
         printf '%-40s %s passed, %s failed  %s  %ss%s\n' "$name" "$p" "$f" "$verdict" "$3" "$note"
         # the suite's own FAIL lines, or its tail when it printed none
         [ "$verdict" = ok ] || { grep -E '^FAIL' <<< "$out" || tail -15 <<< "$out"; } | sed 's/^/    /'
+        [ -z "$note" ] || cat "$W/$i/first"
     } > "$W/$i/text"
     grep -E '^SKIP:' <<< "$out" > "$W/$i/skips"
     echo "${verdict%% *} $p $f" > "$W/$i/end"   # last: with it, the others are whole
@@ -189,13 +190,15 @@ worker() {
         t0=$SECONDS
         for note in "" "  (run again: the day changed during its first run, which failed)"; do
             days > "$W/$i/days0" 3>&-
+            [ -z "$over" ] || exit 1
             # no input, as under precheck.py; the pipe waits for whatever still holds the suite's output
             RUN_TESTS_RUN="$W" bash "${suites[i]}" < /dev/null 2>&1 3>&- | { trap '' HUP INT TERM; exec cat > "$W/$i/out" 3>&-; }
             rc=${PIPESTATUS[0]}
             days > "$W/$i/days1" 3>&-
             ( summary "$i" "$rc" $((SECONDS - t0)) "$note" 3>&- )
             verdict=""; read -r verdict _ < "$W/$i/end"
-            [ "$verdict" = FAIL ] && [ -z "$over" ] && day_changed "$i" || break
+            [ "$verdict" = FAIL ] && day_changed "$i" || break
+            sed -n '2,$s/^    /    first run: /p' "$W/$i/text" > "$W/$i/first" 3>&-   # so that what failed is not lost
         done
         echo "$i." >&3 || exit 1   # the dot ends it: see the loop that reads the pipe
     done

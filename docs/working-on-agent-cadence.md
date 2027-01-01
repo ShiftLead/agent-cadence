@@ -55,7 +55,8 @@ fails under `CI=true` or `--strict`. One suite alone is `bash tests/test_p2_repo
 the rest become its arguments.
 
 A file that fails while the day changes, by UTC or by the local clock, is run again once, and its line says *run again*: it read the date
-before midnight and the scripts it calls read it after (TD-530). The second run's result counts. A failure within one day is never run again.
+before midnight and the scripts it calls read it after (TD-530). The second run's result counts, and what failed in the first is
+printed under that line. A failure within one day is never run again.
 
 A test is plain bash and self-contained: `run_tests.sh` runs several at once (TD-352), so it shares no state with another and leaves room
 for a busy machine where it waits on a clock. It overrides `HOME` and `XDG_CONFIG_HOME` and puts a stand-in `gh` on `PATH`, so the real
