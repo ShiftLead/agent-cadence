@@ -13,6 +13,11 @@
 # that none of them is left running alone at the end. A suite that fails only beside others is
 # fixed (its own state, more room for a wait), never run again until it passes.
 #
+# One failure is run again, once: a suite that failed while the day changed, by UTC or by the local
+# clock (TD-530). Such a suite read the date before midnight and the scripts it calls read it after, so
+# it can fail on code that is right. The second run's result counts, whatever it is, and the suite's line
+# says "run again", with what failed in the first run under it. A suite that fails within one day is never run again.
+#
 # SKIPs read green in a suite's own tally (TD-046), so they are counted here: every line
 # starting "SKIP:" is listed in the summary, and with --strict — or CI set, as GitHub
 # Actions sets it — any skip fails the run, because in CI a skipped check is a check that
@@ -134,8 +139,8 @@ stop() {   # $1 = the signal's number. Every step has a limit, so that a stop al
 stop_if_told() { [ "$sig" = 0 ] || stop "$sig"; }
 
 TALLY_RE='([0-9]+) passed, ([0-9]+) failed'
-summary() {   # $1 = a suite's index, $2 = its exit code, $3 = its seconds: what the run prints and counts of it
-    local i="$1" rc="$2" name="${suites[$1]##*/}" out tally p="?" f="?" verdict=ok
+summary() {   # $1 = a suite's index, $2 = its exit code, $3 = its seconds, $4 = what its line says last: what the run prints and counts of it
+    local i="$1" rc="$2" note="$4" name="${suites[$1]##*/}" out tally p="?" f="?" verdict=ok
     out=$(cat "$W/$i/out")
     tally=$(grep -Eo "$TALLY_RE" <<< "$out" | tail -1)
     if [[ "$tally" =~ $TALLY_RE ]]; then p=${BASH_REMATCH[1]}; f=${BASH_REMATCH[2]}; fi
@@ -144,9 +149,10 @@ summary() {   # $1 = a suite's index, $2 = its exit code, $3 = its seconds: what
     elif [ "$rc" != 0 ]; then verdict="FAIL (exit $rc)"
     fi
     {
-        printf '%-40s %s passed, %s failed  %s  %ss\n' "$name" "$p" "$f" "$verdict" "$3"
+        printf '%-40s %s passed, %s failed  %s  %ss%s\n' "$name" "$p" "$f" "$verdict" "$3" "$note"
         # the suite's own FAIL lines, or its tail when it printed none
         [ "$verdict" = ok ] || { grep -E '^FAIL' <<< "$out" || tail -15 <<< "$out"; } | sed 's/^/    /'
+        [ -z "$note" ] || cat "$W/$i/first"
     } > "$W/$i/text"
     grep -E '^SKIP:' <<< "$out" > "$W/$i/skips"
     echo "${verdict%% *} $p $f" > "$W/$i/end"   # last: with it, the others are whole
@@ -168,17 +174,32 @@ W="$d"
 # stop() finds through it: the worker only takes no more suites.
 mkfifo "$W/done" || no_dir
 exec 5<> "$W/done" 4< "$W/done" 3> "$W/done" 5>&-   # 5 only keeps the other two from waiting for each other
+days() { date -u +%F; date +%F; }   # the suites and the scripts read one or the other
+day_changed() {   # $1 = a suite's index: whether the day changed while it ran. A day that was not read is no change
+    local utc0="" local0="" utc1="" local1=""
+    { read -r utc0; read -r local0; } < "$W/$1/days0"
+    { read -r utc1; read -r local1; } < "$W/$1/days1"
+    [ -n "$utc0" ] && [ -n "$local0" ] && [ -n "$utc1" ] && [ -n "$local1" ] && [ "$utc0 $local0" != "$utc1 $local1" ]
+}
 worker() {
-    local i t0 rc over=""
+    local i t0 rc note verdict _ over=""
     trap - EXIT; trap 'over=1' HUP INT TERM
     for i in "${order[@]}"; do
         [ -z "$over" ] || exit 1
         mkdir "$W/$i" 2>/dev/null || continue
         t0=$SECONDS
-        # no input, as under precheck.py; the pipe waits for whatever still holds the suite's output
-        RUN_TESTS_RUN="$W" bash "${suites[i]}" < /dev/null 2>&1 3>&- | { trap '' HUP INT TERM; exec cat > "$W/$i/out" 3>&-; }
-        rc=${PIPESTATUS[0]}
-        ( summary "$i" "$rc" $((SECONDS - t0)) 3>&- )
+        for note in "" "  (run again: the day changed during its first run, which failed)"; do
+            days > "$W/$i/days0" 3>&-
+            [ -z "$over" ] || exit 1
+            # no input, as under precheck.py; the pipe waits for whatever still holds the suite's output
+            RUN_TESTS_RUN="$W" bash "${suites[i]}" < /dev/null 2>&1 3>&- | { trap '' HUP INT TERM; exec cat > "$W/$i/out" 3>&-; }
+            rc=${PIPESTATUS[0]}
+            days > "$W/$i/days1" 3>&-
+            ( summary "$i" "$rc" $((SECONDS - t0)) "$note" 3>&- )
+            verdict=""; read -r verdict _ < "$W/$i/end"
+            [ "$verdict" = FAIL ] && day_changed "$i" || break
+            sed -n '2,$s/^    /    first run: /p' "$W/$i/text" > "$W/$i/first" 3>&-   # so that what failed is not lost
+        done
         echo "$i." >&3 || exit 1   # the dot ends it: see the loop that reads the pipe
     done
 }
