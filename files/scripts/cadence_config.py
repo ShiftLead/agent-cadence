@@ -88,7 +88,7 @@ KEYS = {
     # of days (or items), written as a TOML integer or a string.
     "sweep-every": ("10", "days after the last sweep before the attention report warns it is stale (§3.10)"),
     "deep-sweep-every": ("30", "days after the last deep sweep before the report asks for one (§3.10)"),
-    "pr-stale-days": ("2", "days an open PR may sit before the SessionStart line names it (§3.9)"),
+    "pr-stale-days": ("2", "days an open PR may sit before the SessionStart line names it; a draft, 14 or this where it is longer (§3.9.1)"),
     "escalate-overdue-days": ("14", "days overdue before a board item is ledger material (§3.3)"),
     "board-size-warn": ("15", "open items on a board before the report warns it is too big (§3.3)"),
     "attention-scope": ("own", "the SessionStart attention line: own (this repo's items, a count of the rest) or machine (every repo's) (§3.9, TD-146)"),

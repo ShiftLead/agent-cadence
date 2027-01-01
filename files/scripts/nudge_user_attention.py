@@ -1412,7 +1412,8 @@ def _old_pr(root: Path, forge: "GitHub | GitLab", pr: dict, deadline: float | No
     # by what is left of the budget; "cannot tell" says nothing.
     left = 5.0 if deadline is None else min(5.0, deadline - time.monotonic())
     if left > 0.5 and F.nothing_left(root, pr.get("base"), pr.get("head_sha"), left):
-        mark = ", nothing left to merge — close it as superseded"
+        # a draft is only named: whether to close it is its owner's call (TD-546)
+        mark = ", nothing left to merge" + ("" if draft else " — close it as superseded")
     # This text lands in every session's context (TD-051), and titles come from anyone who can
     # open a PR: a title is one line of plain words, clipped.
     title = " ".join("".join(ch if ch.isprintable() else " " for ch in str(pr.get("title") or "")).split())
