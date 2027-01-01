@@ -619,8 +619,9 @@ def _started(pid: int) -> dict:
 GEMINI_PREAMBLE = "<session_context>"  # what opens the user message Gemini CLI writes itself
 
 
-def _str_id(*values: object) -> "str | None":
-    """The first of these that can be a session's id, a string with something in it; None for none (TD-531)."""
+def first_str(*values: object) -> "str | None":
+    """The first of these that is a string with something in it, None for none: how a session's id (TD-531), start time
+    and slug (TD-537) are taken from a file, since a value of another type stops the list of sessions."""
     return next((v for v in values if isinstance(v, str) and v), None)
 
 
@@ -651,7 +652,7 @@ def gemini_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: 
                 if not isinstance(obj, dict):
                     continue
                 if i == 0:
-                    info["id"], info["start"] = _str_id(obj.get("sessionId")), obj.get("startTime")
+                    info["id"], info["start"] = first_str(obj.get("sessionId")), first_str(obj.get("startTime"))
                     last = obj.get("lastUpdated") or last
                     continue
                 patch = obj.get("$set")
@@ -683,8 +684,8 @@ def gemini_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: 
 def gemini_format_note() -> "str | None":
     """TD-050's canary for Gemini CLI (read on 0.64.0, and it updates itself): projects.json
     must be {"projects": {path: slug}}, and the newest settled chat file's first record must
-    carry startTime and a sessionId that is a string, since gemini_scan leaves out a chat
-    with any other. Silent when ~/.gemini has no such file yet."""
+    carry a sessionId and a startTime that are strings, since gemini_scan leaves out a chat
+    with any other id and gives no start for any other time. Silent when ~/.gemini has no such file yet."""
     bad = []
     pj = _gemini_dir("projects.json")
     try:
@@ -706,7 +707,7 @@ def gemini_format_note() -> "str | None":
         try:
             with open(newest, encoding="utf-8", errors="replace") as f:
                 head = json.loads(f.readline())
-            ok = isinstance(head, dict) and _str_id(head.get("sessionId")) is not None and "startTime" in head
+            ok = isinstance(head, dict) and all(first_str(head.get(k)) for k in ("sessionId", "startTime"))
         except (OSError, ValueError):
             ok = False
         if not ok:
@@ -876,8 +877,8 @@ def codex_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C
                 if not isinstance(p, dict):
                     continue
                 if kind == "session_meta":
-                    info["id"] = info["id"] or _str_id(p.get("id"), p.get("session_id"))
-                    info["start"] = info["start"] or p.get("timestamp") or obj.get("timestamp")
+                    info["id"] = info["id"] or first_str(p.get("id"), p.get("session_id"))
+                    info["start"] = info["start"] or first_str(p.get("timestamp"), obj.get("timestamp"))
                 elif kind == "response_item" and p.get("type") == "message":
                     text = _codex_text(p.get("content"))
                     if p.get("role") == "user" and not info["first_user"] and text.strip() \
@@ -919,7 +920,7 @@ def codex_format_note() -> "str | None":
         meta = _codex_head(newest)
     except OSError:
         return None  # unreadable is the store's blind line, not a format change
-    if meta and _str_id(meta.get("id"), meta.get("session_id")) and meta.get("cwd"):
+    if meta and first_str(meta.get("id"), meta.get("session_id")) and meta.get("cwd"):
         return None
     return (f"⚠ Codex's session files have moved on (read on 0.163.0): the newest rollout ({newest}) does not "
             "open with a session_meta record naming its id and cwd — until the scripts are updated, the "
@@ -1217,7 +1218,7 @@ def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-basel
         here = _grok_cwd(root, procs[root])
         named: list[tuple[str, str]] = []  # (id, cwd), each once
         for row in held:
-            sid, cwd = _str_id(row.get("session_id")) or f"grok:{root}", here
+            sid, cwd = first_str(row.get("session_id")) or f"grok:{root}", here
             if isinstance(row.get("cwd"), str) and row["cwd"].startswith("/"):
                 cwd = _codex_key(row["cwd"])
             if (sid, cwd) not in named:

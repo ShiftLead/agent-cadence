@@ -150,9 +150,9 @@ def scan_session(path: Path, chars: int) -> dict | None:  # noqa: C901  [cadence
                     head_budget -= 1
                     obj = _try_json(line)
                     if obj:
-                        info["start"] = info["start"] or obj.get("timestamp")
+                        info["start"] = info["start"] or agent_sessions.first_str(obj.get("timestamp"))
                         info["branch"] = info["branch"] or obj.get("gitBranch")
-                        info["slug"] = info["slug"] or obj.get("slug")
+                        info["slug"] = info["slug"] or agent_sessions.first_str(obj.get("slug"))
                 if '"type":"summary"' in line:
                     obj = obj or _try_json(line)
                     if obj and obj.get("type") == "summary":
@@ -170,7 +170,7 @@ def scan_session(path: Path, chars: int) -> dict | None:  # noqa: C901  [cadence
                 if info["slug"] is None and '"slug":"' in line:
                     obj = obj or _try_json(line)
                     if obj:
-                        info["slug"] = obj.get("slug")
+                        info["slug"] = agent_sessions.first_str(obj.get("slug"))
     except OSError:
         return None
 
