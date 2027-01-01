@@ -2651,7 +2651,7 @@ def _section(run: Report, i: int, totals: Totals, spent: dict) -> str:
     why = ledger_unread_line([(label, lacks)] if (lacks := run.led.unread(i)) else [])
     if why:
         sec.body.append(f"  {why}")
-    sec.body += [f"  ⚠ a threshold setting cannot be read: {p} (cadence.md §9.18.3)" for p in limits_problems]
+    sec.body += [f"  ⚠ a threshold setting cannot be read: {why} (cadence.md §9.18.3)" for why in limits_problems]
     if note and not (moved and board is None):
         sec.body.append(f"  note: {note}")
     fr = run.fetched.get(i)

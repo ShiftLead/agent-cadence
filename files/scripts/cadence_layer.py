@@ -245,9 +245,9 @@ def _read_pinned(d: str, name: str, ref: str) -> dict:
     return {"commit": commit, "text": text}
 
 
-def _read_own(d: str, name: str, in_git: bool, fetch: bool) -> dict:
+def _read_own(path: str, in_git: bool, fetch: bool) -> dict:
     """read()'s fields for one's own layer: its text on disk, and how the clone stands."""
-    path = os.path.join(d, name)
+    d, name = os.path.split(path)
     if not os.path.isfile(path):
         return {"error": "not found" if not os.path.lexists(path) else "not a file"}
     try:
@@ -273,12 +273,13 @@ def read(entry: dict, fetch: bool = True) -> dict:
            "note": "", "text": None, "error": None, "origin": ""}
     if _deadline - time.monotonic() <= 0.5:   # every git call would fail: say why, not a wrong reason
         return {**out, "error": f"the hook's {RUN_BUDGET:.0f} s budget was spent before this layer"}
-    d, name = os.path.split(os.path.expanduser(shown))
+    path = os.path.expanduser(shown)
+    d, name = os.path.split(path)
     if not name:
         return {**out, "error": "not a file (the path ends in /)"}
     in_git = os.path.isdir(d) and git(d, "rev-parse", "--is-inside-work-tree")[1].strip() == "true"
     if not ref:
-        return {**out, **_read_own(d, name, in_git, fetch)}
+        return {**out, **_read_own(path, in_git, fetch)}
     if not in_git:
         return {**out, "error": "not in a git clone, so its pinned ref cannot be read"}
     return {**out, **_read_pinned(d, name, ref)}
