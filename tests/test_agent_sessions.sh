@@ -242,6 +242,9 @@ for v in 5 true '["x"]' '{"a":1}' '""'; do
     grep -q "Gemini CLI's session files have moved on.*$NUMCHAT" <<< "$(hook)" \
         && ok "9k the canary names a newest chat whose id is $v" || bad "9k id $v: $(hook)"
 done
+printf '%s\n' '{"sessionId":"n","startTime":5,"lastUpdated":"'"$NOW"'","kind":"main"}' > "$NUMCHAT"; touch -d '1 minute ago' "$NUMCHAT"
+grep -q "Gemini CLI's session files have moved on.*$NUMCHAT" <<< "$(hook)" \
+    && ok "9l the canary names a newest chat whose start time is a number (TD-537)" || bad "9l: $(hook)"
 rm "$NUMCHAT"
 # live: a process named node running .../bin/gemini, which relaunches itself as a child (the npm
 # shim's pair) — one session, cwd in the main checkout. node here is python3 under that name.
@@ -344,6 +347,38 @@ for v in '5 "66666666-0000-0000-0000-000000000000"' '"" "66666666-0000-0000-0000
         && ok "10o a Codex id and session_id of $v: listed by the first usable one, the canary silent" || bad "10o $v: $out"
 done
 rm "$NUMROLL"
+# TD-537: a past session of any tool whose start time is no string is listed with ? for its start, and a Claude Code one
+# whose slug is no string with no slug, beside a good session, in the text and in the markdown
+RS="$TMP/starts"; GS="$G/tmp/starts"; mkdir -p "$RS" "$GS/chats"; printf '%s' "$RS" > "$GS/.project_root"
+PS="$HOME/.claude/projects/$(PYTHONPATH="$S" python3 -c 'import sys, pathlib, agent_sessions as A; print(A.munge(pathlib.Path(sys.argv[1])))' "$RS")"; mkdir -p "$PS"
+cline() { printf '{"type":"user","timestamp":%s,"gitBranch":"main","slug":%s,"message":{"content":"%s"}}\n' "$1" "$2" "$3"; }
+IDG=a1111111-0000-0000-0000-000000000000; IDC=a2222222-0000-0000-0000-000000000000; IDT=a3333333-0000-0000-0000-000000000000
+IDS=a4444444-0000-0000-0000-000000000000; IDL=a5555555-0000-0000-0000-000000000000; IDOK=a6666666-0000-0000-0000-000000000000
+DAY_HM="${NOW:0:10} ${NOW:11:5}"
+cline "\"$NOW\"" '"good-slug"' "a good session" > "$PS/$IDOK.jsonl"
+for v in 5 true '["x"]' '{"a":1}'; do
+    printf '%s\n' '{"sessionId":"'$IDG'","startTime":'"$v"',"lastUpdated":"'"$NOW"'","kind":"main"}' \
+        '{"type":"user","content":[{"text":"gemini work"}]}' > "$GS/chats/session-s-a1111111.jsonl"
+    printf '%s\n' '{"timestamp":'"$v"',"type":"session_meta","payload":{"id":"'$IDC'","timestamp":'"$v"',"cwd":"'"$RS"'"}}' \
+        '{"timestamp":"'"$NOW"'","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"codex work"}]}}' > "$CS/rollout-$STAMP-$IDC.jsonl"
+    cline "$v" '"start-slug"' "claude work" > "$PS/$IDT.jsonl"
+    cline "\"$NOW\"" "$v" "slug work" > "$PS/$IDS.jsonl"
+    # a slug first met past the 200 lines whose fields are all read is taken at another place, where a nested one leads to it
+    { for _ in {1..201}; do cline "\"$NOW\"" null "late slug work"; done
+      echo '{"type":"x","slug":'"$v"',"was":{"slug":"nested"}}'; } > "$PS/$IDL.jsonl"
+    txt=$(cd "$RS" && CADENCE_AGENTS="claude,gemini,codex" python3 "$S/list_sessions.py" --repo "$RS" 2>&1); rct=$?
+    md=$(cd "$RS" && CADENCE_AGENTS="claude,gemini,codex" python3 "$S/list_sessions.py" --repo "$RS" --format md 2>&1); rcm=$?
+    miss=""
+    for row in "$IDG||?" "$IDC||?" "$IDT|start-slug|?" "$IDS||$DAY_HM" "$IDL||$DAY_HM" "$IDOK|good-slug|$DAY_HM"; do
+        IFS='|' read -r id slug start <<< "$row"
+        grep -A1 "^● $id${slug:+ ($slug)}  \[" <<< "$txt" | grep -qF "  $start → " || miss+=" text:$id"
+        grep -F "| [\`${id:0:8}\`](" <<< "$md" | grep -qF " | ${slug:-—} | $start | " || miss+=" md:$id"
+        grep -qxF "### ${id:0:8}${slug:+ — $slug}" <<< "$md" || miss+=" md-details:$id"
+    done
+    [ "$rct$rcm" = 00 ] && [ -z "$miss" ] && ok "10p a start time or a slug of $v: every session listed, in the text and the markdown" \
+        || bad "10p $v: rc=$rct,$rcm missing:$miss $txt $md"
+done
+rm -r "$GS" "$PS" "$CS/rollout-$STAMP-$IDC.jsonl"
 # live: a process named codex (python3 under that name) holding its rollout open, and a codex
 # child of it (folded in) — the native binary the npm shim starts. One session, its id the rollout's.
 ln -s "$(command -v python3)" "$NB/codex"
