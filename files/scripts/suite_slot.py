@@ -36,9 +36,10 @@ It is written before the first look and rewritten whole (a `.wait-<pid>.tmp` ren
 look, which moves `seen`. The run removes it when its wait ends, but not when SIGTERM, SIGHUP or SIGKILL ends
 the run and nothing in it catches that, so each `take()` first sweeps the directory, once (TD-536): a
 `wait-*` or `.wait-*.tmp` goes when its process is not live, or it holds no readable record, and it was last
-written over 15 s ago. The age spares a waiter this process cannot see (another pid namespace). `status`
-removes nothing. A directory that cannot be made or locked is one warning line, and the run goes
-on uncounted. Stdlib only, but for its sibling `cadence_config.py`, read for one machine setting.
+written over 15 s ago. The age spares a waiter this process cannot see (another pid namespace), but not one
+there that is stopped, or whose older pin writes its file only when its reason changes: that file goes, and
+comes back when the waiter next writes it. `status` removes nothing. A directory that cannot be made or
+locked is one warning line, and the run goes on uncounted. Stdlib only, but for its sibling `cadence_config.py`, read for one machine setting.
 
 Waiters take slots in one order (TD-328), each run's key `(not urgent, since, pid)`: a run is urgent when
 it is interactive — a person waits on it, which is every run unless `CADENCE_SUITE_UNATTENDED=1` is in its

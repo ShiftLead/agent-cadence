@@ -264,7 +264,7 @@ kill $SL; wait $SL 2>/dev/null; rm -f "$CADENCE_SUITE_DIR/wait-$SL"
 kill $HA; wait $HA 2>/dev/null
 
 # 25. a run killed in line leaves its wait file, and the next take() removes it once it is older than STALE (TD-536);
-# a live waiter's and a stopped one's stay however old, and so does a dead one's just written. An old file with no
+# a live waiter's and a stopped one's stay however old, and so does a dead one's written within STALE. An old file with no
 # readable record goes, one that cannot be removed (a directory) stops nothing, and status removes nothing
 echo 1 > "$CADENCE_SUITE_DIR/limit"; rm -f "$CADENCE_SUITE_DIR"/wait-* "$CADENCE_SUITE_DIR"/.wait-* "$TMP/h25"
 hold 90 "$TMP/h25"; HA=$!; waitfor "$TMP/h25"
@@ -272,12 +272,13 @@ waiter K 60; WK=$!; until_n 1; waiter N 60; WN=$!; until_n 2; waiter L 60; WL=$!
 sleep 1   # each has made its first look and sleeps for 60 s: none writes its file again
 kill -9 $WK $WN; wait $WK $WN 2>/dev/null; kill -STOP $WT
 ( cd "$CADENCE_SUITE_DIR" && mkdir wait-0dir && echo '{"pid"' > wait-half && cp "wait-$WK" .wait-999999.tmp && : > .wait-999998.tmp \
-  && : > .wait-999997.tmp && touch -d '-1 minute' wait-0dir wait-half .wait-999999.tmp .wait-999998.tmp "wait-$WK" "wait-$WL" "wait-$WT" \
-  && touch "wait-$WN" )
+  && : > .wait-999997.tmp && touch -d '-20 seconds' wait-0dir wait-half .wait-999999.tmp .wait-999998.tmp "wait-$WK" "wait-$WL" "wait-$WT" )
 left() { ( cd "$CADENCE_SUITE_DIR" && find . -name '*wait-*' -printf '%f\n' | sort | tr '\n' ' ' ); }
 names() { printf '%s\n' "$@" | sort | tr '\n' ' '; }
 all=$(names wait-0dir wait-half .wait-99999{7,8,9}.tmp "wait-$WK" "wait-$WN" "wait-$WL" "wait-$WT")
 before=$(left); py 'import suite_slot as S; S.main(["status"])' > /dev/null; seen=$(left)
+# 7 s and 20 s: on either side of the 15, with room for a busy machine
+touch -d '-7 seconds' "$CADENCE_SUITE_DIR/wait-$WN" "$CADENCE_SUITE_DIR/.wait-999997.tmp"
 out=$(timeout 30 env PYTHONPATH="$SCRIPTS" python3 -c '
 import suite_slot as S
 def sleep(_): raise KeyboardInterrupt
