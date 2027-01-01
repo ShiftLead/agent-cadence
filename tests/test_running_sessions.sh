@@ -245,6 +245,8 @@ while IFS=$'\t' read -r verdict name why; do
 done <<< "$out"
 (cd "$R" && python3 "$S/check_anchor.py" >&- 2>"$TMP/closed") && [ ! -s "$TMP/closed" ] && ok "3k the guard with its output closed ends well" || bad "3k: $(cat "$TMP/closed")"
 [ "${ended:-}" = 1 ] || bad "3j: the cases did not all run"
+out=$(cd "$TMP" && echo '{"session_id":"me","cwd":"'"$R"'"}' | python3 "$S/check_anchor.py" --hook 2>&1)
+has "$out" "ANCHOR CONFLICT: $R already hosts" && ok "3l the directory the hook is given counts, not the one the guard runs in" || bad "3l: $out"
 rm -rf "$HOME/.claude"
 down "$P"; up "$R" bash -c 'echo up > "$UP"; exec sleep 300'
 [ -z "$(hook)" ] && ok "3e a shell in the checkout is no second session" || bad "3e: $(hook)"

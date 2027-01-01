@@ -219,7 +219,8 @@ def _others(seen: agent_sessions.Seen, self_id: str, root: Path) -> list[dict]:
 
 def _hook_input() -> dict:
     """What the SessionStart hook is given, {} where it does not read as an object: the guard then goes by the directory it
-    runs in and knows itself by its process, so that an odd value costs no warning (TD-544)."""
+    runs in and knows itself by its process, so that an odd value costs no warning (TD-544). With no /proc it cannot know
+    itself so, and may name this session as the other one: a warning too many, never one too few."""
     try:
         data = read_json(sys.stdin.read())
     except (ValueError, OSError):
