@@ -432,7 +432,7 @@ def _git(repo: Path, *args: str) -> str:
     """A git command's stdout in repo, or "" when it fails or git is absent."""
     try:
         r = subprocess.run(["git", "-C", str(repo), *args],
-                           capture_output=True, text=True, timeout=10, check=False)
+                           capture_output=True, text=True, errors="surrogateescape", timeout=10, check=False)  # a path need not be UTF-8 (TD-545)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return r.stdout if r.returncode == 0 else ""

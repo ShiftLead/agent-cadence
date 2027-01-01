@@ -93,10 +93,11 @@ _occupancy_git_spent = 0.0
 
 
 def repo_root(cwd: Path, timeout: int = 10) -> Path | None:
+    """The checkout cwd is in, or None. git's output names a path, which need not be UTF-8 (TD-545)."""
     try:
         r = subprocess.run(
             ["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, check=True, timeout=timeout,
+            capture_output=True, text=True, errors="surrogateescape", check=True, timeout=timeout,
         )
         return Path(r.stdout.strip()).resolve()
     except (subprocess.SubprocessError, OSError):
@@ -117,7 +118,7 @@ def repo_root_or_error(cwd: Path, timeout: int = 10) -> "tuple[Path | None, str 
     try:
         r = subprocess.run(
             ["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=timeout, check=False,
+            capture_output=True, text=True, errors="surrogateescape", timeout=timeout, check=False,
             env=GIT_C_LOCALE,
         )
     except subprocess.TimeoutExpired:

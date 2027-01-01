@@ -1236,12 +1236,11 @@ def _grok_roots(procs: dict[int, list[str]]) -> dict[int, list[int]]:
 
 def _grok_named(root: int, here: str, held: list[dict]) -> list[tuple[str, str]]:
     """The (id, cwd) of each session the process ``root`` holds, each once: its rows', and one in ``here``, the
-    directory /proc shows, where no row names that."""
+    directory /proc shows, where no row names that. A row whose own directory is none directory() takes is in ``here`` (TD-545)."""
     named: list[tuple[str, str]] = []
     for row in held:
-        sid, cwd = first_str(row.get("session_id")) or f"grok:{root}", here
-        if isinstance(row.get("cwd"), str) and row["cwd"].startswith("/"):
-            cwd = _codex_key(row["cwd"])
+        sid, given = first_str(row.get("session_id")) or f"grok:{root}", directory(row)
+        cwd = _codex_key(given) if given else here
         if (sid, cwd) not in named:
             named.append((sid, cwd))
     if not held or here and _codex_key(here) not in {cwd for _, cwd in named}:
@@ -1470,8 +1469,8 @@ def started_at(entry: dict) -> "datetime | None":
 
 def directory(entry: dict) -> str:
     """An item's or a registry row's cwd where it is an absolute path, else "": a value of another type, or a string no
-    path can hold (a NUL, half of a surrogate pair), stops whoever asks the disk about it, and a relative one names a
-    different place to each reader (TD-541)."""
+    path can hold (a NUL, half of a surrogate pair that stands for no byte), stops whoever asks the disk about it, and a
+    relative one names a different place to each reader (TD-541)."""
     cwd = first_str(entry.get("cwd")) or ""
     try:
         return cwd if os.path.isabs(cwd) and b"\0" not in os.fsencode(cwd) else ""

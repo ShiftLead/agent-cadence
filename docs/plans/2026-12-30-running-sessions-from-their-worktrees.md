@@ -81,6 +81,7 @@ These need sessions and not any process: a person's shell in the main checkout i
 | a Claude Code process whose directory cannot be read | the register's row for its number and start gives the directory, whoever runs it; with no such row, *cannot see*, naming the process, if it is this user's, and passed over if not | the same |
 | the same for Gemini CLI, Codex or Grok Build | *cannot see*, naming the process, if it is this user's and `agents` lists the tool; a Grok Build row for it is asked first | the same |
 | Grok Build has a leader running, a row that names no running process or cannot be used, or an `active_sessions.json` that cannot be read | *cannot see* if `agents` lists it, as today | the same |
+| a Grok Build row of a running process names no directory a path can hold (TD-545) | the session is taken to be in the directory `/proc` shows for the process | the same |
 | `agents` lists a tool with no backend, or cannot be read | *cannot see*, as today | the same |
 
 **The script sees only part of the processes** when there is a `/proc` and any of these holds:

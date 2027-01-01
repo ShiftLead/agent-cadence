@@ -220,6 +220,9 @@ for v in ('["x"]', '{"a":1}', "7", "null", '""', '"~nosuchuser/x"', '"."', f'"{r
     for sid in ('"odd"', "null"):
         case(f"a directory of {v}, id {sid}", "proc", "ANCHOR CONFLICT", cwd=v, sessionId=sid)
         case(f"a directory of {v}, id {sid}", "no-proc", unseen, cwd=v, sessionId=sid)
+for sid in ('"odd"', "null"):  # a byte that is no UTF-8, which a directory's name may hold and git's answer repeats (TD-545)
+    for how in ("proc", "no-proc"):
+        case(f"a directory with a byte that is no UTF-8, id {sid}", how, "ANCHOR CONFLICT", cwd=f'"{repo}/\\udc80"', sessionId=sid)
 case("this session's own row with a list for its directory", "no-proc", r"^$", cwd='["x"]', sessionId='"me"')
 deep = "[" * 100_000 + "]" * 100_000  # past what json.loads can nest (TD-544)
 case("a pid nested 100000 deep", "proc", r"session registry \(.*\) does not read as a session[^$]*ANCHOR CONFLICT", pid=deep)
@@ -420,6 +423,24 @@ has "$out" "^grok its-row $R/there" && has "$out2" "^grok $P $R/there" && ! has 
 # --- 10) row 5: Grok Build's own lists, for the reaper too
 grow second "$P" "$(start_of "$P")" "$R/elsewhere"
 has "$(ask working)" "^grok $P $R/elsewhere" && ok "10a a session it holds in another directory keeps that one" || bad "10a: $(ask working)"
+# TD-545: a directory no path can hold (a NUL, half of a surrogate pair) in its row: the one /proc shows is taken. One with
+# a byte that is no UTF-8 (\udc80) is a path, and is kept. The guard, the list and the reaper each do their work
+n=0; mkdir -p "$PS"
+printf '{"type":"user","timestamp":"%s","message":{"content":"past work"}}\n' "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > "$PS/bbbbbbbb-0000-0000-0000-000000000000.jsonl"
+for v in "$R/a\\u0000b" "$R/\\ud83d" "$R/\\udc80"; do
+    n=$((n+1)); grow odd-row "$P" "$(start_of "$P")" "$v"
+    out=$(CADENCE_AGENTS="claude,grok" hook)
+    has "$out" "ANCHOR CONFLICT" && has "$out" "grok session odd-row (pid $P" && ! has "$out" "Traceback" \
+        && ok "10c a row's directory of $v: the guard names the session" || bad "10c guard, $v: $out"
+    out=$(cd "$R" && CADENCE_AGENTS="claude,grok" python3 "$S/list_sessions.py" --repo "$R" 2>&1); rc=$?
+    [ "$rc" = 0 ] && has "$out" "^● bbbbbbbb-" && ! has "$out" "Traceback" && ok "10c a row's directory of $v: the list is made" || bad "10c list, $v: rc=$rc $out"
+    landed "odd-grok$n"; out=$(CADENCE_AGENTS="claude,grok" reap)
+    [ ! -d "$T" ] && ! has "$out" "^warn:" && ok "10c a row's directory of $v: the reaper removes a landed worktree" || bad "10c reaper, $v: $out"
+done
+rm -r "$HOME/.claude"
+grow odd-row "$P" "$(start_of "$P")" "$R/a\\u0000b"
+out=$(CADENCE_AGENTS="claude,grok" ask live "hide($P)")
+has "$out" "^blind: grok sessions: the directory of .* (pid $P) cannot be read" && ok "10d and where the process hides its own too: cannot see" || bad "10d: $out"
 f10=0
 blind10() { # <what> <the reason>: for both questions where grok is listed, for neither where it is not
     local q; for q in live working; do
