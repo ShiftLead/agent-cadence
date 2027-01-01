@@ -406,7 +406,7 @@ samples = ["[agent-cadence]", "  [agent-cadence]   # pinned", "[agent-cadence]\r
 for smp in samples:
     g = subprocess.run(["grep", "-qsE", seed.group(1)], input=smp + "\n", text=True).returncode == 0 if seed else None
     check(f"  ... adopt's PIN_HEADER_RE and the hooks' grep agree on {smp!r}", bool(W.PIN_HEADER_RE.search(smp + "\n")) == g, g)
-block = re.search(r'block = \((.*?)\n        after = ', read("launcher/words.py"), re.S)
+block = re.search(r'block = \((.*?)\n    block = ', read("launcher/words.py"), re.S)
 check("adopt writes the header as the hooks detect it", block and '[agent-cadence]\\nsource = ' in block.group(1), block and block.group(1)[-200:])
 
 # --- 0) the registry: parity-pairs.md's table (cadence.md §7.9) names this test on the pairs above

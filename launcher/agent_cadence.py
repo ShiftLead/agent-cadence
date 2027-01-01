@@ -152,63 +152,85 @@ def _remove(path: str) -> None:
             shutil.rmtree(path, ignore_errors=True)
 
 
-def ensure_tree(source: str, ref: str) -> str:  # noqa: C901  [cadence-baseline: C901]
+def _wait_for_lock(lock: int, cache: str) -> None:
+    """Take the cache-wide lock, or refuse once another launcher has held it for LOCK_WAIT."""
+    deadline = time.monotonic() + LOCK_WAIT
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            if time.monotonic() > deadline:
+                raise Refusal(f"another launcher has held {cache}/lock for {LOCK_WAIT}s") from None
+            time.sleep(0.2)
+
+
+def _bare_with(source: str, ref: str, cache: str) -> str:
+    """The source's bare clone in the cache, made or fetched where it does not hold ref yet."""
+    bare = os.path.join(cache, "sources", hashlib.sha256(source.encode()).hexdigest()[:16] + ".git")
+    if not os.path.isdir(bare):
+        tmp = bare + ".tmp"
+        _remove(tmp)
+        _git("clone", "--bare", "--quiet", "--", source, tmp, timeout=NET_TIMEOUT)
+        os.rename(tmp, bare)
+    if _git("--git-dir", bare, "cat-file", "-e", ref + "^{commit}", check=False).returncode != 0:
+        _git("--git-dir", bare, "fetch", "--quiet", "--", source,
+             "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*", timeout=NET_TIMEOUT)
+        if _git("--git-dir", bare, "cat-file", "-e", ref + "^{commit}", check=False).returncode != 0:
+            raise Refusal(f"commit {ref} is not in {source}")
+    return bare
+
+
+def _read_only(top: str) -> None:
+    """Take write permission from everything under top, and not from top itself: it is still to be renamed."""
+    for d, dirs, files in os.walk(top, topdown=False):
+        for name in files:
+            f = os.path.join(d, name)
+            if not os.path.islink(f):
+                os.chmod(f, os.stat(f).st_mode & 0o555)
+        for name in dirs:
+            if not os.path.islink(os.path.join(d, name)):
+                os.chmod(os.path.join(d, name), 0o555)
+
+
+def _make_tree(bare: str, ref: str, trees: str) -> None:
+    """Check ref out of bare into trees/<ref>, whole or not at all."""
+    tree = os.path.join(trees, ref)
+    tmp = os.path.join(trees, f".tmp-{ref}-{os.getpid()}")
+    os.makedirs(tmp)
+    try:
+        # from the object database through a scratch index — not `git archive`, whose
+        # export-ignore and export-subst would make the tree differ from the commit
+        with tempfile.TemporaryDirectory(dir=trees, prefix=".tmp-index-") as ix:
+            env = {"GIT_INDEX_FILE": os.path.join(ix, "index")}
+            _git("--git-dir", bare, "read-tree", ref, env=env)
+            _git("--git-dir", bare, "--work-tree", tmp, "checkout-index", "--all", env=env)
+        _read_only(tmp)
+        os.sync()   # the rename below says the tree is whole; make that true after a crash too
+        os.rename(tmp, tree)
+        os.chmod(tree, 0o555)
+    except BaseException:
+        _remove(tmp)
+        raise
+
+
+def ensure_tree(source: str, ref: str) -> str:
     """The read-only tree of ref from source, made on first use."""
     cache = cache_dir()
+    trees = os.path.join(cache, "trees")
     tree = os.path.join(cache, "trees", ref)
     if os.path.isdir(tree):
         return tree
-    os.makedirs(os.path.join(cache, "trees"), exist_ok=True)
+    os.makedirs(trees, exist_ok=True)
     os.makedirs(os.path.join(cache, "sources"), exist_ok=True)
     with open(os.path.join(cache, "lock"), "a") as lock:
-        deadline = time.monotonic() + LOCK_WAIT
-        while True:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() > deadline:
-                    raise Refusal(f"another launcher has held {cache}/lock for {LOCK_WAIT}s") from None
-                time.sleep(0.2)
+        _wait_for_lock(lock.fileno(), cache)
         if os.path.isdir(tree):
             return tree
-        for name in os.listdir(os.path.join(cache, "trees")):
+        for name in os.listdir(trees):
             if name.startswith(".tmp-"):   # left by a run that died; nothing else holds the lock
-                _remove(os.path.join(cache, "trees", name))
-        bare = os.path.join(cache, "sources", hashlib.sha256(source.encode()).hexdigest()[:16] + ".git")
-        if not os.path.isdir(bare):
-            tmp = bare + ".tmp"
-            _remove(tmp)
-            _git("clone", "--bare", "--quiet", "--", source, tmp, timeout=NET_TIMEOUT)
-            os.rename(tmp, bare)
-        if _git("--git-dir", bare, "cat-file", "-e", ref + "^{commit}", check=False).returncode != 0:
-            _git("--git-dir", bare, "fetch", "--quiet", "--", source,
-                 "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*", timeout=NET_TIMEOUT)
-            if _git("--git-dir", bare, "cat-file", "-e", ref + "^{commit}", check=False).returncode != 0:
-                raise Refusal(f"commit {ref} is not in {source}")
-        tmp = os.path.join(cache, "trees", f".tmp-{ref}-{os.getpid()}")
-        os.makedirs(tmp)
-        try:
-            # from the object database through a scratch index — not `git archive`, whose
-            # export-ignore and export-subst would make the tree differ from the commit
-            with tempfile.TemporaryDirectory(dir=os.path.join(cache, "trees"), prefix=".tmp-index-") as ix:
-                env = {"GIT_INDEX_FILE": os.path.join(ix, "index")}
-                _git("--git-dir", bare, "read-tree", ref, env=env)
-                _git("--git-dir", bare, "--work-tree", tmp, "checkout-index", "--all", env=env)
-            for d, dirs, files in os.walk(tmp, topdown=False):
-                for name in files:
-                    f = os.path.join(d, name)
-                    if not os.path.islink(f):
-                        os.chmod(f, os.stat(f).st_mode & 0o555)
-                for name in dirs:
-                    if not os.path.islink(os.path.join(d, name)):
-                        os.chmod(os.path.join(d, name), 0o555)
-            os.sync()   # the rename below says the tree is whole; make that true after a crash too
-            os.rename(tmp, tree)
-            os.chmod(tree, 0o555)
-        except BaseException:
-            _remove(tmp)
-            raise
+                _remove(os.path.join(trees, name))
+        _make_tree(_bare_with(source, ref, cache), ref, trees)
     return tree
 
 

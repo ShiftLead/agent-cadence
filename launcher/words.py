@@ -90,7 +90,12 @@ import re
 import shutil
 import sys
 import types
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ledgerboard import Board
 
 TREE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PAYLOAD = os.path.join(TREE, "files")
@@ -105,6 +110,10 @@ INSTALL_LINE = ("clone agent-cadence at its latest tag, then run: "
 def fail(msg: str) -> int:
     print(f"agent-cadence: {msg}", file=sys.stderr)
     return 2
+
+
+class Refused(Exception):
+    """A step of a word cannot go on: the word says why through fail(), and exits 2."""
 
 
 HELP = """\
@@ -265,29 +274,31 @@ def _worktrees(repo: str) -> list[str]:
     return [ln[len("worktree "):] for ln in p.stdout.splitlines() if ln.startswith("worktree ")]
 
 
-def _plan(roster: list[str]) -> tuple[set[str], list[str], list[str]]:  # noqa: C901  [cadence-baseline: C901]
+def _take_pin(checkout: str, keep: set[str], problems: list[str]) -> None:
+    """Add what a checkout pins to ``keep``, or why it cannot be read to ``problems``."""
+    ref, why = _pinned(checkout)
+    if why:
+        problems.append(why)
+    elif ref:
+        keep.add(ref)
+
+
+def _plan(roster: list[str]) -> tuple[set[str], list[str], list[str]]:
     """(the trees to keep, the problems that make the plan unsafe, the cached tree names)."""
-    keep, problems = set(), []
+    keep: set[str] = set()
+    problems: list[str] = []
     for repo in roster:
         if not os.path.isdir(repo):
             problems.append(f"{repo}: on the roster but not here (unmounted, moved, or a stale line)")
             continue
         for wt in _worktrees(repo):
-            if not os.path.isdir(wt):
+            if os.path.isdir(wt):
+                _take_pin(wt, keep, problems)
+            else:
                 problems.append(f"{wt}: a worktree of {repo} that is not here (`git worktree prune` if it is gone)")
-                continue
-            ref, why = _pinned(wt)
-            if why:
-                problems.append(why)
-            elif ref:
-                keep.add(ref)
     root = os.environ.get("CADENCE_REPO_ROOT", "").strip()
     if root:
-        ref, why = _pinned(root)   # the repo it is run from, on the roster or not
-        if why:
-            problems.append(why)
-        elif ref:
-            keep.add(ref)
+        _take_pin(root, keep, problems)   # the repo it is run from, on the roster or not
     trees = os.path.join(_cache(), "trees")
     if os.path.dirname(TREE) == trees:
         keep.add(os.path.basename(TREE))   # the tree this gc runs from
@@ -298,31 +309,36 @@ def _plan(roster: list[str]) -> tuple[set[str], list[str], list[str]]:  # noqa: 
     return keep, problems, names
 
 
-def w_gc(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
-    if args not in ([], ["--apply"]):
-        return fail("gc takes only --apply")
-    try:
-        roster = [str(p) for p in _nudge().read_registry() or []]
-    except (OSError, ValueError) as e:
-        return fail(f"the roster cannot be read ({e}) — cannot tell which trees are pinned, so none is removed")
-    if not roster:
-        return fail("no roster, or an empty one (cadence.md §9.2) — cannot tell which trees are pinned, "
-                    "so none is removed")
-    trees = os.path.join(_cache(), "trees")
-    if args != ["--apply"]:
-        keep, problems, names = _plan(roster)
-        for why in problems:
-            print(f"gc: cannot read  {why}")
-        drop = [n for n in names if n not in keep]
-        for n in drop:
-            print(f"gc: unpinned  {os.path.join(trees, n)}")
-        if not drop:
-            print(f"gc: nothing to remove ({len(names)} cached, {len(keep)} pinned)")
-        elif problems:
-            print(f"gc: {len(drop)} tree(s) nothing readable pins — --apply refuses until the above is fixed")
-        else:
-            print(f"gc: {len(drop)} tree(s) nothing pins — `agent-cadence gc --apply` removes them")
-        return 0
+def _gc_list(roster: list[str], trees: str) -> int:
+    """`gc`: what `gc --apply` would remove, and what stops it."""
+    keep, problems, names = _plan(roster)
+    for why in problems:
+        print(f"gc: cannot read  {why}")
+    drop = [n for n in names if n not in keep]
+    for n in drop:
+        print(f"gc: unpinned  {os.path.join(trees, n)}")
+    if not drop:
+        print(f"gc: nothing to remove ({len(names)} cached, {len(keep)} pinned)")
+    elif problems:
+        print(f"gc: {len(drop)} tree(s) nothing readable pins — --apply refuses until the above is fixed")
+    else:
+        print(f"gc: {len(drop)} tree(s) nothing pins — `agent-cadence gc --apply` removes them")
+    return 0
+
+
+def _remove_tree(path: str) -> None:
+    """Remove a cached tree, which is read-only, and say whether it is gone."""
+    for d, dirs, _files in os.walk(path):
+        for name in [*dirs, "."]:
+            q = os.path.normpath(os.path.join(d, name))
+            if not os.path.islink(q):
+                os.chmod(q, 0o755)
+    shutil.rmtree(path, ignore_errors=True)
+    print(f"gc: removed   {path}" if not os.path.exists(path) else f"gc: could not remove {path}")
+
+
+def _gc_apply(roster: list[str], trees: str) -> int:
+    """`gc --apply`: remove the trees nothing pins, or none where a pin could not be read."""
     import fcntl
     os.makedirs(_cache(), exist_ok=True)
     with open(os.path.join(_cache(), "lock"), "a") as lock:
@@ -338,15 +354,22 @@ def w_gc(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         if not drop:
             print(f"gc: nothing to remove ({len(names)} cached, {len(keep)} pinned)")
         for n in drop:
-            path = os.path.join(trees, n)
-            for d, dirs, _files in os.walk(path):
-                for name in [*dirs, "."]:
-                    q = os.path.normpath(os.path.join(d, name))
-                    if not os.path.islink(q):
-                        os.chmod(q, 0o755)
-            shutil.rmtree(path, ignore_errors=True)
-            print(f"gc: removed   {path}" if not os.path.exists(path) else f"gc: could not remove {path}")
+            _remove_tree(os.path.join(trees, n))
     return 0
+
+
+def w_gc(args: list[str]) -> int:
+    if args not in ([], ["--apply"]):
+        return fail("gc takes only --apply")
+    try:
+        roster = [str(p) for p in _nudge().read_registry() or []]
+    except (OSError, ValueError) as e:
+        return fail(f"the roster cannot be read ({e}) — cannot tell which trees are pinned, so none is removed")
+    if not roster:
+        return fail("no roster, or an empty one (cadence.md §9.2) — cannot tell which trees are pinned, "
+                    "so none is removed")
+    trees = os.path.join(_cache(), "trees")
+    return _gc_apply(roster, trees) if args else _gc_list(roster, trees)
 
 
 PIN_REF_RE = re.compile(r'^(\s*ref\s*=\s*)"([0-9a-f]{40})"[ \t]*(#.*)?$')
@@ -415,7 +438,39 @@ def _unheadered(body: bytes) -> bytes:
     return SYNCED_HEADER_RE.sub("\n", body.decode("utf-8", "replace"), count=1).encode("utf-8")
 
 
-def _pointer_plan(bare: str, new: str, root: str) -> list[tuple[str, str, bytes | None, str]] | None:  # noqa: C901  [cadence-baseline: C901]
+def _unedited_copy_of(bare: str, new: str, rel: str, have: bytes) -> str | None:
+    """The commit of the new pin's history whose files/<rel> is ``have``, with or without its synced-file header."""
+    _, log = _git("--git-dir", bare, "log", "--format=%H", new, "--", f"files/{rel}")
+    for c in log.split():
+        rc, old = _git_bytes("--git-dir", bare, "show", f"{c}:files/{rel}")
+        if rc == 0 and have in (old, _unheadered(old)):
+            return c
+    return None
+
+
+def _pointer_step(bare: str, new: str, root: str, rel: str, body: bytes) -> tuple[str, str, bytes | None, str]:
+    """_pointer_plan()'s row for one pointer, whose text in the new pin is ``body``."""
+    dst = os.path.join(root, rel)
+    # a link (the pointer, or a directory above it) is the repo's own arrangement, and writing
+    # through it could land outside the repo: never followed
+    if os.path.islink(dst) or os.path.realpath(os.path.dirname(dst)) != os.path.join(os.path.realpath(root), os.path.dirname(rel)):
+        return rel, "keep", None, "a symlink, or under one: not touched"
+    if not os.path.lexists(dst):
+        return rel, "seed", body, "missing"
+    try:
+        with open(dst, "rb") as f:
+            have = f.read()
+    except OSError as e:
+        return rel, "keep", None, f"cannot be read ({e.strerror}) — not checked"
+    if have == body:
+        return rel, "keep", None, "already the new pin's text"
+    match = _unedited_copy_of(bare, new, rel, have)
+    if match:
+        return rel, "refresh", body, f"an unedited copy of {match[:12]}"
+    return rel, "keep", None, "edited here (no version of it matches, line endings included): left as it is"
+
+
+def _pointer_plan(bare: str, new: str, root: str) -> list[tuple[str, str, bytes | None, str]] | None:
     """TD-158: what bump does to each skill pointer of the new pin — [(path, action, body, why)], action
     one of seed | refresh | keep. A pointer is SEED (the pin plan's *Decision* 5), so only one the repo
     never edited is rewritten: equal to a version of files/<path> in the new pin's history, with or
@@ -425,42 +480,11 @@ def _pointer_plan(bare: str, new: str, root: str) -> list[tuple[str, str, bytes 
         return None
     paths = sorted(f[len("files/"):] for f in listed.decode("utf-8", "surrogateescape").split("\0")
                    if f.startswith("files/") and POINTER_RE.fullmatch(f[len("files/"):]))
-    real_root = os.path.realpath(root)
     plan = []
     for rel in paths:
         rc, body = _git_bytes("--git-dir", bare, "show", f"{new}:files/{rel}")
-        if rc != 0:
-            continue
-        body = _unheadered(body)
-        dst = os.path.join(root, rel)
-        # a link (the pointer, or a directory above it) is the repo's own arrangement, and writing
-        # through it could land outside the repo: never followed
-        if os.path.islink(dst) or os.path.realpath(os.path.dirname(dst)) != os.path.join(real_root, os.path.dirname(rel)):
-            plan.append((rel, "keep", None, "a symlink, or under one: not touched"))
-            continue
-        if not os.path.lexists(dst):
-            plan.append((rel, "seed", body, "missing"))
-            continue
-        try:
-            with open(dst, "rb") as f:
-                have = f.read()
-        except OSError as e:
-            plan.append((rel, "keep", None, f"cannot be read ({e.strerror}) — not checked"))
-            continue
-        if have == body:
-            plan.append((rel, "keep", None, "already the new pin's text"))
-            continue
-        _, log = _git("--git-dir", bare, "log", "--format=%H", new, "--", f"files/{rel}")
-        match = None
-        for c in log.split():
-            rc, old = _git_bytes("--git-dir", bare, "show", f"{c}:files/{rel}")
-            if rc == 0 and have in (old, _unheadered(old)):
-                match = c
-                break
-        if match:
-            plan.append((rel, "refresh", body, f"an unedited copy of {match[:12]}"))
-        else:
-            plan.append((rel, "keep", None, "edited here (no version of it matches, line endings included): left as it is"))
+        if rc == 0:
+            plan.append(_pointer_step(bare, new, root, rel, _unheadered(body)))
     return plan
 
 
@@ -529,66 +553,82 @@ def _without_take(bare: str, old: str, new: str, root: str) -> None:
         print(f"warning: {ln}", file=sys.stderr)
 
 
-def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
-    if len(args) > 1 or (args and args[0].startswith("-")):
-        return fail("bump takes at most one tag or commit")
-    root = os.environ.get("CADENCE_REPO_ROOT", "").strip()
-    path = os.path.join(root, "docs", "cadence.toml")
-    if not root or not os.path.isfile(path):
-        return fail(f"no docs/cadence.toml with a [agent-cadence] pin to move in {root or 'this checkout'} "
-                    "(agent-cadence's own repo runs from its tree)")
+@dataclass(frozen=True)
+class Pin:
+    """A repo's pin as a bump found it: the file, its bytes and tables then, and what the pin names."""
+    path: str
+    before: bytes
+    table: dict[str, object]
+    own: dict[str, object]   # the [agent-cadence] table alone
+    source: str
+    ref: str
+
+
+def _bump_pin(root: str, path: str) -> Pin:
+    """The pin in ``path``, the repo's docs/cadence.toml, for a bump to move."""
     try:
         import tomllib
         with open(path, "rb") as f:
             before = f.read()
         table = tomllib.loads(before.decode("utf-8"))
     except (OSError, ValueError, ImportError) as e:
-        return fail(f"cannot read the pin in {path}: {e}")
+        raise Refused(f"cannot read the pin in {path}: {e}") from None
     pin = table.get("agent-cadence")
     if not root or not isinstance(pin, dict) or not COMMIT_RE.fullmatch(str(pin.get("ref"))):
-        return fail(f"{path} has no [agent-cadence] pin to move (agent-cadence's own repo runs from its tree)")
-    source, old = str(pin.get("source", "")).strip(), pin["ref"]
+        raise Refused(f"{path} has no [agent-cadence] pin to move (agent-cadence's own repo runs from its tree)")
+    return Pin(path, before, table, pin, str(pin.get("source", "")).strip(), str(pin["ref"]))
+
+
+def _bump_source(source: str, checked: bool) -> tuple[str, str | None]:
+    """(the source's clone in the cache, its default branch or None). ``checked``: a pin is to be moved, so what the
+    source cannot answer now refuses; a listing says it and goes on."""
     bare, warn = _source_clone(source)
     if bare is None:
-        return fail(str(warn))
-    if warn and args:
-        return fail(f"{warn} — a bump is checked against the source as it is now, so nothing is written")
+        raise Refused(str(warn))
+    if warn and checked:
+        raise Refused(f"{warn} — a bump is checked against the source as it is now, so nothing is written")
     if warn:
         print(f"warning: {warn}: listing what the cache has", file=sys.stderr)
     head = _default_branch(source)
-    if head is None and args:
-        return fail(f"cannot ask {source} for its default branch, so a bump cannot be checked against it")
-    if not args:
-        if head is None:
-            print(f"warning: {source} did not say its default branch: counting from the cache's", file=sys.stderr)
-            head = _git("--git-dir", bare, "symbolic-ref", "--short", "HEAD")[1]
-        rc, tags = _git("--git-dir", bare, "tag", "--contains", old, "--sort=-creatordate")
-        newer = [t for t in tags.split() if _git("--git-dir", bare, "rev-parse", f"{t}^{{commit}}")[1] != old]
-        _, ahead = _git("--git-dir", bare, "rev-list", "--count", f"{old}..{head}")
-        print(f"pinned at {old}; {ahead or '?'} commit(s) on {source} {head} since"
-              + (f"; newer tags: {', '.join(newer)}" if newer else "; no newer tag"))
-        print("move the pin with: agent-cadence bump <tag|commit>")
-        return 0
-    want = args[0]
+    if head is None and checked:
+        raise Refused(f"cannot ask {source} for its default branch, so a bump cannot be checked against it")
+    return bare, head
+
+
+def _bump_list(bare: str, source: str, old: str, head: str | None) -> int:
+    """`bump` with no argument: how far behind the pin is, and the newer tags."""
+    if head is None:
+        print(f"warning: {source} did not say its default branch: counting from the cache's", file=sys.stderr)
+        head = _git("--git-dir", bare, "symbolic-ref", "--short", "HEAD")[1]
+    _, tags = _git("--git-dir", bare, "tag", "--contains", old, "--sort=-creatordate")
+    newer = [t for t in tags.split() if _git("--git-dir", bare, "rev-parse", f"{t}^{{commit}}")[1] != old]
+    _, ahead = _git("--git-dir", bare, "rev-list", "--count", f"{old}..{head}")
+    print(f"pinned at {old}; {ahead or '?'} commit(s) on {source} {head} since"
+          + (f"; newer tags: {', '.join(newer)}" if newer else "; no newer tag"))
+    print("move the pin with: agent-cadence bump <tag|commit>")
+    return 0
+
+
+def _bump_target(bare: str, source: str, old: str, head: str | None, want: str) -> str:
+    """The commit ``want`` names, checked as a pin to move to; ``old`` itself where the repo is there already."""
     rc, new = _git("--git-dir", bare, "rev-parse", "--verify", "--quiet", f"{want}^{{commit}}")
     if rc != 0:
-        return fail(f"{want!r} is not a commit or tag of {source}")
+        raise Refused(f"{want!r} is not a commit or tag of {source}")
     if new == old:
-        print(f"already pinned at {new}")
-        return 0
+        return new
     if _git("--git-dir", bare, "merge-base", "--is-ancestor", new, f"refs/heads/{head}")[0] != 0:
-        return fail(f"{want} ({new}) is not on {source}'s default branch {head}")
+        raise Refused(f"{want} ({new}) is not on {source}'s default branch {head}")
     if _git("--git-dir", bare, "merge-base", "--is-ancestor", old, new)[0] != 0:
-        return fail(f"{want} ({new}) does not descend from the pin {old}: a rollback is a bump "
-                    "the person makes by hand")
+        raise Refused(f"{want} ({new}) does not descend from the pin {old}: a rollback is a bump "
+                      "the person makes by hand")
     if _git("--git-dir", bare, "cat-file", "-e", f"{new}:launcher/INTERFACE")[0] != 0:
-        return fail(f"{want} ({new}) has no launcher/INTERFACE: it cannot be run through the launcher")
-    handed = _hand_off(source, new)
-    if handed is not None:
-        return handed
-    rc, tag = _git("--git-dir", bare, "describe", "--tags", "--exact-match", new)
-    tag = tag if rc == 0 else ""
-    text = before.decode("utf-8")
+        raise Refused(f"{want} ({new}) has no launcher/INTERFACE: it cannot be run through the launcher")
+    return new
+
+
+def _with_ref(text: str, new: str, tag: str) -> str | None:
+    """docs/cadence.toml's text with its pin's `ref` line naming ``new``, every other byte kept; None where the pin
+    has no one such line."""
     lines = text.splitlines(keepends=True)
     in_pin = False
     at: list[tuple[int, re.Match[str]]] = []
@@ -598,22 +638,15 @@ def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
         elif in_pin and (m := PIN_REF_RE.match(ln.rstrip("\r\n"))):
             at.append((i, m))
     if len(at) != 1:
-        return fail(f"{path}: the pin's ref is not one line `ref = \"<commit>\"` in [agent-cadence] — move it to {new} by hand")
+        return None
     i, m = at[0]
     nl = lines[i][len(lines[i].rstrip("\r\n")):]
     lines[i] = f'{m.group(1)}"{new}"' + (f"   # {tag}" if tag else "") + nl
-    after = "".join(lines)
-    expect = dict(table, **{"agent-cadence": dict(pin, ref=new)})
-    if tomllib.loads(after) != expect:
-        return fail(f"{path} not changed — the edit would not read as the same file with the new ref")
-    pointers = _pointer_plan(bare, new, root)
-    if pointers is None:
-        return fail(f"cannot list {new}'s skill pointers in the cache's clone — nothing written")
-    with open(path, "rb") as f:
-        if f.read() != before:
-            return fail(f"{path} changed while the source was fetched — nothing written; run bump again")
-    # the pointers first, each by a rename, and the pin last: a write that fails leaves the pin where it
-    # was, so bump runs again (a pointer already written then reads as the new pin's text)
+    return "".join(lines)
+
+
+def _write_pointers(root: str, pointers: list[tuple[str, str, bytes | None, str]]) -> None:
+    """Do _pointer_plan()'s plan, each pointer by a rename, and say each."""
     for rel, action, body, why in pointers:
         if body is not None:
             dst = os.path.join(root, rel)
@@ -624,15 +657,14 @@ def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
                     f.write(body)
                 os.replace(tmp, dst)
             except OSError as e:
-                return fail(f"cannot write {rel} ({e.strerror}) — the pin is not moved; run bump again once it can be")
+                raise Refused(f"cannot write {rel} ({e.strerror}) — the pin is not moved; run bump again once it can be") from None
         elif why.startswith("edited"):
             print(f"warning: {rel} is {why}", file=sys.stderr)
         print(f"  {action:<7} {rel} ({why})")
-    tmp = f"{path}.bump-{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8", newline="") as f:
-        f.write(after)
-    os.replace(tmp, path)
-    print(f"pin: {old} -> {new}" + (f" ({tag})" if tag else "") + f" in {path}")
+
+
+def _bump_body(bare: str, source: str, old: str, new: str) -> None:
+    """Print how the bump's pull request opens: the compare, and the convention changes since the old pin."""
     seen = set(_changes(bare, old))
     fresh = [h for h in _changes(bare, new) if h not in seen]
     print("\n--- the bump PR's body (Decision 7): the reviewer reads the compare, not the one-line change")
@@ -643,12 +675,66 @@ def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     print("cadence-changes since the old pin:" if fresh else "cadence-changes since the old pin: none")
     for h in fresh:
         print(f"- {h}")
+
+
+def _move_pin(root: str, pin: Pin, bare: str, new: str) -> None:
+    """Write the new pin, checked by the caller, in the old one's place, with the skill pointers that follow it, and
+    print the bump's pull request."""
+    import tomllib
+    path, table = pin.path, pin.table
+    rc, tag = _git("--git-dir", bare, "describe", "--tags", "--exact-match", new)
+    tag = tag if rc == 0 else ""
+    after = _with_ref(pin.before.decode("utf-8"), new, tag)
+    if after is None:
+        raise Refused(f"{path}: the pin's ref is not one line `ref = \"<commit>\"` in [agent-cadence] — move it to {new} by hand")
+    if tomllib.loads(after) != dict(table, **{"agent-cadence": dict(pin.own, ref=new)}):
+        raise Refused(f"{path} not changed — the edit would not read as the same file with the new ref")
+    pointers = _pointer_plan(bare, new, root)
+    if pointers is None:
+        raise Refused(f"cannot list {new}'s skill pointers in the cache's clone — nothing written")
+    with open(path, "rb") as f:
+        if f.read() != pin.before:
+            raise Refused(f"{path} changed while the source was fetched — nothing written; run bump again")
+    # the pointers first, each by a rename, and the pin last: a write that fails leaves the pin where it
+    # was, so bump runs again (a pointer already written then reads as the new pin's text)
+    _write_pointers(root, pointers)
+    tmp = f"{path}.bump-{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(after)
+    os.replace(tmp, path)
+    print(f"pin: {pin.ref} -> {new}" + (f" ({tag})" if tag else "") + f" in {path}")
+    _bump_body(bare, pin.source, pin.ref, new)
     _bump_lint(bare, new, table.get("lint"), root)
-    _without_take(bare, old, new, root)
+    _without_take(bare, pin.ref, new, root)
     if pointers:
         print("skill pointers (agent-cadence#TD-158: an unedited one follows the pin):")
         for rel, action, _, why in pointers:
             print(f"- {action} `{rel}`: {why}")
+
+
+def w_bump(args: list[str]) -> int:
+    if len(args) > 1 or (args and args[0].startswith("-")):
+        return fail("bump takes at most one tag or commit")
+    root = os.environ.get("CADENCE_REPO_ROOT", "").strip()
+    path = os.path.join(root, "docs", "cadence.toml")
+    if not root or not os.path.isfile(path):
+        return fail(f"no docs/cadence.toml with a [agent-cadence] pin to move in {root or 'this checkout'} "
+                    "(agent-cadence's own repo runs from its tree)")
+    try:
+        pin = _bump_pin(root, path)
+        bare, head = _bump_source(pin.source, bool(args))
+        if not args:
+            return _bump_list(bare, pin.source, pin.ref, head)
+        new = _bump_target(bare, pin.source, pin.ref, head, args[0])
+        if new == pin.ref:
+            print(f"already pinned at {new}")
+            return 0
+        handed = _hand_off(pin.source, new)
+        if handed is not None:
+            return handed
+        _move_pin(root, pin, bare, new)
+    except Refused as e:
+        return fail(str(e))
     return 0
 
 
@@ -869,51 +955,43 @@ def _retire(dest: str, lock_path: str) -> list[str]:
 COMMAND_RE = re.compile(r'("command"\s*:\s*)("(?:[^"\\]|\\.)*")')
 
 
-def _session_line(dest: str, ref: str) -> tuple[str, str]:  # noqa: C901  [cadence-baseline: C901]
-    """TD-149: the migration's SessionStart line. A synced repo's `.claude/settings.json` (a SEED, so
-    kept) may still run `scripts/cadence_hooks.sh` by an older line, which finds nothing once the copy
-    is retired and, by design, says nothing. Each SessionStart command that runs it and is not the
-    seed's line becomes the seed's line, as the seed's file writes it — a text edit that keeps every
-    other byte, read back as exactly the old settings with those commands changed, or the file is left
-    for a person. Returns the seed's literal (the scan below ignores it) and what was done, a line to
-    print or ""."""
+def _seed_session_line(ref: str) -> tuple[str, str] | None:
+    """The seed's SessionStart command at ``ref`` and its JSON literal as the seed's file writes it; None where it has none."""
     import json
     rc, raw = _git_bytes("-C", TREE, "show", f"{ref}:files/.claude/settings.json")
     try:
-        seed_text = raw.decode("utf-8") if rc == 0 else ""
-        seed_cmds = [h.get("command", "") for e in json.loads(seed_text)["hooks"]["SessionStart"]
-                     for h in e.get("hooks", [])]
+        text = raw.decode("utf-8") if rc == 0 else ""
+        commands = [h.get("command", "") for e in json.loads(text)["hooks"]["SessionStart"] for h in e.get("hooks", [])]
     except (ValueError, KeyError, TypeError, AttributeError):
-        return "", f"  WARN  files/.claude/settings.json at {ref} has no SessionStart line to copy (TD-149)"
-    seed_cmd = next((c for c in seed_cmds if "cadence_hooks.sh" in c), None)
-    literal = next((m.group(2) for m in COMMAND_RE.finditer(seed_text) if json.loads(m.group(2)) == seed_cmd), None)
-    if seed_cmd is None or literal is None:
-        return "", f"  WARN  files/.claude/settings.json at {ref} has no SessionStart line to copy (TD-149)"
-    path = os.path.join(dest, ".claude", "settings.json")
-    by_hand = ("  WARN  .claude/settings.json: {why} — replace each SessionStart command that runs "
-               "scripts/cadence_hooks.sh with the seed's line (files/.claude/settings.json) by hand, or no "
-               "cadence hook runs at session start (TD-149)")
-    if not os.path.lexists(path):
-        return literal, ""
-    if os.path.islink(path) or not os.path.isfile(path):   # a dotfiles symlink is the person's, never rewritten
-        try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                named = "cadence_hooks.sh" in f.read()
-        except OSError:
-            named = True   # unreadable: say so rather than pass it
-        return literal, by_hand.format(why="it is a symlink, never rewritten") if named else ""
+        return None
+    command = next((c for c in commands if "cadence_hooks.sh" in c), None)
+    literal = next((m.group(2) for m in COMMAND_RE.finditer(text) if json.loads(m.group(2)) == command), None)
+    return None if command is None or literal is None else (command, literal)
+
+
+def _link_names_hooks(path: str) -> bool:
+    """Whether a settings file adopt never rewrites names cadence_hooks.sh, or cannot be read to tell."""
     try:
-        with open(path, encoding="utf-8", newline="") as f:
-            text = f.read()
-        old = json.loads(text)
-        entries = old["hooks"]["SessionStart"] if isinstance(old, dict) and isinstance(old.get("hooks"), dict) \
-            and "SessionStart" in old["hooks"] else []
-        stale = {h["command"] for e in entries for h in e.get("hooks", [])
-                 if isinstance(h.get("command"), str) and "cadence_hooks.sh" in h["command"] and h["command"] != seed_cmd}
-    except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
-        return literal, by_hand.format(why=f"cannot read it ({type(e).__name__}: {e})")
-    if not stale:
-        return literal, ""
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return "cadence_hooks.sh" in f.read()
+    except OSError:
+        return True   # unreadable: say so rather than pass it
+
+
+def _stale_commands(text: str, seed_cmd: str) -> set[str]:
+    """The SessionStart commands of a settings file that run cadence_hooks.sh by another line than the seed's."""
+    import json
+    old = json.loads(text)
+    entries = old["hooks"]["SessionStart"] if isinstance(old, dict) and isinstance(old.get("hooks"), dict) \
+        and "SessionStart" in old["hooks"] else []
+    return {h["command"] for e in entries for h in e.get("hooks", [])
+            if isinstance(h.get("command"), str) and "cadence_hooks.sh" in h["command"] and h["command"] != seed_cmd}
+
+
+def _with_seed_line(text: str, stale: set[str], seed_cmd: str, literal: str) -> tuple[str, int] | None:
+    """(the settings with each stale command made the seed's, how many), or None where that would not read back as only
+    that change."""
+    import json
     want = json.loads(text)
     for e in want["hooks"]["SessionStart"]:
         for h in e.get("hooks", []):
@@ -928,17 +1006,49 @@ def _session_line(dest: str, ref: str) -> tuple[str, str]:  # noqa: C901  [caden
         return m.group(0)
     after = COMMAND_RE.sub(swap, text)
     try:
-        same = json.loads(after) == want
+        return (after, n[0]) if json.loads(after) == want else None
     except ValueError:
-        same = False
-    if not same:
+        return None
+
+
+def _session_line(dest: str, ref: str) -> tuple[str, str]:
+    """TD-149: the migration's SessionStart line. A synced repo's `.claude/settings.json` (a SEED, so
+    kept) may still run `scripts/cadence_hooks.sh` by an older line, which finds nothing once the copy
+    is retired and, by design, says nothing. Each SessionStart command that runs it and is not the
+    seed's line becomes the seed's line, as the seed's file writes it — a text edit that keeps every
+    other byte, read back as exactly the old settings with those commands changed, or the file is left
+    for a person. Returns the seed's literal (the scan below ignores it) and what was done, a line to
+    print or ""."""
+    seed = _seed_session_line(ref)
+    if seed is None:
+        return "", f"  WARN  files/.claude/settings.json at {ref} has no SessionStart line to copy (TD-149)"
+    seed_cmd, literal = seed
+    path = os.path.join(dest, ".claude", "settings.json")
+    by_hand = ("  WARN  .claude/settings.json: {why} — replace each SessionStart command that runs "
+               "scripts/cadence_hooks.sh with the seed's line (files/.claude/settings.json) by hand, or no "
+               "cadence hook runs at session start (TD-149)")
+    if not os.path.lexists(path):
+        return literal, ""
+    if os.path.islink(path) or not os.path.isfile(path):   # a dotfiles symlink is the person's, never rewritten
+        return literal, by_hand.format(why="it is a symlink, never rewritten") if _link_names_hooks(path) else ""
+    try:
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+        stale = _stale_commands(text, seed_cmd)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
+        return literal, by_hand.format(why=f"cannot read it ({type(e).__name__}: {e})")
+    if not stale:
+        return literal, ""
+    done = _with_seed_line(text, stale, seed_cmd, literal)
+    if done is None:
         return literal, by_hand.format(why="the line would not read back as only that change")
+    after, n = done
     tmp = f"{path}.pin-{os.getpid()}"
     with open(tmp, "w", encoding="utf-8", newline="") as f:
         f.write(after)
     shutil.copymode(path, tmp)
     os.replace(tmp, path)
-    return literal, (f"  replaced .claude/settings.json: {n[0]} SessionStart command(s) that ran "
+    return literal, (f"  replaced .claude/settings.json: {n} SessionStart command(s) that ran "
                      "scripts/cadence_hooks.sh, now the seed's line (it runs the pin; TD-149)")
 
 
@@ -1030,51 +1140,65 @@ def _memory_dir(root: str) -> None:
         print(f"  WARN  autoMemoryDirectory is {json.dumps(cur)} (expected {memdir}) — left alone")
 
 
-def _seed_warnings(dest: str, bodies: dict[str, bytes], skip: dict[str, str], migrate: bool) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
+UNREADABLE = (OSError, ValueError, AttributeError, TypeError, RecursionError)   # a settings file; deep nesting: RecursionError
+
+
+def _session_commands(raw: bytes) -> list[str]:
+    """The SessionStart commands of a settings file's bytes; one of UNREADABLE where it is not settings JSON."""
+    import json
+    return [str(h.get("command", "")) for g in json.loads(raw).get("hooks", {}).get("SessionStart", [])
+            for h in g.get("hooks", [])]
+
+
+def _session_warning(path: str, rel: str, seed: bytes, migrate: bool) -> str | None:
+    """What is wrong with the cadence line of the repo's own Claude Code settings, held to the seed's."""
+    want = next((c for c in _session_commands(seed) if "cadence_hooks.sh" in c), None)
+    try:
+        with open(path, "rb") as f:
+            cmds = _session_commands(f.read())
+    except UNREADABLE:
+        return f"  WARN  {rel}: not readable as settings JSON; cannot check the SessionStart hook line"
+    if want is None or want in cmds:
+        return None
+    if not any("cadence_hooks.sh" in c or "agent-cadence hook" in c for c in cmds):
+        return (f"  WARN  {rel}: SessionStart lacks the cadence line, so no cadence hook runs at "
+                "session start — add the one line from files/.claude/settings.json (cadence §3)")
+    if migrate:
+        return None
+    return (f"  WARN  {rel}: the cadence SessionStart line differs from the seed — make it "
+            "byte-identical to files/.claude/settings.json's (cadence §3)")
+
+
+def _gemini_warning(path: str, rel: str) -> str | None:
+    """Whether the repo's own Gemini CLI settings leave AGENTS.md unread."""
+    import json
+    try:
+        with open(path, "rb") as f:
+            names = (json.loads(f.read()).get("context") or {}).get("fileName")
+    except UNREADABLE:
+        return f"  WARN  {rel}: not readable as settings JSON; cannot check that Gemini CLI reads AGENTS.md"
+    if "AGENTS.md" in (names if isinstance(names, list) else [names]):
+        return None
+    return (f"  WARN  {rel}: context.fileName does not name AGENTS.md, so a Gemini CLI session gets "
+            'no map and no wake-up — add "AGENTS.md" to it, as files/.gemini/settings.json does '
+            "(cadence §7.6, TD-111)")
+
+
+def _seed_warnings(dest: str, bodies: dict[str, bytes], skip: dict[str, str], migrate: bool) -> list[str]:
     """TD-168: the retired copy's two detectors (tests/fixtures/legacy_sync.sh, the hook-wiring and
     Gemini-map ones), for a SEED the repo already had, which adopt keeps. Warn, never rewrite, never
     raise: a file nothing can read is said, and adopt goes on. On a migration a cadence line that differs
     is `_session_line`'s, which rewrites it or says why not; a missing one is warned here either way."""
-    import json
-    unreadable = (OSError, ValueError, AttributeError, TypeError, RecursionError)   # deep nesting: RecursionError
-
-    def commands(raw: bytes) -> list[str]:
-        return [str(h.get("command", "")) for g in json.loads(raw).get("hooks", {}).get("SessionStart", [])
-                for h in g.get("hooks", [])]
-
     out = []
     rel = ".claude/settings.json"
     path = os.path.join(dest, rel)
     if rel not in skip and rel in bodies and os.path.isfile(path):
-        want = next((c for c in commands(bodies[rel]) if "cadence_hooks.sh" in c), None)
-        try:
-            with open(path, "rb") as f:
-                cmds = commands(f.read())
-        except unreadable:
-            out.append(f"  WARN  {rel}: not readable as settings JSON; cannot check the SessionStart hook line")
-        else:
-            if want is not None and want not in cmds:
-                if any("cadence_hooks.sh" in c or "agent-cadence hook" in c for c in cmds):
-                    if not migrate:
-                        out.append(f"  WARN  {rel}: the cadence SessionStart line differs from the seed — make it "
-                                   "byte-identical to files/.claude/settings.json's (cadence §3)")
-                else:
-                    out.append(f"  WARN  {rel}: SessionStart lacks the cadence line, so no cadence hook runs at "
-                               "session start — add the one line from files/.claude/settings.json (cadence §3)")
+        out.append(_session_warning(path, rel, bodies[rel], migrate))
     rel = ".gemini/settings.json"
     path = os.path.join(dest, rel)
     if rel not in skip and os.path.isfile(path):
-        try:
-            with open(path, "rb") as f:
-                names = (json.loads(f.read()).get("context") or {}).get("fileName")
-        except unreadable:
-            out.append(f"  WARN  {rel}: not readable as settings JSON; cannot check that Gemini CLI reads AGENTS.md")
-        else:
-            if "AGENTS.md" not in (names if isinstance(names, list) else [names]):
-                out.append(f"  WARN  {rel}: context.fileName does not name AGENTS.md, so a Gemini CLI session gets "
-                           'no map and no wake-up — add "AGENTS.md" to it, as files/.gemini/settings.json does '
-                           "(cadence §7.6, TD-111)")
-    return out
+        out.append(_gemini_warning(path, rel))
+    return [w for w in out if w]
 
 
 def _home_siblings(dest: str, root: str) -> list[str]:
@@ -1168,32 +1292,17 @@ def _named_ledger(body: bytes, name: str, people: str) -> tuple[bytes, str | Non
     return text.encode("utf-8"), None
 
 
-def _format_problems(dest: str, adopt: bool, skip: dict[str, str]) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
-    """TD-133, as the retired copy's first sync did (TD-168): what in the repo's own ledger and board the
-    pinned readers cannot read — [problem], empty when nothing. Any one declaring a newer major of the
-    formats (`Ledgerboard: N`); for a NEW repo (``adopt``) also a ledger failing `ledger.py --check`, a v1
-    or v2 one, and anything the readers would skip — an entry that is not a `## TD-NNN:` body, a summary
-    row with no body, a board line that is not a `- [ ]` item. Converting a foreign ledger or board is the
-    person's, so adopt refuses on any, before it writes. ``skip``: the repo's skip-seed opt-outs.
-    The board is read whole through ledgerboard's ``load_board()`` (v3.0, TD-263), never as text: its version
-    by ``version_problem(board)``; a v2 board file's lines by the SKIP_BOARD scan, a v3 board directory by
-    ``board_dir_problems()``."""
-    import json
-    import subprocess
-    scripts = os.path.join(PAYLOAD, "scripts")
-    if scripts not in sys.path:
-        sys.path.insert(0, scripts)
-    sys.dont_write_bytecode = True   # the clone adopt runs from stays as clean as it was (a pin names a commit)
-    import entry_id as I
+NO_ID_SHAPE = re.compile(r"^(?:[ \t]*[-*+][ \t]+\S|#{2,6}[ \t]+(?!Summary[ \t]*$)\S)", re.MULTILINE)  # a list line, a section
+SKIP_BOARD_RE = re.compile(r"^[-*+][ \t]+(?!\[[ xX]\][ \t])(?!\(none\))", re.MULTILINE)
+
+
+def _read_formats(dest: str, skip: dict[str, str]) -> tuple[list[str], dict[str, str], "Board | None"]:
+    """(what declares a format the pinned readers cannot read, each ledger file's text, the board or None)."""
     import ledgerboard as LB
     from ledgerboard import board as LBB
-    LEDGER, ARCHIVE, BOARD = (*V1_LEDGER, BOARD_STUB)
-    V2 = "docs/ledger"   # TD-160: its README.md carries the version; ledger.py --check reads the directory
-    NO_ID_SHAPE = re.compile(r"^(?:[ \t]*[-*+][ \t]+\S|#{2,6}[ \t]+(?!Summary[ \t]*$)\S)", re.MULTILINE)  # a list line, a section
-    SKIP_BOARD = re.compile(r"^[-*+][ \t]+(?!\[[ xX]\][ \t])(?!\(none\))", re.MULTILINE)
-    kept = [f for f in (LEDGER, ARCHIVE) if os.path.lexists(os.path.join(dest, f)) and f not in skip]
-    if os.path.isfile(os.path.join(dest, V2, "README.md")):
-        kept.append(f"{V2}/README.md")   # a v2 ledger's version line
+    kept = [f for f in V1_LEDGER if os.path.lexists(os.path.join(dest, f)) and f not in skip]
+    if os.path.isfile(os.path.join(dest, LEDGER_README)):   # TD-160: a v2 ledger's version line
+        kept.append(LEDGER_README)
     problems, texts = [], {}
     for f in kept:
         try:
@@ -1206,190 +1315,275 @@ def _format_problems(dest: str, adopt: bool, skip: dict[str, str]) -> list[str]:
         if why:
             problems.append(f"{f}: {why}")
     board = None
-    if BOARD not in skip and (os.path.lexists(os.path.join(dest, BOARD)) or os.path.isdir(os.path.join(dest, BOARD[:-3]))):
-        board = LB.load_board(os.path.join(dest, BOARD), LBB.fs_ls, LBB.fs_read)   # an ls that lists subdirectories
+    if BOARD_STUB not in skip and (os.path.lexists(os.path.join(dest, BOARD_STUB)) or os.path.isdir(os.path.join(dest, BOARD_STUB[:-3]))):
+        board = LB.load_board(os.path.join(dest, BOARD_STUB), LBB.fs_ls, LBB.fs_read)   # an ls that lists subdirectories
         why = LB.version_problem(board)
         if why:
-            problems.append(f"{BOARD}: {why}")
-    if not adopt or problems:
-        return problems
+            problems.append(f"{BOARD_STUB}: {why}")
+    return problems, texts, board
 
-    def lineno(text: str, m: re.Match[str]) -> int:
-        return text.count("\n", 0, m.start()) + 1
 
-    def uncommented(text: str) -> str:   # comments blanked, line numbers kept
-        return LB.COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+def _lineno(text: str, m: re.Match[str]) -> int:
+    return text.count("\n", 0, m.start()) + 1
 
-    def check(label: str, *ledger_args: str) -> list[str]:
-        r = subprocess.run([sys.executable, os.path.join(scripts, "ledger.py"), "--check", "--json", *ledger_args],
-                           capture_output=True, text=True, cwd=dest, check=False, stdin=subprocess.DEVNULL,
-                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
-        try:
-            return [f"{label}: ledger.py --check: {x['text']}" for x in json.loads(r.stdout)["flags"] if x["level"] == "error"]
-        except (ValueError, KeyError, TypeError):
-            return [f"{label}: ledger.py --check did not run (exit {r.returncode}): {(r.stderr.strip() or r.stdout.strip())[:300]}"]
 
-    own = I.bare(I.names(texts.get(LEDGER)))   # an id in a heading or a list item the readers do not read is prose: by its name
-    SKIP_HEAD = re.compile(rf"^(?!## {I.ID}:)#{{1,6}}[ \t]*[*_`]*{own}", re.MULTILINE)
-    SKIP_ITEM = re.compile(rf"^[ \t]*[-*+][ \t]+[*_`]*{own}", re.MULTILINE)
-    for f in (LEDGER, ARCHIVE):
+def _uncommented(text: str) -> str:
+    """The text with its comments blanked and its line numbers kept."""
+    import ledgerboard as LB
+    return LB.COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+
+
+def _check_ledger(dest: str, label: str, *ledger_args: str) -> list[str]:
+    """The errors `ledger.py --check` finds in a ledger of the repo, or that it did not run."""
+    import json
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(PAYLOAD, "scripts", "ledger.py"), "--check", "--json", *ledger_args],
+                       capture_output=True, text=True, cwd=dest, check=False, stdin=subprocess.DEVNULL,
+                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    try:
+        return [f"{label}: ledger.py --check: {x['text']}" for x in json.loads(r.stdout)["flags"] if x["level"] == "error"]
+    except (ValueError, KeyError, TypeError):
+        return [f"{label}: ledger.py --check did not run (exit {r.returncode}): {(r.stderr.strip() or r.stdout.strip())[:300]}"]
+
+
+def _skipped_entries(texts: dict[str, str]) -> list[str]:
+    """The headings and list items of a one-file ledger that name an entry in a shape the readers skip."""
+    import entry_id as I
+    own = I.bare(I.names(texts.get(V1_LEDGER[0])))   # an id in a heading or a list item the readers do not read is prose: by its name
+    skip_head = re.compile(rf"^(?!## {I.ID}:)#{{1,6}}[ \t]*[*_`]*{own}", re.MULTILINE)
+    skip_item = re.compile(rf"^[ \t]*[-*+][ \t]+[*_`]*{own}", re.MULTILINE)
+    problems = []
+    for f in V1_LEDGER:
         if f in texts:
-            t = uncommented(texts[f])
-            for rx, what in ((SKIP_HEAD, "a heading the readers skip — an entry is `## TD-NNN: title`"),
-                             (SKIP_ITEM, "a list item the readers skip — an entry is a `## TD-NNN: title` body")):
-                problems += [f"{f}:{lineno(t, m)}: {what}" for m in rx.finditer(t)]
-    if LEDGER in texts:
-        bodies = LB.heading_nums(texts[LEDGER])
-        problems += [f"{LEDGER}: summary row {r['id']} has no `## {r['id']}:` body — the readers never see it"
-                     for r in LB.rows(texts[LEDGER]) if LB._num(r["id"]) not in bodies]
-        if not bodies and not LB.rows(texts[LEDGER]):   # no TD ids at all: entries in a shape of its own?
-            t = uncommented(texts[LEDGER])
-            problems += [f"{LEDGER}:{lineno(t, m)}: a ledger with no `## TD-NNN:` entry holds this — the readers skip it"
-                         for m in NO_ID_SHAPE.finditer(t)]
-        problems += check(LEDGER, "--ledger", os.path.join(dest, LEDGER), "--archive", os.path.join(dest, ARCHIVE))
-    # the readers take any docs/ledger/ directory as the ledger (ledger_at()), README or not, and
-    # before a v1 file beside it — so the directory is checked whenever there is one
-    if os.path.isdir(os.path.join(dest, V2)):
-        problems += check(f"{V2}/", "--ledger", os.path.join(dest, V2))
-    if board is not None and board.form == "file":   # a v2 board file: its lines, as the v2 reader skips them
-        t = uncommented(LBB.fs_read(os.path.join(dest, BOARD)) or "")
-        problems += [f"{BOARD}:{lineno(t, m)}: a list line the readers skip — an item is `- [ ] …`"
-                     for m in SKIP_BOARD.finditer(t)]
-    elif board is not None and board.form == "dir":   # a v3 board: its directory, every rule (a README list is prose)
-        problems += [f"{os.path.relpath(p, dest) if os.path.isabs(p) else BOARD[:-3] + '/' + p}: {msg}"
-                     for p, msg in LB.board_dir_problems(os.path.join(dest, BOARD), LBB.fs_ls, LBB.fs_read)]
+            t = _uncommented(texts[f])
+            for rx, what in ((skip_head, "a heading the readers skip — an entry is `## TD-NNN: title`"),
+                             (skip_item, "a list item the readers skip — an entry is a `## TD-NNN: title` body")):
+                problems += [f"{f}:{_lineno(t, m)}: {what}" for m in rx.finditer(t)]
     return problems
 
 
-def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
-    """Adopt a repo to a pin: the seeds (with the skill pointers, *Decision* 5), the pin, the hook shims
-    and the roster line. A NEW repo, from `agent-cadence -C <clone> adopt <repo>`; a synced one only through
-    `sync.sh --pin <repo>` (`adopt --migrate`), the migration's last sync (*Decision* 11), which first
-    retires the synced copies and the lock."""
-    import subprocess
+def _rows_without_body(text: str) -> list[str]:
+    """The summary rows of a one-file ledger that have no entry; in one with no entry at all, each line that may be one."""
+    import ledgerboard as LB
+    ledger = V1_LEDGER[0]
+    bodies, rows = LB.heading_nums(text), LB.rows(text)
+    problems = [f"{ledger}: summary row {r['id']} has no `## {r['id']}:` body — the readers never see it"
+                for r in rows if LB._num(r["id"]) not in bodies]
+    if not bodies and not rows:   # no TD ids at all: entries in a shape of its own?
+        t = _uncommented(text)
+        problems += [f"{ledger}:{_lineno(t, m)}: a ledger with no `## TD-NNN:` entry holds this — the readers skip it"
+                     for m in NO_ID_SHAPE.finditer(t)]
+    return problems
+
+
+def _board_problems(dest: str, form: str | None) -> list[str]:
+    """What the readers skip, or break on, in the repo's board of this ``form``."""
+    import ledgerboard as LB
+    from ledgerboard import board as LBB
+    path = os.path.join(dest, BOARD_STUB)
+    if form == "file":   # a v2 board file: its lines, as the v2 reader skips them
+        t = _uncommented(LBB.fs_read(path) or "")
+        return [f"{BOARD_STUB}:{_lineno(t, m)}: a list line the readers skip — an item is `- [ ] …`"
+                for m in SKIP_BOARD_RE.finditer(t)]
+    if form == "dir":   # a v3 board: its directory, every rule (a README list is prose)
+        return [f"{os.path.relpath(p, dest) if os.path.isabs(p) else BOARD_STUB[:-3] + '/' + p}: {msg}"
+                for p, msg in LB.board_dir_problems(path, LBB.fs_ls, LBB.fs_read)]
+    return []
+
+
+def _format_problems(dest: str, adopt: bool, skip: dict[str, str]) -> list[str]:
+    """TD-133, as the retired copy's first sync did (TD-168): what in the repo's own ledger and board the
+    pinned readers cannot read — [problem], empty when nothing. Any one declaring a newer major of the
+    formats (`Ledgerboard: N`); for a NEW repo (``adopt``) also a ledger failing `ledger.py --check`, a v1
+    or v2 one, and anything the readers would skip — an entry that is not a `## TD-NNN:` body, a summary
+    row with no body, a board line that is not a `- [ ]` item. Converting a foreign ledger or board is the
+    person's, so adopt refuses on any, before it writes. ``skip``: the repo's skip-seed opt-outs.
+    The board is read whole through ledgerboard's ``load_board()`` (v3.0, TD-263), never as text: its version
+    by ``version_problem(board)``; a v2 board file's lines by the SKIP_BOARD_RE scan, a v3 board directory by
+    ``board_dir_problems()``."""
+    scripts = os.path.join(PAYLOAD, "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    sys.dont_write_bytecode = True   # the clone adopt runs from stays as clean as it was (a pin names a commit)
+    problems, texts, board = _read_formats(dest, skip)
+    if not adopt or problems:
+        return problems
+    ledger, archive = V1_LEDGER
+    problems += _skipped_entries(texts)
+    if ledger in texts:
+        problems += _rows_without_body(texts[ledger])
+        problems += _check_ledger(dest, ledger, "--ledger", os.path.join(dest, ledger), "--archive", os.path.join(dest, archive))
+    # the readers take any docs/ledger/ directory as the ledger (ledger_at()), README or not, and
+    # before a v1 file beside it — so the directory is checked whenever there is one
+    v2 = os.path.dirname(LEDGER_README)   # ledger.py --check reads the directory
+    if os.path.isdir(os.path.join(dest, v2)):
+        problems += _check_ledger(dest, f"{v2}/", "--ledger", os.path.join(dest, v2))
+    return problems + (_board_problems(dest, board.form) if board is not None else [])
+
+
+@dataclass(frozen=True)
+class Adopt:
+    """What `adopt` was asked: the migration or a new repo, the names given, and the checkout named."""
+    migrate: bool
+    moved: bool   # --siblings-moved
+    person: str | None   # TD-299: the People: line's, given; else the repo's git config user.name
+    prefix: str | None   # TD-358: the name a new ledger's entries have
+    checkout: str
+
+    @property
+    def word(self) -> str:
+        return "sync.sh --pin" if self.migrate else "adopt"
+
+
+def _adopt_args(args: list[str]) -> Adopt:
     migrate = args[:1] == ["--migrate"]
     if migrate:
         args = args[1:]
     moved = migrate and "--siblings-moved" in args
     if moved:
         args = [a for a in args if a != "--siblings-moved"]
-    person, prefix, rest = None, None, []   # TD-299: the People: line's, given; else the repo's git config user.name
+    person, prefix, rest = None, None, []
     it = iter(args)
     for a in it:
         if a == "--person" or a.startswith("--person="):
             person = a.split("=", 1)[1] if "=" in a else next(it, "")
             if not person.strip():
-                return fail("--person takes a name: agent-cadence -C <clone> adopt --person <name> <repo>")
-        elif a == "--prefix" or a.startswith("--prefix="):   # TD-358: the name a new ledger's entries have
+                raise Refused("--person takes a name: agent-cadence -C <clone> adopt --person <name> <repo>")
+        elif a == "--prefix" or a.startswith("--prefix="):
             prefix = a.split("=", 1)[1] if "=" in a else next(it, "")
             if not prefix.strip():
-                return fail("--prefix takes the name of the repo's entries: agent-cadence -C <clone> adopt --prefix SL <repo>")
+                raise Refused("--prefix takes the name of the repo's entries: agent-cadence -C <clone> adopt --prefix SL <repo>")
         else:
             rest.append(a)
-    args = rest
-    if len(args) != 1 or args[0].startswith("-"):
-        return fail("adopt takes the repo to adopt: agent-cadence -C <an agent-cadence clone> adopt [--person <name>] [--prefix <name>] <repo>")
-    word = "sync.sh --pin" if migrate else "adopt"
-    # the source: this tree, as a clean checkout whose HEAD is on origin's default branch — never a
-    # commit that exists only here (a pin the source cannot serve resolves nowhere else)
+    if len(rest) != 1 or rest[0].startswith("-"):
+        raise Refused("adopt takes the repo to adopt: agent-cadence -C <an agent-cadence clone> adopt [--person <name>] [--prefix <name>] <repo>")
+    return Adopt(migrate, moved, person, prefix, rest[0])
+
+
+@dataclass(frozen=True)
+class PinSource:
+    """What a new pin names: origin's URL, this clone's HEAD, and the tag HEAD is exactly at or ""."""
+    url: str
+    ref: str
+    tag: str
+
+
+def _adopt_source(word: str) -> PinSource:
+    """The source: this tree, as a clean checkout whose HEAD is on origin's default branch — never a
+    commit that exists only here (a pin the source cannot serve resolves nowhere else)."""
     rc, top = _git("-C", TREE, "rev-parse", "--show-toplevel")
     if rc != 0 or os.path.realpath(top) != os.path.realpath(TREE):
-        return fail(f"{word} runs from an agent-cadence clone, and {TREE} is not one (a cached tree has no "
-                    "origin to pin): agent-cadence -C <an agent-cadence clone> adopt <repo>")
+        raise Refused(f"{word} runs from an agent-cadence clone, and {TREE} is not one (a cached tree has no "
+                      "origin to pin): agent-cadence -C <an agent-cadence clone> adopt <repo>")
     rc, dirty = _git("-C", TREE, "status", "--porcelain", "--untracked-files=no")
     if rc != 0 or dirty:
-        return fail(f"{TREE} has uncommitted changes: a pin names a commit, so {word} from a clean checkout")
+        raise Refused(f"{TREE} has uncommitted changes: a pin names a commit, so {word} from a clean checkout")
     _, ref = _git("-C", TREE, "rev-parse", "HEAD")
     rc, source = _git("-C", TREE, "remote", "get-url", "origin")
     if rc != 0 or not source:
-        return fail(f"{TREE} has no origin remote to pin as the source")
+        raise Refused(f"{TREE} has no origin remote to pin as the source")
     if not SOURCE_RE.fullmatch(source):
-        return fail(f"origin {source!r} is not a git URL or an absolute path, so a pin could not name it")
+        raise Refused(f"origin {source!r} is not a git URL or an absolute path, so a pin could not name it")
     # user:secret@ under any scheme, and any userinfo at all over http(s) — a bare token@ is a credential
     # there, where ssh://git@ is not
     if re.match(r"[A-Za-z][A-Za-z0-9+.-]*://[^/]*:[^/]*@", source) or re.match(r"(?i)https?://[^/]*@", source):
-        return fail("origin's URL carries a credential (user:secret@ or token@): a pin is committed, so set origin "
-                    "to a URL without one first")
+        raise Refused("origin's URL carries a credential (user:secret@ or token@): a pin is committed, so set origin "
+                      "to a URL without one first")
     rc, head = _git("-C", TREE, "symbolic-ref", "-q", "refs/remotes/origin/HEAD")
     if rc != 0 or not head:
-        return fail(f"{TREE} does not know origin's default branch: run `git -C {TREE} remote set-head origin -a`")
+        raise Refused(f"{TREE} does not know origin's default branch: run `git -C {TREE} remote set-head origin -a`")
     if _git("-C", TREE, "merge-base", "--is-ancestor", ref, head)[0] != 0:
-        return fail(f"HEAD {ref} is not on origin's default branch ({head.rsplit('/', 1)[-1]}, as last fetched): "
-                    "push and merge it, or check out a commit it has — a pin names a commit the source serves")
+        raise Refused(f"HEAD {ref} is not on origin's default branch ({head.rsplit('/', 1)[-1]}, as last fetched): "
+                      "push and merge it, or check out a commit it has — a pin names a commit the source serves")
     rc, tag = _git("-C", TREE, "describe", "--tags", "--exact-match", ref)
-    tag = tag if rc == 0 else ""
-    sync_files, seed_files = _sh_array("SYNC_FILES"), _sh_array("SEED_FILES")
-    if not sync_files or not seed_files:
-        return fail(f"cannot read SYNC_FILES and SEED_FILES from {os.path.join(TREE, 'sync.sh')}")
-    pointers = [f for f in sync_files if POINTER_RE.fullmatch(f)]
-    # the target: adopt writes a new repo's main checkout, where the hooks read the pin (*Decision* 4);
-    # the migration writes the checkout it is given — a worktree on a branch, for the PR — as the retired copy did
-    rc, common = _git("-C", args[0], "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return PinSource(source, ref, tag if rc == 0 else "")
+
+
+def _adopt_target(a: Adopt) -> tuple[str, str]:
+    """(the target's main checkout, the checkout to write): adopt writes a new repo's main checkout, where the hooks
+    read the pin (*Decision* 4); the migration writes the checkout it is given — a worktree on a branch, for the PR —
+    as the retired copy did."""
+    rc, common = _git("-C", a.checkout, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if rc != 0:
-        return fail(f"{args[0]} is not a git checkout")
+        raise Refused(f"{a.checkout} is not a git checkout")
     if os.path.basename(common) != ".git":
-        return fail(f"{common} is not a checkout's .git directory (a bare repo, a submodule or a "
-                    "separate git dir): nothing to adopt into")
+        raise Refused(f"{common} is not a checkout's .git directory (a bare repo, a submodule or a "
+                      "separate git dir): nothing to adopt into")
     root = os.path.realpath(os.path.dirname(common))
     dest = root
-    if migrate:
-        dest = os.path.realpath(_git("-C", args[0], "rev-parse", "--show-toplevel")[1])
+    if a.migrate:
+        dest = os.path.realpath(_git("-C", a.checkout, "rev-parse", "--show-toplevel")[1])
     if root == os.path.realpath(TREE) or os.path.isfile(os.path.join(root, "launcher", "words.py")):
-        return fail(f"{root} is an agent-cadence clone: agent-cadence's own repo has no pin and runs from its tree")
-    lock = os.path.join(dest, "docs", "cadence-sync.lock")
-    if migrate:
-        if not os.path.isfile(lock):
-            return fail(f"{dest} has no docs/cadence-sync.lock: it is not a synced repo — adopt a new repo "
-                        "with `agent-cadence -C <clone> adopt <repo>`")
-        rc, dirty = _git("-C", dest, "status", "--porcelain", "--untracked-files=no")
-        if rc != 0 or dirty:
-            return fail(f"{dest} has uncommitted changes: the migration is one reviewable change, so start it "
-                        f"from a clean checkout (a run that stopped part-way is undone by `git -C {dest} checkout -- .`)")
-        # TD-147: a constellation's home — its siblings' SessionStart hooks run the home's scripts/,
-        # which this run removes; they move first, in their own PRs (cadence.md §9.12)
-        callers = _home_siblings(dest, root)
-        if callers and not moved:
-            return fail(f"{dest} is a constellation's home (docs/nested-repos.txt), and its siblings run its "
-                        "scripts/, which the migration removes:\n"
-                        + "".join(f"    {c}\n" for c in callers)
-                        + "  move each sibling's SessionStart off the home's scripts/ first, in that sibling's own PR "
-                        "(cadence.md §9.12.2), then rerun with --siblings-moved — nothing changed")
-        for c in callers:
-            print(f"  WARN  {c} — --siblings-moved given: that sibling's session start breaks until its PR lands")
-    toml_path = os.path.join(dest, "docs", "cadence.toml")
-    pinned = has_lint = False
-    if os.path.lexists(toml_path):
-        try:
-            import tomllib
-            with open(toml_path, "rb") as f:
-                raw = f.read()
-            settings = tomllib.loads(raw.decode("utf-8"))
-            pinned, has_lint = "agent-cadence" in settings, "lint" in settings
-        except (OSError, ValueError) as e:
-            return fail(f"cannot read {toml_path}: {e} — fix it, then {word}")
-        # a pin the shims and the SessionStart line cannot see (they grep for this header) would
-        # leave every hook running a copy this repo does not have
-        if pinned and not PIN_HEADER_RE.search(raw.decode("utf-8")):
-            return fail(f"{toml_path} pins agent-cadence in another TOML form (a dotted key, an inline table, "
-                        f"[ agent-cadence ]): write it under a header exactly `[agent-cadence]`, which the hooks "
-                        f"detect, then {word}")
-    if not migrate:
-        carried = [f for f in [*sync_files, "docs/cadence-sync.lock"]
-                   if f not in pointers and not f.startswith(NEVER_COPIED) and os.path.lexists(os.path.join(root, f))]
-        if carried and pinned and "docs/cadence-sync.lock" not in carried:
-            # a migrated repo whose edited copies were kept for a person to port: not a synced repo
-            print(f"  WARN  {len(carried)} synced path(s) still here ({', '.join(carried[:3])}) — edited copies "
-                  "kept by the migration: port each and delete it")
-        elif carried:
-            return fail(f"{root} carries synced copies ({', '.join(carried[:3])}{', …' if len(carried) > 3 else ''}): "
-                        "moving a synced repo to a pin is the migration, `sync.sh --pin <repo>` — adopt is "
-                        "for a new repo")
-    # the repo's opt-outs (TD-072, TD-096), read by the tree's own helper
+        raise Refused(f"{root} is an agent-cadence clone: agent-cadence's own repo has no pin and runs from its tree")
+    return root, dest
+
+
+def _check_migration(root: str, dest: str, lock: str, moved: bool) -> None:
+    """Refuse a migration of a repo that is not synced, not clean, or a home whose siblings still run its scripts/."""
+    if not os.path.isfile(lock):
+        raise Refused(f"{dest} has no docs/cadence-sync.lock: it is not a synced repo — adopt a new repo "
+                      "with `agent-cadence -C <clone> adopt <repo>`")
+    rc, dirty = _git("-C", dest, "status", "--porcelain", "--untracked-files=no")
+    if rc != 0 or dirty:
+        raise Refused(f"{dest} has uncommitted changes: the migration is one reviewable change, so start it "
+                      f"from a clean checkout (a run that stopped part-way is undone by `git -C {dest} checkout -- .`)")
+    # TD-147: a constellation's home — its siblings' SessionStart hooks run the home's scripts/,
+    # which this run removes; they move first, in their own PRs (cadence.md §9.12)
+    callers = _home_siblings(dest, root)
+    if callers and not moved:
+        raise Refused(f"{dest} is a constellation's home (docs/nested-repos.txt), and its siblings run its "
+                      "scripts/, which the migration removes:\n"
+                      + "".join(f"    {c}\n" for c in callers)
+                      + "  move each sibling's SessionStart off the home's scripts/ first, in that sibling's own PR "
+                      "(cadence.md §9.12.2), then rerun with --siblings-moved — nothing changed")
+    for c in callers:
+        print(f"  WARN  {c} — --siblings-moved given: that sibling's session start breaks until its PR lands")
+
+
+def _own_settings(toml_path: str, word: str) -> tuple[bytes, bool, bool]:
+    """(the repo's own docs/cadence.toml or b"", whether it has a pin, whether it has a [lint] table)."""
+    if not os.path.lexists(toml_path):
+        return b"", False, False
+    try:
+        import tomllib
+        with open(toml_path, "rb") as f:
+            raw = f.read()
+        settings = tomllib.loads(raw.decode("utf-8"))
+    except (OSError, ValueError) as e:
+        raise Refused(f"cannot read {toml_path}: {e} — fix it, then {word}") from None
+    pinned = "agent-cadence" in settings
+    # a pin the shims and the SessionStart line cannot see (they grep for this header) would
+    # leave every hook running a copy this repo does not have
+    if pinned and not PIN_HEADER_RE.search(raw.decode("utf-8")):
+        raise Refused(f"{toml_path} pins agent-cadence in another TOML form (a dotted key, an inline table, "
+                      f"[ agent-cadence ]): write it under a header exactly `[agent-cadence]`, which the hooks "
+                      f"detect, then {word}")
+    return raw, pinned, "lint" in settings
+
+
+def _check_new(root: str, sync_files: list[str], pointers: list[str], pinned: bool) -> None:
+    """Refuse to adopt as new a repo that still carries synced copies."""
+    carried = [f for f in [*sync_files, "docs/cadence-sync.lock"]
+               if f not in pointers and not f.startswith(NEVER_COPIED) and os.path.lexists(os.path.join(root, f))]
+    if carried and pinned and "docs/cadence-sync.lock" not in carried:
+        # a migrated repo whose edited copies were kept for a person to port: not a synced repo
+        print(f"  WARN  {len(carried)} synced path(s) still here ({', '.join(carried[:3])}) — edited copies "
+              "kept by the migration: port each and delete it")
+    elif carried:
+        raise Refused(f"{root} carries synced copies ({', '.join(carried[:3])}{', …' if len(carried) > 3 else ''}): "
+                      "moving a synced repo to a pin is the migration, `sync.sh --pin <repo>` — adopt is "
+                      "for a new repo")
+
+
+def _opt_outs(dest: str, toml_path: str, seed_files: list[str]) -> tuple[dict[str, str], list[str]]:
+    """The repo's opt-outs (TD-072, TD-096), read by the tree's own helper: ({seed it skips: why}, the git hooks it skips)."""
+    import subprocess
     p = subprocess.run([sys.executable, os.path.join(PAYLOAD, "scripts", "cadence_config.py"), "opt-outs",
                         "--repo", dest], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL)
     if p.returncode != 0:
-        return fail(f"the opt-outs in {toml_path} could not be read: {(p.stderr or p.stdout).strip()}")
-    skip_seed, skip_hooks = {}, []
+        raise Refused(f"the opt-outs in {toml_path} could not be read: {(p.stderr or p.stdout).strip()}")
+    skip_seed: dict[str, str] = {}
+    skip_hooks: list[str] = []
     for line in p.stdout.splitlines():
         kind, val, why, src, _ = (line.split("\x1f") + [""] * 5)[:5]
         if kind == "warn":
@@ -1404,229 +1598,341 @@ def w_adopt(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             skip_hooks.append("pre-push")   # §4's teeth: its only opt-out
     # TD-263: the board's two seeds are one — a skip of the stub covers its README; the README alone is refused
     if BOARD_README in skip_seed and BOARD_STUB not in skip_seed:
-        return fail(f"{toml_path}: skip-seed names {BOARD_README} alone — it is one seed with {BOARD_STUB} "
-                    f"(a stub with no directory reads as an empty board): skip {BOARD_STUB}, which covers both")
+        raise Refused(f"{toml_path}: skip-seed names {BOARD_README} alone — it is one seed with {BOARD_STUB} "
+                      f"(a stub with no directory reads as an empty board): skip {BOARD_STUB}, which covers both")
     if BOARD_STUB in skip_seed and BOARD_README in seed_files:
         skip_seed[BOARD_README] = skip_seed[BOARD_STUB]
-    # TD-168: the repo's own ledger and board, read by the pinned readers before anything is written
-    problems = _format_problems(dest, not migrate, skip_seed)
+    return skip_seed, skip_hooks
+
+
+def _check_own_files(a: Adopt, dest: str, skip_seed: dict[str, str]) -> None:
+    """Refuse a repo whose own ledger or board the pinned readers cannot read (TD-168), or a --prefix for a ledger
+    this run does not start, before anything is written."""
+    problems = _format_problems(dest, not a.migrate, skip_seed)
     if problems:
-        return fail(f"{word} refuses {dest}: " + ("its own ledger or board does not read as the format (ledgerboard "
-                    "SPEC.md), and adopt keeps them as they are:" if not migrate else
-                    "a ledger or board it keeps declares a format the pinned scripts cannot read:")
-                    + "".join(f"\n    {p}" for p in problems)
-                    + "\n  convert or fix them (the list above is where to start), then run it again — nothing was written")
-    if prefix is not None:   # TD-358: only a ledger this run starts is named here
-        there = next((f for f in (os.path.dirname(LEDGER_README), *V1_LEDGER) if os.path.lexists(os.path.join(dest, f))), None)
-        if there or migrate:
-            return fail(f"{word} refuses {dest}: --prefix names the ledger adopt starts, and this repo has one ({there or 'it is synced'}): "
-                        f"run `agent-cadence run ledger.py prefix {prefix}` there once it is adopted — nothing was written")
-        if LEDGER_README in skip_seed:
-            return fail(f"{word} refuses {dest}: --prefix names the ledger adopt starts, and docs/cadence.toml skips that seed "
-                        f"({skip_seed[LEDGER_README]}) — nothing was written")
-    # TD-440: a ledger here at `Ledgerboard: 4` is where the person is asked and named, so a missing board is no new
-    # repo's (cadence.md §3.3): none is seeded, and a README seeded into a part of one that is here has no People: line
-    nudge = _nudge()
-    on_ledger = nudge.declares_moved(Path(dest, os.path.dirname(LEDGER_README)))
-    boardless = on_ledger and not nudge.board_exists(Path(dest, BOARD_STUB))
-    # TD-299: the README it seeds names a person on its People: line — checked before anything is written. TD-437: the
-    # ledger's where it is seeded at `Ledgerboard: 4` (--prefix), whatever becomes of the board, else the board's
-    people = None
-    if prefix is not None:
-        people, why = _seed_people(dest, person, home="ledger")
+        raise Refused(f"{a.word} refuses {dest}: " + ("its own ledger or board does not read as the format (ledgerboard "
+                      "SPEC.md), and adopt keeps them as they are:" if not a.migrate else
+                      "a ledger or board it keeps declares a format the pinned scripts cannot read:")
+                      + "".join(f"\n    {p}" for p in problems)
+                      + "\n  convert or fix them (the list above is where to start), then run it again — nothing was written")
+    if a.prefix is None:
+        return
+    # TD-358: only a ledger this run starts is named here
+    there = next((f for f in (os.path.dirname(LEDGER_README), *V1_LEDGER) if os.path.lexists(os.path.join(dest, f))), None)
+    if there or a.migrate:
+        raise Refused(f"{a.word} refuses {dest}: --prefix names the ledger adopt starts, and this repo has one ({there or 'it is synced'}): "
+                      f"run `agent-cadence run ledger.py prefix {a.prefix}` there once it is adopted — nothing was written")
+    if LEDGER_README in skip_seed:
+        raise Refused(f"{a.word} refuses {dest}: --prefix names the ledger adopt starts, and docs/cadence.toml skips that seed "
+                      f"({skip_seed[LEDGER_README]}) — nothing was written")
+
+
+def _people(a: Adopt, dest: str, on_ledger: bool, seeds_board: bool) -> str | None:
+    """TD-299: who the README this run seeds names on its People: line — checked before anything is written. TD-437: the
+    ledger's where it is seeded at `Ledgerboard: 4` (--prefix), whatever becomes of the board, else the board's. None
+    where the run seeds neither."""
+    if a.prefix is not None:
+        people, why = _seed_people(dest, a.person, home="ledger")
         if people is None:
-            return fail(f"{word} refuses {dest}: {why} — nothing was written")
-    elif (not on_ledger and BOARD_README in seed_files and BOARD_README not in skip_seed and BOARD_STUB not in skip_seed
+            raise Refused(f"{a.word} refuses {dest}: {why} — nothing was written")
+        return people
+    if (not on_ledger and seeds_board
             and not os.path.lexists(os.path.join(dest, BOARD_STUB)) and not os.path.lexists(os.path.join(dest, BOARD_README))):
-        people, why = _seed_people(dest, person, migrate)
+        people, why = _seed_people(dest, a.person, a.migrate)
         if why:
-            return fail(f"{word} refuses {dest}: {why} — nothing was written")
-    elif person is not None:
-        print(f"  WARN  --person {person} is not written: " + (
+            raise Refused(f"{a.word} refuses {dest}: {why} — nothing was written")
+        return people
+    if a.person is not None:
+        print(f"  WARN  --person {a.person} is not written: " + (
             f"this repo asks its person on its ledger, and who may be asked is the People: line of {LEDGER_README}" if on_ledger
             else "the board's README is not seeded by this run (it is the repo's)"))
-    print(("migrating" if migrate else "adopting") + f" {dest}: agent-cadence {source} at {ref}" + (f" ({tag})" if tag else ""))
-    # every seed's body read before anything is removed, so a commit missing one fails here, not
-    # half-way through a migration
+    return None
+
+
+def _seed_bodies(a: Adopt, dest: str, ref: str, files: list[str], people: str | None) -> dict[str, bytes]:
+    """Every seed's body, read before anything is removed, so a commit missing one fails here, not
+    half-way through a migration."""
     bodies = {}
-    for f in [*seed_files, *pointers]:
-        if f in skip_seed:
-            continue
+    for f in files:
         rc, body = _git_bytes("-C", TREE, "show", f"{ref}:files/{f}")
         if rc != 0:
-            return fail(f"files/{f} is not in {ref}: {body.decode(errors='replace').strip()}")
+            raise Refused(f"files/{f} is not in {ref}: {body.decode(errors='replace').strip()}")
         bodies[f] = body
-    if prefix is not None and people is not None:
-        bodies[LEDGER_README], why = _named_ledger(bodies[LEDGER_README], prefix, people)
+    if a.prefix is not None and people is not None:
+        bodies[LEDGER_README], why = _named_ledger(bodies[LEDGER_README], a.prefix, people)
         if why:
-            return fail(f"{word} refuses {dest}: {why} — nothing was written")
-    # the pin, built and read back before anything is removed: appended as the file's last table, the
-    # header written exactly [agent-cadence] — the one form the shims and the SessionStart line detect
-    if not pinned:
-        import tomllib
-        if os.path.lexists(toml_path):
-            with open(toml_path, encoding="utf-8", newline="") as f:
-                before = f.read()
-        else:
-            before = bodies.get("docs/cadence.toml", b"").decode("utf-8")   # seeded below, then pinned
-        block = ("\n# The agent-cadence this repo runs (agent-cadence#TD-129): `source` is never moved by a bump, and `ref` is a\n"
-                 f"# full commit, moved by `agent-cadence bump` in a reviewed PR. Written by `{word}`.\n"
-                 f'[agent-cadence]\nsource = "{source}"\nref = "{ref}"' + (f"   # {tag}" if tag else "") + "\n")
-        after = before + ("" if not before or before.endswith("\n") else "\n") + block
-        try:
-            readback = tomllib.loads(after) == dict(tomllib.loads(before), **{"agent-cadence": {"source": source, "ref": ref}})
-        except ValueError:
-            readback = False
-        if not readback:
-            return fail(f"{toml_path}: the pin would not read back as written (origin {source!r}) — nothing "
-                        "changed; add it by hand")
-    kept = _retire(dest, lock) if migrate else []
-    # TD-335: the lint set. Measured once a migration's synced scripts are gone, since they are not the repo's code
-    lint_said, lint_live = [], False
-    if not has_lint:
-        code, tiers, checker, lint_said = _lint_measure(dest)
-        off, table = _lint_off(bodies["docs/cadence.toml"].decode("utf-8"), tiers if code else "all", checker if code else "on")
-        if os.path.lexists(toml_path):
-            # an earlier adopt's own table, commented out, is not to be added a second time
-            lint_said += _lint_steps(None if re.search(rb"(?m)^# \[lint\]$", raw) else table, _eslint_config(dest))
-        elif code:
-            before = off
-            after = before + block   # a comment in place of a table: it reads back as the text checked above did
-            bodies["docs/cadence.toml"] = before.encode("utf-8")
-            lint_said += _lint_steps(None, _eslint_config(dest))
-        else:
-            lint_live = True
-            lint_said += ["The [lint] table in docs/cadence.toml is live: this repo starts with the whole set, and no code to record.",
-                          "Write `precheck` there with the repo's install and then `agent-cadence run lint.py &&` first: until it is, nothing runs the set, and /cadence's ci row says so.",
-                          "The first Python file needs basedpyright beside ruff, and asks for one `agent-cadence run lint.py --fix-stale`, which records their versions."]
-    seeded = set()
-    for f in [*seed_files, *pointers]:
-        dst = os.path.join(dest, f)
-        if f in skip_seed:
-            print(f"  skip  {f} ({skip_seed[f]}; never created)")
-        elif f == LEDGER_README and not os.path.lexists(dst) and any(os.path.lexists(os.path.join(dest, v)) for v in V1_LEDGER):
-            # TD-299: the readers take docs/ledger/ before a one-file ledger beside it, so none is seeded there
-            v1 = next(v for v in V1_LEDGER if os.path.lexists(os.path.join(dest, v)))
-            print(f"  skip  {f} (a one-file ledger is here, {v1}: kept — `ledger.py --split` converts it)")
-        elif boardless and f in (BOARD_STUB, BOARD_README):
-            print(f"  skip  {f} (this repo asks its person on its ledger and keeps no board)")
-        elif f == BOARD_README and BOARD_STUB not in seeded:   # TD-263: written only where the stub is
-            print(f"  skip  {f} (the board {BOARD_STUB} was kept, so its directory is not seeded beside it)")
-        elif os.path.lexists(dst):
-            print(f"  keep  {f} (exists — never overwritten)")
-        else:
-            # from the pinned commit, never the clone's work tree (an untracked or ignored file there
-            # is no part of what the repo pins); a skill pointer loses its synced-file header, since
-            # in a pinned repo it is the repo's own (SEED)
-            body = bodies[f]
-            if f in pointers:
-                body = SYNCED_HEADER_RE.sub("\n", body.decode("utf-8"), count=1).encode("utf-8")
-            elif f == BOARD_README and people and prefix is None:   # TD-299: the People: line, written, not left to the reader
-                body = body.rstrip(b"\n") + f"\n\nPeople: {people}\n".encode("utf-8")
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            with open(dst, "wb") as out:
-                out.write(body)
-            seeded.add(f)
-            print(f"  seed  {f}")
-    # the pin, checked above, replaces the file in one rename
-    if pinned:
-        print(f"  keep  {toml_path}: it already has a [agent-cadence] pin — left as it is (move it with `agent-cadence bump`)")
+            raise Refused(f"{a.word} refuses {dest}: {why} — nothing was written")
+    return bodies
+
+
+def _pin_texts(toml_path: str, seed: bytes, source: PinSource, word: str) -> tuple[str, str]:
+    """(docs/cadence.toml as it is, or as it is seeded; the pin's block to append), the whole read back before anything
+    is removed: appended as the file's last table, the header written exactly [agent-cadence] — the one form the shims
+    and the SessionStart line detect."""
+    import tomllib
+    if os.path.lexists(toml_path):
+        with open(toml_path, encoding="utf-8", newline="") as f:
+            before = f.read()
     else:
-        now = ""
-        if os.path.lexists(toml_path):
-            with open(toml_path, encoding="utf-8", newline="") as f:
-                now = f.read()
-        if now != before:
-                return fail(f"{toml_path} changed during the run — add the pin by hand")
-        tmp = f"{toml_path}.adopt-{os.getpid()}"
-        with open(tmp, "w", encoding="utf-8", newline="") as f:
-            f.write(after)
-        os.replace(tmp, toml_path)
-        print(f"  pin   [agent-cadence] ref = {ref}" + (f" ({tag})" if tag else "") + " (docs/cadence.toml)")
-    if lint_live and not os.path.lexists(os.path.join(dest, LINT_RECORD)):
-        rc, out, err = _lint(dest, "--baseline")
-        said = "".join(f"\n        {ln}" for ln in out.splitlines()[1:])   # the type checker's config, where it wrote one
-        print(f"  seed  {LINT_RECORD} (no fault recorded){said}" if rc == 0 else
-              f"  WARN  {LINT_RECORD} was not written; run `agent-cadence run lint.py --baseline`:\n{(out + err).strip()}")
-    if not migrate:
-        _gitignore(dest)   # a synced repo's were written by its first sync, and its memory path too
-        _memory_dir(root)
-    # the TD-055 shims, by the tree's own installer. Pinned, each runs `agent-cadence hook`; until the
-    # main checkout pins (a migration's PR not yet merged) each runs the main checkout's copy, which a
-    # consumer keeps in scripts/git-hooks — so that is the layout the shims name, wherever this tree is
+        before = seed.decode("utf-8")   # seeded below, then pinned
+    block = ("\n# The agent-cadence this repo runs (agent-cadence#TD-129): `source` is never moved by a bump, and `ref` is a\n"
+             f"# full commit, moved by `agent-cadence bump` in a reviewed PR. Written by `{word}`.\n"
+             f'[agent-cadence]\nsource = "{source.url}"\nref = "{source.ref}"' + (f"   # {source.tag}" if source.tag else "") + "\n")
+    block = ("" if not before or before.endswith("\n") else "\n") + block
+    try:
+        readback = tomllib.loads(before + block) == dict(tomllib.loads(before), **{"agent-cadence": {"source": source.url, "ref": source.ref}})
+    except ValueError:
+        readback = False
+    if not readback:
+        raise Refused(f"{toml_path}: the pin would not read back as written (origin {source.url!r}) — nothing "
+                      "changed; add it by hand")
+    return before, block
+
+
+def _adopt_lint(dest: str, own: bytes | None, seed: bytes) -> tuple[list[str], str | None, bool]:
+    """TD-335: (what the person is told of the lint set, the docs/cadence.toml to seed with its [lint] table commented
+    out, or None to leave it as it is, whether the seed's table is live). ``own``: the repo's own file, None where it has none."""
+    code, tiers, checker, said = _lint_measure(dest)
+    off, table = _lint_off(seed.decode("utf-8"), tiers if code else "all", checker if code else "on")
+    if own is not None:
+        # an earlier adopt's own table, commented out, is not to be added a second time
+        return said + _lint_steps(None if re.search(rb"(?m)^# \[lint\]$", own) else table, _eslint_config(dest)), None, False
+    if code:
+        return said + _lint_steps(None, _eslint_config(dest)), off, False
+    return [*said, "The [lint] table in docs/cadence.toml is live: this repo starts with the whole set, and no code to record.",
+            "Write `precheck` there with the repo's install and then `agent-cadence run lint.py &&` first: until it is, nothing runs the set, and /cadence's ci row says so.",
+            "The first Python file needs basedpyright beside ruff, and asks for one `agent-cadence run lint.py --fix-stale`, which records their versions."], None, True
+
+
+def _not_seeded(dest: str, f: str, skip_seed: dict[str, str], boardless: bool, seeded: set[str]) -> str | None:
+    """The line that says why a seed is not written, or None to write it."""
+    dst = os.path.join(dest, f)
+    if f in skip_seed:
+        return f"  skip  {f} ({skip_seed[f]}; never created)"
+    v1 = next((v for v in V1_LEDGER if os.path.lexists(os.path.join(dest, v))), None)
+    if f == LEDGER_README and not os.path.lexists(dst) and v1:
+        # TD-299: the readers take docs/ledger/ before a one-file ledger beside it, so none is seeded there
+        return f"  skip  {f} (a one-file ledger is here, {v1}: kept — `ledger.py --split` converts it)"
+    if boardless and f in (BOARD_STUB, BOARD_README):
+        return f"  skip  {f} (this repo asks its person on its ledger and keeps no board)"
+    if f == BOARD_README and BOARD_STUB not in seeded:   # TD-263: written only where the stub is
+        return f"  skip  {f} (the board {BOARD_STUB} was kept, so its directory is not seeded beside it)"
+    if os.path.lexists(dst):
+        return f"  keep  {f} (exists — never overwritten)"
+    return None
+
+
+def _write_seeds(dest: str, files: list[str], bodies: dict[str, bytes], skip_seed: dict[str, str], *,
+                 pointers: list[str], boardless: bool, board_people: str | None) -> None:
+    """Write each seed that is missing and say what became of each: from the pinned commit, never the clone's work tree
+    (an untracked or ignored file there is no part of what the repo pins)."""
+    seeded: set[str] = set()
+    for f in files:
+        why = _not_seeded(dest, f, skip_seed, boardless, seeded)
+        if why:
+            print(why)
+            continue
+        body = bodies[f]
+        if f in pointers:   # it loses its synced-file header, since in a pinned repo it is the repo's own (SEED)
+            body = SYNCED_HEADER_RE.sub("\n", body.decode("utf-8"), count=1).encode("utf-8")
+        elif f == BOARD_README and board_people:   # TD-299: the People: line, written, not left to the reader
+            body = body.rstrip(b"\n") + f"\n\nPeople: {board_people}\n".encode()
+        dst = os.path.join(dest, f)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "wb") as out:
+            out.write(body)
+        seeded.add(f)
+        print(f"  seed  {f}")
+
+
+def _write_pin(toml_path: str, before: str, block: str, source: PinSource) -> None:
+    """Append the pin, checked by _pin_texts(), to the file it was checked against, in one rename."""
+    now = ""
+    if os.path.lexists(toml_path):
+        with open(toml_path, encoding="utf-8", newline="") as f:
+            now = f.read()
+    if now != before:
+        raise Refused(f"{toml_path} changed during the run — add the pin by hand")
+    tmp = f"{toml_path}.adopt-{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(before + block)
+    os.replace(tmp, toml_path)
+    print(f"  pin   [agent-cadence] ref = {source.ref}" + (f" ({source.tag})" if source.tag else "") + " (docs/cadence.toml)")
+
+
+def _seed_lint_record(dest: str) -> None:
+    """The empty lint record of a repo that starts with the set."""
+    rc, out, err = _lint(dest, "--baseline")
+    said = "".join(f"\n        {ln}" for ln in out.splitlines()[1:])   # the type checker's config, where it wrote one
+    print(f"  seed  {LINT_RECORD} (no fault recorded){said}" if rc == 0 else
+          f"  WARN  {LINT_RECORD} was not written; run `agent-cadence run lint.py --baseline`:\n{(out + err).strip()}")
+
+
+def _install_shims(root: str, skip_hooks: list[str], word: str) -> None:
+    """The TD-055 shims, by the tree's own installer. Pinned, each runs `agent-cadence hook`; until the
+    main checkout pins (a migration's PR not yet merged) each runs the main checkout's copy, which a
+    consumer keeps in scripts/git-hooks — so that is the layout the shims name, wherever this tree is."""
+    import subprocess
     env = dict(os.environ, CADENCE_HOOKS_SKIP=" ".join(skip_hooks), CADENCE_HOOKS_REL="scripts/git-hooks")
     sys.stdout.flush()   # the installer writes to the same stdout: keep the lines in order
     hooks = subprocess.run(["bash", os.path.join(PAYLOAD, "scripts", "install_git_hooks.sh"), root],
                            env=env, check=False, stdin=subprocess.DEVNULL)
     if hooks.returncode != 0:
         print(f"  WARN  the git hook shims were not installed (above) — rerun {word} once that is fixed")
-    seed_line = b""
-    if migrate:
+
+
+def _names_scripts(path: str, ignored: bytes) -> bool:
+    """Whether a file calls something under scripts/, outside the bytes ``ignored`` (b"" for none)."""
+    if os.path.islink(path) or not os.path.isfile(path):
+        return False
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(1 << 20)   # a large or binary file is not a script's caller
+    except OSError:
+        return False
+    if ignored:
+        head = head.replace(ignored, b"")
+    # after any path segment too: `$CLAUDE_PROJECT_DIR/scripts/`, `${r:-…}/scripts/` (TD-149)
+    return b"\0" not in head and re.search(rb"(?:^|[\s`'\"(=:/])scripts/", head, re.M) is not None
+
+
+def _list_callers(dest: str, kept: list[str], seed_line: bytes) -> None:
+    """Decision 11: list the repo's own files that name a retired path, which move in this same change, and count the
+    edited copies kept."""
+    rc, files = _git_bytes("-C", dest, "ls-files", "-z")
+    named = []
+    for f in (files.decode("utf-8", "surrogateescape").split("\0") if rc == 0 else []):
+        if not f or f in kept:   # an edited synced copy: ported and deleted, never moved
+            continue
+        # the seed's own line in the settings runs the pin first
+        if _names_scripts(os.path.join(dest, f), seed_line if f == ".claude/settings.json" else b""):
+            named.append(f)
+    if named:
+        print(f"\n  these files name scripts/, which the pinned repo no longer has — move each to "
+              f"`agent-cadence run <script>` in this change ({len(named)}):")
+        for f in named[:40]:
+            print(f"    {f}")
+        if len(named) > 40:
+            print(f"    … and {len(named) - 40} more (git -C \"{dest}\" grep -l scripts/)")
+    if kept:
+        print(f"\n  {len(kept)} edited copy(ies) kept (above): port each and delete it before the PR")
+
+
+def _say_line_endings(dest: str) -> None:
+    """TD-187 (cadence.md §7.14): text is LF. adopt converts nothing; it says what the repo does once."""
+    try:
+        with open(os.path.join(dest, ".gitattributes"), "rb") as fh:
+            attrs = fh.read()
+    except OSError:
+        attrs = b""
+    if not re.search(rb"^\*[ \t]+(?:\S+[ \t]+)*eol=lf\b", attrs, re.M):
+        print("\n  the repo's own .gitattributes has no `* text=auto eol=lf` line: add it by hand (cadence.md §7.14)")
+    rc, eol = _git_bytes("-C", dest, "ls-files", "--eol")
+    crlf = sum(1 for line in eol.splitlines() if line.startswith((b"i/crlf", b"i/mixed"))) if rc == 0 else 0
+    if crlf:
+        print(f"\n  {crlf} file(s) are CRLF in the index: convert them once, in a PR of their own — "
+              f"git -C \"{dest}\" add --renormalize . (cadence.md §7.14)")
+
+
+def _register_adopted(a: Adopt, root: str, dest: str, ref: str, kept: list[str]) -> None:
+    """Register the repo, the last mutating step, with the migration's own settings line before it, and say what is
+    left for the change to do."""
+    seed_line = ""
+    if a.migrate:
         seed_line, said = _session_line(dest, ref)
-        seed_line = seed_line.encode("utf-8")
         if said:
             print(said)
-    _register(root)   # the last mutating step
-    if prefix:   # the counter reads the name from origin's default branch (cadence.md §2.2)
+    _register(root)
+    if a.prefix:   # the counter reads the name from origin's default branch (cadence.md §2.2)
         print("  note  merge this adoption before the first entry is filed: until its ledger is on origin's default branch, "
               "ids are still given as TD-n")
-    if migrate:
-        # Decision 11: the repo's own files that name a retired path move in this same change
-        rc, files = _git_bytes("-C", dest, "ls-files", "-z")
-        named = []
-        for f in (files.decode("utf-8", "surrogateescape").split("\0") if rc == 0 else []):
-            if not f or f in kept:   # an edited synced copy: ported and deleted, never moved
-                continue
-            path = os.path.join(dest, f)
-            if os.path.islink(path) or not os.path.isfile(path):
-                continue
-            try:
-                with open(path, "rb") as fh:
-                    head = fh.read(1 << 20)   # a large or binary file is not a script's caller
-            except OSError:
-                continue
-            if f == ".claude/settings.json" and seed_line:
-                head = head.replace(seed_line, b"")   # the seed's own line, which runs the pin first
-            # after any path segment too: `$CLAUDE_PROJECT_DIR/scripts/`, `${r:-…}/scripts/` (TD-149)
-            if b"\0" not in head and re.search(rb"(?:^|[\s`'\"(=:/])scripts/", head, re.M):
-                named.append(f)
-        if named:
-            print(f"\n  these files name scripts/, which the pinned repo no longer has — move each to "
-                  f"`agent-cadence run <script>` in this change ({len(named)}):")
-            for f in named[:40]:
-                print(f"    {f}")
-            if len(named) > 40:
-                print(f"    … and {len(named) - 40} more (git -C \"{dest}\" grep -l scripts/)")
-        if kept:
-            print(f"\n  {len(kept)} edited copy(ies) kept (above): port each and delete it before the PR")
+    if a.migrate:
+        _list_callers(dest, kept, seed_line.encode("utf-8"))
+
+
+def _adopt_report(a: Adopt, dest: str, lint_said: list[str], warns: list[str], *, line_endings: bool) -> None:
+    """What the person is told once the repo is pinned, the steps that are theirs last."""
     if lint_said:
         print("\nThe recommended lint rules:\n" + "\n".join(f"  {ln}" for ln in lint_said))
-    warns = _seed_warnings(dest, bodies, skip_seed, migrate)
     if warns:
         print("\n" + "\n".join(warns))
-    # TD-187 (cadence.md §7.14): text is LF. adopt converts nothing; it says what the repo does once
-    if ".gitattributes" in seed_files and ".gitattributes" not in skip_seed:
-        try:
-            with open(os.path.join(dest, ".gitattributes"), "rb") as fh:
-                attrs = fh.read()
-        except OSError:
-            attrs = b""
-        if not re.search(rb"^\*[ \t]+(?:\S+[ \t]+)*eol=lf\b", attrs, re.M):
-            print("\n  the repo's own .gitattributes has no `* text=auto eol=lf` line: add it by hand (cadence.md §7.14)")
-        rc, eol = _git_bytes("-C", dest, "ls-files", "--eol")
-        crlf = sum(1 for line in eol.splitlines() if line.startswith((b"i/crlf", b"i/mixed"))) if rc == 0 else 0
-        if crlf:
-            print(f"\n  {crlf} file(s) are CRLF in the index: convert them once, in a PR of their own — "
-                  f"git -C \"{dest}\" add --renormalize . (cadence.md §7.14)")
+    if line_endings:
+        _say_line_endings(dest)
     print(f"""
 Next, in {dest}:
   1. git -C "{dest}" diff and git status — nothing is committed; branch, commit, PR (a migration's
      PR also carries the moves listed above)
   2. install the launcher on every machine that works this repo (once per machine):
-     {INSTALL_LINE}""" + ("" if migrate else """
+     {INSTALL_LINE}""" + ("" if a.migrate else """
   3. the per-clone step adopt does not do (cadence.md Adoption checklist): the repo settings
      (squash-only, auto-delete heads)"""))
+
+
+def _adopt(a: Adopt) -> None:
+    """w_adopt()'s run: every check, then the writes, the roster line the last of them."""
+    source = _adopt_source(a.word)
+    sync_files, seed_files = _sh_array("SYNC_FILES"), _sh_array("SEED_FILES")
+    if not sync_files or not seed_files:
+        raise Refused(f"cannot read SYNC_FILES and SEED_FILES from {os.path.join(TREE, 'sync.sh')}")
+    pointers = [f for f in sync_files if POINTER_RE.fullmatch(f)]
+    root, dest = _adopt_target(a)
+    lock = os.path.join(dest, "docs", "cadence-sync.lock")
+    if a.migrate:
+        _check_migration(root, dest, lock, a.moved)
+    toml_path = os.path.join(dest, "docs", "cadence.toml")
+    raw, pinned, has_lint = _own_settings(toml_path, a.word)
+    if not a.migrate:
+        _check_new(root, sync_files, pointers, pinned)
+    skip_seed, skip_hooks = _opt_outs(dest, toml_path, seed_files)
+    _check_own_files(a, dest, skip_seed)
+    # TD-440: a ledger here at `Ledgerboard: 4` is where the person is asked and named, so a missing board is no new
+    # repo's (cadence.md §3.3): none is seeded, and a README seeded into a part of one that is here has no People: line
+    nudge = _nudge()
+    on_ledger = nudge.declares_moved(Path(dest, os.path.dirname(LEDGER_README)))
+    boardless = on_ledger and not nudge.board_exists(Path(dest, BOARD_STUB))
+    people = _people(a, dest, on_ledger, BOARD_README in seed_files and BOARD_README not in skip_seed and BOARD_STUB not in skip_seed)
+    print(("migrating" if a.migrate else "adopting") + f" {dest}: agent-cadence {source.url} at {source.ref}"
+          + (f" ({source.tag})" if source.tag else ""))
+    files = [*seed_files, *pointers]
+    bodies = _seed_bodies(a, dest, source.ref, [f for f in files if f not in skip_seed], people)
+    before, block = ("", "") if pinned else _pin_texts(toml_path, bodies.get("docs/cadence.toml", b""), source, a.word)
+    kept = _retire(dest, lock) if a.migrate else []
+    # measured once a migration's synced scripts are gone, since they are not the repo's code
+    lint_said: list[str] = []
+    lint_live = False
+    if not has_lint:
+        lint_said, off, lint_live = _adopt_lint(dest, raw if os.path.lexists(toml_path) else None, bodies["docs/cadence.toml"])
+        if off is not None:   # a comment in place of a table: it reads back as the text checked above did
+            before = off
+            bodies["docs/cadence.toml"] = off.encode("utf-8")
+    _write_seeds(dest, files, bodies, skip_seed, pointers=pointers, boardless=boardless,
+                 board_people=people if a.prefix is None else None)
+    if pinned:
+        print(f"  keep  {toml_path}: it already has a [agent-cadence] pin — left as it is (move it with `agent-cadence bump`)")
+    else:
+        _write_pin(toml_path, before, block, source)
+    if lint_live and not os.path.lexists(os.path.join(dest, LINT_RECORD)):
+        _seed_lint_record(dest)
+    if not a.migrate:
+        _gitignore(dest)   # a synced repo's were written by its first sync, and its memory path too
+        _memory_dir(root)
+    _install_shims(root, skip_hooks, a.word)
+    _register_adopted(a, root, dest, source.ref, kept)
+    _adopt_report(a, dest, lint_said, _seed_warnings(dest, bodies, skip_seed, a.migrate),
+                  line_endings=".gitattributes" in seed_files and ".gitattributes" not in skip_seed)
+
+
+def w_adopt(args: list[str]) -> int:
+    """Adopt a repo to a pin: the seeds (with the skill pointers, *Decision* 5), the pin, the hook shims
+    and the roster line. A NEW repo, from `agent-cadence -C <clone> adopt <repo>`; a synced one only through
+    `sync.sh --pin <repo>` (`adopt --migrate`), the migration's last sync (*Decision* 11), which first
+    retires the synced copies and the lock."""
+    try:
+        _adopt(_adopt_args(args))
+    except Refused as e:
+        return fail(str(e))
     return 0
+
 
 WORDS = {"words": w_words, "run": w_run, "path": w_path, "rule": w_rule, "lift": w_lift, "hook": w_hook,
          "gc": w_gc, "bump": w_bump, "adopt": w_adopt}
