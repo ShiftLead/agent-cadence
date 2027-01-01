@@ -61,6 +61,16 @@ class Seen:
     blind: list = field(default_factory=list)
 
 
+def read_json(text: str) -> object:
+    """A tool's JSON, as json.loads reads it, with one error for all that does not read: ValueError. json.loads gives that
+    for no JSON and for a whole number of more digits than Python reads (TD-540), but RecursionError, which no reader
+    here looks for, for a value nested too deep (TD-544)."""
+    try:
+        return json.loads(text)
+    except RecursionError as e:
+        raise ValueError("nested too deep to read") from e
+
+
 def cannot_see(seen: Seen) -> str:
     """The one line a net prints in place of "clean" when its answer is partial."""
     return "cannot see " + "; ".join(seen.blind)
@@ -552,8 +562,8 @@ def gemini_projects() -> dict[str, str]:
     gemini_format_note() is what says the shape moved."""
     out: dict[str, str] = {}
     try:
-        reg = json.loads(_gemini_dir("projects.json").read_text(encoding="utf-8"))
-        for path, slug in (reg.get("projects") or {}).items():
+        reg = read_json(_gemini_dir("projects.json").read_text(encoding="utf-8"))
+        for path, slug in ((reg.get("projects") if isinstance(reg, dict) else None) or {}).items():
             if isinstance(path, str) and isinstance(slug, str) and "/" not in slug:
                 out[path.rstrip("/") or "/"] = slug
     except (OSError, ValueError, AttributeError):
@@ -650,7 +660,7 @@ def _objects(path: Path) -> "Iterator[tuple[int, dict]]":
     with open(path, encoding="utf-8", errors="replace") as f:
         for i, line in enumerate(f):
             try:
-                obj = json.loads(line)
+                obj = read_json(line)
             except ValueError:
                 continue
             if isinstance(obj, dict):
@@ -717,7 +727,7 @@ def gemini_format_note() -> "str | None":
     bad = []
     pj = _gemini_dir("projects.json")
     try:
-        reg = json.loads(pj.read_text(encoding="utf-8"))
+        reg = read_json(pj.read_text(encoding="utf-8"))
         if not (isinstance(reg, dict) and isinstance(reg.get("projects"), dict)):
             bad.append(f"{pj} is not {{\"projects\": {{path: slug}}}}")
     except FileNotFoundError:
@@ -734,7 +744,7 @@ def gemini_format_note() -> "str | None":
         newest = settled[0][1]
         try:
             with open(newest, encoding="utf-8", errors="replace") as f:
-                head = json.loads(f.readline())
+                head = read_json(f.readline())
             ok = isinstance(head, dict) and all(first_str(head.get(k)) for k in ("sessionId", "startTime"))
         except (OSError, ValueError):
             ok = False
@@ -775,7 +785,7 @@ def _codex_head(path: Path) -> "dict | None":
     with open(path, encoding="utf-8", errors="replace") as f:
         line = f.readline()
     try:
-        head = json.loads(line)
+        head = read_json(line)
     except ValueError:
         return None
     if not isinstance(head, dict) or head.get("type") != "session_meta" or not isinstance(head.get("payload"), dict):
@@ -1183,7 +1193,7 @@ def _grok_open_rows(homes: list[Path]) -> "tuple[list[tuple[Path, dict]], list[s
     for home in homes:
         reg = home / GROK_OPEN
         try:
-            listed = json.loads(reg.read_text(encoding="utf-8"))
+            listed = read_json(reg.read_text(encoding="utf-8"))
         except FileNotFoundError:
             continue
         except (OSError, ValueError) as e:
@@ -1301,7 +1311,7 @@ def _grok_time(v: object) -> "datetime | None":
 def _grok_summary(path: Path) -> dict:
     """The summary.json beside a session's log; {} where there is none that reads."""
     try:
-        summary = json.loads((path.parent / GROK_SUMMARY).read_text(encoding="utf-8"))
+        summary = read_json((path.parent / GROK_SUMMARY).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return summary if isinstance(summary, dict) else {}
@@ -1371,7 +1381,7 @@ def grok_format_note() -> "str | None":
     if settled:
         newest = settled[0][1]
         try:
-            summary = json.loads((newest / GROK_SUMMARY).read_text(encoding="utf-8"))
+            summary = read_json((newest / GROK_SUMMARY).read_text(encoding="utf-8"))
             ok = isinstance(summary, dict) and "created_at" in summary
         except (OSError, ValueError):
             ok = False
@@ -1530,7 +1540,7 @@ def live_sessions() -> list[dict]:
     out = []
     for f in (f for reg in _claude_dirs("sessions")[0] for f in reg.glob("*.json")):
         try:
-            obj = json.loads(f.read_text(encoding="utf-8", errors="replace"))
+            obj = read_json(f.read_text(encoding="utf-8", errors="replace"))
         except (ValueError, OSError):  # a number too long to read is a ValueError of its own (TD-540)
             continue
         if not isinstance(obj, dict) or "sessionId" not in obj:
@@ -1618,7 +1628,7 @@ def _registry_note(reg: Path) -> str | None:
         return None
     newest = settled[0][1]
     try:
-        obj = json.loads(newest.read_text(encoding="utf-8", errors="replace"))
+        obj = read_json(newest.read_text(encoding="utf-8", errors="replace"))
         if isinstance(obj, dict) and first_str(obj.get("sessionId")) and "pid" in obj:
             return None
     except (ValueError, OSError):
@@ -1749,7 +1759,7 @@ def person_session_refusal(env: "dict | None" = None) -> "str | None":
     except (OSError, subprocess.TimeoutExpired) as e:
         return f"SHIFTLEAD_SESSION is {sid}, and `ao status --json` could not run ({e.__class__.__name__})"
     try:
-        records = json.loads(r.stdout) if r.returncode == 0 else None
+        records = read_json(r.stdout) if r.returncode == 0 else None
     except ValueError:
         records = None
     if isinstance(records, dict):

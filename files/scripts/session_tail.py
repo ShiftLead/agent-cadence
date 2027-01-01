@@ -49,6 +49,7 @@ from agent_sessions import (
     _grok_text,
     _unreadable,
     grok_groups,
+    read_json,
 )
 
 USER, AGENT, ERROR, OTHER = "user", "agent", "error", "another agent"
@@ -95,7 +96,7 @@ def _records(path: Path, *marks: str) -> Iterator[dict]:
             if marks and not any(m in line for m in marks):
                 continue
             try:
-                obj = json.loads(line)
+                obj = read_json(line)
             except ValueError:
                 continue
             if isinstance(obj, dict):
@@ -119,7 +120,7 @@ def _asked(args: dict, name: str = "") -> str:
 def _args(raw: object) -> dict:
     """A call's arguments, which Codex writes as JSON in a string."""
     try:
-        return _dict(json.loads(raw)) if isinstance(raw, str) else _dict(raw)
+        return _dict(read_json(raw)) if isinstance(raw, str) else _dict(raw)
     except ValueError:
         return {}
 
@@ -317,7 +318,7 @@ def _codex_plan(p: dict) -> "list[Step] | None":
     """The steps a tool call sets, or None where it is no plan."""
     if p.get("type") == "function_call" and p.get("name") == "update_plan":
         try:
-            return _steps(_dict(json.loads(p.get("arguments") or "")).get("plan"), "step")
+            return _steps(_dict(read_json(p.get("arguments") or "")).get("plan"), "step")
         except (TypeError, ValueError):
             return [Step("?", str(p.get("arguments")))]
     if p.get("type") == "custom_tool_call" and "tools.update_plan(" in str(p.get("input")):

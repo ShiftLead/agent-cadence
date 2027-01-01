@@ -194,13 +194,13 @@ def run(main, *argv, stdin=""):
     finally:
         sys.stdin, sys.stdout, sys.stderr, sys.argv = was
     return buf.getvalue().decode() + end
-def case(name, how, want, **fields):
+def case(name, how, want, given=None, **fields):
     row = {"sessionId": '"odd"', "pid": str(pid), "cwd": json.dumps(repo), "procStart": f'"{ticks}"', **fields}
     reg.write_text("{" + ",".join(f'"{k}":{v}' for k, v in row.items() if v) + "}")
     os.utime(reg, (1e9, 1e9))  # settled, for the canary
     A.procfs_available = real if how == "proc" else lambda: False
     listed = run(L.main, "--repo", repo)
-    said = run(G.main, "--hook", stdin=json.dumps({"session_id": "me", "cwd": repo}))
+    said = run(G.main, "--hook", stdin=given or json.dumps({"session_id": "me", "cwd": repo}))
     good = "Traceback" not in listed + said and re.search("^● bbbbbbbb-", listed, re.M) and re.search(want, said)
     print("ok" if good else "bad", f"3j {name} ({how})", "" if good else repr(listed[-500:] + " / " + said[-500:]), sep="\t")
 n = lambda digits: "9" * digits
@@ -221,6 +221,14 @@ for v in ('["x"]', '{"a":1}', "7", "null", '""', '"~nosuchuser/x"', '"."', f'"{r
         case(f"a directory of {v}, id {sid}", "proc", "ANCHOR CONFLICT", cwd=v, sessionId=sid)
         case(f"a directory of {v}, id {sid}", "no-proc", unseen, cwd=v, sessionId=sid)
 case("this session's own row with a list for its directory", "no-proc", r"^$", cwd='["x"]', sessionId='"me"')
+deep = "[" * 100_000 + "]" * 100_000  # past what json.loads can nest (TD-544)
+case("a pid nested 100000 deep", "proc", r"session registry \(.*\) does not read as a session[^$]*ANCHOR CONFLICT", pid=deep)
+# what the hook is given, odd: the guard goes by the directory it runs in, and the conflict is named (TD-544)
+for name, given in {"a number of 5000 digits": '{"session_id":"me","n":%s}' % n(5000), "a value nested 100000 deep": '{"session_id":"me","n":%s}' % deep,
+                    "no JSON": "{", "a list": "[1]", "a number for its directory": '{"session_id":"me","cwd":7}',
+                    "half of a surrogate pair in its directory": '{"session_id":"me","cwd":"/a\\ud83d"}',
+                    "a NUL in its directory": '{"session_id":"me","cwd":"/a\\u0000"}'}.items():
+    case(f"the hook is given {name}", "proc", rf"ANCHOR CONFLICT[^$]*claude session odd \(pid {pid}", given=given)
 A.procfs_available, here = real, A._proc_cwd
 def hidden(p):
     if p == pid:
@@ -237,6 +245,8 @@ while IFS=$'\t' read -r verdict name why; do
 done <<< "$out"
 (cd "$R" && python3 "$S/check_anchor.py" >&- 2>"$TMP/closed") && [ ! -s "$TMP/closed" ] && ok "3k the guard with its output closed ends well" || bad "3k: $(cat "$TMP/closed")"
 [ "${ended:-}" = 1 ] || bad "3j: the cases did not all run"
+out=$(cd "$TMP" && echo '{"session_id":"me","cwd":"'"$R"'"}' | python3 "$S/check_anchor.py" --hook 2>&1)
+has "$out" "ANCHOR CONFLICT: $R already hosts" && ok "3l the directory the hook is given counts, not the one the guard runs in" || bad "3l: $out"
 rm -rf "$HOME/.claude"
 down "$P"; up "$R" bash -c 'echo up > "$UP"; exec sleep 300'
 [ -z "$(hook)" ] && ok "3e a shell in the checkout is no second session" || bad "3e: $(hook)"
