@@ -103,7 +103,9 @@ lines 100 251 | put "$IX"; run
 has "2h one of fewer lines past 25,000 bytes, and the line where they run out" "  $IX — 100 lines and 25,100 bytes, limit 25,000 bytes; line 100 is the first past it"
 lines 205 150 | put "$IX"; sized "2i past both: each named, and the first line past either" "1 None (205, 30750, ['lines', 'bytes'], 167)"
 run; has "2i2 in the report too" "205 lines and 30,750 bytes, limit 200 lines and 25,000 bytes; line 167 is the first past it"
-{ lines 200 10; lines 1 24000; } | put "$IX"; sized "2i3 the lines first, where they run out first" "1 None (201, 26000, ['lines', 'bytes'], 201)"
+{ lines 201 10; lines 1 24000; } | put "$IX"; sized "2i3 the lines first, where they run out first" "1 None (202, 26010, ['lines', 'bytes'], 201)"
+lines 101 250 | put "$IX"; sized "2i4 a line that ends at the limit is within it" "1 None (101, 25250, ['bytes'], 101)"
+{ printf '\xef\xbb\xbf'; lines 1 24999; } | put "$IX"; sized "2i5 a byte order mark is counted" "1 None (1, 25002, ['bytes'], 1)"
 lines 200 125 | put "$IX"; sized "2j one at both limits is not listed" "0 [] []"
 { lines 199 3; printf 'no end'; } | put "$IX"; sized "2j2 a last line with no end to it is one line" "0 [] []"
 python3 -c 'print("\u00e9" * 12500)' | put "$IX"; sized "2k bytes are counted, not characters" "1 None (1, 25001, ['bytes'], 1)"
@@ -116,6 +118,12 @@ rm "$R/docs/cadence.toml"; { echo '# M'; words 5100; } | put "$IX"; sized "2n it
 has "2n2 past its words too, one row says both" "Too long: 1 document" "$IX — 5,312 words, limit 5,000; longest part \"M\"; 212 lines and 10,834 bytes, limit 200 lines; line 201 is the first past it"
 lines 400 3 | put "$IX"; { echo '# R'; words 1600; } | put README.md; run
 [ "$(sed -n 2p <<< "$out" | cut -d' ' -f3)" = "$IX" ] && ok "2o it is ordered by how far past it is, as the rest are" || bad "2o"
+lines 100 500 | put "$IX"; run
+[ "$(sed -n 2p <<< "$out" | cut -d' ' -f3)" = "$IX" ] && ok "2o2 by its bytes too" || bad "2o2"
+lines 201 3 | put "$IX"; for i in {10..21}; do { echo '# T'; words 6000; } | put "docs/$i.md"; done; run
+[ "$(grep -c ', limit' <<< "$out")" = 10 ] && has "2p one far down the list is among the ten rows all the same" "Too long: 14 documents" "  $IX — 201 lines and 603 bytes" || bad "2p ten rows"
+rm -r "$R/docs/claude-memory"; run
+[ "$(grep -c ', limit' <<< "$out")" = 10 ] && has "2p2 and with none, the ten furthest past" "Too long: 13 documents" || bad "2p2 ten rows"
 
 # 3. what opens a section
 new
@@ -291,6 +299,7 @@ said = {"seed": (root / "files/docs/cadence.toml").read_text(), "--help": run(ro
         "§7.22": run(root / "files/scripts/cadence_rule.py", "7.22"), "sweep": (root / "files/docs/procedures/stranded-work.md").read_text()}
 want = (c.MEMORY_INDEX, f"past {c.MEMORY_INDEX_LINES} lines or {c.MEMORY_INDEX_BYTES:,} bytes")
 bad = [f"{n}: {w}" for n, t in said.items() for w in want if w not in " ".join(t.split())]
+bad += ["sweep: the report's DOCUMENTS"] * ("its words, or a memory index's lines and bytes" not in said["sweep"])
 print("\n".join(bad)); sys.exit(bool(bad))
 P
 grep -qF 'grep -l '"'"'^\*\*Why:\*\* From the document figures:'"'"' docs/ledger/*.md' "$DC/files/docs/procedures/stranded-work.md" \

@@ -3,7 +3,8 @@
 # Edit it there: a repo runs it from its pinned agent-cadence (`agent-cadence path`), and a fix reaches it by a bump PR.
 """Say which documents have grown too long, what nothing refers to, and which references are dead (TD-478, cadence.md §7.22).
 
-    doc_check.py            three lists, each with its total and at most ten rows; exit 0 whatever they hold
+    doc_check.py            three lists, each with its total and at most ten rows, a memory index too long always among them; exit 0
+                            whatever they hold
     doc_check.py --links    the links alone, every dead one; exit 1 on one, 2 where they could not be looked at
     --json                  the same as one object, for a program, with every row
     --repo DIR              DIR's repo instead of the current directory's
@@ -40,9 +41,10 @@ The limits are the repo's, in docs/cadence.toml, over these defaults:
     [docs.section-words]        # each section, for a document read by its parts; the whole then has no limit
     # "docs/design/**" = 3000   # a repo's own line: no default names one
 
-The memory index, docs/claude-memory/MEMORY.md, is too long past 200 lines or 25,000 bytes as well, whatever its words: Claude Code loads no
-more of it when a session starts, so a memory listed further down is one the session is not told of. Its row says which limit it passed, its
-lines and bytes, and the first line past the limit, which is not loaded whole; in --json these are its `index`, and its `limit` is null where
+The memory index, docs/claude-memory/MEMORY.md, is too long past 200 lines or 25,000 bytes as well, whatever its words: Claude Code loads the
+first 200 lines or 25 KB of it when a session starts, so a memory listed further down is one the session is not told of. Its row says which
+limit it passed, its lines and bytes, and the first line past the limit. Claude Code counts characters and leaves some text out first, so what
+it loads ends at that line or a little after it; in --json these are its `index`, and its `limit` is null where
 its words are within theirs. No line in docs/cadence.toml moves these two, and `skip` leaves the index out as it does any document.
 
 The repo's lines come before the defaults, and within a table the last line that matches a file wins. A file that lines of the repo's in both
@@ -128,7 +130,7 @@ class IndexSize:
     lines: int
     bytes: int
     passed: list[str]          # "lines", "bytes" or both
-    first_past: int            # the first line that is not loaded whole, from 1
+    first_past: int            # the first line that is not whole within the limits, from 1
 
 
 @dataclass
@@ -528,8 +530,13 @@ def some(rows: list[Row]) -> list[Row]:
     return documents[:first] + sections[:ROWS - len(documents[:first])]
 
 
+def some_long(long: list[Row]) -> list[Row]:
+    """The first ROWS of them; a memory index further down takes the last place, since nothing else says that the rest of it is not loaded."""
+    return long[:ROWS] if any(r.index for r in long[:ROWS]) else [*long[:ROWS - 1], *([r for r in long[ROWS - 1:] if r.index] or long[ROWS - 1:ROWS])]
+
+
 def report(long: list[Row], nowhere: list[Row], dead: list[Dead], links: Links) -> str:
-    out = [f"Too long: {counted(long)}", *map(shown, long[:ROWS]),
+    out = [f"Too long: {counted(long)}", *map(shown, some_long(long)),
            f"Named nowhere: {counted(nowhere)}", *map(shown, some(nowhere)),
            f"Dead references: {len(dead) or 'none'}", *(f"  {d.path}:{d.line}: {d.what}" for d in dead[:ROWS])]
     if not links.checked:
