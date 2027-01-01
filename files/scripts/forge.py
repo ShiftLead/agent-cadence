@@ -2409,10 +2409,16 @@ def repo_key(line: str) -> tuple[str, str] | None:
 # --- CLI (adopt_repo_settings.sh) -------------------------------------------
 
 
-def _for_slug(slug: str) -> "GitHub | GitLab":
+def _named(slug: str) -> tuple[str, str]:
+    """repo_key() of a repo given by name; ForgeUnreadable where it names none."""
     key = repo_key(slug)
     if key is None:
         raise ForgeUnreadable(f"{slug!r} is neither owner/repo nor host/owner/repo")
+    return key
+
+
+def _for_slug(slug: str) -> "GitHub | GitLab":
+    key = _named(slug)
     # the checkout's own origin is classified with its forge setting, so a GitLab host not
     # named gitlab.* (forge = "gitlab") is still GitLab to adopt_repo_settings.sh
     kind, here = origin_forge(Path("."))
@@ -2947,9 +2953,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         sys.stdout.write("".join(f"{k}={show(v)}\n" for k, v in f.settings_wanted.items()
                                  if not (a.no_auto_delete and k == f.auto_delete)))
         return 0
-    key = repo_key(a.slug)
-    if key is None:   # an empty one: _for_slug refused any other, and was not asked
-        print(f"{a.slug!r} is neither owner/repo nor host/owner/repo", file=sys.stderr)
+    try:
+        key = _named(a.slug)   # an empty one names none, and _for_slug was not asked about it
+    except ForgeUnreadable as e:
+        print(e, file=sys.stderr)
         return 2
     slug = f"{key[0]}/{key[1]}" if isinstance(f, GitLab) else key[1]
     try:
