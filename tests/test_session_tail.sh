@@ -263,9 +263,8 @@ eq("grok: a question and its answer", read("grok", gk("tool_call", toolCallId="c
    gk("tool_call_update", toolCallId="c", status="completed", rawOutput={"picked": "B"}))[0], [("agent", ask), ("user", '{"picked": "B"}')])
 eq("grok: a plan put up, not yet answered", read("grok", gk("tool_call", toolCallId="c", title="exit_plan_mode", rawInput={}),
    gk("tool_call_update", toolCallId="c", status="in_progress", rawOutput={"x": 1}))[0], [("agent", "asks for a yes to its plan")])
-read("claude", cl("user", "half \ud83d pair"), use("TodoWrite", todos=[{"content": "c", "status": "cancelled"}, {"content": "p", "status": "pending"}]))
+read("claude", use("TodoWrite", todos=[{"content": "c", "status": "cancelled"}, {"content": "p", "status": "pending"}]))
 lines = T.tail_lines("claude", f, 5)
-eq("half a surrogate pair can be printed", "\n".join(lines).encode() != b"" and "  | half ? pair" in lines, True)
 eq("a cancelled step is not left undone", "  steps (1 of 2 not done):" in lines, True)
 read("claude", cl("user", "no list"))
 eq("no list, no steps line", [x for x in T.tail_lines("claude", f, 5) if "steps" in x], [])

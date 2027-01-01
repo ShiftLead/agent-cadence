@@ -383,7 +383,46 @@ printf '%s\n' '{"timestamp":"'"$NOW"'","type":"session_meta","payload":{"id":"'$
     '{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"codex work"}]}}' > "$CS/rollout-$STAMP-$IDC.jsonl"
 out=$(cd "$RS" && CADENCE_AGENTS=codex python3 "$S/list_sessions.py" --repo "$RS" 2>&1)
 grep -A1 "^● $IDC" <<< "$out" | grep -qF "  $DAY_HM → " && ok "10q a Codex start that is a number: the record's own time is taken" || bad "10q: $out"
-rm -r "$GS" "$PS" "$CS/rollout-$STAMP-$IDC.jsonl"
+# TD-540: half of a surrogate pair in what is printed is a ?, and a line with a number too long to read is passed over, in
+# every tool's file: each session is listed beside the good one, in the text, the markdown and --tail
+BIG=$(printf '9%.0s' {1..5000}); HALF='half \ud83d pair'
+GK="$TMP/oddgrok"; IDK=a7777777-0000-0000-0000-000000000000; KS="$GK/sessions/odd/$IDK"; mkdir -p "$KS"; printf '%s' "$RS" > "$GK/sessions/odd/.cwd"
+odd() {  # format and the rest of list_sessions' options: the list over the four tools
+    (cd "$RS" && GROK_HOME="$GK" CADENCE_AGENTS="claude,gemini,codex,grok" python3 "$S/list_sessions.py" --repo "$RS" "$@" 2>&1); }
+odd_files() {  # the slug, the text, and a line to go ahead of the messages
+    { echo "$3"; cline "\"$NOW\"" "\"$1\"" "$2"
+      printf '{"type":"assistant","message":{"content":[{"type":"text","text":"%s"}]}}\n' "$2"; } > "$PS/$IDT.jsonl"
+    { printf '{"sessionId":"%s","startTime":"%s","kind":"main"}\n' "$IDG" "$NOW"; echo "$3"
+      printf '{"id":"m1","type":"user","content":[{"text":"%s"}]}\n{"id":"m2","type":"gemini","content":"%s"}\n{"$set":{"summary":"%s"}}\n' "$2" "$2" "$2"; } > "$GS/chats/session-s-a1111111.jsonl"
+    { printf '{"timestamp":"%s","type":"session_meta","payload":{"id":"%s","cwd":"%s"}}\n' "$NOW" "$IDC" "$RS"; echo "$3"
+      for role in user assistant; do printf '{"type":"response_item","payload":{"type":"message","role":"%s","content":[{"type":"input_text","text":"%s"}]}}\n' "$role" "$2"; done; } > "$CS/rollout-$STAMP-$IDC.jsonl"
+    { echo "$3"
+      for who in user agent; do printf '{"timestamp":1,"params":{"update":{"sessionUpdate":"%s_message_chunk","content":{"type":"text","text":"%s"}}}}\n' "$who" "$2"; done; } > "$KS/updates.jsonl"
+    printf '{"created_at":"%s","session_summary":"%s"}\n' "$NOW" "$2" > "$KS/summary.json"
+}
+odd_check() {  # name, the slug and the text as printed: every session in each of the three forms
+    local miss="" id txt md tail rcs
+    txt=$(odd); rcs=$?; md=$(odd --format md); rcs+=$?; tail=$(odd --tail 2); rcs+=$?
+    for id in "$IDT" "$IDG" "$IDC" "$IDK"; do
+        block=$(sed -n "/^● $id/,/^\$/p" <<< "$txt")
+        grep -qxF "  started: $3" <<< "$block" && grep -qxF "  ended:   $3" <<< "$block" || miss+=" text:$id"
+        block=$(sed -n "/^### ${id:0:8}/,/resume:/p" <<< "$md")
+        grep -qxF -- "- **started:** $3" <<< "$block" && grep -qxF -- "- **ended:** $3" <<< "$block" && grep -qF "| [\`${id:0:8}\`](" <<< "$md" || miss+=" md:$id"
+        [ "$(sed -n "/^● $id/,/^\$/p" <<< "$tail" | grep -cxF "  | $3")" = 2 ] || miss+=" tail:$id"
+    done
+    grep -q "^● $IDT ($2)" <<< "$txt" && grep -qxF "### ${IDT:0:8} — $2" <<< "$md" || miss+=" slug"
+    grep -q "^● $IDOK (good-slug)" <<< "$txt" && grep -qxF "### ${IDOK:0:8} — good-slug" <<< "$md" && grep -q "^● $IDOK" <<< "$tail" || miss+=" good"
+    [ "$rcs" = 000 ] && [ -z "$miss" ] && ok "$1" || bad "$1: rc=$rcs missing:$miss $txt $md $tail"
+}
+odd_files 'half-\ud83d-slug' "$HALF" '{}'
+odd_check "10r half of a surrogate pair in each tool's texts and a slug: a ? in its place, every session listed" 'half-?-slug' 'half ? pair'
+odd_files big-slug "a number" '{"type":"user","slug":"lost","n":'"$BIG"'}'
+odd_check "10s a line with a number of 5000 digits in each tool's file: that line alone is passed over" big-slug "a number"
+# the same number in a running session's registry row, which the list reads to mark it
+mkdir -p "$HOME/.claude/sessions"; echo '{"sessionId":"x","pid":'"$BIG"'}' > "$HOME/.claude/sessions/1.json"; touch -d '1 minute ago' "$HOME/.claude/sessions/1.json"
+odd_check "10t a registry row with a number of 5000 digits: every session listed" big-slug "a number"
+grep -q "session registry (.*1.json) does not read as a session" <<< "$(hook)" && ok "10u ... and the registry canary names the row" || bad "10u: $(hook)"
+rm -r "$GS" "$PS" "$GK" "$HOME/.claude/sessions" "$CS/rollout-$STAMP-$IDC.jsonl"
 # live: a process named codex (python3 under that name) holding its rollout open, and a codex
 # child of it (folded in) — the native binary the npm shim starts. One session, its id the rollout's.
 ln -s "$(command -v python3)" "$NB/codex"

@@ -462,5 +462,4 @@ def tail_lines(tool: str, path: Path, n: int) -> list[str]:
 
 
 def _barred(text: str) -> list[str]:
-    printable = text.strip().encode("utf-8", "replace").decode()  # half a surrogate pair cannot be printed
-    return [f"  | {line}" for line in printable.splitlines()]
+    return [f"  | {line}" for line in text.strip().splitlines()]

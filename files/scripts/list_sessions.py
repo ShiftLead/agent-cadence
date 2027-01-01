@@ -201,7 +201,7 @@ def _clipped(s: "dict | None", chars: int) -> "dict | None":
 def _try_json(line: str) -> dict | None:
     try:
         obj = json.loads(line)
-    except json.JSONDecodeError:
+    except ValueError:  # no JSON, or a whole number of more digits than Python reads (TD-540)
         return None
     return obj if isinstance(obj, dict) else None
 
@@ -591,6 +591,8 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     args = ap.parse_args()
     if args.tail is not None and (args.tail < 1 or args.format == "md"):
         ap.error("--tail takes a number of messages, 1 or more, and prints text only")
+    # what cannot be printed, as half of a surrogate pair in a message or a slug, is a ?, and stops no list (TD-540)
+    sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
 
     repos = [Path(r).resolve() for r in (args.repos or ([] if args.roster else [default_repo()]))]
     if args.roster:
