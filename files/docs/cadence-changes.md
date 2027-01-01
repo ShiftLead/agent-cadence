@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2027-01-01 — The session-start line names a draft pull request open 14 days
+Do: take a line marked *draft* as news for whoever owns the draft: finish it, mark it ready or close it where it is yours, and leave another's as it is, since it may be work someone paused. A draft younger than 14 days, or than `pr-stale-days` where that is longer, is still not named.
+See: cadence.md §3.9.1; TD-546.
+
 ## 2026-12-31 — A memory index has a limit of 200 lines and 25,000 bytes
 Do: keep `docs/claude-memory/MEMORY.md` within both, since Claude Code drops what is past them: cut each line to a pointer, move what it tells to the memory's own file, and delete what is stale. `agent-cadence run doc_check.py` lists an index past either, with the first line past it; the sweep files it as it does a long document. No setting moves the two numbers.
 See: cadence.md §7.22, §7.1; `procedures/stranded-work.md` check 4; `doc_check.py --help`; TD-534.
