@@ -76,7 +76,7 @@ These need sessions and not any process: a person's shell in the main checkout i
 
 | what is met | the reaper | the anchor guard and the session list |
 |---|---|---|
-| there is no `/proc` (macOS) | *cannot see*: it removes nothing, as today | Claude Code's sessions come from the registers, and an unread one is *cannot see*, as today; the other tools are *cannot see* where `agents` lists them, as today |
+| there is no `/proc` (macOS) | *cannot see*: it removes nothing, as today | Claude Code's sessions come from the registers, and an unread one is *cannot see*, as today (TD-541: so is, to the anchor guard, a session whose row names no usable directory); the other tools are *cannot see* where `agents` lists them, as today |
 | the script sees only part of the machine's processes, as in a sandbox (below) | *cannot see*: it removes nothing | *cannot see*, beside what was found |
 | a Claude Code process whose directory cannot be read | the register's row for its number and start gives the directory, whoever runs it; with no such row, *cannot see*, naming the process, if it is this user's, and passed over if not | the same |
 | the same for Gemini CLI, Codex or Grok Build | *cannot see*, naming the process, if it is this user's and `agents` lists the tool; a Grok Build row for it is asked first | the same |

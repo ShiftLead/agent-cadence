@@ -54,7 +54,6 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 # The live-session registry, liveness and the self walk are the session adapter's (TD-100):
@@ -63,7 +62,7 @@ from pathlib import Path
 # NB patch agent_sessions.procfs_available, not this module's copy: liveness runs there.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    import agent_sessions  # noqa: F401
+    import agent_sessions
 except ImportError:  # a partial checkout: one line, never a traceback in SessionStart
     print("⚠ anchor check did not run: agent_sessions.py is missing beside check_anchor.py — the tree is partial (`agent-cadence path` names it)")
     sys.exit(0)
@@ -73,11 +72,13 @@ from agent_sessions import (
     _entry_pid,
     _pid_is_dead,  # noqa: F401
     cannot_see,
+    directory,
     format_canary,
     live,
     live_sessions,  # noqa: F401
     procfs_available,  # noqa: F401
     registry_format_note,  # noqa: F401
+    started_at,
 )
 
 # Occupancy resolution runs per registry entry, so its git calls need tighter
@@ -200,8 +201,27 @@ def occupies(session_cwd: str, root: Path) -> bool:
     return nested_root == root
 
 
+def _others(seen: agent_sessions.Seen, self_id: str, root: Path) -> list[dict]:
+    """The sessions in ROOT's checkout that are not this one. With no /proc a registry row may name no usable
+    directory (TD-541): where that session works is unknown, so it goes into seen.blind."""
+    self_pids = _ancestor_pids()
+    others = []
+    for s in seen.items:
+        if s.get("id") == self_id or _entry_pid(s) in self_pids:  # the pid: self after /resume has its old id
+            continue
+        cwd = directory(s)
+        if not cwd:
+            seen.blind.append(f"{s.get('tool')} sessions: the registry names no directory for session {s.get('id')}")
+        elif occupies(cwd, root):
+            others.append(s)
+    return others
+
+
 def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     hook = "--hook" in sys.argv
+    # half of a surrogate pair in a session's id or directory is a ?, and stops no warning (TD-541)
+    if sys.stdout:  # None where the caller closed it
+        sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
     data = {}
     if hook:
         try:
@@ -227,14 +247,8 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
             print(f"OK: this session is isolated in a worktree ({cwd}).")
         return 0
 
-    self_pids = _ancestor_pids()
     seen = live(root)
-    others = [
-        s for s in seen.items
-        if s.get("id") != self_id
-        and _entry_pid(s) not in self_pids  # self after /resume: old id, our own pid
-        and occupies(s.get("cwd", ""), root)
-    ]
+    others = _others(seen, self_id, root)
     if not others:
         if seen.blind:
             # A listed tool cannot be looked at, or only part of the processes is seen: unknown, never "you are the anchor" (TD-100)
@@ -245,11 +259,8 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
 
     lines = [f"⚠ ANCHOR CONFLICT: {root} already hosts {len(others)} other live session(s):"]
     for s in others:
-        started = s.get("startedAt")
-        when = (
-            datetime.fromtimestamp(started / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-            if isinstance(started, (int, float)) else "?"
-        )
+        started = started_at(s)
+        when = started.strftime("%Y-%m-%d %H:%M UTC") if started else "?"
         sid = str(s.get("id") or "?")
         name = sid if sid.startswith(f"{s.get('tool')}:") else sid[:8]  # <tool>:<pid>, where nothing gives an id
         lines.append(
