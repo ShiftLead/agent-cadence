@@ -261,5 +261,23 @@ out=$(python3 "$LS" --repo "$RN" 2>&1); rc=$?
 [ $rc -eq 0 ] && blk "$M" | grep -q "started: work with no answer yet" \
     && ok "null text: a session whose only answer is null is listed, beside the others" || bad "null answer rc=$rc: $(blk "$M")"
 
+# --- 9) TD-527: a line whose whole message is null, or is no object, has no text; the list is still made.
+#         One case for each place that reads a message: the first user line, the last assistant line, the last recap line.
+RM="$TMP/rm"; mkdir -p "$RM"; DM="$P/$(py "print(L.munge(Path(sys.argv[1])))" "$RM")"; mkdir -p "$DM"
+for v in null '"a string"' 5 '[]'; do
+    while IFS='|' read -r what line; do
+        { [ "$what" = user ] && echo "$line"
+          echo '{"type":"user","timestamp":"'"$T5"'","message":{"content":"the asked work"}}'
+          [ "$what" = user ] || echo "$line"; } > "$DM/$S1.jsonl"
+        out=$(python3 "$LS" --repo "$RM" 2>&1); rc=$?
+        [ $rc -eq 0 ] && blk "$S1" | grep -q "started: the asked work" \
+            && ok "message $v on the $what line: the session is listed by its other text" || bad "message $v, $what line, rc=$rc: $out"
+    done <<J
+user|{"type":"user","timestamp":"$T5","message":$v}
+assistant|{"type":"assistant","message":$v,"was":{"type":"text"}}
+recap|{"type":"user","isCompactSummary":true,"message":$v}
+J
+done
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
