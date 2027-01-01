@@ -194,6 +194,24 @@ took=$(( $(date +%s) - start ))
 if [ "$rc" = 0 ] && [ "$took" -le 5 ] && echo "$out" | grep -q "very late thing" && ! echo "$out" | grep -q "\[origin/main"; then
   ok "--due-only --fetch honors the aggregate budget (${took}s)"
 else bad "--due-only --fetch budget (rc=$rc, ${took}s): $(echo "$out" | head -3)"; fi
+# 12f2) TD-543: each of those git calls is cut to the time left, and none starts with none left
+got=$(python3 - "$(dirname "$NEW")" "$R4" <<'EOF'
+import subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import nudge_user_attention as N
+given = []
+N.subprocess.run = lambda args, **k: given.append(k["timeout"]) or subprocess.CompletedProcess(args, 0, b"", b"")
+N.time.monotonic = lambda: 100.0
+for deadline, cap in ((103.0, 10), (103.0, 2), (None, 10), (100.0, 10), (90.0, 10)):
+    try:
+        N._OriginBoard(Path(sys.argv[2]), deadline).git(["status"], cap)
+    except subprocess.TimeoutExpired:
+        given.append("none left")
+print(*given)
+EOF
+)
+[ "$got" = "3.0 2 10 none left none left" ] && ok "--fetch: each git call takes the time left or its own cap, the less, and none starts with none left" || bad "git call timeouts: $got"
 # 12g) the full report never applies the due-only budget: the real origin still fetches with budget=0.01 in env
 out=$(ATTENTION_DUE_FETCH_BUDGET=0.01 python3 "$NEW" --report --fetch 2>/dev/null)
 if echo "$out" | grep -q "board matches origin/main"; then ok "full --fetch ignores the due-only budget"; else bad "full --fetch budgeted: $(echo "$out" | grep -i fetch)"; fi

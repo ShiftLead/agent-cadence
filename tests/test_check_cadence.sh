@@ -515,6 +515,16 @@ for t in ("on: {pull_request: {paths: [a]}, push: {tags: [v1]}}", "on:\n  push:\
     print(c.gating_events(c.workflow_triggers(t) or {}, "main"))')
 [ "$got" = "$(printf '%s\n' '[]' '[]' "['push to main']" "['every pull_request', 'push to main']")" ] \
   && ok "ci: workflow triggers read in flow form, with a negated branch, past types:, and as a column-0 list" || bad "ci trigger shapes: $got"
+# TD-543: a flow list no line closes is read as matching everything, so a list whose first names miss the default branch is warned of
+got=$(cd "$DC/files/scripts" && python3 -c '
+import check_cadence as c
+for t in ("on:\n  push:\n    branches: [release,\n      v1\njobs: {}", "on:\n  push:\n    branches: [release,\n      v1]\njobs: {}",
+          "on:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [release,\njobs: {}"):
+    w = c.workflow_triggers(t)
+    print(w, c.gating_events(w or {}, "main"))')
+[ "$got" = "$(printf '%s\n' "{'push': {'branches': ['**']}} ['push to main']" "{'push': {'branches': ['release', 'v1']}} []" \
+    "{'push': {'branches': ['main']}, 'pull_request': {'branches': ['**']}} ['every pull_request', 'push to main']")" ] \
+  && ok "ci (TD-543): a wrapped list never closed matches everything, a closed one its own names" || bad "ci unclosed list: $got"
 FORKCI='on:
   pull_request:
   workflow_dispatch:
