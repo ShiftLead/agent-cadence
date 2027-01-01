@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2026-12-31 — A memory index has a limit of 200 lines and 25,000 bytes
+Do: keep `docs/claude-memory/MEMORY.md` within both, since Claude Code loads no more of it: cut each line to a pointer, move what it tells to the memory's own file, and delete what is stale. `agent-cadence run doc_check.py` lists an index past either, with the first line past it; the sweep files it as it does a long document. No setting moves the two numbers.
+See: cadence.md §7.22, §7.1; `procedures/stranded-work.md` check 4; `doc_check.py --help`; TD-534.
+
 ## 2026-12-31 — A finished entry says in plain words what was done
 Do: when you archive an entry as Resolved, give `ledger.py archive` its *What was done* with `--what-was-done FILE|-`, in the same pull request: at most 90 plain words for the person, saying what is different now, what they will notice, and what was asked and *Not done:*. A dropped or superseded entry, or a design with a synopsis, needs none; leave entries already archived as they are.
 See: cadence.md §2.8, §2.6; `ledger.py archive --help`; TD-431.

@@ -158,6 +158,8 @@
 # doc_check.py` lists the Markdown documents past their limit, in words, what nothing refers to and the dead references; its --help
 # has the rest. The limits below are the defaults. A line here comes before them, and in a table the last line that matches a file wins.
 # A glob is a path from the root. 0 is no limit. A document that a [docs.section-words] line matches is judged by each of its sections.
+# The memory index, docs/claude-memory/MEMORY.md, is also listed past 200 lines or 25,000 bytes, all that Claude Code loads of it: no line here
+# moves those two.
 #
 #   [docs]
 #   skip = ["docs/archive"]    # never listed, beside the ledger, the board, history, reviews, vendored code and tests

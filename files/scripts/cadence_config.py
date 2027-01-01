@@ -602,6 +602,11 @@ DOCS_SKIP = ("docs/ledger", "docs/technical_debt*.md", "docs/user_attention", "d
              *(f"**/{d}/skills/{name}" for d in (".claude", ".agents") for name in ("attention", "cadence", "memory-harvest", "stranded-work")),
              "CHANGELOG.md", "vendor", "vendored", "third_party", "node_modules", "test", "tests", "testdata", "fixtures")
 DOCS_WORDS = (("**/*.md", 5000), ("README.md", 1500), ("AGENTS.md", 2000), ("CLAUDE.md", 2000), ("docs/decisions/**", 0))
+# The memory index has these limits beside its words: what Claude Code loads of it when a session starts, whichever comes first
+# (https://code.claude.com/docs/en/memory), its 25 KB counted as 25,000 bytes so that doc_check.py errs early. No setting moves them.
+MEMORY_INDEX = "docs/claude-memory/MEMORY.md"
+MEMORY_INDEX_LINES = 200
+MEMORY_INDEX_BYTES = 25_000
 
 
 @dataclass(frozen=True)

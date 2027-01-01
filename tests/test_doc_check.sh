@@ -89,6 +89,34 @@ has "2c a document judged by its sections: each past the limit, none for the who
 lacks "2d a 0 there is no limit, and one file is taken out by a [docs.words] line" "deep/b.md:1 — 102 words, limit" "docs/c.md:1"
 has "2e what names its sections is looked for all the same" 'docs/deep/b.md:1 — 102 words: section "T"'
 
+# 2f to 2o. the memory index: its lines and bytes, beside its words (TD-534)
+IX=docs/claude-memory/MEMORY.md
+lines() { python3 -c 'import sys; n, size = map(int, sys.argv[1:]); print(("x" * (size - 1) + "\n") * n, end="")' "$1" "$2"; }   # lines N BYTES: N lines of BYTES each
+size()  { python3 -c 'import json, sys
+r = [r for r in json.load(sys.stdin)["too_long"] if r["path"] == sys.argv[1]]; i = r and r[0]["index"]
+print(len(r), r and r[0]["limit"], i and (i["lines"], i["bytes"], i["passed"], i["first_past"]))' "$IX" <<< "$out"; }
+sized() { local n="$1" want="$2"; run --json; [ "$rc" = 0 ] && [ "$(size)" = "$want" ] && ok "$n" || { out="$(size)"; bad "$n"; }; }   # sized NAME WANT
+new; lines 201 3 | put "$IX"; lines 300 3 | put docs/other.md; lines 300 3 | put docs/deep/claude-memory/MEMORY.md; run
+has "2f an index of 201 short lines is too long, and no other document for its lines" "Too long: 1 document" "  $IX — 201 lines and 603 bytes, limit 200 lines; line 201 is the first past it"
+sized "2g --json says the same, with no limit of words passed" "1 None (201, 603, ['lines'], 201)"
+lines 100 251 | put "$IX"; run
+has "2h one of fewer lines past 25,000 bytes, and the line where they run out" "  $IX — 100 lines and 25,100 bytes, limit 25,000 bytes; line 100 is the first past it"
+lines 205 150 | put "$IX"; sized "2i past both: each named, and the first line past either" "1 None (205, 30750, ['lines', 'bytes'], 167)"
+run; has "2i2 in the report too" "205 lines and 30,750 bytes, limit 200 lines and 25,000 bytes; line 167 is the first past it"
+{ lines 200 10; lines 1 24000; } | put "$IX"; sized "2i3 the lines first, where they run out first" "1 None (201, 26000, ['lines', 'bytes'], 201)"
+lines 200 125 | put "$IX"; sized "2j one at both limits is not listed" "0 [] []"
+{ lines 199 3; printf 'no end'; } | put "$IX"; sized "2j2 a last line with no end to it is one line" "0 [] []"
+python3 -c 'print("\u00e9" * 12500)' | put "$IX"; sized "2k bytes are counted, not characters" "1 None (1, 25001, ['bytes'], 1)"
+python3 -c 'import sys; sys.stdout.buffer.write((b"x" * 124 + b"\r\n") * 200)' | put "$IX"; sized "2k2 and those of the line ends on disk" "1 None (200, 25200, ['bytes'], 199)"
+lines 201 3 | put "$IX"; conf '[docs.words]' '"docs/claude-memory/**" = 0'; sized "2l no line of the repo's moves them: a limit of 0 words" "1 None (201, 603, ['lines'], 201)"
+conf '[docs.section-words]' '"docs/claude-memory/**" = 9000'; sized "2l2 nor one that judges it by its sections" "1 None (201, 603, ['lines'], 201)"
+conf '[docs]' 'skip = ["docs/claude-memory"]'; sized "2m skip leaves it out" "0 [] []"
+rm "$R/docs/cadence.toml"; { echo '# M'; words 5100; } | put "$IX"; sized "2n its words are judged as any document's" "1 5000 None"
+{ echo '# M'; words 5100; lines 210 3; } | put "$IX"; run
+has "2n2 past its words too, one row says both" "Too long: 1 document" "$IX — 5,312 words, limit 5,000; longest part \"M\"; 212 lines and 10,834 bytes, limit 200 lines; line 201 is the first past it"
+lines 400 3 | put "$IX"; { echo '# R'; words 1600; } | put README.md; run
+[ "$(sed -n 2p <<< "$out" | cut -d' ' -f3)" = "$IX" ] && ok "2o it is ordered by how far past it is, as the rest are" || bad "2o"
+
 # 3. what opens a section
 new
 put docs/a.md <<'M'
@@ -250,6 +278,19 @@ helped = subprocess.run([sys.executable, root / "files/scripts/doc_check.py", "-
 rule = subprocess.run([sys.executable, root / "files/scripts/cadence_rule.py", "7.22"], capture_output=True, text=True, check=True).stdout
 bad = [n for n, t in (("seed", table(seed)), ("--help", table(helped))) if t != want]
 bad += [f"§7.22 {n:,}" for n in want.values() if n and f"{n:,}" not in rule]
+print("\n".join(bad)); sys.exit(bool(bad))
+P
+python3 - "$DC" <<'P' && ok "9a the seed, --help, §7.22 and the sweep's check 4 say the memory index's limits" || bad "9a the memory index's limits differ"
+import subprocess, sys
+from pathlib import Path
+root = Path(sys.argv[1]); sys.path.insert(0, str(root / "files/scripts"))
+import cadence_config as c
+def run(*cmd):
+    return subprocess.run([sys.executable, *cmd], capture_output=True, text=True, check=True).stdout
+said = {"seed": (root / "files/docs/cadence.toml").read_text(), "--help": run(root / "files/scripts/doc_check.py", "--help"),
+        "§7.22": run(root / "files/scripts/cadence_rule.py", "7.22"), "sweep": (root / "files/docs/procedures/stranded-work.md").read_text()}
+want = (c.MEMORY_INDEX, f"past {c.MEMORY_INDEX_LINES} lines or {c.MEMORY_INDEX_BYTES:,} bytes")
+bad = [f"{n}: {w}" for n, t in said.items() for w in want if w not in " ".join(t.split())]
 print("\n".join(bad)); sys.exit(bool(bad))
 P
 grep -qF 'grep -l '"'"'^\*\*Why:\*\* From the document figures:'"'"' docs/ledger/*.md' "$DC/files/docs/procedures/stranded-work.md" \
