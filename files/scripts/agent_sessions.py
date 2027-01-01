@@ -48,7 +48,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from datetime import date
+    from datetime import date, datetime
 
 BACKENDS = ("claude", "codex", "gemini", "grok")
 
@@ -1400,8 +1400,28 @@ def _entry_proc_start(entry: dict) -> int | None:
     """The entry's recorded procStart in clock ticks (Claude Code writes it as a string)."""
     try:
         return int(entry["procStart"])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):  # OverflowError: Infinity, which Python reads from JSON (TD-541)
         return None
+
+
+def started_at(entry: dict) -> "datetime | None":
+    """An item's or a registry row's startedAt (epoch ms), None where it is no number or a number that is no date (TD-541)."""
+    from datetime import datetime, timezone
+    ms = entry.get("startedAt")
+    try:
+        return datetime.fromtimestamp(ms / 1000, tz=timezone.utc) if isinstance(ms, (int, float)) else None
+    except (OverflowError, ValueError, OSError):
+        return None
+
+
+def directory(entry: dict) -> str:
+    """An item's or a registry row's cwd where it can be a directory's path, else "": a value of another type, or a string
+    no path can hold (a NUL, half of a surrogate pair), stops whoever asks the disk about it (TD-541)."""
+    cwd = first_str(entry.get("cwd")) or ""
+    try:
+        return "" if b"\0" in os.fsencode(cwd) else cwd
+    except UnicodeEncodeError:
+        return ""
 
 
 def _pid_is_dead(entry: dict) -> bool:
@@ -1418,7 +1438,7 @@ def _pid_is_dead(entry: dict) -> bool:
         # nothing, and reading it as "dead" silenced the guard and made every
         # worktree look idle to the reaper (TD-043). Undeterminable — keep it.
         return False
-    if not Path(f"/proc/{pid}").exists():
+    if not os.path.exists(f"/proc/{pid}"):  # Path.exists() raises for a number longer than a file's name can be, on older Pythons
         return True  # stale registry entry (same-namespace case)
 
     # PRIMARY, and exact: the registry records procStart in the same units and
@@ -1437,10 +1457,10 @@ def _pid_is_dead(entry: dict) -> bool:
     # FALLBACK, in order of strength. Start time is checked first and decides on
     # its own: the session writes its own registry entry, so its process always
     # predates the entry, and a process that started after it took the pid later.
-    started = entry.get("startedAt")
+    started = started_at(entry)
     proc_start = _proc_start_epoch(pid)
-    if isinstance(started, (int, float)) and proc_start is not None:
-        return proc_start > started / 1000 + START_SKEW_SEC
+    if started is not None and proc_start is not None:
+        return proc_start > started.timestamp() + START_SKEW_SEC
 
     # Weakest, and only when nothing better is available: an unrecognized comm.
     # Deliberately last — comm is an allowlist, and /proc/<pid>/comm truncates at
@@ -1518,8 +1538,8 @@ def claude_live(procs: list[Proc]) -> "tuple[list[dict], list[str]]":
         if pid in wrappers:
             continue
         row = rows.get(pid, {})
-        cwd = p.cwd or row.get("cwd")
-        if not (isinstance(cwd, str) and cwd):
+        cwd = p.cwd or directory(row)
+        if not cwd:
             blind += _hidden("claude", pid)
             continue
         out.append({**_started(pid), **row, "tool": "claude", "id": _claude_id(row, pid), "pid": pid, "cwd": cwd})
@@ -1594,7 +1614,7 @@ def _entry_pid(s: dict) -> int | None:
         return None
     try:
         return int(pid)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # OverflowError: Infinity, as in _entry_proc_start()
         return None
 
 
