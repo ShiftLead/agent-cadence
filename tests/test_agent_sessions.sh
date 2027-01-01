@@ -222,8 +222,8 @@ echo '{"projects": []}' > "$G/projects.json"
 grep -q "Gemini CLI's session files have moved on.*projects.json is not" <<< "$(hook)" \
     && ok "9e the canary names a projects.json of another shape" || bad "9e: $(hook)"
 rm "$G/projects.json"
-# TD-528: a part whose text is no string is left out; the message's other parts are its text
-for v in 5 true '["x"]' '{"a":1}' null; do
+# TD-528: a part whose text is empty or no string is left out; the message's other parts are its text
+for v in 5 true '["x"]' '{"a":1}' null '""'; do
     printf '%s\n' '{"sessionId":"n","startTime":"'"$NOW"'","lastUpdated":"'"$NOW"'","kind":"main"}' \
         '{"type":"user","content":[{"text":"asked"},{"text":'"$v"'},{"text":"for this"}]}' \
         '{"type":"gemini","content":[{"text":'"$v"'},{"text":"answered"}]}' > "$TMP/part.jsonl"
