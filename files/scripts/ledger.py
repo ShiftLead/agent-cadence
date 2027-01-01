@@ -2790,9 +2790,9 @@ def _set_lift(w: _Writer, tid: str, fields: dict, by: str, answer: str | None, w
         return cover
     kw = {"fields": fields, "by": by, "answer": label, "suffix": cover.suffix}
     plan = _lb_plan(w, "set", tid, kw, notes=not judge)
-    if judge or isinstance(plan, int):
-        return plan if isinstance(plan, int) else 1
-    return _lift_written(w, tid, was, cover, kw, plan, recorded)
+    if isinstance(plan, int):
+        return plan
+    return 1 if judge else _lift_written(w, tid, was, cover, kw, plan, recorded)
 
 
 def _person_board(boards: list[tuple], person: str) -> int | None:
