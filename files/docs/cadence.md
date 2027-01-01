@@ -905,7 +905,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 - **§9.18.3** **Set with these keys whose sessions are seen, when work counts as late, how big a board may grow, what the attention line lists, where worktrees go and which forge is used.**
   - `agents` (default `claude`): the tools whose sessions the safety nets must see, comma-separated, from `claude`, `gemini`, `codex` and `grok`. Any other reads as *cannot see*, and so does one of these whose sessions cannot be read (§1.13). Without `claude` the memory check skips its Claude Code checks (§7.2).
   - `sweep-every` (§3.10, default `10`) and `deep-sweep-every` (default `30`): days before a quick and a deep sweep are stale.
-  - `pr-stale-days` (§3.9.1, default `2`): days before an open PR is named at session start; a draft is named from 14 days, or from this where it is longer.
+  - `pr-stale-days` (§3.9.1, default `2`): days before an open PR is named at session start.
   - `escalate-overdue-days` (§3.3.4, default `14`): days overdue before a board item goes to the ledger. A moved repo (§3.3) has none to move.
   - `board-size-warn` (§3.3.4, default `15`): open items before a board is too big. This and the four above are whole numbers, written as an integer or a string, each read for a board from that board's repo.
   - `attention-scope` (§3.9.1, default `own`): the SessionStart line lists `own`, this repo's items and one line counting the rest, or `machine`, every repo's. A value that cannot be read is `machine`. From the env, `own` is a launcher's unattended session: nothing fetched and no open-PR line (§3.9.3).

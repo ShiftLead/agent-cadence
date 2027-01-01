@@ -1423,11 +1423,11 @@ def _old_pr(root: Path, forge: "GitHub | GitLab", pr: dict, deadline: float | No
 def open_pr_lines(root: Path, deadline: float | None) -> list[str]:
     """TD-052: the SessionStart line's other half — this repo's open PRs older than
     pr-stale-days (its repo's key, TD-134), a draft only from DRAFT_STALE_DAYS and marked as one
-    (TD-546), a reviewed-but-unmerged one marked as such (the highest-value case: PR #89 sat seven days reviewed FIXED and nothing said so), and one with nothing left to
-    merge — its files already the same on origin/<base> — marked superseded (TD-114,
-    forge.nothing_left: local git). One gh call, clipped to
-    what is left of the fetch budget; offline, no gh, or any failure is silence — but an
-    origin that is not GitHub is said, once, never silence (TD-098)."""
+    (TD-546), a reviewed-but-unmerged one marked as such (the highest-value case: PR #89 sat
+    seven days reviewed FIXED and nothing said so), and one with nothing left to merge — its
+    files already the same on origin/<base> — marked superseded (TD-114, forge.nothing_left:
+    local git). One gh call, clipped to what is left of the fetch budget; offline, no gh, or any
+    failure is silence — but an origin that is not GitHub is said, once, never silence (TD-098)."""
     kind, host = origin_forge(root)
     if (kind, host) == ("other", "none"):   # TD-105: said once, not a warning — nothing is unread
         return [forge_unread_line("none")]
