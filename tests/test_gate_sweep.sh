@@ -285,5 +285,17 @@ js=$(cd "$OWN" && python3 "$S/gate_sweep.py" --json 2>&1); c=$(ctx)
 grep -q "^TD-020 decision (alex)" <<< "$c" && grep -q "TD-022" <<< "$c" \
   && ok "TD-295: its round archived (Resolved), the design's decision and its build's are asked again" || bad "undeferred: $c"
 
+# TD-542: the names plan() reads off the ledger end with main(), so a caller that runs it in-process keeps its own.
+got=$(PYTHONPATH="$S" python3 -c '
+import gate_sweep as G, entry_id as I, ledgerboard as LB
+def plan(*a, **k):
+    I.speak(("XY",))
+    raise LB.Refused("stub " + ",".join(sorted(LB._NAMES.get())))
+G.plan, G.N.read_registry = plan, lambda: []
+before = LB._NAMES.get()
+print(G.main([]), LB._NAMES.get() == before)' 2>&1)
+[ "$got" = "gate_sweep: no plan — stub XY
+2 True" ] && ok "TD-542: main() leaves no entry name of the ledger it read behind it" || bad "names outlive main(): $got"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

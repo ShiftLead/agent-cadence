@@ -1362,6 +1362,7 @@ def _plan_writes(p: dict) -> list[str]:
             *(f"give a number to {f}" for f in p.get("unnumbered", []))]
 
 
+@LB.prefixed(())   # what plan() reads of the ledger's prefixes ends with the run
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", action="store_true")
