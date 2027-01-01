@@ -1037,7 +1037,7 @@ def _grok_declared() -> "tuple[list[Path], str | None]":
         return [], f"the grok-homes setting could not be read ({e})"
     out: list[Path] = []
     why = None
-    for entry in entries or ():
+    for entry in entries if isinstance(entries, list) else ():   # unset: none
         path = os.path.expanduser(entry)
         found = [path] if os.path.exists(path) else sorted(p for p in glob.glob(path) if os.path.isdir(p))
         if not found:
@@ -1207,7 +1207,7 @@ def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-basel
     out = []
     for root in sorted(roots):
         held = [row for p in sorted(roots[root], key=lambda p: p != root)
-                for row in by_proc.get((p, _proc_start_ticks(p)), ())]
+                if (ticks := _proc_start_ticks(p)) is not None for row in by_proc.get((p, ticks), ())]
         here = _grok_cwd(root, procs[root])
         named: list[tuple[str, str]] = []  # (id, cwd), each once
         for row in held:
@@ -1579,8 +1579,11 @@ def _ancestor_pids() -> set[int]:
 
 
 def _entry_pid(s: dict) -> int | None:
+    pid = s.get("pid")
+    if pid is None:
+        return None
     try:
-        return int(s.get("pid"))
+        return int(pid)
     except (TypeError, ValueError):
         return None
 

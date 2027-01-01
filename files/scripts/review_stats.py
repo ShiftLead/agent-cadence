@@ -322,6 +322,7 @@ def parse_record(text: str, path: Path | str, repo: str, td: int) -> tuple[dict 
     fcol, ferr = columns(fhead, ("id", "round", "by", "topic", "finding", "class", "status"), path, "findings")
     if rcol is None or fcol is None:
         return None, probs + [e for e in (err, ferr) if e]
+    rhead, fhead = (h if isinstance(h, list) else [] for h in (rhead, fhead))   # no table: no header, and no row to hold to it
     reviews: dict[str, dict] = {}
     for c in rrows:
         if why := _not_read(c, rhead):
@@ -501,13 +502,14 @@ def build_rows(scope: Scope, aged_days: int, today: dt.date) -> tuple[list[dict]
                 continue
             value = raw_word(raw)
             state, droot, dn, why = scope.resolve(root, value)
-            if state == "resolved" and (str(droot), dn) not in rows:
-                state, why = "unresolved", f"its record {scope.records[(str(droot), dn)]} could not be read (see Not read as written)"
+            key = (str(droot), dn) if droot and dn is not None else None   # a resolved one has both
+            if state == "resolved" and key and key not in rows:
+                state, why = "unresolved", f"its record {scope.records[key]} could not be read (see Not read as written)"
             esc = {"repo": root.name, "id": e["id"], "title": e["title"], "archived": e["archived"], "value": value,
                    "state": state, "why": why, "design": f"{Path(droot).name}#{scope.id_of(droot, dn)}" if droot and dn is not None else None}
             escapes.append(esc)
-            if state == "resolved" and (str(droot), dn) in rows:
-                rows[(str(droot), dn)]["post_build_defects"].append({"where": f"{root.name}#{e['id']}", "what": e["title"]})
+            if state == "resolved" and key in rows:
+                rows[key]["post_build_defects"].append({"where": f"{root.name}#{e['id']}", "what": e["title"]})
     return list(rows.values()), escapes, probs
 
 
@@ -565,7 +567,7 @@ def repo_caps(root: str) -> dict:
         caps = {}
         for cls, key in (("in-repo", "design-rounds"), ("wide", "design-rounds-wide")):
             try:
-                caps[cls] = int(C.resolve(key, files)[0])
+                caps[cls] = int(str(C.resolve(key, files)[0]))
             except (C.ConfigError, TypeError, ValueError):   # a bad value: that key's default, the other kept
                 caps[cls] = int(C.KEYS[key][0])
         _CAPS[root] = caps
@@ -884,7 +886,7 @@ def candidates(scope: Scope, since: str | None, escapes: list[dict]) -> dict:  #
                         st2, droot, dn, _ = scope.resolve(root, parent)
                         if st2 == "resolved":
                             state, hop = "resolved", f"{ref} (Part of: {parent})"
-                if state != "resolved":
+                if state != "resolved" or droot is None or dn is None:   # a resolved one has both
                     continue
                 key = (str(droot), dn, where)
                 if key in seen:
@@ -1052,7 +1054,7 @@ def verdict(root: Path, td: int, after_round: bool) -> dict:
     files = C.sources(str(root))
     caps = repo_caps(str(root))
     try:
-        hold_n = int(C.resolve("design-hold-rounds", files)[0])
+        hold_n = int(str(C.resolve("design-hold-rounds", files)[0]))
     except (C.ConfigError, TypeError, ValueError):
         hold_n = int(C.KEYS["design-hold-rounds"][0])
     warn = list(probs)

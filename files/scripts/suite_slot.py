@@ -292,7 +292,7 @@ def unattended_env() -> bool:
 
 def order_key(w: dict, now: float, after_s: float) -> tuple:
     """(not urgent, since, pid): a person's run first, an unattended one once it has waited after_s."""
-    since = w.get("since") if isinstance(w.get("since"), (int, float)) else now
+    since = s if isinstance(s := w.get("since"), (int, float)) else now
     urgent = w.get("unattended") is not True or now - since >= after_s
     return (not urgent, since, w.get("pid") or 0)
 
@@ -465,14 +465,21 @@ class Use:
         self.peak = self.ticks = 0
         self.seen: set[tuple[int, int]] = set()
 
+    @property
+    def slots(self) -> Path:
+        """The folder the record is in, with the slots; asked only where the record is on, which is where it was found."""
+        if self.path is None:
+            raise RuntimeError("no slot folder was found")
+        return self.path.parent
+
     def start(self) -> None:
         """The run is about to start: what can be noted without its process, so a stop before begin() finds it (TD-413)."""
         if self.on:
             _try_(self._start)
 
     def _start(self) -> None:
-        self.rec["others"] = _try_(lambda: sum(1 for h in holders(self.path.parent) if h.get("pid") != self.pid))
-        self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
+        self.rec["others"] = _try_(lambda: sum(1 for h in holders(self.slots) if h.get("pid") != self.pid))
+        self.rec["limit"] = _try_(lambda: limit(self.slots)[0])
         self.rec["cores"] = _try_(_cores)
         self.t0 = time.monotonic()   # last: a stop above comes before any command
 
@@ -544,12 +551,13 @@ class Use:
 
     def _measure(self, how: str | None) -> None:
         if self.rec["limit"] is None and self.on:
-            self.rec["limit"] = _try_(lambda: limit(self.path.parent)[0])
+            self.rec["limit"] = _try_(lambda: limit(self.slots)[0])
         if self.t0 is None:
             return
         self.rec["ran_s"] = round(time.monotonic() - self.t0, 1)
         _try_(self._seen_by_sampler)
-        cpu = _try_(lambda: _rusage(self.root == self.pid) - self.cpu0)
+        cpu0 = self.cpu0
+        cpu = None if cpu0 is None else _try_(lambda: _rusage(self.root == self.pid) - cpu0)
         if self.ticks and self.root != self.pid and how in ("bound", "stopped"):   # what a kill ended was never waited for by its parent
             cpu = max(cpu or 0.0, self.ticks / os.sysconf("SC_CLK_TCK"))
         peak, by = self.peak or None, "pss" if self.peak else None
@@ -562,7 +570,7 @@ class Use:
         self.rec.update(cpu_s=None if cpu is None else round(cpu, 1), peak_mem=peak, mem_by=by)
 
     def finish(self, how: str | None = None) -> None:
-        if not self.on or self.written or os.getpid() != self.pid:   # a fork of the holder writes nothing
+        if not self.on or self.path is None or self.written or os.getpid() != self.pid:   # a fork of the holder writes nothing
             return
         self.written = True
         try:
@@ -839,7 +847,7 @@ def main(argv: list[str] | None = None) -> int:
             watch(int(argv[1]), int(argv[2]))
         return 0
     if argv and argv[0] in ("-h", "--help"):
-        print(__doc__.strip())
+        print((__doc__ or "").strip())   # none under python3 -OO
         return 0
     if not argv or argv[0] not in ("status", "usage"):
         print("usage: suite_slot.py status|usage [--json]   (--help says more)", file=sys.stderr)

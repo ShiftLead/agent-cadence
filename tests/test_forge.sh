@@ -659,6 +659,11 @@ grep -q '^scanning: not checked on git.corp.example: ' <<< "$out" && ! grep -q '
 seturl https://github.com/o/r.git
 out=$(cd "$R" && CADENCE_FORGE=gitea python3 "$S/forge.py" has-cli o/r 2>&1); rc=$?
 [ $rc = 0 ] && ok "15k a repo given by name is read by its name" || bad "15k rc=$rc: $out"
+# TD-529: an empty name is no repo, and is answered so, never with a traceback
+for c in "repo-settings" "patch-settings"; do
+  out=$(cd "$R" && python3 "$S/forge.py" $c "" $([ $c = patch-settings ] && echo a=b) 2>&1); rc=$?
+  [ $rc = 2 ] && [ "$out" = "'' is neither owner/repo nor host/owner/repo" ] && ok "15k $c with an empty name: refused in one line" || bad "15k $c '' rc=$rc: $out"
+done
 # forge = "none" and a host no setting names keep their own words in the settings script
 out=$(cd "$R" && CADENCE_FORGE=none bash "$S/adopt_repo_settings.sh" 2>&1); rc=$?
 [ $rc = 2 ] && grep -q "origin is not a GitHub repo" <<< "$out" && ok "15l forge=none: adopt_repo_settings.sh says what it did" || bad "15l rc=$rc: $out"

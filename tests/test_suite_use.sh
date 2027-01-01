@@ -342,6 +342,10 @@ u = S.Use("x"); u.begin(os.getppid()); print(u.cg)' "$TMP/cg" 2>&1)
 cgroup
 None" ] && ok "9 a cgroup of the run's own is read, a shared one or the caller's is not" || bad "9 $out"
 
+# 9z. TD-529: with the docstrings stripped there is no help to print, and --help still ends well
+out=$(python3 -OO "$SCRIPTS/suite_slot.py" --help 2>&1); r=$?
+[ $r = 0 ] && [ -z "$out" ] && ok "9z --help under python3 -OO: no traceback" || bad "9z rc=$r: $out"
+
 # 10. usage: median and 90th percentile per repo and command, as text and --json
 rm -rf "$TMP/u"; mkdir "$TMP/u"
 py 'import json, sys

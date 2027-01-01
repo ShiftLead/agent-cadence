@@ -482,21 +482,25 @@ def split_drop(key: str) -> tuple[str, str | None]:
 
 
 def lint_settings(files: list[tuple[str, dict]]) -> dict | None:
-    """The repo's [lint] with its defaults filled in, or None with no table: `set` (a generation, "none", or None
+    """The repo's [lint] as lint_table() gives it, or None with no table."""
+    for label, table in files:
+        if label == REPO_FILE and LINT_TABLE in table:
+            return lint_table(label, table[LINT_TABLE])
+    return None
+
+
+def lint_table(label: str, lint: object) -> dict:
+    """A [lint] table with its defaults filled in: `set` (a generation, "none", or None
     when it is not written), `none-why`, `clean-up`, `clean-up-why`, `tiers` (a list, in LINT_TIERS' order), `type-checker`, `exempt`, `skip`,
     and `drops`, a list of (code, glob or None, why). Raises ConfigError, a line each, on what --check would name."""
-    for label, table in files:
-        if label != REPO_FILE or LINT_TABLE not in table:
-            continue
-        problems = _lint_problems(label, table[LINT_TABLE])
-        if problems:
-            raise ConfigError("\n".join(problems))
-        t = {**LINT_DEFAULTS, **table[LINT_TABLE]}
-        return {"set": t.get("set"), "none-why": t.get("none-why"),
-                "clean-up": t["clean-up"], "clean-up-why": t.get("clean-up-why"), "tiers": _lint_tiers(t["tiers"]),
-                "type-checker": t["type-checker"], "exempt": list(t["exempt"]), "skip": list(t["skip"]),
-                "drops": [(*split_drop(k), why) for k, why in t["drop"].items()]}
-    return None
+    problems = _lint_problems(label, lint)
+    if problems or not isinstance(lint, dict):   # what is no table is a problem
+        raise ConfigError("\n".join(problems))
+    t = {**LINT_DEFAULTS, **lint}
+    return {"set": t.get("set"), "none-why": t.get("none-why"),
+            "clean-up": t["clean-up"], "clean-up-why": t.get("clean-up-why"), "tiers": _lint_tiers(t["tiers"]),
+            "type-checker": t["type-checker"], "exempt": list(t["exempt"]), "skip": list(t["skip"]),
+            "drops": [(*split_drop(k), why) for k, why in t["drop"].items()]}
 
 
 def lint_from_text(text: str) -> dict | None:

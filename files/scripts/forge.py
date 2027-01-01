@@ -110,7 +110,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
@@ -2156,9 +2156,9 @@ def head_lag(root: "Path | str", pr: dict, timeout: float = 10.0) -> tuple[str, 
     reads it at another commit (git sees a push at once, from any checkout), else this checkout's
     branch when ``unseen_push`` finds a commit the head lacks. None for a fork's PR (its branch is
     neither origin's nor this checkout's), a branch origin does not hold, or when git cannot tell."""
-    head, sha = pr.get("head"), pr.get("head_sha")
+    head, sha = pr.get("head"), pr.get("head_sha") or ""
     if pr.get("cross_repo") or not head or head.startswith("-") \
-            or not re.fullmatch(r"[0-9a-fA-F]{7,64}", sha or ""):
+            or not re.fullmatch(r"[0-9a-fA-F]{7,64}", sha):
         return None
     try:
         r = subprocess.run(["git", "-C", str(root), "ls-remote", "origin", f"refs/heads/{head}"],
@@ -2250,7 +2250,7 @@ def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C9
         return n in theirs and I.prefix(theirs[n]) in others
 
     ent = None
-    why_not = text is not None and (LB.version_problem(text) or L.v2_unread(rel, io))
+    why_not = io is not None and text is not None and (LB.version_problem(text) or L.v2_unread(rel, io))
     if why_not:
         status_lines.append(f"Status: cannot read {rel} on origin/{base} — {why_not}")
         blind = True
@@ -2409,10 +2409,16 @@ def repo_key(line: str) -> tuple[str, str] | None:
 # --- CLI (adopt_repo_settings.sh) -------------------------------------------
 
 
-def _for_slug(slug: str) -> "GitHub | GitLab":
+def _named(slug: str) -> tuple[str, str]:
+    """repo_key() of a repo given by name; ForgeUnreadable where it names none."""
     key = repo_key(slug)
     if key is None:
         raise ForgeUnreadable(f"{slug!r} is neither owner/repo nor host/owner/repo")
+    return key
+
+
+def _for_slug(slug: str) -> "GitHub | GitLab":
+    key = _named(slug)
     # the checkout's own origin is classified with its forge setting, so a GitLab host not
     # named gitlab.* (forge = "gitlab") is still GitLab to adopt_repo_settings.sh
     kind, here = origin_forge(Path("."))
@@ -2615,7 +2621,7 @@ MODEL_MAX = 120
 _TRAILER_LINE_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9-]*)[ \t]*:[ \t]*(.*)$")
 
 
-def agent_model(env: "dict | None" = None) -> str | None:
+def agent_model(env: "Mapping[str, str] | None" = None) -> str | None:
     """The model the commit hook writes as `Agent-Model:`, read as it reads it (TD-177's design 3): the
     first line of $AGENT_MODEL_FILE when it is a regular, readable file (an unterminated line counts,
     NUL bytes dropped as bash's `read -r` drops them); an empty first line or file falls through to
@@ -2639,7 +2645,7 @@ def agent_model(env: "dict | None" = None) -> str | None:
     return raw.decode("ascii")
 
 
-def merged_by(env: "dict | None" = None, user_name: str | None = None) -> str:
+def merged_by(env: "Mapping[str, str] | None" = None, user_name: str | None = None) -> str:
     """The `Merged-by:` value: `<AGENT_NAME> (<model>)`, `<AGENT_NAME>` with no model, or the person's
     git user.name with no AGENT_NAME. Raises SquashRefused for an AGENT_NAME that fails the hook's
     check (never falling through to the person's name) or when there is no name at all."""
@@ -2947,7 +2953,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         sys.stdout.write("".join(f"{k}={show(v)}\n" for k, v in f.settings_wanted.items()
                                  if not (a.no_auto_delete and k == f.auto_delete)))
         return 0
-    key = repo_key(a.slug)   # _for_slug has read it
+    try:
+        key = _named(a.slug)   # an empty one names none, and _for_slug was not asked about it
+    except ForgeUnreadable as e:
+        print(e, file=sys.stderr)
+        return 2
     slug = f"{key[0]}/{key[1]}" if isinstance(f, GitLab) else key[1]
     try:
         if a.cmd == "repo-settings":

@@ -640,7 +640,7 @@ def publish_check(files: list[str], accept: str | None = None) -> int:  # noqa: 
               f"has no publish-names ({cadence_config.machine_path()}) — the gate cannot run here: it would "
               f"pass every name the list would flag (TD-189)", file=sys.stderr)
         return 2
-    for n in listed or []:
+    for n in listed if isinstance(listed, list) else ():   # unset: none
         if n.lower() in TOOL_NAMES:
             print(f"note: publish-names lists {n}, the tool's own name — not flagged")
         else:
