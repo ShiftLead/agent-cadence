@@ -710,7 +710,7 @@ def gemini_format_note() -> "str | None":
         except (OSError, ValueError):
             ok = False
         if not ok:
-            bad.append(f"the newest chat file ({newest}) does not open with a session record")
+            bad.append(f"the newest chat file ({newest}) does not open with a session record naming its id and start time")
     if not bad:
         return None
     return ("⚠ Gemini CLI's session files have moved on (read on 0.64.0): " + "; ".join(bad)
@@ -1217,9 +1217,7 @@ def grok_live() -> "tuple[list[dict], list[str]]":  # noqa: C901  [cadence-basel
         here = _grok_cwd(root, procs[root])
         named: list[tuple[str, str]] = []  # (id, cwd), each once
         for row in held:
-            sid, cwd = f"grok:{root}", here
-            if isinstance(row.get("session_id"), str) and row["session_id"]:
-                sid = row["session_id"]
+            sid, cwd = _str_id(row.get("session_id")) or f"grok:{root}", here
             if isinstance(row.get("cwd"), str) and row["cwd"].startswith("/"):
                 cwd = _codex_key(row["cwd"])
             if (sid, cwd) not in named:

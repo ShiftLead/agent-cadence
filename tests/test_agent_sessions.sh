@@ -231,17 +231,17 @@ for v in 5 true '["x"]' '{"a":1}' null '""'; do
     [ "$out" = "['asked\nfor this', 'answered']" ] && ok "9e' a Gemini part whose text is $v: the other parts are read" || bad "9e' text $v: $out"
 done
 # TD-531: a chat whose id is no string is no session, and the good one beside it is still listed
-NUMCHAT="$G/tmp/repo/chats/session-n-55555555.jsonl"
-for v in 5 true '["x"]' '{"a":1}'; do
+NUMCHAT="$G/tmp/repo/chats/session-n-55555555.jsonl"; touch -d '2 minutes ago' "$G"/tmp/*/chats/session-[abc]-*.jsonl
+for v in 5 true '["x"]' '{"a":1}' '""'; do
     printf '%s\n' '{"sessionId":'"$v"',"startTime":"'"$NOW"'","lastUpdated":"'"$NOW"'","kind":"main"}' \
         '{"type":"user","content":[{"text":"no usable id"}]}' > "$NUMCHAT"
     out=$(cd "$R" && CADENCE_AGENTS=gemini python3 "$S/list_sessions.py" --repo "$R" 2>&1); rc=$?
     [ $rc -eq 0 ] && grep -q "^● $SID" <<< "$out" && ! grep -q "no usable id" <<< "$out" \
         && ok "9j a Gemini chat whose id is $v: left out, the good session listed" || bad "9j id $v: rc=$rc $out"
+    touch -d '1 minute ago' "$NUMCHAT"  # settled, so the canary judges it
+    grep -q "Gemini CLI's session files have moved on.*$NUMCHAT" <<< "$(hook)" \
+        && ok "9k the canary names a newest chat whose id is $v" || bad "9k id $v: $(hook)"
 done
-touch -d '1 minute ago' "$NUMCHAT"; touch -d '2 minutes ago' "$G"/tmp/*/chats/session-[abc]-*.jsonl
-grep -q "Gemini CLI's session files have moved on.*$NUMCHAT" <<< "$(hook)" \
-    && ok "9k the canary names a newest chat whose id is no string" || bad "9k: $(hook)"
 rm "$NUMCHAT"
 # live: a process named node running .../bin/gemini, which relaunches itself as a child (the npm
 # shim's pair) — one session, cwd in the main checkout. node here is python3 under that name.
@@ -337,10 +337,12 @@ for v in 5 true '["x"]' '{"a":1}'; do
 done
 grep -q "Codex's session files have moved on.*$NUMROLL" <<< "$(hook)" \
     && ok "10n the canary names a newest rollout whose ids are no strings" || bad "10n: $(hook)"
-numroll 5 '"66666666-0000-0000-0000-000000000000"'
-out=$(cd "$R" && CADENCE_AGENTS=codex python3 "$S/list_sessions.py" --repo "$R" 2>&1)
-grep -q "^● 66666666-0000-0000-0000-000000000000" <<< "$out" && ! grep -q "Codex's session files have moved on" <<< "$(hook)" \
-    && ok "10o a number for id beside a string session_id: listed by the string, the canary silent" || bad "10o: $out"
+for v in '5 "66666666-0000-0000-0000-000000000000"' '"" "66666666-0000-0000-0000-000000000000"' '"66666666-0000-0000-0000-000000000000" "another"'; do
+    numroll "${v% *}" "${v#* }"
+    out=$(cd "$R" && CADENCE_AGENTS=codex python3 "$S/list_sessions.py" --repo "$R" 2>&1)
+    grep -q "^● 66666666-0000-0000-0000-000000000000" <<< "$out" && ! grep -q "Codex's session files have moved on" <<< "$(hook)" \
+        && ok "10o a Codex id and session_id of $v: listed by the first usable one, the canary silent" || bad "10o $v: $out"
+done
 rm "$NUMROLL"
 # live: a process named codex (python3 under that name) holding its rollout open, and a codex
 # child of it (folded in) — the native binary the npm shim starts. One session, its id the rollout's.
