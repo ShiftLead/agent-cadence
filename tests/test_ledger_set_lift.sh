@@ -11,7 +11,9 @@
 # (--why) is refused when the new person has no board, and otherwise closes a's item as moved, files b's decide
 # item and a's fyi, leaving a shared parent snapshot open (b's item, a's fyi, or the close of a's item, on another
 # roster repo's board by a PR opened there and left for its review, TD-226); an override (--override) is refused when a has no board, and otherwise closes a's item and
-# files a's fyi; a two-decision drop is refused; ledgerboard's tripwire() (and uncovered_decisions() for the
+# files a's fyi; a reassign or an override that fails midway, and a session's
+# lift whose Log note fails, put every file back, and one whose notices go to this repo's own v2 board is refused before anything is
+# written; --why from a session not the person's is refused (TD-543); a two-decision drop is refused; ledgerboard's tripwire() (and uncovered_decisions() for the
 # reassign) passes each route as the PR would carry it; and
 # board_edit.py decide's two-file lift is attested the same way.
 # Offline: origins are local bare repos, `ao` a PATH shim, the roster a temp dir; HOME/XDG are temp dirs.
@@ -378,6 +380,11 @@ undone() {  # undone <label> <the branch> <set args…>
 git -C "$TMP/o2" branch -q -D notices/w-TD-002-lee
 undone "a reassign" notices/w-TD-002-lee TD-002 --blocked-by "decision (Lee)" --by Robin --why "Lee owns exports now"
 undone "an override" notices/w-TD-020-override TD-020 --blocked-by "" --by Sam --override "Robin is away"
+# ... also a file that two closes change, as it was before the first
+I5="$LOCAL-00000005"; mkb "$BD" "$I5" "And this one?" "TD-002 decision (Robin)" "Go (default) | Not yet" due="$DUE"
+printf '\nSee [one](%s.md) and [two](%s.md).\n' "$I2" "$I5" >> "$BD/README.md"; git -C "$W" add -A docs; git -C "$W" commit -qm "two items, both linked"
+undone "a reassign that closes two items one file links to" notices/w-TD-002-lee TD-002 --blocked-by "decision (Lee)" --by Robin --why "Lee owns exports now"
+git -C "$W" reset -q --hard origin/main
 # a reassign whose notice goes to a board still v2 (TD-263): refused before anything is written, naming its split
 git clone -q "$TMP/o2" "$TMP/v2b"; rm -rf "$TMP/v2b/docs/user_attention"
 printf '# Board\n\nPeople: Robin, Lee\n\n## Needs the user\n\n- (none)\n' > "$TMP/v2b/docs/user_attention.md"
@@ -401,14 +408,15 @@ out=$(lp set TD-001 --blocked-by "" --by Robin 2>"$TMP/err"); rc=$?
   || bad "undated own item (rc=$rc): out=$out $(cat "$TMP/err")"
 # ... and an override or a reassign, whose notices go to that board, is refused before the entry is written at all (TD-543)
 printf '# Board\n\nPeople: Robin, Sam\n\n## Needs the user\n\n- (none)\n' > "$B"
-early() {  # early <label> <set args…>: the entry is the same file, not one written and put back
-  local was; was=$(ls -i "$L/TD-001.md"); cp "$B" "$TMP/b.before"
-  lp set TD-001 "${@:2}" >"$TMP/out" 2>"$TMP/err"; rc=$?
-  [ $rc -eq 1 ] && [ ! -s "$TMP/out" ] && [ "$was" = "$(ls -i "$L/TD-001.md")" ] && same docs/ledger && cmp -s "$B" "$TMP/b.before" && [ ! -e "$BD" ] \
+early() {  # early <label> <entry> <set args…>: the entry is the same file, not one written and put back
+  local e="$L/$2.md"; ln "$e" "$TMP/held"; cp "$B" "$TMP/b.before"   # the link keeps the inode from being used again
+  lp set "${@:2}" >"$TMP/out" 2>"$TMP/err"; rc=$?
+  [ $rc -eq 1 ] && [ ! -s "$TMP/out" ] && [ "$e" -ef "$TMP/held" ] && same docs/ledger && cmp -s "$B" "$TMP/b.before" && [ ! -e "$BD" ] \
     && grep -q "w's board is still v2 (docs/user_attention.md): w splits it first .*nothing was written" "$TMP/err" \
-    && ok "$1 on an own board still v2: refused before anything is written" || bad "$1, own v2 (rc=$rc): $(cat "$TMP/out" "$TMP/err")"; }
-early "an override" --blocked-by "" --by Sam --override "Robin is away"
-early "a reassign" --blocked-by "decision (Sam)" --by Robin --why "Sam owns it"
+    && ok "$1 on an own board still v2: refused before anything is written" || bad "$1, own v2 (rc=$rc): $(cat "$TMP/out" "$TMP/err")"
+  rm "$TMP/held"; }
+early "an override" TD-001 --blocked-by "" --by Sam --override "Robin is away"
+early "a reassign" TD-001 --blocked-by "decision (Sam)" --by Robin --why "Sam owns it"
 reset
 
 # --- 9) board_edit.py decide's two-file lift is attested the same way

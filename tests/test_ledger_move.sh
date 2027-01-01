@@ -10,8 +10,8 @@
 # part is refused, as is an archived entry archived again or an open one reopened; renumber takes its id
 # from the counter, moves the file, rewrites its dependents' Blocked by and Part of (in ledger/ and
 # archive/) and the rank file,
-# writes the take's nonce as Id take (TD-188), and names a reference in prose; an entry canonical() refuses stops it
-# before any take, writing nothing; an archived entry is not renumbered, and an id of number 0
+# writes the take's nonce as Id take (TD-188), and names a reference in prose; an entry canonical() refuses, or a flag
+# the gate would fail (TD-543), stops it before any take, writing nothing; an archived entry is not renumbered, and an id of number 0
 # is a usage error (TD-389); none of the three commits.
 # Offline: origin is a local bare repo, the roster a temp dir; HOME/XDG are temp dirs.
 set -u

@@ -216,6 +216,8 @@ H.Reader.candidates = _cand
 def opening(before, after=lambda L: None):
     """os.open for the host log alone, with ``before`` run just ahead of it and ``after`` just behind."""
     def swapped(path, flags, *a, **k):
+        if not str(path).endswith("in/app.log"):
+            return _open(path, flags, *a, **k)
         L = Path(path).parents[1]
         before(L)
         fd = _open(path, flags, *a, **k)
