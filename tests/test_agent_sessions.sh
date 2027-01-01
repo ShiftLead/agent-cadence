@@ -378,6 +378,11 @@ for v in 5 true '["x"]' '{"a":1}'; do
     [ "$rct$rcm" = 00 ] && [ -z "$miss" ] && ok "10p a start time or a slug of $v: every session listed, in the text and the markdown" \
         || bad "10p $v: rc=$rct,$rcm missing:$miss $txt $md"
 done
+# a start that is a number in the payload alone is read from the record around it
+printf '%s\n' '{"timestamp":"'"$NOW"'","type":"session_meta","payload":{"id":"'$IDC'","timestamp":5,"cwd":"'"$RS"'"}}' \
+    '{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"codex work"}]}}' > "$CS/rollout-$STAMP-$IDC.jsonl"
+out=$(cd "$RS" && CADENCE_AGENTS=codex python3 "$S/list_sessions.py" --repo "$RS" 2>&1)
+grep -A1 "^● $IDC" <<< "$out" | grep -qF "  $DAY_HM → " && ok "10q a Codex start that is a number: the record's own time is taken" || bad "10q: $out"
 rm -r "$GS" "$PS" "$CS/rollout-$STAMP-$IDC.jsonl"
 # live: a process named codex (python3 under that name) holding its rollout open, and a codex
 # child of it (folded in) — the native binary the npm shim starts. One session, its id the rollout's.
