@@ -3779,7 +3779,7 @@ def row_sources(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     import hostlog as H  # sibling SYNC script: the host-log reader's validate
     import ledger as L  # sibling SYNC script
     if H.tomllib is None:
-        return row("sources", "unknown", "sources not checked: this Python has no tomllib (3.11+)")
+        return row("sources", "unknown", f"sources not checked: {H.NO_TOMLLIB}")
     try:
         conf = _show(root, new, LOG_SOURCES) or ""   # with no file, no source is declared
         text, _, damage, _ = ledger_pair_at(L, root, new)

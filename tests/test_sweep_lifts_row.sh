@@ -239,5 +239,23 @@ EOF2
 )
 grep -q "log-sources.toml at origin/main cannot be read" <<< "$got" && ok "4g sources the base holds and nothing can read: not proved" || bad "4g: $got"
 
+# 5 (TD-526): a PR whose commit this clone does not have is left to the ordinary review row by each carve-out a title names
+got=$(python3 - "$S" "$R" "$TODAY" <<'EOF2' 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+root, day = sys.argv[2:]
+lb = C._lb()
+titles = {C.row_ledger_lift_pr: "shiftlead: lift decision (Pat) on TD-008 (session n/a)",
+          C.row_sweep_lifts_pr: f"ledger: gate sweep {day} — 2 gates lifted",
+          C.row_person_write_pr: "shiftlead: person ask TD-008 (session n/a)"}
+named = [lb.subject_kind(titles[C.row_ledger_lift_pr]) == "lift", lb.sweep_subject_parts(titles[C.row_sweep_lifts_pr]) is not None,
+         lb.person_subject_parts(titles[C.row_person_write_pr]) is not None]
+pr = {"state": "open", "head_sha": "0" * 40, "files": ["docs/ledger/TD-008.md"], "created_at": f"{day}T00:00:00Z"}
+print(named, [row({**pr, "title": t}, root) for row, t in titles.items()])
+EOF2
+)
+[ "$got" = "[True, True, True] [None, None, None]" ] && ok "5 a commit not in this clone: no carve-out judges it" || bad "5: $got"
+
 echo; echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
