@@ -406,6 +406,21 @@ EOF
 }
 git -C "$K" add -A; git -C "$K" commit -qm "$KS"
 out=$(kchk); [ "$out" = "board-edit board-edit 5" ] && ok "TD-346: a close that repoints README.md, an open and an archived item: a board-edit, direct and as a tool's PR" || bad "close with links: $out"
+# ... and the row says that links were rewritten, only where they were (TD-543)
+kwords() { python3 - "$K" "$S" "$1" <<'EOF'
+import sys
+root, s, sha = sys.argv[1:]
+sys.path.insert(0, s)
+import check_cadence as C
+subj = C.git(["log", "-1", "--format=%s", sha], cwd=root).strip()
+files = C.git(["diff", "--name-only", "--no-renames", f"{sha}^", sha], cwd=root).split()
+print(*C.classify_direct(root, C.git(["rev-parse", sha], cwd=root).strip(), subj, files))
+EOF
+}
+WORDS="board-edit one item's Due:/Hide until:/Closed:/Decided:/reply, under board_edit.py's message"
+git -C "$K" switch -q -c alone HEAD^; AS=$(lbw done --board "$KB" --id "$I2" --why handled | subj); git -C "$K" add -A; git -C "$K" commit -qm "$AS"; git -C "$K" switch -q main
+out=$(kwords main); [ "$out" = "$WORDS, with the links its close rewrote" ] && ok "TD-543: a close that rewrote links in other files says so" || bad "words on rewritten links: $out"
+out=$(kwords alone); [ "$out" = "$WORDS" ] && ok "TD-543: ... and one that rewrote none does not" || bad "words with no link rewritten: $out"
 echo more >> "$KB/README.md"; git -C "$K" commit -qa --amend --no-edit
 out=$(kchk); [ "$out" = "fail None 5" ] && ok "TD-346: ... and with any other change to README.md, neither" || bad "close and a README edit: $out"
 git -C "$K" checkout -q HEAD^ -- docs/user_attention/README.md; echo y > "$K/other.txt"; git -C "$K" commit -qa --amend --no-edit

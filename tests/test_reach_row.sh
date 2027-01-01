@@ -169,6 +169,14 @@ git -C "$R" switch -q main; sed -i 's/^\*\*Go by:\*\* pending$/**Go by:** Bob/' 
 topic; echo x >> "$R/rules/core.md"; commit
 st=$(row open "TD-007: x"); st_is unknown "$st" && grep -q "no board People: line" <<< "$st" && ok "16 no People: line at the base: Go by a name cannot be checked, open: unknown" || bad "16: $st"
 
+# ... and the words that name no person stay a fail there, where no People: line would refuse them (TD-543)
+for who in judge pending none "**Judge**, for the person"; do
+  git -C "$R" switch -q main; sed -i "s/^\*\*Go by:\*\* .*/**Go by:** $who/" "$R/docs/reviews/TD-008.md"; commit; git -C "$R" push -q origin main 2>/dev/null
+  topic; echo x >> "$R/rules/core.md"; commit
+  st=$(row open "TD-007: x"); st_is fail "$st" && grep -qF "design TD-008's Go is by $who" <<< "$st" \
+    && ok "16b no People: line at the base and Go by: $who, which is no person: fail" || bad "16b $who: $st"
+done
+
 # no [far-reaching] at the base: na
 git -C "$R" switch -q main; git -C "$R" rm -q docs/cadence.toml; commit; git -C "$R" push -q origin main 2>/dev/null
 topic; echo x >> "$R/rules/core.md"; commit

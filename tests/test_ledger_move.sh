@@ -10,8 +10,8 @@
 # part is refused, as is an archived entry archived again or an open one reopened; renumber takes its id
 # from the counter, moves the file, rewrites its dependents' Blocked by and Part of (in ledger/ and
 # archive/) and the rank file,
-# writes the take's nonce as Id take (TD-188), and names a reference in prose; an entry canonical() refuses stops it
-# before any take, writing nothing; an archived entry is not renumbered, and an id of number 0
+# writes the take's nonce as Id take (TD-188), and names a reference in prose; an entry canonical() refuses, or a flag
+# the gate would fail (TD-543), stops it before any take, writing nothing; an archived entry is not renumbered, and an id of number 0
 # is a usage error (TD-389); none of the three commits.
 # Offline: origin is a local bare repo, the roster a temp dir; HOME/XDG are temp dirs.
 set -u
@@ -111,6 +111,14 @@ lp renumber TD-003 >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && grep -q 'TD-005' "$TMP/err" && [ -e "$L/TD-003.md" ] && [ -z "$(git -C "$W" status --porcelain)" ] \
   && [ "$before" = "$(ctr)" ] && ok "a dependent canonical() refuses stops the renumber before any take, writing nothing" \
   || bad "refused dependent (rc=$rc): $(cat "$TMP/err") $(git -C "$W" status --porcelain)"
+# ... and so does a flag this script reads and the package's writer does not, a wait in prose the entry brings under its new id (TD-543)
+printf '## TD-006: six\n\n**Priority:** Low\n**Stage:** next, waits on TD-005 first\n**Status:** Open\n\n**Why:** a fixture.\n' > "$L/TD-006.md"
+git -C "$W" add -A; git -C "$W" commit -qm waits; git -C "$W" push -q origin HEAD:main
+lp renumber TD-006 >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && grep -q 'no id was taken and nothing was written' "$TMP/err" && [ -e "$L/TD-006.md" ] && [ -z "$(git -C "$W" status --porcelain)" ] \
+  && [ "$before" = "$(ctr)" ] && ok "a flag the gate would fail stops the renumber before any take, writing nothing" \
+  || bad "refused flag (rc=$rc): $(cat "$TMP/err") $(git -C "$W" status --porcelain)"
+git -C "$W" rm -q docs/ledger/TD-006.md; git -C "$W" commit -qm "no six"; git -C "$W" push -q origin HEAD:main
 
 # --- 5) renumber: the counter's id, the file moved, dependents and the rank rewritten, prose named.
 printf '## TD-005: five\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** TD-003\n\n**Why:** fixed.\n' > "$L/TD-005.md"

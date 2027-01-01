@@ -211,6 +211,65 @@ expect("a file that vanishes between listing and opening: skipped",
        case("vanish", files={"a.log": lines((1, "boom"))}, repo=DIR), outcome="passed", skipped={"vanished": 1})
 H.Reader.candidates = _cand
 
+
+# TD-543: the file is swapped for another between the judging of its path and its opening
+def opening(before, after=lambda L: None):
+    """os.open for the host log alone, with ``before`` run just ahead of it and ``after`` just behind."""
+    def swapped(path, flags, *a, **k):
+        if not str(path).endswith("in/app.log"):
+            return _open(path, flags, *a, **k)
+        L = Path(path).parents[1]
+        before(L)
+        fd = _open(path, flags, *a, **k)
+        after(L)
+        return fd
+    return swapped
+
+
+def other_in(L):
+    os.rename(L / "in/app.log", L / "in/kept.log")
+    os.rename(L / "in/other.log", L / "in/app.log")
+
+
+def other_out(L):
+    os.rename(L / "in/app.log", L / "in/other.log")
+    os.rename(L / "in/kept.log", L / "in/app.log")
+
+
+def dir_outside(L):
+    (L.parent / "out").mkdir()
+    (L.parent / "out/app.log").write_bytes(lines((1, "boom")))
+    os.rename(L / "in", L / "was")
+    os.symlink(L.parent / "out", L / "in")
+
+
+_open, _stat = os.open, os.stat
+SWAP = {"in/app.log": lines((1, "fine")), "in/other.log": lines((1, "boom"))}
+INNER = FILE.replace("app.log", "in/app.log")
+os.open = opening(other_in, other_out)
+expect("a file swapped for another while it is opened: an error, and the other is not counted",
+       case("swapped", files=SWAP, repo=INNER), outcome="error", count=0, problem=has("the file opened is not the one its path resolved to"))
+if os.path.isdir("/proc/self/fd"):   # the second look at the roots is made only where the system has it
+    os.open = opening(dir_outside)
+    expect("its directory swapped for a link out of every root while it is opened: an error, and nothing there is counted",
+           case("swapdir", files=SWAP, repo=INNER), outcome="error", count=0, problem=has("outside every allowed root"))
+os.open = _open
+opened = []
+
+
+def other_device(path, *a, **k):
+    st = _stat(path, *a, **k)
+    if opened and str(path).endswith("in/app.log"):   # the look after the opening: the same inode number on another device
+        return os.stat_result([*st[:2], st.st_dev + 1, *st[3:]])
+    return st
+
+
+os.open, os.stat = opening(lambda L: None, opened.append), other_device
+expect("the same inode number on another device is another file",
+       case("swapdev", files=SWAP | {"in/app.log": lines((1, "boom"))}, repo=INNER),
+       outcome="error", count=0, problem=has("the file opened is not the one its path resolved to"))
+os.open, os.stat = _open, _stat
+
 # --- lock-in and records --------------------------------------------------------------------------------
 TWO = DIR.replace('at = ["%Y-%m-%dT%H:%M:%SZ"]', 'at = ["%Y-%m-%dT%H:%M:%SZ", "%b %d %H:%M:%S"]')
 syslog_line = at(1).strftime("%b %d %H:%M:%S")
@@ -337,6 +396,10 @@ expect("allow.repos naming the repo in another case: read",
 expect("require_repo with a source that maps no repo: an error",
        case("reqrepo", files=F1, repo=FILE, host='[repos."*"]\n[[allow]]\nroot = "{L}"\nvisibility = "private"\nrequire_repo = true\n'),
        outcome="error", problem=has("requires a source mapping fields.repo"))
+for word in ('"yes"', "1"):
+    expect(f"require_repo = {word}, which is no boolean: the host file is unreadable (TD-543)",
+           case("reqbool", files=F1, repo=FILE, host=f'[repos."*"]\n[[allow]]\nroot = "{{L}}"\nvisibility = "private"\nrequire_repo = {word}\n'),
+           outcome="error", problem=has("require_repo is true or false"))
 expect("a public ledger on a private root: an error", case("pubpriv", files=F1, repo=FILE, vis="public"),
        outcome="error", problem=has("is private"))
 expect("internal is read as public", case("internal", files=F1, repo=FILE, vis="internal"), outcome="error", problem=has("is private"))
@@ -416,6 +479,23 @@ H.time.monotonic, H.Budget.file = _mono, _file
 expect("an over-long line: skipped",
        case("longl", files={"a.log": lines((1, "boom" + "x" * 300), (2, "boom"))}, repo=DIR, host=LIM + "max_line = 100\n",
             line='host-log s times 2 "boom"'), outcome="not yet", count=1, skipped={"long-line": 1})
+
+
+class Reads:
+    """A stream whose reads are the chunks given."""
+    def __init__(self, *chunks):
+        self.chunks = [*chunks, b""]
+
+    def read(self, _n):
+        return self.chunks.pop(0)
+
+
+for title, chunks, kept in [("its tail in the next", [b"first\n" + b"x" * 20, b" tail\nlast\n"], ["first", "last"]),
+                            ("its tail in the next, which ends the file", [b"first\n" + b"x" * 20, b" tail"], ["first"]),
+                            ("its tail two reads on", [b"x" * 20, b"y" * 20, b" tail\nlast"], ["last"])]:
+    whys = []
+    expect(f"an over-long line that spans two reads, {title}: one line skipped, its tail no line (TD-543)",
+           {"lines": list(H.split_lines(Reads(*chunks), 10, whys.append)), "skipped": whys}, lines=kept, skipped=["long-line"])
 expect("an over-long record: skipped",
        case("longr", files={"a.log": lines((1, "boom")) + b"more\n" * 40 + lines((2, "boom"))}, repo=DIR,
             host=LIM + "max_record = 100\n", line='host-log s times 2 "boom"'), outcome="not yet", count=1, skipped={"long-record": 1})
@@ -487,6 +567,20 @@ def late_clock():
 H.time.monotonic = late_clock
 expect("a limit met while listing, before any file is read: an error outcome, not a crash",
        case("listlim", files={"a.log": lines((1, "boom"))}, repo=DIR), outcome="error", problem=has("max_seconds"))
+late = []
+_skip = H.Reader.skip
+
+
+def skip_then_late(self, why, n=1):
+    _skip(self, why, n)
+    late.append(why)   # from the first skip on, the clock is past the deadline
+
+
+H.Reader.skip, H.time.monotonic = skip_then_late, lambda: 1e9 if late else 0.0
+H.Reader.candidates = lambda self: [os.path.join(os.path.expanduser(self.src["path"]), "gone.log"), *_cand(self)]
+expect("... and the counts of what it had skipped are kept (TD-543)",
+       case("listskip", files={"a.log": lines((1, "boom"))}, repo=DIR), outcome="error", problem=has("max_seconds"), skipped={"vanished": 1})
+H.Reader.skip, H.Reader.candidates = _skip, _cand
 H.time.monotonic = _mono
 recs_seen = {}
 _rs = H.Reader.read_stream

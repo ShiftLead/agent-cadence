@@ -11,7 +11,9 @@
 # (--why) is refused when the new person has no board, and otherwise closes a's item as moved, files b's decide
 # item and a's fyi, leaving a shared parent snapshot open (b's item, a's fyi, or the close of a's item, on another
 # roster repo's board by a PR opened there and left for its review, TD-226); an override (--override) is refused when a has no board, and otherwise closes a's item and
-# files a's fyi; a two-decision drop is refused; ledgerboard's tripwire() (and uncovered_decisions() for the
+# files a's fyi; a reassign or an override that fails midway, and a session's
+# lift whose Log note fails, put every file back, and one whose notices go to this repo's own v2 board is refused before anything is
+# written; --why from a session not the person's is refused (TD-543); a two-decision drop is refused; ledgerboard's tripwire() (and uncovered_decisions() for the
 # reassign) passes each route as the PR would carry it; and
 # board_edit.py decide's two-file lift is attested the same way.
 # Offline: origins are local bare repos, `ao` a PATH shim, the roster a temp dir; HOME/XDG are temp dirs.
@@ -369,6 +371,20 @@ GH_FAIL=1 lp set TD-040 --blocked-by "" --by Robin --override "Lee is away" >/de
 [ $rc -eq 1 ] && same docs && grep -q 'boom' "$TMP/err" && [ -z "$(onb notices/w-TD-040-override)" ] \
   && ok "a notices PR the forge refuses: both files here put back, the pushed branch deleted again" \
   || bad "notices refused (rc=$rc): $(cat "$TMP/err")"
+# ... and this board's files, written before that PR was asked for: an item closed into archive/ and a notice filed (TD-543)
+undone() {  # undone <label> <the branch> <set args…>
+  GH_FAIL=1 lp set "${@:3}" >"$TMP/out" 2>"$TMP/err"; rc=$?
+  [ $rc -eq 1 ] && [ ! -s "$TMP/out" ] && same docs && grep -q 'boom.*both files put back' "$TMP/err" && [ -z "$(onb "$2")" ] \
+    && ok "$1 whose notices PR is refused: the entry and every board file put back" || bad "$1 refused (rc=$rc): $(cat "$TMP/err") $(git -C "$W" status --porcelain)"
+  reset; }
+git -C "$TMP/o2" branch -q -D notices/w-TD-002-lee
+undone "a reassign" notices/w-TD-002-lee TD-002 --blocked-by "decision (Lee)" --by Robin --why "Lee owns exports now"
+undone "an override" notices/w-TD-020-override TD-020 --blocked-by "" --by Sam --override "Robin is away"
+# ... also a file that two closes change, as it was before the first
+I5="$LOCAL-00000005"; mkb "$BD" "$I5" "And this one?" "TD-002 decision (Robin)" "Go (default) | Not yet" due="$DUE"
+printf '\nSee [one](%s.md) and [two](%s.md).\n' "$I2" "$I5" >> "$BD/README.md"; git -C "$W" add -A docs; git -C "$W" commit -qm "two items, both linked"
+undone "a reassign that closes two items one file links to" notices/w-TD-002-lee TD-002 --blocked-by "decision (Lee)" --by Robin --why "Lee owns exports now"
+git -C "$W" reset -q --hard origin/main
 # a reassign whose notice goes to a board still v2 (TD-263): refused before anything is written, naming its split
 git clone -q "$TMP/o2" "$TMP/v2b"; rm -rf "$TMP/v2b/docs/user_attention"
 printf '# Board\n\nPeople: Robin, Lee\n\n## Needs the user\n\n- (none)\n' > "$TMP/v2b/docs/user_attention.md"
@@ -390,6 +406,17 @@ out=$(lp set TD-001 --blocked-by "" --by Robin 2>"$TMP/err"); rc=$?
 [ $rc -eq 1 ] && [ -z "$out" ] && diff -r "$TMP/l.before" "$L" >/dev/null && grep -q "Go on this one.*has no id.*board.py split" "$TMP/err" \
   && ok "an own v2 board's undated item: the lift is refused, the split named, the entry put back" \
   || bad "undated own item (rc=$rc): out=$out $(cat "$TMP/err")"
+# ... and an override or a reassign, whose notices go to that board, is refused before the entry is written at all (TD-543)
+printf '# Board\n\nPeople: Robin, Sam\n\n## Needs the user\n\n- (none)\n' > "$B"
+early() {  # early <label> <entry> <set args…>: the entry is the same file, not one written and put back
+  local e="$L/$2.md"; ln "$e" "$TMP/held"; cp "$B" "$TMP/b.before"   # the link keeps the inode from being used again
+  lp set "${@:2}" >"$TMP/out" 2>"$TMP/err"; rc=$?
+  [ $rc -eq 1 ] && [ ! -s "$TMP/out" ] && [ "$e" -ef "$TMP/held" ] && same docs/ledger && cmp -s "$B" "$TMP/b.before" && [ ! -e "$BD" ] \
+    && grep -q "w's board is still v2 (docs/user_attention.md): w splits it first .*nothing was written" "$TMP/err" \
+    && ok "$1 on an own board still v2: refused before anything is written" || bad "$1, own v2 (rc=$rc): $(cat "$TMP/out" "$TMP/err")"
+  rm "$TMP/held"; }
+early "an override" TD-001 --blocked-by "" --by Sam --override "Robin is away"
+early "a reassign" TD-001 --blocked-by "decision (Sam)" --by Robin --why "Sam owns it"
 reset
 
 # --- 9) board_edit.py decide's two-file lift is attested the same way
@@ -426,6 +453,31 @@ got=$(at "$I2")
   && ok "an unattended session lifts a gate whose item origin/main holds decided by its person; the Log names the answer" \
   || bad "recorded board answer (rc=$rc): $(cat "$TMP/err") | $got | $(tail -3 "$L/TD-002.md") | $(tw)"
 reset
+# the lift is written and then its Log note fails: the entry is put back (TD-543)
+nonote() {  # nonote <how the note fails> <the words the refusal says>
+  (cd "$W" && AO_MODE=grinder SHIFTLEAD_SESSION=s-me python3 - "$DC/files/scripts" "$1" >"$TMP/out" 2>"$TMP/err" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1]); how = sys.argv[2]; import ledger as M
+plan, real, noted = M._lb_plan, M.LBL.apply, []
+def planned(w, cmd, *a, **k):
+    if cmd == "note" and how == "refused":
+        return 1
+    p = plan(w, cmd, *a, **k)
+    if cmd == "note":
+        noted.append(p)
+    return p
+def apply(p):
+    if any(p is n for n in noted):
+        raise OSError("disk full")
+    return real(p)
+M._lb_plan, M.LBL.apply = planned, apply
+sys.exit(M.main(["set", "TD-002", "--blocked-by", "", "--by", "Robin"]))
+PY
+  ); rc=$?
+  [ $rc -eq 1 ] && [ ! -s "$TMP/out" ] && same docs && grep -q "the Log note naming the answer: $2; .*TD-002.md put back, nothing was written" "$TMP/err" \
+    && ok "a session's lift whose Log note is $1: refused, the entry put back" || bad "note $1 (rc=$rc): $(cat "$TMP/out" "$TMP/err") $(git -C "$W" status --porcelain)"
+  reset; }
+nonote "not written" "disk full"; nonote refused "the note was refused"
 out=$(g set TD-001 --blocked-by "" --by Robin --answer "Lift it" 2>"$TMP/err"); rc=$?
 [ $rc -eq 0 ] && logline TD-001 | grep -q 'answer "Lift it"; no board item' && grep -q "lifted by a session on Robin's answer 'Lift it'" "$L/TD-001.md" \
   && [ -z "$(tw)" ] \
@@ -490,6 +542,9 @@ g set TD-002 --blocked-by "decision (Sam)" --by Robin --why "Sam owns it" >/dev/
 g set TD-002 --blocked-by "" --by Robin --override "away" >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && same docs && grep -q "only a person's own session" "$TMP/err" \
   && ok "an override from an unattended session is still refused, a recorded answer or not" || bad "override (rc=$rc): $(cat "$TMP/err")"
+g set TD-002 --blocked-by "" --by Robin --why "Sam owns it" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && same docs && grep -q "only a person's own session" "$TMP/err" && grep -q "nothing was written" "$TMP/err" \
+  && ok "--why on a plain drop from an unattended session is refused as not its own to give, a recorded answer or not (TD-543)" || bad "why alone (rc=$rc): $(cat "$TMP/err")"
 
 # --- TD-313: a lift, a reassign or an override beside a missing cross-repo blocker is judged and not made
 reset; n=0
