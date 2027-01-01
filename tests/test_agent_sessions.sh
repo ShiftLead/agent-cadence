@@ -271,7 +271,8 @@ mv "$G.off" "$G"
 # --- 10) the Codex backend (TD-102): a fixture CODEX_HOME in the shapes read off codex-cli 0.163.0
 export CODEX_HOME="$TMP/codexhome"; DAY=$(date -u +%Y/%m/%d); STAMP=$(date -u +%Y-%m-%dT%H-%M-%S)
 CS="$CODEX_HOME/sessions/$DAY"; mkdir -p "$CS"
-CID=01111111-2222-7333-8444-666666666666
+# A stand-in holds these two open, and live sessions are the whole machine's: another run's must not have the same ids (TD-532)
+CID=$(python3 -c 'import uuid; print(uuid.uuid4())'); CID2=$(python3 -c 'import uuid; print(uuid.uuid4())')
 crollout() {  # uuid cwd first-user reply
     { printf '{"timestamp":"%s","ordinal":0,"type":"session_meta","payload":{"session_id":"%s","id":"%s","timestamp":"%s","cwd":"%s","originator":"codex_exec","cli_version":"0.163.0","git":{}}}\n' "$NOW" "$1" "$1" "$NOW" "$2"
       printf '{"timestamp":"%s","ordinal":1,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for %s\\n\\nRun the wake-up."},{"type":"input_text","text":"<environment_context>\\n  <cwd>%s</cwd>\\n</environment_context>"}]}}\n' "$NOW" "$2" "$2"
@@ -334,7 +335,7 @@ kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null; rm -f "$LATER"
 # the self walk stops at our own codex: a Codex session (inner, in a subdir) started from
 # another one's shell (outer, in the checkout) runs the hook — outer is another session
 # in this checkout, not us, and inner is not folded into it (another cwd)
-crollout 66666666-0000-0000-0000-000000000000 "$R/sub" "inner" "ok"
+crollout "$CID2" "$R/sub" "inner" "ok"
 cat > "$NB/codex-nest.py" <<'PY'
 import json, os, subprocess, sys, time
 f = open(sys.argv[1])
@@ -349,13 +350,13 @@ else:
     time.sleep(300)  # still live while the test reads live()
 PY
 (cd "$R" && sleep "${FAKE_DELAY:-0}" && HOOK="$S/check_anchor.py" HOOK_OUT="$TMP/nest.out" CADENCE_AGENTS="claude,codex" exec timeout 300 "$NB/codex" "$NB/codex-nest.py" \
-    "$CS/rollout-$STAMP-$CID.jsonl" outer "$CS/rollout-$STAMP-66666666-0000-0000-0000-000000000000.jsonl" "$R/sub") & GP=$!
+    "$CS/rollout-$STAMP-$CID.jsonl" outer "$CS/rollout-$STAMP-$CID2.jsonl" "$R/sub") & GP=$!
 started "$TMP/nest.out"
 out=$(cat "$TMP/nest.out" 2>/dev/null)
-grep -q "ANCHOR CONFLICT" <<< "$out" && grep -q "codex session ${CID:0:8}" <<< "$out" && ! grep -q "codex session 66666666" <<< "$out" \
+grep -q "ANCHOR CONFLICT" <<< "$out" && grep -q "codex session ${CID:0:8}" <<< "$out" && ! grep -q "codex session ${CID2:0:8}" <<< "$out" \
     && ok "10g' a Codex session's hook: its own codex is self, the codex it was started from is another session" || bad "10g': $out"
-out=$(cd "$R" && CADENCE_AGENTS="claude,codex" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(sorted(x["id"][:8] for x in A.live().items if x["tool"] == "codex" and x["cwd"].startswith(sys.argv[1])))' "$TMP")
-[ "$out" = "['01111111', '66666666']" ] && ok "10g'' a codex started by a codex in another cwd is a session of its own" || bad "10g'': $out"
+out=$(cd "$R" && CADENCE_AGENTS="claude,codex" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(*sorted(x["id"] for x in A.live().items if x["tool"] == "codex" and x["cwd"].startswith(sys.argv[1])))' "$TMP")
+[ "$out" = "$(printf '%s\n' "$CID" "$CID2" | LC_ALL=C sort | paste -sd' ')" ] && ok "10g'' a codex started by a codex in another cwd is a session of its own" || bad "10g'': $out"
 kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 # the reaper: a landed worktree with a Codex session in it is not idle
 ( cd "$W" && git worktree add -q -b wt3 .claude/worktrees/wt3 origin/main
@@ -391,7 +392,9 @@ chmod 644 "$CS/rollout-$STAMP-$CID.jsonl"
 
 # --- 11) the Grok Build backend (TD-252): a fixture GROK_HOME in the shapes read off grok 1.0.77
 export GROK_HOME="$TMP/grokhome"; GS="$GROK_HOME/sessions"; mkdir -p "$GS"
-GID=01a1de5e-975d-74a2-8cf8-561ea58365b1; TS=$(date -u +%s); CREATED=$(date -u +%Y-%m-%dT%H:%M:%S.341299772Z)
+# GID and PGID are in rows a running stand-in is named by, so they are this run's own, as CID is
+GID=$(python3 -c 'import uuid; print(uuid.uuid4())'); PGID=$(python3 -c 'import uuid; print(uuid.uuid4())')
+TS=$(date -u +%s); CREATED=$(date -u +%Y-%m-%dT%H:%M:%S.341299772Z)
 enc() { python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1], safe=""))' "$1"; }
 gsession() {  # uuid cwd first-user reply [group dir name]
     local d="$GS/${5:-$(enc "$2")}/$1"; mkdir -p "$d"
@@ -428,12 +431,13 @@ rm -rf "$GS/no-cwd-here"
 # live: a process named grok (python3 under that name) and a grok child in the same cwd (folded
 # in); one started with --cwd (and --cwd=, relative) counts where it says; one by the binary's
 # own name (comm grok-linux-x86_) counts; `grok leader …` is a tool, no session; a leader
-# (`grok agent leader`, python3 running a file named agent) makes the answer blind.
+# (`grok agent leader`) makes the answer blind. That one is no process: the command line of a running stand-in
+# is read as a leader's, in this run's look alone, since a running leader blinds every look on the machine (TD-532).
 ln -s "$(command -v python3)" "$NB/grok"; ln -s "$(command -v python3)" "$NB/grok-linux-x86_64"
 cat > "$NB/grok-main.py" <<'PY'
 import os, subprocess, sys, time
 pidfile = os.environ.pop("PIDFILE")  # the first of a pair writes it: the one active_sessions.json's row names
-if not any(a in ("child", "--cwd", "leader", "list") or a.startswith("--cwd=") for a in sys.argv[1:]):
+if not any(a in ("child", "--cwd", "list") or a.startswith("--cwd=") for a in sys.argv[1:]):
     subprocess.Popen([os.path.join(os.path.dirname(__file__), "grok"), __file__, "child"],
                      env={**os.environ, "PIDFILE": os.devnull})  # returns once the child has exec'd
 with open(pidfile, "w") as f:  # last: started() reads it as "the process, and its child, are up"
@@ -442,25 +446,39 @@ with open(pidfile, "w") as f:  # last: started() reads it as "the process, and i
 time.sleep(300)
 PY
 mkdir -p "$TMP/elsewhere/sub" "$TMP/tooldir" "$R/.claude/worktrees/gw3" "$R/.claude/worktrees/gw5"
-cp "$NB/grok-main.py" "$TMP/elsewhere/agent"; cp "$NB/grok-main.py" "$TMP/tooldir/leader"
+cp "$NB/grok-main.py" "$TMP/tooldir/leader"
 (cd "$R" && PIDFILE="$TMP/gp1" exec timeout 300 "$NB/grok" "$NB/grok-main.py") & GP=$!
 (cd "$TMP/elsewhere" && PIDFILE="$TMP/gp2" exec timeout 300 "$NB/grok" "$NB/grok-main.py" --cwd "$R/.claude/worktrees/gw3") & GP2=$!
 (cd "$TMP/elsewhere" && PIDFILE="$TMP/gp3" exec timeout 300 "$NB/grok" "$NB/grok-main.py" --cwd=sub) & GP3=$!
 (cd "$R/.claude/worktrees/gw5" && PIDFILE="$TMP/gp4" exec timeout 300 "$NB/grok-linux-x86_64" "$NB/grok-main.py" child) & GP4=$!
 (cd "$TMP/tooldir" && PIDFILE="$TMP/gp5" exec timeout 300 "$NB/grok" leader list) & GP5=$!
 started "$TMP/gp1" "$TMP/gp2" "$TMP/gp3" "$TMP/gp4" "$TMP/gp5"
-# a real grok on the host adds its own home, whose rows are not this run's: only the fixture's count
-gl() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; s = A.live(); print(sorted((x["tool"], x["cwd"]) for x in s.items if x["tool"] == "grok" and x["cwd"].startswith(sys.argv[1])), "|", [b for b in s.blind if "active_sessions.json" not in b or sys.argv[1] in b])' "$TMP"); }
+# gl [pid]: with a pid, that process's command line is read as a leader's. A real grok on the host adds its own home, whose
+# rows are not this run's, and may be a leader: only the fixture's count, any of its stand-ins read as a leader among them
+cat > "$TMP/gl.py" <<'PY'
+import sys, agent_sessions as A
+tmp, led = sys.argv[1], [int(p) for p in sys.argv[2:]]
+mine = [int(open(f"{tmp}/gp{i}").read()) for i in range(1, 6)]
+argv = A._grok_argv
+A._grok_argv = lambda pid: ["grok", "agent", "leader"] if pid in led else argv(pid)
+s = A.live()
+def ours(b):
+    if "a leader (pid" in b:
+        return any(f"(pid {p})" in b for p in mine)
+    return "active_sessions.json" not in b or tmp in b
+print(sorted((x["tool"], x["cwd"]) for x in s.items if x["tool"] == "grok" and x["cwd"].startswith(tmp)), "|", [b for b in s.blind if ours(b)])
+PY
+gl() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 "$TMP/gl.py" "$TMP" "$@"); }
 out=$(gl)
 [ "$out" = "[('grok', '$TMP/elsewhere/sub'), ('grok', '$R'), ('grok', '$R/.claude/worktrees/gw3'), ('grok', '$R/.claude/worktrees/gw5')] | []" ] \
     && ok "11f live(): a Grok session (its child folded in), --cwd and --cwd= ones, one by the binary's name, no tool" || bad "11f: $out"
 out=$(cd "$R" && echo '{"session_id":"me","cwd":"'"$R"'"}' | CADENCE_AGENTS="claude,grok" python3 "$S/check_anchor.py" --hook 2>&1)
 grep -q "ANCHOR CONFLICT" <<< "$out" && grep -q "grok session grok:" <<< "$out" \
     && ok "11g the anchor guard reports a Grok session in the main checkout" || bad "11g: $out"
-(cd "$TMP/elsewhere" && PIDFILE="$TMP/gp6" exec timeout 300 "$NB/grok" agent leader) & GP6=$!
-started "$TMP/gp6"
-grep -q "grok sessions: a leader (pid [0-9]*) is running" <<< "$(gl)" && ok "11m a running leader: cannot see" || bad "11m: $(gl)"
-kill "$GP" "$GP2" "$GP3" "$GP4" "$GP5" "$GP6" 2>/dev/null; wait "$GP" "$GP2" "$GP3" "$GP4" "$GP5" "$GP6" 2>/dev/null
+lead=$(cat "$TMP/gp4"); out=$(gl "$lead")
+grep -q "grok sessions: a leader (pid $lead) is running" <<< "$out" && ! grep -qF "'$R/.claude/worktrees/gw5'" <<< "$out" \
+    && ok "11m a running leader: cannot see, and it is no session" || bad "11m: $out"
+kill "$GP" "$GP2" "$GP3" "$GP4" "$GP5" 2>/dev/null; wait "$GP" "$GP2" "$GP3" "$GP4" "$GP5" 2>/dev/null
 out=$(PYTHONPATH="$S" python3 -c 'import agent_sessions as A; print([A._grok_role(a) for a in (["grok", "-p", "leader"], ["grok", "agent", "leader"], ["grok", "leader", "list"], ["grok", "agent", "stdio"])])')
 [ "$out" = "['session', 'leader', 'tool', 'session']" ] && ok "11n a prompt that is the word leader is a session" || bad "11n: $out"
 # grok's own list of open sessions: a row naming no process /proc shows is blind; an empty list is not.
@@ -482,8 +500,9 @@ echo '[]' > "$GROK_HOME/active_sessions.json"
 [ "$(gn)" = "[] | []" ] && ok "11p an empty active_sessions.json and no process: nobody" || bad "11p: $(gn)"
 # a live session its home's row names (pid and pid_start) has the row's id and cwd, so it matches its
 # transcript; the pair's child folds in; a row naming the pid with another start (a reused pid) is blind
-# (its pid file stays empty for 3 s, as on a busy machine: TD-304)
-rm -f "$TMP/grok.pid"; (cd "$R" && PIDDELAY=3 PIDFILE="$TMP/grok.pid" exec timeout 300 "$NB/grok" "$NB/grok-main.py") & GP=$!
+# (its pid file stays empty for 3 s, as on a busy machine: TD-304). The process's own home is another, so that no other
+# run on the machine reads these rows: a blind one would stop its reaper (TD-532)
+rm -f "$TMP/grok.pid"; (cd "$R" && GROK_HOME="$TMP/quiet-grok" PIDDELAY=3 PIDFILE="$TMP/grok.pid" exec timeout 300 "$NB/grok" "$NB/grok-main.py") & GP=$!
 started "$TMP/grok.pid"; GPID=$(cat "$TMP/grok.pid")
 echo "[$(grow "$GID" "$GPID" "$(pstart "$GPID")" "$R")]" > "$GROK_HOME/active_sessions.json"
 gi() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; s, b = A.grok_live(); print(sorted((x["id"], x["cwd"]) for x in s if x["cwd"].startswith(sys.argv[1])), "|", [x for x in b if sys.argv[1] in x])' "$TMP"); }
@@ -502,19 +521,21 @@ rm "$GROK_HOME/active_sessions.json"
 # a ShiftLead profile's grok runs with its own GROK_HOME: its transcripts and its open-session row are read
 # there while it runs, beside the default home's; once it quits, only the machine's grok-homes names it (TD-301, 11v)
 PH="$TMP/profilehome"; GS0="$GS"; GS="$PH/sessions"
-gsession 01a1de5e-0000-7000-8000-000000000007 "$R/.claude/worktrees/gw6" "from a profile" "ok"; GS="$GS0"
+gsession "$PGID" "$R/.claude/worktrees/gw6" "from a profile" "ok"; GS="$GS0"
 gh6() { (cd "$R" && CADENCE_AGENTS="claude,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; h = A.history_dirs("."); print([b for b in h.blind if sys.argv[1] in b], [str(i[1]) for i in h.items if i[0] == "grok" and i[2] == "gw6"])' "$TMP"); }
 [ "$(gh6)" = "[] []" ] && ok "11t a profile's home with no grok running: not read" || bad "11t: $(gh6)"
 mkdir -p "$R/.claude/worktrees/gw6"; rm -f "$TMP/grok.pid"
 (cd "$R/.claude/worktrees/gw6" && GROK_HOME="$PH" PIDFILE="$TMP/grok.pid" exec timeout 300 "$NB/grok" "$NB/grok-main.py" child) & GP=$!
 started "$TMP/grok.pid"; GPID=$(cat "$TMP/grok.pid")
-echo "[$(grow 01a1de5e-0000-7000-8000-000000000007 "$GPID" "$(pstart "$GPID")" "$R/.claude/worktrees/gw6")]" > "$PH/active_sessions.json"
+# every run on the machine that lists grok reads this home: the rows are put there whole, and go before the process does
+echo "[$(grow "$PGID" "$GPID" "$(pstart "$GPID")" "$R/.claude/worktrees/gw6")]" > "$PH/rows"; mv "$PH/rows" "$PH/active_sessions.json"
 [ "$(gh6)" = "[] ['$PH/sessions/$(enc "$R/.claude/worktrees/gw6")']" ] \
     && ok "11t' a running grok's own GROK_HOME (from /proc/<pid>/environ): its transcripts are read" || bad "11t': $(gh6)"
-[ "$(gi)" = "[('01a1de5e-0000-7000-8000-000000000007', '$R/.claude/worktrees/gw6')] | []" ] \
+[ "$(gi)" = "[('$PGID', '$R/.claude/worktrees/gw6')] | []" ] \
     && ok "11t'' and its open-session row there gives it its id" || bad "11t'': $(gi)"
 out=$(cd "$R" && CADENCE_AGENTS="claude,grok" python3 "$S/list_sessions.py" --repo "$R" 2>&1)
 grep -q "started: from a profile" <<< "$out" && ok "11t''' list_sessions shows the profile's session" || bad "11t''': $out"
+rm "$PH/active_sessions.json"
 kill "$GP" 2>/dev/null; wait "$GP" 2>/dev/null
 # a process's home: GROK_HOME (a relative one from its cwd), else HOME/.grok
 mkdir -p "$TMP/rel"; rm -f "$TMP/grok.pid"
