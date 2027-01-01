@@ -508,17 +508,17 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             batch = [(a.repo, a.file, a.verdict, a.where)]
 
     try:
-        rpath, rnote = record_path(), ""
+        layer, rpath, rnote = cadence_layer.own_layer(), record_path(), ""
     except cadence_config.ConfigError as e:
         print(f"memory_harvest: the machine's settings file could not be read: {e}", file=sys.stderr)
         return 2
     if rpath is None:
         rnote = "no own layer in the machine's cadence.toml (§9.18), so there is no record to read or write"
     if a.cmd == "clone":   # needs no roster and no record
-        if rpath is None:
+        if layer is None:
             print(f"memory_harvest: {rnote}", file=sys.stderr)
             return 1
-        root, problem = clone_problem(cadence_layer.own_layer())
+        root, problem = clone_problem(layer)
         if problem:
             print(f"memory_harvest: {problem}", file=sys.stderr)
             return 1

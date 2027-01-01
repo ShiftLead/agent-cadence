@@ -259,6 +259,8 @@ mkdir "$V2/docs/user_attention"; in_dir "$V2" list; rmdir "$V2/docs/user_attenti
 help=$("$EDIT" --help | tr -s ' \n' ' ')
 grep -qF "Default: docs/user_attention/ at the top of the git work tree" <<<"$help" && grep -qF -- "--board may be left out" <<<"$help" \
   && ok "--help names --board's default" || bad "--help names no default for --board"
+out=$(python3 -OO "$EDIT" --help 2>&1); rc=$?   # TD-533: with the docstrings stripped there is no description to print
+[ $rc = 0 ] && grep -q '^usage: board_edit.py' <<< "$out" && ok "--help under python3 -OO: no traceback" || bad "--help under -OO, rc=$rc: $(tail -1 <<< "$out")"
 
 # --- 11) the SYNC contract: shipped executable, and sync.sh lists it
 [ -x "$EDIT" ] && ok "board_edit.py is executable" || bad "board_edit.py not executable"

@@ -388,7 +388,7 @@ def hook_pinned(root: str, ref: str, pin: tuple[str, str]) -> int:  # noqa: C901
         ahead = wref and os.path.isdir(bare) and git(
             ["--git-dir", bare, "merge-base", "--is-ancestor", oref, wref]) is not None
         if not ahead:
-            if wpin:
+            if wref:
                 now = f"this worktree pins {wref[:7]}, {ref} pins {oref[:7]}"
                 tail = "; `agent-cadence path cadence.md` prints the path of the rules it runs now"
             elif own is not None:

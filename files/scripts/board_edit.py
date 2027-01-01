@@ -156,15 +156,15 @@ def _clean(root: Path, paths: list[str]) -> None:
                       "them — commit or discard them first")
 
 
-def _commit(root: Path, plan: LBB.Plan) -> str | None:
-    """Make the plan's writes (a removal among them) and commit those files alone under its subject; the short
+def _commit(root: Path, plan: LBB.Plan, subject: str) -> str | None:
+    """Make the plan's writes (a removal among them) and commit those files alone under ``subject``; the short
     sha, or None with every file put back as it was (a file the plan created is removed) when git fails."""
     olds = {p: (Path(p).read_bytes() if Path(p).exists() else None) for p in plan.changes}
     LBB.apply(plan)
     paths = list(plan.changes)
     r = _git(root, "add", "-A", "--", *paths)
     if r.returncode == 0:
-        r = _git(root, "commit", "-q", "-m", plan.subject, "--", *paths)
+        r = _git(root, "commit", "-q", "-m", subject, "--", *paths)
     if r.returncode != 0:
         _git(root, "reset", "-q", "--", *paths)
         for p, old in olds.items():
@@ -247,7 +247,7 @@ undecided decide or look, or a watch with the look's pair; any other words are a
 def _parse(argv: list[str]) -> argparse.Namespace:
     ap = LBB.parser()
     ap.prog = "board_edit.py"
-    ap.description = __doc__.split("\n", 1)[0]
+    ap.description = (__doc__ or "").split("\n", 1)[0]
     ap.epilog = _decide_help()
     ap.formatter_class = argparse.RawDescriptionHelpFormatter  # the epilog's lines as written
     ap.add_argument("--no-commit", action="store_true", help="a write: write the files only")
@@ -399,10 +399,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     to = f" to {a.to}" if a.action in ("snooze", "due") else ""
     sha = None
     try:
-        if root is None:
+        if root is None or plan.subject is None:   # a write with no subject is the caller's to commit
             LBB.apply(plan)
         else:
-            sha = _commit(root, plan)
+            sha = _commit(root, plan, plan.subject)
             if sha is None:
                 return 4
     except OSError as e:

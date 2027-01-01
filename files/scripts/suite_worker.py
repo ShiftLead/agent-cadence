@@ -329,7 +329,7 @@ def run(j: dict) -> int:
          'PATH="$B/home/.local/bin:/usr/local/bin:/usr/bin:/bin"', 'bash "$B/runs/$id/run"'])
     p = subprocess.Popen(_ssh(w["host"], script), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     result = None
-    for raw in iter(p.stdout.readline, b""):
+    for raw in p.stdout or ():
         f = raw.split()
         if len(f) >= 5 and f[0] == MARK and f[1] == nonce.encode():
             result = {"rc": int(f[2]), "cpu_s": int(f[3]) / 1e6, "peak_mem": int(f[4]),

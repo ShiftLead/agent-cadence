@@ -997,19 +997,21 @@ def update(n_arg: str, ref: str | None) -> int:  # noqa: C901  [cadence-baseline
     heads = _headers(text)
     if len(heads) != len(layers):
         raise Refused(f"{cfg} writes its layers in a form this tool does not edit: move layer {n}'s ref to {ref!r} by hand")
-    at = None
+    at = m = None
     for i in range(heads[n - 1] + 1, len(lines)):
         if TABLE_HEADER_RE.match(lines[i]):
             break
-        if REF_LINE_RE.match(lines[i].rstrip("\r\n")):
+        m = REF_LINE_RE.match(lines[i].rstrip("\r\n"))
+        if m:
             at = i
             break
-    if at is None:
+    if at is None or m is None:
         raise Refused(f"{cfg}: layer {n}'s ref is not on a line of its own: move it to {ref!r} by hand")
-    m = REF_LINE_RE.match(lines[at].rstrip("\r\n"))
     nl = lines[at][len(lines[at].rstrip("\r\n")):]
     lines[at] = m.group(1) + _toml_str(ref) + m.group(3) + nl
     table = cadence_config.load(cfg)
+    if table is None:
+        raise Refused(f"{cfg} not changed — it is gone")
     want = {**table, "layers": [dict(e, ref=ref) if i == n - 1 else e for i, e in enumerate(table["layers"])]}
     why = _write_checked(cfg, before, "".join(lines), want, f"the same settings with layer {n} at {ref}")
     if why:

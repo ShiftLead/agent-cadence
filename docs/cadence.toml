@@ -25,8 +25,8 @@ ledger-ids-host = "off"
 "docs/ledger/* docs/user_attention.md docs/user_attention/*" = "python3 files/scripts/ledger.py --check && CI=true ./run_tests.sh --only tests/ledger_readers.txt && git ls-files -z | python3 files/scripts/cadence_layer.py --publish-check --accept docs/publish-accept.txt --files-from -"
 
 # The recommended lint set (cadence.md §4.12.13, TD-336), and basedpyright (TD-448). The faults there were on the day each was
-# taken are recorded, ruff's on their lines and the type checker's in docs/lint-types.json, and worked off by the open
-# `Clean-up: lint` entry (§4.12.14). The checker's own settings are in pyrightconfig.json. `style` and `format` are each
+# taken were recorded: ruff's are on their lines, worked off by the open `Clean-up: lint` entry (§4.12.14), and of the type
+# checker's none is left (TD-533). The checker's own settings are in pyrightconfig.json. `style` and `format` are each
 # turned on by the pull request that cures theirs. ruff.toml's `extend-select` keeps what the repo already checked of `style`.
 [lint]
 set = "2027-02"

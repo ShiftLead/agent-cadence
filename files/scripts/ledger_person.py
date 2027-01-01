@@ -508,8 +508,9 @@ ROW_SAYS = {"note": "a note, left on the board", "machine": "closed: the home's 
 def say_moved(w: L._Writer, plan: LBL.Plan) -> int:
     """Each item and where it went; then what a session must settle by hand, and 1 where there is any."""
     for r in plan.info["rows"]:
-        w.say("take-board", f"{r['item']}: {ROW_SAYS.get(r['row'], r['row']).format(id=r['id'])}", 0)
-        if r["row"] == "step":
+        row = str(r["row"])
+        w.say("take-board", f"{r['item']}: {ROW_SAYS.get(row, row).format(id=r['id'])}", 0)
+        if row == "step":
             w.say("take-board", f"check — {r['id']}: where nothing else is left on it, write the step again with "
                                 f"`ledger.py step {r['id']} --last-step`", 0)
     listed = plan.info["listed"]

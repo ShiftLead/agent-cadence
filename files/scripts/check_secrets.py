@@ -550,12 +550,13 @@ def entry_in(io, root: Path, tid: str) -> Entry | None:  # noqa: ANN001  # as _d
     import gate_sweep as G  # sibling SYNC script: a file there and unreadable told from one that is not there
     import ledgerboard as LB  # sibling SYNC package: the formats
     try:
-        readme = G.N.checked(G.read(io, f"{LEDGER}/{LB.LEDGER_README}", root.name), f"{root.name}'s ledger")
+        readme = G.N.checked(G.read(io, f"{LEDGER}/{LB.LEDGER_README}", root.name) or "", f"{root.name}'s ledger")
         path = LB.entry_path(LEDGER, tid, io[0])
-        if path is None:
+        text = None if path is None else G.read(io, path, root.name)
+        if path is None or text is None:
             return None
         with LB.prefixed(LB.prefixes(readme)):
-            return _entry(G.read(io, path, root.name), Path(path), LB.ledger_not_answers(readme))
+            return _entry(text, Path(path), LB.ledger_not_answers(readme))
     except (G.Unreadable, G.N.FormatTooNew, LB.Refused, OSError) as e:
         raise CannotTell(f"{root.name}'s ledger", e) from None
 
@@ -843,7 +844,7 @@ def _close_entry(top: Path, tid: str, why: str) -> None:
     import ledger_person as P  # sibling SYNC script: who the Log names as the session
     at = ("--ledger", str(top / LEDGER))
     entry = _in_checkout(top, tid)
-    if entry is not None and entry.gated:
+    if isinstance(entry, Entry) and entry.gated:
         _written_by(L.main, "applied", tid, "--why", why, "--session", P.session_name(None) or "check_secrets.py", *at)
     _written_by(L.main, "archive", tid, "--why", why, "--as-is", *at)
 

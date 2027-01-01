@@ -274,7 +274,7 @@ def plan(top: Path, roster: list[Path], runner: E.Runner, *, today_utc: date, to
 
     def read_at(path: str) -> str | None:
         return read(io, path, top.name)
-    if moved:
+    if moved or own is None:   # with no board it is a moved one: refused above
         out["records"] = logged_gos([text, arch], repo, read_at, records_unread, names)
     else:
         filing, closing = unanswered(text, checks, boards, repo, today_utc, event_age_days)
@@ -487,7 +487,7 @@ def recorded(text: str, person: str, day: date) -> str | None:
     d, g = LB.first_word(decided.group(2)), LB.first_word(go.group(2)) if go else ""
     d_open, g_open = d in ("", "pending"), g in ("", "pending", "none")
     if not (d_open or g_open) or not (d_open or d == day.isoformat()) \
-            or not (g_open or go.group(2).lower() == person.lower()):
+            or not (go is None or g_open or go.group(2).lower() == person.lower()):
         return None
     edits = [(decided.start(), decided.end(), f"**Decided:** {day.isoformat()}")] if d_open else []
     if go and g_open:
