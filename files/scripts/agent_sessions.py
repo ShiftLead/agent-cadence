@@ -1466,7 +1466,7 @@ def live_sessions() -> list[dict]:
     for f in (f for reg in _claude_dirs("sessions")[0] for f in reg.glob("*.json")):
         try:
             obj = json.loads(f.read_text(encoding="utf-8", errors="replace"))
-        except (json.JSONDecodeError, OSError):
+        except (ValueError, OSError):  # a number too long to read is a ValueError of its own (TD-540)
             continue
         if not isinstance(obj, dict) or "sessionId" not in obj:
             continue
@@ -1556,7 +1556,7 @@ def _registry_note(reg: Path) -> str | None:
         obj = json.loads(newest.read_text(encoding="utf-8", errors="replace"))
         if isinstance(obj, dict) and first_str(obj.get("sessionId")) and "pid" in obj:
             return None
-    except (json.JSONDecodeError, OSError):
+    except (ValueError, OSError):
         pass
     return (f"⚠ the newest entry in Claude Code's session registry ({newest}) does not read as a "
             "session — its format may have changed (verified against 2.1.280). Until the scripts are updated, "
