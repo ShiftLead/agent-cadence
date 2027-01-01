@@ -133,7 +133,74 @@ def format_problem(fmt: str) -> str | None:
     return None
 
 
-def source_problems(table: object, where: str, *, host: bool = False) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
+def _strings(v: object) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def _one_of_problems(k: str, v: object) -> list[str]:
+    known = SHAPES if k == "shape" else RECORDS
+    return [] if v in known else [f"{k} {v!r} is not one of {', '.join(known)}"]
+
+
+def _path_problems(_k: str, v: object) -> list[str]:
+    return [] if _is_path(v) else [f"path {v!r} is neither absolute nor ~/-relative"]
+
+
+def _list_problems(k: str, v: object) -> list[str]:
+    if not isinstance(v, list) or not _strings(v):
+        return [f"{k} is a list of strings"]
+    if k in ("match", "at") and not v:
+        return [f"{k} is empty"]
+    if k == "at":
+        return [p for p in (format_problem(x) for x in v) if p]
+    if k == "public_kinds":
+        return [f"public kind {x!r} is not a kind token" for x in v if not NAME_RE.fullmatch(x)]
+    return []
+
+
+def _fields_problems(_k: str, v: object) -> list[str]:
+    if not isinstance(v, dict) or not all(isinstance(x, str) and x for x in v.values()):
+        return ["fields is a table of strings"]
+    return [f"fields.{x} is not one of {', '.join(FIELD_KEYS)}" for x in v if x not in FIELD_KEYS]
+
+
+def _enabled_problems(_k: str, v: object) -> list[str]:
+    return [] if isinstance(v, bool) else ["enabled is true or false"]
+
+
+def _unset_problems(_k: str, v: object) -> list[str]:
+    names = set(SOURCE_KEYS) - {"unset"} | {f"fields.{f}" for f in FIELD_KEYS}
+    if not isinstance(v, list) or not _strings(v):
+        return ["unset is a list of key names"]
+    return [f"unset names {x!r}, not a source key" for x in v if x not in names]
+
+
+def _kind_problems(_k: str, v: object) -> list[str]:
+    if isinstance(v, str) and NAME_RE.fullmatch(v):
+        return []
+    return [f"kind {v!r} is not a kind token (1 to 40 of [a-z0-9-], not starting with -)"]
+
+
+def _tz_problems(_k: str, v: object) -> list[str]:
+    if not isinstance(v, str):
+        return ["tz is an IANA zone name"]
+    if ZoneInfo is not None:
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError):
+            return [f"tz {v!r} is not a zone this host knows"]
+    return []
+
+
+# What judges each key's value; each problem is said without the table it is in.
+KEY_PROBLEMS: dict[str, Callable[[str, object], list[str]]] = {
+    "shape": _one_of_problems, "records": _one_of_problems, "path": _path_problems,
+    **dict.fromkeys((*LIST_KEYS, "public_kinds"), _list_problems),
+    "fields": _fields_problems, "enabled": _enabled_problems, "unset": _unset_problems, "kind": _kind_problems,
+    "tz": _tz_problems}
+
+
+def source_problems(table: object, where: str, *, host: bool = False) -> list[str]:
     """Every problem of one source table alone (rule 8): its keys, their types and forms. ``host`` is the
     host's own `[repos."R".sources.<name>]`, which may also hold `public_kinds`."""
     if not isinstance(table, dict):
@@ -145,45 +212,7 @@ def source_problems(table: object, where: str, *, host: bool = False) -> list[st
             out.append(f"{where}: {k!r} is a host-only key" if k in HOST_ONLY_KEYS
                        else f"{where}: unknown key {k!r}")
             continue
-        if k == "shape" and v not in SHAPES:
-            out.append(f"{where}: shape {v!r} is not one of {', '.join(SHAPES)}")
-        elif k == "records" and v not in RECORDS:
-            out.append(f"{where}: records {v!r} is not one of {', '.join(RECORDS)}")
-        elif k == "path" and not _is_path(v):
-            out.append(f"{where}: path {v!r} is neither absolute nor ~/-relative")
-        elif k in LIST_KEYS or k == "public_kinds":
-            if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
-                out.append(f"{where}: {k} is a list of strings")
-            elif k in ("match", "at") and not v:
-                out.append(f"{where}: {k} is empty")
-            elif k == "at":
-                out += [f"{where}: {p}" for p in (format_problem(x) for x in v) if p]
-            elif k == "public_kinds":
-                out += [f"{where}: public kind {x!r} is not a kind token" for x in v if not NAME_RE.fullmatch(x)]
-        elif k == "fields":
-            if not isinstance(v, dict) or not all(isinstance(x, str) and x for x in v.values()):
-                out.append(f"{where}: fields is a table of strings")
-            else:
-                out += [f"{where}: fields.{x} is not one of {', '.join(FIELD_KEYS)}" for x in v
-                        if x not in FIELD_KEYS]
-        elif k == "enabled" and not isinstance(v, bool):
-            out.append(f"{where}: enabled is true or false")
-        elif k == "unset":
-            names = set(SOURCE_KEYS) - {"unset"} | {f"fields.{f}" for f in FIELD_KEYS}
-            if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
-                out.append(f"{where}: unset is a list of key names")
-            else:
-                out += [f"{where}: unset names {x!r}, not a source key" for x in v if x not in names]
-        elif k == "kind" and not (isinstance(v, str) and NAME_RE.fullmatch(v)):
-            out.append(f"{where}: kind {v!r} is not a kind token (1 to 40 of [a-z0-9-], not starting with -)")
-        elif k == "tz":
-            if not isinstance(v, str):
-                out.append(f"{where}: tz is an IANA zone name")
-            elif ZoneInfo is not None:
-                try:
-                    ZoneInfo(v)
-                except (ZoneInfoNotFoundError, ValueError):
-                    out.append(f"{where}: tz {v!r} is not a zone this host knows")
+        out += [f"{where}: {p}" for p in KEY_PROBLEMS[k](k, v)]
     return out
 
 
@@ -196,7 +225,31 @@ def parse_toml(text: str, what: str) -> dict:
         raise ConfigError(f"{what} does not parse: {e}") from None
 
 
-def repo_problems(conf: dict) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
+def _named_source_problems(srcs: dict, under: str) -> list[str]:
+    """The problems of a table of sources, each one's name among them; ``under`` is where the table stands."""
+    out = []
+    for name, t in srcs.items():
+        if not NAME_RE.fullmatch(name):
+            out.append(f"{under}.{name}: a source's name is 1 to 40 of [a-z0-9-], not starting with -")
+        out += source_problems(t, f"{under}.{name}")
+    return out
+
+
+def _profile_problems(p: str, pt: object) -> list[str]:
+    where = f"profiles.{p}"
+    out = []
+    if not PROFILE_RE.fullmatch(p):
+        out.append(f"{where}: a profile's name is 1 to 64 of [A-Za-z0-9_.-]")
+    if not isinstance(pt, dict):
+        return [*out, f"{where}: a profile is a table holding sources"]
+    out += [f"{where}: a profile holds sources only, not {k!r}" for k in pt if k != "sources"]
+    ps = pt.get("sources", {})
+    if not isinstance(ps, dict):
+        return [*out, f"{where}.sources is a table of source tables"]
+    return out + _named_source_problems(ps, f"{where}.sources")
+
+
+def repo_problems(conf: dict) -> list[str]:
     """Every per-table problem of the repo's file (rule 8): any one refuses the whole file."""
     out = []
     for k in conf:
@@ -207,38 +260,65 @@ def repo_problems(conf: dict) -> list[str]:  # noqa: C901  [cadence-baseline: C9
     if not isinstance(srcs, dict):
         out.append("log-sources.toml: sources is a table of source tables")
         srcs = {}
-    for name, t in srcs.items():
-        if not NAME_RE.fullmatch(name):
-            out.append(f"sources.{name}: a source's name is 1 to 40 of [a-z0-9-], not starting with -")
-        out += source_problems(t, f"sources.{name}")
+    out += _named_source_problems(srcs, "sources")
     profs = conf.get("profiles", {})
     if not isinstance(profs, dict):
-        return out + ["log-sources.toml: profiles is a table of profiles"]
+        return [*out, "log-sources.toml: profiles is a table of profiles"]
     for p, pt in profs.items():
-        where = f"profiles.{p}"
-        if not PROFILE_RE.fullmatch(p):
-            out.append(f"{where}: a profile's name is 1 to 64 of [A-Za-z0-9_.-]")
-        if not isinstance(pt, dict):
-            out.append(f"{where}: a profile is a table holding sources")
-            continue
-        out += [f"{where}: a profile holds sources only, not {k!r}" for k in pt if k != "sources"]
-        ps = pt.get("sources", {})
-        if not isinstance(ps, dict):
-            out.append(f"{where}.sources is a table of source tables")
-            continue
-        for name, t in ps.items():
-            if not NAME_RE.fullmatch(name):
-                out.append(f"{where}.sources.{name}: a source's name is 1 to 40 of [a-z0-9-], not starting with -")
-            out += source_problems(t, f"{where}.sources.{name}")
+        out += _profile_problems(p, pt)
     return out
 
 
-def host_problems(conf: dict) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
-    """Every problem of the host's file (rules 9, 11): any one makes it unreadable, an error for every repo."""
+def _host_repo_problems(r: str, rt: object) -> list[str]:
+    """The problems of the host's `[repos."R"]`."""
+    if not isinstance(rt, dict):
+        return [f"host file: repos.{r!r} is a table"]
     out = []
-    for k in conf:
-        if k not in ("repos", "allow", "limits"):
-            out.append(f"host file: unknown top-level key {k!r}")
+    for k, v in rt.items():
+        if k == "profiles":
+            if not isinstance(v, list) or not all(isinstance(x, str) and PROFILE_RE.fullmatch(x) for x in v):
+                out.append(f"host file: repos.{r!r}.profiles is a list of profile names")
+        elif k != "sources":
+            out.append(f"host file: repos.{r!r}: unknown key {k!r}")
+        elif not isinstance(v, dict):
+            out.append(f"host file: repos.{r!r}.sources is a table")
+        else:
+            for name, t in v.items():
+                out += source_problems(t, f"host file: repos.{r!r}.sources.{name}", host=True)
+    return out
+
+
+def _allow_problems(where: str, a: object) -> list[str]:
+    """The problems of one `[[allow]]` root."""
+    if not isinstance(a, dict):
+        return [f"{where} is a table"]
+    out = [f"{where}: unknown key {k!r}" for k in a if k not in ("root", "visibility", "repos", "require_repo")]
+    if not _is_path(a.get("root")):
+        out.append(f"{where}: root is an absolute or ~/-relative path")
+    if a.get("visibility") not in ("public", "private"):
+        out.append(f"{where}: visibility is required, public or private")
+    if "repos" in a and not _strings(a["repos"]):
+        out.append(f"{where}: repos is a list of repo ids")
+    if "require_repo" in a and not isinstance(a["require_repo"], bool):
+        out.append(f"{where}: require_repo is true or false")
+    return out
+
+
+def _limit_problems(lim: dict) -> list[str]:
+    out = []
+    for k, v in lim.items():
+        if k not in LIMITS:
+            out.append(f"host file: limits: unknown key {k!r}")
+        elif not isinstance(v, int) or isinstance(v, bool) or v <= 0:
+            out.append(f"host file: limits.{k} is a positive integer")
+        elif k == "max_seconds" and v > MAX_SECONDS_CEILING:
+            out.append(f"host file: limits.max_seconds is at most {MAX_SECONDS_CEILING}")
+    return out
+
+
+def host_problems(conf: dict) -> list[str]:
+    """Every problem of the host's file (rules 9, 11): any one makes it unreadable, an error for every repo."""
+    out = [f"host file: unknown top-level key {k!r}" for k in conf if k not in ("repos", "allow", "limits")]
     repos = conf.get("repos", {})
     if not isinstance(repos, dict):
         out.append("host file: repos is a table")
@@ -248,53 +328,18 @@ def host_problems(conf: dict) -> list[str]:  # noqa: C901  [cadence-baseline: C9
         if r.casefold() in seen:
             out.append(f"host file: repos {seen[r.casefold()]!r} and {r!r} are one repo (compared without case)")
         seen[r.casefold()] = r
-        if not isinstance(rt, dict):
-            out.append(f"host file: repos.{r!r} is a table")
-            continue
-        for k, v in rt.items():
-            if k == "profiles":
-                if not isinstance(v, list) or not all(isinstance(x, str) and PROFILE_RE.fullmatch(x) for x in v):
-                    out.append(f"host file: repos.{r!r}.profiles is a list of profile names")
-            elif k == "sources":
-                if not isinstance(v, dict):
-                    out.append(f"host file: repos.{r!r}.sources is a table")
-                    continue
-                for name, t in v.items():
-                    out += source_problems(t, f"host file: repos.{r!r}.sources.{name}", host=True)
-            else:
-                out.append(f"host file: repos.{r!r}: unknown key {k!r}")
+        out += _host_repo_problems(r, rt)
     allow = conf.get("allow", [])
     if not isinstance(allow, list):
         out.append("host file: allow is an array of tables ([[allow]])")
         allow = []
     for i, a in enumerate(allow):
-        where = f"host file: allow #{i + 1}"
-        if not isinstance(a, dict):
-            out.append(f"{where} is a table")
-            continue
-        for k in a:
-            if k not in ("root", "visibility", "repos", "require_repo"):
-                out.append(f"{where}: unknown key {k!r}")
-        if not _is_path(a.get("root")):
-            out.append(f"{where}: root is an absolute or ~/-relative path")
-        if a.get("visibility") not in ("public", "private"):
-            out.append(f"{where}: visibility is required, public or private")
-        if "repos" in a and (not isinstance(a["repos"], list) or not all(isinstance(x, str) for x in a["repos"])):
-            out.append(f"{where}: repos is a list of repo ids")
-        if "require_repo" in a and not isinstance(a["require_repo"], bool):
-            out.append(f"{where}: require_repo is true or false")
+        out += _allow_problems(f"host file: allow #{i + 1}", a)
     lim = conf.get("limits", {})
     if not isinstance(lim, dict):
         out.append("host file: limits is a table")
         lim = {}
-    for k, v in lim.items():
-        if k not in LIMITS:
-            out.append(f"host file: limits: unknown key {k!r}")
-        elif not isinstance(v, int) or isinstance(v, bool) or v <= 0:
-            out.append(f"host file: limits.{k} is a positive integer")
-        elif k == "max_seconds" and v > MAX_SECONDS_CEILING:
-            out.append(f"host file: limits.max_seconds is at most {MAX_SECONDS_CEILING}")
-    return out
+    return out + _limit_problems(lim)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -705,35 +750,48 @@ def jsonl_records(lines: Iterable[str], src: dict, tz: tzinfo, skip: Callable[[s
                "repo": _str(_dotted(obj, fields["repo"])) if "repo" in fields else None}
 
 
-def split_lines(stream: Stream, max_line: int, skip: Callable[[str], None]) -> Iterator[str]:  # noqa: C901  [cadence-baseline: C901]
+class _LineCutter:
+    """What split_lines() holds between chunks: the bytes of the line not ended yet, and whether that line is
+    already past ``max_line`` (and counted)."""
+
+    def __init__(self, max_line: int, skip: Callable[[str], None]) -> None:
+        self.max_line, self.skip = max_line, skip
+        self.buf = b""
+        self.over = False
+
+    def feed(self, chunk: bytes) -> Iterator[bytes]:
+        """Each whole line ``chunk`` ends, one past ``max_line`` skipped."""
+        self.buf += chunk
+        while (i := self.buf.find(b"\n")) >= 0:
+            line, self.buf = self.buf[:i], self.buf[i + 1:]
+            if self.over:
+                self.over = False
+            elif len(line) > self.max_line:
+                self.skip("long-line")
+            else:
+                yield line
+        if len(self.buf) > self.max_line:
+            if not self.over:
+                self.skip("long-line")
+            self.over, self.buf = True, b""
+
+    def rest(self) -> Iterator[bytes]:
+        """The last line, where no newline ends it."""
+        if self.buf and not self.over:
+            if len(self.buf) > self.max_line:
+                self.skip("long-line")
+            else:
+                yield self.buf
+
+
+def split_lines(stream: Stream, max_line: int, skip: Callable[[str], None]) -> Iterator[str]:
     """Decoded lines (UTF-8, invalid bytes replaced), a line past ``max_line`` bytes skipped and counted."""
-    buf = b""
-    over = False
-    while True:
-        chunk = stream.read(CHUNK)
-        if not chunk:
-            break
-        buf += chunk
-        while True:
-            i = buf.find(b"\n")
-            if i < 0:
-                if len(buf) > max_line:
-                    if not over:
-                        skip("long-line")
-                    over, buf = True, b""
-                break
-            line, buf = buf[:i], buf[i + 1:]
-            if over or len(line) > max_line:
-                if not over:
-                    skip("long-line")
-                over = False
-                continue
+    cutter = _LineCutter(max_line, skip)
+    while chunk := stream.read(CHUNK):
+        for line in cutter.feed(chunk):
             yield line.rstrip(b"\r").decode("utf-8", "replace")
-    if buf and not over:
-        if len(buf) > max_line:
-            skip("long-line")
-        else:
-            yield buf.rstrip(b"\r").decode("utf-8", "replace")
+    for line in cutter.rest():
+        yield line.rstrip(b"\r").decode("utf-8", "replace")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -818,7 +876,7 @@ class Reader:
             except Exception as e:  # noqa: BLE001 — one file's failure is its error; the read goes on (rule 10)
                 self.errors.append(f"{p}: cannot be read: {type(e).__name__}: {e}")
 
-    def one_file(self, p: str, real: str) -> None:  # noqa: C901  [cadence-baseline: C901]
+    def one_file(self, p: str, real: str) -> None:
         problem, vis = self.roots.judge(real)
         if problem:
             self.errors.append(problem)
@@ -833,51 +891,61 @@ class Reader:
             return
         with os.fdopen(fd, "rb", buffering=0) as raw:
             fst = os.fstat(fd)
-            if not stat.S_ISREG(fst.st_mode):
-                self.errors.append(f"{p}: not a regular file")
-                return
-            try:
-                st = os.stat(real)
-            except OSError:
-                self.skip("vanished")
-                return
-            if (st.st_dev, st.st_ino) != (fst.st_dev, fst.st_ino):
-                self.errors.append(f"{p}: the file opened is not the one its path resolved to")
-                return
-            proc = f"/proc/self/fd/{fd}"
-            if os.path.isdir("/proc/self/fd"):
-                again, _ = self.roots.judge(os.path.realpath(proc))
-                if again:
-                    self.errors.append(again)
-                    return
-            self.budget.file()
-            head = raw.read(512)
-            kind = sniff(head)
-            young = self.budget.now - fst.st_mtime < self.lim["settle_seconds"]
-            if kind == "zstd":
-                self.errors.append(f"{p}: zstd, which the standard library cannot read")
-                return
-            if self.src["shape"] == "archives":
-                self.archive(p, raw, head, kind, young, vis)
-                return
-            if kind in ("zip", "tar"):
-                self.errors.append(f"{p}: an archive in a {self.src['shape']} source: declare it as archives")
-                return
-            s = Stream(raw, kind if kind in ("gzip", "bzip2", "xz") else None, self.budget, head)
-            if s.d is not None:
-                try:
-                    inner = read_n(s, 512)
-                except Truncated as e:
-                    self.cut(p, e, young)
-                    return
-                if sniff(inner) in ("zip", "tar"):
-                    self.errors.append(f"{p}: an archive in a {self.src['shape']} source: declare it as archives")
-                    return
-                s.out = inner + s.out
-                s.sha = hashlib.sha256()  # restart: the sniffed bytes are hashed again as they are read
-            self.read_stream(p, s, fst.st_mtime, vis, young, compressed=s.d is not None)
+            if self.same_file(p, real, fd, fst):
+                self.budget.file()
+                self.opened_file(p, raw, fst.st_mtime, vis)
 
-    def cut(self, name: str, e: Exception, young: bool) -> None:
+    def same_file(self, p: str, real: str, fd: int, fst: os.stat_result) -> bool:
+        """Whether the file opened is the regular file its path resolved to, still under an allowed root; if
+        not, why is an error, or it is counted as vanished."""
+        if not stat.S_ISREG(fst.st_mode):
+            self.errors.append(f"{p}: not a regular file")
+            return False
+        try:
+            st = os.stat(real)
+        except OSError:
+            self.skip("vanished")
+            return False
+        if (st.st_dev, st.st_ino) != (fst.st_dev, fst.st_ino):
+            self.errors.append(f"{p}: the file opened is not the one its path resolved to")
+            return False
+        if os.path.isdir("/proc/self/fd"):
+            again, _ = self.roots.judge(os.path.realpath(f"/proc/self/fd/{fd}"))
+            if again:
+                self.errors.append(again)
+                return False
+        return True
+
+    def opened_file(self, p: str, raw: IO[bytes], mtime: float, vis: str) -> None:
+        """Reads an opened file by what its first bytes say it is."""
+        head = raw.read(512)
+        kind = sniff(head)
+        young = self.budget.now - mtime < self.lim["settle_seconds"]
+        undeclared = f"{p}: an archive in a {self.src['shape']} source: declare it as archives"
+        if kind == "zstd":
+            self.errors.append(f"{p}: zstd, which the standard library cannot read")
+            return
+        if self.src["shape"] == "archives":
+            self.archive(p, raw, head, kind, young, vis)
+            return
+        if kind in ("zip", "tar"):
+            self.errors.append(undeclared)
+            return
+        s = Stream(raw, kind if kind in ("gzip", "bzip2", "xz") else None, self.budget, head)
+        if s.d is not None:
+            try:
+                inner = read_n(s, 512)
+            except Truncated as e:
+                self.cut(p, e, young)
+                return
+            if sniff(inner) in ("zip", "tar"):
+                self.errors.append(undeclared)
+                return
+            s.out = inner + s.out
+            s.sha = hashlib.sha256()  # restart: the sniffed bytes are hashed again as they are read
+        self.read_stream(p, s, mtime, vis, young, compressed=s.d is not None)
+
+    def cut(self, name: str, e: Exception | str, young: bool) -> None:
         """A compressed file or archive that ends early or is corrupt: skipped and counted while younger
         than settle_seconds (it may still be being written), else an error."""
         if young:
@@ -885,44 +953,42 @@ class Reader:
         else:
             self.errors.append(f"{name}: {e}")
 
-    def archive(self, p: str, raw: IO[bytes], head: bytes, kind: str | None, young: bool, vis: str) -> None:  # noqa: C901  [cadence-baseline: C901]
+    def archive(self, p: str, raw: IO[bytes], head: bytes, kind: str | None, young: bool, vis: str) -> None:
         outer = Stream(raw, kind if kind in ("gzip", "bzip2", "xz") else None, self.budget, head)
         members = self.src.get("members", ["**/*"])
         try:
             if outer.d is not None:
-                inner = read_n(outer, 512)
-                ik = sniff(inner)
-                if ik == "zip":  # a compressed zip: held in memory (bounded by max_bytes), zip needs to seek
-                    data = inner + outer.read()
-                    self.zip_members(p, io.BytesIO(data), members, vis, young)
-                    return
-                if ik != "tar":
-                    self.errors.append(f"{p}: not a zip or tar archive")
-                    return
-                outer.out = inner + outer.out
-                self.tar_members(p, outer, members, vis, young)
+                self.compressed_archive(p, outer, members, vis, young)
             elif kind == "zip":
-                size = os.fstat(raw.fileno()).st_size
-                self.budget.take(size)  # the central directory is parsed whole: its file is charged first
-                n = zip_entries(raw, size)
-                if n is not None and n > self.lim["max_files"]:
-                    raise LimitHit(f"max_files ({self.lim['max_files']}) reached: {p} holds {n} entries")
-                raw.seek(0)
-                self.zip_members(p, raw, members, vis, young)
+                self.plain_zip(p, raw, members, vis, young)
             elif kind == "tar":
                 self.tar_members(p, outer, members, vis, young)
             else:
                 self.errors.append(f"{p}: not a zip or tar archive")
         except Truncated as e:
-            if young:
-                self.skip("young-truncated")
-            else:
-                self.errors.append(f"{p}: {e}")
+            self.cut(p, e, young)
         except (zipfile.BadZipFile, tarfile.TarError, EOFError) as e:
-            if young:
-                self.skip("young-truncated")
-            else:
-                self.errors.append(f"{p}: a corrupt archive: {e}")
+            self.cut(p, f"a corrupt archive: {e}", young)
+
+    def compressed_archive(self, p: str, outer: Stream, members: list[str], vis: str, young: bool) -> None:
+        inner = read_n(outer, 512)
+        kind = sniff(inner)
+        if kind == "zip":  # a compressed zip: held in memory (bounded by max_bytes), zip needs to seek
+            self.zip_members(p, io.BytesIO(inner + outer.read()), members, vis, young)
+        elif kind == "tar":
+            outer.out = inner + outer.out
+            self.tar_members(p, outer, members, vis, young)
+        else:
+            self.errors.append(f"{p}: not a zip or tar archive")
+
+    def plain_zip(self, p: str, raw: IO[bytes], members: list[str], vis: str, young: bool) -> None:
+        size = os.fstat(raw.fileno()).st_size
+        self.budget.take(size)  # the central directory is parsed whole: its file is charged first
+        n = zip_entries(raw, size)
+        if n is not None and n > self.lim["max_files"]:
+            raise LimitHit(f"max_files ({self.lim['max_files']}) reached: {p} holds {n} entries")
+        raw.seek(0)
+        self.zip_members(p, raw, members, vis, young)
 
     def zip_members(self, p: str, fobj: IO[bytes], members: list[str], vis: str, young: bool) -> None:
         with zipfile.ZipFile(fobj) as zf:
@@ -1028,7 +1094,98 @@ def result(outcome: str, *, count: int = 0, evidence: str | None = None, skipped
             "problem": problem}
 
 
-def run_check(line: str, *, repo_text: str, host_path: str, repo: str, visibility: str,  # noqa: C901  [cadence-baseline: C901]
+class _Settled(Exception):
+    """An outcome reached before the source is read, which ends run_check() with ``result``."""
+
+    def __init__(self, outcome: str, problem: str) -> None:
+        super().__init__(problem)
+        self.result = result(outcome, problem=problem)
+
+
+def _host_says(host_path: str, repo: str) -> tuple[dict, dict]:
+    """(the host's whole file, its table for ``repo``): rule 2's tests (0) and (1)."""
+    if tomllib is None:
+        raise _Settled("none", NO_TOMLLIB)
+    if not os.path.exists(host_path):
+        raise _Settled("none", "no host file")
+    try:
+        with open(host_path, "rb") as f:
+            host = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        raise _Settled("error", f"the host file cannot be read: {e}") from None
+    hp = host_problems(host)
+    if hp:
+        raise _Settled("error", "; ".join(hp))
+    ht = host_table(host, repo)
+    if ht is None:
+        raise _Settled("none", f"the host file has no table for {repo}")
+    return host, ht[1]
+
+
+def _source_for(name: str, repo_text: str, htab: dict, repo: str, profiles: list[str] | None) -> dict:
+    """The source's effective table, declared and enabled: rule 2's tests (2), the repo's file and the profiles
+    selected, and (3)."""
+    try:
+        rc = parse_toml(repo_text, "log-sources.toml")
+        rp = repo_problems(rc)
+        if rp:
+            raise _Settled("error", "; ".join(rp))
+        src = effective(rc, htab, name, profiles if profiles is not None else list(htab.get("profiles", [])))
+    except ConfigError as e:
+        raise _Settled("error", str(e)) from None
+    if src is None:
+        raise _Settled("none", f"source {name} is not declared for {repo} on this host")
+    if src.get("enabled", True) is False:
+        raise _Settled("none", f"source {name} is disabled for {repo} on this host")
+    return src
+
+
+def _maps(src: dict, field: str) -> bool:
+    return src["records"] == "jsonl" and field in src.get("fields", {})
+
+
+def _source_ready(src: dict, chk: dict) -> None:
+    """The rest of rule 2's test (4): the configuration errors left, before anything is read."""
+    ep = effective_problems(src)
+    if ep:
+        raise _Settled("error", f"source {chk['source']}: " + "; ".join(ep))
+    if chk["kind"] is not None and not (_maps(src, "kind") or (src["records"] == "lines" and "kind" in src)):
+        raise _Settled("error", f"source {chk['source']} records no kind")
+
+
+def _counts(chk: dict, start: datetime, public_only: bool) -> Callable[[dict], bool]:
+    """Whether count_host_log() could count a record, so the reader holds no other."""
+    return lambda r: (r["at"] >= start and isinstance(r["text"], str) and chk["text"] in r["text"]
+                      and (chk["kind"] is None or r["kind"] == chk["kind"])
+                      and (not public_only or r["public"] is True))
+
+
+def _listed(reader: Reader, public_only: bool) -> None:
+    """Lists the source's files, and refuses a source under no allowed root, or a private one a public ledger asks."""
+    src = reader.src
+    base = os.path.expanduser(src["path"])
+    anchor = os.path.dirname(base) if src["shape"] == "rotated" and not os.path.lexists(base) else base
+    reader.listing = reader.candidates()  # a missing path is a configuration error (rule 10)
+    bad, vis = reader.roots.judge(os.path.realpath(anchor))
+    if bad:
+        raise _Settled("error", f"source {reader.name}: {bad}")
+    if public_only and vis == "private" and not reader.public_kinds:
+        raise _Settled("error", f"source {reader.name} is private")
+
+
+def _read_source(reader: Reader, public_only: bool) -> dict | None:
+    """Rule 2's test (5), the read; the outcome where it fails before any file is read, else None."""
+    try:
+        _listed(reader, public_only)
+        reader.run()
+    except LimitHit as e:  # a limit met while listing, before any file was read
+        return result("error", skipped=reader.skipped, problem=str(e))
+    except (ConfigError, LB.Refused, ValueError) as e:
+        return result("error", problem=str(e))
+    return None
+
+
+def run_check(line: str, *, repo_text: str, host_path: str, repo: str, visibility: str,
               since: str | None, profiles: list[str] | None = None) -> dict:
     """One `host-log` check's outcome on this host, by rule 2's order of tests."""
     chk = LB.parse_check(line)
@@ -1036,79 +1193,24 @@ def run_check(line: str, *, repo_text: str, host_path: str, repo: str, visibilit
         return result("error", problem=f"not a host-log check: {line!r}")
     if chk.get("problem"):
         return result("error", problem=f"the check is refused: {chk['problem']}")
-    # (0) the host's own file
-    if tomllib is None:
-        return result("none", problem=NO_TOMLLIB)
-    if not os.path.exists(host_path):
-        return result("none", problem="no host file")
-    try:
-        with open(host_path, "rb") as f:
-            host = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
-        return result("error", problem=f"the host file cannot be read: {e}")
-    hp = host_problems(host)
-    if hp:
-        return result("error", problem="; ".join(hp))
-    # (1) the host's table for this repo
-    ht = host_table(host, repo)
-    if ht is None:
-        return result("none", problem=f"the host file has no table for {repo}")
-    htab = ht[1]
-    # (2) the repo's file, and the profiles selected
-    try:
-        rc = parse_toml(repo_text, "log-sources.toml")
-    except ConfigError as e:
-        return result("error", problem=str(e))
-    rp = repo_problems(rc)
-    if rp:
-        return result("error", problem="; ".join(rp))
-    sel = profiles if profiles is not None else list(htab.get("profiles", []))
-    name = chk["source"]
-    try:
-        src = effective(rc, htab, name, sel)
-    except ConfigError as e:
-        return result("error", problem=str(e))
-    # (3) declared, and enabled
-    if src is None:
-        return result("none", problem=f"source {name} is not declared for {repo} on this host")
-    if src.get("enabled", True) is False:
-        return result("none", problem=f"source {name} is disabled for {repo} on this host")
-    # (4) the remaining configuration errors, before anything is read
-    if not since:
-        return result("error", problem="since unknown (the gate has no gate added line)")
-    ep = effective_problems(src)
-    if ep:
-        return result("error", problem=f"source {name}: " + "; ".join(ep))
-    maps_repo = src["records"] == "jsonl" and "repo" in src.get("fields", {})
-    has_kind = (src["records"] == "jsonl" and "kind" in src.get("fields", {})) or \
-               (src["records"] == "lines" and "kind" in src)
-    if chk["kind"] is not None and not has_kind:
-        return result("error", problem=f"source {name} records no kind")
     public_only = visibility != "private"
-    roots = Roots(host.get("allow", []), repo, maps_repo)
-    lim = {**LIMITS, **host.get("limits", {})}
     try:
+        host, htab = _host_says(host_path, repo)
+        src = _source_for(chk["source"], repo_text, htab, repo, profiles)
+        if not since:
+            raise _Settled("error", "since unknown (the gate has no gate added line)")
+        _source_ready(src, chk)
         start = LB.first_instant(since)
-        reader = Reader(src, name, repo, roots, lim, start, set(src.get("public_kinds", [])))
-        reader.keep = lambda r: (r["at"] >= start and isinstance(r["text"], str) and chk["text"] in r["text"]
-                                 and (chk["kind"] is None or r["kind"] == chk["kind"])
-                                 and (not public_only or r["public"] is True))
-        base = os.path.expanduser(src["path"])
-        anchor = os.path.dirname(base) if src["shape"] == "rotated" and not os.path.lexists(base) else base
-        reader.listing = reader.candidates()  # a missing path is a configuration error (rule 10)
-        bad, vis = roots.judge(os.path.realpath(anchor))
-        if bad:
-            return result("error", problem=f"source {name}: {bad}")
-        if public_only and vis == "private" and not reader.public_kinds:
-            return result("error", problem=f"source {name} is private")
-        # (5) reading
-        reader.run()
-    except ConfigError as e:
+        reader = Reader(src, chk["source"], repo, Roots(host.get("allow", []), repo, _maps(src, "repo")),
+                        {**LIMITS, **host.get("limits", {})}, start, set(src.get("public_kinds", [])))
+        reader.keep = _counts(chk, start, public_only)
+        failed = _read_source(reader, public_only)
+    except _Settled as e:
+        return e.result
+    except (ConfigError, LB.Refused, ValueError) as e:
         return result("error", problem=str(e))
-    except LimitHit as e:  # a limit met while listing, before any file was read
-        return result("error", skipped=reader.skipped, problem=str(e))
-    except (LB.Refused, ValueError) as e:
-        return result("error", problem=str(e))
+    if failed:
+        return failed
     counted = LB.count_host_log(reader.records, chk, since, public_only=public_only)
     if counted["outcome"] == "passed":
         return result("passed", count=counted["count"], evidence=counted["evidence"], skipped=reader.skipped)
@@ -1134,42 +1236,53 @@ def validate(repo_path: str, ledger: str | None) -> tuple[list[str], list[str]]:
     return validate_text(text, repo_path, led)
 
 
-def validate_text(text: str, where: str, ledger_text: str | None) -> tuple[list[str], list[str]]:  # noqa: C901  [cadence-baseline: C901]
+def _source_warnings(rc: dict, name: str) -> list[str]:
+    """What is idle in a declared source: a key no view of it uses, or a source nothing enables."""
+    defaults, profs = rc.get("sources", {}), rc.get("profiles", {})
+    views = ([("defaults", effective(rc, {}, name, []))] if name in defaults else []) + \
+            [(f"profile {p}", effective(rc, {}, name, [p])) for p in profs if name in profs[p].get("sources", {})]
+    warns = []
+    tables = [(w, t) for w, t in views if t is not None]   # each declares it, so none goes
+    for where, t in tables:
+        u = unused_keys(t)
+        if u:
+            warns.append(f"source {name} ({where}): {', '.join(u)} unused by its shape and records")
+    if name in defaults and defaults[name].get("enabled", True) is False \
+            and not any(t.get("enabled", True) for w, t in tables if w != "defaults"):
+        warns.append(f"source {name} is enabled = false in the defaults and enabled by no profile")
+    return warns
+
+
+def _undeclared_gates(ledger_text: str, declared: set[str]) -> list[str]:
+    """A problem for each open entry's `host-log` check whose source is declared nowhere."""
+    import event_checks as EC  # sibling SYNC script: the open entries' event gates, read once
+    out = []
+    for g in EC.gates(ledger_text):
+        c = g["check"]
+        if c and c.get("type") == "host-log" and not c.get("problem") and c["source"] not in declared:
+            out.append(f"{g['id']}: event ({g['name']}) names source {c['source']}, "
+                       "which no default or profile in log-sources.toml declares")
+    return out
+
+
+def validate_text(text: str, where: str, ledger_text: str | None) -> tuple[list[str], list[str]]:
     """``validate()`` on texts: the repo file's ``text`` (``where`` names it in a problem) and, given, the
     ledger's open text — so the merge gate can judge a commit's files without a checkout (TD-230)."""
     try:
         rc = parse_toml(text, where)
     except ConfigError as e:
         return [str(e)], []
-    probs, warns = repo_problems(rc), []
+    probs = repo_problems(rc)
     if probs:
-        return probs, warns
-    profs = rc.get("profiles", {})
+        return probs, []
     declared = set(rc.get("sources", {}))
-    for p in profs.values():
+    for p in rc.get("profiles", {}).values():
         declared |= set(p.get("sources", {}))
-    for name in sorted(declared):
-        views = ([("defaults", effective(rc, {}, name, []))] if name in rc.get("sources", {}) else []) + \
-                [(f"profile {p}", effective(rc, {}, name, [p])) for p in profs if name in profs[p].get("sources", {})]
-        views = [(w, t) for w, t in views if t is not None]   # each declares it, so none goes
-        for where, t in views:
-            u = unused_keys(t)
-            if u:
-                warns.append(f"source {name} ({where}): {', '.join(u)} unused by its shape and records")
-        if name in rc.get("sources", {}) and rc["sources"][name].get("enabled", True) is False \
-                and not any(t.get("enabled", True) for w, t in views if w != "defaults"):
-            warns.append(f"source {name} is enabled = false in the defaults and enabled by no profile")
-    if ledger_text is not None:
-        import event_checks as EC  # sibling SYNC script: the open entries' event gates, read once
-        for g in EC.gates(ledger_text):
-            c = g["check"]
-            if c and c.get("type") == "host-log" and not c.get("problem") and c["source"] not in declared:
-                probs.append(f"{g['id']}: event ({g['name']}) names source {c['source']}, "
-                             "which no default or profile in log-sources.toml declares")
-    return probs, warns
+    warns = [w for name in sorted(declared) for w in _source_warnings(rc, name)]
+    return [] if ledger_text is None else _undeclared_gates(ledger_text, declared), warns
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="hostlog.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="one host-log check's outcome on this host, as one JSON object")
@@ -1184,7 +1297,46 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     v = sub.add_parser("validate", help="the repo file's checks, and with --ledger its gates' sources")
     v.add_argument("--repo-config", required=True)
     v.add_argument("--ledger", help="a v2 ledger directory: fail a host-log check whose source is declared nowhere")
-    a = ap.parse_args(argv)
+    return ap
+
+
+def _check_result(a: argparse.Namespace) -> dict:
+    """The `check` command's one object."""
+    try:
+        if a.repo_config == "-":
+            repo_text = sys.stdin.buffer.read().decode("utf-8")
+        else:
+            p = Path(a.repo_config)
+            repo_text = p.read_text(encoding="utf-8") if p.exists() else ""
+    except (OSError, UnicodeDecodeError) as e:
+        return result("error", problem=f"log-sources.toml cannot be read: {e}")
+    if a.since is not None:
+        try:
+            LB.utc_day(a.since, "--since")
+        except (LB.Refused, ValueError) as e:
+            return result("error", problem=str(e))
+    profiles = None if a.profiles is None else [x for x in a.profiles.split(",") if x]
+    try:
+        return run_check(a.line, repo_text=repo_text, host_path=os.path.expanduser(a.host_config), repo=a.repo,
+                         visibility=a.visibility, since=a.since, profiles=profiles)
+    except Exception as e:  # noqa: BLE001 — every outcome is one JSON object; a crash is an error
+        return result("error", problem=f"the reader failed: {type(e).__name__}: {e}")
+
+
+def _validate_command(a: argparse.Namespace) -> int:
+    probs, warns = validate(a.repo_config, a.ledger)
+    for w in warns:
+        print(f"warning: {w}")
+    for p in probs:
+        print(f"refused: {p}")
+    if not probs:
+        print(f"hostlog.py validate: {a.repo_config} ok" + (f", every host-log gate in {a.ledger} declared"
+                                                             if a.ledger else ""))
+    return 1 if probs else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = _parser().parse_args(argv)
     if tomllib is None:
         if a.cmd == "check":
             print(json.dumps(result("none", problem=NO_TOMLLIB)))
@@ -1196,38 +1348,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     except locale.Error:
         pass
     if a.cmd == "check":
-        try:
-            if a.repo_config == "-":
-                repo_text = sys.stdin.buffer.read().decode("utf-8")
-            else:
-                p = Path(a.repo_config)
-                repo_text = p.read_text(encoding="utf-8") if p.exists() else ""
-        except (OSError, UnicodeDecodeError) as e:
-            print(json.dumps(result("error", problem=f"log-sources.toml cannot be read: {e}")))
-            return 0
-        if a.since is not None:
-            try:
-                LB.utc_day(a.since, "--since")
-            except (LB.Refused, ValueError) as e:
-                print(json.dumps(result("error", problem=str(e))))
-                return 0
-        profiles = None if a.profiles is None else [x for x in a.profiles.split(",") if x]
-        try:
-            out = run_check(a.line, repo_text=repo_text, host_path=os.path.expanduser(a.host_config), repo=a.repo,
-                            visibility=a.visibility, since=a.since, profiles=profiles)
-        except Exception as e:  # noqa: BLE001 — every outcome is one JSON object; a crash is an error
-            out = result("error", problem=f"the reader failed: {type(e).__name__}: {e}")
-        print(json.dumps(out))
+        print(json.dumps(_check_result(a)))
         return 0
-    probs, warns = validate(a.repo_config, a.ledger)
-    for w in warns:
-        print(f"warning: {w}")
-    for p in probs:
-        print(f"refused: {p}")
-    if not probs:
-        print(f"hostlog.py validate: {a.repo_config} ok" + (f", every host-log gate in {a.ledger} declared"
-                                                             if a.ledger else ""))
-    return 1 if probs else 0
+    return _validate_command(a)
 
 
 if __name__ == "__main__":
