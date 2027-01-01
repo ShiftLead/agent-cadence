@@ -220,7 +220,8 @@ def _others(seen: agent_sessions.Seen, self_id: str, root: Path) -> list[dict]:
 def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     hook = "--hook" in sys.argv
     # half of a surrogate pair in a session's id or directory is a ?, and stops no warning (TD-541)
-    sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
+    if sys.stdout:  # None where the caller closed it
+        sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
     data = {}
     if hook:
         try:

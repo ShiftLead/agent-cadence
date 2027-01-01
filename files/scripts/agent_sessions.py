@@ -1415,11 +1415,12 @@ def started_at(entry: dict) -> "datetime | None":
 
 
 def directory(entry: dict) -> str:
-    """An item's or a registry row's cwd where it can be a directory's path, else "": a value of another type, or a string
-    no path can hold (a NUL, half of a surrogate pair), stops whoever asks the disk about it (TD-541)."""
+    """An item's or a registry row's cwd where it is an absolute path, else "": a value of another type, or a string no
+    path can hold (a NUL, half of a surrogate pair), stops whoever asks the disk about it, and a relative one names a
+    different place to each reader (TD-541)."""
     cwd = first_str(entry.get("cwd")) or ""
     try:
-        return "" if b"\0" in os.fsencode(cwd) else cwd
+        return cwd if os.path.isabs(cwd) and b"\0" not in os.fsencode(cwd) else ""
     except UnicodeEncodeError:
         return ""
 
@@ -1438,7 +1439,7 @@ def _pid_is_dead(entry: dict) -> bool:
         # nothing, and reading it as "dead" silenced the guard and made every
         # worktree look idle to the reaper (TD-043). Undeterminable — keep it.
         return False
-    if not os.path.exists(f"/proc/{pid}"):  # Path.exists() raises for a number longer than a file's name can be, on older Pythons
+    if not os.path.exists(f"/proc/{pid}"):  # Path.exists() raises on older Pythons where the number makes the path too long
         return True  # stale registry entry (same-namespace case)
 
     # PRIMARY, and exact: the registry records procStart in the same units and

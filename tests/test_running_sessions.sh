@@ -204,19 +204,19 @@ def case(name, how, want, **fields):
     good = "Traceback" not in listed + said and re.search("^● bbbbbbbb-", listed, re.M) and re.search(want, said)
     print("ok" if good else "bad", f"3j {name} ({how})", "" if good else repr(listed[-500:] + " / " + said[-500:]), sep="\t")
 n = lambda digits: "9" * digits
-for v in ("Infinity", "-Infinity", "1e308", n(400)):
+for v in ("Infinity", "-Infinity", "1e308", n(400), n(4200)):  # 4200: a path in /proc too long to ask for
     case(f"a pid of {v[:9]}", "proc", rf"claude session claude:{pid} \(pid {pid}, started 20", pid=v)
     case(f"a pid of {v[:9]}", "no-proc", r"claude session odd \(pid \S+, started \?\)", pid=v)
 for how in ("proc", "no-proc"):
     case("a pid of 5000 digits", how, r"session registry \(.*\) does not read as a session", pid=n(5000))
-    for v in ("Infinity", "NaN", "1e300", "-1e18", n(400), '"soon"'):
+    for v in ("Infinity", "NaN", "1e20", "1e300", "-1e18", n(400), '"soon"'):
         for ps in (f'"{ticks}"', ""):
             case(f"a start time of {v[:9]}, procStart {ps or 'missing'}", how, rf"claude session odd \(pid {pid}, started \?\)", startedAt=v, procStart=ps)
     case("a procStart of Infinity", how, rf"claude session odd \(pid {pid}", procStart="Infinity")
     case("a good start time", how, r"started 2027-01-15 08:00 UTC\)", startedAt="1800000000000")
     case("half of a surrogate pair in the id", how, r"claude session o\?d \(pid", sessionId=r'"o\ud83dd"')
 unseen = r"(?m)^⚠ anchor check: cannot see claude sessions: the registry names no directory for session .* is unknown\.$"
-for v in ('["x"]', '{"a":1}', "7", "null", '""', f'"{repo}/a\\u0000b"', f'"{repo}/\\ud83d"'):
+for v in ('["x"]', '{"a":1}', "7", "null", '""', '"~nosuchuser/x"', '"."', f'"{repo}/a\\u0000b"', f'"{repo}/\\ud83d"'):
     for sid in ('"odd"', "null"):
         case(f"a directory of {v}, id {sid}", "proc", "ANCHOR CONFLICT", cwd=v, sessionId=sid)
         case(f"a directory of {v}, id {sid}", "no-proc", unseen, cwd=v, sessionId=sid)
@@ -235,6 +235,7 @@ out=$(cd "$R" && PYTHONPATH="$S" python3 "$TMP/odd.py" "$P" "$R" "$(start_of "$P
 while IFS=$'\t' read -r verdict name why; do
     case "$verdict" in ok) ok "$name";; bad) bad "$name: $why";; end) ended=1;; *) bad "3j: $verdict $name $why";; esac
 done <<< "$out"
+(cd "$R" && python3 "$S/check_anchor.py" >&- 2>"$TMP/closed") && [ ! -s "$TMP/closed" ] && ok "3k the guard with its output closed ends well" || bad "3k: $(cat "$TMP/closed")"
 [ "${ended:-}" = 1 ] || bad "3j: the cases did not all run"
 rm -rf "$HOME/.claude"
 down "$P"; up "$R" bash -c 'echo up > "$UP"; exec sleep 300'
