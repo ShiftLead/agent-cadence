@@ -422,6 +422,20 @@ odd_check "10s a line with a number of 5000 digits in each tool's file: that lin
 mkdir -p "$HOME/.claude/sessions"; echo '{"sessionId":"x","pid":'"$BIG"'}' > "$HOME/.claude/sessions/1.json"; touch -d '1 minute ago' "$HOME/.claude/sessions/1.json"
 odd_check "10t a registry row with a number of 5000 digits: every session listed" big-slug "a number"
 grep -q "session registry (.*1.json) does not read as a session" <<< "$(hook)" && ok "10u ... and the registry canary names the row" || bad "10u: $(hook)"
+# TD-544: a value nested too deep for json.loads, which raises RecursionError and no ValueError
+DEEP=$(printf '[%.0s' {1..100000})$(printf ']%.0s' {1..100000})
+odd_files big-slug "a number" '{"type":"user","slug":"lost","n":'"$DEEP"'}'
+echo '{"sessionId":"x","pid":'"$DEEP"'}' > "$HOME/.claude/sessions/1.json"; touch -d '1 minute ago' "$HOME/.claude/sessions/1.json"
+odd_check "10v a line nested 100000 deep in each tool's file, and such a registry row: each alone is passed over" big-slug "a number"
+out=$(PYTHONPATH="$S" python3 - 2>&1 <<'PY'
+import session_tail as T
+deep = "[" * 100_000 + "]" * 100_000
+print(T._args(deep), T._codex_plan({"type": "function_call", "name": "update_plan", "arguments": deep}) == [T.Step("?", deep)])
+PY
+)
+[ "$out" = "{} True" ] && ok "10w a Codex call's arguments nested 100000 deep: none read, and a plan shown as it was written" || bad "10w: ${out:0:500}"
+grep -n "json\.loads\?(" "$S/check_anchor.py" "$S/list_sessions.py" "$S/session_tail.py" "$S/agent_sessions.py" > "$TMP/loads"
+[ "$(wc -l < "$TMP/loads")" = 1 ] && grep -q "return json.loads(text)" "$TMP/loads" && ok "10x the four scripts read JSON through read_json() alone" || bad "10x: $(cat "$TMP/loads")"
 rm -r "$GS" "$PS" "$GK" "$HOME/.claude/sessions" "$CS/rollout-$STAMP-$IDC.jsonl"
 # live: a process named codex (python3 under that name) holding its rollout open, and a codex
 # child of it (folded in) — the native binary the npm shim starts. One session, its id the rollout's.

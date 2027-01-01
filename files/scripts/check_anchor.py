@@ -49,7 +49,6 @@ Usage:
 """
 
 import functools
-import json
 import os
 import subprocess
 import sys
@@ -77,6 +76,7 @@ from agent_sessions import (
     live,
     live_sessions,  # noqa: F401
     procfs_available,  # noqa: F401
+    read_json,
     registry_format_note,  # noqa: F401
     started_at,
 )
@@ -217,19 +217,24 @@ def _others(seen: agent_sessions.Seen, self_id: str, root: Path) -> list[dict]:
     return others
 
 
+def _hook_input() -> dict:
+    """What the SessionStart hook is given, {} where it does not read as an object: the guard then goes by the directory it
+    runs in and knows itself by its process, so that an odd value costs no warning (TD-544)."""
+    try:
+        data = read_json(sys.stdin.read())
+    except (ValueError, OSError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     hook = "--hook" in sys.argv
     # half of a surrogate pair in a session's id or directory is a ?, and stops no warning (TD-541)
     if sys.stdout:  # None where the caller closed it
         sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
-    data = {}
-    if hook:
-        try:
-            data = json.load(sys.stdin)
-        except (json.JSONDecodeError, OSError):
-            data = {}
+    data = _hook_input() if hook else {}
     self_id = data.get("session_id", "")
-    cwd = Path(data.get("cwd") or os.getcwd()).resolve()
+    cwd = Path(directory(data) or os.getcwd()).resolve()
 
     note = format_canary()
     if note:

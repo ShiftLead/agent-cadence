@@ -58,7 +58,6 @@ A tool the `agents` setting lists that the adapter cannot read is named on stder
 """
 
 import argparse
-import json
 import os
 import re
 import subprocess
@@ -200,8 +199,8 @@ def _clipped(s: "dict | None", chars: int) -> "dict | None":
 
 def _try_json(line: str) -> dict | None:
     try:
-        obj = json.loads(line)
-    except ValueError:  # no JSON, or a whole number of more digits than Python reads (TD-540)
+        obj = agent_sessions.read_json(line)
+    except ValueError:
         return None
     return obj if isinstance(obj, dict) else None
 
