@@ -189,6 +189,7 @@ reset $WA $WB $WC
 # 13. a stopped older waiter stops counting once unseen for STALE; a dead one's wait file never counts
 echo 1 > "$CADENCE_SUITE_DIR/limit"
 echo '{"pid": 999999, "start": 1, "what": "dead", "since": 0}' > "$CADENCE_SUITE_DIR/wait-999999"
+touch -d '+1 hour' "$CADENCE_SUITE_DIR/wait-999999"   # never old enough for A or B to sweep (TD-536): it is there to be passed over
 hold 60 "$TMP/h12"; HA=$!; waitfor "$TMP/h12"
 waiter A 0.1 1.0; WA=$!; until_n 1; waiter B 0.1 1.0; WB=$!; until_n 2
 kill -STOP $WA; kill $HA; wait $HA 2>/dev/null
@@ -261,6 +262,35 @@ kill $SL; wait $SL 2>/dev/null; rm -f "$CADENCE_SUITE_DIR/wait-$SL"
 [ $rc -eq 124 ] && grep -qF "1 of 2 held" <<< "$out" && grep -qF "behind 1 waiting (? old" <<< "$out" \
   && ok "18 an older pin's waiter keeps its place" || bad "18 rc=$rc $out"
 kill $HA; wait $HA 2>/dev/null
+
+# 25. a run killed in line leaves its wait file, and the next take() removes it once it is older than STALE (TD-536);
+# a live waiter's and a stopped one's stay however old, and so does a dead one's written within STALE. An old file with no
+# readable record goes, one that cannot be removed (a directory) stops nothing, and status removes nothing
+echo 1 > "$CADENCE_SUITE_DIR/limit"; rm -f "$CADENCE_SUITE_DIR"/wait-* "$CADENCE_SUITE_DIR"/.wait-* "$TMP/h25"
+hold 90 "$TMP/h25"; HA=$!; waitfor "$TMP/h25"
+waiter K 60; WK=$!; until_n 1; waiter N 60; WN=$!; until_n 2; waiter L 60; WL=$!; until_n 3; waiter T 60; WT=$!; until_n 4
+sleep 1   # each has made its first look and sleeps for 60 s: none writes its file again
+kill -9 $WK $WN; wait $WK $WN 2>/dev/null; kill -STOP $WT
+( cd "$CADENCE_SUITE_DIR" && mkdir wait-0dir && echo '{"pid"' > wait-half && cp "wait-$WK" .wait-999999.tmp && : > .wait-999998.tmp \
+  && : > .wait-999997.tmp && touch -d '-20 seconds' wait-0dir wait-half .wait-999999.tmp .wait-999998.tmp "wait-$WK" "wait-$WL" "wait-$WT" )
+left() { ( cd "$CADENCE_SUITE_DIR" && find . -name '*wait-*' -printf '%f\n' | sort | tr '\n' ' ' ); }
+names() { printf '%s\n' "$@" | sort | tr '\n' ' '; }
+all=$(names wait-0dir wait-half .wait-99999{7,8,9}.tmp "wait-$WK" "wait-$WN" "wait-$WL" "wait-$WT")
+before=$(left); py 'import suite_slot as S; S.main(["status"])' > /dev/null; seen=$(left)
+# 7 s and 20 s: on either side of the 15, with room for a busy machine
+touch -d '-7 seconds' "$CADENCE_SUITE_DIR/wait-$WN" "$CADENCE_SUITE_DIR/.wait-999997.tmp"
+out=$(timeout 30 env PYTHONPATH="$SCRIPTS" python3 -c '
+import suite_slot as S
+def sleep(_): raise KeyboardInterrupt
+try:
+    S.take("next", sleep=sleep)
+except KeyboardInterrupt:
+    print("waited")' 2>&1); rc=$?
+got=$(left); want=$(names wait-0dir .wait-999997.tmp "wait-$WN" "wait-$WL" "wait-$WT")
+[ "$before" = "$all" ] && [ "$seen" = "$all" ] && [ $rc -eq 0 ] && grep -qx waited <<< "$out" && [ "$got" = "$want" ] \
+  && ok "25 take() sweeps the old wait files of dead runs, and no live, stopped or fresh one; status sweeps none" \
+  || bad "25 rc=$rc all='$all' before='$before' status='$seen' got='$got' want='$want' $out"
+reset $HA $WL $WT; rm -rf "$CADENCE_SUITE_DIR"/wait-* "$CADENCE_SUITE_DIR"/.wait-*
 
 # --- precheck.py around a slot: a bare origin, PR 7, gh a shim (as test_precheck.sh)
 export XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1

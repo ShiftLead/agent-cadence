@@ -8,7 +8,7 @@ A run that is a suite takes a slot before it starts and holds it until it ends. 
 `slot-0` .. `slot-<N-1>` in `~/.cache/agent-cadence/suites/` (`CADENCE_SUITE_DIR` names another); a run
 takes the first it can `flock` without waiting, lowest first, and writes into it who holds it:
 `{pid, start, sid, repo, what, since}`. The lock is the holder's own and never passed to what it runs,
-so any end of the holder frees it, a kill included, and nothing is swept. A reader takes no lock: a
+so any end of the holder frees it, a kill included, and no slot is swept. A reader takes no lock: a
 slot whose pid and start time are no live process's, or whose text is empty or half-written, is free.
 
 N is the number in the directory's `limit` file (a whole number, 1 or more), else the caller's default: the
@@ -33,8 +33,13 @@ unattended, seen}`, `since` the start of the wait, `seen` its last look, and whi
 memory refused it, `"short"`: what is short, in words (*short of memory, 2.1 GB free of 4 needed*); with
 every slot held it has no `short` (TD-308, read by another repo: shiftlead's Hosts card and `ao doctor`).
 It is written before the first look and rewritten whole (a `.wait-<pid>.tmp` renamed over it) at every
-look, which moves `seen`. A directory that cannot be made or locked is one warning line, and the run goes
-on uncounted. Stdlib only, but for its sibling `cadence_config.py`, read for one machine setting.
+look, which moves `seen`. The run removes it when its wait ends, but not when SIGTERM, SIGHUP or SIGKILL ends
+the run and nothing in it catches that, so each `take()` first sweeps the directory, once (TD-536): a
+`wait-*` or `.wait-*.tmp` goes when its process is not live, or it holds no readable record, and it was last
+written over 15 s ago. The age spares a waiter this process cannot see (another pid namespace), but not one
+there that is stopped, or whose older pin writes its file only when its reason changes: that file goes, and
+comes back when the waiter next writes it. `status` removes nothing. A directory that cannot be made or
+locked is one warning line, and the run goes on uncounted. Stdlib only, but for its sibling `cadence_config.py`, read for one machine setting.
 
 Waiters take slots in one order (TD-328), each run's key `(not urgent, since, pid)`: a run is urgent when
 it is interactive — a person waits on it, which is every run unless `CADENCE_SUITE_UNATTENDED=1` is in its
@@ -257,6 +262,17 @@ def holders(d: Path | None = None) -> list[dict]:
 def waiters(d: Path | None = None) -> list[dict]:
     d = d or slot_dir()
     return [r for r in (_read(p) for p in sorted(d.glob("wait-*"))) if r]
+
+
+def sweep_waits(d: Path) -> None:
+    """Remove the wait files that runs killed in line left behind (TD-536). Neither test is enough alone: a stopped
+    waiter's file is old, and a waiter in another pid namespace reads as dead."""
+    for p in [*d.glob("wait-*"), *d.glob(".wait-*.tmp")]:
+        if _read(p) is not None:
+            continue
+        with contextlib.suppress(OSError):   # another run swept it first, or it cannot be removed: never a reason to stop
+            if time.time() - p.stat().st_mtime > STALE:   # read last: a new run may just have been given the dead one's pid
+                p.unlink()
 
 
 def _mins(since: object) -> str:
@@ -758,6 +774,7 @@ def take(what: str, repo: str = "", sid: str | None = None, say: Callable[[str],
         mine = order_key({**me, "since": place}, now, after_s)
         return [w for w in waiters(d) if w.get("pid") != me["pid"] and seen_lately(w, now) and order_key(w, now, after_s) < mine]
 
+    sweep_waits(d)
     try:
         mark()
         while True:
