@@ -44,7 +44,7 @@ The limits are the repo's, in docs/cadence.toml, over these defaults:
 The memory index, docs/claude-memory/MEMORY.md, is too long past 200 lines or 25,000 bytes as well, whatever its words: Claude Code loads the
 first 200 lines or 25 KB of it when a session starts, so a memory listed further down is one the session is not told of. Its row says which
 limit it passed, its lines and bytes, and the first line past the limit. Claude Code counts characters and leaves some text out first, so what
-it loads ends at that line or a little after it; in --json these are its `index`, and its `limit` is null where
+it loads ends at that line or after it; in --json these are its `index`, and its `limit` is null where
 its words are within theirs. No line in docs/cadence.toml moves these two, and `skip` leaves the index out as it does any document.
 
 The repo's lines come before the defaults, and within a table the last line that matches a file wins. A file that lines of the repo's in both

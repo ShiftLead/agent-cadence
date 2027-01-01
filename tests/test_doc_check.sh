@@ -122,8 +122,10 @@ lines 100 500 | put "$IX"; run
 [ "$(sed -n 2p <<< "$out" | cut -d' ' -f3)" = "$IX" ] && ok "2o2 by its bytes too" || bad "2o2"
 lines 201 3 | put "$IX"; for i in {10..21}; do { echo '# T'; words 6000; } | put "docs/$i.md"; done; run
 [ "$(grep -c ', limit' <<< "$out")" = 10 ] && has "2p one far down the list is among the ten rows all the same" "Too long: 14 documents" "  $IX — 201 lines and 603 bytes" || bad "2p ten rows"
+rm "$R/README.md" "$R/docs/20.md" "$R/docs/21.md"; run
+[ "$(grep ', limit' <<< "$out" | sed -n '10p;11p' | cut -d' ' -f3)" = "$IX" ] && has "2p1 one just past the ten too, in the last place" "Too long: 11 documents" || bad "2p1"
 rm -r "$R/docs/claude-memory"; run
-[ "$(grep -c ', limit' <<< "$out")" = 10 ] && has "2p2 and with none, the ten furthest past" "Too long: 13 documents" || bad "2p2 ten rows"
+[ "$(grep -c ', limit' <<< "$out")" = 10 ] && has "2p2 and with none, the ten furthest past" "Too long: 10 documents" || bad "2p2 ten rows"
 
 # 3. what opens a section
 new
