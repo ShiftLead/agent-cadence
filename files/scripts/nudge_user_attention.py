@@ -284,7 +284,7 @@ def use_limits(root: Path | None) -> list[str]:
                 if k not in C.KEYS:
                     continue
                 try:
-                    vals[k] = int(C.resolve(k, files)[0])
+                    vals[k] = int(str(C.resolve(k, files)[0]))
                 except (C.ConfigError, TypeError, ValueError) as e:
                     problems.append(f"{e} — using {vals[k]}")
         _limits_cache[key] = (vals, problems)
@@ -1343,7 +1343,7 @@ def open_pr_lines(root: Path, deadline: float | None) -> list[str]:  # noqa: C90
     if timeout < 0.5:
         return []
     forge = _forge(root, cwd=root)
-    if forge is None:
+    if forge is None or F is None:
         return []
     try:
         prs = forge.open_prs(30, timeout)
@@ -1442,7 +1442,7 @@ def settings_line(root: Path, spent: dict) -> str | None:  # noqa: C901  [cadenc
         why = forge_unread_line(slug or "?").removeprefix("PRs not checked: ")
         return f"⚙ repo settings not checked: {why}"
     forge = _forge(root, spent=spent, per_call=GH_TIMEOUT, total=GH_BUDGET)
-    if kind not in ("github", "gitlab") or slug is None or forge is None:
+    if kind not in ("github", "gitlab") or slug is None or forge is None or F is None:
         return None
     want = dict(forge.settings_wanted)
     # a GitHub under a name of its own is listed with its host: `o/r` alone is github.com's (TD-403)
@@ -1627,7 +1627,7 @@ def _remote_ledgers(repos: list[tuple[str, "GitHub | GitLab", str]], failed: dic
             unread.append((shown, failed[shown]))
             continue
         rc, readme, err = _remote_file(forge, name, f"docs/ledger/{LB.LEDGER_README}")
-        if rc == F.NOT_FOUND or (rc == 0 and not text_moved(readme)):
+        if (F is not None and rc == F.NOT_FOUND) or (rc == 0 and not text_moved(readme)):
             continue
         if rc != 0:
             unread.append((shown, why(rc, err, forge, "read failed")))
@@ -1873,18 +1873,25 @@ class LedgerRows:
         except Exception as e:  # noqa: BLE001 — a detector never fails the report (cadence §7)
             self.K, self.error = None, f"{type(e).__name__}: {e}"
 
+    @property
+    def reader(self) -> "ModuleType":
+        """ledger_needs.py, for what is done with a ``Needs``: a row has one only where the module loaded."""
+        if self.K is None:
+            raise RuntimeError(f"ledger_needs.py did not load: {self.error}")
+        return self.K
+
     def _boards(self) -> list:
         if self.boards is None:
             self.boards, seen = [], set()
             for i, (_label, _board, root, _note) in enumerate(self.rows):
                 board = self.board_of(i) if root is not None else None
-                if board is None:
+                if root is None or board is None:
                     continue
-                url = self.K.G.origin_url(root)
+                url = self.reader.G.origin_url(root)
                 key = LB.origin_key(url) or str(root)
                 if key not in seen:
                     seen.add(key)
-                    self.boards.append(self.K.asking(url, root.name, board))
+                    self.boards.append(self.reader.asking(url, root.name, board))
         return self.boards
 
     def row(self, i: int) -> "Needs | None":
@@ -1934,21 +1941,21 @@ def start_needs(led: LedgerRows, mine: list[int], where: str) -> list[str]:
     """The session-start lines for what needs the person on the ledgers of the rows ``mine``, twelve at most, and
     the count of what they put off with *Not yet*."""
     got = [n for i in mine if (n := led.row(i)) is not None]
-    asked = sorted(((n.label, r) for n in got for r in n.asked()), key=lambda p: led.K.order(p[1]))
+    asked = sorted(((n.label, r) for n in got for r in n.asked()), key=lambda p: led.reader.order(p[1]))
     out = []
     if asked:
-        out.append(f"⚠ {len(asked)} on the ledger {where} need the person ({led.K.kinds(r for _, r in asked)}) — "
+        out.append(f"⚠ {len(asked)} on the ledger {where} need the person ({led.reader.kinds(r for _, r in asked)}) — "
                    "run /attention for the full report (cadence.md §3.9.1):")
-        out += _capped([led.K.need_line(label, r, led.today, _clip) for label, r in asked])
-    put_off = led.K.waiting_line([r for n in got for r in n.waiting()], f"on the ledger {where}") if got else None
+        out += _capped([led.reader.need_line(label, r, led.today, _clip) for label, r in asked])
+    put_off = led.reader.waiting_line([r for n in got for r in n.waiting()], f"on the ledger {where}") if got else None
     return out + ([put_off] if put_off else [])
 
 
 def start_answers(led: LedgerRows, mine: list[int], where: str, unattended: bool) -> list[str]:
     """The session-start lines a session can act on: the person's answers, and the files waiting for a number."""
     got = [n for i in mine if (n := led.row(i)) is not None]
-    answers = [led.K.answer_line(n.label, r, _clip) for n in got for r in n.answers(returned=unattended)]
-    files = [led.K.file_line(n.label, f, title=not unattended) for n in got for f in n.unnumbered]
+    answers = [led.reader.answer_line(n.label, r, _clip) for n in got for r in n.answers(returned=unattended)]
+    files = [led.reader.file_line(n.label, f, title=not unattended) for n in got for f in n.unnumbered]
     if not answers and not files:
         return []
     said = [f"{len(answers)} answer(s) of the person's waiting for a session"] if answers else []
@@ -1960,7 +1967,7 @@ def ledger_section(led: LedgerRows, i: int) -> list[str]:
     """Row ``i``'s ledger in the full report: every need with what it is decided from, the count of what was put
     off, every answer waiting for a session and every file waiting for a number."""
     n = led.row(i)
-    return needs_section(led.K, n, led.today) if n is not None else []
+    return needs_section(led.reader, n, led.today) if n is not None else []
 
 
 def needs_section(K: "ModuleType", n: "Needs", today: date) -> list[str]:  # noqa: N803 — the module's name everywhere here
@@ -2113,8 +2120,8 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
         # runs next reads its origin/<default>, and a slow remote earlier on the roster
         # must not starve it. The rest follow in roster order; rows print in roster order.
         order = sorted(range(len(rows)),
-                       key=lambda i: 0 if rows[i][2] is not None and here is not None
-                       and rows[i][2].resolve() == here else 1)
+                       key=lambda i: 0 if (top := rows[i][2]) is not None and here is not None
+                       and top.resolve() == here else 1)
         starved: list[str] = []
         for i in order:
             label, board, root, note = rows[i]
@@ -2330,7 +2337,7 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
                 counts = [f"{kind_counts(persons)}{late_note}"] if persons else []
                 if asked:
                     what.append(f"{len(asked)} on the ledger")
-                    counts.append(led.K.kinds(asked))
+                    counts.append(led.reader.kinds(asked))
                 print(f"ℹ {' and '.join(what)} {where} wait on the person, not on this session "
                       f"({'; '.join(counts)}) — cadence.md §3.9.3")
         else:
@@ -2447,14 +2454,14 @@ def report(boards_cli: list[str], fetch: bool, due_only: bool = False, remote: b
         led_body = ledger_section(led, i)
         routine.update(led_body)   # a folded row has the count
         body += led_body
-        if led.moved(i):   # its stamps are on the ledger, and it may keep no board
+        if needs is not None and needs.moved:   # its stamps are on the ledger, and it may keep no board
             sweep = sweep_note_for(needs.readme, today, root)
             if sweep:
                 body.append(f"  {sweep}")
                 routine.add(body[-1])
             if board is None:
                 note = None
-        why = ledger_unread_line([(label, led.unread(i))] if led.unread(i) else [])
+        why = ledger_unread_line([(label, lacks)] if (lacks := led.unread(i)) else [])
         if why:
             body.append(f"  {why}")
         for why in limits_problems:
@@ -2602,7 +2609,7 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     items = needing(content, today) if content is not None else []
     led = ledger_of(board, content)
     needs, unread = led.row(0), led.unread(0)
-    said = led.K.message_lines(needs, led.today, weekly, _clip) if needs is not None else []
+    said = led.reader.message_lines(needs, led.today, weekly, _clip) if needs is not None else []
     asks = bool(said) and led.moved(0)
     said += board_unread
     if unread:   # said on any day: silence would read as nothing waiting

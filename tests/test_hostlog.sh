@@ -159,6 +159,10 @@ expect("a .log that is gzip is read as gzip", case("gzl", files={"a.log": gzip.c
 expect("a .gz that is plain text is read as text", case("gzp", files={"a.gz": lines((1, "boom"))}, repo=DIR), outcome="passed")
 expect("bzip2", case("bz", files={"a": bz2.compress(lines((1, "boom")))}, repo=DIR), outcome="passed")
 expect("xz", case("xz", files={"a": lzma.compress(lines((1, "boom")))}, repo=DIR), outcome="passed")
+# TD-526: a small file that opens to megabytes gives its text over many calls, with no new input between them
+BIG = lines(*[(1, "quiet " * 20)] * 30_000, (2, "boom"))
+for kind, packed in (("gzip", gzip.compress(BIG)), ("bzip2", bz2.compress(BIG)), ("xz", lzma.compress(BIG))):
+    expect(f"{kind}, much larger once open: read to its end", case(f"big-{kind}", files={"a": packed}, repo=DIR), outcome="passed", count=1)
 expect("zstd: an error naming the format",
        case("zst", files={"a.zst": b"\x28\xb5\x2f\xfd" + b"\0" * 20}, repo=DIR), outcome="error", problem=has("zstd"))
 expect("a zip in a directory source: an error",
@@ -616,6 +620,18 @@ r = subprocess.run([sys.executable, "-c", "import runpy, sys; sys.modules['tomll
                    input="", capture_output=True, text=True, timeout=60)
 expect("check on a Python without tomllib: outcome none, exit 0", {"o": json.loads(r.stdout or "{}").get("outcome"), "rc": r.returncode},
        o="none", rc=0)
+
+# TD-526: the same for a caller that imports the reader: a stated answer, never an AttributeError
+toml, H.tomllib = H.tomllib, None
+try:
+    got = {"o": H.run_check('host-log s "x"', repo_text="", host_path=str(V / "ls.toml"), repo="o/r", visibility="private", since=None),
+           "v": H.validate_text("", "ls.toml", None)}
+except AttributeError as e:
+    got = {"o": {"outcome": f"raised {e}"}, "v": None}
+finally:
+    H.tomllib = toml
+expect("imported on a Python without tomllib: outcome none, and validate names the reason",
+       {"o": got["o"]["outcome"], "v": got["v"]}, o="none", v=(["ls.toml is not read: this Python has no tomllib (3.11+)"], []))
 
 print(f"{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

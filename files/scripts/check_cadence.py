@@ -1130,7 +1130,7 @@ def head_workflows(root: str | None, sha: str, default: str | None = None, head_
     for rel in sorted(p for p in listed.splitlines() if p.endswith((".yml", ".yaml"))):
         text = git(["show", f"{sha}:{rel}"], cwd=root)
         trig = None if text is None else workflow_triggers(text)
-        if trig is None:
+        if text is None or trig is None:
             found.append(rel)
             continue
         for ev, f in trig.items():
@@ -2126,7 +2126,7 @@ def pr_ids(pr: dict[str, Any], root: str | None) -> tuple[tuple[str, ...], dict[
         fetch_once(root)
     refs = [r for r in (sha, default_ref(root)) if r and _has(root, r)] if root else []
     names = ledger_names(root, *refs)
-    if set(names) == {_ids().TD}:
+    if not root or set(names) == {_ids().TD}:
         return names, {}
     import ledger as L  # sibling SYNC script: the ledger in either layout, read at a ref
     return names, _ids().spelled(*(t for r in refs for t in ledger_pair_at(L, root, r)[:2]))
@@ -3068,7 +3068,7 @@ def v2_cleanup(root: str, old: str, base_t: dict[str, str], head_t: dict[str, st
                     dropped.append((bid, (b[1], b[2]), twins, b[0]))
                     i += 1
                     continue
-            where = f"{path}: " + ((b[1] if b else h[1])[:60] + "…")
+            where = f"{path}: " + ((b[1] if b else h[1] if h else "")[:60] + "…")
             fails.append(f"a change no pre-split cleanup makes ({where})")
             break
     if fails:
@@ -3779,7 +3779,7 @@ def row_sources(pr: dict[str, Any], root: str | None) -> dict[str, Any]:
     import hostlog as H  # sibling SYNC script: the host-log reader's validate
     import ledger as L  # sibling SYNC script
     if H.tomllib is None:
-        return row("sources", "unknown", "sources not checked: this Python has no tomllib (3.11+)")
+        return row("sources", "unknown", f"sources not checked: {H.NO_TOMLLIB}")
     try:
         conf = _show(root, new, LOG_SOURCES) or ""   # with no file, no source is declared
         text, _, damage, _ = ledger_pair_at(L, root, new)
@@ -3944,8 +3944,8 @@ def row_ledger_lift_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] |
     (the next carve-out, then the ordinary review row, decides)."""
     if not root or _lb().subject_kind(pr.get("title") or "") != "lift":
         return None
-    old, new, why = pr_ends(pr, root)
-    if why:
+    old, new, _ = pr_ends(pr, root)
+    if old is None or new is None:
         return None
     args = _verdict_args(pr, root, old, new)
     verdict_ = (_lb().ledger_lift_verdict(*args) if args else
@@ -4042,8 +4042,8 @@ def row_sweep_lifts_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] |
     ShiftLead's home looks for that word in this file, to know that a pin has the verdict (parity-pairs.md)."""
     if not root or _lb().sweep_subject_parts(pr.get("title") or "") is None:
         return None
-    old, new, why = pr_ends(pr, root)
-    if why:
+    old, new, _ = pr_ends(pr, root)
+    if old is None or new is None:
         return None
     args = _verdict_args(pr, root, old, new)
     verdict_ = (_lb().sweep_lifts_verdict(*args) if args else
@@ -4108,8 +4108,8 @@ def row_person_write_pr(pr: dict[str, Any], root: str | None) -> dict[str, Any] 
     parts = lb.person_subject_parts(pr.get("title") or "") if root else None
     if not root or parts is None:
         return None
-    old, new, why = pr_ends(pr, root)
-    if why or not moved_at(root, old):
+    old, new, _ = pr_ends(pr, root)
+    if old is None or new is None or not moved_at(root, old):
         return None
     reason = _not_the_write(pr, root, old, new)
     if reason is None:
