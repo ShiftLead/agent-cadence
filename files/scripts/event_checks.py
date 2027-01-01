@@ -166,7 +166,7 @@ class Runner:
         if not repo:
             return {"outcome": "error", "evidence": None, "why": "this ledger's own repo has no <repo> id"}
         rank, _ = self.own_visibility()
-        vis = {0: "private", 1: "internal"}.get(rank, "public")  # unknown reads as public (rule 11)
+        vis = next((name for name, r in VISIBILITY.items() if r == rank), "public")  # unknown reads as public (rule 11)
         line = " ".join(["host-log", c["source"]] + (["kind", c["kind"]] if c["kind"] else [])
                         + (["times", str(c["times"])] if c["times"] != 1 else []) + [f'"{c["text"]}"'])
         conf = self.log_sources

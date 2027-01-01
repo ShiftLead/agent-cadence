@@ -31,7 +31,10 @@ TEXT = re.compile(r'"((?:[^"\\]|\\.)*)"')
 AT = re.compile(r"[(](?:AT_FDCWD|\d+)<([^>]*)>")
 QUIET = {"rev-parse", "symbolic-ref", "config", "merge-base", "remote", "interpret-trailers", "fetch", "rev-list", "maintenance"}
 
-real = functools.lru_cache(maxsize=None)(os.path.realpath)
+
+@functools.lru_cache(maxsize=None)
+def real(path: str) -> str:
+    return os.path.realpath(path)
 
 
 def trace(test: str, clone: str, tmp: str) -> str:

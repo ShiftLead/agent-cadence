@@ -322,14 +322,14 @@ def read_takes(root: Path, ref: str = TRACKING_REF) -> Takes | None:
     return takes
 
 
-def counter_takes(root: Path) -> tuple[dict[int, dict] | None, str]:
-    """(the counter's takes, fetched from origin into its tracking ref, ""), ``{}`` when origin has no
+def counter_takes(root: Path) -> tuple[Takes | None, str]:
+    """(the counter's takes, fetched from origin into its tracking ref, ""), empty when origin has no
     counter (a repo with none is judged by nothing), or (None, why) when they could not be had."""
     tip = probe(root)
     if tip is None:
         return None, "the ledger-id counter was not read (origin did not answer)"
     if not tip:
-        return {}, ""
+        return Takes(), ""
     r = git(root, "fetch", "-q", "--no-tags", "origin", f"+{COUNTER_REF}:{TRACKING_REF}")
     takes = read_takes(root, TRACKING_REF) if r.returncode == 0 else None
     if takes is None:

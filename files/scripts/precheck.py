@@ -649,7 +649,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         if entries:
             paths = changed_files(root, based[0], sha) if based else None
             hit = narrow(entries, paths)
-            if hit:
+            if hit and paths:   # narrow() covers no path with nothing
                 cmd = hit[1]
                 narrowed = True
                 print(f"precheck: every file PR {a.pr} changes ({len(paths)}) matches "
@@ -794,10 +794,10 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
             use.begin(p.pid)
             try:
                 rc = p.wait(timeout=bound)
-            except subprocess.TimeoutExpired:   # TD-305: a slot is never held for good
+            except subprocess.TimeoutExpired as late:   # TD-305: a slot is never held for good
                 timed_out = True
                 use.look()   # the last sight of what the kill below ends
-                span = f"{bound / 60:.0f}-minute" if bound >= 60 else f"{bound:.0f}-second"
+                span = f"{late.timeout / 60:.0f}-minute" if late.timeout >= 60 else f"{late.timeout:.0f}-second"
                 print(f"precheck: ended at the {span} bound on a suite slot "
                       "(CADENCE_SUITE_MAX, seconds: raise it for a longer suite); nothing is recorded (cadence.md §4.12.4)", file=sys.stderr, flush=True)
                 try:

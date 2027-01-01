@@ -104,6 +104,7 @@ def problems(people: Sequence[str] | None, *, title: str | None = None, ask: str
     """(what, its problems) for each text one write gives a person to read: a title (rule 3), an Ask or a step (rule 1, its
     context rule 4) and an Answers (rule 2). ``ledger.py``'s writers and the direct audit's reading of what they wrote
     (``check_cadence.py``, TD-396) ask it alike."""
+    people = people or ()   # a ledger that names nobody
     out = [("the title", title_problems(title)) if title is not None else None,
            ("the Ask", ask_problems(ask, people, context)) if ask is not None else None,
            ("the step", step_problems(step, people)) if step is not None else None,

@@ -590,17 +590,18 @@ def w_bump(args: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     tag = tag if rc == 0 else ""
     text = before.decode("utf-8")
     lines = text.splitlines(keepends=True)
-    in_pin, at = False, []
+    in_pin = False
+    at: list[tuple[int, re.Match[str]]] = []
     for i, ln in enumerate(lines):
         if TABLE_RE.match(ln):
             in_pin = ln.split("#", 1)[0].strip().replace(" ", "") in ("[agent-cadence]", '["agent-cadence"]')
-        elif in_pin and PIN_REF_RE.match(ln.rstrip("\r\n")):
-            at.append(i)
+        elif in_pin and (m := PIN_REF_RE.match(ln.rstrip("\r\n"))):
+            at.append((i, m))
     if len(at) != 1:
         return fail(f"{path}: the pin's ref is not one line `ref = \"<commit>\"` in [agent-cadence] — move it to {new} by hand")
-    m = PIN_REF_RE.match(lines[at[0]].rstrip("\r\n"))
-    nl = lines[at[0]][len(lines[at[0]].rstrip("\r\n")):]
-    lines[at[0]] = f'{m.group(1)}"{new}"' + (f"   # {tag}" if tag else "") + nl
+    i, m = at[0]
+    nl = lines[i][len(lines[i].rstrip("\r\n")):]
+    lines[i] = f'{m.group(1)}"{new}"' + (f"   # {tag}" if tag else "") + nl
     after = "".join(lines)
     expect = dict(table, **{"agent-cadence": dict(pin, ref=new)})
     if tomllib.loads(after) != expect:

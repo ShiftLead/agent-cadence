@@ -318,7 +318,7 @@ def host_name(repo: str | None = None) -> str | None:
     except ConfigError as e:
         print(f"cadence_config: host-alias ignored: {e}", file=sys.stderr)
         return None
-    return v
+    return v if isinstance(v, str) else None   # unset: none
 
 
 # A repo key with a fixed vocabulary: the values check() accepts (resolve() still hands over the string).
@@ -778,7 +778,7 @@ def resolve(key: str, files: list[tuple[str, dict]]) -> tuple[object, str]:  # n
             return _valid(key, v, label), label
     if key == "fact-check-model":   # unset: round one's reviewer checks the facts too
         models, src = resolve("review-model", files)
-        return first(models), f"first review-model, {src}"
+        return first(str(models)), f"first review-model, {src}"
     default = KEYS[key][0]
     if default is not None and key in VALIDATE:
         default = VALIDATE[key](default)
@@ -893,7 +893,7 @@ def optouts(repo: str) -> list[str]:
     the whole payload rather than guess (cadence.md Adoption checklist step 9)."""
     out: list[str] = []
 
-    def clean(s: str) -> str:
+    def clean(s: object) -> str:
         # one field: no separator or line break from the file reaches bash; spacing otherwise kept
         return "".join(" " if ch in SEP + "\t\r\n\v\f" else ch for ch in str(s)).strip()
 
@@ -960,7 +960,7 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
             if value is None:
                 return 1
             if a.first:
-                value = first(value)
+                value = first(str(value))
             print(value if isinstance(value, str) else json.dumps(value))
             return 0
         rows = {k: dict(zip(("value", "from"), resolve(k, files), strict=True)) for k in ALL_KEYS}
