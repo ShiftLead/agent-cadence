@@ -214,17 +214,19 @@ def active_sessions(repos: "list[Path] | tuple[()]" = ()) -> dict[str, str]:
     reused low pid) — the index then said "already running" for a dead session nobody
     resumed (TD-043). What the adapter cannot see is named once on stderr: those
     sessions' ACTIVE-NOW flags are unknown, not false (TD-100). So is a Claude Code running in
-    one of `repos` that no registry read here names: it has no id to mark a session by (TD-493)."""
+    one of `repos` that no registry read here gives a usable id: nothing marks its session (TD-493, TD-538)."""
     seen = agent_sessions.live()
     if seen.blind:
         print(f"note: {agent_sessions.cannot_see(seen)} — ACTIVE-NOW flags are unknown.", file=sys.stderr)
-    unnamed = [s for s in seen.items if s["id"] == f"claude:{s.get('pid')}"] if repos else []
+    # with no /proc a row is taken as it stands, so it may hold no pid, and no directory to ask about
+    unnamed = [s for s in seen.items if s["tool"] == "claude" and s["id"].startswith("claude:")
+               and isinstance(s.get("cwd"), str) and s["cwd"]] if repos else []
     mains = {main_checkout(str(r)) or r for r in repos} if unnamed else set()
     for s in unnamed:
         cwd = Path(s["cwd"])
         main_ = main_checkout(s["cwd"])
         if main_ in mains if main_ else any(r == cwd or r in cwd.parents for r in repos):  # a deleted directory has no repo to ask
-            print(f"note: a Claude Code (pid {s['pid']}) is running in {short_path(cwd)}, and which session it is "
+            print(f"note: a Claude Code (pid {s.get('pid', '?')}) is running in {short_path(cwd)}, and which session it is "
                   "cannot be told: it is not marked ACTIVE NOW.", file=sys.stderr)
     return {s["id"]: s.get("cwd", "") for s in seen.items if s.get("id")}
 

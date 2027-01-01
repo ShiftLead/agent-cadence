@@ -32,6 +32,11 @@ printf '{"sessionId": "torn' > "$REG/3.json"          # being written right now:
 old '1 minute ago' "$REG/3.json"
 anchor | grep -q "does not read as a session" && ok "the same torn entry, settled and newest: warned" || bad "settled torn: $(anchor)"
 rm -f "$REG"/*.json
+for v in '["x"]' '{"a":1}' 5 null '""'; do  # TD-538: an id the readers cannot use
+    echo '{"sessionId": '"$v"', "pid": 999999}' > "$REG/1.json"; old '1 minute ago' "$REG/1.json"
+    anchor | grep -q "session registry (.*1.json) does not read as a session" && ok "the newest entry's id is $v: warned" || bad "id $v: $(anchor)"
+done
+rm -f "$REG"/*.json
 
 # --- 2) transcripts: files present, none readable -> say so
 R="$TMP/repo"; mkdir -p "$R"

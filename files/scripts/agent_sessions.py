@@ -208,7 +208,7 @@ def live(repo: "Path | str | None" = None) -> Seen:
                 out.items += items
                 out.blind += hidden
             else:
-                out.items += [{**s, "tool": "claude", "id": s.get("sessionId")} for s in live_sessions()]
+                out.items += [{**s, "tool": "claude", "id": _claude_id(s, s.get("pid", "?"))} for s in live_sessions()]
         elif seen_procs:
             items, partial = _PROC_BACKENDS[tool](procs)
             out.items += items
@@ -1498,11 +1498,16 @@ def _is_claude(pid: int, comm: str, rows: dict[int, dict]) -> bool:
     return comm == CLAUDE_COMM or pid in rows or bool(CLAUDE_BY_VERSION_RE.search((_argv(pid) or [""])[0]))
 
 
+def _claude_id(row: dict, pid: object) -> str:
+    """A running Claude Code's id: its registry row's, where that is a usable string, else claude:<pid> (TD-538)."""
+    return first_str(row.get("sessionId")) or f"claude:{pid}"
+
+
 def claude_live(procs: list[Proc]) -> "tuple[list[dict], list[str]]":
     """The Claude Code sessions among the processes, and the ones whose directory cannot be read. The
     process says where it works; its registry row, where it has one, gives the id and the start time, and
-    the directory of a process that hides its own. With no row the id is claude:<pid>, and a process whose
-    child is Claude Code in the same directory is a wrapper script, not a session."""
+    the directory of a process that hides its own. With no row, or no usable id in it, the id is claude:<pid>, and a
+    process whose child is Claude Code in the same directory is a wrapper script, not a session."""
     rows = _claude_rows()
     mine = {p.pid: p for p in procs if _is_claude(p.pid, p.comm, rows)}
     wrappers = {p.ppid for p in mine.values()
@@ -1517,7 +1522,7 @@ def claude_live(procs: list[Proc]) -> "tuple[list[dict], list[str]]":
         if not (isinstance(cwd, str) and cwd):
             blind += _hidden("claude", pid)
             continue
-        out.append({**_started(pid), **row, "tool": "claude", "id": row.get("sessionId") or f"claude:{pid}", "pid": pid, "cwd": cwd})
+        out.append({**_started(pid), **row, "tool": "claude", "id": _claude_id(row, pid), "pid": pid, "cwd": cwd})
     return out, blind
 
 
@@ -1527,7 +1532,7 @@ REGISTRY_SETTLE_S = 5  # a registry file younger than this may still be being wr
 def registry_format_note() -> str | None:
     """TD-050 canary: the session registry is an undocumented Claude Code internal
     (verified against Claude Code 2.1.280). When the NEWEST settled entry does not parse as
-    a session, the format moved — and a session's id, the directory of a process that hides
+    a session, its id a string, the format moved — and a session's id, the directory of a process that hides
     its own and a session whose process is named node are lost without a word (with no /proc,
     every session is). Judged on the newest
     file older than REGISTRY_SETTLE_S, never on this session's own entry (written as the
@@ -1549,7 +1554,7 @@ def _registry_note(reg: Path) -> str | None:
     newest = settled[0][1]
     try:
         obj = json.loads(newest.read_text(encoding="utf-8", errors="replace"))
-        if isinstance(obj, dict) and "sessionId" in obj and "pid" in obj:
+        if isinstance(obj, dict) and first_str(obj.get("sessionId")) and "pid" in obj:
             return None
     except (json.JSONDecodeError, OSError):
         pass
