@@ -2680,10 +2680,14 @@ def _covering_item(w: _Writer, tid: str, text: str, gate: str, label: str) -> _C
     return _Covering(pick[1] if pick else None, pick is not None and pick[0] == own, suffix)
 
 
-def _put_back(path: str, text: str) -> OSError | None:
-    """The entry's file as it was before the lift; why that failed, or None."""
+def _put_back(path: str, text: str, boards: Mapping[str, str | None] | None = None) -> OSError | None:
+    """The entry's file as it was before the gate route's write, and each board file of ``boards`` (None: it was not
+    there); why that failed, or None."""
+    from ledgerboard import board as LBB
     try:
         LBL.apply(LBL.Plan("set", None, {path: text}, {}))
+        if boards is not None:
+            LBB.write(boards)
     except OSError as e:
         return e
     return None
@@ -2900,10 +2904,7 @@ def _move_written(w: _Writer, plan: "LBL.Plan", path: str, text: str, items: lis
             opened.append(notice())
     except (LB.Refused, LBL.Unusable, OSError, RuntimeError, subprocess.SubprocessError) as e:
         left = (f"; close the PR already opened: {', '.join(opened)}" if opened else "")
-        try:
-            LBL.apply(LBL.Plan("set", None, {path: text}, {}))
-            LBB.write(undo)
-        except OSError as e2:
+        if e2 := _put_back(path, text, undo):
             return w.say("set", f"the board refused ({e}), and putting the files back failed: {e2}{left}", 4)
         return w.say("set", f"refused — the board: {e}; both files put back, nothing was written here{left}", 1)
     print(path)

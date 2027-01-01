@@ -1200,9 +1200,12 @@ def run_check(line: str, *, repo_text: str, host_path: str, repo: str, visibilit
         if not since:
             raise _Settled("error", "since unknown (the gate has no gate added line)")
         _source_ready(src, chk)
+    except _Settled as e:
+        return e.result
+    roots = Roots(host.get("allow", []), repo, _maps(src, "repo"))
+    try:
         start = LB.first_instant(since)
-        reader = Reader(src, chk["source"], repo, Roots(host.get("allow", []), repo, _maps(src, "repo")),
-                        {**LIMITS, **host.get("limits", {})}, start, set(src.get("public_kinds", [])))
+        reader = Reader(src, chk["source"], repo, roots, {**LIMITS, **host.get("limits", {})}, start, set(src.get("public_kinds", [])))
         reader.keep = _counts(chk, start, public_only)
         failed = _read_source(reader, public_only)
     except _Settled as e:
