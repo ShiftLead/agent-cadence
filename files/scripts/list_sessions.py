@@ -220,7 +220,7 @@ def active_sessions(repos: "list[Path] | tuple[()]" = ()) -> dict[str, str]:
         print(f"note: {agent_sessions.cannot_see(seen)} — ACTIVE-NOW flags are unknown.", file=sys.stderr)
     # with no /proc a row is taken as it stands, so it may hold no pid, and no directory to ask about
     unnamed = [s for s in seen.items if s["tool"] == "claude" and s["id"].startswith("claude:")
-               and isinstance(s.get("cwd"), str)] if repos else []
+               and isinstance(s.get("cwd"), str) and s["cwd"]] if repos else []
     mains = {main_checkout(str(r)) or r for r in repos} if unnamed else set()
     for s in unnamed:
         cwd = Path(s["cwd"])
