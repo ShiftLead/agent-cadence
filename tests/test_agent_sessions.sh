@@ -222,6 +222,14 @@ echo '{"projects": []}' > "$G/projects.json"
 grep -q "Gemini CLI's session files have moved on.*projects.json is not" <<< "$(hook)" \
     && ok "9e the canary names a projects.json of another shape" || bad "9e: $(hook)"
 rm "$G/projects.json"
+# TD-528: a part whose text is no string is left out; the message's other parts are its text
+for v in 5 true '["x"]' '{"a":1}' null; do
+    printf '%s\n' '{"sessionId":"n","startTime":"'"$NOW"'","lastUpdated":"'"$NOW"'","kind":"main"}' \
+        '{"type":"user","content":[{"text":"asked"},{"text":'"$v"'},{"text":"for this"}]}' \
+        '{"type":"gemini","content":[{"text":'"$v"'},{"text":"answered"}]}' > "$TMP/part.jsonl"
+    out=$(PYTHONPATH="$S" python3 -c 'import sys, pathlib, agent_sessions as A; i = A.gemini_scan(pathlib.Path(sys.argv[1])); print([i["first_user"], i["last_assistant"]])' "$TMP/part.jsonl" 2>&1)
+    [ "$out" = "['asked\nfor this', 'answered']" ] && ok "9e' a Gemini part whose text is $v: the other parts are read" || bad "9e' text $v: $out"
+done
 # live: a process named node running .../bin/gemini, which relaunches itself as a child (the npm
 # shim's pair) — one session, cwd in the main checkout. node here is python3 under that name.
 # /proc is the machine's: a real session elsewhere is in live() too, so only this run's cwds count.

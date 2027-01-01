@@ -620,11 +620,11 @@ GEMINI_PREAMBLE = "<session_context>"  # what opens the user message Gemini CLI 
 
 
 def _gemini_text(content: object) -> str:
-    """A Gemini message's text: a string, or a list of {text} parts."""
+    """A Gemini message's text: a string, or a list of {text} parts, one whose text is no string left out (TD-528)."""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return "\n".join(p.get("text", "") for p in content if isinstance(p, dict) and p.get("text"))
+        return "\n".join(t for p in content if isinstance(p, dict) and isinstance(t := p.get("text"), str) and t)
     return ""
 
 
