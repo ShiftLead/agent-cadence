@@ -619,6 +619,11 @@ def _started(pid: int) -> dict:
 GEMINI_PREAMBLE = "<session_context>"  # what opens the user message Gemini CLI writes itself
 
 
+def _str_id(*values: object) -> "str | None":
+    """The first of these that can be a session's id, a string with something in it; None for none (TD-531)."""
+    return next((v for v in values if isinstance(v, str) and v), None)
+
+
 def _gemini_text(content: object) -> str:
     """A Gemini message's text: a string, or a list of {text} parts, one whose text is no string left out (TD-528).
     Not `_codex_text`, which keeps an empty part as an empty line: each tool's format is read on its own."""
@@ -646,7 +651,7 @@ def gemini_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: 
                 if not isinstance(obj, dict):
                     continue
                 if i == 0:
-                    info["id"], info["start"] = obj.get("sessionId"), obj.get("startTime")
+                    info["id"], info["start"] = _str_id(obj.get("sessionId")), obj.get("startTime")
                     last = obj.get("lastUpdated") or last
                     continue
                 patch = obj.get("$set")
@@ -678,7 +683,8 @@ def gemini_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: 
 def gemini_format_note() -> "str | None":
     """TD-050's canary for Gemini CLI (read on 0.64.0, and it updates itself): projects.json
     must be {"projects": {path: slug}}, and the newest settled chat file's first record must
-    carry sessionId and startTime. Silent when ~/.gemini has no such file yet."""
+    carry startTime and a sessionId that is a string, since gemini_scan leaves out a chat
+    with any other. Silent when ~/.gemini has no such file yet."""
     bad = []
     pj = _gemini_dir("projects.json")
     try:
@@ -700,7 +706,7 @@ def gemini_format_note() -> "str | None":
         try:
             with open(newest, encoding="utf-8", errors="replace") as f:
                 head = json.loads(f.readline())
-            ok = isinstance(head, dict) and "sessionId" in head and "startTime" in head
+            ok = isinstance(head, dict) and _str_id(head.get("sessionId")) is not None and "startTime" in head
         except (OSError, ValueError):
             ok = False
         if not ok:
@@ -870,7 +876,7 @@ def codex_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C
                 if not isinstance(p, dict):
                     continue
                 if kind == "session_meta":
-                    info["id"] = info["id"] or p.get("id") or p.get("session_id")
+                    info["id"] = info["id"] or _str_id(p.get("id"), p.get("session_id"))
                     info["start"] = info["start"] or p.get("timestamp") or obj.get("timestamp")
                 elif kind == "response_item" and p.get("type") == "message":
                     text = _codex_text(p.get("content"))
@@ -898,7 +904,7 @@ def codex_scan(path: Path) -> "dict | None":  # noqa: C901  [cadence-baseline: C
 
 def codex_format_note() -> "str | None":
     """TD-050's canary for Codex (read on 0.163.0): the newest settled rollout must open
-    with a session_meta record carrying id and cwd. Silent when there is no rollout yet;
+    with a session_meta record carrying cwd and an id codex_scan takes. Silent when there is no rollout yet;
     an empty one (a crash before its first write) is not judged."""
     now = time.time()
     try:
@@ -913,7 +919,7 @@ def codex_format_note() -> "str | None":
         meta = _codex_head(newest)
     except OSError:
         return None  # unreadable is the store's blind line, not a format change
-    if meta and meta.get("id") and meta.get("cwd"):
+    if meta and _str_id(meta.get("id"), meta.get("session_id")) and meta.get("cwd"):
         return None
     return (f"⚠ Codex's session files have moved on (read on 0.163.0): the newest rollout ({newest}) does not "
             "open with a session_meta record naming its id and cwd — until the scripts are updated, the "
