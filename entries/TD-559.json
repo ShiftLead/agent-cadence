@@ -3,20 +3,69 @@
  "team": "ac-grind",
  "flow": "build",
  "stage": "build",
- "holder": "ao-agent-cadence-build-td-559",
+ "holder": null,
  "branch": "build-td-559",
  "pr": 722,
  "entered_at": "2027-01-02T12:24:04Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-agent-cadence-build-td-559",
+   "to": "merge",
+   "head": "0f262878e11ba5a9d531c0570f584a714d13d13a",
+   "run": {
+    "session": "ao-agent-cadence-build-td-559",
+    "team": "ac-grind",
+    "flow": "build",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T12:24:03Z",
+    "ended": "2027-01-02T13:02:26Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1808426,
+      "cache_write": 138529,
+      "input": 34,
+      "output": 22362,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9173
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 955111,
+      "cache_write": 93749,
+      "input": 28,
+      "output": 13608,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6066
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+   },
+   "at": "2027-01-02T13:02:26Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "sent_back": 0,
@@ -25,5 +74,13 @@
  "spent_before": {
   "ao-agent-cadence-build-td-559": {}
  },
- "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4"
+ "flow_hash": "6511cda4ac9af4c4660dbf8c959a914173dce36b0540786d1563ebaf7be3cdb4",
+ "last_step": null,
+ "check_waits": null,
+ "build_waits": null,
+ "merging": {
+  "head": "0f262878e11ba5a9d531c0570f584a714d13d13a",
+  "stage": "build",
+  "outcome": "work-pushed"
+ }
 }
