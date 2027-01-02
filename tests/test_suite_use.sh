@@ -301,21 +301,25 @@ for how in "stop SIGHUP" "stop SIGTERM" "stop SIGINT" "bound SIGTERM" "error SIG
 done
 [ "$r" = "143 143 143 143 1 143 143 129 " ] && [ -z "$left" ] && ok "7g a second stop, just before the kill or the cleanup, leaves no process and no worktree" || bad "7g r=$r left=$left $(tail -n 3 "$TMP/twice.out")"
 
-# 7h. TD-550: stopped inside `git worktree add`, before any command, a run is written as stopped, at the time it was stopped:
-# the cleanup after it, made to take 2 s here, is no part of it
-rm -f "$TMP/cleanup"; cfg 'echo ran'; n0=$(wc -l < "$USE")
-( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import os, signal, sys, time, precheck as P
+# 7h. TD-550: stopped inside `git worktree add`, before any command, by a signal or a Ctrl-C, a run is written as stopped, at
+# the time it was stopped: the cleanup after it, made to take 2 s here, is no part of it
+cfg 'echo ran'; r=""
+for sig in SIGTERM SIGINT; do
+  rm -f "$TMP/cleanup"; n0=$(wc -l < "$USE")
+  ( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import os, signal, sys, time, precheck as P
+signal.signal(signal.SIGINT, signal.default_int_handler)   # as 7e
 git, rmtree = P.git, P.T.force_rmtree
 def add(*a, **k):
     out = git(*a, **k)
-    if a[:2] == ("worktree", "add"): os.kill(os.getpid(), signal.SIGTERM)
+    if a[:2] == ("worktree", "add"): os.kill(os.getpid(), getattr(signal, sys.argv[2]))
     return out
 def slow(*a, **k):
     open(sys.argv[1], "w").write(str(time.time())); time.sleep(2); return rmtree(*a, **k)
 P.git, P.T.force_rmtree = add, slow
-sys.exit(P.main(["--pr", "7", "--no-record"]))' "$TMP/cleanup" ) > "$TMP/h.out" 2>&1; rc=$?
-a=$(last "len(ls) == $n0 + 1 and r['ended'] == 'stopped' and r['ran_s'] is None and r['at'] <= float(open('$TMP/cleanup').read()) + 0.1")
-[ "$rc $a" = "143 OK" ] && ok "7h stopped while its worktree is made, a run is written as stopped, before the cleanup" || bad "7h rc=$rc $a $(tail -n 3 "$TMP/h.out")"
+sys.exit(P.main(["--pr", "7", "--no-record"]))' "$TMP/cleanup" $sig ) > "$TMP/h.out" 2>&1
+  r+="$? $(last "len(ls) == $n0 + 1 and r['ended'] == 'stopped' and r['ran_s'] is None and r['at'] <= float(open('$TMP/cleanup').read()) + 0.1") "
+done
+[ "$r" = "143 OK 130 OK " ] && ok "7h stopped while its worktree is made, a run is written as stopped, before the cleanup" || bad "7h $r $(tail -n 3 "$TMP/h.out")"
 
 # 7i. TD-550: a run whose PR changed while it waited puts the caller's signal handlers back, as one that ran does
 ( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import signal, sys, precheck as P
