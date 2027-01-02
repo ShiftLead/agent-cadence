@@ -14,7 +14,7 @@ the convention (cadence.md §7).
 
 ## 2027-01-01 — A step found done takes its What was done, and a step or question written again names what it dropped
 Do: give `ledger.py found` on a last step its `--what-was-done FILE|-`. Where it or the person's *Done* archives your entry without one, run the two commands it names, in your own pull request, never in the answer's. After `step` or `ask` over an earlier one, read the line that names what went, and write it again where one still holds.
-See: cadence.md §2.8, §3.3.9, §3.3.10; `ledger.py found --help`; TD-548.
+See: cadence.md §2.8.2, §3.3.9, §3.3.10; `ledger.py found --help`; TD-548.
 
 ## 2027-01-01 — The session-start line names a draft pull request open 14 days
 Do: take a line marked *draft* as news for whoever owns the draft: finish it, mark it ready or close it where it is yours, and leave another's as it is, since it may be work someone paused. A draft younger than 14 days, or than `pr-stale-days` where that is longer, is still not named.
