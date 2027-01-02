@@ -122,10 +122,13 @@ for b in ("enc-utf8", "enc-latin1"):
     ids = C._main_patch_ids(".", base, "origin/main", [f"{b}.txt"])
     assert ids is not None and len(ids) == 2, f"{b}: {ids}"   # the squash, and main's later edit
     assert C._patch_id(".", ["diff", base, b]) in ids, f"{b}: the branch's patch is not among main's"
+# a git that fails is None, which asks commit by commit, and never an empty answer, which reads as "not landed"
+assert C._main_patch_ids(".", base, "origin/main", ["enc-latin1.txt"], ["0" * 40]) is None, "a failed reading reads as no patch"
+assert C._patch_id_lines("./no-such-folder", ["diff", base, b]) is None, "a git that cannot start is not None"
 print("ok")
 PY
 )
-[ "$chk" = ok ] && ok "the patch-ids of main's commits are read over a latin-1 file as over a UTF-8 one (TD-552)" || bad "many commits: $chk"
+[ "$chk" = ok ] && ok "the patch-ids of main's commits are read over a latin-1 file as over a UTF-8 one, and a git that fails is no answer (TD-552)" || bad "many commits: $chk"
 
 # --- 9) no origin/<default> at all: silent, exit 0
 N="$TMP/noorigin"; git init -q -b main "$N"; git -C "$N" -c user.email=t@t -c user.name=t commit -q --allow-empty -m r
