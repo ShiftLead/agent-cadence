@@ -255,7 +255,39 @@ else
   echo "SKIP: this file system takes no file name with a carriage return"
 fi
 
-# --- 12) no origin/<default> at all: silent, exit 0
+# --- 12) a file whose name git reads as a pattern (TD-559): `:foo` means `foo`, which is not there and so never differs.
+if ( : > "$TMP/:foo" ) 2>/dev/null && [ -e "$TMP/:foo" ]; then
+  main_commit ":foo" "$(ten old old)\n" "main adds a file for name-colon"
+  g checkout -q -b name-colon origin/main; ten mine old > "$R/:foo"; g commit -qam name-colon
+  [ "$(g diff --name-only origin/main name-colon)" = ":foo" ] || bad "name-colon does not change that file alone: the case tests nothing"
+  out=$(run --hook); [ -z "$out" ] && ok "a branch that changes only :foo and has not landed: silent (TD-559)" || bad "unlanded, a colon: $out"
+  land name-colon; out=$(run --hook)
+  grep -q "this branch (name-colon) has LANDED on origin/main (its files match, by content)" <<< "$out" \
+    && ok "and once it has landed: said (TD-559)" || bad "landed, a colon: $out"
+  main_commit ":foo" "$(ten mine theirs)\n" "main edits it again"; out=$(run --hook)
+  grep -q "this branch (name-colon) has LANDED on origin/main (main has edited its files since)" <<< "$out" \
+    && ok "and once main has edited it since: said (TD-559)" || bad "edited since, a colon: $out"
+  # the two other ways landed_since_edited() asks: of a known squash, and commit by commit
+  chk=$( cd "$R" && python3 - "$DC/files/scripts" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+edited, squash = C.git(["log", "--first-parent", "-2", "--format=%H", "origin/main"]).split()
+print(C.landed_since_edited(".", "name-colon", squash), C.landed_since_edited(".", "name-colon", edited), end=" ")
+C._main_patch_ids = lambda *a: None
+print(C.landed_since_edited(".", "name-colon"), end=" ")
+base = C.git(["merge-base", "origin/main", "name-colon"]).strip()
+back = C.git(["commit-tree", f"{base}^{{tree}}", "-p", "origin/main", "-m", "main undoes it"]).strip()
+C.default_ref = lambda root: back
+print(C.landed_since_edited(".", "name-colon"))
+PY
+)
+  [ "$chk" = "yes False yes reverted" ] && ok "a known squash, a commit at a time, and a revert are each judged by :foo itself (TD-559)" || bad "a colon, the other ways: $chk"
+else
+  echo "SKIP: this file system takes no file name that begins with a colon"
+fi
+
+# --- 13) no origin/<default> at all: silent, exit 0
 N="$TMP/noorigin"; git init -q -b main "$N"; git -C "$N" -c user.email=t@t -c user.name=t commit -q --allow-empty -m r
 git -C "$N" checkout -q -b x
 out=$( cd "$N" && python3 "$SCRIPT" --hook 2>&1 ); rc=$?

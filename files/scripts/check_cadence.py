@@ -1809,6 +1809,8 @@ def _base_fetched(*held: str, docs_only: bool = True) -> Callable[[_Row], _Row]:
 
 def landed(root: str, wt: str | None, branch: str, fetch: bool = True) -> bool | None:
     """cadence §1 scoped diff: the branch's own files identical to origin/<default>.
+    The names go back to git with --literal-pathspecs, here and below: it reads `:foo` as a
+    pattern for `foo`, and finds no difference in a file that is not there (TD-559).
     fetch=False reads origin/<default> as it stands (check_base.py at SessionStart,
     which must not touch the network — the attention hook fetched just before it)."""
     if fetch:
@@ -1824,7 +1826,7 @@ def landed(root: str, wt: str | None, branch: str, fetch: bool = True) -> bool |
     if not names:
         return False  # nothing committed is not landed
     p = subprocess.run(
-        ["git", "diff", "--quiet", ref, branch, "--", *names],
+        ["git", "--literal-pathspecs", "diff", "--quiet", ref, branch, "--", *names],
         cwd=root,
         capture_output=True,
         check=False,
@@ -1836,9 +1838,9 @@ def _patch_id_lines(root: str, args: list[str]) -> list[list[str]] | None:
     """`git patch-id --stable` of what `git <args>` prints, as [patch-id, commit] for each patch, or None where
     git fails. `args` is a porcelain `diff`, `show` or `log`, given `--no-color` here: under a person's
     `color.ui`/`color.diff = always` git colours it even into this pipe, and `git patch-id` finds no patch in
-    coloured text (TD-310). The diff stays bytes: it holds lines of the files, which need not be UTF-8 (TD-552)."""
+    coloured text (TD-310). A file name in `args` is that file's, never a pattern (TD-559). The diff stays bytes: it holds lines of the files, which need not be UTF-8 (TD-552)."""
     try:
-        diff = subprocess.run(["git", args[0], "--no-color", *args[1:]], cwd=root, env=GIT_ENV,
+        diff = subprocess.run(["git", "--literal-pathspecs", args[0], "--no-color", *args[1:]], cwd=root, env=GIT_ENV,
                               capture_output=True, timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -1893,11 +1895,6 @@ class MainLine:
         say, and the caller asks git for this branch alone."""
         if self.unreadable or not _listable(names):
             return None
-        # git reads a leading `:`, and `*`, `?` and `[`, in a name it is given as a pattern, so over such a
-        # name the patches compared may leave the file out, or hold another: what the path-limited listing
-        # of one branch alone does not take for a candidate, this list must not either.
-        if any(f.startswith(":") or set(f) & set("*?[") for f in names):
-            return None
         # What is not in base's history is the newest n of the line, wherever base itself lies (a
         # merge-base may be on a merged side branch, and so not on the line at all).
         n = self.at.get(base)
@@ -1945,7 +1942,7 @@ def _main_patch_ids(root: str, base: str, ref: str, names: list[str], cands: lis
     if cands is None:
         if not _listable(names):
             return None  # a name the listing below cannot be split on: ask commit by commit
-        listing = git(["log", "--first-parent", "--no-diff-merges", "--name-only", "-z", "--format=%x01%H",
+        listing = git(["--literal-pathspecs", "log", "--first-parent", "--no-diff-merges", "--name-only", "-z", "--format=%x01%H",
                        f"{base}..{ref}", "--", *names], cwd=root)
         if listing is None:
             return None
@@ -2000,7 +1997,7 @@ def landed_since_edited(root: str, branch: str, squash: str | None = None,
     if squash and git(["cat-file", "-e", f"{squash}^{{commit}}"], cwd=root) is not None:
         on_main = subprocess.run(["git", "merge-base", "--is-ancestor", squash, ref],
                                  cwd=root, capture_output=True, check=False).returncode == 0
-        same = subprocess.run(["git", "diff", "--quiet", squash, branch, "--", *names],
+        same = subprocess.run(["git", "--literal-pathspecs", "diff", "--quiet", squash, branch, "--", *names],
                               cwd=root, capture_output=True, check=False).returncode == 0
         if not (on_main and same):
             return False
@@ -2017,12 +2014,12 @@ def landed_since_edited(root: str, branch: str, squash: str | None = None,
         if ids is not None:
             found = mine in ids
         else:
-            commits = git(["rev-list", "--first-parent", f"{base}..{ref}", "--", *names], cwd=root) or ""
+            commits = git(["--literal-pathspecs", "rev-list", "--first-parent", f"{base}..{ref}", "--", *names], cwd=root) or ""
             found = any(_patch_id(root, ["show", "--format=", c, "--", *names]) == mine
                         for c in commits.split())
     if not found:
         return False
-    undone = subprocess.run(["git", "diff", "--quiet", base, ref, "--", *names],
+    undone = subprocess.run(["git", "--literal-pathspecs", "diff", "--quiet", base, ref, "--", *names],
                             cwd=root, capture_output=True, check=False).returncode == 0
     return "reverted" if undone else "yes"
 

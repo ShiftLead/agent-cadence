@@ -138,6 +138,19 @@ else
     bad "spaced-filename branch misjudged: $(verdict_for "$out" spaced)"
 fi
 
+# --- 4b. TD-559: git reads `:foo` as a pattern for `foo`, which matches nothing: the same false 'landed'
+mkrepo r4b
+mkwt r4b colon 'echo work > :foo; git add -A; git commit -qm colon'
+out=$(report r4b --reap)
+if grep -q "landed=no .*keep" <<< "$(verdict_for "$out" colon)" && [ -f "$TMP/r4b/.claude/worktrees/colon/:foo" ]; then
+    ok "a branch that changes only :foo, not landed: landed=no and the file survives"
+else
+    bad "unlanded :foo misjudged: $(verdict_for "$out" colon)"
+fi
+squash r4b colon
+out=$(report r4b)
+grep -q "landed=yes .*REAPABLE" <<< "$(verdict_for "$out" colon)" && ok "and once it has landed: landed=yes, REAPABLE" || bad "landed :foo misjudged: $(verdict_for "$out" colon)"
+
 # --- 5. untracked scratch blocks reaping even when landed -------------------
 mkrepo r5
 mkwt r5 scratch 'echo work >> base.txt; git commit -qam "real work"'
@@ -859,10 +872,12 @@ mkwt r25d latin 'echo l > "$(printf "l\351.txt")"; git add -A .; git commit -qm 
 main_edit r25d 'echo later >> "$(printf "l\351.txt")"' "main edits it again"
 mkwt r25d oddname 'echo o > "$(printf "o\001dd.txt")"; git add -A .; git commit -qm odd'; squash r25d oddname
 main_edit r25d 'echo later >> "$(printf "o\001dd.txt")"' "main edits the odd one again"
-# git reads `:x` as a pattern that is not the file: the branch's own `:x` is on no main
+# git reads `:x` as a pattern that is not the file (TD-559): `colon`'s own `:x` is on no main, `colonin`'s `:y` and `[z]*` are
 mkwt r25d colon 'echo mine > :x; echo same > colon.txt; git add -A .; git commit -qm colon'
 main_edit r25d 'echo theirs > :x; echo same > colon.txt; git add -A .' "main writes another :x and the same colon.txt"
 main_edit r25d 'echo later >> colon.txt' "main edits colon.txt again"
+mkwt r25d colonin 'echo mine > :y; echo mine > "[z]*"; git add -A .; git commit -qm colonin'; squash r25d colonin
+main_edit r25d 'echo later >> :y' "main edits :y again"
 # a merge-base that is not on main's first-parent line: a side branch, merged as a merge
 mkwt r25d side 'echo s > side.txt; git add side.txt; git commit -qm side'
 git -C "$R" worktree add -q -b offside "$R/.claude/worktrees/offside" side
@@ -871,19 +886,21 @@ git -C "$R" worktree add -q -b offside "$R/.claude/worktrees/offside" side
 main_edit r25d 'echo later >> off.txt' "main edits off again"
 : > "$ASK_LOG"
 out=$(report r25d)
-for b in aa zz delold oddname offside latin; do
+for b in aa zz delold oddname offside latin colonin; do
     grep -q "landed=since .*REAPABLE" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b reads landed=since" || bad "$b: $(verdict_for "$out" $b) / $out"
 done
 for b in boom died colon; do
-    grep -q "landed=no .*keep" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b, which it cannot answer for, reads landed=no, kept" || bad "$b: $(verdict_for "$out" $b)"
+    grep -q "landed=no .*keep" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b, unanswered or not landed, reads landed=no, kept" || bad "$b: $(verdict_for "$out" $b)"
 done
 [ "$(wc -l < "$ASK_LOG")" = 2 ] && ok "one process for the run, and one more after it died" || bad "processes started: $(wc -l < "$ASK_LOG")"
 chk=$(cd "$R" && python3 - "$DC/files/scripts" <<'PY' 2>&1
 import sys
 sys.path.insert(0, sys.argv[1])
 import check_cadence as C
-names = ("aa", "boom", "died", "zz", "delold", "oddname", "latin", "colon", "offside", "side", "plain")
+names = ("aa", "boom", "died", "zz", "delold", "oddname", "latin", "colon", "colonin", "offside", "side", "plain")
 alone = {b: C.landed_since_edited(".", b) for b in names}
+main = C.MainLine(".")
+assert main.candidates(C.git(["merge-base", "origin/main", "colonin"]).strip(), [":y", "[z]*"]), "such names are not read from the one list"
 main = C.MainLine(".")
 together = {b: C.landed_since_edited(".", b, main=main) for b in names}
 assert alone == together, (alone, together)

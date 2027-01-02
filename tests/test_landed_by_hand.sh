@@ -17,8 +17,11 @@ ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }
 bad() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
 para=$(grep -F '**When it says "not landed"' "$PROC")
-MINE=$(grep -o '`mine=\$(git diff [^`]*`' <<< "$para" | tr -d '`')
-THEIRS=$(grep -o '`git show [^`]*git patch-id[^`]*`' <<< "$para" | tr -d '`')
+MINE=$(grep -o '`mine=\$(git [^`]*`' <<< "$para" | tr -d '`')
+THEIRS=$(grep -o '`git [^`]*show [^`]*git patch-id[^`]*`' <<< "$para" | tr -d '`')
+LIST=$(grep -o '`git [^`]*rev-list [^`]*`' <<< "$para" | tr -d '`')
+UNDONE=$(grep -o '`git [^`]*diff --quiet [^`]*`' <<< "$para" | tr -d '`')
+FIRST=$(grep -F '((${#files[@]})) &&' "$PROC")
 [ -n "$MINE" ] && [ -n "$THEIRS" ] && [ "$(wc -l <<< "$MINE$THEIRS")" -eq 1 ] \
   && ok "the paragraph holds one command for the branch and one for a commit on main" || bad "commands: '$MINE' / '$THEIRS'"
 grep -qF '**An empty patch-id matches nothing' <<< "$para" && grep -qF 'where `mine` is empty the branch stays "not landed"' <<< "$para" \
@@ -55,6 +58,21 @@ ask never "$other"
 got=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_cadence as C
 print(C.landed_since_edited(".", "landed"), C.landed_since_edited(".", "never"))' "$DC/files/scripts" 2>&1)
 [ "$got" = "yes False" ] && ok "check_cadence.py answers the same for both" || bad "check_cadence.py: $got"
+
+# a file named `:foo` (TD-559), which git reads as a pattern for `foo` unless it is told not to
+git checkout -q -b colon "$(git merge-base origin/main landed)"; echo mine > :foo; git add -A; git commit -qm colon
+base=$(git merge-base origin/main colon); branch=colon
+mapfile -d '' -t files < <(git diff --name-only -z "$base" "$branch")
+[ "${files[*]}" = ":foo" ] && [ -n "$FIRST" ] && [ "$(wc -l <<< "$FIRST")" -eq 1 ] && ! eval "$FIRST" \
+  && ok "a branch that changes only :foo and has not landed: the first question says so" || bad "unlanded :foo: '$FIRST'"
+git checkout -q main; git merge -q --squash colon >/dev/null; git commit -qm "colon (#2)"; squash=$(git rev-parse HEAD); git update-ref refs/remotes/origin/main main
+eval "$FIRST" && ok "and once it has landed: landed" || bad "landed :foo"
+echo later >> :foo; git commit -qam "main edits :foo again"; git update-ref refs/remotes/origin/main main
+branch=colon; files=(:foo)
+listed=$(eval "$LIST"); eval "$UNDONE"; undone=$?
+ask colon "$squash"
+[[ "$mine" =~ ^[0-9a-f]{40,}$ ]] && [ "$mine" = "$theirs" ] && grep -qx "$squash" <<< "$listed" && [ "$undone" -eq 1 ] \
+  && ok "and once main has edited it since: its squash is listed, with its patch-id, and is not undone" || bad "since edited :foo: '$mine' / '$theirs' / '$listed' / $undone"
 
 echo "== $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
