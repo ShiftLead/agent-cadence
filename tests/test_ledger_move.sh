@@ -6,7 +6,7 @@
 # rewritten one level down, a link to it from another ledger file repointed and staged, one from outside
 # the ledger named; reopen moves it back, links one level up; --dropped archives as Dropped and is
 # refused while an entry is Blocked by it;
-# archiving again leaves one **Resolved:** section; --what-was-done writes the summary and its Log line (TD-431); --superseded-by keeps the Fix; a parent with an open
+# archiving again leaves one **Resolved:** section; --what-was-done writes the summary and its Log line (TD-431), beside --superseded-by too (TD-521); --superseded-by keeps the Fix; a parent with an open
 # part is refused, as is an archived entry archived again or an open one reopened; renumber takes its id
 # from the counter, moves the file, rewrites its dependents' Blocked by and Part of (in ledger/ and
 # archive/) and the rank file,
@@ -223,7 +223,6 @@ nothing5 "a text of white space" "is empty" --what-was-done "$TMP/blank"
 nothing5 "a text of 91 words" "is 91 words" --what-was-done "$TMP/91"
 nothing5 "a file that cannot be read" "cannot read" --what-was-done "$TMP/no-such"
 nothing5 "the option beside --dropped" "not with --dropped" --dropped --what-was-done "$TMP/done.md"
-nothing5 "the option beside --superseded-by" "not with --dropped" --superseded-by TD-004 --what-was-done "$TMP/done.md"
 printf 'New words.\n\n**Fix:** a section of its own.\n' > "$TMP/lead"
 arch5 TD-003 --what-was-done "$TMP/lead" >/dev/null; rc=$?
 [ $rc -eq 1 ] && grep -q 'nothing was written' "$TMP/err" && cmp -s "$L5/TD-003.md" "$TMP/td3" && [ ! -e "$A5/TD-003.md" ] \
@@ -243,6 +242,17 @@ printf '## TD-004: entry 4\n\n**Priority:** Low\n**Status:** Resolved %s\n\n**Wh
 [ $r4 -eq 0 ] && cmp -s "$A5/TD-004.md" "$TMP/want4" && [ $r5 -eq 0 ] && grep -qxF '**What was done:** old words.' "$A5/TD-005.md" \
   && ! grep -q 'what was done written' "$A5/TD-005.md" \
   && ok "with no option the archived file is as it was, a section it held kept" || bad "no option (rc=$r4 $r5): $(cat "$A5/TD-004.md" "$A5/TD-005.md")"
+# beside --superseded-by (TD-521): an entry split after part of it was built; the Why and Fix stay, and no Resolved line is written
+l5 reopen TD-001 --why "split" >/dev/null 2>&1; l5 reopen TD-004 --why "the rest" >/dev/null 2>&1
+l5 edit TD-001 --section Fix --from - <<< "do it." >/dev/null 2>&1
+l5 archive TD-001 --why "the first part" --superseded-by TD-004 --what-was-done "$TMP/done.md" >/dev/null 2>"$TMP/err"; rc=$?
+f="$A5/TD-001.md"
+[ $rc -eq 0 ] && [ ! -e "$L5/TD-001.md" ] && grep -qx "\*\*Status:\*\* Superseded $TODAY by TD-004" "$f" && grep -qxF '**Why:** the reason.' "$f" \
+  && grep -qxF '**Fix:** do it.' "$f" && [ "$(grep -c '^\*\*What was done:' "$f")" = 1 ] && grep -qxF '**What was done:** A basket follows the shopper.' "$f" \
+  && grep -qxF 'Not done: the old baskets, which TD-004 has.' "$f" && sed -n '/reopened —/,$p' "$f" | grep -qx -- "- $TODAY: what was done written" \
+  && grep -qx -- "- $TODAY: archived: Superseded — the first part" "$f" \
+  && ok "archive --superseded-by with --what-was-done writes the section and its Log line with the archive, the Fix kept" \
+  || bad "superseded with what was done (rc=$rc): $(cat "$TMP/err") $(cat "$f" 2>/dev/null)"
 c=$(l5 --check 2>&1) && ok "the ledger passes --check with the summaries" || bad "check with summaries: $c"
 
 echo "---- $PASS passed, $FAIL failed"

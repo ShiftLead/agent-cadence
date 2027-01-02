@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2027-01-02 — An entry superseded after part of it was built takes a What was done
+Do: where your brief or flow has you file the rest of an entry as a new one and archive the old as superseded by it, give `ledger.py archive --superseded-by TD-n` a `--what-was-done FILE|-` too: what was built, then a *Not done:* paragraph that names the new entry. One merely overtaken, or dropped, needs none. With no such instruction a partly finished entry stays live, as before.
+See: cadence.md §2.8, §2.7; `ledger.py archive --help`; TD-521.
+
 ## 2027-01-01 — Past sessions of every login a launcher lists are seen: `tool-homes.json`
 Do: run `list_sessions.py --homes` to see every folder that past sessions are looked for in; in a deep sweep put each `cannot see` line it prints in the report. Resume a session by its whole `resume:` line, which for every tool now names the login's folder. Never write `tool-homes.json` by hand: a launcher does, and a line that names it says what to do.
 See: cadence.md §9.20, §1.13; `procedures/stranded-work.md`, *Transcript scan agent*; TD-512.
