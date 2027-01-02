@@ -1176,6 +1176,14 @@ def _default_only_push(f: dict[str, list[str]], default: str | None, head_branch
     return bool(head_branch) and head_branch != default
 
 
+def _workflow_text(root: str, sha: str, rel: str) -> str | None:
+    """The text of the workflow file `rel` at `sha`, or None where git gives none or it is not UTF-8 (TD-558)."""
+    try:
+        return git(["show", f"{sha}:{rel}"], cwd=root)
+    except UnicodeDecodeError:
+        return None
+
+
 def head_workflows(root: str | None, sha: str, default: str | None = None, head_branch: str | None = None,
                    cross_repo: bool | None = None) -> list[str] | None:
     """The workflows at commit `sha` — the PR's head, so one the PR itself adds counts — that may
@@ -1198,10 +1206,7 @@ def head_workflows(root: str | None, sha: str, default: str | None = None, head_
         and git(["merge-base", "--is-ancestor", sha, f"origin/{default}"], cwd=root) is None
     found = []
     for rel in sorted(p for p in listed.split("\0") if p.endswith((".yml", ".yaml"))):
-        try:
-            text = git(["show", f"{sha}:{rel}"], cwd=root)
-        except UnicodeDecodeError:
-            text = None   # no text to judge, so it is listed (TD-558)
+        text = _workflow_text(root, sha, rel)
         trig = None if text is None else workflow_triggers(text)
         if text is None or trig is None:
             found.append(rel)
