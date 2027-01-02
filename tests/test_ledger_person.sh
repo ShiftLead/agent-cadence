@@ -128,15 +128,18 @@ entry m TD-033 "$ST\n**Due:** $DUE\n**Doer:** team ops" "**Step:** Turn the key.
 entry m TD-034 "$D\n**Due:** $DUE\n**Scope:** wording" "$Q\n\n**Context:** The red one.\n\n**Recommended:** Yes.\n\n**Caveats:** It is new."
 (cd "$W" && python3 "$S/ledger.py" fmt TD-033 TD-034 >"$TMP/err" 2>&1) || bad "fixture: $(cat "$TMP/err")"; push "$W"
 led step TD-033 --last-step "Turn the blue key."; rc=$?
-[ $rc -eq 0 ] && grep -qF "TD-033's step $GONE: Context (--context), Recommended (--context), Caveats (--context), Due (--due), Doer (--doer) are gone. Where one still holds, write the step again with the option beside it" "$TMP/err" \
+[ $rc -eq 0 ] && grep -qF "TD-033's step $GONE: Context (--context), Recommended (its words in --context), Caveats (its words in --context), Due (--due), Doer (--doer) are gone. Where one still holds, write the step again with the option beside it" "$TMP/err" \
   && ! grep -q "Context\|Recommended\|Caveats\|Due\|Doer" "$L/TD-033.md" && ok "step over a step names each part it dropped" || bad "step drops (rc=$rc): $(said)"
 reset
 led step TD-033 --step "Turn the blue key." --context "$TMP/ctx" --due "$DUE"; rc=$?
-[ $rc -eq 0 ] && grep -qF "$GONE: Recommended (--context), Caveats (--context), Doer (--doer) are gone." "$TMP/err" && ok "  ... and not one that was given" || bad "step gives some (rc=$rc): $(said)"
+[ $rc -eq 0 ] && grep -qF "$GONE: Recommended (its words in --context), Caveats (its words in --context), Doer (--doer) are gone." "$TMP/err" && ok "  ... and not one that was given" || bad "step gives some (rc=$rc): $(said)"
 reset
 led ask TD-034 --file "$TMP/q"; rc=$?
 [ $rc -eq 0 ] && grep -qF "TD-034's ask $GONE: Context (--file), Recommended (--file), Caveats (--file), Due (--due), Scope (--scope) are gone." "$TMP/err" \
   && ok "ask over a question does the same" || bad "ask drops (rc=$rc): $(said)"
+reset
+printf '**Ask:** Shall we ship it?\n' > "$TMP/qbare"; led ask TD-034 --file "$TMP/qbare" --due "$DUE" --scope wording; rc=$?
+[ $rc -eq 0 ] && grep "$GONE" "$TMP/err" | grep -qF "Lifts (--file), Answers (--file)" && ok "  ... its Lifts and Answers too" || bad "ask drops answers (rc=$rc): $(said)"
 reset
 led step TD-005 --last-step "Look at the page."; rc=$?
 [ $rc -eq 0 ] && grep -qF "$GONE: Lifts (--look), Answers (--look) are gone." "$TMP/err" && ok "a look written again as a plain step names --look" || bad "look drops (rc=$rc): $(said)"

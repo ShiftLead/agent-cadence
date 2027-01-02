@@ -57,8 +57,8 @@ LAST_HELP = "the step, one plain sentence; nothing is left after it, so Done arc
 SENTENCES = frozenset({"ask", "step", "last step"})   # what is asked: one takes another's place, so none is ever dropped
 
 GIVES = {   # the option that gives a part of a question or a step again; one with none has no place on what is written
-    "ask": {**dict.fromkeys(("Context", "Recommended", "Caveats", "Covers", "Lifts", "Answers"), "--file"), "Due": "--due", "Scope": "--scope"},
-    "step": {**dict.fromkeys(("Context", "Recommended", "Caveats"), "--context"), "Due": "--due", "Doer": "--doer"}}
+    "ask": {**dict.fromkeys(("Context", "Recommended", "Caveats", "Lifts", "Answers"), "--file"), "Due": "--due", "Scope": "--scope"},
+    "step": {"Context": "--context", **dict.fromkeys(("Recommended", "Caveats"), "its words in --context"), "Due": "--due", "Doer": "--doer"}}
 
 
 def session_name(given: str | None) -> str | None:
