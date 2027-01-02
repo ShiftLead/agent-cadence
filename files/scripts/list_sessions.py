@@ -735,7 +735,7 @@ def print_homes() -> None:
     """--homes: where past sessions are looked for, and each reason the answer may be short (TD-512)."""
     wanted = agent_sessions.wanted(default_repo())
     file = session_homes.listing()
-    print(f"{file.path}: {'there' if file.there else 'not there'}{f', written by {file.by}' if file.by else ''}")
+    print(f"{file.path}: {file.state}{f', written by {file.by}' if file.by else ''}")
     blind = [w[1:] for w in wanted if w.startswith("!")]
     for tool in agent_sessions.BACKENDS:
         homes = agent_sessions.past(tool)

@@ -113,7 +113,8 @@ rm "$F"; mkdir "$F"; grep -qF "claude transcripts: $F cannot be opened" <<< "$(w
 rmdir "$F"; ln -s "$TMP/gone" "$F"; grep -qF "claude transcripts: $F cannot be opened" <<< "$(why claude)" && ok "2 a link to nothing: cannot see" || bad "2 link: $(why claude)"
 rm "$F"; lists; if [ "$(id -u)" != 0 ]; then
     chmod 000 "$F"; grep -qF "claude transcripts: $F cannot be opened (Permission denied)" <<< "$(why claude)" && ok "2 a file nobody may read: cannot see" || bad "2 mode: $(why claude)"; chmod 644 "$F"
-    chmod 600 "$AGENT_CADENCE_REG_DIR"; grep -qF "claude transcripts: $F cannot be opened (Permission denied)" <<< "$(why claude)" && ok "2 a file in a directory that can only be listed: cannot see, never no file" || bad "2 dir mode: $(why claude)"; chmod 755 "$AGENT_CADENCE_REG_DIR"; fi
+    chmod 600 "$AGENT_CADENCE_REG_DIR"; grep -qF "claude transcripts: $F cannot be opened (Permission denied)" <<< "$(why claude)" && ok "2 a file in a directory that can only be listed: cannot see, never no file" || bad "2 dir mode: $(why claude)"
+    is "2 and --homes does not say that it is there" "$(homes | head -1)" "$F: cannot be opened"; chmod 755 "$AGENT_CADENCE_REG_DIR"; fi
 rm "$F"; mkfifo "$F"; o=$(CADENCE_AGENTS=claude PYTHONPATH="$S" timeout 20 python3 "$TMP/why.py" "$R" 2>&1); grep -qF "$F cannot be opened (it is no file)" <<< "$o" && ok "2 a pipe in its place is not waited on" || bad "2 pipe: $o"
 rm "$F"; lists
 is "2 an empty list says nothing" "$(why claude)" ""

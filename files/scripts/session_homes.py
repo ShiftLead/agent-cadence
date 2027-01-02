@@ -103,7 +103,7 @@ class Listing:
     """What the file says: `folders` are (tool, folder) for our tools and `unknown` for any other, and `faults` are
     (the tool it hides a home of, or None for every tool; the words)."""
     path: str
-    there: bool = False
+    state: str = "not there"   # or "there", or "cannot be opened", where it may not be there at all
     by: str = ""
     folders: list[tuple[str, str]] = field(default_factory=list)
     unknown: list[tuple[str, object]] = field(default_factory=list)
@@ -167,11 +167,13 @@ def listing() -> Listing:
     out = Listing(listing_path())
     if _gone(out.path):
         return out
-    out.there = True
+    out.state = "cannot be opened"
     try:
         if not stat.S_ISREG(os.stat(out.path).st_mode):   # never opened: a pipe would be waited on
             raise OSError("it is no file")
-        data = read_json(Path(out.path).read_text(encoding="utf-8"))
+        text = Path(out.path).read_bytes()
+        out.state = "there"
+        data = read_json(text.decode("utf-8"))
     except OSError as e:
         out.faults.append((None, f"{out.path} cannot be opened ({e.strerror or e})"))
         return out
@@ -229,7 +231,7 @@ class Homes:
 
     def add(self, where: str, home: Path) -> None:
         """Take in a home: one that another name has brought in already, by a link too, gets this name beside it."""
-        self.asked_for = self.asked_for or where in (VARIABLE[self.tool], LISTED, SETTING)
+        self.asked_for = self.asked_for or where in (VARIABLE[self.tool], LISTED)
         real = os.path.realpath(home)
         for h in self.homes:
             if os.path.realpath(h.path) == real:
