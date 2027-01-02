@@ -729,7 +729,7 @@ class _Run:
 
     def __init__(self, job: _Job) -> None:
         self.job = job
-        # TD-210: a stop becomes an exit, so execute()'s `finally` removes the worktree; a signal the caller
+        # TD-210: a stop becomes an exit, so go()'s `finally` removes the worktree; a signal the caller
         # already ignores (`nohup`) stays ignored, and each is restored as it was once the worktree is gone
         self.stops = Stops()
         self.saved = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
@@ -756,8 +756,9 @@ class _Run:
         for sig, was in self.saved.items():
             signal.signal(sig, was)
 
-    def prepare(self, since: float | None) -> bool:
-        """Wait for a slot and make the directory of the clean worktree; False, having said why, when the run is no longer wanted."""
+    def go(self, since: float | None) -> bool:
+        """Wait for a slot, run the command in a clean worktree at the commit, and remove that; False, having said why, when
+        nothing ran. The two `try` blocks stand back to back: a stop between them would leave the directory behind."""
         try:
             self._take_slot(since)
             if self._overtaken():
@@ -766,6 +767,17 @@ class _Run:
         except BaseException as e:   # stopped, or no clean worktree to be made: it waited and ran nothing
             self.use.finish("stopped" if _stopped(e) else self.ended)
             raise
+        try:
+            if not self._check_out():
+                return False
+            self._command()
+        except (SystemExit, KeyboardInterrupt):
+            self.ended = "stopped"
+            self.use.end(self.ended)   # before the cleanup below, which is no part of the run
+            raise
+        finally:
+            self.stops.ending = True   # first: a second signal must not cut the cleanup short
+            self._clean_up()
         return True
 
     def _take_slot(self, since: float | None) -> None:
@@ -822,21 +834,6 @@ class _Run:
                   f"{tempfile.gettempdir()}", file=sys.stderr)
             self.tmp = tempfile.mkdtemp(prefix=prefix)
         self.wt, self.note, self.result = Path(self.tmp) / "head", Path(self.tmp) / "note", Path(self.tmp) / "result"
-
-    def execute(self) -> bool:
-        """Run the command in a clean worktree at the commit, and remove that; False, having said why, when there is no worktree."""
-        try:
-            if not self._check_out():
-                return False
-            self._command()
-        except (SystemExit, KeyboardInterrupt):
-            self.ended = "stopped"
-            self.use.end(self.ended)   # before the cleanup below, which is no part of the run
-            raise
-        finally:
-            self.stops.ending = True   # first: a second signal must not cut the cleanup short
-            self._clean_up()
-        return True
 
     def _check_out(self) -> bool:
         if self.far is not None:
@@ -901,7 +898,7 @@ class _Run:
                 raise
             _kill_group(p)
             p.wait()
-            self.use.end("stopped" if _stopped(e) else None)   # before the cleanup in execute()
+            self.use.end("stopped" if _stopped(e) else None)   # before the cleanup in go()
             raise
         self.took = time.monotonic() - t0
         if self.said and self.said["note"]:
@@ -1026,7 +1023,7 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:
     except _Ended as e:
         return e.rc
     run = _Run(job)
-    if not run.prepare(since) or not run.execute():
+    if not run.go(since):
         return 2
     if run.timed_out:
         return 124
