@@ -356,7 +356,7 @@ out=$(cd "$TMP" && PATH="$TMP/lbin:$NOLAUNCH" CLAUDE_PROJECT_DIR="$SB" bash -c "
 # by itself and hides a path that could not be printed.
 NOSCAN=$(printf '%s\n' "${PATH//:/$'\n'}" | while read -r d; do [ -n "$d" ] && [ ! -e "$d/betterleaks" ] && echo "$d"; done | paste -sd: -)
 told() {   # told <repo>: what a session start there says, the repo's path and the scratch disk's lines left out
-    local r="$1" o="$TMP/told.git" i
+    local r="$1" o="$1.git" i
     rm -rf "$o"; git init -q --bare -b main "$o"; git init -q -b main "$r"; mkdir -p "$r/docs"
     printf '# Board\n\n## Needs the user\n\n- [ ] %s (session n/a) — item-of-told. Due: %s.\n' "$(date -d '3 days ago' +%F)" "$(date -d yesterday +%F)" > "$r/docs/user_attention.md"
     git -C "$r" add -A; c() { git -C "$r" -c user.email=t@t -c user.name=t commit -q "$@"; }
@@ -375,6 +375,8 @@ for w in "${words[@]}"; do grep -aqF "$w" <<< "$plain" || miss="$miss [$w]"; don
 $plain"
 ! grep -aq Traceback <<< "$odd" && [ "$odd" = "$plain" ] && ok "TD-551 a repo whose name is not UTF-8 is told the same" || bad "told odd:
 $(diff <(echo "$plain") <(echo "$odd"))"
+(cd "$TMP/told-plain" && python3 "$DC/files/scripts/nudge_user_attention.py" --report --due-only >&- 2>"$TMP/closed") \
+  && ok "TD-551 the report ends well with its output closed" || bad "told, closed: $(cat "$TMP/closed")"
 # and where git refuses such a repo, its own words hold the path
 said=$(cd "$TMP/told-odd"$'\xff' && GIT_TEST_ASSUME_DIFFERENT_OWNER=1 PYTHONIOENCODING=utf-8:strict python3 "$DC/files/scripts/cadence_changes.py" --hook 2>&1)
 grep -aq "check did not run: fatal: detected dubious ownership.*told-odd" <<< "$said" && ! grep -aq Traceback <<< "$said" \

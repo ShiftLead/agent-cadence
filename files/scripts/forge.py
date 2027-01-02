@@ -182,7 +182,7 @@ def _origin_url(root: "Path | str") -> str:
     """Origin's URL as git gives it; "" when there is none, or git cannot say."""
     try:
         r = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"],
-                           check=False, capture_output=True, text=True, timeout=10)
+                           check=False, capture_output=True, text=True, errors="surrogateescape", timeout=10)  # it can be a path, which need not be UTF-8 (TD-551)
     except (OSError, subprocess.SubprocessError):
         return ""
     return r.stdout.strip() if r.returncode == 0 else ""
