@@ -19,7 +19,7 @@ the rules for text a person reads (``person_text.py``, the names from the ledger
 under, origin's ledger as the gate's base, and what is printed.
 
 ``ask`` and ``step`` write the gate whole: what an earlier question or step had and this one does not give is gone, but
-for the ``**Covers:**`` of a question, and each part that went is named. ``answer`` is the person's own: it is refused to
+for the ``**Covers:**`` of a question, and each section or field that went is named. ``answer`` is the person's own: it is refused to
 any session but one they started and drive (``agent_sessions.person_session_refusal()``, cadence.md §2.4.7), before the ledger is read. ``applied`` takes
 off a gate whose answer a session has acted on, ``found`` a step a session has found done. ``answer`` and ``found`` archive
 the entry after a last step: where it holds no *What was done* (cadence.md §2.8) they say so, with the commands that add it.
@@ -55,6 +55,10 @@ QUESTION_HELP = ("the question from a file, or - for stdin: **Ask:** (one line, 
 STEP_HELP = "the step, one plain sentence; work is left on the entry after it"
 LAST_HELP = "the step, one plain sentence; nothing is left after it, so Done archives the entry"
 SENTENCES = frozenset({"ask", "step", "last step"})   # what is asked: one takes another's place, so none is ever dropped
+
+GIVES = {   # the option that gives a part of a question or a step again; one with none has no place on what is written
+    "ask": {**dict.fromkeys(("Context", "Recommended", "Caveats", "Covers", "Lifts", "Answers"), "--file"), "Due": "--due", "Scope": "--scope"},
+    "step": {**dict.fromkeys(("Context", "Recommended", "Caveats"), "--context"), "Due": "--due", "Doer": "--doer"}}
 
 
 def session_name(given: str | None) -> str | None:
@@ -154,10 +158,13 @@ def write_asked(w: L._Writer, led: LBL.Ledger, plan: LBL.Plan, tid: str) -> int:
     gone = dropped(led.files[path], after, bool(plan.info.get("released"))) if after is not None else []
     code = write(w, led, plan)
     if code == 0 and gone:
-        no_option = [n for n in gone if w.cmd == "step" and n in ("Recommended", "Caveats")]
-        w.say(w.cmd, f"check — {tid}'s {w.cmd} is written whole, and this call did not give what stood there: {', '.join(gone)} "
-                     f"{'is' if len(gone) == 1 else 'are'} gone. Where one still holds, write the {w.cmd} again with it"
-                     + (f" ({' and '.join(no_option)}: in the --context, since a step takes none)" if no_option else ""), 0)
+        gives = dict(GIVES[w.cmd])
+        if w.cmd == "step" and "ask" not in {*LB._sections_of(led.files[path]), *LB.entries(led.files[path])[0]["fields"]}:
+            gives |= {"Lifts": "--look", "Answers": "--look"}   # an earlier look's; an earlier question's have no place on a step
+        named = [f"{n} ({gives[n]})" if n in gives else n for n in gone]
+        w.say(w.cmd, f"check — {tid}'s {w.cmd} is written whole, and this call did not give what stood there: {', '.join(named)} "
+                     f"{'is' if len(gone) == 1 else 'are'} gone."
+                     + (f" Where one still holds, write the {w.cmd} again with the option beside it" if gives.keys() & set(gone) else ""), 0)
     return code
 
 
@@ -238,7 +245,7 @@ def not_the_person() -> int:
 
 def ask(argv: list[str]) -> int:
     ap = _parser("ask", "ask the person a question on an open entry, in one write: the gate, the question and all it "
-                        "comes with, an earlier question replaced whole, each part of it that is not given again named (a "
+                        "comes with, an earlier question replaced whole, each section or field of it that is not given again named (a "
                         "repo at Ledgerboard: 4). Refused beside a step, or another person's question, that has no answer yet, and for a person the ledger's People: does not list")
     ap.add_argument("--file", required=True, metavar="FILE", help=QUESTION_HELP)
     ap.add_argument("--scope", metavar="WORD", help="the scope a delegate may answer it under; without it no delegate may")

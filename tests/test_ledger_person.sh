@@ -128,16 +128,28 @@ entry m TD-033 "$ST\n**Due:** $DUE\n**Doer:** team ops" "**Step:** Turn the key.
 entry m TD-034 "$D\n**Due:** $DUE\n**Scope:** wording" "$Q\n\n**Context:** The red one.\n\n**Recommended:** Yes.\n\n**Caveats:** It is new."
 (cd "$W" && python3 "$S/ledger.py" fmt TD-033 TD-034 >"$TMP/err" 2>&1) || bad "fixture: $(cat "$TMP/err")"; push "$W"
 led step TD-033 --last-step "Turn the blue key."; rc=$?
-[ $rc -eq 0 ] && grep -qF "TD-033's step $GONE: Context, Recommended, Caveats, Due, Doer are gone." "$TMP/err" && grep -q "Recommended and Caveats: in the --context" "$TMP/err" \
+[ $rc -eq 0 ] && grep -qF "TD-033's step $GONE: Context (--context), Recommended (--context), Caveats (--context), Due (--due), Doer (--doer) are gone. Where one still holds, write the step again with the option beside it" "$TMP/err" \
   && ! grep -q "Context\|Recommended\|Caveats\|Due\|Doer" "$L/TD-033.md" && ok "step over a step names each part it dropped" || bad "step drops (rc=$rc): $(said)"
 reset
 led step TD-033 --step "Turn the blue key." --context "$TMP/ctx" --due "$DUE"; rc=$?
-[ $rc -eq 0 ] && grep -qF "$GONE: Recommended, Caveats, Doer are gone." "$TMP/err" && ok "  ... and not one that was given" || bad "step gives some (rc=$rc): $(said)"
+[ $rc -eq 0 ] && grep -qF "$GONE: Recommended (--context), Caveats (--context), Doer (--doer) are gone." "$TMP/err" && ok "  ... and not one that was given" || bad "step gives some (rc=$rc): $(said)"
 reset
 led ask TD-034 --file "$TMP/q"; rc=$?
-[ $rc -eq 0 ] && grep -qF "TD-034's ask $GONE: Context, Recommended, Caveats, Due, Scope are gone." "$TMP/err" && ! grep -q "in the --context" "$TMP/err" \
+[ $rc -eq 0 ] && grep -qF "TD-034's ask $GONE: Context (--file), Recommended (--file), Caveats (--file), Due (--due), Scope (--scope) are gone." "$TMP/err" \
   && ok "ask over a question does the same" || bad "ask drops (rc=$rc): $(said)"
 reset
+led step TD-005 --last-step "Look at the page."; rc=$?
+[ $rc -eq 0 ] && grep -qF "$GONE: Lifts (--look), Answers (--look) are gone." "$TMP/err" && ok "a look written again as a plain step names --look" || bad "look drops (rc=$rc): $(said)"
+reset
+led step TD-006 --step "Turn the key." --session s-1; rc=$?
+[ $rc -eq 0 ] && grep -q "$GONE: Lifts, Answers are gone\.$" "$TMP/err" && ok "  ... and a step in an answered question's place offers no option it has not" || bad "question drops (rc=$rc): $(said)"
+reset
+led step TD-010 --step "Turn the key." --session s-1; rc=$?
+[ $rc -eq 0 ] && grep -q "no longer holds TD-011, TD-012" "$TMP/err" && grep "$GONE" "$TMP/err" | grep -qv "Covers" && ok "a Covers whose parts the write lets go is said once" || bad "covers released (rc=$rc): $(said)"
+reset
+entry m TD-035 "$D" "$Q\n\n**Covers:** TD-013\n\n$ANSWERED"; push "$W"; led step TD-035 --step "Turn the key." --session s-1; rc=$?
+[ $rc -eq 0 ] && grep "$GONE" "$TMP/err" | grep -q "Covers" && ok "  ... and one that let nothing go is named" || bad "covers dead (rc=$rc): $(said)"
+reset; git -C "$W" rm -q docs/ledger/TD-035.md; push "$W"
 printf '%b\n\n**Context:** Blue.\n\n**Recommended:** Yes.\n\n**Caveats:** None.\n' "$Q" > "$TMP/qfull"
 for c in "step TD-003 --last-step Turn.it." "step TD-001 --step Turn.it." "ask TD-034 --file $TMP/qfull --due $DUE --scope wording" "ask TD-020 --file $TMP/q"; do
   # shellcheck disable=SC2086  # the words are split on purpose
@@ -247,6 +259,9 @@ road() {
 START=$(git -C "$W" rev-parse HEAD)
 road "found on a last step" "this same pull request" found TD-004 --why "turned" --session s-1
 road "  with --ledger, found" "this same pull request" found TD-004 --why "turned" --session s-1 --ledger "$L"
+led found TD-004 --why "turned" --session s-1 --ledger "$L"
+[ "$(grep "$NODONE" "$TMP/err" | grep -oF -- " --ledger $L\`" | wc -l)" -eq 2 ] && ok "  ... and both commands carry the --ledger that was given" || bad "road ledger: $(said)"
+reset
 road "answer on a last step" "never in this answer's" answer TD-004 Done
 led answer TD-004 Done
 (cd "$W" && PYTHONPATH="$S" python3 - "$START" <<'PY') >"$TMP/out" 2>&1 && ok "an answer's pull request still passes with no review" || bad "answer verdict: $(cat "$TMP/out")"
