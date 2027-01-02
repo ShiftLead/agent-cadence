@@ -143,7 +143,8 @@ refused; 2 a usage error, an unknown id, a v1 ledger, or no ledger at all; 4 a w
 archived or reopened form, ``relink()`` for the other directory, then ``git mv`` (a rename for a file git
 does not track), the move and its edit staged. ``archive --what-was-done FILE|-`` writes the entry's *What was done*
 section (cadence.md §2.8) and the Log line *what was done written* in the same write (TD-431), as ``found``'s does for a last
-step (TD-548). A parent with an open part is refused; a link to the moved file from another file is named, never rewritten. ``renumber TD-old [TD-new]`` takes the new id from
+step (TD-548); beside ``--superseded-by`` it is for an entry part of which was built (TD-521).
+A parent with an open part is refused; a link to the moved file from another file is named, never rewritten. ``renumber TD-old [TD-new]`` takes the new id from
 the counter (``TD-new``: one a take gave, else ``--claim``ed) and writes through ledgerboard's ``plan_renumber()``
 (TD-188): it moves the file, writes the take's nonce as ``Id take``, rewrites every Blocked by, Part of and
 Log ``while`` naming it, its rank line and the ledger's links to it, and lists the references in prose — here,
@@ -3171,7 +3172,8 @@ def _move_parser(cmd: str) -> argparse.ArgumentParser:
         ap.add_argument("--pr", type=int, help="the PR that resolved it, as the forge numbered it")
         ap.add_argument("--pointer", help="where the lasting content now lives (a doc, test or code)")
         ap.add_argument("--as-is", action="store_true", help="keep the Fix, with the Resolved line after it")
-        done_flag(ap, "not with --superseded-by or --dropped")
+        done_flag(ap, "with --superseded-by only where part of the entry was built, its Not done: naming the entry that "
+                      "holds the rest; not with --dropped")
         how = ap.add_mutually_exclusive_group()
         how.add_argument("--superseded-by", metavar="TD-n", help="archive as superseded by that entry, Why and Fix kept")
         how.add_argument("--dropped", action="store_true",
@@ -3229,8 +3231,8 @@ def move(cmd: str, argv: list[str]) -> int:
     a.id = _shaped(ap, a.id)
     done = None
     if cmd == "archive":
-        if a.what_was_done is not None and (a.dropped or a.superseded_by is not None):
-            ap.error("--what-was-done says what a Resolved entry changed: not with --dropped or --superseded-by")
+        if a.what_was_done is not None and a.dropped:
+            ap.error("--what-was-done says what was built under the entry: not with --dropped")
         done = done_text(ap, a.what_was_done)
     w = _Writer.open(cmd, a.ledger)
     if isinstance(w, int):
