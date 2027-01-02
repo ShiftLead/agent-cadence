@@ -1110,9 +1110,10 @@ def actions_warnings(root: str | None, default: str, precheck_set: bool) -> list
     listed = git(["ls-files", "-z", "--", ".github/workflows"], cwd=root) or ""
     for rel in sorted(p for p in listed.split("\0") if p.endswith((".yml", ".yaml"))):
         try:
-            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+            # a byte that is not UTF-8, in a comment or a name, hides no trigger (TD-558)
+            with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
-        except (OSError, UnicodeDecodeError):
+        except OSError:
             continue
         evs = gating_events(workflow_triggers(text) or {}, default, fork_only(text))
         if evs:
@@ -1197,7 +1198,10 @@ def head_workflows(root: str | None, sha: str, default: str | None = None, head_
         and git(["merge-base", "--is-ancestor", sha, f"origin/{default}"], cwd=root) is None
     found = []
     for rel in sorted(p for p in listed.split("\0") if p.endswith((".yml", ".yaml"))):
-        text = git(["show", f"{sha}:{rel}"], cwd=root)
+        try:
+            text = git(["show", f"{sha}:{rel}"], cwd=root)
+        except UnicodeDecodeError:
+            text = None   # no text to judge, so it is listed (TD-558)
         trig = None if text is None else workflow_triggers(text)
         if text is None or trig is None:
             found.append(rel)
