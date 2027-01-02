@@ -243,6 +243,12 @@ printf '## TD-004: entry 4\n\n**Priority:** Low\n**Status:** Resolved %s\n\n**Wh
   && ! grep -q 'what was done written' "$A5/TD-005.md" \
   && ok "with no option the archived file is as it was, a section it held kept" || bad "no option (rc=$r4 $r5): $(cat "$A5/TD-004.md" "$A5/TD-005.md")"
 # beside --superseded-by (TD-521): an entry split after part of it was built; the Why and Fix stay, and no Resolved line is written
+l5 reopen TD-002 --why "split" >/dev/null 2>&1; cp "$L5/TD-002.md" "$TMP/td2"
+l5 archive TD-002 --why x --superseded-by TD-002 --what-was-done "$TMP/done.md" >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -eq 1 ] && grep -q 'nothing was written' "$TMP/err" && cmp -s "$L5/TD-002.md" "$TMP/td2" && [ ! -e "$A5/TD-002.md" ] \
+  && ok "an archive refused for its successor leaves no summary on the open entry" || bad "refused successor (rc=$rc): $(cat "$TMP/err")"
+l5 archive --help | tr -s ' \n' ' ' | grep -qF 'with --superseded-by only where part of the entry was built' \
+  && ok "archive --help says which superseded entry takes a summary" || bad "help: $(l5 archive --help)"
 l5 reopen TD-001 --why "split" >/dev/null 2>&1; l5 reopen TD-004 --why "the rest" >/dev/null 2>&1
 l5 edit TD-001 --section Fix --from - <<< "do it." >/dev/null 2>&1
 l5 archive TD-001 --why "the first part" --superseded-by TD-004 --what-was-done "$TMP/done.md" >/dev/null 2>"$TMP/err"; rc=$?
