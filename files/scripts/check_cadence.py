@@ -491,8 +491,8 @@ class GhError(Exception):
 def run(cmd: list[str], cwd: str | None = None, env: Mapping[str, str] | None = None) -> str:
     try:
         p = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, timeout=60, check=False, env=env
-        )
+            cmd, cwd=cwd, capture_output=True, text=True, errors="surrogateescape", timeout=60, check=False, env=env
+        )   # git's output can name a path, which need not be UTF-8 (TD-551)
     except FileNotFoundError:
         raise GhError(f"{cmd[0]} not installed") from None
     except subprocess.TimeoutExpired:

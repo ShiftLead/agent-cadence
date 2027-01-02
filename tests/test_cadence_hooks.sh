@@ -350,5 +350,35 @@ rm -rf "$HM/docs/cadence.toml" "$HM/scripts"
 out=$(cd "$TMP" && PATH="$TMP/lbin:$NOLAUNCH" CLAUDE_PROJECT_DIR="$SB" bash -c "$sline" </dev/null); rc=$?
 [ $rc -eq 0 ] && [ -z "$out" ] && ok "sibling line, a home with neither pin nor runner: silent, exit 0" || bad "sibling no home rc=$rc: $out"
 
+# --- 10) TD-551: in a repo whose name holds a byte that is not UTF-8, the real children say what they say in a plain one: an
+# item due on its board, what check_secrets.py has of a missing scanner (here that the board is of an older form), a branch
+# behind origin, a cadence change not seen. The output's encoding is strict, since in the C.UTF-8 locale Python prints any byte
+# by itself and hides a path that could not be printed.
+NOSCAN=$(printf '%s\n' "${PATH//:/$'\n'}" | while read -r d; do [ -n "$d" ] && [ ! -e "$d/betterleaks" ] && echo "$d"; done | paste -sd: -)
+told() {   # told <repo>: what a session start there says, the repo's path and the scratch disk's lines left out
+    local r="$1" o="$TMP/told.git" i
+    rm -rf "$o"; git init -q --bare -b main "$o"; git init -q -b main "$r"; mkdir -p "$r/docs"
+    printf '# Board\n\n## Needs the user\n\n- [ ] %s (session n/a) — item-of-told. Due: %s.\n' "$(date -d '3 days ago' +%F)" "$(date -d yesterday +%F)" > "$r/docs/user_attention.md"
+    git -C "$r" add -A; c() { git -C "$r" -c user.email=t@t -c user.name=t commit -q "$@"; }
+    c -m one; git -C "$r" checkout -q -b topic; c --allow-empty -m work; git -C "$r" checkout -q main
+    printf '# Changes\n\n## %s — A change of told\n\nDo it.\n' "$(date +%F)" > "$r/docs/cadence-changes.md"; git -C "$r" add -A; c -m change
+    for i in $(seq 1 20); do c --allow-empty -m "$i"; done
+    git -C "$r" remote add origin "$o"; git -C "$r" push -q origin main; git -C "$r" checkout -q topic
+    ( cd "$r" && env PATH="$NOSCAN" CLAUDE_PROJECT_DIR="$r" XDG_CONFIG_HOME="$TMP/told-cfg" AGENT_CADENCE_REG_DIR="$TMP/told-reg" PYTHONIOENCODING=utf-8:strict CLAUDE_CODE_REMOTE= \
+        "$SCRIPT" --session-start < /dev/null 2>&1 ) | LC_ALL=C sed "s/told-[a-z]*\(\xff\|?\)\{0,1\}/REPO/g" | grep -av "inodes"
+}
+plain=$(told "$TMP/told-plain"); odd=$(told "$TMP/told-odd"$'\xff'); miss=""
+words=("item-of-told" "about betterleaks on this machine" "commits past" "A change of told")
+{ [ -e /.dockerenv ] || [ -e /run/.containerenv ]; } && unset 'words[1]'   # nothing is said of the scanner in a container
+for w in "${words[@]}"; do grep -aqF "$w" <<< "$plain" || miss="$miss [$w]"; done
+[ -z "$miss" ] && ok "TD-551 a plain repo's session start says what each of the checks finds" || bad "told plain, not said:$miss
+$plain"
+! grep -aq Traceback <<< "$odd" && [ "$odd" = "$plain" ] && ok "TD-551 a repo whose name is not UTF-8 is told the same" || bad "told odd:
+$(diff <(echo "$plain") <(echo "$odd"))"
+# and where git refuses such a repo, its own words hold the path
+said=$(cd "$TMP/told-odd"$'\xff' && GIT_TEST_ASSUME_DIFFERENT_OWNER=1 PYTHONIOENCODING=utf-8:strict python3 "$DC/files/scripts/cadence_changes.py" --hook 2>&1)
+grep -aq "check did not run: fatal: detected dubious ownership.*told-odd" <<< "$said" && ! grep -aq Traceback <<< "$said" \
+  && ok "TD-551 a repo whose name is not UTF-8 and that git refuses: one line says why" || bad "told, refused: $said"
+
 echo "$PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

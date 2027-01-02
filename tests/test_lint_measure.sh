@@ -75,4 +75,15 @@ repo; put src/b.py <<< 'import os'; printf '# coding: latin-1\nX = "\xe9"\n' | p
 put docs/lint-baseline.json <<< "{\"tools\": {\"ruff\": \"$VER\"}}"; run --fix-stale; [ "$rc" = 0 ] && says "warning: src/a.py, src/link.py: cannot be read" && ok "4g --fix-stale names what it could not read" || bad "4g"
 conf 'tiers = "all"'; run --baseline; run; [ "$rc" = 1 ] && [ "$(grep -c '^src/a.py:.*E902' <<< "$out")" = 1 ] && ok "4f a run with the format tier on reports it once" || bad "4f"
 
+# 8. TD-551: a path that is not UTF-8, which no lint tool can name: nothing is counted, and every run says so and fails
+odd=$'\xff'; typed='def f(a: int) -> int:\n    return a\n'
+repo; printf "$typed" | put src/a.py; run --measure; [ "$rc" = 0 ] && says "typed share: 1 of 1" && ok "8 the same file in a plain repo is counted" || bad "8"
+mv "$R" "$TMP/odd$odd"; R="$TMP/odd$odd"
+for a in "--measure" "--measure src" "" "--baseline" "--next" "--args"; do
+  out=$(PYTHONIOENCODING=utf-8:strict python3 "$LINT" --repo "$R" $a 2>&1); rc=$?
+  [ "$rc" = 2 ] && says "this path is not UTF-8" && ! says "typed share" && ! says Traceback && ok "8a a repo's own path, '$a'" || bad "8a '$a'"
+done
+repo; printf "$typed" | put "src$odd/a.py"; for a in "--measure" ""; do run $a; [ "$rc" = 2 ] && says "/a.py: this path is not UTF-8" && ok "8b a folder's in a plain repo, '$a'" || bad "8b '$a'"; done
+repo; printf "$typed" | put $'src\xef\xbf\xbd/a.py'; run --measure; [ "$rc" = 0 ] && says "typed share: 1 of 1" && ok "8c a name that holds U+FFFD itself is UTF-8, and is read" || bad "8c"
+
 finish
