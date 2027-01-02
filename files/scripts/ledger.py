@@ -296,14 +296,15 @@ RESOLVED_RE = re.compile(r"^\*\*Resolved:\*\*\s*(\d{4}-\d{2}-\d{2})", re.M)   # 
 GIT_TIMEOUT = float(os.environ.get("LEDGER_GIT_TIMEOUT", "10"))  # s per git call into another clone; tests shorten it
 
 
-def _git(root: Path, *args: str) -> str | None:
+def _git(root: Path, *args: str, errors: str = "replace") -> str | None:
     """stdout of one git call in another clone, or None on any failure — a timeout included, so one
-    hung roster repo leaves its items unresolved (blocked, flagged) instead of failing the run."""
+    hung roster repo leaves its items unresolved (blocked, flagged) instead of failing the run.
+    ``errors``: how a byte that is no UTF-8 is read; ``surrogateescape`` keeps it, for a name given back to git."""
     try:
         r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, timeout=GIT_TIMEOUT, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return r.stdout.decode("utf-8", errors="replace") if r.returncode == 0 else None
+    return r.stdout.decode("utf-8", errors=errors) if r.returncode == 0 else None
 
 
 def fs_io() -> tuple[LB.Ls, LB.Read]:
@@ -376,8 +377,9 @@ def _read_beside(root: Path, blobs: Mapping[str, str], cache: dict[str, str | No
 def git_io(root: Path, ref: str, under: str = "") -> tuple[LB.Ls, LB.Read] | None:
     """(ls, read) over the tree at ``ref`` in ``root`` (paths relative to its top), or None when the
     tree cannot be listed: one ``git ls-tree`` of ``under``, and a read fetches every blob of the read
-    file's directory in one ``git cat-file --batch``. Newlines read as ``read_text()`` gives them."""
-    out = _git(root, "ls-tree", "-r", "-z", "--full-tree", ref, *([under] if under else []))
+    file's directory in one ``git cat-file --batch``. Newlines read as ``read_text()`` gives them. A name that is
+    not UTF-8 keeps its bytes, as ``fs_io()`` and check_cadence.py's listings have it (TD-555)."""
+    out = _git(root, "ls-tree", "-r", "-z", "--full-tree", ref, *([under] if under else []), errors="surrogateescape")
     if out is None:
         return None
     blobs: dict[str, str] = {}
@@ -3793,6 +3795,7 @@ def _default_ledger(io: tuple[LB.Ls, LB.Read]) -> Path:
 @LB.prefixed(())   # what a command reads of its ledger's prefixes (I.speak()) ends with it
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    N.lossy_stdout()
     if argv and argv[0] in COMMANDS:
         return COMMANDS[argv[0]](argv[1:])
     if argv[:1] in PERSON_COMMANDS:
