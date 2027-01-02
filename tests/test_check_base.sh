@@ -130,7 +130,49 @@ PY
 )
 [ "$chk" = ok ] && ok "the patch-ids of main's commits are read over a latin-1 file as over a UTF-8 one, and a git that fails is no answer (TD-552)" || bad "many commits: $chk"
 
-# --- 9) no origin/<default> at all: silent, exit 0
+# --- 9) a file whose NAME is not UTF-8 (TD-553): the same lines as for a plain name. The file system must take such a name.
+odd=$(printf 'caf\351')
+if ( : > "$TMP/$odd" ) 2>/dev/null && [ -e "$TMP/$odd" ]; then
+  named() {  # $1 a topic name, $2 the file's name: what the hook says once landed, and once main has edited the file since
+      main_commit "$2" "$(ten old old)\n" "main adds a file for $1"
+      g checkout -q -b "$1" origin/main; ten mine old > "$R/$2"; g commit -qam "$1"
+      land "$1"; run --hook
+      main_commit "$2" "$(ten mine theirs)\n" "main edits the file of $1 again"; run --hook
+  }
+  plain=$(named name-plain cafe.txt | sed 's/name-plain/TOPIC/g'); latin1=$(named name-latin1 "$odd.txt" | sed 's/name-latin1/TOPIC/g')
+  grep -q "this branch (TOPIC) has LANDED on origin/main (its files match, by content)" <<< "$plain" \
+    && grep -q "this branch (TOPIC) has LANDED on origin/main (main has edited its files since)" <<< "$plain" && [ "$latin1" = "$plain" ] \
+    && ok "a branch that changes a file whose name is not UTF-8, landed and then edited on main: the same lines as for a plain name (TD-553)" \
+    || bad "odd name: $latin1 / plain: $plain"
+  # Main's listing alone: the branch's own listing would fail first.
+  chk=$( cd "$R" && python3 - "$DC/files/scripts" "$odd.txt" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+base = C.git(["merge-base", "origin/main", "name-latin1"]).strip()
+ids = C._main_patch_ids(".", base, "origin/main", [sys.argv[2]])
+assert ids is not None and len(ids) == 2, ids   # the squash, and main's later edit
+try:
+    C.git(["show", "enc-latin1:enc-latin1.txt"])
+except UnicodeDecodeError:
+    print("ok")   # a file's text is still read strictly
+PY
+)
+  [ "$chk" = ok ] && ok "main's commits are listed by such a name, and a file's text is still read strictly (TD-553)" || bad "main's listing: $chk"
+  if git merge-tree -h 2>&1 | grep -q -- '--write-tree'; then
+    g checkout -q -b name-clash origin/main; ten MINE old > "$R/$odd.txt"; g commit -qam clash
+    main_commit "$odd.txt" "$(ten THEIRS old)\n" "main edits the same line of it"
+    g config core.quotePath false; out=$(run --hook); g config --unset core.quotePath
+    grep -qF "merging name-clash into origin/main now would CONFLICT (caf?.txt)" <<< "$out" && ! grep -q Traceback <<< "$out" \
+      && ok "a conflict in such a file is named under core.quotePath = false (TD-553)" || bad "odd conflict: $out"
+  else
+    echo "SKIP: git $(git --version) has no merge-tree --write-tree"
+  fi
+else
+  echo "SKIP: this file system takes no file name that is not UTF-8"
+fi
+
+# --- 10) no origin/<default> at all: silent, exit 0
 N="$TMP/noorigin"; git init -q -b main "$N"; git -C "$N" -c user.email=t@t -c user.name=t commit -q --allow-empty -m r
 git -C "$N" checkout -q -b x
 out=$( cd "$N" && python3 "$SCRIPT" --hook 2>&1 ); rc=$?

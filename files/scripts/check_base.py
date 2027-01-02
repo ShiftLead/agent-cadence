@@ -33,6 +33,7 @@ origin/<default> does not exist. Always exits 0 — a detector, never a gate (ca
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -57,7 +58,7 @@ def _its_pr(root: str, branch: str) -> str:
 def _would_conflict(root: str, branch: str, ref: str) -> str | None:
     """The line that merging this branch into `ref` now would conflict, or None."""
     p = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", ref, "HEAD"],
-                       cwd=root, capture_output=True, text=True, check=False)
+                       cwd=root, capture_output=True, text=True, errors="surrogateescape", check=False)   # a file's name need not be UTF-8 (TD-553)
     # 0 clean, 1 conflicts; anything else is merge-tree failing (or a git before 2.38
     # without --write-tree) — not evidence of a conflict, so nothing is said.
     if p.returncode != 1:
@@ -129,6 +130,9 @@ def facts(root: str) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     hook = "--hook" in argv
+    # what cannot be printed, as a byte of a file's name that is not UTF-8, is a ?, and stops no line (TD-553)
+    if isinstance(sys.stdout, io.TextIOWrapper):  # not None, where the caller closed it, nor a caller's StringIO
+        sys.stdout.reconfigure(errors="replace")
     root = (git(["rev-parse", "--show-toplevel"], cwd=os.environ.get("CLAUDE_PROJECT_DIR") or None) or "").strip()
     lines = facts(root) if root else []
     for line in lines:

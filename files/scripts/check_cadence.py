@@ -421,6 +421,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import functools
+import io
 import itertools
 import json
 import os
@@ -530,8 +531,9 @@ GIT_ENV = {
 
 
 def git(args: list[str], cwd: str | None = None) -> str | None:
-    # rev-parse can name a path, which need not be UTF-8 (TD-551); a file's text stays strict, since _show() tells by it what is no text
-    errors = "surrogateescape" if args[0] == "rev-parse" else "strict"
+    # rev-parse can name a path, and `-z` is given here only to list file names, and neither need be UTF-8 (TD-551, TD-553).
+    # A file's text stays strict, since _show() tells by it what is no text.
+    errors = "surrogateescape" if args[0] == "rev-parse" or "-z" in args else "strict"
     try:
         return run(["git", *args], cwd=cwd, env=GIT_ENV, errors=errors)
     except GhError:
@@ -5004,6 +5006,9 @@ def _print_report(args: argparse.Namespace, results: list[dict[str, Any]], overa
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    # what cannot be printed, as a byte of a file's name that is not UTF-8, is a ?, and stops no report (TD-553)
+    if isinstance(sys.stdout, io.TextIOWrapper):  # not None, where the caller closed it, nor a caller's StringIO
+        sys.stdout.reconfigure(errors="replace")
     global HOST_CONFIG  # noqa: PLW0603 — one run's setting, as FORGE is
     HOST_CONFIG = args.host_config
     if _usage_refused(args):
