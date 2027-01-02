@@ -188,6 +188,15 @@ cp "$L/TD-003.md" "$TMP/td3"
 lp edit TD-003 --section Fix --remove >/dev/null 2>"$TMP/err"; rc=$?
 [ $rc -eq 1 ] && grep -q 'not misplaced' "$TMP/err" && cmp -s "$L/TD-003.md" "$TMP/td3" \
   && ok "edit --remove refuses a section in its place (the writer removes only a misplaced one)" || bad "remove placed (rc=$rc): $(cat "$TMP/err")"
+for sec in Related Ask Title; do   # one it does not have is said to be missing, whosever it is (TD-548)
+  lp edit TD-003 --section $sec --remove >/dev/null 2>"$TMP/err"; rc=$?
+  [ $rc -eq 1 ] && grep -qF "TD-003 has no section named '$sec'" "$TMP/err" && cmp -s "$L/TD-003.md" "$TMP/td3" \
+    && ok "edit --remove of a $sec the entry does not have says it has none" || bad "remove absent $sec (rc=$rc): $(cat "$TMP/err")"
+done
+lp edit TD-003 --section " :" --remove >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -ne 0 ] && ! grep -q "has no section named" "$TMP/err" && cmp -s "$L/TD-003.md" "$TMP/td3" && ok "  ... and no name at all is refused as no name" || bad "remove no name (rc=$rc): $(cat "$TMP/err")"
+lp edit TD-002 --section Related --remove >/dev/null 2>"$TMP/err"; rc=$?
+[ $rc -ne 0 ] && grep -q "is archived" "$TMP/err" && ok "  ... and an archived entry is still said to be archived" || bad "remove archived (rc=$rc): $(cat "$TMP/err")"
 printf 'x\n' > "$TMP/x.md"
 lp edit TD-004 --section Related --remove --from "$TMP/x.md" >/dev/null 2>&1; r1=$?
 lp edit TD-004 --section Related >/dev/null 2>&1; r2=$?

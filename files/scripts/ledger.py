@@ -142,8 +142,8 @@ refused; 2 a usage error, an unknown id, a v1 ledger, or no ledger at all; 4 a w
 ``archive`` and ``reopen`` (TD-200) move one entry between the ledger and ``archive/``: ``edit_entry()``'s
 archived or reopened form, ``relink()`` for the other directory, then ``git mv`` (a rename for a file git
 does not track), the move and its edit staged. ``archive --what-was-done FILE|-`` writes the entry's *What was done*
-section (cadence.md §2.8) and the Log line *what was done written* in the same write (TD-431). A parent with an open part is refused; a link to the moved file
-from another file is named, never rewritten. ``renumber TD-old [TD-new]`` takes the new id from
+section (cadence.md §2.8) and the Log line *what was done written* in the same write (TD-431), as ``found``'s does for a last
+step (TD-548). A parent with an open part is refused; a link to the moved file from another file is named, never rewritten. ``renumber TD-old [TD-new]`` takes the new id from
 the counter (``TD-new``: one a take gave, else ``--claim``ed) and writes through ledgerboard's ``plan_renumber()``
 (TD-188): it moves the file, writes the take's nonce as ``Id take``, rewrites every Blocked by, Part of and
 Log ``while`` naming it, its rank line and the ledger's links to it, and lists the references in prose — here,
@@ -2211,6 +2211,21 @@ def _gate_refused_moved(w: _Writer, cmd: str, a: argparse.Namespace, given: list
     return 0
 
 
+def _nothing_to_remove(w: _Writer, tid: str, name: str) -> int:
+    """1, said, where the open entry has no section ``name`` for ``edit --remove`` to take off (TD-548), read as the writer
+    reads it; 0 where it has one, and for what the writer itself refuses: no name, an archived entry, one it cannot read."""
+    text, key, found = _entry_now(w, tid), LB._section_key(name), LB.entry_path(str(w.ledger), tid, w.io[0])
+    if not text or not key or not found or Path(found).parent != w.ledger:
+        return 0
+    try:
+        body = LB._entry_parts(text.replace("\r\n", "\n"))[2]
+    except LB.Refused:
+        return 0
+    if any(lead is not None and LB._section_key(lead) == key for lead, _ in LB._entry_sections(body)):
+        return 0
+    return w.say("edit", f"refused — {tid} has no section named {name!r}, so there is nothing to remove; nothing was written", 1)
+
+
 def _edit_written(w: _Writer, cmd: str, a: argparse.Namespace, kw: dict, given: list[tuple[str, str]],
                   answer_secs: dict[str, str]) -> int:
     """The edit ``kw`` holds, judged and written. ``answer_secs``: the Answers and Lifts a set gives, or the one section
@@ -2264,6 +2279,8 @@ def edit(cmd: str, argv: list[str]) -> int:
     if (tid := w.entry_id(a.id)) is None:
         return 2
     a.id = tid
+    if cmd == "edit" and a.remove and (code := _nothing_to_remove(w, tid, a.section)):
+        return code
     if w.moved() and (code := _gate_refused_moved(w, cmd, a, given)):
         return code
     return _edit_written(w, cmd, a, kw, given, answer_secs)
@@ -3113,13 +3130,20 @@ DONE_WORDS = 90
 DONE_LOG = "what was done written"   # ShiftLead reads a summary with no such Log line since the last reopen as out of date
 
 
-def _done_text(ap: argparse.ArgumentParser, a: argparse.Namespace) -> str | None:
-    """The words ``archive --what-was-done`` gives, or None without it; a usage error (exit 2) where it cannot stand."""
-    if a.what_was_done is None:
+def done_flag(ap: argparse.ArgumentParser, limits: str) -> None:
+    """``--what-was-done``, which ``archive`` and ``found`` take; ``limits``: when the command refuses it."""
+    ap.add_argument("--what-was-done", metavar="FILE", help=f"the entry's {DONE_SECTION} section from a file, or - for "
+                    f"stdin, in place of one it holds: at most {DONE_WORDS} plain words for the person, saying what is "
+                    "different now, then what they will notice, then a paragraph that opens Not done: where something "
+                    f"asked for was not (cadence.md §2.8); {limits}")
+
+
+def done_text(ap: argparse.ArgumentParser, src: str | None) -> str | None:
+    """The words ``--what-was-done`` gives, read from ``src``, or None without it; a usage error (exit 2) where they
+    cannot stand."""
+    if src is None:
         return None
-    if a.dropped or a.superseded_by is not None:
-        ap.error("--what-was-done says what a Resolved entry changed: not with --dropped or --superseded-by")
-    text = _read_body(ap, "--what-was-done", a.what_was_done).strip()
+    text = _read_body(ap, "--what-was-done", src).strip()
     n = len(text.split())
     if not n:
         ap.error("--what-was-done is empty: say what is different now, or leave the option out; nothing was written")
@@ -3128,7 +3152,7 @@ def _done_text(ap: argparse.ArgumentParser, a: argparse.Namespace) -> str | None
     return text
 
 
-def _with_done(w: "_Writer", led: "LBL.Ledger", base: "LBL.Ledger | None", tid: str, text: str) -> "LBL.Ledger":
+def with_done(w: "_Writer", led: "LBL.Ledger", base: "LBL.Ledger | None", tid: str, text: str) -> "LBL.Ledger":
     """``led`` with ``text`` as the entry's *What was done* section and the Log line that dates it, each judged against
     ``base`` as ``edit`` and ``note`` are: ``plan_archive()`` takes what the ledger it is given holds as standing."""
     edited = LBL.plan_edit(led, "edit", tid, section=DONE_SECTION, words=text, base=base, resolve=w.roster.resolver, today=w.today)
@@ -3147,10 +3171,7 @@ def _move_parser(cmd: str) -> argparse.ArgumentParser:
         ap.add_argument("--pr", type=int, help="the PR that resolved it, as the forge numbered it")
         ap.add_argument("--pointer", help="where the lasting content now lives (a doc, test or code)")
         ap.add_argument("--as-is", action="store_true", help="keep the Fix, with the Resolved line after it")
-        ap.add_argument("--what-was-done", metavar="FILE", help=f"the entry's {DONE_SECTION} section from a file, or - for "
-                        f"stdin, in place of one it holds: at most {DONE_WORDS} plain words for the person, saying what is "
-                        "different now, then what they will notice, then a paragraph that opens Not done: where something "
-                        "asked for was not (cadence.md §2.8); not with --superseded-by or --dropped")
+        done_flag(ap, "not with --superseded-by or --dropped")
         how = ap.add_mutually_exclusive_group()
         how.add_argument("--superseded-by", metavar="TD-n", help="archive as superseded by that entry, Why and Fix kept")
         how.add_argument("--dropped", action="store_true",
@@ -3165,7 +3186,7 @@ def _move_plan(w: _Writer, cmd: str, a: argparse.Namespace,
     try:
         led, base = w.lb_ledgers()
         if done is not None:
-            led = _with_done(w, led, base, a.id, done)
+            led = with_done(w, led, base, a.id, done)
         if cmd == "archive":
             plan = LBL.plan_archive(led, a.id, a.why, pr=a.pr, pointer=a.pointer, as_is=a.as_is,
                                     superseded_by=a.superseded_by, dropped=a.dropped, base=base,
@@ -3206,7 +3227,11 @@ def move(cmd: str, argv: list[str]) -> int:
     ap = _move_parser(cmd)
     a = ap.parse_args(argv)
     a.id = _shaped(ap, a.id)
-    done = _done_text(ap, a) if cmd == "archive" else None
+    done = None
+    if cmd == "archive":
+        if a.what_was_done is not None and (a.dropped or a.superseded_by is not None):
+            ap.error("--what-was-done says what a Resolved entry changed: not with --dropped or --superseded-by")
+        done = done_text(ap, a.what_was_done)
     w = _Writer.open(cmd, a.ledger)
     if isinstance(w, int):
         return w

@@ -3,7 +3,7 @@
 # board_edit.py and person_text.py do beside it), over a scratch repo whose ledger declares `Ledgerboard: 4`: ask, step,
 # answer, applied, found, new's twins, set --due, archive, and each command that no longer writes a question or an answer
 # by a road of its own. Each write is held against ledgerboard's own writer and the ledger check. A repo that has not moved,
-# and the move itself, are tests/test_ledger_repo_move.sh's.
+# and the move itself, are tests/test_ledger_repo_move.sh's. What was done after a last step, and the parts a write drops, are TD-548.
 # Offline: origins are local bare repos, `ao` and `gh` PATH shims, HOME/XDG and the roster temp dirs. Dates derive from today.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
@@ -122,6 +122,45 @@ led step TD-030 --last-step "Turn the key."; rc=$?
 [ $rc -eq 0 ] && grep -q "it is Part of: TD-031; open entries wait on that one: TD-032" "$TMP/err" \
   && ok "a last step names the entry's parent and what waits on that" || bad "parent (rc=$rc): $(said)"
 reset
+# a write over an earlier one names each part that went (TD-548); no command writes a step's Recommended or Caveats, so the fixture does
+GONE="is written whole, and this call did not give what stood there"
+entry m TD-033 "$ST\n**Due:** $DUE\n**Doer:** team ops" "**Step:** Turn the key.\n\n**Context:** The red one.\n\n**Recommended:** Today.\n\n**Caveats:** It sticks."
+entry m TD-034 "$D\n**Due:** $DUE\n**Scope:** wording" "$Q\n\n**Context:** The red one.\n\n**Recommended:** Yes.\n\n**Caveats:** It is new."
+(cd "$W" && python3 "$S/ledger.py" fmt TD-033 TD-034 >"$TMP/err" 2>&1) || bad "fixture: $(cat "$TMP/err")"; push "$W"
+led step TD-033 --last-step "Turn the blue key."; rc=$?
+[ $rc -eq 0 ] && grep -qF "TD-033's step $GONE: Context (--context), Recommended (its words in --context), Caveats (its words in --context), Due (--due), Doer (--doer) are gone. Where one still holds, write the step again with the option beside it" "$TMP/err" \
+  && ! grep -q "Context\|Recommended\|Caveats\|Due\|Doer" "$L/TD-033.md" && ok "step over a step names each part it dropped" || bad "step drops (rc=$rc): $(said)"
+reset
+led step TD-033 --step "Turn the blue key." --context "$TMP/ctx" --due "$DUE"; rc=$?
+[ $rc -eq 0 ] && grep -qF "$GONE: Recommended (its words in --context), Caveats (its words in --context), Doer (--doer) are gone." "$TMP/err" && ok "  ... and not one that was given" || bad "step gives some (rc=$rc): $(said)"
+reset
+led ask TD-034 --file "$TMP/q"; rc=$?
+[ $rc -eq 0 ] && grep -qF "TD-034's ask $GONE: Context (--file), Recommended (--file), Caveats (--file), Due (--due), Scope (--scope) are gone." "$TMP/err" \
+  && ok "ask over a question does the same" || bad "ask drops (rc=$rc): $(said)"
+reset
+printf '**Ask:** Shall we ship it?\n' > "$TMP/qbare"; led ask TD-034 --file "$TMP/qbare" --due "$DUE" --scope wording; rc=$?
+[ $rc -eq 0 ] && grep "$GONE" "$TMP/err" | grep -qF "Lifts (--file), Answers (--file)" && ok "  ... its Lifts and Answers too" || bad "ask drops answers (rc=$rc): $(said)"
+reset
+led step TD-005 --last-step "Look at the page."; rc=$?
+[ $rc -eq 0 ] && grep -qF "$GONE: Lifts (--look), Answers (--look) are gone." "$TMP/err" && ok "a look written again as a plain step names --look" || bad "look drops (rc=$rc): $(said)"
+reset
+led step TD-006 --step "Turn the key." --session s-1; rc=$?
+[ $rc -eq 0 ] && grep -q "$GONE: Lifts, Answers are gone\.$" "$TMP/err" && ok "  ... and a step in an answered question's place offers no option it has not" || bad "question drops (rc=$rc): $(said)"
+reset
+led step TD-010 --step "Turn the key." --session s-1; rc=$?
+[ $rc -eq 0 ] && grep -q "no longer holds TD-011, TD-012" "$TMP/err" && grep "$GONE" "$TMP/err" | grep -qv "Covers" && ok "a Covers whose parts the write lets go is said once" || bad "covers released (rc=$rc): $(said)"
+reset
+entry m TD-035 "$D" "$Q\n\n**Covers:** TD-013\n\n$ANSWERED"; push "$W"; led step TD-035 --step "Turn the key." --session s-1; rc=$?
+[ $rc -eq 0 ] && grep "$GONE" "$TMP/err" | grep -q "Covers" && ok "  ... and one that let nothing go is named" || bad "covers dead (rc=$rc): $(said)"
+reset; git -C "$W" rm -q docs/ledger/TD-035.md; push "$W"
+printf '%b\n\n**Context:** Blue.\n\n**Recommended:** Yes.\n\n**Caveats:** None.\n' "$Q" > "$TMP/qfull"
+for c in "step TD-003 --last-step Turn.it." "step TD-001 --step Turn.it." "ask TD-034 --file $TMP/qfull --due $DUE --scope wording" "ask TD-020 --file $TMP/q"; do
+  # shellcheck disable=SC2086  # the words are split on purpose
+  led $c; rc=$?
+  [ $rc -eq 0 ] && ! grep -q "$GONE" "$TMP/err" && ok "${c%% --*} names none where none was dropped" || bad "$c (rc=$rc): $(said)"
+  reset
+done
+git -C "$W" rm -q docs/ledger/TD-033.md docs/ledger/TD-034.md; push "$W"
 refuses "a question beside a step with no answer is refused, naming the gate" 1 "step (Robin)" ask TD-003 --file "$TMP/q"
 refuses "a step beside a question with no answer is refused" 1 "decision (Robin)" step TD-002 --step "Turn the key." --session s
 refuses "a person the ledger's People: does not list is refused" 1 "Kim" ask TD-001 --file "$TMP/q" --person Kim
@@ -187,6 +226,76 @@ as_lb "found on a last step" found TD-004 --why "turned, read on the panel" --se
 refuses "found is refused on a decision" 1 "is a question" found TD-002 --why x --session s-1
 refuses "found is refused on a look" 1 "is a look" found TD-005 --why x --session s-1
 refuses "found is refused on a step another answer stands on" 1 "an answer stands" found TD-015 --why x --session s-1
+# What was done on an entry a last step archives (TD-548): found writes it, and both name the road where it is missing
+printf 'The key is turned.\n\nNot done: the other lock.\n' > "$TMP/done.md"
+done_in() {  # <file>: the section once, whole, and its Log line
+  [ "$(grep -c '^\*\*What was done:' "$1")" = 1 ] && grep -qxF '**What was done:** The key is turned.' "$1" \
+    && grep -qxF 'Not done: the other lock.' "$1" && log "$1" "what was done written"; }
+NODONE='is archived with no \*What was done\* section'
+led found TD-004 --why "turned" --session s-1 --what-was-done "$TMP/done.md"; rc=$?
+[ $rc -eq 0 ] && [ ! -e "$L/TD-004.md" ] && done_in "$L/archive/TD-004.md" && log "$L/archive/TD-004.md" "gate found done: step (Robin) — by s-1; turned" \
+  && ! grep -q "$NODONE" "$TMP/err" && checks && ok "found --what-was-done writes the section and its Log line with the archive" || bad "found done (rc=$rc): $(said; cat "$TMP/chk")"
+reset
+led found TD-004 --why "turned" --session s-1 --what-was-done - < "$TMP/done.md"; rc=$?
+[ $rc -eq 0 ] && done_in "$L/archive/TD-004.md" && ok "  ... and reads it from standard input" || bad "found done stdin (rc=$rc): $(said)"
+reset
+refuses "found --what-was-done on a step that is not the last is refused" 1 "TD-003 stays open" found TD-003 --why x --session s-1 --what-was-done "$TMP/done.md"
+entry m TD-041 "**Part of:** TD-004"; push "$W"
+refuses "  ... and on a last step with a part still open" 1 "TD-004 stays open" found TD-004 --why x --session s-1 --what-was-done "$TMP/done.md"
+git -C "$W" rm -q docs/ledger/TD-041.md; push "$W"
+: > "$TMP/none"
+refuses "  ... and with no words" 2 "--what-was-done is empty" found TD-004 --why x --session s-1 --what-was-done "$TMP/none"
+refuses "applied takes no such option" 2 "unrecognized arguments" applied TD-006 --why x --session s-1 --what-was-done "$TMP/done.md"
+# <what> <whose words> <command…>: it archives TD-004, says what is missing, and the two commands it prints, run as they stand, add it
+road() {
+  local what=$1 whose=$2 cmds; shift 2
+  led "$@"; local rc=$?
+  cmds=$(grep "$NODONE" "$TMP/err" | grep -o '`ledger.py [^`]*`' | tr -d '`')
+  [ $rc -eq 0 ] && [ -f "$L/archive/TD-004.md" ] && grep "$NODONE" "$TMP/err" | grep -q "§2.8.*$whose" && [ "$(wc -l <<< "$cmds")" -eq 2 ] \
+    && ok "$what archives an entry with no What was done, and says so" || bad "$what (rc=$rc): $(said)"
+  push "$W"   # as after its pull request has merged
+  (cd "$W" && FILE="$TMP/done.md" && while read -r c; do c=${c/ FILE/ \"\$FILE\"}; eval "python3 \"\$S/\"$c" || exit 1; done <<< "$cmds") >"$TMP/out" 2>"$TMP/err"; rc=$?
+  [ $rc -eq 0 ] && [ ! -e "$L/TD-004.md" ] && done_in "$L/archive/TD-004.md" && log "$L/archive/TD-004.md" "reopened — to add what was done" && checks \
+    && ok "  ... and the commands it names, run as printed, leave the entry archived with it" || bad "$what road (rc=$rc): $(said; cat "$TMP/chk")"
+  git -C "$W" reset -q --hard "$START"; git -C "$W" push -qf origin HEAD:main; git -C "$W" fetch -q
+}
+START=$(git -C "$W" rev-parse HEAD)
+road "found on a last step" "this same pull request" found TD-004 --why "turned" --session s-1
+road "  with --ledger, found" "this same pull request" found TD-004 --why "turned" --session s-1 --ledger "$L"
+led found TD-004 --why "turned" --session s-1 --ledger "$L"
+[ "$(grep "$NODONE" "$TMP/err" | grep -oF -- " --ledger $L\`" | wc -l)" -eq 2 ] && ok "  ... and both commands carry the --ledger that was given" || bad "road ledger: $(said)"
+reset
+road "answer on a last step" "never in this answer's" answer TD-004 Done
+led answer TD-004 Done
+(cd "$W" && PYTHONPATH="$S" python3 - "$START" <<'PY') >"$TMP/out" 2>&1 && ok "an answer's pull request still passes with no review" || bad "answer verdict: $(cat "$TMP/out")"
+import subprocess, sys
+from pathlib import Path
+import ledgerboard as LB
+from ledgerboard import ledger as LBL
+git = lambda *a: subprocess.run(["git", *a], check=True, capture_output=True, text=True).stdout
+was = {p: git("show", f"{sys.argv[1]}:{p}") for p in git("ls-tree", "-r", "--name-only", sys.argv[1]).split()}
+now = {str(p): p.read_text() for p in Path("docs").rglob("*") if p.is_file()}
+got = LBL.person_pr_verdict(was, now, LB.person_subject("tool", "answer", ["TD-004"]))
+print(got)
+sys.exit(not got["carve_out"])
+PY
+reset
+sed -i 's/^\*\*Last step:/**What was done:** Words it held.\n\n&/' "$L/TD-004.md"; push "$W"
+for c in "found TD-004 --why turned --session s-1" "answer TD-004 Done"; do
+  # shellcheck disable=SC2086  # the words are split on purpose
+  led $c; rc=$?
+  [ $rc -eq 0 ] && grep -qxF '**What was done:** Words it held.' "$L/archive/TD-004.md" && ! grep -q "$NODONE" "$TMP/err" \
+    && ok "${c%% *} says nothing of it where the entry holds one" || bad "held ${c%% *} (rc=$rc): $(said)"
+  reset
+done
+git -C "$W" reset -q --hard "$START"; git -C "$W" push -qf origin HEAD:main; git -C "$W" fetch -q
+led answer TD-003 Done; rc=$?
+[ $rc -eq 0 ] && ! grep -q "$NODONE" "$TMP/err" && ok "nor does answer where the entry stays open" || bad "answer open (rc=$rc): $(said)"
+reset
+helps() { led "$1" --help; tr -s ' \n' ' ' < "$TMP/out" | grep -qF -- "$2" && ok "$1 --help says it" || bad "$1 --help: $(said)"; }
+helps found "written with --what-was-done; where it holds none this says so and names the commands that add it"
+helps answer "holds no What was done (cadence.md §2.8) it says so and names the commands that add it"
+helps step "an earlier step replaced whole: its Context, Recommended, Caveats, Due and Doer go where this call does not give them, and each that went is named"
 refuses "found needs a session to record" 2 "--session" found TD-003 --why x
 (cd "$W" && AGENT_NAME=agent-1 python3 "$S/ledger.py" applied TD-006 --why "stopped it" >"$TMP/out" 2>"$TMP/err"); rc=$?
 [ $rc -eq 0 ] && log "$L/TD-006.md" "gate applied: decision (Robin) — by agent-1; stopped it" && ok "applied takes off an answered gate, by the environment's session" || bad "applied (rc=$rc): $(said)"
@@ -272,6 +381,8 @@ for f in Lifts Answers Context Recommended Caveats Covers Step "Last step"; do r
 refuses "the refused override names a command that can be pasted" 1 '`ledger.py answer TD-002 "Lift the hold"`' set TD-002 --blocked-by "" --by Robin --override x
 refuses "lift --gate with a decision names answer" 2 "by its person: ledger.py answer" lift TD-002 --gate "decision (Robin)" --by h
 refuses "edit --remove of a part of a standing question is refused" 1 "without it" edit TD-002 --section Answers --remove
+for s in Recommended Caveats Context Fix; do refuses "edit --remove of a $s a gated entry does not have says it has none" 1 "TD-003 has no section named '$s'" edit TD-003 --section $s --remove; done
+refuses "edit --remove of a standing step is refused as part of what is asked" 1 "is part of what Robin is asked" edit TD-003 --section Step --remove
 led set TD-002 --blocked-by "TD-001, decision (Robin)"; rc=$?
 [ $rc -eq 0 ] && grep -qx '\*\*Blocked by:\*\* TD-001, decision (Robin)' "$L/TD-002.md" && ok "set still changes the other blockers beside a gate it keeps" || bad "set keeps (rc=$rc): $(said)"
 reset
