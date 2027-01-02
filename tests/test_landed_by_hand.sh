@@ -21,16 +21,17 @@ MINE=$(grep -o '`mine=\$(git diff [^`]*`' <<< "$para" | tr -d '`')
 THEIRS=$(grep -o '`git show [^`]*git patch-id[^`]*`' <<< "$para" | tr -d '`')
 [ -n "$MINE" ] && [ -n "$THEIRS" ] && [ "$(wc -l <<< "$MINE$THEIRS")" -eq 1 ] \
   && ok "the paragraph holds one command for the branch and one for a commit on main" || bad "commands: '$MINE' / '$THEIRS'"
-grep -qF '**An empty patch-id matches nothing' <<< "$para" \
-  && ok "the paragraph says that an empty patch-id matches nothing" || bad "no word on an empty patch-id"
+grep -qF '**An empty patch-id matches nothing' <<< "$para" && grep -qF 'where `mine` is empty the branch stays "not landed"' <<< "$para" \
+  && grep -qF 'a `c` that gives an empty one is passed over' <<< "$para" \
+  && ok "the paragraph says that an empty patch-id matches nothing, the branch's or a commit's" || bad "no word on an empty patch-id"
 
-# main squashes `landed` and then edits its file again; `never` changes a file that main changes otherwise
+# main squashes `landed`, with a file of its own in the same commit, and then edits its file again; `never` changes a file that main changes otherwise
 git config --global user.name t; git config --global user.email t@example.invalid
 R="$TMP/r"; git init -q -b main "$R"; cd "$R" || exit 1
 printf '1\n2\n3\n' > "a b.txt"; cp "a b.txt" n.txt; git add .; git commit -qm base
 git checkout -q -b landed; echo mine >> "a b.txt"; git commit -qam landed
 git checkout -q -b never main; echo unlanded >> n.txt; git commit -qam never
-git checkout -q main; git merge -q --squash landed >/dev/null; git commit -qm "landed (#1)"; squash=$(git rev-parse HEAD)
+git checkout -q main; git merge -q --squash landed >/dev/null; echo x > extra.txt; git add extra.txt; git commit -qm "landed (#1)"; squash=$(git rev-parse HEAD)
 sed -i 's/^1$/one/' "a b.txt"; git commit -qam "main edits it again"
 sed -i 's/^1$/one/' n.txt; git commit -qam "main edits the other"; other=$(git rev-parse HEAD)
 git update-ref refs/remotes/origin/main main
@@ -49,6 +50,11 @@ ask landed "$squash"
 ask never "$other"
 [[ "$mine" =~ ^[0-9a-f]{40,}$ && "$theirs" =~ ^[0-9a-f]{40,}$ ]] && [ "$mine" != "$theirs" ] \
   && ok "colours forced on: a branch that never landed gives a patch-id, and no commit's" || bad "never: '$mine' / '$theirs'"
+
+# the script's own reading of the same two branches (files/docs/parity-pairs.md)
+got=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_cadence as C
+print(C.landed_since_edited(".", "landed"), C.landed_since_edited(".", "never"))' "$DC/files/scripts" 2>&1)
+[ "$got" = "yes False" ] && ok "check_cadence.py answers the same for both" || bad "check_cadence.py: $got"
 
 echo "== $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
