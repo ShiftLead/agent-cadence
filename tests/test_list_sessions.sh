@@ -281,7 +281,8 @@ done
 
 # --- 10) TD-549: a path that is not UTF-8 stops neither the list nor the reading of the agents setting. Run inside such a
 #         repo, with no --repo; and with --mentioning on a plain repo with such a worktree outside it. The setting was read
-#         where the tool it names, which has no backend, is said to be one that cannot be seen.
+#         where the tool it names, which has no backend, is said to be one that cannot be seen. The output's encoding is set
+#         strict, since in the C.UTF-8 locale Python prints any byte by itself and hides a path that could not be printed.
 ODD=$(printf '\xff'); RO="$TMP/odd$ODD"; RP="$TMP/plain"; WP="$TMP/wt$ODD"
 for r in "$RO" "$RP"; do
     git init -q "$r"; mkdir -p "$r/docs"; printf 'agents = "claude,nosuchtool"\n' > "$r/docs/cadence.toml"
@@ -300,11 +301,11 @@ odd() {  # odd <case> <the ids listed, sorted> <rc> <output>
         && ok "10 $1: the agents setting is read" || bad "10 $1, agents: $4"
 }
 for f in "--format text" "--format md" "--tail 1"; do
-    out=$(cd "$RO" && python3 "$LS" $f 2>&1); rc=$?
+    out=$(cd "$RO" && PYTHONIOENCODING=utf-8:strict python3 "$LS" $f 2>&1); rc=$?
     [ "$f" = "--format md" ] && out=$(sed -E "s/^### ([0-9a-f]{8})$/● \1${O1:8}/" <<< "$out")   # its heading holds the short id alone
     odd "inside an odd repo, $f" "$O1" "$rc" "$out"
 done
-out=$(cd "$RP" && python3 "$LS" --mentioning "$RP" 2>&1); rc=$?
+out=$(cd "$RP" && PYTHONIOENCODING=utf-8:strict python3 "$LS" --mentioning "$RP" 2>&1); rc=$?
 odd "--mentioning with an odd worktree" "$O2 $O3" "$rc" "$out"
 grep -aA9 "^● $O2" <<< "$out" | grep -aq "via:     names its path" && ok "10 --mentioning: a transcript with the odd path's own bytes names it" || bad "10 via: $out"
 out=$(cd "$RO" && python3 "$DC/files/scripts/check_anchor.py" 2>&1)
