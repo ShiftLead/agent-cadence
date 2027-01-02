@@ -503,6 +503,11 @@ if ( : > "$TMP/$odd" ) 2>/dev/null && [ -e "$TMP/$odd" ]; then
 else
   echo "SKIP: this file system takes no file name that is not UTF-8"
 fi
+# TD-558: nor does a byte in its text that is not UTF-8 hide what it runs on
+printf 'name: caf\351\non: [pull_request]\n' > "$R/.github/workflows/ci.yml"
+out=$(run --pr 31)
+cirow "$out" | grep -qF "⚠ .github/workflows/ci.yml runs on every pull_request" && ! grep -q Traceback <<< "$out" \
+  && ok "ci (TD-558): a workflow whose text is not UTF-8 is warned of as any other" || bad "ci latin-1 workflow: $out"
 printf 'on:\n  pull_request:\n    paths: ["docs/**"]\n  workflow_dispatch:\n' > "$R/.github/workflows/ci.yml"
 out=$(run --pr 31); ! cirow "$out" | grep -q "⚠" && ok "ci: a path-filtered workflow and a precheck: no warning" || bad "ci path filter: $(cirow "$out")"
 # TD-335: [lint] names a set and nothing in the precheck seems to run it: a ⚠ that says where it looked
@@ -618,6 +623,10 @@ at "$(mkhead 'on:
   workflow_dispatch:
 ')"; sth cadence/precheck success
 out=$(run --pr 31); [ "$(rowstat "$out" ci)" = PASS ] && ok "ci: 403, a by-hand workflow only: still passes on the statuses" || bad "ci 403 dispatch: $(cirow "$out")"
+# TD-558: a workflow whose text is not UTF-8 is one whose triggers cannot be read: named, and no traceback
+at "$(mkhead "$(printf 'name: caf\351\non: [workflow_dispatch]')")"; sth cadence/precheck success
+out=$(run --pr 31); [ "$(rowstat "$out" ci)" = UNKNOWN ] && cirow "$out" | grep -qF ".github/workflows/ci.yml may post" && ! grep -q Traceback <<< "$out" \
+  && ok "ci (TD-558): 403 and a workflow whose text is not UTF-8: unknown, naming it" || bad "ci 403 latin-1 workflow: $out"
 # TD-163: every event outside the safe set (workflow_dispatch, schedule, workflow_call) counts — a
 # run on issue_comment or workflow_run can post to any sha; a list nobody kept fails closed
 at "$(mkhead 'on:

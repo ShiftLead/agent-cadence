@@ -1110,9 +1110,10 @@ def actions_warnings(root: str | None, default: str, precheck_set: bool) -> list
     listed = git(["ls-files", "-z", "--", ".github/workflows"], cwd=root) or ""
     for rel in sorted(p for p in listed.split("\0") if p.endswith((".yml", ".yaml"))):
         try:
-            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+            # a byte that is not UTF-8, in a comment or a name, hides no trigger (TD-558)
+            with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
-        except (OSError, UnicodeDecodeError):
+        except OSError:
             continue
         evs = gating_events(workflow_triggers(text) or {}, default, fork_only(text))
         if evs:
@@ -1175,6 +1176,14 @@ def _default_only_push(f: dict[str, list[str]], default: str | None, head_branch
     return bool(head_branch) and head_branch != default
 
 
+def _workflow_text(root: str, sha: str, rel: str) -> str | None:
+    """The text of the workflow file `rel` at `sha`, or None where git gives none or it is not UTF-8 (TD-558)."""
+    try:
+        return git(["show", f"{sha}:{rel}"], cwd=root)
+    except UnicodeDecodeError:
+        return None
+
+
 def head_workflows(root: str | None, sha: str, default: str | None = None, head_branch: str | None = None,
                    cross_repo: bool | None = None) -> list[str] | None:
     """The workflows at commit `sha` — the PR's head, so one the PR itself adds counts — that may
@@ -1197,7 +1206,7 @@ def head_workflows(root: str | None, sha: str, default: str | None = None, head_
         and git(["merge-base", "--is-ancestor", sha, f"origin/{default}"], cwd=root) is None
     found = []
     for rel in sorted(p for p in listed.split("\0") if p.endswith((".yml", ".yaml"))):
-        text = git(["show", f"{sha}:{rel}"], cwd=root)
+        text = _workflow_text(root, sha, rel)
         trig = None if text is None else workflow_triggers(text)
         if text is None or trig is None:
             found.append(rel)
