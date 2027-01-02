@@ -228,6 +228,25 @@ if ( : > "$TMP/$cr" ) 2>/dev/null && [ -e "$TMP/$cr" ]; then
   git clone -q "$R.git" "$TMP/$cr.d"; git -C "$TMP/$cr.d" checkout -q -b in-cr origin/main~1
   out=$( cd "$TMP/$cr.d" && git config user.email t@t && git config user.name t && ten mine theirs > "$cr" && git commit -qam in-cr && python3 "$SCRIPT" --hook 2>&1 )
   grep -q "this branch (in-cr) has LANDED on origin/main" <<< "$out" && ok "a repository in a folder with such a name is judged as any other (TD-556)" || bad "a folder with a carriage return: $out"
+  g worktree add -q "$TMP/$cr.wt" -b wt-cr origin/main
+  chk=$( cd "$R" && python3 - "$DC/files/scripts" "$TMP/$cr.wt" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+got = C.worktrees(".").get("wt-cr")
+assert got == sys.argv[2], ascii(got)
+# a command that fails says its last line, whatever bytes are in it
+for cmd, want in (("echo first >&2; printf 'caf\\351 broke\\n' >&2; exit 1", "caf\ufffd broke"), ("echo on stdout; exit 1", "on stdout"), ("exit 1", "sh failed")):
+    try:
+        C.run(["sh", "-c", cmd])
+    except C.GhError as e:
+        assert str(e) == want, ascii(str(e))
+    else:
+        raise AssertionError(f"{cmd}: no error")
+print("ok")
+PY
+)
+  [ "$chk" = ok ] && ok "a worktree in such a folder is listed by its whole path, and a command that fails says why (TD-556)" || bad "worktree or failure: $chk"
   # A file's text is read as open() reads it, so that it compares equal to the same file read from the disk.
   printf 'one\r\ntwo\r\n' > "$R/crlf.txt"; g add crlf.txt; g commit -qm crlf
   chk=$( cd "$R" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_cadence as C; print(ascii(C.git(["show", "HEAD:crlf.txt"])))' "$DC/files/scripts" 2>&1 )

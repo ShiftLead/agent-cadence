@@ -1749,7 +1749,7 @@ def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
 def worktrees(root: str) -> dict[str, str | None]:
     out = git(["worktree", "list", "--porcelain"], cwd=root) or ""
     found, cur = {}, {}
-    for line in out.splitlines() + [""]:
+    for line in out.split("\n"):
         if not line:
             if "branch" in cur:
                 found[cur["branch"].removeprefix("refs/heads/")] = cur.get("worktree")
