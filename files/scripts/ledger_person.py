@@ -7,7 +7,7 @@
     ledger.py step TD-n --step "…" | --last-step "…" [--look] [--context FILE|-] [--due D] [--doer D] [--person P] [--session S]
     ledger.py answer TD-n "<label>" [--until D] [--by P]
     ledger.py applied TD-n --why "…" [--session S]
-    ledger.py found TD-n --why "…" [--session S]
+    ledger.py found TD-n --why "…" [--what-was-done FILE|-] [--session S]
     ledger.py migrate-body [TD-n …] [--check] [--moved-from [COMMIT]] [--board DIR] [--id TD-n …]
     ledger.py take-board [--board DIR] [--own ITEM …] [--person P] [--id TD-n …]  |  take-board --put-back [--board DIR]
 
@@ -19,9 +19,11 @@ the rules for text a person reads (``person_text.py``, the names from the ledger
 under, origin's ledger as the gate's base, and what is printed.
 
 ``ask`` and ``step`` write the gate whole: what an earlier question or step had and this one does not give is gone, but
-for the ``**Covers:**`` of a question. ``answer`` is the person's own: it is refused to any session but one they started
-and drive (``agent_sessions.person_session_refusal()``, cadence.md §2.4.7), before the ledger is read. ``applied`` takes
-off a gate whose answer a session has acted on, ``found`` a step a session has found done.
+for the ``**Covers:**`` of a question, and each part that went is named. ``answer`` is the person's own: it is refused to
+any session but one they started and drive (``agent_sessions.person_session_refusal()``, cadence.md §2.4.7), before the ledger is read. ``applied`` takes
+off a gate whose answer a session has acted on, ``found`` a step a session has found done. ``answer`` and ``found`` archive
+the entry after a last step: where it holds no *What was done* (cadence.md §2.8) they say so, with the commands that add it.
+``found`` alone takes the section: an answer's pull request passes with no review only as ledgerboard's own write (§4.6.1).
 
 After a write that lets work go, the entries a session can now take are named: read them first.
 
@@ -34,6 +36,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import os
+import shlex
 import sys
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -51,6 +54,7 @@ QUESTION_HELP = ("the question from a file, or - for stdin: **Ask:** (one line, 
                  "section opening its own paragraph")
 STEP_HELP = "the step, one plain sentence; work is left on the entry after it"
 LAST_HELP = "the step, one plain sentence; nothing is left after it, so Done archives the entry"
+SENTENCES = frozenset({"ask", "step", "last step"})   # what is asked: one takes another's place, so none is ever dropped
 
 
 def session_name(given: str | None) -> str | None:
@@ -134,6 +138,41 @@ def write(w: L._Writer, led: LBL.Ledger, plan: LBL.Plan) -> int:
     return 0
 
 
+def dropped(before: str, after: str, released: bool) -> list[str]:
+    """What the entry ``before`` held and ``after`` does not, by name: each section, then each header field. What is asked
+    is replaced, so it is none of them, and nor is a Covers whose parts the write let go, which ``say_plan()`` says."""
+    def held(text: str) -> list[str]:
+        return [*LB._sections_of(text), *LB.entries(text)[0]["fields"]]
+    kept = {*held(after), *SENTENCES, *(["covers"] if released else [])}
+    return [k.capitalize() for k in held(before) if k not in kept]
+
+
+def write_asked(w: L._Writer, led: LBL.Ledger, plan: LBL.Plan, tid: str) -> int:
+    """``write()`` for ``ask`` and ``step``, which write the gate whole: what stood and was not given again is named."""
+    path = led.entry_file(tid)[0]
+    after = plan.changes.get(path)
+    gone = dropped(led.files[path], after, bool(plan.info.get("released"))) if after is not None else []
+    code = write(w, led, plan)
+    if code == 0 and gone:
+        no_option = [n for n in gone if w.cmd == "step" and n in ("Recommended", "Caveats")]
+        w.say(w.cmd, f"check — {tid}'s {w.cmd} is written whole, and this call did not give what stood there: {', '.join(gone)} "
+                     f"{'is' if len(gone) == 1 else 'are'} gone. Where one still holds, write the {w.cmd} again with it"
+                     + (f" ({' and '.join(no_option)}: in the --context, since a step takes none)" if no_option else ""), 0)
+    return code
+
+
+def say_undone(w: L._Writer, plan: LBL.Plan, ledger: str | None, whose: str) -> None:
+    """Where ``plan`` archived an entry that holds no *What was done*, say so, and the two commands that add it. ``ledger``
+    is the ``--ledger`` given, ``whose`` says which session adds it, and where."""
+    text = plan.changes[plan.info["moved"]["to"]] if plan.info["archived"] else None
+    if text is None or any(LB._sections_of(text).get(LB._section_key(L.DONE_SECTION), [])):
+        return
+    tid, at = plan.info["id"], f" --ledger {shlex.quote(ledger)}" if ledger else ""
+    w.say(w.cmd, f"check — {tid} is archived with no *{L.DONE_SECTION}* section, which cadence.md §2.8 wants of all but a design "
+                 f"with a synopsis. {whose}: `ledger.py reopen {tid} --why \"to add what was done\"{at}`, then `ledger.py archive {tid} "
+                 f"--why \"what was done is added\" --as-is --what-was-done FILE{at}`", 0)
+
+
 def say_plan(w: L._Writer, plan: LBL.Plan) -> None:
     """What a plan's own record says: its notes, an answer that has not landed, the covered parts it lets go, and the
     live checks of an archive."""
@@ -199,8 +238,8 @@ def not_the_person() -> int:
 
 def ask(argv: list[str]) -> int:
     ap = _parser("ask", "ask the person a question on an open entry, in one write: the gate, the question and all it "
-                        "comes with, an earlier question replaced whole (a repo at Ledgerboard: 4). Refused beside a step, "
-                        "or another person's question, that has no answer yet, and for a person the ledger's People: does not list")
+                        "comes with, an earlier question replaced whole, each part of it that is not given again named (a "
+                        "repo at Ledgerboard: 4). Refused beside a step, or another person's question, that has no answer yet, and for a person the ledger's People: does not list")
     ap.add_argument("--file", required=True, metavar="FILE", help=QUESTION_HELP)
     ap.add_argument("--scope", metavar="WORD", help="the scope a delegate may answer it under; without it no delegate may")
     ap.add_argument("--release", nargs="+", action="extend", default=[], metavar="TD-b",
@@ -218,13 +257,14 @@ def ask(argv: list[str]) -> int:
     done = planned(w, lambda led, base: LBL.plan_ask(led, a.id, question, person=a.person, scope=a.scope, due=a.due,
                                                      session=session_name(a.session), release=release, base=base,
                                                      resolve=w.roster.resolver, today=w.today), ends=a.id)
-    return done if isinstance(done, int) else write(w, *done)
+    return done if isinstance(done, int) else write_asked(w, *done, a.id)
 
 
 def step(argv: list[str]) -> int:
-    ap = _parser("step", "give the person a step on an open entry, in one write (a repo at Ledgerboard: 4). Refused "
-                         "beside a question, or another person's step, that has no answer yet, and for a person the "
-                         "ledger's People: does not list")
+    ap = _parser("step", "give the person a step on an open entry, in one write, an earlier step replaced whole: its Context, "
+                         "Recommended, Caveats, Due and Doer go where this call does not give them, and each that went is "
+                         "named (a repo at Ledgerboard: 4). Refused beside a question, or another person's step, that has no "
+                         "answer yet, and for a person the ledger's People: does not list")
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--step", help=STEP_HELP)
     which.add_argument("--last-step", help=f"{LAST_HELP}; prints what waits on the entry, which waits for the step too")
@@ -246,7 +286,7 @@ def step(argv: list[str]) -> int:
         session=session_name(a.session), base=base, resolve=w.roster.resolver, today=w.today), ends=a.id)
     if isinstance(done, int):
         return done
-    code = write(w, *done)
+    code = write_asked(w, *done, a.id)
     on = done[1].info.get("waiting_on") or {}
     said = [(what, ids) for what, ids in (("open entries wait on it", on.get("blocked")),
                                           ("it is Part of", [on["parent"]] if on.get("parent") else []),
@@ -261,7 +301,9 @@ def step(argv: list[str]) -> int:
 def answer(argv: list[str]) -> int:
     ap = _parser("answer", "answer the question or the step on an entry, from your own session (a repo at Ledgerboard: 4). "
                            "Refused in any session but one the person started and drives. An answer that lifts (Done, a "
-                           "look's Works, one of the Lifts, Lift the hold) takes the gate off, and archives the entry after a last step")
+                           "look's Works, one of the Lifts, Lift the hold) takes the gate off, and archives the entry after a last step; where "
+                           f"that entry holds no {L.DONE_SECTION} (cadence.md §2.8) it says so and names the commands that add it, "
+                           "for the session whose work it was: an answer takes no such words itself")
     ap.add_argument("words", metavar="<label>", help="one of the entry's answers, Done for a step, \"Not yet\", or your own words")
     ap.add_argument("--until", metavar="YYYY-MM-DD", help="with \"Not yet\" alone: the day to be asked again; default: 30 days on")
     ap.add_argument("--by", help="who answers; default: the person the gate names")
@@ -280,6 +322,7 @@ def answer(argv: list[str]) -> int:
         said = {"lifted": "is taken off", "answered": "is answered, and a session takes it from here",
                 "waiting": "waits, and is asked again on the day the Log says"}[info["outcome"]]
         w.say("answer", f"{info['gate']} on {info['id']} {said}" + ("; the entry is archived" if info["archived"] else ""), 0)
+        say_undone(w, done[1], a.ledger, "The session whose work it was adds it in its own pull request, never in this answer's")
     return code
 
 
@@ -291,12 +334,15 @@ def ended(argv: list[str], cmd: str) -> int:
                     "The answer must be on the default branch first, landed in a pull request of its own: where the question is "
                     "there and the answer is not, this warns, and the merge check refuses the pull request (cadence.md §3.5.8)",
                     "one line: what was done with the answer", LBL.plan_applied),
-        "found": ("take off a step you have found done, whoever did it; a last step archives the entry (a repo at "
-                  "Ledgerboard: 4). Refused on a question, on a look, and on a step the person has answered, which "
-                  "`applied` ends",
+        "found": ("take off a step you have found done, whoever did it; a last step archives the entry, its "
+                  f"{L.DONE_SECTION} (cadence.md §2.8) written with --what-was-done; where it holds none this says so and names "
+                  "the commands that add it (a repo at Ledgerboard: 4). Refused on a question, on a look, and on a step the "
+                  "person has answered, which `applied` ends",
                   "one line: what was done, where, and what you read to see it", LBL.plan_found)}[cmd]
     ap = _parser(cmd, says)
     ap.add_argument("--why", required=True, help=why)
+    if cmd == "found":
+        L.done_flag(ap, "refused where this does not archive the entry")
     _session_flag(ap, "which the Log records")
     got = _opened(ap, argv, cmd)
     if isinstance(got, int):
@@ -304,9 +350,23 @@ def ended(argv: list[str], cmd: str) -> int:
     a, w = got
     if (me := session_name(a.session)) is None:
         return w.say(cmd, "say which session you are: --session (no $SHIFTLEAD_SESSION and no $AGENT_NAME is set)", 2)
-    done = planned(w, lambda led, base: make(led, a.id, a.why, me, base=base, resolve=w.roster.resolver, today=w.today),
-                   ends=a.id)
-    return done if isinstance(done, int) else write(w, *done)
+    summary = L.done_text(ap, a.what_was_done) if cmd == "found" else None
+
+    def plan(led: LBL.Ledger, base: LBL.Ledger | None) -> LBL.Plan:
+        got = make(led, a.id, a.why, me, base=base, resolve=w.roster.resolver, today=w.today)
+        if summary is None:
+            return got
+        if not got.info["archived"]:
+            raise LB.Refused(f"--what-was-done is for an entry this archives, and {a.id} stays open: its step is not a last "
+                             "step, or a part of it or another gate is open. Run it again without the option")
+        return make(L.with_done(w, led, base, a.id, summary), a.id, a.why, me, base=base, resolve=w.roster.resolver, today=w.today)
+    done = planned(w, plan, ends=a.id)
+    if isinstance(done, int):
+        return done
+    code = write(w, *done)
+    if code == 0 and cmd == "found":
+        say_undone(w, done[1], a.ledger, "Add it in this same pull request")
+    return code
 
 
 # -- moving a repo -----------------------------------------------------------------------------------------------
