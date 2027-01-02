@@ -1025,42 +1025,23 @@ def count_verdict(rec: dict, hold_n: int, cap: int, warn: list[str] | None = Non
     }
 
 
-def next_step(rec: dict, c: dict, entry: dict, after_round: bool, warn: list[str]) -> str:  # noqa: C901  [cadence-baseline: C901]
-    """Rule 9's next step: --after-round's `hold | end | continue`, else *What --verdict prints at 3*, in that order."""
-    if rec["decided"] != "pending":
-        return "done"
-    last, holds, bought = c["last_round"], c["holds"], c["bought"]
-    if last and last in holds:
-        return "revise"                       # a Hold stands and the revision has recorded no round yet
-    last_bought = max(bought, default=None)
-    live_bought = last_bought is not None and last_bought >= max(holds, default=0)
-    if live_bought and last == last_bought:
-        return "round"                        # the person's One more round is waiting for its round
-    bought_ended = live_bought and last > last_bought
-    if after_round:
-        if not last:
-            return "continue"
-        if bought_ended:
-            return "end"
-        if c["verdict"] == "Hold":
-            return "hold"
-        if c["counts"][last] == 0 or c["past_cap"]:
-            return "end"
-        return "continue"
+def _after_round_step(c: dict, bought_ended: bool) -> str:
+    """--after-round's word: `hold`, `end` or `continue`."""
+    last = c["last_round"]
     if not last:
-        return "round"
+        return "continue"
     if bought_ended:
-        return "item"
-    v = c["verdict"]
-    if v == "Closing read":
-        return "closing-read"
-    if v == "One more round":
-        return "item" if c["past_cap"] else "round"
-    if c["past_cap"] and c["counts"][last] > 0:
-        return "item"
+        return "end"
+    if c["verdict"] == "Hold":
+        return "hold"
+    return "end" if c["counts"][last] == 0 or c["past_cap"] else "continue"
+
+
+def _judged_step(rec: dict, c: dict, entry: dict) -> str:
+    """The step once the counted verdict is one a judge reads: `judge` until one has, then what its line says."""
     if len(c["judges_since"]) >= 2:
         return "item"
-    j = judge_line(rec.get("verdict"))
+    v, j = c["verdict"], judge_line(rec.get("verdict"))
     if not (j and j["verdict"] == v and c["judges_since"] == [j["review"]]):
         return "judge"
     far = reach_word(rec) == "far-reaching" or j["reach"] == "far-reaching"
@@ -1068,7 +1049,38 @@ def next_step(rec: dict, c: dict, entry: dict, after_round: bool, warn: list[str
         return "item"
     if v == "Go":
         return "item" if re.search(r"\bdecision\s*\(", entry.get("blocked_raw") or "", re.I) else "go"
-    return "item" if holds else "revise"
+    return "item" if c["holds"] else "revise"
+
+
+def _verdict_step(rec: dict, c: dict, entry: dict, bought_ended: bool) -> str:
+    """The step at 3, *What --verdict prints at 3*, for a design no open Hold or bought round decides."""
+    last, v = c["last_round"], c["verdict"]
+    if not last:
+        return "round"
+    if bought_ended:
+        return "item"
+    if v == "Closing read":
+        return "closing-read"
+    if v == "One more round":
+        return "item" if c["past_cap"] else "round"
+    if c["past_cap"] and c["counts"][last] > 0:
+        return "item"
+    return _judged_step(rec, c, entry)
+
+
+def next_step(rec: dict, c: dict, entry: dict, after_round: bool) -> str:
+    """Rule 9's next step: --after-round's `hold | end | continue`, else *What --verdict prints at 3*, in that order."""
+    if rec["decided"] != "pending":
+        return "done"
+    last, holds = c["last_round"], c["holds"]
+    if last and last in holds:
+        return "revise"                       # a Hold stands and the revision has recorded no round yet
+    last_bought = max(c["bought"], default=None)
+    live_bought = last_bought is not None and last_bought >= max(holds, default=0)
+    if live_bought and last == last_bought:
+        return "round"                        # the person's One more round is waiting for its round
+    bought_ended = live_bought and last > last_bought
+    return _after_round_step(c, bought_ended) if after_round else _verdict_step(rec, c, entry, bought_ended)
 
 
 def reach_word(rec: dict, warn: list[str] | None = None) -> str:
@@ -1119,7 +1131,7 @@ def verdict(root: Path, td: int, after_round: bool) -> dict:
         warn.append(f"Go by: {gb!r} names the judge, but the Reviews table has no judge row")
     if stale := stale_tallies(path, rec):
         warn.append(stale)
-    c["next"] = next_step(rec, c, entry, after_round, warn)
+    c["next"] = next_step(rec, c, entry, after_round)
     c.update({"td": rec["id"], "class": rec["class"], "decided": rec["decided"], "warnings": warn,
               "form": "after-round" if after_round else "verdict"})
     return c
@@ -1265,7 +1277,7 @@ def roots_for(repo: str | None) -> tuple[list[Path], Path | None, str]:
     return [p for p in reg if p.is_dir()], None, ""
 
 
-def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
+def _parse(argv: list[str]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="review_stats.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", help="read this repo only, not the roster")
@@ -1277,23 +1289,47 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     ap.add_argument("--after-round", action="store_true", help="with --verdict: after a round's last review, print hold, end or continue")
     ap.add_argument("--tally", metavar="TD-n", help="a review record's counts per round, from its tables (TD-247)")
     ap.add_argument("--write", action="store_true", help="with --tally: write them in the record's tallies block")
-    a = ap.parse_args(argv)
+    return ap.parse_args(argv)
+
+
+def _misused(a: argparse.Namespace) -> str | None:
+    """What is wrong with the options given together, or None. --tally and --verdict each end the look at what follows them."""
     if (a.write and not a.tally) or (a.tally and (a.verdict or a.after_round or a.json or a.candidates or a.since)):
-        print("review_stats.py: --write goes with --tally, and --tally with --write and --repo alone", file=sys.stderr)
+        return "--write goes with --tally, and --tally with --write and --repo alone"
+    if a.tally:
+        return None
+    if a.after_round and not a.verdict:
+        return "--after-round goes with --verdict"
+    if a.verdict or not a.since:
+        return None
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.since):
+        return "--since takes YYYY-MM-DD"
+    return None if a.candidates else "--since goes with --candidates"
+
+
+def _print_candidates(c: dict, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(c, indent=1))
+        return
+    print("Entries citing a design, with no Escaped from: (%d) — judge each: did that design miss it?" % len(c["cites"]))
+    for x in c["cites"]:
+        print("  %s#%s  cites %s in %s%s%s  %s" % (x["repo"], x["id"], x["design"], x["where"],
+                                                 " via " + x["via"] if x["via"] else "", " (archived)" if x["archived"] else "", x["title"][:80]))
+    print("Escaped from: values naming a design with no record file (%d)" % len(c["designs_without_record"]))
+    for e in c["designs_without_record"]:
+        print("  %s#%s  -> %s  %s" % (e["repo"], e["id"], e["design"], e["why"]))
+
+
+def main(argv: list[str]) -> int:
+    a = _parse(argv)
+    wrong = _misused(a)
+    if wrong:
+        print("review_stats.py: " + wrong, file=sys.stderr)
         return 2
     if a.tally:
         return main_tally(a)
-    if a.after_round and not a.verdict:
-        print("review_stats.py: --after-round goes with --verdict", file=sys.stderr)
-        return 2
     if a.verdict:
         return main_verdict(a)
-    if a.since and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.since):
-        print("review_stats.py: --since takes YYYY-MM-DD", file=sys.stderr)
-        return 2
-    if a.since and not a.candidates:
-        print("review_stats.py: --since goes with --candidates", file=sys.stderr)
-        return 2
     roots, only, err = roots_for(a.repo)
     if err:
         print("review_stats.py: " + err, file=sys.stderr)
@@ -1302,17 +1338,7 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     today = dt.datetime.now().astimezone().date()
     D, escapes, probs = build_rows(scope, a.aged, today)
     if a.candidates:
-        c = candidates(scope, a.since, escapes)
-        if a.json:
-            print(json.dumps(c, indent=1))
-            return 0
-        print("Entries citing a design, with no Escaped from: (%d) — judge each: did that design miss it?" % len(c["cites"]))
-        for x in c["cites"]:
-            print("  %s#%s  cites %s in %s%s%s  %s" % (x["repo"], x["id"], x["design"], x["where"],
-                                                     " via " + x["via"] if x["via"] else "", " (archived)" if x["archived"] else "", x["title"][:80]))
-        print("Escaped from: values naming a design with no record file (%d)" % len(c["designs_without_record"]))
-        for e in c["designs_without_record"]:
-            print("  %s#%s  -> %s  %s" % (e["repo"], e["id"], e["design"], e["why"]))
+        _print_candidates(candidates(scope, a.since, escapes), a.json)
         return 0
     out = write_out(D, escapes, probs, a.aged, today)
     summary = {"out": str(out), "repos": len(roots), "designs": len(D), "escapes": Counter(e["state"] for e in escapes), "problems": probs}

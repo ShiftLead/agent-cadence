@@ -309,94 +309,102 @@ def who_replies(board: LB.Board, path: str) -> str:
     return people[0]
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
-    argv = list(sys.argv[1:] if argv is None else argv)
+def _retired(argv: list[str]) -> str | None:
+    """What to do in place of a retired action or flag `argv` uses, or None."""
     if argv and argv[0] in RETIRED:
-        print(f"board_edit: {RETIRED[argv[0]]}", file=sys.stderr)
-        return 2
+        return RETIRED[argv[0]]
     old = sorted({f for f in RETIRED_FLAGS for x in argv if x == f or x.startswith(f + "=")})
-    if old:
-        print(f"board_edit: {' and '.join(old)} retired with ledgerboard v3.0: name the item by --id (cadence.md §3.4), as "
-              "`board_edit.py list` or `nudge_user_attention.py --report --json` prints it", file=sys.stderr)
-        return 2
-    a = _parse(argv)
-    a.board = str(Path(a.board).resolve())
-    try:
-        if a.action == "list":
-            got = LBB.items(a.board, a.today)
-            if a.json:
-                print(json.dumps({"action": "list", "items": got}, ensure_ascii=False, default=str))
-            else:
-                for r in got:
-                    print(f"{r['id'] or '-'}\t{r['due_tag'] or '-'}\t{r['text']}")
-            return 0
-        if a.action == "show":
-            sys.stdout.write(LBB.show(a.board, a.today, a.hidden))
-            return 0
-        if a.action == "reply":
-            board = LBB.load_v3(a.board)
-            item = next((it for it in board.items if it.id == a.id), None)
-            filled = reply_fills_form(item, a.text)
-            if filled is not None:  # a form's press: the decide, never a reply (TD-254)
-                a.action, a.answer, a.text = "decide", [filled], None
-                print(f"board_edit: the reply fills the form {filled.split(':', 1)[0]}: — decided, not replied",
-                      file=sys.stderr)
-            elif not (a.by or "").strip():  # a press takes the decide's own default, the board's one name
-                try:
-                    a.by = who_replies(board, a.board)
-                except Refused as e:
-                    raise Refused(f"reply needs --by, who says it ({e})") from None
-        if a.action == "add":   # a moved repo's board holds notes alone (TD-394): said before the words are judged
-            LBB._notes_alone(a.ledger or LBB._ledger_beside(a.board), a.kind, a.due, a.said, a.decided)
-        if person_text_refused(a):
-            raise Refused("text a person reads breaks the rules above, so nothing was written — a decide's opening "
-                          "is one plain question, an act opens with its task in bold, an answer says who acts "
-                          "(cadence.md §3.3.1, §3.5)")
-        root = _root(Path(a.board)) if a.action in WRITES and not (a.no_commit or a.plan) else None
-        plan = LBB.build(a)
-        if a.action == "decide" and plan.info.get("entries"):   # the two-file decide lift (TD-218)
-            why = agent_sessions.person_session_refusal()
-            if why:
-                raise Refused(f"the answer lifts {', '.join(plan.info['entries'])}: {why} (a decide records the "
-                              "person's words; where they are already on origin's board, `ledger.py set TD-n "
-                              "--blocked-by … --by <person> --answer <label>` applies them, TD-260; in a repo at "
-                              "Ledgerboard: 4 the person answers on the entry, `ledger.py answer`)")
-        if root is not None and plan.changes:
-            _clean(root, list(plan.changes))
-    except Refused as e:
-        from ledgerboard import (
-            ledger as LBL,  # loaded here, as board.py does: the ledger writer imports it
-        )
-        code = 2 if isinstance(e, (LBB.BadToday, LBL.Unusable)) else 1
-        if a.json or a.plan:
-            print(json.dumps({"action": a.action, "refused": str(e)}, ensure_ascii=False))
-        print(f"board_edit: refused: {e}", file=sys.stderr)
-        return code
-    for w in plan.warn:
-        print(f"board_edit: {w}", file=sys.stderr)
-    if a.plan:
-        print(json.dumps(plan.as_json(), ensure_ascii=False))
-        return 0
-    for n in plan.info.get("item_notes", []):
-        print(f"{n['id']}: ℹ {n['note']}", file=sys.stderr)
-    if a.action == "fmt":
+    if not old:
+        return None
+    return (f"{' and '.join(old)} retired with ledgerboard v3.0: name the item by --id (cadence.md §3.4), as "
+            "`board_edit.py list` or `nudge_user_attention.py --report --json` prints it")
+
+
+def _list(a: argparse.Namespace) -> int:
+    got = LBB.items(a.board, a.today)
+    if a.json:
+        print(json.dumps({"action": "list", "items": got}, ensure_ascii=False, default=str))
+    else:
+        for r in got:
+            print(f"{r['id'] or '-'}\t{r['due_tag'] or '-'}\t{r['text']}")
+    return 0
+
+
+def _show(a: argparse.Namespace) -> int:
+    sys.stdout.write(LBB.show(a.board, a.today, a.hidden))
+    return 0
+
+
+def _settle_reply(a: argparse.Namespace) -> None:
+    """Make a reply that fills a form the decide it is, and give any other one the board's one name where --by is missing."""
+    board = LBB.load_v3(a.board)
+    item = next((it for it in board.items if it.id == a.id), None)
+    filled = reply_fills_form(item, a.text)
+    if filled is not None:  # a form's press: the decide, never a reply (TD-254)
+        a.action, a.answer, a.text = "decide", [filled], None
+        print(f"board_edit: the reply fills the form {filled.split(':', 1)[0]}: — decided, not replied",
+              file=sys.stderr)
+    elif not (a.by or "").strip():  # a press takes the decide's own default, the board's one name
         try:
-            LBB.apply(plan)
-        except OSError as e:
-            print(f"board_edit: cannot write {a.board}: {e}", file=sys.stderr)
-            return 4
-        for r in plan.info["refused"]:
-            print(f"board_edit: fmt: {r['id']} kept as it is: {r['why']}", file=sys.stderr)
-        fixed = plan.info["fixed"]
-        print(f"board_edit: fmt rewrote {len(fixed)} item(s){': ' + ', '.join(fixed) if fixed else ''}, "
-              f"kept {len(plan.info['refused'])} (not committed: commit it in your PR)")
-        return 0
+            a.by = who_replies(board, a.board)
+        except Refused as e:
+            raise Refused(f"reply needs --by, who says it ({e})") from None
+
+
+def _plan(a: argparse.Namespace) -> tuple[Path | None, LBB.Plan]:
+    """The write `a` asks for, planned and not made, and the repo to commit it in (None: the caller commits). Raises Refused."""
+    if a.action == "reply":
+        _settle_reply(a)
+    if a.action == "add":   # a moved repo's board holds notes alone (TD-394): said before the words are judged
+        LBB._notes_alone(a.ledger or LBB._ledger_beside(a.board), a.kind, a.due, a.said, a.decided)
+    if person_text_refused(a):
+        raise Refused("text a person reads breaks the rules above, so nothing was written — a decide's opening "
+                      "is one plain question, an act opens with its task in bold, an answer says who acts "
+                      "(cadence.md §3.3.1, §3.5)")
+    root = _root(Path(a.board)) if a.action in WRITES and not (a.no_commit or a.plan) else None
+    plan = LBB.build(a)
+    if a.action == "decide" and plan.info.get("entries"):   # the two-file decide lift (TD-218)
+        why = agent_sessions.person_session_refusal()
+        if why:
+            raise Refused(f"the answer lifts {', '.join(plan.info['entries'])}: {why} (a decide records the "
+                          "person's words; where they are already on origin's board, `ledger.py set TD-n "
+                          "--blocked-by … --by <person> --answer <label>` applies them, TD-260; in a repo at "
+                          "Ledgerboard: 4 the person answers on the entry, `ledger.py answer`)")
+    if root is not None and plan.changes:
+        _clean(root, list(plan.changes))
+    return root, plan
+
+
+def _say_refused(a: argparse.Namespace, e: Refused) -> int:
+    from ledgerboard import (
+        ledger as LBL,  # loaded here, as board.py does: the ledger writer imports it
+    )
+    if a.json or a.plan:
+        print(json.dumps({"action": a.action, "refused": str(e)}, ensure_ascii=False))
+    print(f"board_edit: refused: {e}", file=sys.stderr)
+    return 2 if isinstance(e, (LBB.BadToday, LBL.Unusable)) else 1
+
+
+def _fmt(a: argparse.Namespace, plan: LBB.Plan) -> int:
+    try:
+        LBB.apply(plan)
+    except OSError as e:
+        print(f"board_edit: cannot write {a.board}: {e}", file=sys.stderr)
+        return 4
+    for r in plan.info["refused"]:
+        print(f"board_edit: fmt: {r['id']} kept as it is: {r['why']}", file=sys.stderr)
+    fixed = plan.info["fixed"]
+    print(f"board_edit: fmt rewrote {len(fixed)} item(s){': ' + ', '.join(fixed) if fixed else ''}, "
+          f"kept {len(plan.info['refused'])} (not committed: commit it in your PR)")
+    return 0
+
+
+def _write(a: argparse.Namespace, root: Path | None, plan: LBB.Plan) -> int:
+    """Make the planned write, committed in `root` where there is one, and say what was done."""
     if not plan.changes:  # nothing to write (a --board-only lift left open)
         if a.json:
             print(json.dumps({"action": plan.action, "subject": None, "paths": [], **plan.info}, ensure_ascii=False))
         return 0
-    item_id = plan.info.get("id")
-    to = f" to {a.to}" if a.action in ("snooze", "due") else ""
     sha = None
     try:
         if root is None or plan.subject is None:   # a write with no subject is the caller's to commit
@@ -408,15 +416,40 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     except OSError as e:
         print(f"board_edit: cannot write: {e}", file=sys.stderr)
         return 4
+    done = f"{plan.action} {plan.info.get('id')}" + (f" to {a.to}" if a.action in ("snooze", "due") else "")
     if a.json:
         print(json.dumps({"action": plan.action, "subject": plan.subject, "paths": list(plan.changes),
                           "commit": sha, **plan.info}, ensure_ascii=False))
     elif sha is None:
-        print(f"board_edit: {plan.action} {item_id}{to} (not committed)")
+        print(f"board_edit: {done} (not committed)")
     else:
-        print(f"board_edit: {plan.action} {item_id}{to} — committed {sha}: {plan.subject} (not pushed; "
+        print(f"board_edit: {done} — committed {sha}: {plan.subject} (not pushed; "
               "cadence.md §4.5: land it by its own PR, or push with ALLOW_MAIN_PUSH=1)")
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    gone = _retired(argv)
+    if gone:
+        print(f"board_edit: {gone}", file=sys.stderr)
+        return 2
+    a = _parse(argv)
+    a.board = str(Path(a.board).resolve())
+    try:
+        if a.action in ("list", "show"):
+            return _list(a) if a.action == "list" else _show(a)
+        root, plan = _plan(a)
+    except Refused as e:
+        return _say_refused(a, e)
+    for w in plan.warn:
+        print(f"board_edit: {w}", file=sys.stderr)
+    if a.plan:
+        print(json.dumps(plan.as_json(), ensure_ascii=False))
+        return 0
+    for n in plan.info.get("item_notes", []):
+        print(f"{n['id']}: ℹ {n['note']}", file=sys.stderr)
+    return _fmt(a, plan) if a.action == "fmt" else _write(a, root, plan)
 
 
 if __name__ == "__main__":

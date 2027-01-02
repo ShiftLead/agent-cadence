@@ -715,7 +715,139 @@ class Elsewhere(Protocol):
     def take(self, d: Path, rec: dict, wanted: set[str], seen: Callable[[], object]) -> Any: ...   # noqa: ANN401 a suite_worker.Held, whose module imports this one
 
 
-def take(what: str, repo: str = "", sid: str | None = None, say: Callable[[str], object] | None = None,  # noqa: C901  [cadence-baseline: C901]
+def _usable_dir(d: Path) -> OSError | None:
+    """Make the slot directory; why no file can be made and locked there, or None."""
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        probe = os.open(d / ".probe", os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        finally:
+            os.close(probe)
+    except OSError as e:
+        return e
+    return None
+
+
+class _Wait:
+    """One run's wait for a slot of `d`: its place in line, the file that shows it there, and its looks for a free slot."""
+
+    def __init__(self, d: Path, me: dict, use: Use, after_s: float, since: float | None) -> None:
+        self.d, self.me, self.use, self.after_s = d, me, use, after_s
+        self.t0 = time.time()
+        self.place = self.t0 if since is None else since
+        self.pool: Elsewhere | None = None
+        self.said = -SAY_EVERY
+        self.short: str | None = None   # what memory lacks, where that and not the order keeps the slot
+        self.file = d / f"wait-{os.getpid()}"
+        self.tmp = d / f".wait-{os.getpid()}.tmp"   # not matched by waiters()' wait-* glob
+
+    def waited(self) -> float:
+        return time.time() - self.t0
+
+    def note_wait(self) -> None:
+        self.use.rec["waited_s"] = round(self.waited(), 1)
+
+    def mark(self) -> None:
+        """The wait file, whole: written before the first look, so runs arriving together are ordered,
+        and at every look, which moves `seen`."""
+        rec = {**self.me, "since": self.place, "seen": time.time(), **({"short": self.short} if self.short else {}),
+               **({"workers": self.pool.hosts()} if self.pool else {})}
+        try:
+            self.tmp.write_text(json.dumps(rec), encoding="utf-8")
+            os.replace(self.tmp, self.file)   # whole, never half a record or the waiter twice
+        except OSError:
+            pass   # unseen by others, never a reason to stop waiting
+
+    def unmark(self) -> None:
+        self.file.unlink(missing_ok=True)
+        self.tmp.unlink(missing_ok=True)
+
+    def ahead(self) -> list[dict]:
+        """The waiters ahead of this run."""
+        now = time.time()
+        mine = order_key({**self.me, "since": self.place}, now, self.after_s)
+        return [w for w in waiters(self.d)
+                if w.get("pid") != self.me["pid"] and seen_lately(w, now) and order_key(w, now, self.after_s) < mine]
+
+    def elsewhere(self, ahead: list[dict]) -> Any:   # noqa: ANN401 what `pool` hands over, or None
+        """A slot of another machine that no waiter of `ahead` still asks, or None."""
+        if not self.pool:
+            return None
+        far = self.pool.take(self.d, self.me, {h for w in ahead for h in w.get("workers") or []}, self.mark)
+        if far is not None:
+            far.waited, far.since = self.waited(), self.place
+            self.use.rec["waited_s"] = round(far.waited, 1)
+        return far
+
+    def here(self, n: int, ahead: int) -> tuple[int, int] | None:
+        """(the open file, the number) of a slot of this machine's `n`, held for this run; None when its turn has not come."""
+        hs = holders(self.d)
+        held = {h["slot"] for h in hs}
+        free = [i for i in range(n) if f"slot-{i}" not in held]
+        high = [i for i in free if i > 0]
+        refused = room(hs) if high else None   # one more suite past the first: does memory leave room?
+        usable = (1 if 0 in free else 0) + (0 if refused else len(high))
+        self.short = refused if refused and 0 not in free else None   # memory, not the order, keeps the slot
+        return self._lock(n) if ahead < usable else None
+
+    def _lock(self, n: int) -> tuple[int, int] | None:
+        for i in range(n):
+            fd = _try(self.d, i)
+            if fd is None:
+                continue
+            # the record first, so a run taking the next slot in the same breath counts this one as young
+            os.ftruncate(fd, 0)
+            os.pwrite(fd, json.dumps({**self.me, "since": time.time()}).encode(), 0)
+            if i > 0:
+                self.short = room([h for h in holders(self.d) if h.get("pid") != self.me["pid"]])
+                if self.short:
+                    os.ftruncate(fd, 0)
+                    os.close(fd)
+                    return None
+            return fd, i
+        return None
+
+    def tell(self, say: Callable[[str], object], n: int, ahead: list[dict]) -> None:
+        """Say what the run waits for, once in SAY_EVERY."""
+        if time.time() - self.said < SAY_EVERY:
+            return
+        self.said = time.time()
+        hs = holders(self.d)
+        so_far = f", {int(self.waited() // 60)}m so far" if self.waited() >= 60 else ""
+        mine_s = ", this run unattended" if self.me["unattended"] else ""
+        if self.short:
+            say(f"waiting for a suite slot: {self.short}{mine_s}{so_far}")
+            return
+        behind = f", behind {len(ahead)} waiting ({'; '.join(_who(w) for w in ahead)})" if ahead else ""
+        who = "; ".join(_who(h) for h in hs) or "none readable"
+        say(f"waiting for a suite slot, {len(hs)} of {n} held ({who}){behind}{mine_s}{so_far}")
+
+
+def _await_slot(wait: _Wait, say: Callable[[str], object], sleep: Callable[[float], object], own: bool) -> Any:   # noqa: ANN401 as take()
+    """Look until a slot is this run's: a Slot, or what the pool hands over. `own`: this process is the suite."""
+    while True:
+        n, _ = limit(wait.d)
+        ahead = wait.ahead()
+        if wait.pool:
+            far = wait.elsewhere(ahead)
+            if far is not None:
+                return far
+            ahead = wait.ahead()   # a look at a worker takes seconds
+        got = wait.here(n, len(ahead))
+        if got:
+            fd, i = got
+            wait.note_wait()
+            if own:
+                wait.use.begin()
+                atexit.register(wait.use.finish)
+            return Slot(fd, i, wait.d / f"slot-{i}", wait.waited(), wait.use if own else None)
+        wait.mark()
+        wait.tell(say, n, ahead)
+        sleep(POLL)
+
+
+def take(what: str, repo: str = "", sid: str | None = None, say: Callable[[str], object] | None = None,
          sleep: Callable[[float], object] = time.sleep, unattended: bool | None = None, use: Use | None = None,
          pool: Elsewhere | None = None, since: float | None = None) -> Any:   # noqa: ANN401 a Slot, None, or what `pool` hands over
     """Wait for and take a slot; None when this run is nested or the directory cannot be used (said once).
@@ -730,109 +862,29 @@ def take(what: str, repo: str = "", sid: str | None = None, say: Callable[[str],
     d = slot_dir()
     if nested(d):
         return None
-    try:
-        d.mkdir(parents=True, exist_ok=True)
-        probe = os.open(d / ".probe", os.O_RDWR | os.O_CREAT, 0o644)   # can we make and lock a file here at all?
-        try:
-            fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        finally:
-            os.close(probe)
-    except OSError as e:
-        say(f"suite slot: cannot use {d} ({e}) — this suite runs uncounted")
+    unusable = _usable_dir(d)
+    if unusable:
+        say(f"suite slot: cannot use {d} ({unusable}) — this suite runs uncounted")
         return None
     sid = sid if sid is not None else (os.environ.get("CADENCE_SUITE_SID") or os.environ.get("SHIFTLEAD_SESSION") or "")
     unattended = unattended_env() if unattended is None else bool(unattended)
-    own = use is None
-    use = use or Use(what, repo, unattended)
     after_m, warn = promote_after()
     if warn:
         say(warn)
-    after_s = after_m * 60.0
     me = {"pid": os.getpid(), "start": proc_start(os.getpid()), "sid": sid, "repo": repo, "what": what,
           "unattended": unattended}
-    wait_file = d / f"wait-{os.getpid()}"
-    tmp = d / f".wait-{os.getpid()}.tmp"   # not matched by waiters()' wait-* glob
-    t0 = time.time()
-    place = t0 if since is None else since
-    said = -SAY_EVERY
-    short: str | None = None
-
-    def mark() -> None:
-        """The wait file, whole: written before the first look, so runs arriving together are ordered,
-        and at every look, which moves `seen`."""
-        rec = {**me, "since": place, "seen": time.time(), **({"short": short} if short else {}),
-               **({"workers": pool.hosts()} if pool else {})}
-        try:
-            tmp.write_text(json.dumps(rec), encoding="utf-8")
-            os.replace(tmp, wait_file)   # whole, never half a record or the waiter twice
-        except OSError:
-            pass   # unseen by others, never a reason to stop waiting
-
-    def line() -> list[dict]:
-        """The waiters ahead of this run."""
-        now = time.time()
-        mine = order_key({**me, "since": place}, now, after_s)
-        return [w for w in waiters(d) if w.get("pid") != me["pid"] and seen_lately(w, now) and order_key(w, now, after_s) < mine]
-
+    wait = _Wait(d, me, use or Use(what, repo, unattended), after_m * 60.0, since)
+    wait.pool = pool
     sweep_waits(d)
     try:
-        mark()
-        while True:
-            n, src = limit(d)
-            ahead = line()
-            if pool:
-                far = pool.take(d, me, {h for w in ahead for h in w.get("workers") or []}, mark)
-                if far is not None:
-                    far.waited, far.since = time.time() - t0, place
-                    use.rec["waited_s"] = round(far.waited, 1)
-                    return far
-                ahead = line()   # a look at a worker takes seconds
-            hs = holders(d)
-            held = {h["slot"] for h in hs}
-            free = [i for i in range(n) if f"slot-{i}" not in held]
-            high = [i for i in free if i > 0]
-            refused = room(hs) if high else None   # one more suite past the first: does memory leave room?
-            usable = (1 if 0 in free else 0) + (0 if refused else len(high))
-            short = refused if refused and 0 not in free else None   # memory, not the order, keeps the slot
-            if len(ahead) < usable:
-                for i in range(n):
-                    fd = _try(d, i)
-                    if fd is None:
-                        continue
-                    # the record first, so a run taking the next slot in the same breath counts this one as young
-                    os.ftruncate(fd, 0)
-                    os.pwrite(fd, json.dumps({**me, "since": time.time()}).encode(), 0)
-                    if i > 0:
-                        short = room([h for h in holders(d) if h.get("pid") != me["pid"]])
-                        if short:
-                            os.ftruncate(fd, 0)
-                            os.close(fd)
-                            break
-                    use.rec["waited_s"] = round(time.time() - t0, 1)
-                    if own:
-                        use.begin()
-                        atexit.register(use.finish)
-                    return Slot(fd, i, d / f"slot-{i}", time.time() - t0, use if own else None)
-            mark()
-            if time.time() - said >= SAY_EVERY:
-                said = time.time()
-                hs = holders(d)
-                so_far = f", {int((time.time() - t0) // 60)}m so far" if time.time() - t0 >= 60 else ""
-                mine_s = ", this run unattended" if unattended else ""
-                behind = f", behind {len(ahead)} waiting ({'; '.join(_who(w) for w in ahead)})" if ahead else ""
-                if short:
-                    say(f"waiting for a suite slot: {short}{mine_s}{so_far}")
-                else:
-                    who = "; ".join(_who(h) for h in hs) or "none readable"
-                    say(f"waiting for a suite slot, {len(hs)} of {n} held ({who}){behind}{mine_s}{so_far}")
-            sleep(POLL)
+        wait.mark()
+        return _await_slot(wait, say, sleep, own=use is None)
     except (KeyboardInterrupt, SystemExit):   # stopped in line: a wait, and no run
-        use.rec["waited_s"] = round(time.time() - t0, 1)
-        use.finish("stopped")
+        wait.note_wait()
+        wait.use.finish("stopped")
         raise
     finally:
-        wait_file.unlink(missing_ok=True)
-        tmp.unlink(missing_ok=True)
+        wait.unmark()
 
 
 def print_usage(rows: list[dict], path: Path) -> None:

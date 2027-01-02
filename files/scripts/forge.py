@@ -103,6 +103,7 @@ Stdlib only.
 
 from __future__ import annotations
 
+import argparse
 import ipaddress
 import json
 import os
@@ -2175,7 +2176,174 @@ def head_lag(root: "Path | str", pr: dict, timeout: float = 10.0) -> tuple[str, 
 PR_SEARCH_LIMIT = 100   # in_flight's page per search; a full one reads as "cannot see all"
 
 
-def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C901]
+class _Flight:
+    """One look at whether an entry is being worked: the three lookups, and what they found or could not see."""
+
+    def __init__(self, root: Path, timeout: float) -> None:
+        import nudge_user_attention as N  # sibling SYNC script: the default-branch rule (§9)
+        self.root, self.timeout = root, timeout
+        self.base = N.default_branch(root)
+        self.found, self.blind = 0, False
+        self.filer: str | None = None
+        self.stale = ""
+        if self.git("fetch", "--quiet", "origin", self.base) is None:
+            self.stale, self.blind = " (not fetched: as last fetched)", True
+
+    def git(self, *args: str) -> str | None:
+        try:
+            r = subprocess.run(["git", "-C", str(self.root), *args], check=False, capture_output=True,
+                               text=True, timeout=self.timeout, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout if r.returncode == 0 else None
+
+    def unseen(self, line: str) -> str:
+        """`line`, of a lookup that could not be made: a "cannot see" is never "none"."""
+        self.blind = True
+        return line
+
+    def read_ledger(self, typed: str) -> str:
+        """Read the ledger at origin/<base>, and by it the entry's id as `typed`; why that is no id of its, or ""."""
+        import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
+        import ledger as L  # sibling SYNC script: the ledger in either layout, read at a ref (TD-160)
+        at_base, ref = f"origin/{self.base}", f"refs/remotes/origin/{self.base}"
+        self.n = I.number(typed)
+        self.io = io = L.git_io(self.root, ref, "docs")
+        self.rel = L.ledger_at(self.root, io) if io else L.LEDGER_REL
+        self.unread = L.why_lost(self.rel, None, io, at_base) if io else \
+            f"git cannot list docs/ at {at_base}" if L.has_ref(self.root, ref) else ""
+        self.text, self.arch = L.read_pair(self.rel, None, io) if io and not self.unread else (None, "")
+        self.listed = I.names(self.text) if self.text is not None else tuple(dict.fromkeys((I.prefix(typed), I.TD)))
+        if why := I.unlisted(typed, self.listed):
+            return why
+        self.held = I.spelled(self.text, self.arch)
+        self.tid = self.held.get(self.n) or I.spell(self.n, I.prefix(typed))
+        self.names = I.named_in(self.n, self.listed)   # `<repo>#TD-NNN` is another repo's (§2.2)
+        return ""
+
+    def list_branches(self) -> None:
+        heads = self.git("ls-remote", "--heads", "origin")   # origin's branches, asked live
+        self.live = None if heads is None else [ln.split("\t", 1)[-1].removeprefix("refs/heads/") for ln in heads.splitlines()]
+
+    def on_branch(self, ref: str) -> bool | None:
+        """Whether a branch's name names the entry; None when it may, and its tree could not be read. A prefix that is not
+        TD counts only where the default branch's ledger or the branch's own holds the entry so spelled (cadence.md §2.2)."""
+        import entry_id as I
+        as_td, others = I.on_branch(ref, self.n, self.listed)
+        if as_td or (others and self.n in self.held):
+            return as_td or I.prefix(self.held[self.n]) in others
+        if not others or ref not in (self.live or []):
+            return False
+        theirs = self._spelled_on(ref)
+        return None if theirs is None else self.n in theirs and I.prefix(theirs[self.n]) in others
+
+    def _spelled_on(self, ref: str) -> dict[int, str] | None:
+        """The ids a branch's own ledger holds, by number; None when its tree was not fetched or its ledger not read."""
+        import entry_id as I
+        import ledger as L
+        at = f"refs/cadence/in-flight/{ref}"
+        if self.git("fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{ref}:{at}") is None:
+            return None
+        try:
+            bio = L.git_io(self.root, at, "docs")
+            bledger = L.ledger_at(self.root, bio) if bio else ""
+            if bio is None or L.lost_files(bledger, None, bio):
+                return None
+            return I.spelled(*L.read_pair(bledger, None, bio))
+        finally:
+            self.git("update-ref", "-d", at)
+
+    def status_line(self) -> str:
+        """The entry's Status on the default branch; an open entry's filing commit is then in `filer`."""
+        import ledger as L
+        import ledgerboard as LB  # sibling SYNC file: the ledger's format, read once
+        if self.io is not None and self.text is not None and (why := LB.version_problem(self.text) or L.v2_unread(self.rel, self.io)):
+            return self.unseen(f"Status: cannot read {self.rel} on origin/{self.base} — {why}")
+        if self.unread:   # there, and not read: not a repo with no ledger (TD-489)
+            return self.unseen(f"Status: cannot see — {self.unread}")
+        if self.text is None:
+            return self.unseen(f"Status: cannot see — no {L.LEDGER_REL} on origin/{self.base} (nor a {L.LEDGER_DIR_REL}/)")
+        ent = next((e for e in LB.entries(self.text) if LB._num(e["id"]) == self.n), None)
+        if ent is None:
+            return self._not_open_line()
+        self.filer = self._filed_by(ent["id"])
+        status = (ent["fields"].get("status") or "(no Status)").strip()
+        return f"Status on origin/{self.base}{self.stale}: " + (status if len(status) <= 200 else status[:199] + "…")
+
+    def _not_open_line(self) -> str:
+        """The Status line of an entry the live ledger does not hold."""
+        import ledgerboard as LB
+        if why := LB.version_problem(self.arch):
+            return self.unseen(f"Status: {self.tid} is not in the ledger, and the archive cannot be read — {why}")
+        if any(LB._num(e["id"]) == self.n for e in LB.entries(self.arch)):
+            self.found += 1
+            return f"Status: {self.tid} is archived on origin/{self.base}{self.stale} — resolved"
+        return self.unseen(f"Status: {self.tid} is in neither the ledger nor the archive on origin/{self.base}{self.stale}")
+
+    def _filed_by(self, eid: str) -> str | None:
+        """The commit that filed the entry: the oldest that wrote its heading is the squash of the PR that did
+        (a line-anchored -G, never -S: the seed's template comment holds `## TD-001:` too);
+        an entry filed after a split (v2) has no such commit: the one that added its file."""
+        import ledger as L
+        import ledgerboard as LB
+        ref = f"refs/remotes/origin/{self.base}"
+        added = self.git("log", "--reverse", "--format=%H", "-G", f"^## {re.escape(eid)}:", ref, "--", L.LEDGER_REL)
+        efile = LB.entry_path(self.rel, eid, self.io[0]) if self.io and self.io[0](self.rel) is not None else None
+        if not (added or "").strip() and efile:
+            added = self.git("log", "--reverse", "--format=%H", "--diff-filter=A", ref, "--", efile)
+        return (added or "").split("\n")[0] or None
+
+    def pr_lines(self, f: "GitHub | GitLab | None") -> list[str]:
+        """A line for each PR whose title, body or head branch names the id; each that is open or merged and did not file it counts."""
+        lines: list[str] = []
+        try:
+            prs, full = self._prs(f or backend(self.root))
+            if full:   # the search is a superset: a full page may have dropped the PR that names it
+                lines.append(self.unseen(f"PRs: cannot see all — the search filled its page of {PR_SEARCH_LIMIT}"))
+            naming = [p for p in prs if any(self.names.search(p.get(k) or "") for k in ("title", "body")) or self.on_branch(p.get("head") or "")]
+        except ForgeUnreadable as e:
+            return [*lines, self.unseen(f"PRs: cannot see — {e}")]
+        for p in sorted(naming, key=lambda p: p.get("number") or 0):
+            why = ("  (filed the entry: not in flight)" if self.filer and p.get("merge_sha") == self.filer
+                   else "" if p.get("state") in ("open", "merged") else "  (closed unmerged: not in flight)")
+            self.found += not why
+            lines.append(f"PR {p.get('ref')} {p.get('state')}  {p.get('head') or '?'}  {p.get('title') or ''}{why}")
+        return lines
+
+    def _prs(self, f: "GitHub | GitLab") -> tuple[list[dict], bool]:
+        """(the PRs the forge's search gives for the id, whether a page of it was full)."""
+        import entry_id as I
+        got, full = {}, False
+        for q in dict.fromkeys(x for name in self.listed for x in (f"{name}-{self.n}", I.spell(self.n, name))):   # TD-24 or TD-024: both
+            page = f.prs_naming(q, PR_SEARCH_LIMIT)
+            full = full or len(page) >= PR_SEARCH_LIMIT
+            for p in page:
+                got.setdefault(p.get("number"), p)
+        return list(got.values()), full
+
+    def branch_lines(self) -> list[str]:
+        if self.live is None:
+            return [self.unseen("branches: cannot see — `git ls-remote origin` failed")]
+        lines = []
+        for ref in self.live:
+            hit = self.on_branch(ref)
+            if hit:
+                self.found += 1
+                lines.append(f"branch origin/{ref}")
+            elif hit is None:
+                lines.append(self.unseen(f"branch origin/{ref}: cannot see — its tree was not fetched or its ledger not read, "
+                                         f"so whether it holds {self.tid} is not known"))
+        return lines
+
+    def verdict(self) -> tuple[str, int]:
+        if self.found:
+            return f"{self.tid}: in flight — an open PR or a branch: reconcile with it; merged or archived: verify on {self.base}", 1
+        if self.blind:
+            return f"{self.tid}: cannot tell — see the line above that could not be read", 2
+        return f"{self.tid}: nothing in flight", 0
+
+
+def in_flight(root: "Path | str", tid: str,
               f: "GitHub | GitLab | None" = None, timeout: float = 30.0) -> tuple[list[str], int]:
     """Is ledger entry `tid` (TD-NNN) already being worked — cadence.md §2.9's check before a TD,
     or one step of one, and again right before the work starts. Three lookups, one line each:
@@ -2187,148 +2355,19 @@ def in_flight(root: "Path | str", tid: str,  # noqa: C901  [cadence-baseline: C9
     so in a repo that merges with merge commits it is counted (the safe direction); a merged PR
     naming the id only in its since-deleted head branch is not found (the search reads titles
     and bodies)."""
-    root = Path(root)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import entry_id as I  # sibling SYNC script: the form of an entry's id (TD-358)
     typed = I.shaped(tid) or I.shaped(re.sub(rf"(?i)^\s*{I.TD}(?=\d)", f"{I.TD}-", tid))   # `td137` too, as branches write it
     if typed is None:
         return [f"{tid!r} is not a ledger id (TD-NNN)"], 2
-    n = I.number(typed)
-    pr_lines, branch_lines, status_lines = [], [], []
-    found, blind, filer = 0, False, None
-
-    def git(*args: str) -> str | None:
-        try:
-            r = subprocess.run(["git", "-C", str(root), *args], check=False, capture_output=True,
-                               text=True, timeout=timeout, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
-        except (OSError, subprocess.SubprocessError):
-            return None
-        return r.stdout if r.returncode == 0 else None
-
-    # the entry's Status on origin/<default>, fetched first, and the commit that filed it
-    import ledgerboard as LB  # sibling SYNC file: the ledger's format, read once
-    import nudge_user_attention as N  # sibling SYNC script: the default-branch rule (§9)
-    base = N.default_branch(root)
-    stale = ""
-    if git("fetch", "--quiet", "origin", base) is None:
-        stale, blind = " (not fetched: as last fetched)", True
-    import ledger as L  # sibling SYNC script: the ledger in either layout, read at a ref (TD-160)
-    io = L.git_io(root, f"refs/remotes/origin/{base}", "docs")
-    rel = L.ledger_at(root, io) if io else L.LEDGER_REL
-    at_base = f"origin/{base}"
-    unread = L.why_lost(rel, None, io, at_base) if io else \
-        f"git cannot list docs/ at {at_base}" if L.has_ref(root, f"refs/remotes/{at_base}") else ""
-    text, arch = L.read_pair(rel, None, io) if io and not unread else (None, "")
-    listed = I.names(text) if text is not None else tuple(dict.fromkeys((I.prefix(typed), I.TD)))
-    if why := I.unlisted(typed, listed):
+    look = _Flight(Path(root), timeout)
+    if why := look.read_ledger(typed):
         return [f"{typed}: {why}"], 2
-    held = I.spelled(text, arch)
-    tid = held.get(n) or I.spell(n, I.prefix(typed))
-    names = I.named_in(n, listed)   # `<repo>#TD-NNN` is another repo's (§2.2)
-    heads = git("ls-remote", "--heads", "origin")   # origin's branches, asked live
-    live = [ln.split("\t", 1)[-1].removeprefix("refs/heads/") for ln in (heads or "").splitlines()]
-
-    def on_branch(ref: str) -> bool | None:
-        """Whether a branch's name names the entry; None when it may, and its tree could not be read. A prefix that is not
-        TD counts only where the default branch's ledger or the branch's own holds the entry so spelled (cadence.md §2.2)."""
-        as_td, others = I.on_branch(ref, n, listed)
-        if as_td or (others and n in held):
-            return as_td or I.prefix(held[n]) in others
-        if not others or ref not in live:
-            return False
-        at = f"refs/cadence/in-flight/{ref}"
-        if git("fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{ref}:{at}") is None:
-            return None
-        try:
-            bio = L.git_io(root, at, "docs")
-            bledger = L.ledger_at(root, bio) if bio else ""
-            if bio is None or L.lost_files(bledger, None, bio):
-                return None
-            theirs = I.spelled(*L.read_pair(bledger, None, bio))
-        finally:
-            git("update-ref", "-d", at)
-        return n in theirs and I.prefix(theirs[n]) in others
-
-    ent = None
-    why_not = io is not None and text is not None and (LB.version_problem(text) or L.v2_unread(rel, io))
-    if why_not:
-        status_lines.append(f"Status: cannot read {rel} on origin/{base} — {why_not}")
-        blind = True
-    elif unread:   # there, and not read: not a repo with no ledger (TD-489)
-        status_lines.append(f"Status: cannot see — {unread}")
-        blind = True
-    elif text is None:
-        status_lines.append(f"Status: cannot see — no {L.LEDGER_REL} on origin/{base} (nor a {L.LEDGER_DIR_REL}/)")
-        blind = True
-    else:
-        ent = next((e for e in LB.entries(text) if LB._num(e["id"]) == n), None)
-        if ent is None:
-            if LB.version_problem(arch):
-                blind = True
-                status_lines.append(f"Status: {tid} is not in the ledger, and the archive cannot be read — {LB.version_problem(arch)}")
-            elif any(LB._num(e["id"]) == n for e in LB.entries(arch)):
-                found += 1
-                status_lines.append(f"Status: {tid} is archived on origin/{base}{stale} — resolved")
-            else:
-                blind = True
-                status_lines.append(f"Status: {tid} is in neither the ledger nor the archive on origin/{base}{stale}")
-        else:
-            status = (ent["fields"].get("status") or "(no Status)").strip()
-            status_lines.append(f"Status on origin/{base}{stale}: "
-                                + (status if len(status) <= 200 else status[:199] + "…"))
-            # the oldest commit that wrote the heading is the squash of the PR that filed the entry
-            # (a line-anchored -G, never -S: the seed's template comment holds `## TD-001:` too);
-            # an entry filed after a split (v2) has no such commit: the one that added its file
-            added = git("log", "--reverse", "--format=%H", "-G", f"^## {re.escape(ent['id'])}:",
-                        f"refs/remotes/origin/{base}", "--", L.LEDGER_REL)
-            efile = LB.entry_path(rel, ent["id"], io[0]) if io and io[0](rel) is not None else None
-            if not (added or "").strip() and efile:
-                added = git("log", "--reverse", "--format=%H", "--diff-filter=A",
-                            f"refs/remotes/origin/{base}", "--", efile)
-            filer = (added or "").split("\n")[0] or None
-    # the forge: a PR whose title, body or head branch names the id
-    try:
-        f = f or backend(root)
-        got, full = {}, False
-        for q in dict.fromkeys(x for name in listed for x in (f"{name}-{n}", I.spell(n, name))):   # TD-24 or TD-024: both
-            page = f.prs_naming(q, PR_SEARCH_LIMIT)
-            full = full or len(page) >= PR_SEARCH_LIMIT
-            for p in page:
-                got.setdefault(p.get("number"), p)
-        if full:   # the search is a superset: a full page may have dropped the PR that names it
-            pr_lines.append(f"PRs: cannot see all — the search filled its page of {PR_SEARCH_LIMIT}")
-            blind = True
-        prs = [p for p in got.values()
-               if any(names.search(p.get(k) or "") for k in ("title", "body")) or on_branch(p.get("head") or "")]
-    except ForgeUnreadable as e:
-        pr_lines.append(f"PRs: cannot see — {e}")
-        blind, prs = True, []
-    for p in sorted(prs, key=lambda p: p.get("number") or 0):
-        why = ("  (filed the entry: not in flight)" if filer and p.get("merge_sha") == filer
-               else "" if p.get("state") in ("open", "merged") else "  (closed unmerged: not in flight)")
-        found += not why
-        pr_lines.append(f"PR {p.get('ref')} {p.get('state')}  {p.get('head') or '?'}  {p.get('title') or ''}{why}")
-    if heads is None:
-        branch_lines.append("branches: cannot see — `git ls-remote origin` failed")
-        blind = True
-    else:
-        for ref in live:
-            hit = on_branch(ref)
-            if hit:
-                found += 1
-                branch_lines.append(f"branch origin/{ref}")
-            elif hit is None:
-                blind = True
-                branch_lines.append(f"branch origin/{ref}: cannot see — its tree was not fetched or its ledger not read, so whether it holds {tid} is not known")
-    lines = pr_lines + branch_lines + status_lines
-    if found:
-        lines.append(f"{tid}: in flight — an open PR or a branch: reconcile with it; merged or archived: verify on {base}")
-        return lines, 1
-    if blind:
-        lines.append(f"{tid}: cannot tell — see the line above that could not be read")
-        return lines, 2
-    lines.append(f"{tid}: nothing in flight")
-    return lines, 0
+    look.list_branches()
+    status = look.status_line()   # first: the PR lines tell the PR that filed the entry by it
+    lines = [*look.pr_lines(f), *look.branch_lines(), status]
+    said, rc = look.verdict()
+    return [*lines, said], rc
 
 
 def _ts(s: str | None) -> datetime | None:
@@ -2741,7 +2780,31 @@ def _email(value: str) -> str:
     return (m.group(1) if m else value).strip().lower()
 
 
-def squash_message(title: str, ref: str, commits: list[dict], gate: list[str], merger: str,  # noqa: C901  [cadence-baseline: C901]
+def _commit_parts(commits: list[dict]) -> tuple[list[str], list[str], list[str]]:
+    """(each commit's text in the squash's body, the co-authors, the models), oldest commit first; each name once."""
+    parts, coauthors, models = [], [], []
+    for c in commits:
+        subject, body, lifted = split_commit(c.get("message") or "")
+        for key, value in lifted:
+            if key == "co-authored-by" and _email(value) not in {_email(v) for v in coauthors}:
+                coauthors.append(value)
+            elif key == "agent-model" and value not in models:
+                models.append(value)
+        parts.append(body if len(commits) == 1 else f"* {subject}" + (f"\n\n{body}" if body else ""))
+    for c in commits:
+        name, email = _one_line(c.get("author_name") or ""), _one_line(c.get("author_email") or "")
+        if email and email.lower() not in {_email(v) for v in coauthors}:
+            coauthors.append(f"{name} <{email}>" if name else f"<{email}>")
+    return parts, coauthors, models
+
+
+def _gate_trailers(gate: list[str]) -> list[str]:
+    """The gate file's Review: and Precheck: lines, each a whole trailer with a value."""
+    found = [m for line in gate if (m := _TRAILER_LINE_RE.match(line))]
+    return [f"{m.group(1)}: {_one_line(m.group(2))}" for m in found if m.group(1) in ("Review", "Precheck") and m.group(2).strip()]
+
+
+def squash_message(title: str, ref: str, commits: list[dict], gate: list[str], merger: str,
                    override: str | None = None) -> tuple[str, str]:
     """(subject, body) of the squash: `<title> (<ref>)`; a one-commit PR's body is that commit's body,
     a longer one's each commit oldest first as `* <subject>` then its body; then one blank line and
@@ -2751,27 +2814,8 @@ def squash_message(title: str, ref: str, commits: list[dict], gate: list[str], m
     Merged-by: `merger`. `commits` are {message, author_name, author_email}, oldest first."""
     if not commits:
         raise SquashRefused("the PR has no commits to compose — a squash with no trailers is never written")
-    parts, coauthors, models = [], [], []
-    for c in commits:
-        subject, body, lifted = split_commit(c.get("message") or "")
-        for key, value in lifted:
-            if key == "co-authored-by" and _email(value) not in {_email(v) for v in coauthors}:
-                coauthors.append(value)
-            elif key == "agent-model" and value not in models:
-                models.append(value)
-        if len(commits) == 1:
-            parts.append(body)
-        else:
-            parts.append(f"* {subject}" + (f"\n\n{body}" if body else ""))
-    for c in commits:
-        name, email = _one_line(c.get("author_name") or ""), _one_line(c.get("author_email") or "")
-        if email and email.lower() not in {_email(v) for v in coauthors}:
-            coauthors.append(f"{name} <{email}>" if name else f"<{email}>")
-    trailers = [f"Co-Authored-By: {v}" for v in coauthors] + [f"Agent-Model: {v}" for v in models]
-    for line in gate:   # the gate file's Review: and Precheck: lines, each a whole trailer with a value
-        m = _TRAILER_LINE_RE.match(line)
-        if m and m.group(1) in ("Review", "Precheck") and m.group(2).strip():
-            trailers.append(f"{m.group(1)}: {_one_line(m.group(2))}")
+    parts, coauthors, models = _commit_parts(commits)
+    trailers = [f"Co-Authored-By: {v}" for v in coauthors] + [f"Agent-Model: {v}" for v in models] + _gate_trailers(gate)
     if override is not None:
         trailers.append(f"Merge-override: {_one_line(override)}")
     trailers.append(f"Merged-by: {_one_line(merger)}")
@@ -2844,8 +2888,7 @@ def squash_files(f: GitHub | GitLab, n: int, gate: str, out: str, why: str | Non
             fh.write(text)
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
-    import argparse
+def _parse(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="the forge adapter (TD-103)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
@@ -2884,80 +2927,68 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     q.add_argument("--gate", required=True, help="the file check_cadence.py --pr N --trailers wrote")
     q.add_argument("--out", required=True, help="the directory to write subject, body and sha into")
     q.add_argument("--unverified", metavar="WHY", help="compose a gate file that did not pass, saying why")
-    a = ap.parse_args(argv)
-    if a.cmd == "squash-message":
-        try:
-            squash_files(backend("."), a.number, a.gate, a.out, a.unverified)
-        except (SquashRefused, ForgeUnreadable) as e:
-            print(f"squash-message: refused — {e}", file=sys.stderr)
-            return 2
-        return 0
-    if a.cmd == "in-flight":
-        try:
-            out, rc = in_flight(".", a.id)
-        except Exception as e:   # noqa: BLE001 — a crash is "cannot tell" (2), never "in flight" (1)
-            print(f"{a.id}: cannot tell — in-flight failed: {type(e).__name__}: {e}", file=sys.stderr)
-            return 2
-        print("\n".join(out))
-        return rc
-    if a.cmd == "merged-pr":
-        return _merged_pr_cli(a.sha, a.into, a.within)
-    if a.cmd in ("auto-rebase", "set-auto-rebase"):
-        return _auto_rebase_cli(a.slug, write=a.cmd == "set-auto-rebase")
-    if a.cmd in ("scanning", "set-scanning"):
-        return _scanning_cli(a.slug, a.names if a.cmd == "set-scanning" else None)
-    if a.cmd in ("required-precheck", "require-precheck"):
-        return _gate_cli(getattr(a, "slug", None), write=a.cmd == "require-precheck", refuses=getattr(a, "refuses", False))
-    if a.cmd == "origin-slug":
-        try:
-            print(origin_slug("."))
-        except ForgeUnreadable as e:
-            print(e, file=sys.stderr)
-            return 3 if by_setting(origin_forge(Path("."))[1] or "") else 2
-        return 0
+    return ap.parse_args(argv)
+
+
+def _say(why: object, rc: int) -> int:
+    print(why, file=sys.stderr)
+    return rc
+
+
+def _squash_cli(a: argparse.Namespace) -> int:
     try:
-        f = backend(".") if not getattr(a, "slug", None) else _for_slug(a.slug)
+        squash_files(backend("."), a.number, a.gate, a.out, a.unverified)
+    except (SquashRefused, ForgeUnreadable) as e:
+        return _say(f"squash-message: refused — {e}", 2)
+    return 0
+
+
+def _in_flight_cli(a: argparse.Namespace) -> int:
+    try:
+        out, rc = in_flight(".", a.id)
+    except Exception as e:   # noqa: BLE001 — a crash is "cannot tell" (2), never "in flight" (1)
+        return _say(f"{a.id}: cannot tell — in-flight failed: {type(e).__name__}: {e}", 2)
+    print("\n".join(out))
+    return rc
+
+
+def _origin_slug_cli() -> int:
+    try:
+        print(origin_slug("."))
     except ForgeUnreadable as e:
-        print(e, file=sys.stderr)
-        return 2
-    if a.cmd == "has-cli":
-        gone = f.missing()
-        if gone:
-            print(gone, file=sys.stderr)
-            return 2
-        return 0
-    if a.cmd == "check":
-        why = f.check()
-        if why:
-            print(why, file=sys.stderr)
-            return 2
-        return 0
-    if a.cmd == "nothing-left":
-        try:
-            pr = f.pr(a.number)
-        except ForgeUnreadable as e:
-            print(e, file=sys.stderr)
-            return 2
-        if pr.get("state") != "open":
-            print(f"{f.ref(a.number)} is {pr.get('state') or 'not open'}, not open — nothing to close")
-            return 1
-        left = nothing_left(".", pr.get("base"), pr.get("head_sha"))
-        if left is None:
-            print(f"cannot tell: {f.ref(a.number)}'s head {pr.get('head_sha') or '?'} or "
-                  f"origin/{pr.get('base') or '?'} is not here (git fetch origin)", file=sys.stderr)
-            return 2
-        print(f"{f.ref(a.number)} nothing left to merge — close it as superseded" if left
-              else f"{f.ref(a.number)} has changes left to merge")
-        return 0 if left else 1
-    if a.cmd == "wanted":
-        sys.stdout.write("".join(f"{k}={show(v)}\n" for k, v in f.settings_wanted.items()
-                                 if not (a.no_auto_delete and k == f.auto_delete)))
-        return 0
+        return _say(e, 3 if by_setting(origin_forge(Path("."))[1] or "") else 2)
+    return 0
+
+
+def _nothing_left_cli(a: argparse.Namespace, f: GitHub | GitLab) -> int:
+    try:
+        pr = f.pr(a.number)
+    except ForgeUnreadable as e:
+        return _say(e, 2)
+    if pr.get("state") != "open":
+        print(f"{f.ref(a.number)} is {pr.get('state') or 'not open'}, not open — nothing to close")
+        return 1
+    left = nothing_left(".", pr.get("base"), pr.get("head_sha"))
+    if left is None:
+        return _say(f"cannot tell: {f.ref(a.number)}'s head {pr.get('head_sha') or '?'} or "
+                    f"origin/{pr.get('base') or '?'} is not here (git fetch origin)", 2)
+    print(f"{f.ref(a.number)} nothing left to merge — close it as superseded" if left
+          else f"{f.ref(a.number)} has changes left to merge")
+    return 0 if left else 1
+
+
+def _wanted_cli(a: argparse.Namespace, f: GitHub | GitLab) -> int:
+    sys.stdout.write("".join(f"{k}={show(v)}\n" for k, v in f.settings_wanted.items()
+                             if not (a.no_auto_delete and k == f.auto_delete)))
+    return 0
+
+
+def _settings_cli(a: argparse.Namespace, f: GitHub | GitLab) -> int:
+    """`repo-settings` and `patch-settings`."""
     try:
         key = _named(a.slug)   # an empty one names none, and _for_slug was not asked about it
     except ForgeUnreadable as e:
-        print(e, file=sys.stderr)
-        return 2
+        return _say(e, 2)
     slug = f"{key[0]}/{key[1]}" if isinstance(f, GitLab) else key[1]
     try:
         if a.cmd == "repo-settings":
@@ -2965,9 +2996,46 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         else:
             f.patch_settings(slug, a.pairs)
     except ForgeUnreadable as e:
-        print(e, file=sys.stderr)
-        return 1
+        return _say(e, 1)
     return 0
+
+
+def _missing_cli(why: str | None) -> int:
+    return _say(why, 2) if why else 0
+
+
+# what runs each command: first those that find their own forge, then those handed the one of their slug or of this checkout
+_ALONE: dict[str, Callable[[argparse.Namespace], int]] = {
+    "squash-message": _squash_cli,
+    "in-flight": _in_flight_cli,
+    "merged-pr": lambda a: _merged_pr_cli(a.sha, a.into, a.within),
+    "auto-rebase": lambda a: _auto_rebase_cli(a.slug, write=False),
+    "set-auto-rebase": lambda a: _auto_rebase_cli(a.slug, write=True),
+    "scanning": lambda a: _scanning_cli(a.slug, None),
+    "set-scanning": lambda a: _scanning_cli(a.slug, a.names),
+    "required-precheck": lambda a: _gate_cli(a.slug, write=False, refuses=a.refuses),
+    "require-precheck": lambda _a: _gate_cli(None, write=True, refuses=False),
+    "origin-slug": lambda _a: _origin_slug_cli(),
+}
+_ON_FORGE: dict[str, Callable[[argparse.Namespace, GitHub | GitLab], int]] = {
+    "has-cli": lambda _a, f: _missing_cli(f.missing()),
+    "check": lambda _a, f: _missing_cli(f.check()),
+    "nothing-left": _nothing_left_cli,
+    "wanted": _wanted_cli,
+    "repo-settings": _settings_cli,
+    "patch-settings": _settings_cli,
+}
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = _parse(argv)
+    if a.cmd in _ALONE:
+        return _ALONE[a.cmd](a)
+    try:
+        f = backend(".") if not getattr(a, "slug", None) else _for_slug(a.slug)
+    except ForgeUnreadable as e:
+        return _say(e, 2)
+    return _ON_FORGE[a.cmd](a, f)
 
 
 if __name__ == "__main__":

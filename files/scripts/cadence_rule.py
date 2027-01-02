@@ -191,7 +191,7 @@ def descendants(rules: list[Rule], number: str) -> list[Rule]:
     return [r for r in rules if r.number.startswith(number + ".")]
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="Print a rule of cadence.md by its number.")
     ap.add_argument("numbers", nargs="*")
     ap.add_argument("--whole", action="store_true", help="print each sub-rule's page too")
@@ -205,6 +205,51 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
         ap.error("--write goes with --guides")
     if a.guides and (a.check == a.write or a.numbers or a.sizes or a.whole):
         ap.error("--guides takes one of --check and --write, and no number")
+    return a
+
+
+def _rule_page(rules: list[Rule], rule: Rule, whole: bool) -> str:
+    """One rule's page, then its sub-rules: each one's page too with `whole`, else a list of their leads."""
+    subs = descendants(rules, rule.number)
+    parts = [rule.page]
+    if whole:
+        parts += [s.page for s in subs]
+    elif subs:
+        depth = rule.number.count(".")
+        parts.append("\n".join(["Sub-rules (read each by its number):"]
+                               + ["  " * (s.number.count(".") - depth) + f"§{s.number} {s.lead}" for s in subs]))
+    return "\n\n".join(parts)
+
+
+def _page(sections: dict[str, str], rules: list[Rule], num: str, whole: bool) -> tuple[str, str | None]:
+    """What to print for one number, and what is wrong with it: a number that names nothing gets the nearest list."""
+    if not num:
+        return all_sections(sections), "an empty number; the sections are:"
+    if num in sections:
+        return section_list(sections, rules, num), None
+    rule = {r.number: r for r in rules}.get(num)
+    if rule:
+        return _rule_page(rules, rule, whole), None
+    sec = num.split(".")[0]
+    if sec in sections:
+        return section_list(sections, rules, sec), f"no rule §{num} in cadence.md; section §{sec} has these:"
+    return all_sections(sections), f"no rule or section §{num} in cadence.md; its sections are:"
+
+
+def _print_numbers(sections: dict[str, str], rules: list[Rule], numbers: list[str], whole: bool) -> int:
+    out, rc = [], 0
+    for arg in numbers:
+        page, wrong = _page(sections, rules, norm(arg), whole)
+        out.append(page)
+        if wrong:
+            print(f"cadence_rule: {wrong}", file=sys.stderr)
+            rc = 2
+    print("\n\n".join(out))
+    return rc
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = _parse_args(argv)
     try:
         with open(a.file, encoding="utf-8") as fh:
             text = fh.read()
@@ -226,38 +271,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     if not a.numbers:
         print(all_sections(sections))
         return 0
-    by = {r.number: r for r in rules}
-    out, rc = [], 0
-    for arg in a.numbers:
-        num = norm(arg)
-        if not num:
-            print("cadence_rule: an empty number; the sections are:", file=sys.stderr)
-            out.append(all_sections(sections))
-            rc = 2
-            continue
-        if num in sections:
-            out.append(section_list(sections, rules, num))
-        elif num in by:
-            parts = [by[num].page]
-            subs = descendants(rules, num)
-            if a.whole:
-                parts += [s.page for s in subs]
-            elif subs:
-                parts.append("\n".join(["Sub-rules (read each by its number):"]
-                                       + ["  " * (s.number.count(".") - num.count(".")) + f"§{s.number} {s.lead}"
-                                          for s in subs]))
-            out.append("\n\n".join(parts))
-        else:
-            rc = 2
-            sec = num.split(".")[0]
-            if sec in sections:
-                print(f"cadence_rule: no rule §{num} in cadence.md; section §{sec} has these:", file=sys.stderr)
-                out.append(section_list(sections, rules, sec))
-            else:
-                print(f"cadence_rule: no rule or section §{num} in cadence.md; its sections are:", file=sys.stderr)
-                out.append(all_sections(sections))
-    print("\n\n".join(out))
-    return rc
+    return _print_numbers(sections, rules, a.numbers, a.whole)
 
 
 if __name__ == "__main__":

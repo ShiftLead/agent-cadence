@@ -120,7 +120,52 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def scan_session(path: Path, chars: int) -> dict | None:  # noqa: C901  [cadence-baseline: C901]
+def _take_head(info: dict, obj: dict) -> None:
+    info["start"] = info["start"] or agent_sessions.first_str(obj.get("timestamp"))
+    info["branch"] = info["branch"] or obj.get("gitBranch")
+    info["slug"] = info["slug"] or agent_sessions.first_str(obj.get("slug"))
+
+
+def _take_line(info: dict, line: str, obj: dict | None, chars: int) -> None:
+    """Take a transcript line's summary, first user message and slug into `info`, parsing it (`obj`, where it is already) only
+    when its text says it holds one."""
+    if '"type":"summary"' in line:
+        obj = obj or _try_json(line)
+        if obj and obj.get("type") == "summary":
+            info["summary"] = obj.get("summary", info["summary"])
+    if not info["first_user"] and '"type":"user"' in line:
+        obj = obj or _try_json(line)
+        if obj and obj.get("type") == "user" and not obj.get("isCompactSummary"):
+            text = _message_text(obj)
+            if _is_real_user_text(text):
+                info["first_user"] = _clip(text, chars)
+    if info["slug"] is None and '"slug":"' in line:
+        obj = obj or _try_json(line)
+        if obj:
+            info["slug"] = agent_sessions.first_str(obj.get("slug"))
+
+
+def _read_lines(path: Path, info: dict, chars: int) -> tuple[str | None, str | None]:
+    """One pass over the transcript into `info`; its last assistant line and its last recap line, raw. Raises OSError."""
+    last_assistant_line = last_recap_line = None
+    head_budget = 200  # head fields live in the first lines; don't full-parse huge slug-less files
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            obj = None
+            if head_budget > 0 and (info["start"] is None or info["branch"] is None or info["slug"] is None):
+                head_budget -= 1
+                obj = _try_json(line)
+                if obj:
+                    _take_head(info, obj)
+            _take_line(info, line, obj, chars)
+            if '"isCompactSummary":true' in line:
+                last_recap_line = line
+            if '"type":"assistant"' in line and '"type":"text"' in line:
+                last_assistant_line = line
+    return last_assistant_line, last_recap_line
+
+
+def scan_session(path: Path, chars: int) -> dict | None:
     """Single pass over the transcript; substring-gate lines before JSON-parsing."""
     info = {
         "id": path.stem,
@@ -136,52 +181,18 @@ def scan_session(path: Path, chars: int) -> dict | None:  # noqa: C901  [cadence
     }
     try:
         info["last"] = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+        assistant, recap = _read_lines(path, info, chars)
     except OSError:
         return None  # gone between the glob and now (a session exiting): not an error
-    last_assistant_line = None
-    last_recap_line = None
-    head_budget = 200  # head fields live in the first lines; don't full-parse huge slug-less files
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                obj = None
-                if head_budget > 0 and (info["start"] is None or info["branch"] is None or info["slug"] is None):
-                    head_budget -= 1
-                    obj = _try_json(line)
-                    if obj:
-                        info["start"] = info["start"] or agent_sessions.first_str(obj.get("timestamp"))
-                        info["branch"] = info["branch"] or obj.get("gitBranch")
-                        info["slug"] = info["slug"] or agent_sessions.first_str(obj.get("slug"))
-                if '"type":"summary"' in line:
-                    obj = obj or _try_json(line)
-                    if obj and obj.get("type") == "summary":
-                        info["summary"] = obj.get("summary", info["summary"])
-                if '"isCompactSummary":true' in line:
-                    last_recap_line = line
-                if not info["first_user"] and '"type":"user"' in line:
-                    obj = obj or _try_json(line)
-                    if obj and obj.get("type") == "user" and not obj.get("isCompactSummary"):
-                        text = _message_text(obj)
-                        if _is_real_user_text(text):
-                            info["first_user"] = _clip(text, chars)
-                if '"type":"assistant"' in line and '"type":"text"' in line:
-                    last_assistant_line = line
-                if info["slug"] is None and '"slug":"' in line:
-                    obj = obj or _try_json(line)
-                    if obj:
-                        info["slug"] = agent_sessions.first_str(obj.get("slug"))
-    except OSError:
-        return None
 
-    for raw, key in ((last_assistant_line, "last_assistant"), (last_recap_line, "recap")):
-        if raw:
-            obj = _try_json(raw)
-            if obj:
-                text = _message_text(obj)
-                if key == "recap":
-                    text = RECAP_BOILERPLATE.sub("", text)
-                if text.strip():
-                    info[key] = _clip(text, chars)
+    for raw, key in ((assistant, "last_assistant"), (recap, "recap")):
+        obj = _try_json(raw) if raw else None
+        if obj:
+            text = _message_text(obj)
+            if key == "recap":
+                text = RECAP_BOILERPLATE.sub("", text)
+            if text.strip():
+                info[key] = _clip(text, chars)
 
     if not (info["first_user"] or info["last_assistant"] or info["recap"]):
         return None  # empty/degenerate session file
@@ -530,7 +541,27 @@ def _window_start(path: Path) -> "datetime | None":
         return None
 
 
-def names_commit(path: Path, commits: list[tuple[datetime, bytes]]) -> "bytes | None":  # noqa: C901  [cadence-baseline: C901]
+def _commits_in_window(path: Path, commits: list[tuple[datetime, bytes]]) -> dict[bytes, list[bytes]]:
+    """The commits made while the transcript's session ran, by their first 7 digits. Raises OSError."""
+    end = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc) + WINDOW_SLACK
+    start = _window_start(path)
+    start = start - WINDOW_SLACK if start else None
+    by7: dict[bytes, list[bytes]] = {}
+    for when, sha in commits:
+        if when <= end and (start is None or when >= start):
+            by7.setdefault(sha[:7], []).append(sha)
+    return by7
+
+
+def _named_in(text: bytes, by7: dict[bytes, list[bytes]]) -> bytes | None:
+    """The first hex token of `text` that names one of the commits."""
+    if not any(k in text for k in by7):   # C-speed gate before the token scan
+        return None
+    return next((tok for tok in HEX_TOKEN.findall(text)
+                 if any(sha.startswith(tok) for sha in by7.get(tok[:7], ()))), None)
+
+
+def names_commit(path: Path, commits: list[tuple[datetime, bytes]]) -> "bytes | None":
     """TD-28's commit signal: the first commit of the repo the transcript names (git
     prints the id when it commits, merges or fetches) that was made while the session
     ran — from its first timestamp to its last write. The window keeps a stray hex
@@ -538,38 +569,25 @@ def names_commit(path: Path, commits: list[tuple[datetime, bytes]]) -> "bytes | 
     with no commit of the repo in its window is never opened. Like the path, it decides
     nothing."""
     try:
-        end = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc) + WINDOW_SLACK
-    except OSError:
-        return None
-    start = _window_start(path)
-    start = start - WINDOW_SLACK if start else None
-    by7: dict[bytes, list[bytes]] = {}
-    for when, sha in commits:
-        if when <= end and (start is None or when >= start):
-            by7.setdefault(sha[:7], []).append(sha)
-    if not by7:
-        return None
-    tail = b""
-    try:
+        by7 = _commits_in_window(path, commits)
+        if not by7:
+            return None
+        tail = b""
         with open(path, "rb") as f:
             while True:
                 chunk = f.read(1 << 20)
                 buf = tail + chunk
                 # scan whole lines only: a hex run cut at the chunk's end is not a token
                 cut = buf.rfind(b"\n") + 1 if chunk else len(buf)
-                head, tail = buf[:cut], buf[cut:]
-                if any(k in head for k in by7):   # C-speed gate before the token scan
-                    for tok in HEX_TOKEN.findall(head):
-                        for sha in by7.get(tok[:7], ()):
-                            if sha.startswith(tok):
-                                return tok
-                if not chunk:
-                    return None
+                tail = buf[cut:]
+                tok = _named_in(buf[:cut], by7)
+                if tok or not chunk:
+                    return tok
     except OSError:
         return None
 
 
-def main() -> int:  # noqa: C901  [cadence-baseline: C901]
+def _parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", action="append", dest="repos", metavar="PATH",
                     help="Repo path; repeatable — pass each repo running sessions on this machine "
@@ -590,118 +608,146 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
     args = ap.parse_args()
     if args.tail is not None and (args.tail < 1 or args.format == "md"):
         ap.error("--tail takes a number of messages, 1 or more, and prints text only")
-    # what cannot be printed, as half of a surrogate pair in a message or a slug, is a ?, and stops no list (TD-540)
-    sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
+    return args
 
+
+def _asked_repos(args: argparse.Namespace) -> list[Path]:
+    """The repos to list, or none where the roster gives none, having said why."""
     repos = [Path(r).resolve() for r in (args.repos or ([] if args.roster else [default_repo()]))]
     if args.roster:
         try:
             repos += [r for r in roster_repos() if r not in repos]
         except (OSError, ValueError) as e:
             print(f"The machine roster cannot be read: {e}", file=sys.stderr)
-            return 1
+            return []
         if not repos:
             print("No repos: the machine roster is empty or missing, and no --repo was given.")
-            return 1
-    cutoff = datetime.now(tz=timezone.utc) - timedelta(days=args.days) if args.days else None
-    needles: list[bytes] = []
-    commits: list[tuple[datetime, bytes]] = []
-    elsewhere: list[Path] = []   # worktrees of a mentioned repo outside its dir (TD-28)
-    for m in args.mentioning:
-        needles += [n for n in mention_needles(m) if n not in needles]
-        main_ = main_checkout(m)
-        if main_:
-            commits += repo_commits(main_, cutoff)
-            elsewhere += [w for w in (w.resolve() for w in outside_worktrees(main_))
-                          if w not in repos and w not in elsewhere]
+    return repos
 
-    sessions = []
-    scanned = 0  # transcript files read, for the TD-050 canary below
-    parked: dict[str, list[str]] = {}
-    missing = []
-    moved: list[Path] = []   # the repos asked for whose questions are on the ledger (TD-438)
-    blind: list[str] = []
-    unread = stores_unread() if args.tail else []   # the transcripts there and not readable (TD-510)
-    for repo in repos + elsewhere:
-        if repo not in elsewhere and declares_moved(repo / "docs" / "ledger"):
-            moved.append(repo)   # before the look for transcripts: a session of another repo may have asked here
+
+class _Index:
+    """The sessions of the repos asked for, and what was met on the way to them."""
+
+    def __init__(self, repos: list[Path], args: argparse.Namespace) -> None:
+        self.repos, self.chars, self.tail = repos, args.chars, args.tail
+        self.cutoff = datetime.now(tz=timezone.utc) - timedelta(days=args.days) if args.days else None
+        self.needles: list[bytes] = []
+        self.commits: list[tuple[datetime, bytes]] = []
+        self.elsewhere: list[Path] = []   # worktrees of a mentioned repo outside its dir (TD-28)
+        for m in args.mentioning:
+            self._mention(m)
+        self.sessions: list[dict] = []
+        self.scanned = 0  # transcript files read, for the TD-050 canary below
+        self.parked: dict[str, list[str]] = {}
+        self.missing: list[Path] = []
+        self.moved: list[Path] = []   # the repos asked for whose questions are on the ledger (TD-438)
+        self.blind: list[str] = []
+        self.unread = stores_unread() if self.tail else []   # the transcripts there and not readable (TD-510)
+
+    def _mention(self, spec: str) -> None:
+        self.needles += [n for n in mention_needles(spec) if n not in self.needles]
+        main_ = main_checkout(spec)
+        if main_:
+            self.commits += repo_commits(main_, self.cutoff)
+            self.elsewhere += [w for w in (w.resolve() for w in outside_worktrees(main_))
+                               if w not in self.repos and w not in self.elsewhere]
+
+    def read(self) -> None:
+        for repo in self.repos:
+            self._read_repo(repo)
+        for tree in self.elsewhere:   # its board is the main checkout's, and with no session started in it there is nothing to say
+            self._read_dirs(tree)
+
+    def _read_repo(self, repo: Path) -> None:
+        if declares_moved(repo / "docs" / "ledger"):
+            self.moved.append(repo)   # before the look for transcripts: a session of another repo may have asked here
+        if not self._read_dirs(repo):
+            self.missing.append(repo)
+            return
+        for sid, items in board_items(repo).items():
+            self.parked.setdefault(sid, []).extend(items)
+
+    def _read_dirs(self, repo: Path) -> bool:
+        """Read the sessions started in one repo or worktree; whether a tool has a directory of them."""
         found = agent_sessions.history_dirs(repo)
-        blind += [b for b in found.blind if b not in blind]
-        if repo in elsewhere:
-            if not found.items:
-                continue   # a worktree no session started in: nothing to say
-        elif not found.items:
-            missing.append(repo)
-            continue
+        self.blind += [b for b in found.blind if b not in self.blind]
         for tool, d, wt_name in found.items:
             # NB wt_name comes from the munged project-dir name, so dots in a worktree
             # name display as dashes — display-only, and the path still names the repo.
             run_dir = repo / ".claude" / "worktrees" / wt_name if wt_name else repo
             files = agent_sessions.transcripts(tool, d)
-            if args.tail:
-                unread += unreadable(tool, d, files)
+            if self.tail:
+                self.unread += unreadable(tool, d, files)
             for f in files:
-                # --days by mtime BEFORE reading anything: across a roster, reading every
-                # transcript in full only to drop most of them is the expensive part
-                try:
-                    if cutoff and datetime.fromtimestamp(f.stat().st_mtime, tz=timezone.utc) < cutoff:
-                        continue
-                except OSError:
-                    continue  # gone since the glob (a session exiting) — TD-053's race, here too
-                via = ""
-                if needles:
-                    # TD-28's signals, cheapest first; each makes a candidate, none a verdict
-                    if repo in elsewhere:
-                        via = "ran in a worktree of it"
-                    elif mentions(f, needles):
-                        via = "names its path"
-                    elif sha := names_commit(f, commits):
-                        via = f"names commit {sha.decode()}, made there while this session ran"
-                    else:
-                        continue
-                scanned += 1
-                s = scan_session(f, args.chars) if tool == "claude" else _clipped(agent_sessions.scan(tool, f), args.chars)
-                if s:
-                    s["where"] = short_path(run_dir)
-                    s["tool"] = tool
-                    s["dir"] = d
-                    s["via"] = via
-                    sessions.append(s)
-        if repo in elsewhere:
-            continue   # its board is the main checkout's, read already
-        for sid, items in board_items(repo).items():
-            parked.setdefault(sid, []).extend(items)
-    if blind:
-        # a tool the repo lists cannot be looked at: the index is partial, said first (TD-100)
-        print(f"note: cannot see {'; '.join(blind)} — this index leaves those sessions out.", file=sys.stderr)
-    live = active_sessions(repos + elsewhere)  # before the return below: a login read by nobody has no transcripts here either
-    if len(missing) == len(repos) and not sessions and not unread:
-        print(f"No session transcripts found for: {', '.join(str(r) for r in repos)}"
-              + (f" (cannot see {'; '.join(blind)})" if blind else ""))
-        return 1
-    for repo in missing:
-        print(f"note: no session transcripts found for {repo} — skipped.", file=sys.stderr)
+                self._read_file(f, tool, d, repo, run_dir)
+        return bool(found.items)
 
-    if scanned and not sessions:
-        # TD-050 canary: transcripts are an undocumented Claude Code format (verified
-        # against 2.1.280); files present and none readable is a format change more often
-        # than an empty history — say so rather than print an empty index
-        print(f"note: {scanned} transcript file(s) found and none had a readable user or assistant "
-              "message — they hold only commands, or Claude Code's transcript format has changed "
-              "(verified against 2.1.280).", file=sys.stderr)
-    sessions.sort(key=lambda s: s["last"], reverse=True)
-    if cutoff:
-        sessions = [s for s in sessions if s["last"] >= cutoff]
+    def _read_file(self, f: Path, tool: str, d: Path, repo: Path, run_dir: Path) -> None:
+        # --days by mtime BEFORE reading anything: across a roster, reading every
+        # transcript in full only to drop most of them is the expensive part
+        try:
+            if self.cutoff and datetime.fromtimestamp(f.stat().st_mtime, tz=timezone.utc) < self.cutoff:
+                return
+        except OSError:
+            return  # gone since the glob (a session exiting) — TD-053's race, here too
+        via = self._via(f, repo) if self.needles else ""
+        if via is None:
+            return
+        self.scanned += 1
+        s = scan_session(f, self.chars) if tool == "claude" else _clipped(agent_sessions.scan(tool, f), self.chars)
+        if s:
+            self.sessions.append({**s, "where": short_path(run_dir), "tool": tool, "dir": d, "via": via})
+
+    def _via(self, f: Path, repo: Path) -> "str | None":
+        """TD-28's signals, cheapest first; each makes a candidate, none a verdict. None: no sign of work on the repo."""
+        if repo in self.elsewhere:
+            return "ran in a worktree of it"
+        if mentions(f, self.needles):
+            return "names its path"
+        if sha := names_commit(f, self.commits):
+            return f"names commit {sha.decode()}, made there while this session ran"
+        return None
+
+    def note_gaps(self) -> None:
+        """Say on stderr which repos have no transcripts, and that none of those read could be understood."""
+        for repo in self.missing:
+            print(f"note: no session transcripts found for {repo} — skipped.", file=sys.stderr)
+        if self.scanned and not self.sessions:
+            # TD-050 canary: transcripts are an undocumented Claude Code format (verified
+            # against 2.1.280); files present and none readable is a format change more often
+            # than an empty history — say so rather than print an empty index
+            print(f"note: {self.scanned} transcript file(s) found and none had a readable user or assistant "
+                  "message — they hold only commands, or Claude Code's transcript format has changed "
+                  "(verified against 2.1.280).", file=sys.stderr)
+
+
+def main() -> int:
+    args = _parse_args()
+    # what cannot be printed, as half of a surrogate pair in a message or a slug, is a ?, and stops no list (TD-540)
+    sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
+    repos = _asked_repos(args)
+    if not repos:
+        return 1
+    index = _Index(repos, args)
+    index.read()
+    if index.blind:
+        # a tool the repo lists cannot be looked at: the index is partial, said first (TD-100)
+        print(f"note: cannot see {'; '.join(index.blind)} — this index leaves those sessions out.", file=sys.stderr)
+    live = active_sessions(repos + index.elsewhere)  # before the return below: a login read by nobody has no transcripts here either
+    if len(index.missing) == len(repos) and not index.sessions and not index.unread:
+        print(f"No session transcripts found for: {', '.join(str(r) for r in repos)}"
+              + (f" (cannot see {'; '.join(index.blind)})" if index.blind else ""))
+        return 1
+    index.note_gaps()
+    sessions = sorted(index.sessions, key=lambda s: s["last"], reverse=True)
+    if index.cutoff:
+        sessions = [s for s in sessions if s["last"] >= index.cutoff]
     if args.tail:
         kept, left = newest_per_dir(sessions, args.limit)
-        print_tails(kept, live, args.tail, left, unread)
-        return 0
-    sessions = sessions[: args.limit]
-
-    if args.format == "md":
-        print_md(sessions, live, parked, moved)
+        print_tails(kept, live, args.tail, left, index.unread)
     else:
-        print_text(sessions, live, parked, moved)
+        show = print_md if args.format == "md" else print_text
+        show(sessions[: args.limit], live, index.parked, index.moved)
     return 0
 
 

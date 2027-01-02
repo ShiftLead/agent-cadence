@@ -268,7 +268,49 @@ def _subdirs(path: str, uid: int) -> list[str]:
         return []
 
 
-def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | None = None,  # noqa: C901  [cadence-baseline: C901]
+class _Reaper:
+    """One look for leftovers: whose they must be, the moment they are judged at, when to stop looking, what to keep."""
+
+    def __init__(self, now: float | None, budget: float, keep: tuple[str, ...]) -> None:
+        self.now = time.time() if now is None else now
+        self.deadline = time.monotonic() + budget
+        self.uid = os.getuid()
+        self.user = os.environ.get("USER") or os.environ.get("LOGNAME") or ""
+        self.kept = [os.path.realpath(k) + "/" for k in keep]
+        self.found: list[str] = []
+
+    def _leftover(self, e: os.DirEntry[str], age: float) -> bool:
+        """Whether an entry of a right name is this user's, holds nothing to keep and has been idle `age` seconds."""
+        if e.is_symlink() or any(k.startswith(os.path.realpath(e.path) + "/") for k in self.kept):
+            return False
+        return e.stat(follow_symlinks=False).st_uid == self.uid and _idle(e.path, self.now - age, self.deadline)
+
+    def scan(self, d: str, named: Callable[[str], object], age: float = REAP_AGE) -> None:
+        """Take in the leftovers directly under `d` whose name `named` accepts; one that cannot be read ends the look there."""
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    if named(e.name) and self._leftover(e, age):
+                        self.found.append(e.path)
+        except OSError:
+            pass
+
+    def leftovers(self, root: str, nested: bool) -> None:
+        """pytest's run dirs under `root`, and (nested) Claude Code's session folders; a symlink or another's is not read."""
+        if self.user and _own_dir(mine := os.path.join(root, f"pytest-of-{self.user}"), self.uid):
+            self.scan(mine, lambda name: _named(name, ("pytest-*",)))
+        if nested and _own_dir(cc := os.path.join(root, f"claude-{self.uid}"), self.uid):
+            for project in _subdirs(cc, self.uid):
+                self.scan(project, SESSION_RE.fullmatch, SESSION_AGE)
+
+    def seats(self, path: str) -> list[str]:
+        """Each ShiftLead seat's own temp dir, <path>/<name>-<uid>/<seat>/ (TD-296)."""
+        groups = [g for g in _subdirs(path, self.uid)
+                  if (name := os.path.basename(g)).endswith(f"-{self.uid}") and name != f"claude-{self.uid}"]
+        return [seat for g in groups for seat in _subdirs(g, self.uid)]
+
+
+def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | None = None,
              budget: float = REAP_BUDGET, nested: bool | None = None, keep: tuple[str, ...] = ()) -> list[str]:
     """The user's own known leftovers in the temp directory ``path`` (TD-223): entries directly under it
     named by ``patterns`` (``tmp*`` only as tempfile and mktemp name them), and ``pytest-*`` under this
@@ -278,45 +320,16 @@ def reapable(path: str, patterns: tuple[str, ...] = REAP_PATTERNS, now: float | 
     idle SESSION_AGE seconds, and in each seat dir ``<name>-<uid>/<seat>/`` its ``pytest-of-<user>/pytest-*``
     and session folders. Never ``path`` itself, never another user's, never a symlink or anything under
     one, never a directory that is or holds one of ``keep``, and nothing when ``path`` is ``/`` or the home directory or above it."""
-    now = time.time() if now is None else now
-    deadline = time.monotonic() + budget
-    uid, user = os.getuid(), os.environ.get("USER") or os.environ.get("LOGNAME") or ""
     nested = patterns == REAP_PATTERNS if nested is None else nested
-    found: list[str] = []
-    kept = [os.path.realpath(k) + "/" for k in keep]
     if not _safe_root(path):
-        return found
-
-    def scan(d: str, pats: tuple[str, ...], age: float = REAP_AGE,
-             named: Callable[[str], object] | None = None) -> None:
-        try:
-            with os.scandir(d) as it:
-                for e in it:
-                    if not (named(e.name) if named else _named(e.name, pats)) or e.is_symlink():
-                        continue
-                    if any(k.startswith(os.path.realpath(e.path) + "/") for k in kept):
-                        continue
-                    if e.stat(follow_symlinks=False).st_uid == uid and _idle(e.path, now - age, deadline):
-                        found.append(e.path)
-        except OSError:
-            pass
-
-    def leftovers(root: str) -> None:   # pytest's run dirs, and (nested) Claude Code's session folders
-        if user and _own_dir(mine := os.path.join(root, f"pytest-of-{user}"), uid):   # a symlink or another's: not read
-            scan(mine, ("pytest-*",))
-        if nested and _own_dir(cc := os.path.join(root, f"claude-{uid}"), uid):
-            for project in _subdirs(cc, uid):
-                scan(project, (), SESSION_AGE, SESSION_RE.fullmatch)
-
-    scan(path, patterns)
-    leftovers(path)
-    if nested:   # a ShiftLead seat's own temp dir, <path>/<name>-<uid>/<seat>/ (TD-296)
-        for group in _subdirs(path, uid):
-            name = os.path.basename(group)
-            if name.endswith(f"-{uid}") and name != f"claude-{uid}":
-                for seat in _subdirs(group, uid):
-                    leftovers(seat)
-    return sorted(found)
+        return []
+    look = _Reaper(now, budget, keep)
+    look.scan(path, lambda name: _named(name, patterns))
+    look.leftovers(path, nested)
+    if nested:
+        for seat in look.seats(path):
+            look.leftovers(seat, nested)
+    return sorted(look.found)
 
 
 def reap(path: str, patterns: tuple[str, ...] = REAP_PATTERNS,
