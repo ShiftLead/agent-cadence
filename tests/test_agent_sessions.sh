@@ -83,7 +83,7 @@ grep -q "cannot see othertool transcripts: no backend" <<< "$out" \
 mkdir -p "$HOME/.claude/sessions"
 W="$TMP/rr"; git init -q --bare -b main "$W.git"; git clone -q "$W.git" "$W" 2>/dev/null
 ( cd "$W" && git checkout -q -b main 2>/dev/null; mkdir -p scripts
-  cp "$S/check_anchor.py" "$S/agent_sessions.py" "$S/cadence_config.py" "$S/reap_worktrees.sh" scripts/
+  cp "$S/check_anchor.py" "$S/agent_sessions.py" "$S/session_homes.py" "$S/cadence_config.py" "$S/reap_worktrees.sh" scripts/
   echo b > b.txt; git add .; git commit -qm b; git push -q -u origin main
   git worktree add -q -b wt .claude/worktrees/wt origin/main
   ( cd .claude/worktrees/wt && echo w >> b.txt && git commit -qam w )
@@ -144,7 +144,7 @@ mv "$TMP/sessions.off" "$HOME/.claude/sessions"
 # a home under a directory that cannot be searched: named, never a crash (root can search any)
 if [ "$(id -u)" != 0 ]; then
     mkdir -p "$TMP/shut/h"; ln -s "$TMP/shut/h" "$HOME/.claude-shut"; chmod 000 "$TMP/shut"
-    grep -q "^True .*claude transcripts: .*/.claude-shut/projects unreadable" <<< "$(cq)" && ok "8d7 a home that cannot be reached: cannot see" || bad "8d7: $(cq)"
+    grep -q "^True .*claude transcripts: .*/.claude-shut unreadable" <<< "$(cq)" && ok "8d7 a home that cannot be reached: cannot see" || bad "8d7: $(cq)"
     chmod 755 "$TMP/shut"; rm "$HOME/.claude-shut"
 fi
 # no ~/.claude at all, but another home: seen, not blind. One home unreadable: blind by name, the others still read.
@@ -303,7 +303,7 @@ crollout 33333333-0000-0000-0000-000000000000 "$R/.claude/worktrees/cw1/" "in a 
 crollout 44444444-0000-0000-0000-000000000000 /elsewhere "codex elsewhere" "no"
 out=$(cd "$R" && CADENCE_AGENTS="claude,codex" python3 "$S/list_sessions.py" --repo "$R" 2>&1)
 grep -q "^● $CID" <<< "$out" && grep -q "started: fix the ledger from codex" <<< "$out" \
-    && grep -q "ended:   done from codex" <<< "$out" && grep -q "resume:  codex resume $CID" <<< "$out" \
+    && grep -q "ended:   done from codex" <<< "$out" && grep -q "resume:  CODEX_HOME=$CODEX_HOME codex resume $CID" <<< "$out" \
     && ok "10a list_sessions: a Codex rollout found by its cwd, AGENTS.md and context skipped, its resume line" || bad "10a: $out"
 grep -q "in a codex worktree" <<< "$out" && grep -qF "[$R/.claude/worktrees/cw1]" <<< "$out" && ! grep -q "codex elsewhere" <<< "$out" \
     && ok "10b list_sessions: the worktree's Codex session, another cwd's left out" || bad "10b: $out"
@@ -434,8 +434,8 @@ print(T._args(deep), T._codex_plan({"type": "function_call", "name": "update_pla
 PY
 )
 [ "$out" = "{} True" ] && ok "10w a Codex call's arguments nested 100000 deep: none read, and a plan shown as it was written" || bad "10w: ${out:0:500}"
-grep -n "json\.loads\?(" "$S/check_anchor.py" "$S/list_sessions.py" "$S/session_tail.py" "$S/agent_sessions.py" > "$TMP/loads"
-[ "$(wc -l < "$TMP/loads")" = 1 ] && grep -q "return json.loads(text)" "$TMP/loads" && ok "10x the four scripts read JSON through read_json() alone" || bad "10x: $(cat "$TMP/loads")"
+grep -n "json\.loads\?(" "$S/check_anchor.py" "$S/list_sessions.py" "$S/session_tail.py" "$S/agent_sessions.py" "$S/session_homes.py" > "$TMP/loads"
+[ "$(wc -l < "$TMP/loads")" = 1 ] && grep -q "return json.loads(text)" "$TMP/loads" && ok "10x the five scripts read JSON through read_json() alone" || bad "10x: $(cat "$TMP/loads")"
 rm -r "$GS" "$PS" "$GK" "$HOME/.claude/sessions" "$CS/rollout-$STAMP-$IDC.jsonl"
 # live: a process named codex (python3 under that name) holding its rollout open, and a codex
 # child of it (folded in) — the native binary the npm shim starts. One session, its id the rollout's.
@@ -511,7 +511,8 @@ for target in "$CS" "$CODEX_HOME/sessions" "$CS/rollout-$STAMP-$CID.jsonl"; do
     if [ -r "$target" ]; then
         ok "10l unreadable $(basename "$target"): skipped (running as root)"
     else
-        out=$(cd "$R2" && CADENCE_AGENTS=codex PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A.ever_ran(sys.argv[1]), A.history_dirs(sys.argv[1]).blind)' "$R2")
+        # asked of a repo with no session: one that is found still says "ran", and which are found turns on the ids' order
+        out=$(cd "$R2" && CADENCE_AGENTS=codex PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; print(A.ever_ran(sys.argv[1]), A.history_dirs(sys.argv[1]).blind)' "$TMP/neverran")
         grep -q "^None .*codex transcripts: .*unreadable" <<< "$out" \
             && ok "10l unreadable $(basename "$target"): blind, not empty" || bad "10l $(basename "$target"): $out"
     fi
@@ -543,7 +544,7 @@ echo "$R/.claude/worktrees/gw2" > "$GS/gw2-slug-0123abcd/.cwd"
 touch -d '1 minute ago' "$GS"/*/*
 out=$(cd "$R" && CADENCE_AGENTS="claude,grok" python3 "$S/list_sessions.py" --repo "$R" 2>&1)
 grep -q "^● $GID" <<< "$out" && grep -q "started: fix the ledger from grok" <<< "$out" \
-    && grep -q "ended:   done from grok (cont.)" <<< "$out" && grep -q "resume:  grok --resume $GID" <<< "$out" \
+    && grep -q "ended:   done from grok (cont.)" <<< "$out" && grep -q "resume:  GROK_HOME=$GROK_HOME grok --resume $GID" <<< "$out" \
     && ok "11a list_sessions: a Grok session found by its group's cwd, its chunks joined, its resume line" || bad "11a: $out"
 grep -qF "[$R/.claude/worktrees/gw1]" <<< "$out" && grep -q "a long-named group" <<< "$out" && ! grep -q "grok elsewhere" <<< "$out" \
     && ok "11b list_sessions: the worktrees' Grok sessions (a .cwd group too), another cwd's left out" || bad "11b: $out"

@@ -12,6 +12,10 @@ Read by `scripts/cadence_changes.py --hook` (SessionStart) and by orchestrators 
 sessions already running (ShiftLead design §4.8). Written by the agent-cadence PR that changes
 the convention (cadence.md §7).
 
+## 2027-01-01 — Past sessions of every login a launcher lists are seen: `tool-homes.json`
+Do: run `list_sessions.py --homes` to see every folder that past sessions are looked for in; in a deep sweep put each `cannot see` line it prints in the report. Resume a session by its whole `resume:` line, which for every tool now names the login's folder. Never write `tool-homes.json` by hand: a launcher does, and a line that names it says what to do.
+See: cadence.md §9.20, §1.13; `procedures/stranded-work.md`, *Transcript scan agent*; TD-512.
+
 ## 2027-01-01 — A step found done takes its What was done, and a step or question written again names what it dropped
 Do: give `ledger.py found` on a last step its `--what-was-done FILE|-`. Where it or `ledger.py answer` archives your entry without one, run the two commands it names, in your own pull request, never in the answer's; after a *Done* pressed in another tool, look for the section yourself. After `step` or `ask` over an earlier one, read the line that names what went, and write it again where one still holds.
 See: cadence.md §2.8.2, §3.3.9, §3.3.10; `ledger.py found --help`; TD-548.

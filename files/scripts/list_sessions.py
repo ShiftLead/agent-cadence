@@ -23,6 +23,7 @@ hand — so it is always current and covers crashed/disconnected sessions too.
 Usage:
     list_sessions.py [--repo PATH]... [--roster] [--mentioning PATH]... [--limit N] [--days N]
                      [--chars N] [--format text|md] [--tail N]
+    list_sessions.py --homes
 
 --repo is repeatable: pass each repo that runs sessions on this machine to get
 one combined, recency-sorted index (e.g. --repo ~/proj-a --repo ~/proj-b).
@@ -46,6 +47,12 @@ the sessions of each directory of each tool, not of the whole index, so that a b
 last lines say how many of each tool's were printed and how many it left out, and the first name each transcript
 that could not be read. Send it to a file: it is long.
 
+--homes lists no session: it prints every folder that past sessions are looked for in, for each tool and each
+login (TD-512, cadence.md §9.20): first the path of this machine's tool-homes.json and whether it is there, then a
+line for each home with where it was named and "read", "empty" or why it cannot be read, and last a "cannot see"
+line for each reason that the answer may be short, whatever the `agents` setting lists. It says nothing of a tool
+that `agents` leaves out and that is not on this machine.
+
 --format text (default) prints terminal-friendly blocks; --format md renders a
 markdown overview table plus per-session detail sections (what the
 generate_session_index.sh cron wrapper writes to docs/session_index.md).
@@ -53,7 +60,7 @@ generate_session_index.sh cron wrapper writes to docs/session_index.md).
 Resume a listed session with the line each block prints (Claude Code: claude --resume <session-uuid>;
 Gemini CLI: gemini --resume <session-uuid>, run from the directory the block names; Codex:
 codex resume <session-uuid>; Grok Build: grok --resume <session-uuid>, run from the directory the
-block names).
+block names). The line of a session in another home than the tool's default names that home first.
 A tool the `agents` setting lists that the adapter cannot read is named on stderr, not skipped.
 """
 
@@ -71,6 +78,7 @@ from pathlib import Path
 # munge and project_dirs are re-exported: check_claude_memory.sh and the tests call them here.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_sessions
+import session_homes
 from agent_sessions import PROJECT_DIR_MAX, munge, project_dirs  # noqa: F401
 from ledgerboard import load_board  # sibling SYNC package (TD-263)
 from nudge_user_attention import (
@@ -605,6 +613,8 @@ def _parse_args() -> argparse.Namespace:
                     help="Output format: text for terminals (default), md for a markdown index file")
     ap.add_argument("--tail", type=int, metavar="N",
                     help="Print each session's last N messages whole, and its list of steps, in place of the blurbs (TD-510)")
+    ap.add_argument("--homes", action="store_true",
+                    help="Print every folder that past sessions are looked for in, and why one cannot be read, in place of the sessions (TD-512)")
     args = ap.parse_args()
     if args.tail is not None and (args.tail < 1 or args.format == "md"):
         ap.error("--tail takes a number of messages, 1 or more, and prints text only")
@@ -721,10 +731,32 @@ class _Index:
                   "(verified against 2.1.280).", file=sys.stderr)
 
 
+def print_homes() -> None:
+    """--homes: where past sessions are looked for, and each reason the answer may be short (TD-512)."""
+    wanted = agent_sessions.wanted(default_repo())
+    file = session_homes.listing()
+    print(f"{file.path}: {'there' if file.there else 'not there'}{f', written by {file.by}' if file.by else ''}")
+    blind = [w[1:] for w in wanted if w.startswith("!")]
+    for tool in agent_sessions.BACKENDS:
+        homes = agent_sessions.past(tool)
+        if not homes.installed() and tool not in wanted:
+            continue
+        for h in homes.homes:
+            print(f"{tool}  {h.path}  ({', '.join(h.named)})  {h.state}")
+        blind += [f"{tool} transcripts: {w.text}" for w in homes.why]
+    for tool, folder in file.unknown:
+        print(f"{tool}  {folder}  ({file.path})  passed over: this version reads no such tool")
+    for why in blind:
+        print(f"cannot see {why}")
+
+
 def main() -> int:
     args = _parse_args()
     # what cannot be printed, as half of a surrogate pair in a message or a slug, is a ?, and stops no list (TD-540)
     sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
+    if args.homes:
+        print_homes()
+        return 0
     repos = _asked_repos(args)
     if not repos:
         return 1

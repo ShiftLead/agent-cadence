@@ -38,7 +38,7 @@ mkrepo() {
         git config user.email t@t; git config user.name t
         git checkout -q -b main 2>/dev/null
         mkdir -p scripts
-        cp "$ANCHOR" "$DC/files/scripts/agent_sessions.py" "$DC/files/scripts/cadence_config.py" scripts/
+        cp "$ANCHOR" "$DC/files/scripts/agent_sessions.py" "$DC/files/scripts/session_homes.py" "$DC/files/scripts/cadence_config.py" scripts/
         cp "$SCRIPT" reap_worktrees.sh
         echo base > base.txt
         git add .; git commit -qm base; git push -q -u origin main
@@ -652,7 +652,7 @@ fi
 # the registry probe failed here, every row read idle=? and nothing was ever reapable.
 # post-merge finds the reaper beside its own git-hooks/ directory the same way.
 mkrepo r22
-( cd "$TMP/r22" && mkdir -p files/scripts/git-hooks && git mv scripts/check_anchor.py scripts/agent_sessions.py scripts/cadence_config.py files/scripts/ \
+( cd "$TMP/r22" && mkdir -p files/scripts/git-hooks && git mv scripts/check_anchor.py scripts/agent_sessions.py scripts/session_homes.py scripts/cadence_config.py files/scripts/ \
     && git mv reap_worktrees.sh files/scripts/ && cp "$DC/files/scripts/git-hooks/post-merge" files/scripts/git-hooks/ \
     && git add -A && git commit -qm layout && git push -q origin main )
 mkwt r22 dclayout 'echo work >> base.txt; git commit -qam "real work"'

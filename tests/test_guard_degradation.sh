@@ -52,7 +52,7 @@ rm -f "$REG/$DEADPID.json"
 R="$TMP/rr"; git init -q --bare -b main "$R.git"; git clone -q "$R.git" "$R" 2>/dev/null
 ( cd "$R" && git checkout -q -b main 2>/dev/null; mkdir -p scripts
   sed 's/^def procfs_available() -> bool:/def procfs_available() -> bool:\n    return False  # test: simulate a host without procfs/' "$S/agent_sessions.py" > scripts/agent_sessions.py
-  cp "$S/check_anchor.py" "$S/cadence_config.py" scripts/
+  cp "$S/check_anchor.py" "$S/session_homes.py" "$S/cadence_config.py" scripts/
   cp "$S/reap_worktrees.sh" scripts/; echo b > b.txt; git add .; git commit -qm b; git push -q -u origin main
   git worktree add -q -b wt .claude/worktrees/wt origin/main
   ( cd .claude/worktrees/wt && echo w >> b.txt && git commit -qam w )

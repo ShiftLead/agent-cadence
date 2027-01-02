@@ -389,6 +389,26 @@ c.device = lambda p: {sh: 1, seat: 2}[p]
 assert c.filesystems(sh, seat) == [([sh], {"of": sh}), ([seat], {"of": seat})]
 PY2
 
+# 12o. TD-512: a temp directory inside any login's folder is refused, as one inside ~/.claude is; the homes are asked for only
+# when a directory is about to be cleaned, and a tool-homes.json that cannot be read is said then
+LG="$T/login"; J="$AGENT_CADENCE_REG_DIR/tool-homes.json"; mkdir -p "$AGENT_CADENCE_REG_DIR" "$LG/tmp" "$LG/.gemini/tmp"
+t12o=0
+for c in "claude $LG/tmp" "codex $LG/tmp" "grok $LG/tmp" "gemini $LG/.gemini/tmp"; do
+  printf '{"format": 1, "written_by": "t", "homes": [{"tool": "%s", "folder": "%s"}]}' "${c%% *}" "$LG" > "$J"
+  fill "${c#* }"; out=$(run2 --hook "$SH" "${c#* }" 10 85 other)
+  [ -d "${c#* }/tmpaaaa1111" ] && [ "$(wc -l <<< "$out")" = 1 ] || { bad "12o ${c%% *}: '$out'"; t12o=1; }
+done
+fill "$LG/tmp"; out=$(run2 --hook "$SH" "$LG/tmp" 10 85 other)   # listed for Gemini CLI, whose home is the .gemini in it
+[ ! -e "$LG/tmp/tmpaaaa1111" ] || { bad "12o beside .gemini: '$out'"; t12o=1; }
+rm "$J"; fill "$LG/tmp"; out=$(CODEX_HOME="$LG" run2 --hook "$SH" "$LG/tmp" 10 85 other); [ -d "$LG/tmp/tmpaaaa1111" ] || { bad "12o variable: '$out'"; t12o=1; }
+[ $t12o = 0 ] && ok "12o a temp directory inside a login's folder that the file or a variable names is never reaped"
+echo '{' > "$J"; out=$(run2 --hook "$SH" "$LG/tmp" 10 85 other)
+[ ! -e "$LG/tmp/tmpaaaa1111" ] && grep -q "not every one is known here: $J is not JSON" <<< "$out" \
+  && ok "12o' a file that cannot be read: the other folders count, and it is said" || bad "12o' '$out'"
+out=$(PRE='c.login_folders = lambda: sys.exit("asked")' run2 --hook "$SH" "$OWN" 10 10 other 2>&1)
+[ -z "$out" ] && ok "12o'' nothing to clean: the homes are not asked for" || bad "12o'' '$out'"
+rm "$J"
+
 # 13. no case above read the live /tmp; and the guard does stop one that would
 [ ! -s "$LIVE_LOG" ] && ok "13 no case read or reaped the live /tmp" || bad "13 $(cat "$LIVE_LOG")"
 d=$(cd "$DC/files/scripts" && env -u AGENT_CADENCE_SHARED_TMP python3 -c 'import check_tmp; print(check_tmp.shared_dir())')

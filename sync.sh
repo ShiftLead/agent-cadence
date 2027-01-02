@@ -68,6 +68,7 @@ SYNC_FILES=(
     "scripts/check_claude_memory.sh"
     "scripts/check_anchor.py"
     "scripts/agent_sessions.py"
+    "scripts/session_homes.py"
     "scripts/forge.py"
     "scripts/event_checks.py"
     "scripts/hostlog.py"

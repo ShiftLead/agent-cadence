@@ -43,7 +43,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 - **§1.12** **When you share the main checkout with another active session and are not its anchor, stop committing, save your work on a branch of its own, move to a worktree and tell the user.** The signs are branches that switch unexplained and *file modified on disk* warnings. Give the branch a name no other session uses. Never `git reset` shared state.
 - **§1.13** **Read `~/.claude/` as covering this machine alone; another machine sees only what you pushed: the git remote, the board and the ledger.** The live-session registry, the transcripts and any index made from them cover only the machine they are on. A session on another machine is invisible here. The anchor guard still works, since a checkout lives on one machine.
 
-  **Another login's own folder counts too.** Claude Code run with `CLAUDE_CONFIG_DIR` set, as a second account or an API key's login is, keeps its registry and transcripts in that folder. A running session is seen whatever folder its login has, since its process says where it works. Past ones are read from `~/.claude`, the folder `CLAUDE_CONFIG_DIR` names and every `~/.claude-*`; name a new one that way, since the transcripts and session ids of one anywhere else are read only from a session that runs in it. The memory check looks for stray notes in the same folders (§7.2).
+  **Another login's own folder counts too.** Claude Code run with `CLAUDE_CONFIG_DIR` set, as a second account or an API key's login is, keeps its registry and transcripts in that folder. A running session is seen whatever folder its login has, since its process says where it works. Past ones are read from `~/.claude`, the folder `CLAUDE_CONFIG_DIR` names, every `~/.claude-*` and each folder that a launcher lists in `tool-homes.json` (§9.20). With no launcher that writes that file, name a new folder `~/.claude-<name>`, since the transcripts and session ids of one anywhere else are then read only from a session that runs in it. The memory check looks for stray notes in the same folders (§7.2). Gemini CLI, Codex and Grok Build are read alike: the default folder, the one the tool's variable names and those in the file. `scripts/list_sessions.py --homes` prints every folder looked in, and a `cannot see` line for each reason that past sessions may be missing.
 
   Every script reads this state through `scripts/agent_sessions.py`, which can read Claude Code, Gemini CLI, Codex and Grok Build. A tool the `agents` setting lists (§9.18.3) whose state it cannot read is reported as **cannot see <tool>**, and a sandbox that shows a script only part of the machine's processes as **cannot see every running process**: never take either as nobody here. A session of yours whose directory nothing names is reported the same way, a Claude Code one even where `agents` leaves it out. With no `/proc` (macOS), only Claude Code's sessions are seen, and `reap_worktrees.sh` removes nothing.
 - **§1.14** **Give `~/.claude` durable storage before relying on §3's safety nets — but never restore `~/.claude/sessions/` from a backup.** The same goes for every other login's folder (§1.13); keep a copy of one under a name that is not `~/.claude-*`, or its sessions are listed twice. How is in the [appendix](#appendix-containers-and-claude-durability), §A.1 and §A.3.
@@ -808,7 +808,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
 - **§9.1** **Keep each repo's board and ledger in that repo, and read which cadence repos a machine has from its one roster file.** Boards, ledgers and locks are committed, repo by repo. The roster (§9.2) is one machine-local file, and every feature that looks across the machine reads it and keeps no list of its own.
 - **§9.2** **Set `AGENT_CADENCE_REG_DIR` to a temp dir for an ad-hoc or test run of `agent-cadence adopt` or `sync.sh --pin`; only a person deletes a line of the roster.**
   - The roster is `${XDG_CONFIG_HOME:-~/.config}/agent-cadence/repos.txt`: one absolute main-checkout root a line, `#` comments and blank lines allowed. Scripts only append. When a machine stops hosting a repo, the person edits the file.
-  - `$AGENT_CADENCE_REG_DIR`, when set, is the directory used in place of `agent-cadence/` there, for the roster and the files beside it (§9.5, §9.6, §9.18, and `secrets-asked.json`, in which `check_secrets.py --ask` keeps what this machine asked, §7.20). It moves nothing else.
+  - `$AGENT_CADENCE_REG_DIR`, when set, is the directory used in place of `agent-cadence/` there, for the roster and the files beside it (§9.5, §9.6, §9.18, §9.20, and `secrets-asked.json`, in which `check_secrets.py --ask` keeps what this machine asked, §7.20). It moves nothing else.
   - Do not point `XDG_CONFIG_HOME` at a temp dir for this: that hides `gh`'s credentials too. (`glab`'s move only with `GLAB_CONFIG_DIR`.)
 - **§9.3** **Leave writing the roster to `agent-cadence adopt` and `sync.sh --pin`, or edit it by hand.** Both write it last, after every other change, through one writer, `_register` in `launcher/words.py`, which locks the file and appends a repo only if it is missing.
   - It never puts a repo in a temp dir (`$TMPDIR`, `/tmp`, `/var/tmp`) on a roster that is not itself in one: it prints a `WARN` naming `AGENT_CADENCE_REG_DIR`, skips the line and does the rest.
@@ -936,7 +936,7 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   - `grok-homes`: §9.18.7's.
   - `suite-promote-after`: the minutes an unattended run waits for a suite slot before it goes in line as a person's would (§4.12.5). A whole number of 1 or more, 20 when unset.
   - `suite-workers`: the person's other machines a precheck may run a suite on (§4.12.16), an array of tables. Unset, there is none.
-- **§9.18.7** **List a machine's other Grok Build homes in `grok-homes`, so that their past sessions are seen.** They count beside `${GROK_HOME:-~/.grok}`, for a launcher that gives each profile a `GROK_HOME` of its own.
+- **§9.18.7** **List in `grok-homes` a machine's other Grok Build homes that no launcher lists, so that their past sessions are seen.** They count beside `~/.grok`, the folder `GROK_HOME` names and those in `tool-homes.json` (§9.20), which a launcher writes and which needs no person.
   - It is an array of directories, absolute or `~/`, each a path or a glob: `grok-homes = ["~/.config/grok-*"]` takes in a profile added later.
   - Write it above any `[[layers]]` table, or TOML reads it as that layer's field.
   - The session index, the sweep row and *did a session ever run here* (§1.13) read them with no grok running. A running grok's own home is read whether or not it is listed.
@@ -1010,6 +1010,19 @@ How this repo runs day-to-day with one human (the repo owner — “the user” 
   Nothing copies the payload any more. A repo that still carries synced copies runs them as they are until `--pin` moves it.
 - **§9.19.6** **Install the launcher by hand, once on each machine.** `d=$(mktemp -d) && git clone -q --depth 1 --branch <tag> <agent-cadence source> "$d" && install -Dm755 "$d/launcher/agent_cadence.py" ~/.local/bin/agent-cadence && rm -rf "$d"`, with `~/.local/bin` on PATH. The same line is a cloud environment's setup script. While the source is private, the clone needs a token that reaches it.
 - **§9.19.7** **With neither launcher nor network, read the rules in the source at the pin's `ref`, and run no script.** They are `files/docs/cadence.md` there, by its web URL when the source is one.
+- **§9.20** **Leave `tool-homes.json`, the list of every login's folder on a machine, to the one launcher that writes it; the scripts read past sessions there too.** It lies in the roster's directory (§9.2), and this rule is its format's home:
+
+  ```json
+  {"format": 1, "written_by": "shiftlead", "homes": [{"tool": "claude", "folder": "/home/me/.claude-work"}]}
+  ```
+
+  - All three fields are required. `format` is a whole number, raised only when an old reader would read the file wrongly. `written_by` is the launcher's name. `homes` is an array, which may be empty. A reader ignores a field it does not know.
+  - `tool` is `claude`, `codex`, `gemini` or `grok`; an entry of any other is passed over. `folder` is an absolute path, with no `~` and no pattern: the value the tool's variable takes (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME`, `GROK_HOME`). So Gemini CLI's is the parent of its `.gemini`.
+  - The launcher writes the whole file to a temporary one in the same directory and renames it into place. It lists a login once its home is there, and keeps one in use when its home goes missing. It puts no account, label or secret in it.
+  - The file adds folders and takes none away: the ones known without it are read as well. With no file, nothing is said.
+  - A file that cannot be read, a wrong entry, or a listed home that is missing is *cannot see* for past sessions (§1.13). The line names the file and who wrote it. Where the launcher is gone, delete the file. Where the format is higher than the reader knows, move the repo's pin.
+  - None of this keeps `reap_worktrees.sh` from its work.
+  - A container counts as a machine of its own, with its own file.
 
 ## Adoption checklist for a new repo
 

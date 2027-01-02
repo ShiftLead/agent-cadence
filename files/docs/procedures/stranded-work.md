@@ -90,9 +90,11 @@ Find work that was identified, approved, or partially completed in a past sessio
   python3 scripts/list_sessions.py --tail 5 --days 40 > <a scratch file> 2>&1
   ```
 
+  Run `python3 scripts/list_sessions.py --homes` beside it: it prints every folder those sessions were looked for in, each login's (cadence §9.20), and why one could not be read.
+
   - **What it prints:** for each session its last 5 messages whole, the person's and the agent's, a question it asked or a plan it put up through a tool, an error that came in place of a reply, and the list of steps its tool kept, with what is not done. It reads Claude Code, Gemini CLI, Codex and Grok Build (cadence §1.13), up to the 20 newest sessions of each directory of each tool; its last lines count the sessions of each tool, and those `--limit` left out. Take for `--days` at least the days since the last `Swept-deep:`. The file is long: read it in parts, to its end.
   - **Flag** a session whose last prompt got only an error for a reply (out of credit, a usage limit), and one that ends with steps not done, "held for your review", "next steps", or an unanswered blocking question to the user. Where 5 messages do not say what was left, run it again with more. Cross-check each flagged item against git log / the TD ledger before calling it stranded.
-  - **Say in the report which tools' sessions were not read:** each tool a `cannot see` line at the head of the file names (one this repo's `agents` lists that has no backend, or whose folder cannot be read), and each transcript on a `NOT READ` line. Never take either as a session with nothing left undone.
+  - **Say in the report which tools' sessions were not read:** each tool a `cannot see` line at the head of the file names (one this repo's `agents` lists that has no backend, or whose folder cannot be read), each transcript on a `NOT READ` line, and each `cannot see` line that `--homes` prints for Claude Code, for a tool this repo's `agents` lists, or about `tool-homes.json`. Never take any of them as a session with nothing left undone.
   - **What a mark means:** Gemini CLI's `(taken back)` is a message that a rewind, a stopped run or a compression withdrew: a prompt so marked may never have been answered, or the person may have dropped it.
   - **What it does not see:** a step list that Gemini CLI keeps outside the session (its experimental tracker); and Codex's plan may come as the text of the call that made it.
 
