@@ -57,6 +57,16 @@ grep -q "no cadence-review: line in its body" <<< "$text" && grep -q "says BLOCK
 [ "$(cls 'add d')" = "fail:fail" ] && grep -q "its cadence-review: line says CLEAN: the verdict is SHIP, FIXED or BLOCK" <<< "$text" \
   && ok "1h a CLEAN line: fail, naming the word (TD-116)" || bad "1h $(cls 'add d'): $text"
 ! grep -q "PRs not checked" <<< "$out$text" && ok "1g nothing reports \"PRs not checked\"" || bad "1g: $out$text"
+# a commit that adds a file whose name is not UTF-8 is listed as any other, the byte shown as a ? (TD-553)
+odd=$(printf 'caf\351.txt'); O="$TMP/odd"; mkrepo "$O"
+if ( : > "$TMP/$odd" ) 2>/dev/null && [ -e "$TMP/$odd" ]; then
+  echo x > "$O/$odd"; git -C "$O" add -A; git -C "$O" commit -q -m "add an odd name"; git -C "$O" push -q origin main 2>/dev/null
+  text=$(cc "$O" --since 1d); rc=$?
+  [ "$rc" = 1 ] && grep -qF "touches caf?.txt; no cadence-review: line in its body" <<< "$text" && ! grep -q Traceback <<< "$text" \
+    && ok "1i a file whose name is not UTF-8 is named in the report, and stops nothing" || bad "1i rc=$rc: $text"
+else
+  echo "SKIP: this file system takes no file name that is not UTF-8"
+fi
 
 # 2. every commit reviewed: a pass, exit 0
 R2="$TMP/r2"; mkrepo "$R2"
