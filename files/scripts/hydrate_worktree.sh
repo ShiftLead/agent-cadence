@@ -679,7 +679,8 @@ landed_by_pr() {
 # nothing exits 0, so an unguarded empty list would silently report "saved"
 # without comparing anything. That exact bug reached production in the reaper;
 # it is not going to be reintroduced here, in the function guarding the same
-# deletion.
+# deletion. `--literal-pathspecs` is for the same reason: git reads a name such as
+# `:foo` as a pattern for `foo`, which matches nothing (TD-559).
 #
 # The content test alone keeps landed work for good once another merge edits the
 # same file, or when the base had moved in it before the squash (TD-424: 70 of 75
@@ -716,7 +717,7 @@ nested_unsaved() {
     mapfile -d '' -t files < <(git -C "$w" diff --name-only -z "$mb" HEAD 2>/dev/null)
     # No files touched: a worktree opened and never written in. Nothing to lose.
     [[ ${#files[@]} -eq 0 ]] && return 1
-    git -C "$w" diff --quiet "$base" HEAD -- "${files[@]}" 2>/dev/null && return 1
+    git -C "$w" --literal-pathspecs diff --quiet "$base" HEAD -- "${files[@]}" 2>/dev/null && return 1
     if landed="$(landed_by_pr "$w" "${base#origin/}")"; then
         echo "$landed"; return 1
     fi

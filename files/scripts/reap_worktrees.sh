@@ -452,7 +452,7 @@ landed_of() {
     mapfile -d '' -t files < <(git diff --name-only -z "$base" "$branch" 2>/dev/null)
     if [[ ${#files[@]} -eq 0 ]]; then
         LANDED=empty
-    elif git diff --quiet "$BASE" "$branch" -- "${files[@]}" 2>/dev/null; then
+    elif git --literal-pathspecs diff --quiet "$BASE" "$branch" -- "${files[@]}" 2>/dev/null; then
         LANDED=yes
     else
         since_edited "$branch"
@@ -695,7 +695,8 @@ while read -r path; do
     # absent from origin/main was reaped and its commit left unreachable. Found
     # by adversarial review, in a repo that already tracked a dozen filenames
     # containing spaces — a live landmine, not a theoretical one. Any repo with
-    # spaces anywhere in a tracked path has it.
+    # spaces anywhere in a tracked path has it. `--literal-pathspecs` shuts the
+    # same hole for a name git reads as a pattern: `:foo` means `foo` (TD-559).
     landed="no"
     if [[ "$branch" != "HEAD" && "$branch" != "?" ]]; then
         landed_of "$branch"; landed="$LANDED"

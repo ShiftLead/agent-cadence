@@ -339,6 +339,25 @@ else
     bad "detached-but-empty nested worktree wrongly blocks dehydrate (rc=$rc): $out"
 fi
 
+# --- 17c. TD-559: a commit that changes only `:foo`, which git reads as a pattern for a file that is not there
+mkconstellation h17c
+mkwt h17c t17c
+run h17c "$(wt h17c t17c)" >/dev/null
+( cd "$(wt h17c t17c)/docs-repo" && echo unpushed > :foo && git add -A && git commit -qm "colon work" )
+out=$(run h17c --dehydrate "$(wt h17c t17c)"); rc=$?
+if [ $rc -eq 1 ] && grep -q "REFUSE" <<< "$out" && [ -f "$(wt h17c t17c)/docs-repo/:foo" ]; then
+    ok "a nested worktree whose one commit changes only :foo is refused, not removed"
+else
+    bad "a nested commit to :foo was treated as saved (rc=$rc): $out"
+fi
+git -C "$TMP/h17c/docs-repo" push -q origin t17c:main; git -C "$TMP/h17c/docs-repo" fetch -q origin
+out=$(run h17c --dehydrate "$(wt h17c t17c)"); rc=$?
+if [ $rc -eq 0 ] && [ ! -e "$(wt h17c t17c)/docs-repo" ]; then
+    ok "and once it is on the base it is removed"
+else
+    bad "a landed :foo blocks dehydrate (rc=$rc): $out"
+fi
+
 # --- 18. find_nested_worktrees prunes a top-level node_modules ----------------
 # The -mindepth/-prune bug again, in the second of the two find calls — fixed in
 # detect_nested and missed here. It matters more here than in detection: this
