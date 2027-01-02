@@ -212,7 +212,50 @@ else
   echo "SKIP: this file system takes no branch name that is not UTF-8"
 fi
 
-# --- 11) no origin/<default> at all: silent, exit 0
+# --- 11) a file whose name holds a carriage return (TD-556): work that has not landed is never called landed.
+cr=$(printf 'a\rb.txt')
+if ( : > "$TMP/$cr" ) 2>/dev/null && [ -e "$TMP/$cr" ]; then
+  main_commit "$cr" "$(ten old old)\n" "main adds a file for name-cr"
+  g checkout -q -b name-cr origin/main; ten mine old > "$R/$cr"; g commit -qam name-cr
+  [ "$(g diff --name-only -z origin/main name-cr | tr '\0' '\n')" = "$cr" ] || bad "name-cr does not change that file alone: the case tests nothing"
+  out=$(run --hook); [ -z "$out" ] && ok "a branch that changes only such a file and has not landed: silent (TD-556)" || bad "unlanded, a carriage return: $out"
+  land name-cr; out=$(run --hook)
+  grep -q "this branch (name-cr) has LANDED on origin/main (its files match, by content)" <<< "$out" \
+    && ok "and once it has landed: said (TD-556)" || bad "landed, a carriage return: $out"
+  main_commit "$cr" "$(ten mine theirs)\n" "main edits it again"; out=$(run --hook)
+  grep -q "this branch (name-cr) has LANDED on origin/main (main has edited its files since)" <<< "$out" \
+    && ok "and once main has edited it since: said (TD-556)" || bad "edited since, a carriage return: $out"
+  git clone -q "$R.git" "$TMP/$cr.d"; git -C "$TMP/$cr.d" checkout -q -b in-cr origin/main~1
+  out=$( cd "$TMP/$cr.d" && git config user.email t@t && git config user.name t && ten mine theirs > "$cr" && git commit -qam in-cr && python3 "$SCRIPT" --hook 2>&1 )
+  grep -q "this branch (in-cr) has LANDED on origin/main" <<< "$out" && ok "a repository in a folder with such a name is judged as any other (TD-556)" || bad "a folder with a carriage return: $out"
+  g worktree add -q "$TMP/$cr.wt" -b wt-cr origin/main
+  chk=$( cd "$R" && python3 - "$DC/files/scripts" "$TMP/$cr.wt" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+got = C.worktrees(".").get("wt-cr")
+assert got == sys.argv[2], ascii(got)
+# a command that fails says its last line, whatever bytes are in it
+for cmd, want in (("echo first >&2; printf 'caf\\351 broke\\n' >&2; exit 1", "caf\ufffd broke"), ("echo on stdout; exit 1", "on stdout"), ("exit 1", "sh failed")):
+    try:
+        C.run(["sh", "-c", cmd])
+    except C.GhError as e:
+        assert str(e) == want, ascii(str(e))
+    else:
+        raise AssertionError(f"{cmd}: no error")
+print("ok")
+PY
+)
+  [ "$chk" = ok ] && ok "a worktree in such a folder is listed by its whole path, and a command that fails says why (TD-556)" || bad "worktree or failure: $chk"
+  # A file's text is read as open() reads it, so that it compares equal to the same file read from the disk.
+  printf 'one\r\ntwo\r\n' > "$R/crlf.txt"; g add crlf.txt; g commit -qm crlf
+  chk=$( cd "$R" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_cadence as C; print(ascii(C.git(["show", "HEAD:crlf.txt"])))' "$DC/files/scripts" 2>&1 )
+  [ "$chk" = "'one\\ntwo\\n'" ] && ok "a file's text still has its newlines read as open() reads them (TD-556)" || bad "crlf text: $chk"
+else
+  echo "SKIP: this file system takes no file name with a carriage return"
+fi
+
+# --- 12) no origin/<default> at all: silent, exit 0
 N="$TMP/noorigin"; git init -q -b main "$N"; git -C "$N" -c user.email=t@t -c user.name=t commit -q --allow-empty -m r
 git -C "$N" checkout -q -b x
 out=$( cd "$N" && python3 "$SCRIPT" --hook 2>&1 ); rc=$?

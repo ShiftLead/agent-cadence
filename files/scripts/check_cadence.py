@@ -489,22 +489,20 @@ class GhError(Exception):
     pass
 
 
-def run(cmd: list[str], cwd: str | None = None, env: Mapping[str, str] | None = None, errors: str = "strict") -> str:
+def run(cmd: list[str], cwd: str | None = None, env: Mapping[str, str] | None = None, errors: str = "strict",
+        newline: str | None = None) -> str:
+    """What `cmd` prints. ``errors`` and ``newline`` are open()'s: by default a carriage return is read as a newline, and
+    ``newline=""`` keeps it."""
     try:
-        p = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, errors=errors, timeout=60, check=False, env=env
-        )
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=60, check=False, env=env)
     except FileNotFoundError:
         raise GhError(f"{cmd[0]} not installed") from None
     except subprocess.TimeoutExpired:
         raise GhError(f"{cmd[0]} timed out") from None
     if p.returncode != 0:
-        raise GhError(
-            (p.stderr or p.stdout).strip().splitlines()[-1]
-            if (p.stderr or p.stdout).strip()
-            else f"{cmd[0]} failed"
-        )
-    return p.stdout
+        said = (p.stderr or p.stdout).decode(errors="replace").strip()
+        raise GhError(said.splitlines()[-1] if said else f"{cmd[0]} failed")
+    return io.TextIOWrapper(io.BytesIO(p.stdout), errors=errors, newline=newline).read()
 
 
 # The forge adapter (TD-103): every question to the forge goes through scripts/forge.py,
@@ -535,10 +533,13 @@ NAMING = ("rev-parse", "symbolic-ref", "config", "remote", "status", "worktree")
 
 def git(args: list[str], cwd: str | None = None) -> str | None:
     # A path or a branch's name need not be UTF-8 (TD-551, TD-555), nor a file's, which `-z` is given here only to list (TD-553).
-    # A file's text stays strict, since _show() tells by it what is no text.
-    errors = "surrogateescape" if args[0] in NAMING or "-z" in args else "strict"
+    # Each is read as it is, a carriage return in it too: a name changed here is no file's when it is given back to git, and
+    # git finds no difference in a file that is not there (TD-556). A file's text stays strict, since _show() tells by it
+    # what is no text, and has its newlines read as open() reads them.
+    named = args[0] in NAMING or "-z" in args
     try:
-        return run(["git", *args], cwd=cwd, env=GIT_ENV, errors=errors)
+        return run(["git", *args], cwd=cwd, env=GIT_ENV, errors="surrogateescape" if named else "strict",
+                   newline="" if named else None)
     except GhError:
         return None
 
@@ -1748,7 +1749,7 @@ def row_ledger(pr: dict[str, Any], root: str | None = None) -> dict[str, Any]:
 def worktrees(root: str) -> dict[str, str | None]:
     out = git(["worktree", "list", "--porcelain"], cwd=root) or ""
     found, cur = {}, {}
-    for line in out.splitlines() + [""]:
+    for line in out.split("\n"):
         if not line:
             if "branch" in cur:
                 found[cur["branch"].removeprefix("refs/heads/")] = cur.get("worktree")
