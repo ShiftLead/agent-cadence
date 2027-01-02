@@ -1104,7 +1104,7 @@ def current_repo(cwd: Path | None = None) -> Path | None:
     """The main-checkout root of the repo this process (or ``cwd``) runs in (cadence.md §9 path spec), or None."""
     try:
         r = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                           check=False, capture_output=True, text=True, timeout=5, cwd=cwd)
+                           check=False, capture_output=True, text=True, errors="surrogateescape", timeout=5, cwd=cwd)  # a path need not be UTF-8 (TD-551)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return Path(r.stdout.strip()).parent.resolve() if r.returncode == 0 and r.stdout.strip() else None
@@ -2880,6 +2880,9 @@ def _nudge(named: str | None, dry_run: bool, force_weekly: bool) -> int:
 
 def main() -> int:
     args = _parse_args()
+    # what cannot be printed, as a byte of a repo's name that is not UTF-8, is a ?, and stops no report (TD-551)
+    if sys.stdout:  # None where the caller closed it
+        sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
     if args.report:
         return report(args.board or [], args.fetch or args.remote, args.due_only, args.remote, args.json,
                       args.own_board, args.repo, args.unattended)

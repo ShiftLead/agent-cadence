@@ -89,6 +89,7 @@ def git(args: list[str], cwd: str | None = None, timeout: float = 5) -> str | No
             cwd=cwd,
             capture_output=True,
             text=True,
+            errors="surrogateescape",   # git's output can name a path, which need not be UTF-8 (TD-551)
             timeout=timeout,
             check=False,
         )
@@ -622,7 +623,7 @@ def _not_a_repo_or_error() -> str | None:
     try:
         p = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=5, check=False,
+            capture_output=True, text=True, errors="backslashreplace", timeout=5, check=False,   # only shown (TD-551)
             env={**os.environ, "LC_ALL": "C", "LANGUAGE": ""},  # git's text is matched below
         )
     except subprocess.TimeoutExpired:

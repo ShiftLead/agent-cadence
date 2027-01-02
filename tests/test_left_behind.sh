@@ -42,10 +42,10 @@ import os, sys
 sys.path.insert(0, sys.argv[1])
 import check_cadence as C
 real, fetched = C.run, []
-def run(cmd, cwd=None, env=None):
+def run(cmd, cwd=None, env=None, **more):
     if "fetch" in cmd and os.path.realpath(cwd) != os.path.realpath(os.getcwd()):
         fetched.append(os.path.basename(cwd))
-    return real(cmd, cwd=cwd, env=env)
+    return real(cmd, cwd=cwd, env=env, **more)
 C.run = run
 C.ledger_ids_check = lambda pr, root: ([], [])   # the counter's, tests/test_ledger_next_id.sh's
 sha = {"head_sha": sys.argv[3]} if sys.argv[2] == "open" else {"merge_sha": sys.argv[3]}

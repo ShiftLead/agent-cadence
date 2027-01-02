@@ -488,10 +488,10 @@ class GhError(Exception):
     pass
 
 
-def run(cmd: list[str], cwd: str | None = None, env: Mapping[str, str] | None = None) -> str:
+def run(cmd: list[str], cwd: str | None = None, env: Mapping[str, str] | None = None, errors: str = "strict") -> str:
     try:
         p = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, timeout=60, check=False, env=env
+            cmd, cwd=cwd, capture_output=True, text=True, errors=errors, timeout=60, check=False, env=env
         )
     except FileNotFoundError:
         raise GhError(f"{cmd[0]} not installed") from None
@@ -530,8 +530,10 @@ GIT_ENV = {
 
 
 def git(args: list[str], cwd: str | None = None) -> str | None:
+    # rev-parse can name a path, which need not be UTF-8 (TD-551); a file's text stays strict, since _show() tells by it what is no text
+    errors = "surrogateescape" if args[0] == "rev-parse" else "strict"
     try:
-        return run(["git", *args], cwd=cwd, env=GIT_ENV)
+        return run(["git", *args], cwd=cwd, env=GIT_ENV, errors=errors)
     except GhError:
         return None
 

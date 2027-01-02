@@ -746,10 +746,8 @@ def missing_line(roots: list[Path]) -> str | None:
 
 
 def _top() -> Path | None:
-    try:
-        return Path(git(None, "rev-parse", "--show-toplevel")[1].rstrip("\n"))
-    except NotScanned:
-        return None
+    top = C.repo_root(".")   # not git() here, which reads a byte of the path that is not UTF-8 as another character (TD-551)
+    return Path(top) if top else None
 
 
 def item_detail(not_yet: str = "it closes this") -> dict[str, str]:

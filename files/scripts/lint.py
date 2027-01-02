@@ -165,7 +165,8 @@ Notebooks are not read, since an excuse cannot be written into one, and the form
 
 Exit codes: 0 passed, written, measured or printed, or the repo takes no set, or has no code to read; 1 faults, a clean-up that stands still, a ruff config that would hide some,
 no record, or a pull request that does what it may not; 2 not checked, or not written: no `set`, settings or a base that
-cannot be read, a tool missing, too old, or without a code of the set, or a fault that cannot be recorded.
+cannot be read, a path that is not UTF-8, which the tools cannot name, a tool missing, too old, or without a code of the set, or a
+fault that cannot be recorded.
 Needs Python >= 3.11 (tomllib). Stdlib only.
 """
 
@@ -334,6 +335,13 @@ class CannotRun(Exception):
     def __init__(self, key: str, line: str) -> None:
         super().__init__(line)
         self.key, self.line = key, line
+
+
+def refuse_unnameable(path: str, shown: str) -> None:
+    """Stop at a path that is not UTF-8. ruff, basedpyright and ESLint each name a file in UTF-8 text, where such a path is
+    another one that does not exist, so what they say could not be matched to the file (TD-551)."""
+    if "\N{REPLACEMENT CHARACTER}" in shown and not os.path.lexists(path):
+        raise CannotRun("", f"{shown}: this path is not UTF-8, and the lint tools cannot name it, so nothing in it can be judged: rename it")
 
 
 def git_files(root: str, *args: str) -> list[str]:
@@ -1073,6 +1081,8 @@ class Ruff:
         if p.returncode:
             raise CannotRun("", f"ruff check --show-files failed (exit {p.returncode}): {p.stderr.strip()}")
         files = {os.path.relpath(line, self.root) for line in p.stdout.splitlines() if line and not line.endswith((".toml", ".md"))}
+        for f in sorted(files):
+            refuse_unnameable(os.path.join(self.root, f), f)
         top = os.path.realpath(self.root)
         self.twins = {f for f in files if os.path.islink(os.path.join(self.root, f))
                       and os.path.relpath(os.path.realpath(os.path.join(self.root, f)), top) in files}
@@ -3805,6 +3815,8 @@ def main(argv: list[str]) -> int:
         root = cadence_config.repo_root(os.path.dirname(start) or "." if os.path.isfile(start) else start)
         if root is None:
             raise CannotRun("", f"{a.repo or a.measure or 'the current directory'} is not in a git repository")
+        named = os.fsencode(root).decode("utf-8", "replace")
+        refuse_unnameable(named, named)
         if a.measure is not None:
             return measure_repo(root, a)
         if a.next:
