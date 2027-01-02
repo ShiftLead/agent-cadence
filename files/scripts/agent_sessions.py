@@ -968,8 +968,9 @@ def codex_format_note() -> "str | None":
 # - a ShiftLead profile launches with its own GROK_HOME (and HOME), so its transcripts and
 #   its active_sessions.json are in that home, not ${GROK_HOME:-~/.grok}: every live grok
 #   process's home (GROK_HOME, else HOME/.grok, from /proc/<pid>/environ) is read beside
-#   the default one. Once that grok quits nothing on the machine names its home, so the
-#   person does: the machine's `grok-homes` setting (cadence.md §9.18, TD-301).
+#   the default one. Once that grok quits its process names its home no more: a
+#   launcher's tool-homes.json does for past sessions (cadence.md §9.20, TD-512), or the person,
+#   in the machine's `grok-homes` setting (§9.18.7, TD-301).
 # ----------------------------------------------------------------------------------------
 
 GROK_COMM = "grok"

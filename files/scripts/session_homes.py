@@ -60,6 +60,18 @@ def maybe_dir(p: Path) -> bool:
         return True
 
 
+def _gone(p: "Path | str") -> bool:
+    """Whether nothing is at p, a link to nothing not counted. Not os.path.lexists(), which says so too of what it may not ask
+    about, as in a directory that can be listed and not searched."""
+    try:
+        os.lstat(p)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        return False
+    return False
+
+
 def unreadable(d: Path) -> "str | None":
     """Why directory d cannot be read, or None. os.listdir, not is_dir(): is_dir() only needs
     the PARENT searchable, and pathlib's glob() swallows a PermissionError and yields nothing
@@ -110,8 +122,8 @@ def listing_path() -> str:
 
 
 def _clip(value: object, n: int = 80) -> str:
-    """A value from the file, on one line and not long, for a message."""
-    text = " ".join(str(value).split())
+    """A value from the file, on one line and not long, for a message: what cannot be printed is a ?."""
+    text = " ".join(str(value).split()).encode("utf-8", "replace").decode("utf-8")
     return text if len(text) <= n else text[:n - 1] + "…"
 
 
@@ -153,12 +165,12 @@ def _take_entry(out: Listing, i: int, entry: object) -> None:
 def listing() -> Listing:
     """tool-homes.json as it stands. No file says nothing; one that cannot be read, or an entry that cannot, is a fault."""
     out = Listing(listing_path())
-    if not os.path.lexists(out.path):
+    if _gone(out.path):
         return out
     out.there = True
     try:
-        if not os.path.isfile(out.path):   # never opened: a pipe would be waited on
-            raise OSError("it is no file, or a link to none")
+        if not stat.S_ISREG(os.stat(out.path).st_mode):   # never opened: a pipe would be waited on
+            raise OSError("it is no file")
         data = read_json(Path(out.path).read_text(encoding="utf-8"))
     except OSError as e:
         out.faults.append((None, f"{out.path} cannot be opened ({e.strerror or e})"))
@@ -243,7 +255,7 @@ def grok_setting() -> "tuple[list[Path], list[str], bool]":
     first, else a glob, of which only directories count."""
     try:
         entries, _ = C.resolve("grok-homes", C.sources(None))
-    except (C.ConfigError, ValueError, OSError) as e:   # an unreadable file, or a value of the wrong type
+    except (C.ConfigError, ValueError, OSError, RecursionError) as e:   # an unreadable file, one nested too deep, or a value of the wrong type
         return [], [f"the grok-homes setting could not be read ({e})"], False
     out: list[Path] = []
     why: list[str] = []
@@ -303,7 +315,7 @@ def _look(h: Home) -> "str | None":
     if bad == f"no {h.path}":
         h.state = "not there"
         return None
-    if not bad and not os.path.lexists(h.store):   # a link to nothing is there, and cannot be read
+    if not bad and _gone(h.store):   # a link to nothing is there, and cannot be read
         h.state = "empty"
         return None
     h.has_store = not bad

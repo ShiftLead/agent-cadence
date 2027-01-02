@@ -402,7 +402,8 @@ done
 fill "$LG/tmp"; out=$(run2 --hook "$SH" "$LG/tmp" 10 85 other)   # listed for Gemini CLI, whose home is the .gemini in it
 [ ! -e "$LG/tmp/tmpaaaa1111" ] || { bad "12o beside .gemini: '$out'"; t12o=1; }
 rm "$J"; fill "$LG/tmp"; out=$(CODEX_HOME="$LG" run2 --hook "$SH" "$LG/tmp" 10 85 other); [ -d "$LG/tmp/tmpaaaa1111" ] || { bad "12o variable: '$out'"; t12o=1; }
-[ $t12o = 0 ] && ok "12o a temp directory inside a login's folder that the file or a variable names is never reaped"
+out=$(PRE="import pathlib, agent_sessions as A; A._grok_running_homes = lambda *_: [pathlib.Path('$LG')]" run2 --hook "$SH" "$LG/tmp" 10 85 other); [ -d "$LG/tmp/tmpaaaa1111" ] || { bad "12o running: '$out'"; t12o=1; }
+[ $t12o = 0 ] && ok "12o a temp directory inside a login's folder that the file, a variable or a running Grok Build names is never reaped"
 echo '{' > "$J"; out=$(run2 --hook "$SH" "$LG/tmp" 10 85 other)
 [ ! -e "$LG/tmp/tmpaaaa1111" ] && grep -q "not every one is known here: $J is not JSON" <<< "$out" \
   && ok "12o' a file that cannot be read: the other folders count, and it is said" || bad "12o' '$out'"

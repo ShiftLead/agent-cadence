@@ -401,6 +401,8 @@ says "$FAR" 2 && LC_ALL=C says "$ODD" 1 && ! grep -qF "too few folders" <<< "$ou
 thomes '{"tool": "claude"}, {"tool": "claude", "folder": "'"$FAR"'"}'; out=$(g512 A=1)
 says "$FAR" 2 && grep -qF "too few folders, since the list of every login's folder cannot be read whole: $TMP/reg512/tool-homes.json (written by t): entry 1, of claude" <<< "$out" \
   && ok "TD-512: an entry of Claude Code's that cannot be read is said, and the others are looked in" || bad "td512 entry: $out"
+printf '{"format": 1, "written_by": "x\\ud83d", "homes": [{"tool": "claude"}, {"tool": "claude", "folder": "%s"}]}' "$FAR" > "$TMP/reg512/tool-homes.json"; out=$(g512 A=1)
+says "$FAR" 2 && grep -qF "(written by x?): entry 1, of claude" <<< "$out" && ok "TD-512: half a character in written_by hides nothing" || bad "td512 surrogate: $out"
 thomes '{"tool": "codex"}'; ! grep -qF "too few folders" <<< "$(g512 A=1)" && ok "TD-512: another tool's is not" || bad "td512 codex: $(g512 A=1)"
 echo '{' > "$TMP/reg512/tool-homes.json"; out=$(g512 A=1)
 grep -qF "$TMP/reg512/tool-homes.json is not JSON" <<< "$out" && says "$ALT" 1 && ! grep -qF "too few folders" <<< "$(g512 CADENCE_AGENTS=codex)" \

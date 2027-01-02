@@ -44,10 +44,16 @@ sess() {
     esac
 }
 uid() { printf '%08d-0000-4000-8000-000000000000' "$1"; }
-ls_() { (cd "$R" && CADENCE_AGENTS="${AG:-claude}" python3 "$S/list_sessions.py" --repo "$R" 2>&1); }
-homes() { (cd "$R" && CADENCE_AGENTS="${AG:-claude}" python3 "$S/list_sessions.py" --homes 2>&1); }
-# why tool: each reason, a line each, that its past sessions cannot all be seen, in a repo that lists the tool. No running
-# grok is looked at: a real one on the machine would bring in its own home
+# No case looks at a running grok: a real one on the machine would bring in its own home
+cat > "$TMP/list.py" <<'PY'
+import sys, agent_sessions as A, list_sessions as L
+A._grok_argv = lambda pid: None
+sys.exit(L.main())
+PY
+list() { (cd "$R" && CADENCE_AGENTS="${AG:-claude}" PYTHONPATH="$S" python3 "$TMP/list.py" "$@" 2>&1); }
+ls_() { list --repo "$R" "$@"; }
+homes() { list --homes; }
+# why tool: each reason, a line each, that its past sessions cannot all be seen, in a repo that lists the tool
 cat > "$TMP/why.py" <<'PY'
 import sys, agent_sessions as A
 A._grok_argv = lambda pid: None
@@ -106,7 +112,10 @@ printf '\377' > "$F"; grep -qF "claude transcripts: $F is not JSON" <<< "$(why c
 rm "$F"; mkdir "$F"; grep -qF "claude transcripts: $F cannot be opened" <<< "$(why claude)" && ok "2 a directory in its place: cannot see" || bad "2 dir: $(why claude)"
 rmdir "$F"; ln -s "$TMP/gone" "$F"; grep -qF "claude transcripts: $F cannot be opened" <<< "$(why claude)" && ok "2 a link to nothing: cannot see" || bad "2 link: $(why claude)"
 rm "$F"; lists; if [ "$(id -u)" != 0 ]; then
-    chmod 000 "$F"; grep -qF "claude transcripts: $F cannot be opened (Permission denied)" <<< "$(why claude)" && ok "2 a file nobody may read: cannot see" || bad "2 mode: $(why claude)"; chmod 644 "$F"; fi
+    chmod 000 "$F"; grep -qF "claude transcripts: $F cannot be opened (Permission denied)" <<< "$(why claude)" && ok "2 a file nobody may read: cannot see" || bad "2 mode: $(why claude)"; chmod 644 "$F"
+    chmod 600 "$AGENT_CADENCE_REG_DIR"; grep -qF "claude transcripts: $F cannot be opened (Permission denied)" <<< "$(why claude)" && ok "2 a file in a directory that can only be listed: cannot see, never no file" || bad "2 dir mode: $(why claude)"; chmod 755 "$AGENT_CADENCE_REG_DIR"; fi
+rm "$F"; mkfifo "$F"; o=$(CADENCE_AGENTS=claude PYTHONPATH="$S" timeout 20 python3 "$TMP/why.py" "$R" 2>&1); grep -qF "$F cannot be opened (it is no file)" <<< "$o" && ok "2 a pipe in its place is not waited on" || bad "2 pipe: $o"
+rm "$F"; lists
 is "2 an empty list says nothing" "$(why claude)" ""
 printf '{"format": 1, "written_by": "x", "new": 5, "homes": [{"tool": "claude", "folder": "%s", "label": []}]}' "$TMP/far/my claude" > "$F"
 is "2 a field it does not know is ignored" "$(why claude)$(ls_ | grep -c 'claude from afar')" "1"
@@ -150,6 +159,7 @@ for t in $TOOLS; do
     if [ "$(id -u)" != 0 ]; then
         chmod 000 "$st"; is "5d $t: its session folder cannot be read" "$(why "$t")" "$t transcripts: $st unreadable (Permission denied)"; chmod 755 "$st"
         chmod 000 "$h"; is "5e $t: nor the home" "$(why "$t")" "$t transcripts: $h unreadable (Permission denied)"; chmod 755 "$h"
+        chmod 600 "$h"; is "5e' $t: nor a home that can be listed and not entered" "$(why "$t")" "$t transcripts: $st unreadable (Permission denied)"; chmod 755 "$h"
     fi
 done
 if [ "$(id -u)" != 0 ]; then
@@ -178,6 +188,10 @@ fresh; sess gemini "$TMP/far/a" "$(uid 1)" once; mkdir -p "$TMP/far/b/.gemini" "
 lists "gemini=$TMP/far/a" "gemini=$TMP/far/b" "gemini=$TMP/far/c"
 is "6 a shared session folder and a link to a home: one session" "$(AG=gemini; ls_ | grep -c "started: once")" 1
 
+is "6' --homes names the home and the link to it once" "$(AG=gemini; homes | grep -c "^gemini  $TMP/far/[ac]/")" 1
+is "6'' the sweep row: a session in a listed home says that one ran" "$(cd "$R" && PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A; A._grok_argv = lambda pid: None; print(A.ever_ran(sys.argv[1]))' "$R")" True
+sess gemini "$HOME" "$(uid 2)" home; grep -qxF "  resume:  gemini --resume $(uid 2)" <<< "$(export GEMINI_CLI_HOME="$HOME"; AG=gemini; ls_)" && ok "6c a variable that names the default is not dropped" || bad "6c"
+
 # --- 7) --homes: a line for each home, and a cannot-see line for each reason, whatever agents lists
 fresh; sess claude "$HOME/.claude" "$(uid 1)" x; mkdir -p "$HOME/.claude-two"; AG=claude
 is "7a no file: said, each home with where it was named, and no tool that is not installed" "$(homes)" "$F: not there
@@ -197,6 +211,17 @@ cannot see gemini transcripts: no $TMP/far/gone/.gemini, which $W lists"
 echo '{' > "$F"; o=$(homes)
 [ "$(grep -c "^cannot see claude transcripts: $F is not JSON" <<< "$o")" = 1 ] && ! grep -q "^cannot see codex" <<< "$o" && ok "7c a file that cannot be read has a line of its own" || bad "7c: $o"
 rm "$F"; o=$(AG=claude,grok; homes); grep -q "^cannot see grok transcripts: no $HOME/.grok" <<< "$o" && ok "7d a tool agents lists and that is not there: told" || bad "7d: $o"
+
+# a grok-homes entry where nothing is: told, though grok is not listed, since the person named it
+echo 'grok-homes = ["/nowhere/grok"]' > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+grep -q "^cannot see grok transcripts: grok-homes names /nowhere/grok" <<< "$(homes)" && ok "7e a grok-homes entry that names nothing: told" || bad "7e: $(homes)"
+python3 -c 'print("x = " + "[" * 100000)' > "$AGENT_CADENCE_REG_DIR/cadence.toml"
+grep -q "the grok-homes setting could not be read" <<< "$(why grok)" && ! grep -q Traceback <<< "$(why grok)" && ok "7f a cadence.toml nested too deep: told, no traceback" || bad "7f: $(why grok | tail -3)"
+rm "$AGENT_CADENCE_REG_DIR/cadence.toml"
+# --tail's NOT READ lines: nothing of a tool that is not installed or that has kept nothing, and a listed home that is gone
+mkdir -p "$HOME/.gemini"; ! grep -q "NOT READ" <<< "$(ls_ --tail 1)" && ok "7g --tail: no word of a tool with nothing kept" || bad "7g: $(ls_ --tail 1)"
+echo '{' > "$F"; o=$(ls_ --tail 1); grep -q "^NOT READ: gemini $F is not JSON" <<< "$o" && ! grep -q "^NOT READ: codex" <<< "$o" && ok "7h --tail: a fault is told of an installed tool alone" || bad "7h: $o"
+rm -r "$F" "$HOME/.gemini"
 
 # --- 8) running sessions: the file is never why the reaper stops, or the live answer is short, where there is a /proc
 live() { (cd "$R" && CADENCE_AGENTS="claude,codex,gemini,grok" PYTHONPATH="$S" python3 -c 'import sys, agent_sessions as A
