@@ -1826,17 +1826,28 @@ def landed(root: str, wt: str | None, branch: str, fetch: bool = True) -> bool |
     return p.returncode == 0
 
 
-def _patch_id(root: str, args: list[str]) -> str | None:
-    """`git patch-id --stable` of `git <args>`'s diff, or None. `args` is a porcelain `diff` or
-    `show`, given `--no-color` here: under a person's `color.ui`/`color.diff = always` git colours
-    it even into this pipe, and `git patch-id` finds no patch in coloured text (TD-310)."""
-    diff = git([args[0], "--no-color", *args[1:]], cwd=root)
-    if not diff:
+def _patch_id_lines(root: str, args: list[str]) -> list[list[str]] | None:
+    """`git patch-id --stable` of what `git <args>` prints, as [patch-id, commit] for each patch, or None where
+    git fails. `args` is a porcelain `diff`, `show` or `log`, given `--no-color` here: under a person's
+    `color.ui`/`color.diff = always` git colours it even into this pipe, and `git patch-id` finds no patch in
+    coloured text (TD-310). The diff stays bytes: it holds lines of the files, which need not be UTF-8 (TD-552)."""
+    try:
+        diff = subprocess.run(["git", args[0], "--no-color", *args[1:]], cwd=root, env=GIT_ENV,
+                              capture_output=True, timeout=60, check=False)
+    except (OSError, subprocess.TimeoutExpired):
         return None
-    p = subprocess.run(["git", "patch-id", "--stable"], input=diff, cwd=root,
-                       capture_output=True, text=True, check=False)
-    out = p.stdout.split()
-    return out[0] if p.returncode == 0 and out else None
+    if diff.returncode != 0:
+        return None
+    p = subprocess.run(["git", "patch-id", "--stable"], input=diff.stdout, cwd=root, capture_output=True, check=False)
+    if p.returncode != 0:
+        return None
+    return [line.split()[:2] for line in p.stdout.decode("ascii").splitlines() if line.strip()]
+
+
+def _patch_id(root: str, args: list[str]) -> str | None:
+    """The patch-id of the one diff `git <args>` prints, or None where there is none."""
+    lines = _patch_id_lines(root, args)
+    return lines[0][0] if lines else None
 
 
 _COMMIT_MARK = re.compile(r"(?:\A|(?<=\0))\x01([0-9a-f]{40,64})(?=\0|\n|\Z)")
@@ -1939,16 +1950,12 @@ def _main_patch_ids(root: str, base: str, ref: str, names: list[str], cands: lis
 
     def ask(some: list[str]) -> dict[str, str | None] | None:
         # an explicit format: under a user's format.pretty the message is not indented, and a
-        # diff pasted into one would be patch-id'd as the commit's own; --no-color, see _patch_id
-        log = git(["log", "--no-color", "--no-walk=unsorted", "--no-diff-merges", "--format=commit %H", "-p",
-                   *some, "--", *names], cwd=root)
-        if log is None:
+        # diff pasted into one would be patch-id'd as the commit's own
+        lines = _patch_id_lines(root, ["log", "--no-walk=unsorted", "--no-diff-merges", "--format=commit %H", "-p",
+                                       *some, "--", *names])
+        if lines is None:
             return None
-        p = subprocess.run(["git", "patch-id", "--stable"], input=log, cwd=root,
-                           capture_output=True, text=True, check=False)
-        if p.returncode != 0:
-            return None
-        got = {sha: pid for pid, sha in (line.split()[:2] for line in p.stdout.splitlines() if line.split())}
+        got = {sha: pid for pid, sha in lines}
         return {sha: got.get(sha) for sha in some}   # None: no patch over these names
 
     # A hundred commits an argv, four at a time: 752 candidates in one 3.7 MB file took 8 s in one go.

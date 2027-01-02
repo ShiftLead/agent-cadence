@@ -98,7 +98,36 @@ out=$( cd "$TMP" && CLAUDE_PROJECT_DIR="$TMP/wt" python3 "$SCRIPT" --hook 2>&1 )
 grep -q "this branch (topic1) has LANDED" <<< "$out" && ! grep -q "last fetched" <<< "$out" \
   && ok "linked worktree via CLAUDE_PROJECT_DIR: landed named; the worktree's fresh fetch counts" || bad "worktree: $out"
 
-# --- 8) no origin/<default> at all: silent, exit 0
+# --- 8) a file git takes for text that is not UTF-8 (TD-552): the same line as for a UTF-8 one. Main's later edit is
+# far from the branch's, so the line comes from the patch-ids: the branch's own, and those of main's commits.
+ten() { printf '1 %b\n2\n3\n4\n5\n6\n7\n8\n9\n10 %b\n' "$1" "$2"; }   # $1 and $2: the first and last lines' ends
+said() {  # $1 a topic name, $2 the byte or bytes of an accented letter: what the hook says of the branch, its name taken out
+    main_commit "$1.txt" "$(ten old old)\n" "main adds $1.txt"
+    g checkout -q -b "$1" origin/main; ten "caf$2" old > "$R/$1.txt"; g commit -qam "$1"
+    land "$1"
+    main_commit "$1.txt" "$(ten "caf$2" "th$2")\n" "main edits $1.txt again"
+    run --hook | sed "s/$1/TOPIC/g"
+}
+utf8=$(said enc-utf8 '\303\251'); latin1=$(said enc-latin1 '\351')
+iconv -f UTF-8 -t UTF-8 "$R/enc-latin1.txt" >/dev/null 2>&1 && bad "the latin-1 file is UTF-8: the case tests nothing"
+grep -q "this branch (TOPIC) has LANDED on origin/main (main has edited its files since)" <<< "$utf8" && [ "$latin1" = "$utf8" ] \
+  && ok "a branch that changes a latin-1 file: the same line as for a UTF-8 file, and no traceback (TD-552)" || bad "latin-1: $latin1 / utf-8: $utf8"
+# The reading of many commits alone: the branch's own diff is read by another call, which would fail first.
+chk=$( cd "$R" && python3 - "$DC/files/scripts" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+for b in ("enc-utf8", "enc-latin1"):
+    base = C.git(["merge-base", "origin/main", b]).strip()
+    ids = C._main_patch_ids(".", base, "origin/main", [f"{b}.txt"])
+    assert ids is not None and len(ids) == 2, f"{b}: {ids}"   # the squash, and main's later edit
+    assert C._patch_id(".", ["diff", base, b]) in ids, f"{b}: the branch's patch is not among main's"
+print("ok")
+PY
+)
+[ "$chk" = ok ] && ok "the patch-ids of main's commits are read over a latin-1 file as over a UTF-8 one (TD-552)" || bad "many commits: $chk"
+
+# --- 9) no origin/<default> at all: silent, exit 0
 N="$TMP/noorigin"; git init -q -b main "$N"; git -C "$N" -c user.email=t@t -c user.name=t commit -q --allow-empty -m r
 git -C "$N" checkout -q -b x
 out=$( cd "$N" && python3 "$SCRIPT" --hook 2>&1 ); rc=$?
