@@ -485,6 +485,24 @@ out=$(run --pr 31); rc=$?
   && ! cirow "$out" | grep -q "release.yml\|stray.yml\|no \`precheck\`" \
   && ok "ci: a tracked workflow on every PR and push to main is named; a tag/dispatch one and an untracked one are not; the verdict stands" \
   || bad "ci workflow warn: rc=$rc $(cirow "$out")"
+# TD-555: so is one whose name is not UTF-8, whatever core.quotePath says: with it on, git quotes such a name.
+odd="$(printf 'caf\351').yml"
+if ( : > "$TMP/$odd" ) 2>/dev/null && [ -e "$TMP/$odd" ]; then
+  cp "$R/.github/workflows/ci.yml" "$R/.github/workflows/$odd"; git -C "$R" add ".github/workflows/$odd"
+  oddhead=$(cd "$R" && git commit-tree "$(git write-tree)" -p HEAD -m odd)
+  for q in false true; do
+    git -C "$R" config core.quotePath $q
+    out=$(PYTHONIOENCODING=utf-8:strict run --pr 31)
+    cirow "$out" | grep -qF "⚠ .github/workflows/caf?.yml runs on every pull_request and push to main" && ! grep -q Traceback <<< "$out" \
+      && ok "ci (TD-555): a workflow file whose name is not UTF-8 is named as any other, core.quotePath = $q" || bad "ci odd workflow, $q: $out"
+    got=$(cd "$R" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_cadence as c; print(ascii(c.head_workflows(".", sys.argv[2])))' "$DC/files/scripts" "$oddhead" 2>&1)
+    [ "$got" = "['.github/workflows/caf\\udce9.yml', '.github/workflows/ci.yml']" ] \
+      && ok "ci (TD-555): and at a pull request's head, core.quotePath = $q" || bad "ci odd workflow at the head, $q: $got"
+  done
+  git -C "$R" config --unset core.quotePath; git -C "$R" rm -q -f ".github/workflows/$odd"
+else
+  echo "SKIP: this file system takes no file name that is not UTF-8"
+fi
 printf 'on:\n  pull_request:\n    paths: ["docs/**"]\n  workflow_dispatch:\n' > "$R/.github/workflows/ci.yml"
 out=$(run --pr 31); ! cirow "$out" | grep -q "⚠" && ok "ci: a path-filtered workflow and a precheck: no warning" || bad "ci path filter: $(cirow "$out")"
 # TD-335: [lint] names a set and nothing in the precheck seems to run it: a ⚠ that says where it looked

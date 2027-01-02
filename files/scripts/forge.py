@@ -2948,6 +2948,8 @@ def _in_flight_cli(a: argparse.Namespace) -> int:
         out, rc = in_flight(".", a.id)
     except Exception as e:   # noqa: BLE001 — a crash is "cannot tell" (2), never "in flight" (1)
         return _say(f"{a.id}: cannot tell — in-flight failed: {type(e).__name__}: {e}", 2)
+    import nudge_user_attention as N  # sibling SYNC script, which in_flight() needed too
+    N.lossy_stdout()   # a line can name a file of the ledger, by a name that is not UTF-8 (TD-555)
     print("\n".join(out))
     return rc
 

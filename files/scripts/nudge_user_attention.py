@@ -144,6 +144,7 @@ Usage:
 
 import argparse
 import hashlib
+import io
 import json
 import logging
 import os
@@ -2878,11 +2879,16 @@ def _nudge(named: str | None, dry_run: bool, force_weekly: bool) -> int:
     return 0 if sent else 1
 
 
+def lossy_stdout() -> None:
+    """What cannot be printed, as a byte of a repo's name or a file's that is not UTF-8, is a ? from here on, and stops no
+    line (TD-551). For the main() of a script that prints such a name: what ledger.py's git_io() lists is one (TD-555)."""
+    if isinstance(sys.stdout, io.TextIOWrapper):  # not None, where the caller closed it, nor a caller's StringIO
+        sys.stdout.reconfigure(errors="replace")
+
+
 def main() -> int:
     args = _parse_args()
-    # what cannot be printed, as a byte of a repo's name that is not UTF-8, is a ?, and stops no report (TD-551)
-    if sys.stdout:  # None where the caller closed it
-        sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
+    lossy_stdout()
     if args.report:
         return report(args.board or [], args.fetch or args.remote, args.due_only, args.remote, args.json,
                       args.own_board, args.repo, args.unattended)

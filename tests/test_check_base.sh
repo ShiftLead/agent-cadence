@@ -172,7 +172,47 @@ else
   echo "SKIP: this file system takes no file name that is not UTF-8"
 fi
 
-# --- 10) no origin/<default> at all: silent, exit 0
+# --- 10) the branch's own NAME is not UTF-8 (TD-555): the same lines as for a plain name, the byte shown as a ?.
+if g update-ref "refs/heads/$odd" HEAD 2>/dev/null; then
+  g update-ref -d "refs/heads/$odd"
+  onbranch() {  # $1 the branch's name: what the hook says once it has landed, and once main has edited its file since
+      main_commit own.txt "$(ten old old)\n" "main sets own.txt"
+      g checkout -q -b "$1" origin/main; ten mine old > "$R/own.txt"; g commit -qam "own"
+      land "$1"; PYTHONIOENCODING=utf-8:strict run --hook
+      main_commit own.txt "$(ten mine theirs)\n" "main edits own.txt again"; PYTHONIOENCODING=utf-8:strict run --hook
+  }
+  plain=$(onbranch plain-own | sed "s/plain-own/TOPIC/g"); latin1=$(onbranch "$odd" | sed "s/'caf?'/TOPIC/g; s/caf?/TOPIC/g")
+  grep -q "this branch (TOPIC) has LANDED on origin/main (its files match, by content)" <<< "$plain" \
+    && grep -q "this branch (TOPIC) has LANDED on origin/main (main has edited its files since)" <<< "$plain" && [ "$latin1" = "$plain" ] \
+    && ok "a branch whose own name is not UTF-8, landed and then edited on main: the same lines as for a plain name (TD-555)" \
+    || bad "odd branch: $latin1 / plain: $plain"
+  g worktree add -q "$TMP/odd-wt" -b "wt-$odd" origin/main
+  chk=$( cd "$R" && python3 - "$DC/files/scripts" "$odd" "$TMP" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_cadence as C
+odd, tmp = sys.argv[2:]
+got = C.worktrees(".")
+assert got.get(f"wt-{odd}") == f"{tmp}/odd-wt", ascii(got)
+C.git(["symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{odd}"])
+C.git(["update-ref", f"refs/remotes/origin/{odd}", "origin/main"])
+assert C.default_branch(".") == odd, ascii(C.default_branch("."))
+C.git(["symbolic-ref", "-d", "refs/remotes/origin/HEAD"])
+C.git(["config", "init.defaultBranch", odd])
+assert C.default_branch(".") == odd, ascii(C.default_branch("."))
+url = C.git(["remote", "get-url", "origin"]).strip()
+C.git(["remote", "set-url", "origin", f"{tmp}/{odd}.git"])   # an origin on this machine is a path
+assert C.git(["remote", "get-url", "origin"]) == f"{tmp}/{odd}.git\n"
+C.git(["remote", "set-url", "origin", url])
+print("ok")
+PY
+)
+  [ "$chk" = ok ] && ok "a worktree on such a branch is listed, and a default branch or a local origin may have such a name (TD-555)" || bad "odd branch, listed: $chk"
+else
+  echo "SKIP: this file system takes no branch name that is not UTF-8"
+fi
+
+# --- 11) no origin/<default> at all: silent, exit 0
 N="$TMP/noorigin"; git init -q -b main "$N"; git -C "$N" -c user.email=t@t -c user.name=t commit -q --allow-empty -m r
 git -C "$N" checkout -q -b x
 out=$( cd "$N" && python3 "$SCRIPT" --hook 2>&1 ); rc=$?

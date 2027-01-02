@@ -5,6 +5,7 @@
 # So is the `gates` row, for a file of the ledger or of the board, in a repo that has moved and in one that has not (TD-488).
 # So do the readers outside the check (TD-489): the ids a commit holds (ledger_next_id.py ids_at), `ledger.py --check --since`,
 # the ledger writers' base, and `forge.py in-flight`. And ledger.py's git_io(), which they read through: one lost file never hides another beside it.
+# And a file whose name is not UTF-8 is no lost one: each listing gives it the same name, and it is read by it (TD-555).
 # So does the reader of another repo's ledger, for a blocker there (Roster._repo, TD-503).
 # Offline: temp git repos, a stub forge, a temp HOME; no date is judged (TD-24).
 set -u
@@ -516,6 +517,63 @@ for cut in (1, 2, 4):   # the last newline, and into the text
     finally:
         L.subprocess.run = run
     check(f"_blob_texts: an answer cut {cut} short gives the whole files alone", got == ["a\n"], got)
+
+# --- 7. a file whose name is not UTF-8 (TD-555): it has one name in every listing, and is read by it
+odd = os.fsdecode(b"caf\xe9.md")
+
+
+def takes_odd():
+    try:
+        Path(tmp, odd).write_text("")
+    except OSError:
+        return False
+    return odd in os.listdir(tmp)
+
+
+def strictly(script, *args):
+    """(the exit code, all it printed) of a script whose stdout refuses what is no UTF-8, as it does in most locales."""
+    r = subprocess.run([sys.executable, f"{scripts}/{script}", *args], capture_output=True, check=False,
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8:strict", "CADENCE_FORGE": "none"})
+    return r.returncode, (r.stdout + r.stderr).decode()
+
+
+if takes_odd():
+    repo("odd", {f"docs/{odd}": "a\n", f"docs/sub/{odd}": "b\n", "docs/c.md": "c\n"})
+    want = {f"docs/{odd}": "a\n", f"docs/sub/{odd}": "b\n", "docs/c.md": "c\n"}
+    try:
+        got = dict(C._DocsTree(os.getcwd(), "HEAD").items())
+    except C.Unreadable as e:
+        got = ascii(e)
+    check("a file under docs/ whose name is not UTF-8 is read through _DocsTree", got == want, ascii(got))
+    ls, read = L.git_io(Path.cwd(), "HEAD", "docs")
+    check("git_io names it as the file system does", ls("docs") == L.fs_io()[0]("docs") and read(f"docs/{odd}") == "a\n", ascii(ls("docs")))
+    old = git("rev-parse", "HEAD")
+    new = commit({f"docs/{odd}": "a, changed\n"})
+    git("config", "core.quotePath", "false")
+    got = C._unseen_change(os.getcwd(), old, new, C._DocsTree(os.getcwd(), new), [f"docs/{odd}"])
+    check("a change of it is seen whole, under core.quotePath = false", got is None, ascii(got))
+    Path("docs", odd).write_text("not committed\n")
+    got = C._judge_worktree({}, os.getcwd(), os.getcwd(), "main")
+    check("a worktree where it is changed is not clean, under core.quotePath = false", "1 modified/untracked file(s)" in got["detail"], got)
+
+    # what names such a file on stdout: the byte is a ?, and the line is said
+    named = f"{V2}/archive/{odd}"
+    repo("odd-there", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 2\nPrefix: SL\n", f"{V2}/SL-001.md": entry("SL-001"), named: "x\n"})
+    there = Path.cwd()
+    Path(os.environ["AGENT_CADENCE_REG_DIR"], "repos.txt").write_text(f"{there}\n")
+    repo("odd-asks", {f"{V2}/README.md": "# Ledger\n\nLedgerboard: 2\n",
+                      f"{V2}/TD-001.md": entry("TD-001", "**Blocked by:** odd-there#SL-001\n")})
+    asks = Path.cwd()
+    os.chdir(there)
+    with broken(f"HEAD:{named}"):
+        got = strictly("forge.py", "in-flight", "SL-001")
+        check("forge.py in-flight names a lost file of the ledger by such a name", got[0] == 2 and "git cannot read docs/ledger/archive/caf?.md at origin/main" in got[1], got)
+        os.chdir(asks)
+        got = strictly("ledger.py", "--check")
+        check("ledger.py --check names it, lost in another repo", "git cannot read docs/ledger/archive/caf?.md at origin/main" in got[1] and "Traceback" not in got[1], got)
+        os.chdir(there)
+else:
+    print("SKIP: this file system takes no file name that is not UTF-8")
 
 print(f"test_lost_ledger.sh: {passed} passed, {failed} failed")
 sys.exit(failed > 0)

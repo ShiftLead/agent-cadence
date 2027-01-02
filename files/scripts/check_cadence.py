@@ -530,10 +530,13 @@ GIT_ENV = {
 }
 
 
+NAMING = ("rev-parse", "symbolic-ref", "config", "remote", "status", "worktree")   # the git commands that answer with a path or a branch's name
+
+
 def git(args: list[str], cwd: str | None = None) -> str | None:
-    # rev-parse can name a path, and `-z` is given here only to list file names, and neither need be UTF-8 (TD-551, TD-553).
+    # A path or a branch's name need not be UTF-8 (TD-551, TD-555), nor a file's, which `-z` is given here only to list (TD-553).
     # A file's text stays strict, since _show() tells by it what is no text.
-    errors = "surrogateescape" if args[0] == "rev-parse" or "-z" in args else "strict"
+    errors = "surrogateescape" if args[0] in NAMING or "-z" in args else "strict"
     try:
         return run(["git", *args], cwd=cwd, env=GIT_ENV, errors=errors)
     except GhError:
@@ -1103,8 +1106,8 @@ def actions_warnings(root: str | None, default: str, precheck_set: bool) -> list
                      "spends the shared Actions minutes; set it (cadence.md §4.12.11)")
     if not root:
         return warns
-    listed = git(["ls-files", "--", ".github/workflows"], cwd=root) or ""
-    for rel in sorted(p for p in listed.splitlines() if p.endswith((".yml", ".yaml"))):
+    listed = git(["ls-files", "-z", "--", ".github/workflows"], cwd=root) or ""
+    for rel in sorted(p for p in listed.split("\0") if p.endswith((".yml", ".yaml"))):
         try:
             with open(os.path.join(root, rel), encoding="utf-8") as fh:
                 text = fh.read()
@@ -1183,7 +1186,7 @@ def head_workflows(root: str | None, sha: str, default: str | None = None, head_
     cannot fail the PR. None without a clone, or with the head not in it."""
     if not root:
         return None
-    listed = git(["ls-tree", "-r", "--name-only", sha, "--", ".github/workflows"], cwd=root)
+    listed = git(["ls-tree", "-r", "-z", "--name-only", sha, "--", ".github/workflows"], cwd=root)
     if listed is None:
         return None
     # default_branch() falls back to a bare `main`: only origin/<default> existing verifies it, and
@@ -1192,7 +1195,7 @@ def head_workflows(root: str | None, sha: str, default: str | None = None, head_
         ["rev-parse", "--verify", "-q", f"refs/remotes/origin/{default}"], cwd=root) is not None \
         and git(["merge-base", "--is-ancestor", sha, f"origin/{default}"], cwd=root) is None
     found = []
-    for rel in sorted(p for p in listed.splitlines() if p.endswith((".yml", ".yaml"))):
+    for rel in sorted(p for p in listed.split("\0") if p.endswith((".yml", ".yaml"))):
         text = git(["show", f"{sha}:{rel}"], cwd=root)
         trig = None if text is None else workflow_triggers(text)
         if text is None or trig is None:
@@ -4256,7 +4259,7 @@ def _unseen_change(root: str, old: str, new: str, tree: Mapping[str, str], files
         r = subprocess.run(["git", "-C", root, "cat-file", "blob", f"{sha}:{f}"], capture_output=True, check=False)
         return r.returncode == 0 and text is not None and r.stdout == text.encode()
     for f in files:
-        raw = git(["diff", "--raw", "--no-renames", old, new, "--", f], cwd=root)
+        raw = git(["diff", "--raw", "-z", "--no-renames", old, new, "--", f], cwd=root)
         modes = (raw or "").lstrip(":").split()[:2]
         comes_or_goes = base is not None and (modes == [absent, "100644"] or modes[1:] == [absent])
         if len(modes) != 2 or modes[0] != modes[1] and not comes_or_goes:
