@@ -13,14 +13,14 @@
 # fixture without a remote would test a different function.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME CLAUDECODE  # a session on a second login has one of the first four set, and the real sessions there would be read; CLAUDECODE says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/reap_worktrees.sh"
 ANCHOR="$DC/files/scripts/check_anchor.py"
 TMP=$(mktemp -d)
 AT=""
 trap '[ -n "$AT" ] && kill "$AT" 2>/dev/null; rm -rf "$TMP"' EXIT
-export HOME="$TMP/home"
+export HOME="$TMP/home" AGENT_CADENCE_REG_DIR="$TMP/reg"
 mkdir -p "$HOME/.claude/sessions" "$TMP/emptybin"
 
 PASS=0; FAIL=0

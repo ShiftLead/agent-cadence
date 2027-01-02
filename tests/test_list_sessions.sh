@@ -6,11 +6,11 @@
 # Offline: HOME is a temp dir, so the real ~/.claude/projects is never read.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME CLAUDECODE  # a session on a second login has one of the first four set, and the real sessions there would be read; CLAUDECODE says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg"
+export HOME="$TMP/home" AGENT_CADENCE_REG_DIR="$TMP/xdg/agent-cadence" XDG_CONFIG_HOME="$TMP/xdg"
 mkdir -p "$HOME/.claude/projects"
 PASS=0; FAIL=0
 ok()  { echo "PASS: $1"; PASS=$((PASS+1)); }

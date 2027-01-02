@@ -6,7 +6,7 @@
 # (0.68.0, 1.0.92) on 2026-12-31; Codex's plan call was not seen live.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR CLAUDECODE CADENCE_AGENTS CODEX_HOME GROK_HOME
+unset CLAUDE_CONFIG_DIR CLAUDECODE GEMINI_CLI_HOME CADENCE_AGENTS CODEX_HOME GROK_HOME
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)

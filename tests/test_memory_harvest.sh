@@ -13,7 +13,7 @@
 # roster repo's checkout, clone names the layer clone and refuses one off its default branch or dirty.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real folder there would be read
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME  # a session on a second login has one set, and the real folder there would be read
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/memory_harvest.py"
 TMP=$(mktemp -d)

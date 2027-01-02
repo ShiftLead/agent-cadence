@@ -5,7 +5,7 @@
 # roster are never read or touched.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real folder there would be read
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME XDG_CONFIG_HOME AGENT_CADENCE_REG_DIR  # a session on a second login has one set, and the real folder there would be read
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$ROOT/files/scripts/check_claude_memory.sh"
 INSTALLER="$ROOT/files/scripts/install_git_hooks.sh"
