@@ -530,7 +530,7 @@ GIT_ENV = {
 }
 
 
-NAMING = ("rev-parse", "symbolic-ref", "config", "status", "worktree")   # the git commands that answer with a path or a branch's name
+NAMING = ("rev-parse", "symbolic-ref", "config", "remote", "status", "worktree")   # the git commands that answer with a path or a branch's name
 
 
 def git(args: list[str], cwd: str | None = None) -> str | None:

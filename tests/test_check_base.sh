@@ -200,10 +200,14 @@ assert C.default_branch(".") == odd, ascii(C.default_branch("."))
 C.git(["symbolic-ref", "-d", "refs/remotes/origin/HEAD"])
 C.git(["config", "init.defaultBranch", odd])
 assert C.default_branch(".") == odd, ascii(C.default_branch("."))
+url = C.git(["remote", "get-url", "origin"]).strip()
+C.git(["remote", "set-url", "origin", f"{tmp}/{odd}.git"])   # an origin on this machine is a path
+assert C.git(["remote", "get-url", "origin"]) == f"{tmp}/{odd}.git\n"
+C.git(["remote", "set-url", "origin", url])
 print("ok")
 PY
 )
-  [ "$chk" = ok ] && ok "a worktree on such a branch is listed, and a default branch may have such a name (TD-555)" || bad "odd branch, listed: $chk"
+  [ "$chk" = ok ] && ok "a worktree on such a branch is listed, and a default branch or a local origin may have such a name (TD-555)" || bad "odd branch, listed: $chk"
 else
   echo "SKIP: this file system takes no branch name that is not UTF-8"
 fi
