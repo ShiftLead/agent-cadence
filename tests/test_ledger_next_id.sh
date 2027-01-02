@@ -262,6 +262,37 @@ out=$(LEDGER_IDS_RACE_SECONDS=1 take "$W"); rc=$?
   && ok "12 a counter that never holds still: exit 2 after the race window, nothing printed" || bad "12 rc=$rc '$out' $(cat "$TMP/err")"
 rm -f "$W/.git/hooks/pre-push"
 
+# 12b. TD-550: the counter goes, or moves, between the probe and a fetch that fails: the take looks again and is given an id.
+# Refused at the first try: the same failure with the counter where it was (`stays`), with an origin that cannot be asked
+# again (`unasked`), and past the race window (`late`, where the counter moved too)
+mkdir -p "$TMP/gone"; G=$(command -v git)
+cat > "$TMP/gone/git" <<EOF
+#!/usr/bin/env bash
+ref=refs/heads/cadence/ledger-ids
+if [[ " \$* " == *" fetch "*cadence/ledger-ids* ]]; then
+  echo x >> "$TMP/fetches"
+  if [ "\$(wc -l < "$TMP/fetches")" = 1 ]; then
+    case "\$HOW" in
+      gone) $G -C "$O" update-ref -d \$ref ;;
+      moved|late) $G -C "$O" update-ref \$ref "\$($G -C "$O" commit-tree "\$ref^{tree}" -p \$ref -m other)" ;;
+    esac
+    [ "\$HOW" = gone ] || { echo "fatal: no fetch today" >&2; exit 128; }
+  fi
+elif [[ " \$* " == *" ls-remote "* ]] && [ "\$HOW" = unasked ] && [ -e "$TMP/fetches" ]; then exit 128
+fi
+exec $G "\$@"
+EOF
+chmod +x "$TMP/gone/git"; r=""
+for how in gone moved stays unasked late; do
+  mkrepo "$O" "$W"; take "$W" >/dev/null; rm -f "$TMP/fetches"
+  out=$(export HOW=$how PATH="$TMP/gone:$PATH"; [ $how = late ] && export LEDGER_IDS_RACE_SECONDS=0; take "$W"); rc=$?
+  r+="$how $rc ${out:--} $(grep -c "no fetch today" "$TMP/err") $(wc -l < "$TMP/fetches"); "
+done
+# once the counter is gone the fetch after it asks for the default branch alone, which is not counted
+[ "$r" = "gone 0 TD-125 0 1; moved 0 TD-126 0 2; stays 2 - 1 1; unasked 2 - 1 1; late 2 - 1 1; " ] \
+  && ok "12b a counter that went or moved before a failed fetch: tried again and given; any other failed fetch is refused" \
+  || bad "12b $r $(cat "$TMP/err")"
+
 # 13. a later take refused with the tip unmoved: the fallback, the counter untouched
 printf '#!/bin/sh\nexit 1\n' > "$O/hooks/pre-receive"; chmod +x "$O/hooks/pre-receive"
 before=$(git -C "$O" rev-parse refs/heads/cadence/ledger-ids)
