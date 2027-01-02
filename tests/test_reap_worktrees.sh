@@ -871,10 +871,10 @@ git -C "$R" worktree add -q -b offside "$R/.claude/worktrees/offside" side
 main_edit r25d 'echo later >> off.txt' "main edits off again"
 : > "$ASK_LOG"
 out=$(report r25d)
-for b in aa zz delold oddname offside; do
+for b in aa zz delold oddname offside latin; do
     grep -q "landed=since .*REAPABLE" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b reads landed=since" || bad "$b: $(verdict_for "$out" $b) / $out"
 done
-for b in boom died latin colon; do
+for b in boom died colon; do
     grep -q "landed=no .*keep" <<< "$(verdict_for "$out" $b)" && ok "one process for the run: $b, which it cannot answer for, reads landed=no, kept" || bad "$b: $(verdict_for "$out" $b)"
 done
 [ "$(wc -l < "$ASK_LOG")" = 2 ] && ok "one process for the run, and one more after it died" || bad "processes started: $(wc -l < "$ASK_LOG")"
@@ -882,7 +882,7 @@ chk=$(cd "$R" && python3 - "$DC/files/scripts" <<'PY' 2>&1
 import sys
 sys.path.insert(0, sys.argv[1])
 import check_cadence as C
-names = ("aa", "boom", "died", "zz", "delold", "oddname", "colon", "offside", "side", "plain")
+names = ("aa", "boom", "died", "zz", "delold", "oddname", "latin", "colon", "offside", "side", "plain")
 alone = {b: C.landed_since_edited(".", b) for b in names}
 main = C.MainLine(".")
 together = {b: C.landed_since_edited(".", b, main=main) for b in names}

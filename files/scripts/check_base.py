@@ -33,6 +33,7 @@ origin/<default> does not exist. Always exits 0 — a detector, never a gate (ca
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -130,8 +131,8 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     hook = "--hook" in argv
     # what cannot be printed, as a byte of a file's name that is not UTF-8, is a ?, and stops no line (TD-553)
-    if sys.stdout:  # None where the caller closed it
-        sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
+    if isinstance(sys.stdout, io.TextIOWrapper):  # not None, where the caller closed it, nor a caller's StringIO
+        sys.stdout.reconfigure(errors="replace")
     root = (git(["rev-parse", "--show-toplevel"], cwd=os.environ.get("CLAUDE_PROJECT_DIR") or None) or "").strip()
     lines = facts(root) if root else []
     for line in lines:

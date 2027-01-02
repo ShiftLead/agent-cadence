@@ -422,6 +422,7 @@ import argparse
 import datetime as dt
 import functools
 import itertools
+import io
 import json
 import os
 import re
@@ -5006,8 +5007,8 @@ def _print_report(args: argparse.Namespace, results: list[dict[str, Any]], overa
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     # what cannot be printed, as a byte of a file's name that is not UTF-8, is a ?, and stops no report (TD-553)
-    if sys.stdout:  # None where the caller closed it
-        sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
+    if isinstance(sys.stdout, io.TextIOWrapper):  # not None, where the caller closed it, nor a caller's StringIO
+        sys.stdout.reconfigure(errors="replace")
     global HOST_CONFIG  # noqa: PLW0603 — one run's setting, as FORGE is
     HOST_CONFIG = args.host_config
     if _usage_refused(args):
