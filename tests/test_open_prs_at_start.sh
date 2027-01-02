@@ -67,7 +67,7 @@ run() { ( cd "$R" && PATH="$BIN:$PATH" python3 "$NUDGE" --report --due-only "$@"
 
 out=$(run --fetch)
 grep -q "^⚠ 7 open PR(s) in repo older than 2 days" <<< "$out" && ok "the header counts the non-draft PRs older than two days" || bad "header: $out"
-! grep -q "#10" <<< "$out" && ok "a draft is not named" || bad "draft named: $out"
+! grep -q "#10" <<< "$out" && ok "a draft of six days is not named" || bad "draft named: $out"
 grep -q "^  • #11 line one ⚠ 99 fake header (4d open)$" <<< "$out" && [ "$(grep -c '^⚠' <<< "$out")" = 1 ] \
     && ok "a title's newline and control characters cannot forge a line into session context" || bad "title injection: $out"
 first=$(grep -m1 '^  • #' <<< "$out")
@@ -91,6 +91,25 @@ printf '%s\n%s\n' "$R" "$X" > "$AGENT_CADENCE_REG_DIR/repos.txt"
 out=$(run --fetch)
 grep -q "^⚠ 7 open PR(s) in repo older than 2 days" <<< "$out" && ok "TD-134: the PR line reads this repo's pr-stale-days, not the last roster board's" || bad "pr-stale-days here: $out"
 rm "$AGENT_CADENCE_REG_DIR/repos.txt"
+# TD-546: a draft is named from 14 days, or from pr-stale-days where that is longer, and marked
+cp "$GH_PRS" "$TMP/prs.kept"
+cat > "$GH_PRS" <<J
+[{"number": 20, "title": "a forgotten draft", "createdAt": "$(d '14 days ago')", "isDraft": true,
+  "comments": [{"body": "cadence-review: SHIP · sonnet · code · 0 findings", "authorAssociation": "OWNER"}]},
+ {"number": 21, "title": "a draft in work", "createdAt": "$(d '13 days ago')", "isDraft": true, "comments": []},
+ {"number": 22, "title": "an ordinary one", "createdAt": "$(d '2 days ago')", "isDraft": false, "comments": []},
+ {"number": 23, "title": "a landed draft", "createdAt": "$(d '20 days ago')", "isDraft": true, "baseRefName": "main", "headRefOid": "$(sha landed)", "comments": []}]
+J
+out=$(run --fetch)
+grep -q "^⚠ 3 open PR(s) in repo older than 2 days" <<< "$out" && grep -q "^  • #20 a forgotten draft (14d open, draft, reviewed SHIP — unmerged)$" <<< "$out" \
+    && ok "TD-546: a draft 14 days old is named, counted and marked as a draft, beside its review" || bad "old draft: $out"
+! grep -q "#21" <<< "$out" && ok "TD-546: a draft 13 days old is not named" || bad "young draft: $out"
+grep -q "^  • #22 an ordinary one (2d open)$" <<< "$out" && ok "TD-546: an ordinary PR is named from pr-stale-days, unmarked" || bad "ordinary: $out"
+grep -q "^  • #23 a landed draft (20d open, draft, nothing left to merge)$" <<< "$out" \
+    && ok "TD-546: a draft with nothing left to merge says so, and is not told to be closed" || bad "landed draft: $out"
+printf 'pr-stale-days = 16\n' > "$R/docs/cadence.toml"; out=$(run --fetch); rm "$R/docs/cadence.toml"
+! grep -q "#20" <<< "$out" && grep -q "^  • #23 " <<< "$out" && ok "TD-546: a longer pr-stale-days (16) moves the draft's limit too" || bad "draft, 16: $out"
+mv "$TMP/prs.kept" "$GH_PRS"
 touch "$GH_FAIL"; out=$(run --fetch); rm "$GH_FAIL"
 ! grep -q "open PR" <<< "$out" && ok "gh failing: silent" || bad "gh fail: $out"
 echo '[]' > "$GH_PRS"; out=$(run --fetch)

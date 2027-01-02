@@ -356,6 +356,16 @@ grep -q "^  • !11 stale one (5d open, reviewed FIXED — unmerged)$" <<< "$out
     && ok "8a open-MR line: !N, the trusted review marked" || bad "8a: $out"
 echo '[{"username": "rev", "access_level": 20}]' > "$FAKE/members.json"
 grep -q "^  • !11 stale one (5d open)$" <<< "$(nudge prs)" && ok "8b a Reporter's review line is not trusted" || bad "8b: $(nudge prs)"
+# TD-546: a draft MR is named from 14 days and marked; a younger one is not
+ago() { date -u -d "$1 days ago" +%Y-%m-%dT%H:%M:%SZ; }
+cat > "$FAKE/mrlist.json" <<J
+[{"iid": 13, "title": "forgotten", "state": "opened", "created_at": "$(ago 14)", "draft": true, "user_notes_count": 0},
+ {"iid": 14, "title": "in work", "state": "opened", "created_at": "$(ago 13)", "draft": true, "user_notes_count": 0},
+ {"iid": 15, "title": "ordinary", "state": "opened", "created_at": "$(ago 2)", "draft": false, "user_notes_count": 0}]
+J
+out=$(nudge prs)
+grep -q "^  • !13 forgotten (14d open, draft)$" <<< "$out" && ! grep -q '!14' <<< "$out" && grep -q "^  • !15 ordinary (2d open)$" <<< "$out" \
+    && ok "8b2 a draft MR: named and marked from 14 days, not at 13; an ordinary one from pr-stale-days" || bad "8b2: $out"
 want_tpl='%{title} (%{local_reference})\n\n%{all_commits}'
 proj() { printf '{"path_with_namespace": "grp/sub/thing", "default_branch": "main", "merge_method": "%s", "squash_option": "%s", "remove_source_branch_after_merge": %s, "squash_commit_template": %s}\n' "$@" > "$FAKE/project.json"; }
 proj ff always true "\"$want_tpl\""

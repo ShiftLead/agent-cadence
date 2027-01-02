@@ -105,7 +105,8 @@ The SessionStart line (``--report --due-only``, run by cadence_hooks.sh; cadence
 12 items (``DUE_ONLY_LIST_CAP``), then how many more; an item's title is clipped at 200 characters
 (``MAX_ITEM_CHARS``). With ``--own-board`` the other repos are one line, counted from their boards on
 disk and never fetched, and the overdue escalation and the board-size warning are this repo's alone.
-With ``--fetch`` it also names this repo's open PRs older than ``pr-stale-days``, one whose files
+With ``--fetch`` it also names this repo's open PRs older than ``pr-stale-days``, a draft only from 14 days
+(``DRAFT_STALE_DAYS``) or ``pr-stale-days`` where that is longer, and marked *draft*; one whose files
 already match its base marked *nothing left to merge*; an origin it cannot read gets one line saying
 the PRs were not checked. An item's detail block is never on that line: the full report prints it
 under the item, at most 20 lines (``MAX_DETAIL_LINES``), each clipped, and ``--json`` carries it as
@@ -259,6 +260,9 @@ MAX_DETAIL_LINES = 20
 LIMIT_DEFAULTS = {"sweep-every": 10, "deep-sweep-every": 30, "pr-stale-days": 2,
                   "escalate-overdue-days": 14, "board-size-warn": 15}
 LIMITS = dict(LIMIT_DEFAULTS)
+# A draft of days is work in progress; one of weeks is forgotten (TD-546). Fixed, not a setting: a longer
+# pr-stale-days moves it.
+DRAFT_STALE_DAYS = 14
 _limits_cache: dict[str, tuple[dict, list[str]]] = {}
 
 
@@ -1389,16 +1393,17 @@ def _last_verdict(pr: dict) -> str | None:
 
 
 def _old_pr(root: Path, forge: "GitHub | GitLab", pr: dict, deadline: float | None) -> tuple[int, str] | None:
-    """(its age in days, its line) of a pull request open pr-stale-days or longer; None for a younger one, a draft,
-    or one with no readable date."""
-    if F is None or pr.get("draft"):
-        return None            # a draft is work in progress, not parked work
+    """(its age in days, its line) of a pull request open pr-stale-days or longer, a draft DRAFT_STALE_DAYS
+    where that is longer; None for a younger one, or one with no readable date."""
+    if F is None:
+        return None
     try:
         created = datetime.fromisoformat(pr["created_at"].replace("Z", "+00:00"))
     except (KeyError, ValueError, AttributeError):
         return None
     age = (datetime.now(timezone.utc) - created).days
-    if age < LIMITS["pr-stale-days"]:
+    draft = bool(pr.get("draft"))
+    if age < (max(DRAFT_STALE_DAYS, LIMITS["pr-stale-days"]) if draft else LIMITS["pr-stale-days"]):
         return None
     verdict = _last_verdict(pr)
     mark = f", reviewed {verdict} — unmerged" if verdict else ""
@@ -1407,22 +1412,23 @@ def _old_pr(root: Path, forge: "GitHub | GitLab", pr: dict, deadline: float | No
     # by what is left of the budget; "cannot tell" says nothing.
     left = 5.0 if deadline is None else min(5.0, deadline - time.monotonic())
     if left > 0.5 and F.nothing_left(root, pr.get("base"), pr.get("head_sha"), left):
-        mark = ", nothing left to merge — close it as superseded"
+        # a draft is only named: whether to close it is its owner's call (TD-546)
+        mark = ", nothing left to merge" + ("" if draft else " — close it as superseded")
     # This text lands in every session's context (TD-051), and titles come from anyone who can
     # open a PR: a title is one line of plain words, clipped.
     title = " ".join("".join(ch if ch.isprintable() else " " for ch in str(pr.get("title") or "")).split())
     num = forge.ref(pr["number"]) if isinstance(pr.get("number"), int) else "?"   # #N, or GitLab's !N
-    return age, f"  • {num} {title[:100]} ({age}d open{mark})"
+    return age, f"  • {num} {title[:100]} ({age}d open{', draft' if draft else ''}{mark})"
 
 
 def open_pr_lines(root: Path, deadline: float | None) -> list[str]:
     """TD-052: the SessionStart line's other half — this repo's open PRs older than
-    pr-stale-days (its repo's key, TD-134), a reviewed-but-unmerged one marked as such (the highest-value case:
-    PR #89 sat seven days reviewed FIXED and nothing said so), and one with nothing left to
-    merge — its files already the same on origin/<base> — marked superseded (TD-114,
-    forge.nothing_left: local git). One gh call, clipped to
-    what is left of the fetch budget; offline, no gh, or any failure is silence — but an
-    origin that is not GitHub is said, once, never silence (TD-098)."""
+    pr-stale-days (its repo's key, TD-134), a draft only from DRAFT_STALE_DAYS and marked as one
+    (TD-546), a reviewed-but-unmerged one marked as such (the highest-value case: PR #89 sat
+    seven days reviewed FIXED and nothing said so), and one with nothing left to merge — its
+    files already the same on origin/<base> — marked superseded (TD-114, forge.nothing_left:
+    local git). One gh call, clipped to what is left of the fetch budget; offline, no gh, or any
+    failure is silence — but an origin that is not GitHub is said, once, never silence (TD-098)."""
     kind, host = origin_forge(root)
     if (kind, host) == ("other", "none"):   # TD-105: said once, not a warning — nothing is unread
         return [forge_unread_line("none")]

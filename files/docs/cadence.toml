@@ -47,7 +47,7 @@
 # sweep-every = "10"
 # The same for a deep sweep (the transcript scan):
 # deep-sweep-every = "30"
-# Days an open PR may sit before the SessionStart line names it:
+# Days an open PR may sit before the SessionStart line names it (a draft: 14, or this where it is longer):
 # pr-stale-days = "2"
 # Days overdue before a board item is ledger material:
 # escalate-overdue-days = "14"
