@@ -13,13 +13,13 @@
 # never touched.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME CLAUDECODE  # a session on a second login has one of the first four set, and the real sessions there would be read; CLAUDECODE says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(mktemp -d)
 PIDS=""
 trap '[ -n "$PIDS" ] && kill $PIDS 2>/dev/null; rm -rf "$TMP"' EXIT
-export HOME="$TMP/home" XDG_CONFIG_HOME="$TMP/xdg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export HOME="$TMP/home" AGENT_CADENCE_REG_DIR="$TMP/reg" XDG_CONFIG_HOME="$TMP/xdg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 REG="$HOME/.claude/sessions"; mkdir -p "$REG"
 PASS=0; FAIL=0
@@ -52,7 +52,7 @@ rm -f "$REG/$DEADPID.json"
 R="$TMP/rr"; git init -q --bare -b main "$R.git"; git clone -q "$R.git" "$R" 2>/dev/null
 ( cd "$R" && git checkout -q -b main 2>/dev/null; mkdir -p scripts
   sed 's/^def procfs_available() -> bool:/def procfs_available() -> bool:\n    return False  # test: simulate a host without procfs/' "$S/agent_sessions.py" > scripts/agent_sessions.py
-  cp "$S/check_anchor.py" "$S/cadence_config.py" scripts/
+  cp "$S/check_anchor.py" "$S/session_homes.py" "$S/cadence_config.py" scripts/
   cp "$S/reap_worktrees.sh" scripts/; echo b > b.txt; git add .; git commit -qm b; git push -q -u origin main
   git worktree add -q -b wt .claude/worktrees/wt origin/main
   ( cd .claude/worktrees/wt && echo w >> b.txt && git commit -qam w )

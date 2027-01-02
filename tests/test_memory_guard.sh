@@ -5,7 +5,7 @@
 # roster are never read or touched.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real folder there would be read
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME XDG_CONFIG_HOME AGENT_CADENCE_REG_DIR  # a session on a second login has one set, and the real folder there would be read
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$ROOT/files/scripts/check_claude_memory.sh"
 INSTALLER="$ROOT/files/scripts/install_git_hooks.sh"
@@ -157,7 +157,7 @@ rm -rf "$FAKEHOME/.claude/projects"
 #     emoji is TWO dashes — sed gets one (UTF-8 locale) or four (C). The expected name is
 #     Claude Code's own (its JS under node), so the guard must hand this path to munge().
 E="$TMP/r😀"; mkrepo "$E"; mkdir -p "$E/scripts/git-hooks" "$E/docs/claude-memory"
-cp "$GUARD" "$INSTALLER" "$ROOT/files/scripts/agent_sessions.py" "$E/scripts/"
+cp "$GUARD" "$INSTALLER" "$ROOT/files/scripts/"{agent_sessions,session_homes,cadence_config}.py "$E/scripts/"
 printf '#!/bin/sh\nexit 0\n' > "$E/scripts/git-hooks/pre-push"; chmod +x "$E/scripts/git-hooks/pre-push"
 : > "$E/docs/claude-memory/MEMORY.md"
 git -C "$E" add -A; git -C "$E" -c user.email=t@t -c user.name=t commit -qm seed
@@ -389,6 +389,24 @@ out=$(g491 CLAUDE_CONFIG_DIR="$ALT")
 out=$(g491 CLAUDE_CONFIG_DIR="$FAR" PATH="$SHIM")
 says "$FAR" 2 && says "$ALT" 1 && says "$H/.claude" 1 && [ "$(grep -c "default fallback" <<< "$out")" = 3 ] \
   && ok "TD-491: with no python3, the same folders" || bad "td491 no python3: $out"
+# TD-512: a folder that only a launcher's tool-homes.json names, its name not UTF-8 too, is looked in; a fault of the file is
+# said, and a listed folder that is not there is not
+g512() { g491 AGENT_CADENCE_REG_DIR="$TMP/reg512" "$@"; }
+mkdir -p "$TMP/reg512"; ODD="$TMP/login"$'\377'; mkdir -p "$ODD/projects/$ENC/memory"; echo o > "$ODD/projects/$ENC/memory/o.md"
+thomes() { printf '{"format": 1, "written_by": "t", "homes": [%s]}' "$1" > "$TMP/reg512/tool-homes.json"; }
+thomes '{"tool": "claude", "folder": "'"$FAR"'"}, {"tool": "claude", "folder": "'"$TMP"'/login\udcff"}, {"tool": "claude", "folder": "'"$TMP"'/gone"}'
+out=$(g512 A=1)
+says "$FAR" 2 && LC_ALL=C says "$ODD" 1 && ! grep -qF "too few folders" <<< "$out" && ! grep -qF "$TMP/gone" <<< "$out" \
+  && ok "TD-512: the folders tool-homes.json lists are looked in, and one that is not there is not told" || bad "td512 listed: $out"
+thomes '{"tool": "claude"}, {"tool": "claude", "folder": "'"$FAR"'"}'; out=$(g512 A=1)
+says "$FAR" 2 && grep -qF "too few folders, since the list of every login's folder cannot be read whole: $TMP/reg512/tool-homes.json (written by t): entry 1, of claude" <<< "$out" \
+  && ok "TD-512: an entry of Claude Code's that cannot be read is said, and the others are looked in" || bad "td512 entry: $out"
+printf '{"format": 1, "written_by": "x\\ud83d", "homes": [{"tool": "claude"}, {"tool": "claude", "folder": "%s"}]}' "$FAR" > "$TMP/reg512/tool-homes.json"; out=$(g512 A=1)
+says "$FAR" 2 && grep -qF "(written by x?): entry 1, of claude" <<< "$out" && ok "TD-512: half a character in written_by hides nothing" || bad "td512 surrogate: $out"
+thomes '{"tool": "codex"}'; ! grep -qF "too few folders" <<< "$(g512 A=1)" && ok "TD-512: another tool's is not" || bad "td512 codex: $(g512 A=1)"
+echo '{' > "$TMP/reg512/tool-homes.json"; out=$(g512 A=1)
+grep -qF "$TMP/reg512/tool-homes.json is not JSON" <<< "$out" && says "$ALT" 1 && ! grep -qF "too few folders" <<< "$(g512 CADENCE_AGENTS=codex)" \
+  && ok "TD-512: a file that cannot be read is said where Claude Code is one of the tools, and today's folders are looked in" || bad "td512 file: $out"
 rm "$H/.claude-link"
 if [ "$(id -u)" != 0 ]; then
   A="$ALT/projects/$ENC/memory"

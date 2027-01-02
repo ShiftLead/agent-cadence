@@ -20,7 +20,7 @@
 # is never read or written, and the live process is spawned here.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME CLAUDECODE  # a session on a second login has one of the first four set, and the real sessions there would be read; CLAUDECODE says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$DC/files/scripts/check_anchor.py"
 [ -f "$GUARD" ] || GUARD="$DC/scripts/check_anchor.py"   # consumer layout
@@ -33,7 +33,7 @@ cleanup() { [ -n "${HELPER:-}" ] && kill "$HELPER" 2>/dev/null; rm -rf "$TMP"; }
 trap cleanup EXIT
 HELPER=""
 
-export HOME="$TMP/home"
+export HOME="$TMP/home" AGENT_CADENCE_REG_DIR="$TMP/reg"
 REG="$HOME/.claude/sessions"
 mkdir -p "$REG"
 GIT="git -c user.email=test@example.invalid -c user.name=test -c protocol.file.allow=always"

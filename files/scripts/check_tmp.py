@@ -39,7 +39,9 @@ in each ShiftLead seat's own temp dir (``<name>-<uid>/<seat>/``, owned by this u
 directory is never reaped from /tmp, however old, nor is one that holds it. All of it within
 REAP_BUDGET seconds a run, listing and removing together and both directories sharing it, an entry in progress finished (--report,
 which the person runs by hand, gets WALK_BUDGET; the rest next time). Nothing is reaped when the
-directory is ``/``, the home directory or above it, or inside ``~/.claude`` (transcripts are kept).
+directory is ``/``, the home directory or above it, or inside ``~/.claude`` or any other login's folder of a coding
+tool (transcripts are kept; session_homes.py finds them, TD-512, and is asked only now). Where the machine's
+tool-homes.json cannot be read whole it goes by the other folders, and says so.
 It says what it removed and the entries it freed. Nothing else is removed: the directory is shared,
 and every other file may be another session's, so the rest stays a printed cleanup for the person.
 Always exits 0 — a detector, never a gate (cadence §7). Stdlib only.
@@ -241,14 +243,27 @@ def _idle(path: str, cutoff: float, deadline: float) -> bool:
     return True
 
 
+def login_folders() -> tuple[list[str], list[str]]:
+    """The folder of every login of a coding tool, and why some may be missing. Imported here: a run that cleans nothing
+    does not need it."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import agent_sessions as A
+    except ImportError as e:
+        return [os.path.join(os.path.expanduser("~"), ".claude")], [f"the list of them could not be made ({e})"]
+    return [str(h.path) for tool in A.BACKENDS for h in A.named_homes(tool).homes], A.file_faults()
+
+
 def _safe_root(path: str) -> bool:
-    """Not ``/``, not the home directory or one above it, and not ``~/.claude`` or inside it (its
-    transcripts are kept, TD-296): a TMPDIR pointed there is no temp dir."""
+    """Not ``/``, not the home directory or one above it, and not ``~/.claude``, another login's folder or inside one (its
+    transcripts are kept, TD-296, TD-512): a TMPDIR pointed there is no temp dir."""
     real = os.path.realpath(path)
     home = os.path.realpath(os.path.expanduser("~"))
-    keep = os.path.join(home, ".claude")
-    return (real != "/" and not (home + "/").startswith(real.rstrip("/") + "/")
-            and real != keep and not real.startswith(keep + "/"))
+    if real == "/" or (home + "/").startswith(real.rstrip("/") + "/"):
+        return False
+    return not any((real + "/").startswith(os.path.realpath(keep).rstrip("/") + "/") for keep in login_folders()[0])
 
 
 def _own_dir(path: str, uid: int) -> bool:
@@ -432,6 +447,8 @@ def main(argv: list[str] | None = None) -> int:
     said = reaped_line(*reap_all(over[::-1], WALK_BUDGET if a.report else REAP_BUDGET, keep=both))
     if said:
         print(said)
+    if why := login_folders()[1]:
+        print(f"  nothing is removed inside a coding tool's login folder, and not every one is known here: {'; '.join(why)} (TD-512)")
     if a.report:
         report_largest(over)
     return 0

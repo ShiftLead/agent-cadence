@@ -51,6 +51,10 @@ without a PR. The rule is cadence.md §9.19.
   repo's `AGENTS.md` wins, then the layers (a later one over an earlier), then `cadence.md`. A layer is prose,
   so it cannot replace a shared tool or turn off a gate. `agent-cadence run cadence_layer.py --effective` shows what each rule does;
   `--follow` takes someone else's published layer at a pinned ref.
+- **Your other logins' past sessions** are found without a setting where your launcher writes `tool-homes.json` beside that
+  file, one line for each login's folder (cadence.md §9.20). `agent-cadence run list_sessions.py --homes` prints every folder
+  that is looked in, and why one could not be read. With no such launcher, name a second Claude Code folder `~/.claude-<name>`,
+  and list other Grok Build homes in `grok-homes`.
 
 ## Upgrading
 

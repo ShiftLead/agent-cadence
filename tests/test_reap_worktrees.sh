@@ -13,14 +13,14 @@
 # fixture without a remote would test a different function.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR CLAUDECODE  # a session on a second login has the first set, and the real sessions there would be read; the second says "in a session" (TD-493)
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME CLAUDECODE  # a session on a second login has one of the first four set, and the real sessions there would be read; CLAUDECODE says "in a session" (TD-493)
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$DC/files/scripts/reap_worktrees.sh"
 ANCHOR="$DC/files/scripts/check_anchor.py"
 TMP=$(mktemp -d)
 AT=""
 trap '[ -n "$AT" ] && kill "$AT" 2>/dev/null; rm -rf "$TMP"' EXIT
-export HOME="$TMP/home"
+export HOME="$TMP/home" AGENT_CADENCE_REG_DIR="$TMP/reg"
 mkdir -p "$HOME/.claude/sessions" "$TMP/emptybin"
 
 PASS=0; FAIL=0
@@ -38,7 +38,7 @@ mkrepo() {
         git config user.email t@t; git config user.name t
         git checkout -q -b main 2>/dev/null
         mkdir -p scripts
-        cp "$ANCHOR" "$DC/files/scripts/agent_sessions.py" "$DC/files/scripts/cadence_config.py" scripts/
+        cp "$ANCHOR" "$DC/files/scripts/agent_sessions.py" "$DC/files/scripts/session_homes.py" "$DC/files/scripts/cadence_config.py" scripts/
         cp "$SCRIPT" reap_worktrees.sh
         echo base > base.txt
         git add .; git commit -qm base; git push -q -u origin main
@@ -652,7 +652,7 @@ fi
 # the registry probe failed here, every row read idle=? and nothing was ever reapable.
 # post-merge finds the reaper beside its own git-hooks/ directory the same way.
 mkrepo r22
-( cd "$TMP/r22" && mkdir -p files/scripts/git-hooks && git mv scripts/check_anchor.py scripts/agent_sessions.py scripts/cadence_config.py files/scripts/ \
+( cd "$TMP/r22" && mkdir -p files/scripts/git-hooks && git mv scripts/check_anchor.py scripts/agent_sessions.py scripts/session_homes.py scripts/cadence_config.py files/scripts/ \
     && git mv reap_worktrees.sh files/scripts/ && cp "$DC/files/scripts/git-hooks/post-merge" files/scripts/git-hooks/ \
     && git add -A && git commit -qm layout && git push -q origin main )
 mkwt r22 dclayout 'echo work >> base.txt; git commit -qam "real work"'

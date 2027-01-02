@@ -185,15 +185,21 @@ FALLBACK="$USER_HOME/projects/${ENCODED}/memory"   # this login's; check #2 look
 # `agents` setting (TD-100, default "claude"), read through the session adapter's
 # wanted() — the one reader. Fail-safe: no python3, no adapter, or an unreadable
 # setting ("!" entry) all mean Claude is listed, so the guard never goes quiet by error.
-# The same spawn prints, after the tools, every login's folder: claude_homes(), the one list of them (cadence.md
-# §1.13). Only where it cannot run does the glob below stand in for it (parity: change the two together).
-CLAUDE_LISTED=1; CLAUDE_HOMES=""
+# The same spawn prints, after the tools, a line for what this machine's tool-homes.json hides of Claude Code's (empty
+# where it hides nothing, TD-512), then every login's folder: claude_homes(), the one list of them (cadence.md §1.13).
+# Only where it cannot run does the glob below stand in for it, which does not know the file's folders (parity:
+# change the two together). A folder's name need not be UTF-8, so its own bytes are printed.
+CLAUDE_LISTED=1; CLAUDE_HOMES=""; HOMES_FAULT=""
 _as_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 if command -v python3 >/dev/null 2>&1 && [ -f "$_as_dir/agent_sessions.py" ]; then
-  _agents=$(PYTHONPATH="$_as_dir" python3 -c 'import sys, agent_sessions as A
+  _agents=$(PYTHONPATH="$_as_dir" python3 -c 'import sys, agent_sessions as A, session_homes as H
+sys.stdout.reconfigure(errors="surrogateescape")
 print(",".join(A.wanted(sys.argv[1])).replace("\n", " "))
+print(*("; ".join(H.listing().faults_of("claude")).split()))
 print(*A.claude_homes(), sep="\n")' "$REPO_ROOT" 2>/dev/null) || _agents=claude
-  case "$_agents" in *$'\n'*) CLAUDE_HOMES="${_agents#*$'\n'}"; _agents="${_agents%%$'\n'*}" ;; esac
+  case "$_agents" in *$'\n'*$'\n'*)
+    CLAUDE_HOMES="${_agents#*$'\n'}"; _agents="${_agents%%$'\n'*}"
+    HOMES_FAULT="${CLAUDE_HOMES%%$'\n'*}"; CLAUDE_HOMES="${CLAUDE_HOMES#*$'\n'}" ;; esac
   case ",$_agents," in *,claude,*|*,!*|,,) ;; *) CLAUDE_LISTED=0 ;; esac
 fi
 [ -n "$CLAUDE_HOMES" ] || CLAUDE_HOMES=$(printf '%s\n' "$HOME/.claude" "$USER_HOME" "$HOME"/.claude-*)
@@ -272,6 +278,7 @@ fi
 # 2) Stray memories in a login's default fallback (written when the setting wasn't active)?
 #    Every login's folder is looked in, and one folder reached by two names once (TD-491).
 if [ "$CLAUDE_LISTED" = 1 ]; then
+  [ -n "$HOMES_FAULT" ] && warns+=("This check may have looked for stray memory in too few folders, since the list of every login's folder cannot be read whole: $HOMES_FAULT. A launcher writes that file (cadence.md §9.20).")
   seen_fb=$'\n'
   while IFS= read -r home; do
     case "$home" in /*) ;; *) continue ;; esac   # a relative CLAUDE_CONFIG_DIR: said in #0

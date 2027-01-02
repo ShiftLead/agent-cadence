@@ -39,16 +39,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent_sessions import (
+    BACKENDS,
     CODEX_PREAMBLE_RE,
     GEMINI_PREAMBLE,
-    _claude_dirs,
     _codex_text,
-    _codex_unreadable,
-    _gemini_dir,
     _gemini_text,
     _grok_text,
-    _unreadable,
-    grok_groups,
+    past,
     read_json,
 )
 
@@ -415,10 +412,8 @@ def read_tail(tool: str, path: Path) -> Tail:
 
 def stores_unread() -> list[str]:
     """Each tool whose transcripts are there and cannot all be found, with why. history_dirs() says it only of a tool
-    the repo lists; a tool that is not installed ("no <its folder>") is nothing to say here."""
-    stores = {"claude": _claude_dirs("projects")[1], "codex": _codex_unreadable(),
-              "gemini": _unreadable(_gemini_dir("tmp")), "grok": grok_groups()[1]}
-    return [f"{tool} {why}" for tool, why in stores.items() if why and not why.startswith("no ")]
+    the repo lists; a tool that is not installed, or has kept nothing yet, is nothing to say here."""
+    return [f"{tool} {w.text}" for tool in BACKENDS if (homes := past(tool)).installed() for w in homes.why if not w.absent]
 
 
 def unreadable(tool: str, d: Path, files: list[Path]) -> list[str]:

@@ -37,7 +37,7 @@ You work with the person who started you, or in a role with no guide of its own;
 - you check and merge: §4.12, §4.2, §1.4, `procedures/cadence.md` step 5
 - you work in a cloud session: §4.10
 - a change is deployed, or looked at later: §5.1, §6.1
-- other sessions run beside you: §1.6, §1.7, §1.8, §1.11, §1.12, §1.13
+- other sessions run beside you: §1.6, §1.7, §1.8, §1.11, §1.12, §1.13, §9.20
 - you remove a worktree: §1.2, §1.5, §1.9
 - you sweep for stranded work: §3.10, §3.11, §4.3
 - you start other agents: §8.1, §8.2, §9.9

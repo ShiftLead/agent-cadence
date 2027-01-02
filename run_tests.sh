@@ -32,7 +32,7 @@
 # synced.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo, and a suite would write there (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real sessions there would be read
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME  # a session on a second login has one set, and the real sessions there would be read
 # The suites that take longest, longest first (seconds in TD-352's Log). A name DIR lacks is passed over.
 LONGEST=(test_check_cadence.sh)
 

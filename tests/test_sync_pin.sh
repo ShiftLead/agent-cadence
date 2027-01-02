@@ -9,7 +9,7 @@
 # it was before TD-129 retired it (tests/fixtures/legacy_sync.sh). HOME, XDG and the roster are temp.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR  # a session on a second login has it set, and the real folder there would be read
+unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME GROK_HOME  # a session on a second login has one set, and the real folder there would be read
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)
 trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT   # a cached launcher tree, if a run here ever makes one, is read-only

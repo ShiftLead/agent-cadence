@@ -10,7 +10,7 @@
 # directory, or names a process this run started.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
-unset CLAUDE_CONFIG_DIR CLAUDECODE CADENCE_AGENTS CODEX_HOME GROK_HOME
+unset CLAUDE_CONFIG_DIR CLAUDECODE GEMINI_CLI_HOME CADENCE_AGENTS CODEX_HOME GROK_HOME
 DC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$DC/files/scripts"
 TMP=$(cd "$(mktemp -d)" && pwd -P)
@@ -83,7 +83,7 @@ ask() { (cd "$R" && RUN="$TMP" PYTHONPATH="$S" python3 "$TMP/ask.py" "$1" "${2:-
 # --- the reaper's repo: a landed worktree for each case
 W="$TMP/rr"; git init -q --bare -b main "$W.git"; git clone -q "$W.git" "$W" 2>/dev/null
 ( cd "$W" && git checkout -q -b main 2>/dev/null; mkdir -p scripts
-  cp "$S/check_anchor.py" "$S/agent_sessions.py" "$S/cadence_config.py" "$S/reap_worktrees.sh" scripts/
+  cp "$S/check_anchor.py" "$S/agent_sessions.py" "$S/session_homes.py" "$S/cadence_config.py" "$S/reap_worktrees.sh" scripts/
   echo b > b.txt; git add .; git commit -qm b; git push -q -u origin main )
 landed() { # <topic>: a worktree whose work has landed; its path is in T
     T="$W/.claude/worktrees/$1"

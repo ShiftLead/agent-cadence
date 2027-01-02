@@ -203,9 +203,9 @@ MACHINE_KEYS = {
     "host-alias": "the name this machine signs with where a tool writes into a repo — the gate sweep's `gate "
                   "lifted` Log line, the cadence/precheck status (TD-240) and the memory harvest's stamp (TD-242): a token of [A-Za-z0-9_.@/-]; "
                   "unset, they name no host (the sweep signs `gate-sweep`), never the machine's own name",
-    "grok-homes": "the Grok homes beside ${GROK_HOME:-~/.grok} whose past sessions count here, such as a launcher's "
+    "grok-homes": "the Grok homes beside ~/.grok, $GROK_HOME and those in tool-homes.json (cadence.md §9.20) whose past sessions count here, such as a launcher's "
                   "profiles': an array of directories, absolute or ~/, each a path or a glob (~/.config/grok-*); "
-                  "agent_sessions.py reads them with no grok running (TD-301)",
+                  "session_homes.py reads them with no grok running (TD-301)",
     "suite-promote-after": "minutes an unattended run waits for a suite slot before it goes in line as a person's "
                            "run would (suite_slot.py, TD-328): a whole number of 1 or more; unset, 20",
     "suite-workers": "other machines of the person's that precheck.py may run a suite on over ssh: an array of tables, each a "

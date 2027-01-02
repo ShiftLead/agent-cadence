@@ -20,26 +20,26 @@ Which tools: every backend is asked, and the `agents` setting (cadence_config.py
 names the ones that MUST be seen — a listed tool with no backend goes into `blind`, and so does one
 whose past sessions' home is not there, for the questions about those.
 
+Past sessions are looked for in every login's home, which session_homes.py finds (TD-512, cadence.md §9.20):
+the tool's default, the one its variable names, those in the machine's tool-homes.json, and a few more; past()
+gives a tool's, with why the answer may be short.
+
 Backends: claude (its processes, with the live registry sessions/*.json for their ids, and the
-transcripts under projects/<munged path>/, in each home claude_homes() names — ~/.claude,
-$CLAUDE_CONFIG_DIR and every ~/.claude-*, a login's own folder — both undocumented Claude Code
-internals; TD-050's canary watches the registry); gemini (TD-109: ~/.gemini's projects.json and its
+transcripts under projects/<munged path>/, both undocumented Claude Code
+internals; TD-050's canary watches the registry); gemini (TD-109: a home's projects.json and its
 tmp/<slug>/chats/*.jsonl, liveness from /proc — Gemini CLI keeps no live registry); codex
-(TD-102: the rollouts under ${CODEX_HOME:-~/.codex}/sessions/, found by the cwd their first
+(TD-102: the rollouts under a home's sessions/, found by the cwd their first
 record names, liveness from /proc — the process holds its rollout open, which names it); grok
-(TD-252: the session directories under ${GROK_HOME:-~/.grok}/sessions/, each home the machine's
-`grok-homes` setting names (TD-301) and each running grok's own home, grouped by the cwd their
+(TD-252: the session directories under a home's sessions/, grouped by the cwd their
 group's name encodes, liveness from /proc and a live id from the home's active_sessions.json,
-TD-278).
+TD-278, which is read in fewer homes: grok_homes()).
 
 Stdlib only; imported by the scripts beside it.
 """
 
-import json
 import os
 import re
 import shlex
-import stat
 import subprocess
 import sys
 import time
@@ -47,8 +47,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import session_homes
+from session_homes import maybe_dir, read_json, unreadable
+
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from datetime import date, datetime
 
 BACKENDS = ("claude", "codex", "gemini", "grok")
@@ -56,19 +59,9 @@ BACKENDS = ("claude", "codex", "gemini", "grok")
 
 @dataclass
 class Seen:
-    """What a query found (`items`) and, one line per tool, what it could not look at."""
+    """What a query found (`items`) and, a line for each reason, what it could not look at."""
     items: list = field(default_factory=list)
     blind: list = field(default_factory=list)
-
-
-def read_json(text: str) -> object:
-    """A tool's JSON, as json.loads reads it, with one error for all that does not read: ValueError. json.loads gives that
-    for no JSON and for a whole number of more digits than Python reads (TD-540), but RecursionError, which no reader
-    here looks for, for a value nested too deep (TD-544)."""
-    try:
-        return json.loads(text)
-    except RecursionError as e:
-        raise ValueError("nested too deep to read") from e
 
 
 def cannot_see(seen: Seen) -> str:
@@ -104,39 +97,14 @@ def _blind_line(tool: str, what: str) -> str:
     return f"{tool} {what}: no backend for {tool}"
 
 
-def _gemini_dir(*parts: str) -> Path:
-    return Path.home().joinpath(".gemini", *parts)
-
-
-def _codex_dir(*parts: str) -> Path:
-    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").joinpath(*parts)
-
-
-def _maybe_dir(p: Path) -> bool:
-    """Whether p is a directory, or cannot be asked (then _unreadable() names it): never a plain file, never nothing."""
-    try:
-        return stat.S_ISDIR(os.stat(p).st_mode)
-    except (FileNotFoundError, NotADirectoryError):
-        return False
-    except OSError:
-        return True
-
-
 def claude_homes() -> list[Path]:
-    """The Claude Code homes to read, each once: ~/.claude first, then $CLAUDE_CONFIG_DIR, then every
-    ~/.claude-* directory. A second login (another account, an API key) gets a folder of its own through
-    CLAUDE_CONFIG_DIR, and its sessions work the same repos: read from ~/.claude alone, they are no
-    history to the sweep. A home anywhere else is read only from a session that runs in it; its running
-    sessions are seen all the same, by their processes (TD-493), without their ids. A relative CLAUDE_CONFIG_DIR means another folder in every directory, so
-    it is not read: _claude_dirs() says so. Parity (§7.9): check_claude_memory.sh's CLAUDE_HOMES glob, for no python3."""
-    env = os.environ.get("CLAUDE_CONFIG_DIR")
-    out, seen = [], set()
-    for home in [Path.home() / ".claude", *([Path(env)] if env and os.path.isabs(env) else []), *sorted(Path.home().glob(".claude-*"))]:
-        real = os.path.realpath(home)
-        if real not in seen and (not out or _maybe_dir(home)):  # ~/.claude is asked for even when it is not there
-            seen.add(real)
-            out.append(home)
-    return out
+    """The Claude Code homes to read, each once: ~/.claude first, even where it is not there, then $CLAUDE_CONFIG_DIR, the ones
+    tool-homes.json lists and every ~/.claude-* directory (session_homes.py, cadence.md §1.13). A second login (another
+    account, an API key) gets a folder of its own through CLAUDE_CONFIG_DIR, and its sessions work the same repos: read from
+    ~/.claude alone, they are no history to the sweep. Parity (§7.9): check_claude_memory.sh's CLAUDE_HOMES glob, for no
+    python3, which knows nothing of the file."""
+    first, *rest = session_homes.named("claude").homes
+    return [first.path, *(h.path for h in rest if maybe_dir(h.path))]
 
 
 def claude_user_settings() -> "Path | None":
@@ -149,10 +117,11 @@ def claude_user_settings() -> "Path | None":
     return Path(env or Path.home() / ".claude") / "settings.json"
 
 
-def _claude_dirs(part: str, *, missing_ok: bool = False) -> "tuple[list[Path], str | None]":
-    """The `part` ("sessions", "projects") of every Claude home that has one, each once, and why the
+def _claude_registries(*, missing_ok: bool = False) -> "tuple[list[Path], str | None]":
+    """The live registry, sessions/, of every Claude home that has one, each once, and why the
     answer may be short: one is unreadable, ~/.claude is there without one, or no home has one (the last
-    two not where `missing_ok`). What was read stands beside a why."""
+    two not where `missing_ok`). What was read stands beside a why. A home that tool-homes.json lists and that
+    is not there is no why: a running Claude Code writes its registry in its home, so none runs there."""
     out: list[Path] = []
     seen: set[str] = set()
     why = missing = None
@@ -161,13 +130,13 @@ def _claude_dirs(part: str, *, missing_ok: bool = False) -> "tuple[list[Path], s
         why = f"CLAUDE_CONFIG_DIR is a relative path ({env})"
     main = Path.home() / ".claude"
     for home in claude_homes():
-        d = home / part
-        bad = _unreadable(d)
+        d = home / "sessions"
+        bad = unreadable(d)
         if bad == f"no {d}":  # a home where nothing has run yet
             if missing_ok:
                 continue
             missing = missing or bad
-            if home == main and _maybe_dir(home):  # another home's empty folder is no answer for this one
+            if home == main and maybe_dir(home):  # another home's empty folder is no answer for this one
                 why = why or bad
         elif bad:
             why = why or bad
@@ -177,17 +146,33 @@ def _claude_dirs(part: str, *, missing_ok: bool = False) -> "tuple[list[Path], s
     return out, why or (None if out else missing)
 
 
-def _unreadable(d: Path) -> "str | None":
-    """Why directory d cannot be read, or None. os.listdir, not is_dir(): is_dir() only needs
-    the PARENT searchable, and pathlib's glob() swallows a PermissionError and yields nothing
-    — chmod 000 on a populated registry read as empty and reaped a live worktree in review."""
-    try:
-        os.listdir(d)
-    except FileNotFoundError:
-        return f"no {d}"
-    except OSError as e:
-        return f"{d} unreadable ({e.strerror or e})"
-    return None
+def named_homes(tool: str) -> session_homes.Homes:
+    """Every home of a tool that is named anywhere, there or not, with none looked at."""
+    return session_homes.named(tool, _grok_running_homes() if tool == "grok" else ())
+
+
+def file_faults() -> list[str]:
+    """What keeps any part of this machine's tool-homes.json from being read."""
+    return [words for _, words in session_homes.listing().faults]
+
+
+def _survey(tool: str) -> session_homes.Homes:
+    return session_homes.survey(tool, _grok_running_homes() if tool == "grok" else ())
+
+
+def past(tool: str) -> session_homes.Homes:
+    """The homes to read for a tool's past sessions, and every reason the answer may be short (session_homes.survey()), a part
+    of a session folder that cannot be read among them."""
+    out = _survey(tool)
+    for home in out.read if tool in _WALKS else ():
+        if why := _walked(tool, home.store)[1]:
+            home.state = why
+            out.why.append(session_homes.Why(why))
+    return out
+
+
+def _whys(homes: session_homes.Homes) -> list[str]:
+    return [w.text for w in homes.why]
 
 
 # ----------------------------------------------------------------------------------------
@@ -210,9 +195,10 @@ def live(repo: "Path | str | None" = None) -> Seen:
         if tool not in BACKENDS:
             out.blind.append(_blind_line(tool, "sessions"))
         elif tool == "claude":
-            why = _claude_dirs("sessions", missing_ok=seen_procs)[1]
-            if why and tool in want:
-                out.blind.append(f"claude sessions: {why}")
+            why = _claude_registries(missing_ok=seen_procs)[1]
+            # with no processes to ask, a home the file hides may hold a session (the plan's section 4)
+            hides = [] if seen_procs else session_homes.listing().faults_of(tool)
+            out.blind += [f"claude sessions: {w}" for w in [*([why] if why else []), *hides]] if tool in want else []
             # one home unread hides no other home's sessions
             if seen_procs:
                 items, hidden = claude_live(procs)
@@ -253,23 +239,24 @@ def working(repo: "Path | str | None" = None) -> Seen:
     return out
 
 
-def _claude_history(repo: Path) -> "tuple[list[tuple[str, Path, str | None]], str | None]":
+_Dirs = tuple[list[tuple[str, Path, "str | None"]], list[str]]
+
+
+def _claude_history(repo: Path) -> _Dirs:
     items = [("claude", d, d.name.split(WORKTREE_MARKER, 1)[1] if WORKTREE_MARKER in d.name else None) for d in project_dirs(repo)]
-    return items, _claude_dirs("projects")[1]
+    return items, _whys(past("claude"))
 
 
-def _codex_history(repo: Path) -> "tuple[list[tuple[str, Path, str | None]], str | None]":
-    why = _codex_unreadable()
-    return [] if why else [("codex", Path(cwd), wt) for cwd, wt in _codex_cwds(repo)], why
+def _codex_history(repo: Path) -> _Dirs:
+    return [("codex", Path(cwd), wt) for cwd, wt in _codex_cwds(repo)], _whys(past("codex"))
 
 
-def _gemini_history(repo: Path) -> "tuple[list[tuple[str, Path, str | None]], str | None]":
-    why = _unreadable(_gemini_dir("tmp"))
-    return [] if why else [("gemini", d, wt) for d, wt in gemini_chat_dirs(repo)], why
+def _gemini_history(repo: Path) -> _Dirs:
+    return [("gemini", d, wt) for d, wt in gemini_chat_dirs(repo)], _whys(past("gemini"))
 
 
-def _grok_history(repo: Path) -> "tuple[list[tuple[str, Path, str | None]], str | None]":
-    return [("grok", d, wt) for d, wt in _grok_cwds(repo)], grok_groups()[1]
+def _grok_history(repo: Path) -> _Dirs:
+    return [("grok", d, wt) for d, wt in _grok_cwds(repo)], _whys(past("grok"))
 
 
 # each tool's history_dirs() items, and why they may be short: one home unread hides no other home's sessions
@@ -287,8 +274,7 @@ def history_dirs(repo: Path) -> Seen:
             out.blind.append(_blind_line(tool, "transcripts"))
             continue
         items, why = _HISTORY[tool](repo)
-        if why and tool in want:
-            out.blind.append(f"{tool} transcripts: {why}")
+        out.blind += [f"{tool} transcripts: {w}" for w in why] if tool in want else []
         out.items += items
     return out
 
@@ -299,34 +285,28 @@ def _under(cwd: str, repo: Path) -> bool:
     return cwd == me or cwd.startswith(me + "/")
 
 
-def _claude_ran(repo: Path) -> tuple[bool, bool]:
-    bases, why = _claude_dirs("projects")
+def _claude_ran(repo: Path) -> bool:
     me = munge(repo)
-    return any(any(d.glob("*.jsonl")) for base in bases for d in base.iterdir()
-               if d.is_dir() and (d.name == me or d.name.startswith(me + "-"))), bool(why)
+    return any(any(d.glob("*.jsonl")) for home in past("claude").read for d in home.store.iterdir()
+               if d.is_dir() and (d.name == me or d.name.startswith(me + "-")))
 
 
-def _codex_ran(repo: Path) -> tuple[bool, bool]:
-    if _codex_unreadable():
-        return False, True
-    return any(_under(cwd, repo) for cwd in codex_rollouts()), False
+def _codex_ran(repo: Path) -> bool:
+    return any(_under(cwd, repo) for cwd in codex_rollouts())
 
 
-def _gemini_ran(repo: Path) -> tuple[bool, bool]:
-    if _unreadable(_gemini_dir("tmp")):
-        return False, True
-    return any(_under(path, repo) and any(_gemini_dir("tmp", slug, "chats").glob("*.jsonl"))
-               for path, slug in gemini_projects().items()), False
+def _gemini_ran(repo: Path) -> bool:
+    return any(_under(path, repo) and any((home.store / slug / "chats").glob("*.jsonl"))
+               for home in past("gemini").read for path, slug in gemini_projects(home.path).items())
 
 
-def _grok_ran(repo: Path) -> tuple[bool, bool]:
-    groups, why = grok_groups()
+def _grok_ran(repo: Path) -> bool:
     # os.listdir, never glob(): an unreadable group or session is blind, not "never ran"
     return any(_under(cwd, repo) and any(GROK_LOG in os.listdir(group / s) for s in os.listdir(group) if (group / s).is_dir())
-               for cwd, group in groups), bool(why)
+               for cwd, group in grok_groups())
 
 
-# whether a tool has a session of the repo's, and whether part of its history could not be looked at; an OSError is that too
+# whether a tool has a session of the repo's; an OSError says that part of its history could not be looked at
 _RAN = {"claude": _claude_ran, "codex": _codex_ran, "gemini": _gemini_ran, "grok": _grok_ran}
 
 
@@ -343,39 +323,45 @@ def ever_ran(repo: Path) -> "bool | None":
             blind = True
             continue
         try:
-            ran, partial = _RAN[tool](repo)
+            if _RAN[tool](repo):  # a session found in one home says "ran", whatever another hides
+                return True
         except OSError:
             blind = True
             continue
-        if ran:  # a session found in another home still says "ran"
-            return True
-        blind = blind or (partial and tool in want)
+        blind = blind or (tool in want and bool(past(tool).why))
     return None if blind else False
 
 
+# how deep in its home a tool's transcript lies, as an index into Path.parents
+_HOME_ABOVE = {"claude": 2, "codex": 4, "gemini": 3, "grok": 3}
+
+
 def resume_hint(session_id: str, tool: str = "claude", transcript: "Path | None" = None) -> str:
-    """The command that resumes a session. A Claude session is found only from its own home, so one whose
-    `transcript` (<home>/projects/<dir>/<id>.jsonl) is outside ~/.claude names that home first, and one in
-    ~/.claude drops a CLAUDE_CONFIG_DIR that names another."""
-    if tool == "claude" and transcript is not None:
-        home, main, env = transcript.parents[2], os.path.realpath(Path.home() / ".claude"), os.environ.get("CLAUDE_CONFIG_DIR")
-        if os.path.realpath(home) == main:
-            if env and os.path.realpath(env) != main:
-                return f"env -u CLAUDE_CONFIG_DIR claude --resume {session_id}"
-        else:
-            return f"CLAUDE_CONFIG_DIR={shlex.quote(str(home))} claude --resume {session_id}"
+    """The command that resumes a session. A session is found only from its own home, so one whose `transcript`
+    is outside the tool's default home names that home first, by the tool's variable, and one in
+    the default home drops a variable that names another."""
     # gemini --resume <uuid> resumed that session when read (TD-109), though its --help names
     # only `latest` and an index; it is per project, so it runs in the session's directory
-    return {"claude": f"claude --resume {session_id}",
-            "codex": f"codex resume {session_id}",
-            "gemini": f"gemini --resume {session_id}",
-            "grok": f"grok --resume {session_id}"}.get(tool, f"resume {tool} session {session_id}")
+    command = {"claude": f"claude --resume {session_id}",
+               "codex": f"codex resume {session_id}",
+               "gemini": f"gemini --resume {session_id}",
+               "grok": f"grok --resume {session_id}"}.get(tool)
+    if command is None:
+        return f"resume {tool} session {session_id}"
+    if transcript is None:
+        return command
+    var, home = session_homes.VARIABLE[tool], transcript.parents[_HOME_ABOVE[tool]]
+    main = os.path.realpath(session_homes.home_in(tool, session_homes.default_folder(tool)))
+    if os.path.realpath(home) != main:
+        return f"{var}={shlex.quote(str(home.parent if tool == 'gemini' else home))} {command}"
+    env = os.environ.get(var)
+    return f"env -u {var} {command}" if env and os.path.realpath(session_homes.home_in(tool, env)) != main else command
 
 
 def transcripts(tool: str, d: Path) -> list[Path]:
     """The transcript files of one history_dirs() item."""
     if tool == "codex":
-        return list(codex_rollouts().get(_codex_key(str(d)), []))
+        return codex_rollouts().get(_codex_key(str(d)), [])
     if tool == "grok":  # one directory per session, its log inside
         return sorted(d.glob(f"*/{GROK_LOG}"))
     return sorted(d.glob("*.jsonl"))
@@ -386,6 +372,22 @@ def scan(tool: str, path: Path) -> "dict | None":
     last, first_user, last_assistant, summary); None when it cannot be read or says nothing.
     Claude's scan stays list_sessions.scan_session — its format is that script's history."""
     return {"gemini": gemini_scan, "codex": codex_scan, "grok": grok_scan}.get(tool, lambda _p: None)(path)
+
+
+def _newest_settled(tool: str, files: "Callable[[Path], Iterator[Path]]") -> "tuple[Path | None, Path]":
+    """The newest of a tool's sessions that is no longer being written, in all its homes, and the home it is in; with none,
+    None and the home that the tool's variable names, or the default where it is unset or relative. The format warnings judge
+    these alone, so that an old login's old files do not warn for ever. `files` finds the sessions of one session folder; a
+    folder it cannot read is passed over, since its blind line says so."""
+    now, found = time.time(), []
+    for home in _survey(tool).read:
+        try:
+            found += [(mtime, f, home.path) for f in files(home.store) if now - (mtime := f.stat().st_mtime) >= REGISTRY_SETTLE_S]
+        except OSError:
+            continue
+    if found:
+        return max(found)[1:]
+    return None, session_homes.home_in(tool, session_homes.variable_folder(tool) or session_homes.default_folder(tool))
 
 
 def format_canary() -> "str | None":
@@ -556,20 +558,20 @@ def _hidden(tool: str, pid: int) -> list[str]:
 GEMINI_COMMS = {"node", "gemini"}
 
 
-def gemini_projects() -> dict[str, str]:
-    """Absolute project path -> slug: projects.json, then each tmp/<slug>/.project_root
+def gemini_projects(home: Path) -> dict[str, str]:
+    """Absolute project path -> slug, in one home: projects.json, then each tmp/<slug>/.project_root
     (which also covers a slug projects.json has lost). Unreadable parts are skipped —
     gemini_format_note() is what says the shape moved."""
     out: dict[str, str] = {}
     try:
-        reg = read_json(_gemini_dir("projects.json").read_text(encoding="utf-8"))
+        reg = read_json((home / "projects.json").read_text(encoding="utf-8"))
         for path, slug in ((reg.get("projects") if isinstance(reg, dict) else None) or {}).items():
             if isinstance(path, str) and isinstance(slug, str) and "/" not in slug:
                 out[path.rstrip("/") or "/"] = slug
     except (OSError, ValueError, AttributeError):
         pass
     try:
-        for d in _gemini_dir("tmp").iterdir():
+        for d in (home / "tmp").iterdir():
             try:
                 path = (d / ".project_root").read_text(encoding="utf-8").strip().rstrip("/")
             except OSError:
@@ -583,20 +585,21 @@ def gemini_projects() -> dict[str, str]:
 
 def gemini_chat_dirs(repo: "Path | str") -> list[tuple[Path, "str | None"]]:
     """(chats dir, worktree name or None) for the repo itself and each Claude-layout
-    worktree under it (<repo>/.claude/worktrees/<name>, the dirs the Claude backend finds)."""
+    worktree under it (<repo>/.claude/worktrees/<name>, the dirs the Claude backend finds), in every home."""
     me = str(Path(repo).resolve())
     wt_dir = me + "/.claude/worktrees/"
     out = []
-    for path, slug in sorted(gemini_projects().items()):
-        if path == me:
-            wt = None
-        elif path.startswith(wt_dir) and "/" not in path[len(wt_dir):]:
-            wt = path[len(wt_dir):]
-        else:
-            continue
-        d = _gemini_dir("tmp", slug, "chats")
-        if d.is_dir():
-            out.append((d, wt))
+    for home in past("gemini").read:
+        for path, slug in sorted(gemini_projects(home.path).items()):
+            if path == me:
+                wt = None
+            elif path.startswith(wt_dir) and "/" not in path[len(wt_dir):]:
+                wt = path[len(wt_dir):]
+            else:
+                continue
+            d = home.store / slug / "chats"
+            if d.is_dir():
+                out.append((d, wt))
     return out
 
 
@@ -723,9 +726,10 @@ def gemini_format_note() -> "str | None":
     """TD-050's canary for Gemini CLI (read on 0.64.0, and it updates itself): projects.json
     must be {"projects": {path: slug}}, and the newest settled chat file's first record must
     carry a sessionId and a startTime that are strings, since gemini_scan leaves out a chat
-    with any other id and gives no start for any other time. Silent when ~/.gemini has no such file yet."""
+    with any other id and gives no start for any other time. Silent when no home has such a file yet."""
     bad = []
-    pj = _gemini_dir("projects.json")
+    newest, home = _newest_settled("gemini", lambda store: store.glob("*/chats/*.jsonl"))
+    pj = home / "projects.json"
     try:
         reg = read_json(pj.read_text(encoding="utf-8"))
         if not (isinstance(reg, dict) and isinstance(reg.get("projects"), dict)):
@@ -734,14 +738,7 @@ def gemini_format_note() -> "str | None":
         pass
     except (OSError, ValueError) as e:
         bad.append(f"{pj} does not parse ({e})")
-    now = time.time()
-    try:
-        settled = sorted(((f.stat().st_mtime, f) for f in _gemini_dir("tmp").glob("*/chats/*.jsonl")
-                          if now - f.stat().st_mtime >= REGISTRY_SETTLE_S), reverse=True)
-    except OSError:
-        settled = []
-    if settled:
-        newest = settled[0][1]
+    if newest:
         try:
             with open(newest, encoding="utf-8", errors="replace") as f:
                 head = read_json(f.readline())
@@ -772,10 +769,6 @@ CODEX_ROLLOUT_RE = re.compile(r"^rollout-.+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}
 # a tag-led block (<environment_context>, and the like)
 CODEX_PREAMBLE_RE = re.compile(r"^(# AGENTS\.md instructions for |<([a-z_]+)>.*</\2>\s*$)", re.DOTALL)
 
-# CODEX_HOME's sessions dir -> (cwd -> its rollouts, why some of it could not be read)
-_codex_index: "dict[str, tuple[dict[str, list[Path]], str | None]]" = {}
-
-
 def _codex_key(cwd: str) -> str:
     return os.path.normpath(cwd) if cwd.startswith("/") else cwd
 
@@ -793,45 +786,36 @@ def _codex_head(path: Path) -> "dict | None":
     return head["payload"]
 
 
-def _codex_walk() -> "tuple[dict[str, list[Path]], str | None]":
-    """Every rollout's first record, grouped by its cwd (read once per process). The
+def _codex_walk(root: Path) -> "tuple[list[tuple[str, Path]], str | None]":
+    """(cwd, rollout) for every rollout of one home's sessions/, by its first record, and why one could not be read. The
     rollouts are not grouped by directory, so this is the one way to find a repo's. Each
     level is listed with os.listdir, never glob(), which swallows a PermissionError: an
-    unreadable day dir or rollout makes the store blind, not empty. A home with no
-    sessions/ yet (installed, never run) is empty."""
-    root = _codex_dir("sessions")
-    key = str(root)
-    if key in _codex_index:
-        return _codex_index[key]
-    out: dict[str, list[Path]] = {}
-    why = _unreadable(_codex_dir())
-    if why is None and root.exists():
-        try:
-            for y in sorted(os.listdir(root)):
-                for m in sorted(os.listdir(root / y)) if (root / y).is_dir() else []:
-                    for d in sorted(os.listdir(root / y / m)) if (root / y / m).is_dir() else []:
-                        day = root / y / m / d
-                        for name in sorted(os.listdir(day)) if day.is_dir() else []:
-                            if not CODEX_ROLLOUT_RE.match(name):
-                                continue
-                            meta = _codex_head(day / name)
-                            cwd = meta.get("cwd") if meta else None
-                            if isinstance(cwd, str) and cwd:
-                                out.setdefault(_codex_key(cwd), []).append(day / name)
-        except OSError as e:
-            why = f"{getattr(e, 'filename', None) or root} unreadable ({e.strerror or e})"
-    _codex_index[key] = (out, why)
-    return out, why
-
-
-def _codex_unreadable() -> "str | None":
-    """Why Codex's store cannot be read, or None."""
-    return _codex_walk()[1]
+    unreadable day dir or rollout makes the store blind, not empty."""
+    out: list[tuple[str, Path]] = []
+    try:
+        for y in sorted(os.listdir(root)):
+            for m in sorted(os.listdir(root / y)) if (root / y).is_dir() else []:
+                for d in sorted(os.listdir(root / y / m)) if (root / y / m).is_dir() else []:
+                    day = root / y / m / d
+                    for name in sorted(os.listdir(day)) if day.is_dir() else []:
+                        if not CODEX_ROLLOUT_RE.match(name):
+                            continue
+                        meta = _codex_head(day / name)
+                        cwd = meta.get("cwd") if meta else None
+                        if isinstance(cwd, str) and cwd:
+                            out.append((_codex_key(cwd), day / name))
+    except OSError as e:
+        return out, f"{getattr(e, 'filename', None) or root} unreadable ({e.strerror or e})"
+    return out, None
 
 
 def codex_rollouts() -> dict[str, list[Path]]:
-    """cwd -> its rollouts (see _codex_walk)."""
-    return _codex_walk()[0]
+    """cwd -> its rollouts, in every home."""
+    out: dict[str, list[Path]] = {}
+    for home in past("codex").read:
+        for cwd, rollout in _walked("codex", home.store)[0]:
+            out.setdefault(cwd, []).append(rollout)
+    return out
 
 
 def _codex_cwds(repo: "Path | str") -> list[tuple[str, "str | None"]]:
@@ -936,15 +920,9 @@ def codex_format_note() -> "str | None":
     """TD-050's canary for Codex (read on 0.163.0): the newest settled rollout must open
     with a session_meta record carrying cwd and an id codex_scan takes. Silent when there is no rollout yet;
     an empty one (a crash before its first write) is not judged."""
-    now = time.time()
-    try:
-        settled = sorted(((f.stat().st_mtime, f) for f in _codex_dir("sessions").glob("*/*/*/rollout-*.jsonl")
-                          if now - f.stat().st_mtime >= REGISTRY_SETTLE_S and f.stat().st_size), reverse=True)
-    except OSError:
+    newest, _ = _newest_settled("codex", lambda store: (f for f in store.glob("*/*/*/rollout-*.jsonl") if f.stat().st_size))
+    if newest is None:
         return None
-    if not settled:
-        return None
-    newest = settled[0][1]
     try:
         meta = _codex_head(newest)
     except OSError:
@@ -990,18 +968,15 @@ def codex_format_note() -> "str | None":
 # - a ShiftLead profile launches with its own GROK_HOME (and HOME), so its transcripts and
 #   its active_sessions.json are in that home, not ${GROK_HOME:-~/.grok}: every live grok
 #   process's home (GROK_HOME, else HOME/.grok, from /proc/<pid>/environ) is read beside
-#   the default one. Once that grok quits nothing on the machine names its home, so the
-#   person does: the machine's `grok-homes` setting (cadence.md §9.18, TD-301).
+#   the default one. Once that grok quits its process names its home no more: a
+#   launcher's tool-homes.json does for past sessions (cadence.md §9.20, TD-512), or the person,
+#   in the machine's `grok-homes` setting (§9.18.7, TD-301).
 # ----------------------------------------------------------------------------------------
 
 GROK_COMM = "grok"
 GROK_LOG = "updates.jsonl"
 GROK_SUMMARY = "summary.json"
 GROK_OPEN = "active_sessions.json"
-
-
-def _grok_dir(*parts: str) -> Path:
-    return Path(os.environ.get("GROK_HOME") or Path.home() / ".grok").joinpath(*parts)
 
 
 def _grok_group_cwd(group: Path) -> "str | None":
@@ -1056,75 +1031,63 @@ def _grok_procs() -> "tuple[dict[int, list[str]], list[int]] | None":
     return procs, sorted(leaders)
 
 
-def _grok_declared() -> "tuple[list[Path], str | None]":
-    """The homes the machine's `grok-homes` setting names (TD-301), and why the list may be
-    short: the setting cannot be read, or an entry names no directory (a profile moved, a glob
-    matching nothing). An entry is a path first, else a glob, of which only directories count."""
-    import glob
-    try:
-        here = str(Path(__file__).resolve().parent)
-        if here not in sys.path:
-            sys.path.insert(0, here)
-        import cadence_config as C
-        entries, _ = C.resolve("grok-homes", C.sources(None))
-    except ImportError:
-        return [], None
-    except Exception as e:  # noqa: BLE001 — an unreadable file, or a value of the wrong type
-        return [], f"the grok-homes setting could not be read ({e})"
-    out: list[Path] = []
-    why = None
-    for entry in entries if isinstance(entries, list) else ():   # unset: none
-        path = os.path.expanduser(entry)
-        found = [path] if os.path.exists(path) else sorted(p for p in glob.glob(path) if os.path.isdir(p))
-        if not found:
-            why = why or f"grok-homes names {entry}, and no directory is there"
-        out += [Path(os.path.normpath(p)) for p in found]
-    return out, why
-
-
-def grok_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] | None" = None) -> list[Path]:
-    """The Grok homes to read: ${GROK_HOME:-~/.grok} first, then the ones `grok-homes` names,
-    then each running grok process's own (a ShiftLead profile's), each once. A process whose environ cannot be read adds
+def _grok_running_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] | None" = None) -> list[Path]:
+    """Each running grok process's own home (a ShiftLead profile's), by pid. A process whose environ cannot be read adds
     nothing: its liveness still counts, from /proc."""
     if procs is None:
         procs, leaders = _grok_procs() or ({}, [])
-    out = [_grok_dir()]
-    seen = {os.path.realpath(out[0])}
-    for home in _grok_declared()[0] + [_grok_proc_home(pid) for pid in sorted(procs) + list(leaders or ())]:
-        if home is not None and os.path.realpath(home) not in seen:  # a link to a home already read is that home
+    return [home for pid in sorted(procs) + list(leaders or ()) if (home := _grok_proc_home(pid)) is not None]
+
+
+def grok_homes(procs: "dict[int, list[str]] | None" = None, leaders: "list[int] | None" = None) -> list[Path]:
+    """The Grok homes whose list of open sessions is read: ${GROK_HOME:-~/.grok} first, then the ones `grok-homes` names,
+    then each running grok process's own, each once. Not one that only the default or tool-homes.json adds: a row that a crash
+    left there would be *cannot see* until someone removed it, and would keep the reaper from its work (TD-512). Past
+    sessions are read in more: past()."""
+    out: list[Path] = []
+    seen: set[str] = set()
+    main = Path(os.environ.get("GROK_HOME") or Path.home() / ".grok")
+    for home in [main, *session_homes.grok_setting()[0], *_grok_running_homes(procs, leaders)]:
+        if os.path.realpath(home) not in seen:  # a link to a home already read is that home
             seen.add(os.path.realpath(home))
             out.append(home)
     return out
 
 
-def grok_groups() -> "tuple[list[tuple[str, Path]], str | None]":
-    """(cwd, its session group dir) in every home grok_homes() names, and why one could not
-    be read (None when all could): what was found still stands beside a why. A home with no
-    sessions/ yet (installed, never run) is empty."""
+def _grok_walk(root: Path) -> "tuple[list[tuple[str, Path]], str | None]":
+    """(cwd, its session group dir) in one home's sessions/, and why one could not be read."""
     out: list[tuple[str, Path]] = []
-    why = _grok_declared()[1]
-    for home in grok_homes():
-        root = home / "sessions"
-        bad = _unreadable(home)
-        if bad is not None:
-            if bad == f"no {home}" and home != _grok_dir():
-                continue  # a process's home that is not there holds no history
-            why = why or bad
-            continue
-        if not root.exists():
-            continue
-        try:
-            for name in sorted(os.listdir(root)):
-                group = root / name
-                if group.is_dir():
-                    cwd = _grok_group_cwd(group)
-                    if cwd:
-                        out.append((cwd, group))
-                    else:  # a .cwd unreadable or gone: its sessions could be anyone's
-                        why = why or f"{group} names no working directory"
-        except OSError as e:
-            why = why or f"{root} unreadable ({e.strerror or e})"
+    why = None
+    try:
+        for name in sorted(os.listdir(root)):
+            group = root / name
+            if group.is_dir():
+                cwd = _grok_group_cwd(group)
+                if cwd:
+                    out.append((cwd, group))
+                else:  # a .cwd unreadable or gone: its sessions could be anyone's
+                    why = why or f"{group} names no working directory"
+    except OSError as e:
+        why = why or f"{root} unreadable ({e.strerror or e})"
     return out, why
+
+
+def grok_groups() -> list[tuple[str, Path]]:
+    """(cwd, its session group dir) in every home."""
+    return [found for home in past("grok").read for found in _walked("grok", home.store)[0]]
+
+
+# The tools whose session folder does not say by its names alone which directory a session worked in: each is read once a run,
+# as (the directory, where its sessions are) and why one could not be read.
+_WALKS: "dict[str, Callable[[Path], tuple[list[tuple[str, Path]], str | None]]]" = {"codex": _codex_walk, "grok": _grok_walk}
+_walks_done: "dict[tuple[str, str], tuple[list[tuple[str, Path]], str | None]]" = {}
+
+
+def _walked(tool: str, store: Path) -> "tuple[list[tuple[str, Path]], str | None]":
+    key = (tool, str(store))
+    if key not in _walks_done:
+        _walks_done[key] = _WALKS[tool](store)
+    return _walks_done[key]
 
 
 def _grok_cwds(repo: "Path | str") -> list[tuple[Path, "str | None"]]:
@@ -1133,7 +1096,7 @@ def _grok_cwds(repo: "Path | str") -> list[tuple[Path, "str | None"]]:
     me = str(Path(repo).resolve())
     wt_dir = me + "/.claude/worktrees/"
     out = []
-    for cwd, group in sorted(grok_groups()[0]):
+    for cwd, group in sorted(grok_groups()):
         if cwd == me:
             out.append((group, None))
         elif cwd.startswith(wt_dir) and "/" not in cwd[len(wt_dir):]:
@@ -1365,20 +1328,17 @@ def grok_scan(path: Path) -> "dict | None":
 
 
 def grok_format_note() -> "str | None":
-    """TD-050's canary for Grok Build (read on 1.0.77): every session group must name a cwd
-    (URL-encoded, or a .cwd file), and the newest settled session's summary.json must parse
+    """TD-050's canary for Grok Build (read on 1.0.77): in the home of the newest settled session, every session group must
+    name a cwd (URL-encoded, or a .cwd file), and that session's summary.json must parse
     as an object carrying created_at. Silent when there is no session yet."""
-    root, now, bad = _grok_dir("sessions"), time.time(), []
+    newest, home = _newest_settled("grok", lambda store: (s for g in store.iterdir() if g.is_dir() for s in g.iterdir() if s.is_dir()))
+    root, bad = home / "sessions", []
     try:
-        groups = [g for g in root.iterdir() if g.is_dir()]
-        if any(_grok_group_cwd(g) is None for g in groups):
+        if any(_grok_group_cwd(g) is None for g in root.iterdir() if g.is_dir()):
             bad.append(f"a session group under {root} names no working directory")
-        settled = sorted(((s.stat().st_mtime, s) for g in groups for s in g.iterdir()
-                          if s.is_dir() and now - s.stat().st_mtime >= REGISTRY_SETTLE_S), reverse=True)
     except OSError:
         return None  # unreadable is the store's blind line, not a format change
-    if settled:
-        newest = settled[0][1]
+    if newest:
         try:
             summary = read_json((newest / GROK_SUMMARY).read_text(encoding="utf-8"))
             ok = isinstance(summary, dict) and "created_at" in summary
@@ -1537,7 +1497,7 @@ def procfs_available() -> bool:
 def live_sessions() -> list[dict]:
     """The registry's rows, in every home, whose process is not shown to have ended."""
     out = []
-    for f in (f for reg in _claude_dirs("sessions")[0] for f in reg.glob("*.json")):
+    for f in (f for reg in _claude_registries()[0] for f in reg.glob("*.json")):
         try:
             obj = read_json(f.read_text(encoding="utf-8", errors="replace"))
         except (ValueError, OSError):  # a number too long to read is a ValueError of its own (TD-540)
@@ -1613,7 +1573,7 @@ def registry_format_note() -> str | None:
     session starts, racing the hooks) and never on "any file parses" (one stale entry in the
     old format would mask a change forever); a file younger than that may be mid-write. Each
     home's registry is judged by itself: the logins may run different versions."""
-    return next((n for n in map(_registry_note, _claude_dirs("sessions")[0]) if n), None)
+    return next((n for n in map(_registry_note, _claude_registries()[0]) if n), None)
 
 
 def _registry_note(reg: Path) -> str | None:
@@ -1723,7 +1683,7 @@ def project_dirs(repo: Path) -> list[Path]:
     """The repo's own project dir plus worktree-variant dirs, in every Claude home."""
     me = munge(repo)
     dirs = []
-    for base in _claude_dirs("projects")[0]:
+    for base in (home.store for home in past("claude").read):
         if (base / me).is_dir():
             dirs.append(base / me)
         # worktrees live under <repo>/.claude/worktrees/<name> → munged prefix match
