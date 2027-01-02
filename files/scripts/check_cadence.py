@@ -1838,7 +1838,8 @@ def _patch_id_lines(root: str, args: list[str]) -> list[list[str]] | None:
     """`git patch-id --stable` of what `git <args>` prints, as [patch-id, commit] for each patch, or None where
     git fails. `args` is a porcelain `diff`, `show` or `log`, given `--no-color` here: under a person's
     `color.ui`/`color.diff = always` git colours it even into this pipe, and `git patch-id` finds no patch in
-    coloured text (TD-310). A file name in `args` is that file's, never a pattern (TD-559). The diff stays bytes: it holds lines of the files, which need not be UTF-8 (TD-552)."""
+    coloured text (TD-310). A file name in `args` is that file's, never a pattern (TD-559).
+    The diff stays bytes: it holds lines of the files, which need not be UTF-8 (TD-552)."""
     try:
         diff = subprocess.run(["git", "--literal-pathspecs", args[0], "--no-color", *args[1:]], cwd=root, env=GIT_ENV,
                               capture_output=True, timeout=60, check=False)
