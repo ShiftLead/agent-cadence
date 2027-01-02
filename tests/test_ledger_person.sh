@@ -2,8 +2,8 @@
 # TD-394: what needs the person, written on its ledger entry (files/scripts/ledger_person.py and what ledger.py, lift.py,
 # board_edit.py and person_text.py do beside it), over a scratch repo whose ledger declares `Ledgerboard: 4`: ask, step,
 # answer, applied, found, new's twins, set --due, archive, and each command that no longer writes a question or an answer
-# by a road of its own. Each write is held against ledgerboard's own writer and the ledger check. A repo that has not moved, What was done on an entry a last step archives, and the parts a write drops, are TD-548.
-# and the move itself, are tests/test_ledger_repo_move.sh's.
+# by a road of its own. Each write is held against ledgerboard's own writer and the ledger check. A repo that has not moved,
+# and the move itself, are tests/test_ledger_repo_move.sh's. What was done after a last step, and the parts a write drops, are TD-548.
 # Offline: origins are local bare repos, `ao` and `gh` PATH shims, HOME/XDG and the roster temp dirs. Dates derive from today.
 set -u
 unset $(git rev-parse --local-env-vars)  # a git hook's: they name the caller's repo (TD-409)
