@@ -262,6 +262,26 @@ out=$(LEDGER_IDS_RACE_SECONDS=1 take "$W"); rc=$?
   && ok "12 a counter that never holds still: exit 2 after the race window, nothing printed" || bad "12 rc=$rc '$out' $(cat "$TMP/err")"
 rm -f "$W/.git/hooks/pre-push"
 
+# 12b. TD-550: the counter goes between the probe and the fetch, so the fetch fails: the take looks again and is given an id.
+# The same failure with the counter where it was is refused, at the first try
+mkrepo "$O" "$W"; take "$W" >/dev/null; rm -rf "$TMP/gone" "$TMP/fetches"; mkdir "$TMP/gone"
+cat > "$TMP/gone/git" <<EOF
+#!/usr/bin/env bash
+if [[ " \$* " == *" fetch "*cadence/ledger-ids* ]]; then
+  echo x >> "$TMP/fetches"
+  [ -e "$TMP/gone/stays" ] && { echo "fatal: no fetch today" >&2; exit 128; }
+  [ "\$(wc -l < "$TMP/fetches")" = 1 ] && $(command -v git) -C "$O" update-ref -d refs/heads/cadence/ledger-ids
+fi
+exec $(command -v git) "\$@"
+EOF
+chmod +x "$TMP/gone/git"
+out=$(PATH="$TMP/gone:$PATH" take "$W"); rc=$?; n=$(wc -l < "$TMP/fetches"); e=$(cat "$TMP/err"); l=$(last "$O")
+touch "$TMP/gone/stays"; rm -f "$TMP/fetches"
+out2=$(PATH="$TMP/gone:$PATH" take "$W"); rc2=$?; n2=$(wc -l < "$TMP/fetches")
+[ "$rc $out $n $l" = "0 TD-125 1 125" ] && [ "$rc2 $out2 $n2" = "2  1" ] && grep -q "no fetch today" "$TMP/err" \
+  && ok "12b a counter that went between the probe and the fetch: tried again and given; a fetch that fails otherwise is refused" \
+  || bad "12b rc=$rc '$out' fetches=$n last=$l $e / rc=$rc2 '$out2' fetches=$n2 $(cat "$TMP/err")"
+
 # 13. a later take refused with the tip unmoved: the fallback, the counter untouched
 printf '#!/bin/sh\nexit 1\n' > "$O/hooks/pre-receive"; chmod +x "$O/hooks/pre-receive"
 before=$(git -C "$O" rev-parse refs/heads/cadence/ledger-ids)

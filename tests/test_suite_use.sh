@@ -301,6 +301,50 @@ for how in "stop SIGHUP" "stop SIGTERM" "stop SIGINT" "bound SIGTERM" "error SIG
 done
 [ "$r" = "143 143 143 143 1 143 143 129 " ] && [ -z "$left" ] && ok "7g a second stop, just before the kill or the cleanup, leaves no process and no worktree" || bad "7g r=$r left=$left $(tail -n 3 "$TMP/twice.out")"
 
+# 7h. TD-550: stopped inside `git worktree add`, before any command, a run is written as stopped, at the time it was stopped:
+# the cleanup after it, made to take 2 s here, is no part of it
+rm -f "$TMP/cleanup"; cfg 'echo ran'; n0=$(wc -l < "$USE")
+( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import os, signal, sys, time, precheck as P
+git, rmtree = P.git, P.T.force_rmtree
+def add(*a, **k):
+    out = git(*a, **k)
+    if a[:2] == ("worktree", "add"): os.kill(os.getpid(), signal.SIGTERM)
+    return out
+def slow(*a, **k):
+    open(sys.argv[1], "w").write(str(time.time())); time.sleep(2); return rmtree(*a, **k)
+P.git, P.T.force_rmtree = add, slow
+sys.exit(P.main(["--pr", "7", "--no-record"]))' "$TMP/cleanup" ) > "$TMP/h.out" 2>&1; rc=$?
+a=$(last "len(ls) == $n0 + 1 and r['ended'] == 'stopped' and r['ran_s'] is None and r['at'] <= float(open('$TMP/cleanup').read()) + 0.1")
+[ "$rc $a" = "143 OK" ] && ok "7h stopped while its worktree is made, a run is written as stopped, before the cleanup" || bad "7h rc=$rc $a $(tail -n 3 "$TMP/h.out")"
+
+# 7i. TD-550: a run whose PR changed while it waited puts the caller's signal handlers back, as one that ran does
+( cd "$R" && PYTHONPATH="$SCRIPTS" python3 -c 'import signal, sys, precheck as P
+sigs = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+def mine(*a): pass
+for s in sigs: signal.signal(s, mine)
+take, during = P.S.take, []
+def waited(*a, **k):
+    during.extend(signal.getsignal(s) is mine for s in sigs)
+    slot = take(*a, **k); slot.waited = 2.0; return slot
+P.S.take, P.overtaken = waited, lambda *a: "the PR changed"
+rc = P.main(["--pr", "7", "--no-record"])
+print(rc, during, [signal.getsignal(s) is mine for s in sigs])' ) > "$TMP/i.out" 2>&1
+[ "$(tail -n 1 "$TMP/i.out")" = "2 [False, False, False] [True, True, True]" ] \
+  && ok "7i a run overtaken in line puts the signal handlers back" || bad "7i $(cat "$TMP/i.out")"
+
+# 7j. TD-550: a holder that called take() itself and is stopped in line leaves its line: stopped, with its wait and no run
+rm -f "$TMP/h7j"; echo 1 > "$CADENCE_SUITE_DIR/limit"; hold 90 "$TMP/h7j"; H=$!; waitfor "$TMP/h7j"; n0=$(wc -l < "$USE"); r=""
+for e in KeyboardInterrupt SystemExit; do
+  out=$(py 'import builtins, sys, time, suite_slot as S
+stop = getattr(builtins, sys.argv[1])
+def sleep(_): time.sleep(1); raise stop(7)
+try: S.take("in line", repo="r3", say=lambda s: None, sleep=sleep)
+except stop: print("raised")' $e 2>&1)
+  n0=$((n0+1)); r+="$out $(last "len(ls) == $n0 and r['what'] == 'in line' and r['ended'] == 'stopped' and r['waited_s'] >= 1 and r['ran_s'] is None") "
+done
+kill -9 $H; wait $H 2>/dev/null
+[ "$r" = "raised OK raised OK " ] && ok "7j a take() stopped in line leaves its line, with its wait" || bad "7j $r"
+
 # 8. the file keeps its newest lines, a torn line is closed and passed over, and runs ending together keep theirs
 out=$(CADENCE_SUITE_DIR="$TMP/bound" py '
 import json, subprocess, sys, suite_slot as S

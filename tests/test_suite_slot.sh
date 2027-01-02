@@ -292,6 +292,43 @@ got=$(left); want=$(names wait-0dir .wait-999997.tmp "wait-$WN" "wait-$WL" "wait
   || bad "25 rc=$rc all='$all' before='$before' status='$seen' got='$got' want='$want' $out"
 reset $HA $WL $WT; rm -rf "$CADENCE_SUITE_DIR"/wait-* "$CADENCE_SUITE_DIR"/.wait-*
 
+# 26. TD-550: a look at a worker takes seconds, so the line is read again after it: a run placed ahead meanwhile is waited for,
+# and this machine's free slot is left to it. With none placed ahead, the same look takes the slot
+echo 1 > "$CADENCE_SUITE_DIR/limit"; sleep 60 & SL=$!
+pooled() { timeout 30 env PYTHONPATH="$SCRIPTS" python3 -c '
+import json, sys, time, suite_slot as S
+pid = int(sys.argv[1])
+class Pool:   # every worker is busy
+    def hosts(self): return ["far1"]
+    def take(self, d, rec, wanted, seen):
+        if pid:
+            (d / f"wait-{pid}").write_text(json.dumps({"pid": pid, "start": S.proc_start(pid), "what": "earlier", "since": time.time() - 600, "seen": time.time()}))
+def sleep(_): raise KeyboardInterrupt
+said = []
+try:
+    print("took", S.take("later", say=said.append, sleep=sleep, pool=Pool()).n)
+except KeyboardInterrupt:
+    print("waited", "behind 1 waiting (? earlier" in said[0])' "$1" 2>&1; }
+a=$(pooled 0); b=$(pooled $SL)
+kill $SL; wait $SL 2>/dev/null; rm -f "$CADENCE_SUITE_DIR/wait-$SL"
+[ "$a" = "took 0" ] && [ "$b" = "waited True" ] && ok "26 a run placed ahead during the look at a worker keeps this machine's slot" || bad "26 a=$a b=$b"
+
+# 27. TD-550: a run that got a worker's slot has its wait in its use line, as one that got a slot here has
+out=$(py '
+import suite_slot as S
+class Far: pass
+class Pool:
+    looks = 0
+    def hosts(self): return ["far1"]
+    def take(self, d, rec, wanted, seen):
+        self.looks += 1
+        return Far() if self.looks == 2 else None
+import time
+S.limit = lambda d=None: (0, "")   # no slot here
+u = S.Use("x"); far = S.take("x", use=u, pool=Pool(), say=lambda s: None, sleep=lambda _: time.sleep(1))
+print(type(far).__name__, u.rec["waited_s"] is not None and 1 <= u.rec["waited_s"] == round(far.waited, 1))' 2>&1)
+[ "$out" = "Far True" ] && ok "27 a worker's slot: the wait is in the use line" || bad "27 $out"
+
 # --- precheck.py around a slot: a bare origin, PR 7, gh a shim (as test_precheck.sh)
 export XDG_CONFIG_HOME="$TMP/xdg" AGENT_CADENCE_REG_DIR="$TMP/reg" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t PRECHECK_HEAD_WAIT=0
