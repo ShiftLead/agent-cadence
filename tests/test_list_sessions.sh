@@ -279,5 +279,37 @@ recap|{"type":"user","isCompactSummary":true,"message":$v}
 J
 done
 
+# --- 10) TD-549: a path that is not UTF-8 stops neither the list nor the reading of the agents setting. Run inside such a
+#         repo, with no --repo; and with --mentioning on a plain repo with such a worktree outside it. The setting was read
+#         where the tool it names, which has no backend, is said to be one that cannot be seen.
+ODD=$(printf '\xff'); RO="$TMP/odd$ODD"; RP="$TMP/plain"; WP="$TMP/wt$ODD"
+for r in "$RO" "$RP"; do
+    git init -q "$r"; mkdir -p "$r/docs"; printf 'agents = "claude,nosuchtool"\n' > "$r/docs/cadence.toml"
+    git -C "$r" -c user.email=t@t -c user.name=t commit -q --allow-empty -m one
+done
+git -C "$RP" worktree add -q "$WP" -b odd 2>/dev/null
+for d in "$RO" "$RP" "$WP"; do mkdir -p "$P/$(py "print(L.munge(Path(sys.argv[1])))" "$d")"; done
+O1=a1a1a1a1-1111-2222-3333-444444444444; O2=b2b2b2b2-1111-2222-3333-444444444444; O3=c3c3c3c3-1111-2222-3333-444444444444
+jl "$P/$(py "print(L.munge(Path(sys.argv[1])))" "$RO")/$O1.jsonl" "work in the odd repo"
+jl "$P/$(py "print(L.munge(Path(sys.argv[1])))" "$RP")/$O2.jsonl" "edited $WP/x.sh"
+jl "$P/$(py "print(L.munge(Path(sys.argv[1])))" "$WP")/$O3.jsonl" "work in the odd worktree"
+odd() {  # odd <case> <the ids listed, sorted> <rc> <output>
+    local ids; ids=$(grep -ao '^● [0-9a-f-]*' <<< "$4" | sed 's/^● //' | sort | tr '\n' ' ')
+    [ "$3" = 0 ] && [ "$ids" = "$2 " ] && ! grep -aq Traceback <<< "$4" && ok "10 $1: the list is made" || bad "10 $1: rc=$3 ids=$ids: $4"
+    grep -aq "no backend for nosuchtool" <<< "$4" && ! grep -aq "could not be read" <<< "$4" \
+        && ok "10 $1: the agents setting is read" || bad "10 $1, agents: $4"
+}
+for f in "--format text" "--format md" "--tail 1"; do
+    out=$(cd "$RO" && python3 "$LS" $f 2>&1); rc=$?
+    [ "$f" = "--format md" ] && out=$(sed -E "s/^### ([0-9a-f]{8})$/● \1${O1:8}/" <<< "$out")   # its heading holds the short id alone
+    odd "inside an odd repo, $f" "$O1" "$rc" "$out"
+done
+out=$(cd "$RP" && python3 "$LS" --mentioning "$RP" 2>&1); rc=$?
+odd "--mentioning with an odd worktree" "$O2 $O3" "$rc" "$out"
+grep -aA9 "^● $O2" <<< "$out" | grep -aq "via:     names its path" && ok "10 --mentioning: a transcript with the odd path's own bytes names it" || bad "10 via: $out"
+out=$(cd "$RO" && python3 "$DC/files/scripts/check_anchor.py" 2>&1)
+grep -aq "no backend for nosuchtool" <<< "$out" && ! grep -aqE "could not be read|Traceback" <<< "$out" \
+    && ok "10 the anchor guard reads the agents setting in an odd repo" || bad "10 guard: $out"
+
 echo "---- $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

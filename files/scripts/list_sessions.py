@@ -425,7 +425,7 @@ def default_repo() -> str:
     and §1 puts nearly every session in a worktree."""
     try:
         r = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                           capture_output=True, text=True, timeout=5, check=False)
+                           capture_output=True, text=True, errors="surrogateescape", timeout=5, check=False)  # a path need not be UTF-8 (TD-549)
         if r.returncode == 0 and r.stdout.strip():
             return str(Path(r.stdout.strip()).parent)
     except (OSError, subprocess.TimeoutExpired):
@@ -483,7 +483,7 @@ def mention_needles(spec: str) -> list[bytes]:
     out: list[bytes] = []
     for p in paths:
         for form in (str(p), short_path(p)):
-            b = form.encode()
+            b = os.fsencode(form)  # the path's own bytes, which need not be UTF-8 (TD-549)
             if (form == str(p) or form.startswith("~/")) and b not in out:
                 out.append(b)
     return out

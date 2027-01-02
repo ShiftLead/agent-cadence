@@ -701,9 +701,10 @@ def env_name(key: str) -> str:
 
 
 def repo_root(start: str) -> str | None:
+    """The checkout start is in, or None. git's output names a path, which need not be UTF-8 (TD-549)."""
     try:
         p = subprocess.run(["git", "-C", start, "rev-parse", "--show-toplevel"],
-                           capture_output=True, text=True, timeout=5, check=False)
+                           capture_output=True, text=True, errors="surrogateescape", timeout=5, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else None
