@@ -340,9 +340,18 @@ print("ok")' 2>&1)
 # own branch command, read from the procedure, and the reaper, in a clone that holds its tracking ref
 mkrepo "$O" "$W"; take "$W" >/dev/null
 cmd=$(grep -o '`git branch -a[^`]*`' "$DC/files/docs/procedures/stranded-work.md" | head -1 | tr -d '`')
-git -C "$W" rev-parse -q --verify refs/remotes/origin/cadence/ledger-ids >/dev/null \
-  && listed=$(cd "$W" && bash -c "$cmd") && grep -q "origin/main" <<< "$listed" && ! grep -q "ledger-ids" <<< "$listed" \
-  && ok "15 the stranded-work sweep's branch list ($cmd) leaves the counter out" || bad "15 cmd='$cmd' listed='$listed'"
+git -C "$W" rev-parse -q --verify refs/remotes/origin/cadence/ledger-ids >/dev/null || bad "15 the clone holds no tracking ref of the counter"
+# TD-557: the same list whatever the person's git shows: colour codes hid the counter's name from the grep,
+# and columns put other branches on its line, which the grep then dropped
+git -C "$W" branch topic-a; git -C "$W" branch topic-b
+want=$(git -C "$W" for-each-ref --format='%(refname)' refs/heads refs/remotes | grep -v '/cadence/ledger-ids$' | sed 's,^refs/heads/,,; s,^refs/,,' | sort)
+for set in color.ui=auto color.ui=always color.branch=always column.ui=always column.branch=always; do
+  git -C "$W" config "${set%=*}" "${set#*=}"
+  listed=$(cd "$W" && bash -c "$cmd" | sed 's/^[*+ ] //; s/ -> .*//' | sort)
+  git -C "$W" config --unset "${set%=*}"
+  [ -n "$cmd" ] && grep -qx "topic-a" <<< "$want" && [ "$listed" = "$want" ] \
+    && ok "15 under $set the stranded-work sweep's branch list leaves the counter out, and nothing else" || bad "15 $set cmd='$cmd' listed='$listed' want='$want'"
+done
 reaped=$(cd "$W" && bash "$DC/files/scripts/reap_worktrees.sh" 2>&1)
 ! grep -q "ledger-ids" <<< "$reaped" && ok "15b reap_worktrees.sh never reports the counter (it reads local heads only)" || bad "15b $reaped"
 
