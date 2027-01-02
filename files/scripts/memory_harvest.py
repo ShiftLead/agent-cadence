@@ -380,7 +380,42 @@ def disk_memories(mdir: Path) -> dict[str, bytes]:
     return out
 
 
-def inventory(record: dict[tuple[str, str], dict]) -> list[dict]:  # noqa: C901  [cadence-baseline: C901]
+def _where(fname: str, on_disk: dict[str, bytes], on_origin: dict[str, bytes], inside: bool, ref: str | None) -> str:
+    """Where one memory file stands between the directory and origin: the `where` of its row."""
+    if not inside:
+        return "untracked-dir"
+    if ref is None:
+        return "origin-unread"
+    if fname not in on_disk:
+        return "not-pulled"
+    if fname not in on_origin:
+        return "not-on-origin"
+    return "edited" if on_disk[fname] != on_origin[fname] else "committed"
+
+
+def _read_repo(root: Path, mdir: Path, entry: dict, record: dict[tuple[str, str], dict]) -> None:
+    """Fill a repo's `entry` with its memories, from the directory and origin, and what the record says of each."""
+    entry["read"] = True
+    inside, ref, on_origin, note = origin_memories(root, mdir)
+    entry["origin"] = ref
+    on_disk = disk_memories(mdir)
+    if not on_disk and not on_origin:
+        entry["note"] = note or ("no memory directory" if not mdir.is_dir() else "no memories")
+        return
+    if not inside and on_disk:
+        note = "the directory is outside the repo: nothing in it is version-controlled"
+    entry["note"] = note
+    for fname in sorted(set(on_disk) | set(on_origin)):
+        text = on_disk.get(fname, on_origin.get(fname, b""))
+        sha = hashlib.sha256(text).hexdigest()
+        rec = record.get((entry["repo"], fname))
+        entry["memories"].append({
+            "file": fname, **frontmatter(text.decode("utf-8", errors="replace")), "sha256": sha,
+            "where": _where(fname, on_disk, on_origin, inside, ref),
+            "judged": {**rec, "current": rec["sha"] == sha[:12]} if rec else None})
+
+
+def inventory(record: dict[tuple[str, str], dict]) -> list[dict]:
     roster = read_registry()
     if roster is None:
         raise FileNotFoundError(f"no roster at {registry_path()}")
@@ -405,37 +440,7 @@ def inventory(record: dict[tuple[str, str], dict]) -> list[dict]:  # noqa: C901 
             entry["note"] = f"shares its memory directory with {seen[real]}: read there"
             continue
         seen[real] = name
-        entry["read"] = True
-        inside, ref, on_origin, note = origin_memories(root, mdir)
-        entry["origin"] = ref
-        on_disk = disk_memories(mdir)
-        if not on_disk and not on_origin:
-            entry["note"] = note or ("no memory directory" if not mdir.is_dir() else "no memories")
-            continue
-        if not inside and on_disk:
-            note = "the directory is outside the repo: nothing in it is version-controlled"
-        entry["note"] = note
-        for fname in sorted(set(on_disk) | set(on_origin)):
-            text = on_disk.get(fname, on_origin.get(fname, b""))
-            if not inside:
-                where = "untracked-dir"
-            elif ref is None:
-                where = "origin-unread"
-            elif fname not in on_disk:
-                where = "not-pulled"
-            elif fname not in on_origin:
-                where = "not-on-origin"
-            elif on_disk[fname] != on_origin[fname]:
-                where = "edited"
-            else:
-                where = "committed"
-            sha = hashlib.sha256(text).hexdigest()
-            fm = frontmatter(text.decode("utf-8", errors="replace"))
-            rec = record.get((name, fname))
-            judged = None
-            if rec:
-                judged = {**rec, "current": rec["sha"] == sha[:12]}
-            entry["memories"].append({"file": fname, **fm, "sha256": sha, "where": where, "judged": judged})
+        _read_repo(root, mdir, entry, record)
     return repos
 
 
@@ -469,7 +474,12 @@ def print_inventory(repos: list[dict], rpath: Path | None, rnote: str) -> None:
                 print(f"      {_clip(m['name'])} — {_clip(m['description'])}")
 
 
-def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
+def _fail(why: str, rc: int = 1) -> int:
+    print(f"memory_harvest: {why}", file=sys.stderr)
+    return rc
+
+
+def _parse(argv: list[str]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="memory_harvest.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     inv = sub.add_parser("inventory", help="every memory on the roster, and what the record says of it")
@@ -484,122 +494,143 @@ def main(argv: list[str]) -> int:  # noqa: C901  [cadence-baseline: C901]
     sub.add_parser("stamp", help="end of a run: the Harvested: stamp in the own layer file's header")
     sub.add_parser("clone", help="the own layer's clone, checked fit for the run's commits")
     a = ap.parse_args(argv)
-    batch: list[tuple[str, str, str, str]] = []
-    if a.cmd == "record":
-        if a.stdin and (a.repo or a.file or a.verdict):
-            print("memory_harvest: record takes <repo> <file> <verdict>, or --stdin and no arguments", file=sys.stderr)
-            return 1
-        if not a.stdin and not (a.repo and a.file and a.verdict):
-            rec.error("the following arguments are required: repo, file, verdict")   # exit 2, as before --stdin
-        if a.stdin:
-            for n, line in enumerate(sys.stdin.read().splitlines(), 1):
-                if not line.strip() or line.lstrip().startswith("#"):
-                    continue
-                parts = line.split(None, 3)
-                if len(parts) < 3:
-                    print(f"memory_harvest: stdin line {n}: want <repo> <file> <verdict> [<where>] ({line.strip()[:80]})",
-                          file=sys.stderr)
-                    return 1
-                batch.append((parts[0], parts[1], parts[2], parts[3].strip() if len(parts) == 4 else a.where))
-            if not batch:
-                print("memory_harvest: record --stdin read no judgements", file=sys.stderr)
-                return 1
-        else:
-            batch = [(a.repo, a.file, a.verdict, a.where)]
+    if a.cmd == "record" and not a.stdin and not (a.repo and a.file and a.verdict):
+        rec.error("the following arguments are required: repo, file, verdict")   # exit 2, as before --stdin
+    return a
 
-    try:
-        layer, rpath, rnote = cadence_layer.own_layer(), record_path(), ""
-    except cadence_config.ConfigError as e:
-        print(f"memory_harvest: the machine's settings file could not be read: {e}", file=sys.stderr)
-        return 2
-    if rpath is None:
-        rnote = "no own layer in the machine's cadence.toml (§9.18), so there is no record to read or write"
-    if a.cmd == "clone":   # needs no roster and no record
-        if layer is None:
-            print(f"memory_harvest: {rnote}", file=sys.stderr)
-            return 1
-        root, problem = clone_problem(layer)
-        if problem:
-            print(f"memory_harvest: {problem}", file=sys.stderr)
-            return 1
-        print(root)
-        return 0
-    try:
-        record = read_record(rpath) if a.cmd != "stamp" else {}   # a stamp needs no record
-    except RecordError as e:
-        print(f"memory_harvest: {e}", file=sys.stderr)
-        return 1 if a.cmd == "record" else 2
-    try:
-        repos = inventory(record)
-    except FileNotFoundError as e:
-        print(f"memory_harvest: {e}", file=sys.stderr)
-        return 2
 
-    if a.cmd == "inventory":
-        if a.json:
-            json.dump({"record": str(rpath) if rpath else None, "record_note": rnote, "repos": repos},
-                      sys.stdout, indent=1)
-            print()
-        else:
-            print_inventory(repos, rpath, rnote)
-        return 0
+Judgement = tuple[str, str, str, str]   # repo, file, verdict, where
 
-    if a.cmd == "stamp":
-        layer = cadence_layer.own_layer() if rpath else None
-        if layer is None or not layer.is_file():
-            print(f"memory_harvest: {rnote or f'the own layer file {layer} does not exist'}", file=sys.stderr)
-            return 1
-        n = sum(1 for r in repos if r["read"])
-        today = date.today().isoformat()  # noqa: DTZ011  # a civil date, as the sweep stamp's
-        line = stamp_line(today, cadence_config.host_name(), n)
-        write_stamp(layer, line)
-        print(f"stamped: {line} → {layer}")
-        return 0
-    if rpath is None:
-        print(f"memory_harvest: {rnote}", file=sys.stderr)
-        return 1
-    if not rpath.parent.is_dir():
-        print(f"memory_harvest: the own layer's directory {rpath.parent} does not exist", file=sys.stderr)
-        return 1
-    # every judgement checked against the one inventory before any is written: a batch is all or none
+
+def _read_batch(a: argparse.Namespace) -> tuple[list[Judgement], str | None]:
+    """The judgements `record` was given, on its command line or on stdin, and why they cannot be taken."""
+    if not a.stdin:
+        return [(a.repo, a.file, a.verdict, a.where)], None
+    if a.repo or a.file or a.verdict:
+        return [], "record takes <repo> <file> <verdict>, or --stdin and no arguments"
+    batch: list[Judgement] = []
+    for n, line in enumerate(sys.stdin.read().splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split(None, 3)
+        if len(parts) < 3:
+            return [], f"stdin line {n}: want <repo> <file> <verdict> [<where>] ({line.strip()[:80]})"
+        batch.append((parts[0], parts[1], parts[2], parts[3].strip() if len(parts) == 4 else a.where))
+    return batch, None if batch else "record --stdin read no judgements"
+
+
+def _clone(layer: Path | None, rnote: str) -> int:
+    if layer is None:
+        return _fail(rnote)
+    root, problem = clone_problem(layer)
+    if problem:
+        return _fail(problem)
+    print(root)
+    return 0
+
+
+def _inventory_cmd(repos: list[dict], rpath: Path | None, rnote: str, as_json: bool) -> int:
+    if as_json:
+        json.dump({"record": str(rpath) if rpath else None, "record_note": rnote, "repos": repos},
+                  sys.stdout, indent=1)
+        print()
+    else:
+        print_inventory(repos, rpath, rnote)
+    return 0
+
+
+def _stamp(repos: list[dict], rpath: Path | None, rnote: str) -> int:
+    layer = cadence_layer.own_layer() if rpath else None
+    if layer is None or not layer.is_file():
+        return _fail(rnote or f"the own layer file {layer} does not exist")
+    n = sum(1 for r in repos if r["read"])
+    today = date.today().isoformat()  # noqa: DTZ011  # a civil date, as the sweep stamp's
+    line = stamp_line(today, cadence_config.host_name(), n)
+    write_stamp(layer, line)
+    print(f"stamped: {line} → {layer}")
+    return 0
+
+
+def _judge(one: Judgement, repos: list[dict], at: str) -> tuple[dict | None, str]:
+    """The memory one judgement names, or None and why the judgement is refused; `at` opens the reason in a batch."""
+    repo, fname, verdict, where = one
+    if verdict not in VERDICTS:
+        return None, f"{at}no verdict {verdict} (one of {', '.join(VERDICTS)})"
+    if any(c in where for c in "|\n\r") or not where.strip():
+        return None, f"{at}--where must be one line with no |"
+    match = [r for r in repos if r["repo"] == repo]
+    if not match:
+        return None, f"{at}no roster repo named {repo}"
+    if len(match) > 1:
+        return None, (f"{at}{len(match)} roster repos are named {repo} — the record keys a repo by its name, "
+                      "so it cannot tell them apart")
+    mem = next((m for m in match[0]["memories"] if m["file"] == fname), None)
+    return mem, "" if mem else f"no memory {fname} in {repo}'s inventory"
+
+
+def _rows(batch: list[Judgement], repos: list[dict]) -> tuple[dict[tuple[str, str], dict], list[str]]:
+    """The record's rows of a batch, each judgement checked against the one inventory, and what is wrong with the rest."""
     judged = date.today().isoformat()  # noqa: DTZ011  # a civil date, as the board's are
-    rows, seen, problems = {}, set(), []
-    for repo, fname, verdict, where in batch:
-        at = f"{repo} {fname}: " if len(batch) > 1 else ""
-        if verdict not in VERDICTS:
-            problems.append(f"{at}no verdict {verdict} (one of {', '.join(VERDICTS)})")
-            continue
-        if any(c in where for c in "|\n\r") or not where.strip():
-            problems.append(f"{at}--where must be one line with no |")
-            continue
-        match = [r for r in repos if r["repo"] == repo]
-        if not match:
-            problems.append(f"{at}no roster repo named {repo}")
-            continue
-        if len(match) > 1:
-            problems.append(f"{at}{len(match)} roster repos are named {repo} — the record keys a repo by its name, "
-                            "so it cannot tell them apart")
-            continue
-        mem = next((m for r in match for m in r["memories"] if m["file"] == fname), None)
+    rows: dict[tuple[str, str], dict] = {}
+    problems: list[str] = []
+    for one in batch:
+        repo, fname, verdict, where = one
+        mem, why = _judge(one, repos, f"{repo} {fname}: " if len(batch) > 1 else "")
         if mem is None:
-            problems.append(f"no memory {fname} in {repo}'s inventory")
-            continue
-        if (repo, fname) in seen:
+            problems.append(why)
+        elif (repo, fname) in rows:
             problems.append(f"{repo} {fname} is judged twice in this batch — keep one line")
-            continue
-        seen.add((repo, fname))
-        rows[(repo, fname)] = {"sha": mem["sha256"][:12], "verdict": verdict, "judged": judged, "where": where.strip()}
+        else:
+            rows[(repo, fname)] = {"sha": mem["sha256"][:12], "verdict": verdict, "judged": judged, "where": where.strip()}
+    return rows, problems
+
+
+def _record(batch: list[Judgement], repos: list[dict], rpath: Path | None, rnote: str, record: dict[tuple[str, str], dict]) -> int:
+    """Write a batch to the record, all of it or none."""
+    if rpath is None:
+        return _fail(rnote)
+    if not rpath.parent.is_dir():
+        return _fail(f"the own layer's directory {rpath.parent} does not exist")
+    rows, problems = _rows(batch, repos)
     if problems:
         for p in problems:
-            print(f"memory_harvest: {p}", file=sys.stderr)
+            _fail(p)
         if len(batch) > 1:
-            print(f"memory_harvest: nothing recorded — {len(problems)} of {len(batch)} lines refused", file=sys.stderr)
+            _fail(f"nothing recorded — {len(problems)} of {len(batch)} lines refused")
         return 1
     record.update(rows)
     write_record(rpath, record)
     for (repo, fname), r in rows.items():
         print(f"recorded: {repo} {fname} {r['sha']} {r['verdict']} → {rpath}")
     return 0
+
+
+def main(argv: list[str]) -> int:
+    a = _parse(argv)
+    batch: list[Judgement] = []
+    if a.cmd == "record":
+        batch, why = _read_batch(a)
+        if why:
+            return _fail(why)
+    try:
+        layer, rpath = cadence_layer.own_layer(), record_path()
+    except cadence_config.ConfigError as e:
+        return _fail(f"the machine's settings file could not be read: {e}", 2)
+    rnote = "" if rpath else "no own layer in the machine's cadence.toml (§9.18), so there is no record to read or write"
+    if a.cmd == "clone":   # needs no roster and no record
+        return _clone(layer, rnote)
+    try:
+        record = read_record(rpath) if a.cmd != "stamp" else {}   # a stamp needs no record
+        repos = inventory(record)
+    except RecordError as e:
+        return _fail(str(e), 1 if a.cmd == "record" else 2)
+    except FileNotFoundError as e:
+        return _fail(str(e), 2)
+    if a.cmd == "inventory":
+        return _inventory_cmd(repos, rpath, rnote, a.json)
+    if a.cmd == "stamp":
+        return _stamp(repos, rpath, rnote)
+    return _record(batch, repos, rpath, rnote, record)
 
 
 if __name__ == "__main__":

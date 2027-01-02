@@ -61,7 +61,7 @@ import signal
 import subprocess
 import sys
 import time
-from typing import TypedDict
+from typing import IO, TypedDict
 
 CHANGES = "docs/cadence-changes.md"
 MARKER = "cadence-changes-seen"
@@ -260,43 +260,53 @@ def ensure_commit(source: str, commit: str) -> None:
         raise PinMiss(f"the agent-cadence cache: {e.strerror or e}{f' ({e.filename})' if e.filename else ''}") from None
 
 
-def _ensure_commit(source: str, commit: str) -> None:  # noqa: C901  [cadence-baseline: C901]
+def _wait_lock(lock: IO[str], cache: str) -> None:
+    """Take the cache's lock, or raise PinMiss once it has been held for LOCK_DEADLINE."""
     import fcntl
 
+    deadline = time.monotonic() + LOCK_DEADLINE
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            if time.monotonic() > deadline:
+                raise PinMiss(f"the agent-cadence cache's lock ({cache}/lock) was held for {LOCK_DEADLINE:.0f}s") from None
+            time.sleep(0.2)
+
+
+def _update_bare(source: str, bare: str) -> None:
+    """Clone `source` to `bare`, or fetch into the clone that is there; PinMiss where git fails. The caller holds the lock."""
+    cloning = not os.path.isdir(bare)
+    if cloning:
+        cmd, net = ["clone", "--bare", "--quiet", "--", source, bare + ".tmp"], CLONE_NET
+        subprocess.run(["rm", "-rf", "--", bare + ".tmp"], check=False)
+    else:
+        cmd, net = ["--git-dir", bare, "fetch", "--quiet", "--", source,
+                    "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"], FETCH_NET
+    try:
+        p = subprocess.run(["git", *cmd], capture_output=True, text=True, timeout=net,
+                           stdin=subprocess.DEVNULL, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}, check=False)
+        err = (p.stderr or "").strip().splitlines()[-1:] if p.returncode else None
+    except subprocess.TimeoutExpired:
+        err = [f"no answer in {net}s"]
+    if err is not None:
+        raise PinMiss(f"{'cloning' if cloning else 'fetching'} {source} failed ({' '.join(err)})")
+    if cloning:
+        os.rename(bare + ".tmp", bare)
+
+
+def _ensure_commit(source: str, commit: str) -> None:
     if has_commit(source, commit):
         return
     cache = cache_dir()
     bare = source_bare(source)
     os.makedirs(os.path.dirname(bare), exist_ok=True)
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     with open(os.path.join(cache, "lock"), "a") as lock:
-        deadline = time.monotonic() + LOCK_DEADLINE
-        while True:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() > deadline:
-                    raise PinMiss(f"the agent-cadence cache's lock ({cache}/lock) was held for {LOCK_DEADLINE:.0f}s") from None
-                time.sleep(0.2)
+        _wait_lock(lock, cache)
         if has_commit(source, commit):  # another run made it while this one waited
             return
-        if not os.path.isdir(bare):
-            cmd, net = ["clone", "--bare", "--quiet", "--", source, bare + ".tmp"], CLONE_NET
-            subprocess.run(["rm", "-rf", "--", bare + ".tmp"], check=False)
-        else:
-            cmd, net = ["--git-dir", bare, "fetch", "--quiet", "--", source,
-                        "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"], FETCH_NET
-        try:
-            p = subprocess.run(["git", *cmd], capture_output=True, text=True, timeout=net,
-                               stdin=subprocess.DEVNULL, env=env, check=False)
-            err = (p.stderr or "").strip().splitlines()[-1:] if p.returncode else None
-        except subprocess.TimeoutExpired:
-            err = [f"no answer in {net}s"]
-        if err is not None:
-            raise PinMiss(f"{'cloning' if cmd[0] == 'clone' else 'fetching'} {source} failed ({' '.join(err)})")
-        if cmd[0] == "clone":
-            os.rename(bare + ".tmp", bare)
+        _update_bare(source, bare)
     if not has_commit(source, commit):
         raise PinMiss(f"commit {commit} is not in {source}")
 
@@ -355,47 +365,37 @@ def bump_base(root: str, ref: str) -> set[str] | None:
     return heading_set(pin_text(*base)) if base else None
 
 
-def hook_pinned(root: str, ref: str, pin: tuple[str, str]) -> int:  # noqa: C901  [cadence-baseline: C901]
-    """--hook in a pinned repo: no source fetch, no lock; what the cache cannot give says nothing."""
-    source, oref = pin
-    entries = parse(pin_text(source, oref) or "")
-    wpin = worktree_pin(root)
-    retired = os.path.join(root, CHANGES)
+def _own_headings(root: str, wpin: tuple[str, str] | None) -> set[str] | None:
+    """The change headings this worktree carries itself, at its own pin or in its copy; None when it has neither."""
     if wpin is not None:
-        own = heading_set(pin_text(*wpin))
-    elif os.path.isfile(retired):  # a worktree branched before the migration
-        try:
-            with open(retired, encoding="utf-8") as f:
-                own = heading_set(f.read())
-        except (OSError, UnicodeDecodeError):
-            own = None
-    else:
-        own = None
-    base = bump_base(root, ref) if own is not None else None
-    mp = marker_path(root)
-    seen = read_marker(mp or "")
-    today = dt.date.today()  # noqa: DTZ011  # local, like nudge's due dates (TD-053)
-    new = [
-        e
-        for e in entries
-        if e["heading"] not in seen
-        and (recent(e, today) or (own is not None and (e["heading"] not in own or (base is not None and e["heading"] not in base))))
-    ]
-    behind = None
-    wref = wpin[1] if wpin else None
-    if f"pin {oref}" not in seen and wref != oref:
+        return heading_set(pin_text(*wpin))
+    retired = os.path.join(root, CHANGES)
+    if not os.path.isfile(retired):
+        return None
+    try:   # a worktree branched before the migration
+        with open(retired, encoding="utf-8") as f:
+            return heading_set(f.read())
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _behind_line(ref: str, pin: tuple[str, str], wref: str | None, has_own: bool) -> str | None:
+    """How this worktree's pin `wref` is behind the one on `ref`; None when it holds that pin's commit already."""
+    source, oref = pin
+    if wref == oref:
+        return None
+    if wref:
         bare = source_bare(source)
-        ahead = wref and os.path.isdir(bare) and git(
-            ["--git-dir", bare, "merge-base", "--is-ancestor", oref, wref]) is not None
-        if not ahead:
-            if wref:
-                now = f"this worktree pins {wref[:7]}, {ref} pins {oref[:7]}"
-                tail = "; `agent-cadence path cadence.md` prints the path of the rules it runs now"
-            elif own is not None:
-                now, tail = f"this worktree carries its own copy; {ref} pins {oref[:7]}", ""
-            else:
-                now, tail = f"this worktree runs no agent-cadence; {ref} pins {oref[:7]}", ""
-            behind = f"{now} — rebase{tail}"
+        if os.path.isdir(bare) and git(["--git-dir", bare, "merge-base", "--is-ancestor", oref, wref]) is not None:
+            return None
+        return (f"this worktree pins {wref[:7]}, {ref} pins {oref[:7]} — rebase"
+                "; `agent-cadence path cadence.md` prints the path of the rules it runs now")
+    if has_own:
+        return f"this worktree carries its own copy; {ref} pins {oref[:7]} — rebase"
+    return f"this worktree runs no agent-cadence; {ref} pins {oref[:7]} — rebase"
+
+
+def _print_pinned(new: list[Entry], behind: str | None, ref: str) -> None:
     if new:
         n = len(new)
         print(f"📣 {n} cadence change{'s' if n != 1 else ''} this worktree has not seen ({PIN_CHANGES} at the pin on {ref}):")
@@ -407,8 +407,31 @@ def hook_pinned(root: str, ref: str, pin: tuple[str, str]) -> int:  # noqa: C901
             print(f"  ({behind})")
     elif behind:
         print(f"📣 ({behind})")
+
+
+def hook_pinned(root: str, ref: str, pin: tuple[str, str]) -> int:
+    """--hook in a pinned repo: no source fetch, no lock; what the cache cannot give says nothing."""
+    source, oref = pin
+    entries = parse(pin_text(source, oref) or "")
+    wpin = worktree_pin(root)
+    own = _own_headings(root, wpin)
+    base = bump_base(root, ref) if own is not None else None
+    mp = marker_path(root)
+    seen = read_marker(mp or "")
+    today = dt.date.today()  # noqa: DTZ011  # local, like nudge's due dates (TD-053)
+
+    def unseen(e: Entry) -> bool:
+        h = e["heading"]
+        if h in seen:
+            return False
+        return recent(e, today) or (own is not None and (h not in own or (base is not None and h not in base)))
+
+    new = [e for e in entries if unseen(e)]
+    pin_seen = f"pin {oref}" in seen
+    behind = None if pin_seen else _behind_line(ref, pin, wpin[1] if wpin else None, own is not None)
+    _print_pinned(new, behind, ref)
     if mp:
-        write_marker(mp, [e["heading"] for e in new] + ([f"pin {oref}"] if f"pin {oref}" not in seen else []))
+        write_marker(mp, [e["heading"] for e in new] + ([] if pin_seen else [f"pin {oref}"]))
     return 0
 
 

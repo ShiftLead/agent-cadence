@@ -229,41 +229,8 @@ def _hook_input() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def main() -> int:  # noqa: C901  [cadence-baseline: C901]
-    hook = "--hook" in sys.argv
-    # half of a surrogate pair in a session's id or directory is a ?, and stops no warning (TD-541)
-    if sys.stdout:  # None where the caller closed it
-        sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
-    data = _hook_input() if hook else {}
-    self_id = data.get("session_id", "")
-    cwd = Path(directory(data) or os.getcwd()).resolve()
-
-    note = format_canary()
-    if note:
-        print(note)
-
-    root, err = repo_root_or_error(cwd)
-    if err:
-        # One line, never silence: a guard that cannot run must say so (TD-043).
-        print(f"⚠ anchor check did not run: {err}")
-        return 0
-    if root is None:
-        return 0  # not a git repo — nothing to guard
-    if root != cwd and not occupies(str(cwd), root):
-        if not hook:
-            print(f"OK: this session is isolated in a worktree ({cwd}).")
-        return 0
-
-    seen = live(root)
-    others = _others(seen, self_id, root)
-    if not others:
-        if seen.blind:
-            # A listed tool cannot be looked at, or only part of the processes is seen: unknown, never "you are the anchor" (TD-100)
-            print(f"⚠ anchor check: {cannot_see(seen)} — whether another session is in {root} is unknown.")
-        elif not hook:
-            print(f"OK: no other live session in {root} — this session is the anchor.")
-        return 0
-
+def _conflict(root: Path, others: list[dict]) -> str:
+    """The warning that other live sessions are in this checkout: each one, then what this session must do."""
     lines = [f"⚠ ANCHOR CONFLICT: {root} already hosts {len(others)} other live session(s):"]
     for s in others:
         started = started_at(s)
@@ -280,7 +247,42 @@ def main() -> int:  # noqa: C901  [cadence-baseline: C901]
         "this session must isolate itself: move to a fresh worktree now (EnterWorktree), or tell the user to restart it "
         "with `claude --worktree <name>`. Shared-checkout collisions have caused real damage before."
     )
-    print("\n".join(lines))
+    return "\n".join(lines)
+
+
+def _report(cwd: Path, self_id: str, hook: bool) -> str | None:
+    """What to say of this session's place in its checkout; None when there is nothing to say (an OK is for a run by hand)."""
+    root, err = repo_root_or_error(cwd)
+    if err:
+        # One line, never silence: a guard that cannot run must say so (TD-043).
+        return f"⚠ anchor check did not run: {err}"
+    if root is None:
+        return None  # not a git repo — nothing to guard
+    if root != cwd and not occupies(str(cwd), root):
+        return None if hook else f"OK: this session is isolated in a worktree ({cwd})."
+    seen = live(root)
+    others = _others(seen, self_id, root)
+    if others:
+        return _conflict(root, others)
+    if seen.blind:
+        # A listed tool cannot be looked at, or only part of the processes is seen: unknown, never "you are the anchor" (TD-100)
+        return f"⚠ anchor check: {cannot_see(seen)} — whether another session is in {root} is unknown."
+    return None if hook else f"OK: no other live session in {root} — this session is the anchor."
+
+
+def main() -> int:
+    hook = "--hook" in sys.argv
+    # half of a surrogate pair in a session's id or directory is a ?, and stops no warning (TD-541)
+    if sys.stdout:  # None where the caller closed it
+        sys.stdout.reconfigure(errors="replace")  # pyright: ignore[reportAttributeAccessIssue] a std stream here is a TextIOWrapper, which typeshed calls TextIO
+    data = _hook_input() if hook else {}
+    cwd = Path(directory(data) or os.getcwd()).resolve()
+    note = format_canary()
+    if note:
+        print(note)
+    said = _report(cwd, data.get("session_id", ""), hook)
+    if said:
+        print(said)
     return 0
 
 

@@ -89,6 +89,7 @@ import subprocess
 import sys
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -182,7 +183,101 @@ def take_prefix(t: dict | None, current: str) -> str:
 
 # -- the open PRs: one read, shared with check_cadence.py's ledger row -------------------------
 
-def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, base: bool = False,  # noqa: C901  [cadence-baseline: C901]
+def _forge_for(root: Path, say: Callable[[str], object]) -> F.GitHub | F.GitLab | None:
+    """Origin's forge backend, or None, with the reason said."""
+    kind, host = F.origin_forge(root)
+    if kind in ("none", "other"):
+        say("open PRs not read: " + ("origin names no forge" if kind == "none"
+                                     else F.forge_unread_line(host or "?")))
+        return None
+    try:
+        return F.backend(root, cwd=str(root))
+    except F.ForgeUnreadable as e:
+        say(f"open PRs not read: {e}")
+        return None
+
+
+class _Heads:
+    """The ledgers of open PRs, read at their heads: each head fetched into PR_NS, and what was not read, by name."""
+
+    def __init__(self, root: Path, be: F.GitHub | F.GitLab, ledger: str, archive: str, end: float) -> None:
+        self.root, self.be, self.ledger, self.archive, self.end = root, be, ledger, archive, end
+        self.default = L.N.default_branch(root)
+        self.fetched: set[int] = set()
+        self.deepened = False
+        self.unread: list[str] = []
+
+    def local(self, n: int) -> str:
+        return f"{PR_NS}/{n}"
+
+    def left(self) -> float:
+        return self.end - time.monotonic()
+
+    def _spec(self, n: int) -> str:
+        return f"+{self.be.head_ref(n)}:{self.local(n)}"
+
+    def _fetch(self, *args: str, timeout: float) -> bool:
+        return git(self.root, "fetch", "--quiet", "--no-tags", *args, timeout=timeout).returncode == 0
+
+    def fetch(self, nums: list[int]) -> None:
+        if not nums:
+            return
+        if self._fetch("origin", *[self._spec(n) for n in nums], timeout=self.left()):
+            self.fetched = set(nums)
+            return
+        for n in nums:   # one PR closed between the list and the fetch aborts the batch
+            left = self.left()
+            if left <= 0.5:
+                break
+            if self._fetch("origin", self._spec(n), timeout=left):
+                self.fetched.add(n)
+
+    def _ids(self, ref: str, newer: str, lost: str) -> set[int] | None:
+        """The ids at `ref`; None where its ledger cannot be read, which `unread` then says in the words given."""
+        try:
+            return ids_at(self.root, ref, self.ledger, self.archive)
+        except L.N.FormatTooNew:
+            self.unread.append(newer)
+        except L.LedgerUnread as e:
+            self.unread.append(lost.format(e))
+        return None
+
+    def _merge_base(self, n: int) -> str | None:
+        """The head's merge-base with origin's default branch, more history fetched once where a shallow clone lacks it."""
+        main_ref = f"refs/remotes/origin/{self.default}"
+        mb = git(self.root, "merge-base", self.local(n), main_ref)
+        if mb.returncode != 0 and not self.deepened and self.left() > 1 and git(
+                self.root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+            self.deepened = True
+            self._fetch("--unshallow", "origin", f"+refs/heads/{self.default}:{main_ref}",
+                        *[self._spec(m) for m in sorted(self.fetched)], timeout=self.left())
+            mb = git(self.root, "merge-base", self.local(n), main_ref)
+        return mb.stdout.strip() if mb.returncode == 0 else None
+
+    def read(self, n: int, base: bool) -> dict | None:
+        """One PR's ``{head, base, sha}``; None when its head was not read."""
+        ref = self.be.ref(n)
+        if n not in self.fetched:
+            self.unread.append(ref)
+            return None
+        head_ids = self._ids(self.local(n), f"{ref} (its ledger is in a newer format)", f"{ref} ({{}})")
+        if head_ids is None:
+            return None
+        rec = {"head": head_ids, "base": None, "sha": git(self.root, "rev-parse", self.local(n)).stdout.strip()}
+        if base:
+            mb = self._merge_base(n)
+            if mb is None:
+                self.unread.append(f"{ref} (no merge-base with {self.default})")
+            else:
+                rec["base"] = self._ids(mb, f"{ref} (its merge-base's ledger is in a newer format)", f"{ref} (its merge-base: {{}})")
+        return rec
+
+    def drop(self, nums: list[int]) -> None:
+        for n in nums:
+            git(self.root, "update-ref", "-d", self.local(n))
+
+
+def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, base: bool = False,
              notes: list[str] | None = None, be: "F.GitHub | F.GitLab | None" = None) -> tuple[dict, list]:
     """({n: {"head": ids, "base": ids | None, "sha": head}}, unread) for the forge's open PRs. Each head is
     fetched by the forge's head_ref into PR_NS (one fetch, head by head if the batch fails), and
@@ -195,16 +290,9 @@ def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, b
     say = notes.append if notes is not None else (lambda _m: None)
     end = time.monotonic() + budget
     if be is None:
-        kind, host = F.origin_forge(root)
-        if kind in ("none", "other"):
-            say("open PRs not read: " + ("origin names no forge" if kind == "none"
-                                         else F.forge_unread_line(host or "?")))
-            return {}, []
-        try:
-            be = F.backend(root, cwd=str(root))
-        except F.ForgeUnreadable as e:
-            say(f"open PRs not read: {e}")
-            return {}, []
+        be = _forge_for(root, say)
+    if be is None:
+        return {}, []
     gone = be.missing()
     if gone:
         say(f"open PRs not read: {gone}")
@@ -213,66 +301,16 @@ def read_prs(root: Path, ledger: str, archive: str, budget: float = PR_BUDGET, b
         listed = be.open_prs(PR_LIMIT, max(end - time.monotonic(), 1))
     except (F.ForgeUnreadable, ValueError, TypeError) as e:
         return {}, [f"the open PR list ({e})"]
-    unread: list[str] = []
+    heads = _Heads(root, be, ledger, archive, end)
     if len(listed) >= PR_LIMIT:
-        unread.append(f"the list (cut at {PR_LIMIT})")
+        heads.unread.append(f"the list (cut at {PR_LIMIT})")
     nums = [p["number"] for p in listed if p.get("number") is not None]
-    local = {n: f"{PR_NS}/{n}" for n in nums}
-    default = L.N.default_branch(root)
-    out: dict = {}
     try:
-        if nums:
-            specs = [f"+{be.head_ref(n)}:{local[n]}" for n in nums]
-            r = git(root, "fetch", "--quiet", "--no-tags", "origin", *specs,
-                    timeout=end - time.monotonic())
-            fetched = set(nums) if r.returncode == 0 else set()
-            if r.returncode != 0:   # one PR closed between the list and the fetch aborts the batch
-                for n in nums:
-                    left = end - time.monotonic()
-                    if left <= 0.5:
-                        break
-                    if git(root, "fetch", "--quiet", "--no-tags", "origin",
-                           f"+{be.head_ref(n)}:{local[n]}", timeout=left).returncode == 0:
-                        fetched.add(n)
-            deepened = False
-            for n in nums:
-                if n not in fetched:
-                    unread.append(be.ref(n))
-                    continue
-                try:
-                    head_ids = ids_at(root, local[n], ledger, archive)
-                except L.N.FormatTooNew:
-                    unread.append(f"{be.ref(n)} (its ledger is in a newer format)")
-                    continue
-                except L.LedgerUnread as e:
-                    unread.append(f"{be.ref(n)} ({e})")
-                    continue
-                rec = {"head": head_ids, "base": None,
-                       "sha": git(root, "rev-parse", local[n]).stdout.strip()}
-                if base:
-                    mb = git(root, "merge-base", local[n], f"refs/remotes/origin/{default}")
-                    if mb.returncode != 0 and not deepened and end - time.monotonic() > 1 and git(
-                            root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
-                        deepened = True
-                        git(root, "fetch", "--quiet", "--no-tags", "--unshallow", "origin",
-                            f"+refs/heads/{default}:refs/remotes/origin/{default}",
-                            *[f"+{be.head_ref(m)}:{local[m]}" for m in sorted(fetched)],
-                            timeout=end - time.monotonic())
-                        mb = git(root, "merge-base", local[n], f"refs/remotes/origin/{default}")
-                    if mb.returncode == 0:
-                        try:
-                            rec["base"] = ids_at(root, mb.stdout.strip(), ledger, archive)
-                        except L.N.FormatTooNew:
-                            unread.append(f"{be.ref(n)} (its merge-base's ledger is in a newer format)")
-                        except L.LedgerUnread as e:
-                            unread.append(f"{be.ref(n)} (its merge-base: {e})")
-                    else:
-                        unread.append(f"{be.ref(n)} (no merge-base with {default})")
-                out[n] = rec
+        heads.fetch(nums)
+        read = {n: heads.read(n, base) for n in nums}
     finally:
-        for n in nums:
-            git(root, "update-ref", "-d", local[n])
-    return out, unread
+        heads.drop(nums)
+    return {n: rec for n, rec in read.items() if rec is not None}, heads.unread
 
 
 # -- the take ------------------------------------------------------------------------------
@@ -469,106 +507,146 @@ def porcelain_line(out: str, err: str) -> str:
     return lines[-1] if lines else "push failed"
 
 
-def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:  # noqa: C901  [cadence-baseline: C901]
-    res: dict = {"ids": [], "reserved": False, "taken_by": None, "id_take": None, "why": "", "unread": [], "warnings": [],
-                 "prefix": I.TD}   # of the ids: main() spells them with it, and prints no such field
-    warnings = res["warnings"]
-    default = L.N.default_branch(root)
-    main_ref = f"refs/remotes/origin/{default}"
-    by = a.by or default_by(root)
-    branch = getattr(a, "branch", None) or git(root, "branch", "--show-current").stdout.strip() or None
-    start = time.monotonic()
-    written: set[str] = set()   # this run's own take commits: a push that timed out but landed
+class _Take:
+    """One hand-out of ids: what the caller asked for (`a`), and its result as it stands (`res`)."""
 
-    def fallback(why: str, counter_fetched: bool) -> tuple[int, dict]:
-        known = ids_at(root, main_ref, a.ledger, a.archive)
-        res["prefix"] = I.names(ledger_at(root, main_ref, a.ledger, a.archive)[0])[0]
-        last = read_last(root, TRACKING_REF) if counter_fetched else "0"   # not fetched: no LAST, no warning
-        prs, unread = read_prs(root, a.ledger, a.archive, notes=warnings)
-        for rec in prs.values():
-            known |= rec["head"]
-        first = getattr(a, "claim", None) or next_number(last, known, a.floor)
-        res.update(ids=list(range(first, first + a.count)), reserved=False, why=why, unread=unread)
-        return 3, res
+    def __init__(self, root: Path, a: argparse.Namespace) -> None:
+        self.root, self.a = root, a
+        self.warnings: list[str] = []
+        self.res: dict = {"ids": [], "reserved": False, "taken_by": None, "id_take": None, "why": "", "unread": [],
+                          "warnings": self.warnings,
+                          "prefix": I.TD}   # of the ids: main() spells them with it, and prints no such field
+        self.default = L.N.default_branch(root)
+        self.main_ref = f"refs/remotes/origin/{self.default}"
+        self.by = a.by or default_by(root)
+        self.branch = getattr(a, "branch", None) or git(root, "branch", "--show-current").stdout.strip() or None
+        self.claim: int | None = getattr(a, "claim", None)
+        self.start = time.monotonic()
+        self.written: set[str] = set()   # this run's own take commits: a push that timed out but landed
 
-    while True:
-        tip = probe(root)
-        if tip is None:
-            r = git(root, "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{default}:{main_ref}")
-            if r.returncode != 0:
-                res["why"] = f"could not fetch origin/{default}: {porcelain_line('', r.stderr)}"
-                return 2, res
-            return fallback("origin could not be asked about the counter (ls-remote failed)", False)
-        specs = [f"+refs/heads/{default}:{main_ref}"] + ([f"+{COUNTER_REF}:{TRACKING_REF}"] if tip else [])
-        r = git(root, "fetch", "--quiet", "--no-tags", "origin", *specs)
-        if r.returncode != 0 and tip and probe(root) not in (None, tip) \
-                and time.monotonic() - start <= RACE_SECONDS:
-            continue   # the counter moved (or went) between the probe and the fetch: probe again
-        if r.returncode != 0:
-            res["why"] = f"could not fetch origin/{default}: {porcelain_line('', r.stderr)}"
-            return 2, res
-        parent = None
-        known = ids_at(root, main_ref, a.ledger, a.archive)
-        text, arch = ledger_at(root, main_ref, a.ledger, a.archive)
-        listed = I.names(text)
-        res["prefix"] = listed[0]   # what the default branch's ledger names its entries now (cadence.md §2.2)
-        last_text = "0"   # no counter yet: the ledger, archive and --floor decide, with no warning
-        if tip:
-            parent = git(root, "rev-parse", "--verify", "-q", TRACKING_REF).stdout.strip() or None
-            last_text = read_last(root, parent or tip)
-        res["unread"] = []
-        if not tip or a.prs:
-            prs, res["unread"] = read_prs(root, a.ledger, a.archive, notes=warnings)
-            for rec in prs.values():
-                known |= rec["head"]
-        first = next_number(last_text, known, a.floor, warnings)
-        ids = list(range(first, first + a.count))
-        last = ids[-1]
-        claim = getattr(a, "claim", None)
-        if claim:
-            if why := I.unlisted(a.claimed, listed):
-                res["why"] = f"{a.claimed}: {why}"
-                return 2, res
-            given = read_takes(root, parent) if parent else {}
-            if given is None:
-                res["why"] = f"the counter's log could not be read, so {a.claimed} cannot be judged free"
-                return 2, res
-            if claim in given and given[claim]["sha"] in written:
-                res.update(ids=[claim], reserved=True, taken_by=by, id_take=given[claim].get("take"), why="",
-                           prefix=take_prefix(given[claim], listed[0]))
-                return 0, res
-            if claim in given:   # named by its by, date and short sha, never its nonce (TD-188)
-                res["why"] = f"{tid(claim, take_prefix(given[claim], listed[0]))} was already handed out to {L.LB._take_named(given[claim])}"
-                return 2, res
-            if claim in ids_at(root, main_ref, a.ledger, a.archive):
-                res["why"] = f"{I.spelled(text, arch).get(claim, tid(claim, listed[0]))} is already on origin/{default}"
-                return 2, res
-            ids, last = [claim], max(claim, next_number(read_last(root, parent), set(), None) - 1 if parent else 0)
+    def _refuse(self, why: str) -> tuple[int, dict]:
+        self.res["why"] = why
+        return 2, self.res
+
+    def _taken(self, ids: list[int], nonce: str | None) -> tuple[int, dict]:
+        self.res.update(ids=ids, reserved=True, taken_by=self.by, id_take=nonce, why="")
+        return 0, self.res
+
+    def _ids(self) -> set[int]:
+        """The ids on the default branch, as last fetched."""
+        return ids_at(self.root, self.main_ref, self.a.ledger, self.a.archive)
+
+    def _ledger(self) -> tuple[str, str]:
+        return ledger_at(self.root, self.main_ref, self.a.ledger, self.a.archive)
+
+    def _pr_ids(self) -> set[int]:
+        """The ids the open PRs hold; the result's `unread` names those not read."""
+        prs, self.res["unread"] = read_prs(self.root, self.a.ledger, self.a.archive, notes=self.warnings)
+        return {i for rec in prs.values() for i in rec["head"]}
+
+    def _fetch(self, *more: str) -> str | None:
+        """Fetch the default branch, and `more`; why that failed, or None."""
+        r = git(self.root, "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{self.default}:{self.main_ref}", *more)
+        return f"could not fetch origin/{self.default}: {porcelain_line('', r.stderr)}" if r.returncode != 0 else None
+
+    def _fallback(self, why: str, counter_fetched: bool) -> tuple[int, dict]:
+        """Ids judged free with no counter to reserve them on: 3."""
+        known = self._ids()
+        self.res["prefix"] = I.names(self._ledger()[0])[0]
+        last = read_last(self.root, TRACKING_REF) if counter_fetched else "0"   # not fetched: no LAST, no warning
+        known |= self._pr_ids()
+        first = self.claim or next_number(last, known, self.a.floor)
+        self.res.update(ids=list(range(first, first + self.a.count)), reserved=False, why=why)
+        return 3, self.res
+
+    def _next_ids(self, tip: str, parent: str | None) -> list[int]:
+        """The next free ids, above the counter, the default branch's and, on a first take or with --prs, the open PRs'."""
+        known = self._ids()
+        # no counter yet: the ledger, archive and --floor decide, with no warning
+        last_text = read_last(self.root, parent or tip) if tip else "0"
+        self.res["unread"] = []
+        if not tip or self.a.prs:
+            known |= self._pr_ids()
+        first = next_number(last_text, known, self.a.floor, self.warnings)
+        return list(range(first, first + self.a.count))
+
+    def _settled_claim(self, claim: int, parent: str | None, listed: tuple[str, ...], spelled: dict[int, str]) -> tuple[int, dict] | None:
+        """The end of a --claim that needs no take: refused, or given already by this run's own push. None when it is free."""
+        claimed = self.a.claimed
+        if why := I.unlisted(claimed, listed):
+            return self._refuse(f"{claimed}: {why}")
+        given = read_takes(self.root, parent) if parent else {}
+        if given is None:
+            return self._refuse(f"the counter's log could not be read, so {claimed} cannot be judged free")
+        if claim in given:
+            prefix = take_prefix(given[claim], listed[0])
+            if given[claim]["sha"] in self.written:
+                self.res["prefix"] = prefix
+                return self._taken([claim], given[claim].get("take"))
+            # named by its by, date and short sha, never its nonce (TD-188)
+            return self._refuse(f"{tid(claim, prefix)} was already handed out to {L.LB._take_named(given[claim])}")
+        if claim in self._ids():
+            return self._refuse(f"{spelled.get(claim, tid(claim, listed[0]))} is already on origin/{self.default}")
+        return None
+
+    def _push(self, ids: list[int], last: int, tip: str, parent: str | None) -> tuple[int, dict] | None:
+        """Write the take and push it: the end of the run, or None when the counter moved and it is to be tried again."""
         nonce = uuid.uuid4().hex   # the take's nonce: the entry's **Id take:** (TD-188)
-        sha = commit(root, last, parent, message(ids, by, branch, host_line(root, warnings), nonce, listed[0]))
-        if sha is not None:
-            written.add(sha)
+        msg = message(ids, self.by, self.branch, host_line(self.root, self.warnings), nonce, self.res["prefix"])
+        sha = commit(self.root, last, parent, msg)
         if sha is None:
-            res["why"] = "could not write the counter's commit"
-            res["ids"] = ids
-            return 3, res
+            self.res.update(ids=ids, why="could not write the counter's commit")
+            return 3, self.res
+        self.written.add(sha)
         # A push that timed out here but landed there reads as refused; the probe below then sees
         # the tip moved and retries — one id is burnt, never given twice.
-        p = git(root, "push", "--porcelain", "origin", f"{sha}:{COUNTER_REF}")
+        p = git(self.root, "push", "--porcelain", "origin", f"{sha}:{COUNTER_REF}")
         if p.returncode == 0 and pushed(p.stdout):
-            git(root, "update-ref", TRACKING_REF, sha)
-            res.update(ids=ids, reserved=True, taken_by=by, id_take=nonce, why="")
-            return 0, res
+            git(self.root, "update-ref", TRACKING_REF, sha)
+            return self._taken(ids, nonce)
         why = porcelain_line(p.stdout, p.stderr)
-        now = probe(root)
+        now = probe(self.root)
         if now is None:
-            return fallback(f"the push was refused and origin could not be asked again: {why}", bool(tip))
+            return self._fallback(f"the push was refused and origin could not be asked again: {why}", bool(tip))
         if now == (parent or ""):
-            return fallback(f"the push was refused with the counter unmoved: {why}", bool(tip))
-        if time.monotonic() - start > RACE_SECONDS:
-            res.update(ids=[], why=f"the counter kept moving for {RACE_SECONDS:g}s; nothing taken")
-            return 2, res
+            return self._fallback(f"the push was refused with the counter unmoved: {why}", bool(tip))
+        if time.monotonic() - self.start > RACE_SECONDS:
+            self.res["ids"] = []
+            return self._refuse(f"the counter kept moving for {RACE_SECONDS:g}s; nothing taken")
         time.sleep(random.uniform(0.05, 0.5))
+        return None
+
+    def attempt(self) -> tuple[int, dict] | None:
+        """One try, from a fresh look at the counter: the end of the run, or None when the counter moved under it."""
+        tip = probe(self.root)
+        if tip is None:
+            failed = self._fetch()
+            return self._refuse(failed) if failed else self._fallback("origin could not be asked about the counter (ls-remote failed)", False)
+        failed = self._fetch(*([f"+{COUNTER_REF}:{TRACKING_REF}"] if tip else []))
+        if failed:
+            if tip and probe(self.root) not in (None, tip) and time.monotonic() - self.start <= RACE_SECONDS:
+                return None   # the counter moved (or went) between the probe and the fetch: probe again
+            return self._refuse(failed)
+        text, arch = self._ledger()
+        listed = I.names(text)
+        self.res["prefix"] = listed[0]   # what the default branch's ledger names its entries now (cadence.md §2.2)
+        parent = (git(self.root, "rev-parse", "--verify", "-q", TRACKING_REF).stdout.strip() or None) if tip else None
+        ids = self._next_ids(tip, parent)
+        last = ids[-1]
+        if self.claim:
+            settled = self._settled_claim(self.claim, parent, listed, I.spelled(text, arch))
+            if settled:
+                return settled
+            ids, last = [self.claim], max(self.claim, next_number(read_last(self.root, parent), set(), None) - 1 if parent else 0)
+        return self._push(ids, last, tip, parent)
+
+
+def take(root: Path, a: argparse.Namespace) -> tuple[int, dict]:
+    run = _Take(root, a)
+    while True:
+        ended = run.attempt()
+        if ended:
+            return ended
 
 
 # TD-204, TD-432: the one question review-outcomes asks of a new entry; parity (cadence.md §7.9): ShiftLead's
@@ -626,7 +704,7 @@ def show(root: Path, typed: str, by: str | None, as_json: bool, listed: tuple[st
     return 0 if res["id_take"] else 2
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--count", type=int, default=1, help=f"how many ids, 1 to {MAX_COUNT}")
     ap.add_argument("--by", help="who takes them (a front end passes its caller's name); default the "
@@ -644,56 +722,90 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     ap.add_argument("--without-take", action="store_true",
                     help="list the open PRs whose new entries carry no **Id take:** (TD-188 step 4), and take nothing")
     ap.add_argument("--json", action="store_true")
-    a = ap.parse_args(argv)
+    return ap
+
+
+def _takes_options(a: argparse.Namespace) -> bool:
+    """Whether an option that only a take of new ids reads was given."""
+    return a.count != 1 or a.floor is not None or a.prs
+
+
+def _check_options(ap: argparse.ArgumentParser, a: argparse.Namespace) -> None:
+    """End the run where the options do not go together; else put the id of --show or --claim in `a.claimed`, as shaped."""
+    a.claimed = None
     if a.without_take:
-        if a.show is not None or a.claim is not None or a.count != 1 or a.floor is not None or a.prs or a.branch or a.by:
+        if a.show is not None or a.claim is not None or _takes_options(a) or a.branch or a.by:
             ap.error("--without-take reads the open PRs; it takes nothing, so no other option applies")
-        top = git(Path.cwd(), "rev-parse", "--show-toplevel")
-        if top.returncode != 0 or not top.stdout.strip():
-            print("ledger_next_id: not inside a git work tree", file=sys.stderr)
-            return 2
-        prs, unread, notes = without_take(Path(top.stdout.strip()), a.ledger, a.archive)
-        if a.json:
-            print(json.dumps({"prs": {f"#{n}": ids for n, ids in prs.items()},
-                              "unread": unread, "notes": notes}, indent=1))
-        else:
-            for n, ids in prs.items():
-                print(f"#{n}: {', '.join(ids)}")
-            for m in notes + ([f"open PRs not read: {', '.join(unread)}"] if unread else []):
-                print(f"ledger_next_id: {m}", file=sys.stderr)
-        return 0
+        return
     if a.show is not None:
-        if (typed := I.shaped(a.show, bare=True)) is None:
+        a.claimed = I.shaped(a.show, bare=True)
+        if a.claimed is None:
             ap.error("--show is an id: TD-N")
-        if a.claim is not None or a.count != 1 or a.floor is not None or a.prs or a.branch:
+        if a.claim is not None or _takes_options(a) or a.branch:
             ap.error("--show reads one take; --claim, --count, --floor, --prs and --branch do not apply")
-        top = git(Path.cwd(), "rev-parse", "--show-toplevel")
-        if top.returncode != 0 or not top.stdout.strip():
-            print("ledger_next_id: not inside a git work tree", file=sys.stderr)
-            return 2
-        root = Path(top.stdout.strip())
-        try:
-            text, _ = ledger_at(root, f"refs/remotes/origin/{L.N.default_branch(root)}", a.ledger, a.archive)
-        except L.LedgerUnread as e:   # its prefixes are not known, so neither is whether the id is one of its
-            print(f"ledger_next_id: refused — {e}", file=sys.stderr)
-            return 2
-        return show(root, typed, a.by, a.json, I.names(text))
+        return
     if a.claim is not None:
-        if (typed := I.shaped(a.claim, bare=True)) is None:
+        a.claimed = I.shaped(a.claim, bare=True)
+        if a.claimed is None:
             ap.error("--claim is an id: TD-N")
-        if a.count != 1 or a.floor is not None or a.prs:
+        if _takes_options(a):
             ap.error("--claim takes one id; --count, --floor and --prs do not apply")
-        a.claimed, a.claim = typed, I.number(typed)
+        a.claim = I.number(a.claimed)
+
+
+def _check_numbers(ap: argparse.ArgumentParser, a: argparse.Namespace) -> None:
     if not 1 <= a.count <= MAX_COUNT:
         ap.error(f"--count is 1 to {MAX_COUNT}")
     if a.floor is not None and a.floor < 0:
         ap.error("--floor is a number of 0 or more")
-    top = git(Path.cwd(), "rev-parse", "--show-toplevel")
-    if top.returncode != 0 or not top.stdout.strip():
-        print("ledger_next_id: not inside a git work tree", file=sys.stderr)
-        return 2
+
+
+def _without_take_cmd(root: Path, a: argparse.Namespace) -> int:
+    prs, unread, notes = without_take(root, a.ledger, a.archive)
+    if a.json:
+        print(json.dumps({"prs": {f"#{n}": ids for n, ids in prs.items()},
+                          "unread": unread, "notes": notes}, indent=1))
+        return 0
+    for n, ids in prs.items():
+        print(f"#{n}: {', '.join(ids)}")
+    for m in notes + ([f"open PRs not read: {', '.join(unread)}"] if unread else []):
+        print(f"ledger_next_id: {m}", file=sys.stderr)
+    return 0
+
+
+def _show_cmd(root: Path, a: argparse.Namespace) -> int:
     try:
-        rc, res = take(Path(top.stdout.strip()), a)
+        text, _ = ledger_at(root, f"refs/remotes/origin/{L.N.default_branch(root)}", a.ledger, a.archive)
+    except L.LedgerUnread as e:   # its prefixes are not known, so neither is whether the id is one of its
+        print(f"ledger_next_id: refused — {e}", file=sys.stderr)
+        return 2
+    return show(root, a.claimed, a.by, a.json, I.names(text))
+
+
+def _print_take(rc: int, res: dict, prefix: str) -> None:
+    """A take's ids on stdout, and what to do with them, or why there are none, on stderr."""
+    for n in res["ids"]:
+        print(tid(n, prefix))
+    said = []
+    if res.get("id_take"):
+        said.append(f"write `**Id take:** {res['id_take']}` in each entry's header (cadence.md §2.10.3)")
+    elif res["reserved"]:
+        said.append("this take carries no nonce, so no **Id take:** can name it and the gate will "
+                    "fail the entry — take a new id (cadence.md §2.10.3)")
+    said += res["warnings"]
+    if res["unread"]:
+        said.append("open PRs not read: " + ", ".join(res["unread"]))
+    if rc == 3:
+        said.append(f"NOT reserved — {res['why']}; once that is cured, reserve it with --claim (cadence.md §2.10.1)")
+    elif rc == 2:
+        said.append(f"refused — {res['why']}")
+    for line in said:
+        print(f"ledger_next_id: {line}", file=sys.stderr)
+
+
+def _take_cmd(root: Path, a: argparse.Namespace) -> int:
+    try:
+        rc, res = take(root, a)
     except (L.N.FormatTooNew, L.LedgerUnread) as e:   # main's ledger: no id can be judged free (TD-133, TD-489)
         rc, res = 2, {"ids": [], "reserved": False, "taken_by": None, "id_take": None, "why": f"not read — {e}", "unread": [], "warnings": []}
     prefix = res.pop("prefix", I.TD)
@@ -703,26 +815,25 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  [cadence-baseline
     if a.json:
         print(json.dumps({**res, "ids": [tid(n, prefix) for n in res["ids"]]}, indent=1))
     else:
-        for n in res["ids"]:
-            print(tid(n, prefix))
-        if res.get("id_take"):
-            print(f"ledger_next_id: write `**Id take:** {res['id_take']}` in each entry's header "
-                  "(cadence.md §2.10.3)", file=sys.stderr)
-        elif res["reserved"]:
-            print("ledger_next_id: this take carries no nonce, so no **Id take:** can name it and the gate will "
-                  "fail the entry — take a new id (cadence.md §2.10.3)", file=sys.stderr)
-        for w in res["warnings"]:
-            print(f"ledger_next_id: {w}", file=sys.stderr)
-        if res["unread"]:
-            print("ledger_next_id: open PRs not read: " + ", ".join(res["unread"]), file=sys.stderr)
-        if rc == 3:
-            print(f"ledger_next_id: NOT reserved — {res['why']}; once that is cured, reserve it with --claim "
-                  "(cadence.md §2.10.1)", file=sys.stderr)
-        elif rc == 2:
-            print(f"ledger_next_id: refused — {res['why']}", file=sys.stderr)
-    if rc != 2 and a.claim is None and res["ids"] and asks_outcomes(Path(top.stdout.strip())):
+        _print_take(rc, res, prefix)
+    if rc != 2 and a.claim is None and res["ids"] and asks_outcomes(root):
         print(FILING_QUESTION, file=sys.stderr)
     return rc
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = _parser()
+    a = ap.parse_args(argv)
+    _check_options(ap, a)
+    _check_numbers(ap, a)
+    top = git(Path.cwd(), "rev-parse", "--show-toplevel")
+    if top.returncode != 0 or not top.stdout.strip():
+        print("ledger_next_id: not inside a git work tree", file=sys.stderr)
+        return 2
+    root = Path(top.stdout.strip())
+    if a.without_take:
+        return _without_take_cmd(root, a)
+    return _show_cmd(root, a) if a.show is not None else _take_cmd(root, a)
 
 
 if __name__ == "__main__":

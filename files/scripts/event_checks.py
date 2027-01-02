@@ -90,6 +90,40 @@ def gates(text: str) -> list[dict]:
     return out
 
 
+def _passed(evidence: str) -> dict:
+    return {"outcome": "passed", "evidence": evidence, "why": None}
+
+
+def _not_passed(outcome: str, why: str) -> dict:
+    return {"outcome": outcome, "evidence": None, "why": why}
+
+
+def _pr_merged(c: dict, state: str | None) -> dict:
+    """A pr-merged check's outcome, from the state the forge gives its pull request."""
+    pr = f"{c['repo']}#{c['n']}"
+    if state == "merged":
+        return _passed(pr)
+    if state == "closed":
+        return _not_passed("impossible", f"{pr} closed unmerged")
+    return _not_passed("not yet", f"{pr} is open")
+
+
+def _lacks_text(c: dict, text: str | None, ref: str, sha: str) -> str | None:
+    """Why a file-contains check has not passed, or None: `text` is the file at `ref`, None where there is none."""
+    if text is not None and c["text"] in text:
+        return None
+    said = "has no such file" if text is None else "does not hold the text"
+    return f"{c['path']} at {ref} ({sha[:12]}) {said}"
+
+
+def _lacks_commit(c: dict, inc: bool | None, ref: str, sha: str) -> str | None:
+    """Why a check for a commit has not passed, or None: `inc` is whether `ref` includes it, None where the forge lacks it."""
+    if inc:
+        return None
+    said = "does not know the commit yet" if inc is None else f"{ref} ({sha[:12]}) does not include it"
+    return f"{c['commit']}: {c['repo']} {said}"
+
+
 class Runner:
     """Runs checks from one ledger's repo (``own``), through this machine's roster; each repo's forge
     and facts are read once a run."""
@@ -198,40 +232,29 @@ class Runner:
         return {"outcome": out["outcome"], "evidence": out.get("evidence") if out["outcome"] == "passed" else None,
                 "why": None if out["outcome"] == "passed" else (out.get("problem") or f"{out.get('count', 0)} counted")}
 
-    def run(self, gate: dict) -> dict:  # noqa: C901  [cadence-baseline: C901]
+    def run(self, gate: dict) -> dict:
         """One gate's ``{outcome, evidence, why}``: evidence only on passed, why on every other outcome;
         ``outcome`` None is no outcome (a host-log check this host does not answer)."""
-        if gate["problem"] or gate["check"] is None:
-            return {"outcome": "error", "evidence": None, "why": gate["problem"] or "no check"}
         c = gate["check"]
+        if gate["problem"] or c is None:
+            return _not_passed("error", gate["problem"] or "no check")
         if c["type"] == "host-log":   # it has no repo: never target(c["repo"])
             return self.host_log(gate)
         try:
             be, slug, info = self.target(c["repo"])
             if c["type"] == "pr-merged":
-                state = be.pr_state_of(slug, c["n"])
-                if state == "merged":
-                    return {"outcome": "passed", "evidence": f"{c['repo']}#{c['n']}", "why": None}
-                if state == "closed":
-                    return {"outcome": "impossible", "evidence": None, "why": f"{c['repo']}#{c['n']} closed unmerged"}
-                return {"outcome": "not yet", "evidence": None, "why": f"{c['repo']}#{c['n']} is open"}
+                return _pr_merged(c, be.pr_state_of(slug, c["n"]))
             ref = c["ref"] or info["default_branch"]
             sha = be.ref_sha(slug, ref)
             if sha is None:
-                return {"outcome": "not yet", "evidence": None, "why": f"{c['repo']} has no {ref} yet"}
+                return _not_passed("not yet", f"{c['repo']} has no {ref} yet")
             if c["type"] == "file-contains":
-                text = be.file_at(slug, c["path"], sha)
-                if text is not None and c["text"] in text:
-                    return {"outcome": "passed", "evidence": f"{c['repo']}@{sha}", "why": None}
-                said = "has no such file" if text is None else "does not hold the text"
-                return {"outcome": "not yet", "evidence": None, "why": f"{c['path']} at {ref} ({sha[:12]}) {said}"}
-            inc = be.includes(slug, sha, c["commit"])
-            if inc:
-                return {"outcome": "passed", "evidence": f"{c['repo']}@{sha}", "why": None}
-            said = "does not know the commit yet" if inc is None else f"{ref} ({sha[:12]}) does not include it"
-            return {"outcome": "not yet", "evidence": None, "why": f"{c['commit']}: {c['repo']} {said}"}
+                why = _lacks_text(c, be.file_at(slug, c["path"], sha), ref, sha)
+            else:
+                why = _lacks_commit(c, be.includes(slug, sha, c["commit"]), ref, sha)
         except F.ForgeUnreadable as e:
-            return {"outcome": "error", "evidence": None, "why": str(e)}
+            return _not_passed("error", str(e))
+        return _not_passed("not yet", why) if why else _passed(f"{c['repo']}@{sha}")
 
 
 def host_file() -> Path:

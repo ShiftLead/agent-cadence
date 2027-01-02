@@ -54,15 +54,22 @@ def _its_pr(root: str, branch: str) -> str:
         return ""
 
 
-def facts(root: str) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
-    branch = (git(["symbolic-ref", "-q", "--short", "HEAD"], cwd=root) or "").strip()
-    if not branch:
-        return []  # detached: no branch of its own to judge
-    default = default_branch(root)
-    ref = f"origin/{default}"
-    if branch == default or git(["rev-parse", "--verify", "-q", f"refs/remotes/{ref}"], cwd=root) is None:
-        return []
-    out = []
+def _would_conflict(root: str, branch: str, ref: str) -> str | None:
+    """The line that merging this branch into `ref` now would conflict, or None."""
+    p = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", ref, "HEAD"],
+                       cwd=root, capture_output=True, text=True, check=False)
+    # 0 clean, 1 conflicts; anything else is merge-tree failing (or a git before 2.38
+    # without --write-tree) — not evidence of a conflict, so nothing is said.
+    if p.returncode != 1:
+        return None
+    files = [f for f in p.stdout.splitlines()[1:] if f.strip()]
+    shown = ", ".join(files[:5]) + (" …" if len(files) > 5 else "")
+    return (f"⚠ merging {branch} into {ref} now would CONFLICT ({shown}) — rebase or merge "
+            f"{ref} in before you build further")
+
+
+def _standing(root: str, branch: str, ref: str) -> str | None:
+    """The line that the branch has landed, was reverted since, or would conflict; None when it is none of these."""
     ok = landed(root, None, branch, fetch=False)
     since = False if ok else landed_since_edited(root, branch)
     if ok or since == "yes":
@@ -70,31 +77,17 @@ def facts(root: str) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
         # for byte, reads the same — its work is then on main either way, which is what
         # the line says; it cannot say whose commit put it there.
         how = "its files match, by content" if ok else "main has edited its files since"
-        out.append(
-            f"⚠ this branch ({branch}) has LANDED on {ref} ({how}) — its work is done; start new "
-            f"work on a fresh branch off {ref}, and never merge or rebase this one onto main "
-            f"(cadence §1).{_its_pr(root, branch)}"
-        )
-    elif since == "reverted":
-        out.append(
-            f"⚠ this branch ({branch}) landed on {ref} and main has since REVERTED it — decide "
-            "whether the work is still wanted before building on it (cadence §1)"
-        )
-    else:
-        p = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", ref, "HEAD"],
-                           cwd=root, capture_output=True, text=True, check=False)
-        # 0 clean, 1 conflicts; anything else is merge-tree failing (or a git before 2.38
-        # without --write-tree) — not evidence of a conflict, so nothing is said.
-        if p.returncode == 1:
-            files = [f for f in p.stdout.splitlines()[1:] if f.strip()]
-            shown = ", ".join(files[:5]) + (" …" if len(files) > 5 else "")
-            out.append(f"⚠ merging {branch} into {ref} now would CONFLICT ({shown}) — rebase or merge "
-                       f"{ref} in before you build further")
-    n = (git(["rev-list", "--count", f"HEAD..{ref}"], cwd=root) or "").strip()
-    if n.isdigit() and int(n) >= BEHIND_WARN:
-        out.append(f"ℹ {ref} is {n} commits past this branch's fork point — the repo has moved "
-                   "under it; read what changed before relying on your picture of main")
-    real = len(out)
+        return (f"⚠ this branch ({branch}) has LANDED on {ref} ({how}) — its work is done; start new "
+                f"work on a fresh branch off {ref}, and never merge or rebase this one onto main "
+                f"(cadence §1).{_its_pr(root, branch)}")
+    if since == "reverted":
+        return (f"⚠ this branch ({branch}) landed on {ref} and main has since REVERTED it — decide "
+                "whether the work is still wanted before building on it (cadence §1)")
+    return _would_conflict(root, branch, ref)
+
+
+def _fetch_note(root: str, ref: str) -> str | None:
+    """The line that `ref` may be old here, by how long ago origin was last fetched; None when it was fetched lately."""
     # FETCH_HEAD is per worktree: the attention hook fetches from the main checkout (the
     # common dir's copy), a session's own `git fetch` writes its worktree's. The newer counts.
     ages = []
@@ -107,12 +100,30 @@ def facts(root: str) -> list[str]:  # noqa: C901  [cadence-baseline: C901]
             except OSError:
                 pass
     if not ages:
-        out.append(f"ℹ origin has never been fetched in this clone — the lines above read {ref} as cloned")
-    elif min(ages) > FETCH_STALE_HOURS:
-        out.append(f"ℹ origin was last fetched {min(ages) / 24:.1f} days ago — {ref} here may be behind "
-                   "the real one; `git fetch origin` before trusting any of this")
-    # A fetch note alone is not worth a session's attention: say it only beside a real fact.
-    return out if real else []
+        return f"ℹ origin has never been fetched in this clone — the lines above read {ref} as cloned"
+    if min(ages) <= FETCH_STALE_HOURS:
+        return None
+    return (f"ℹ origin was last fetched {min(ages) / 24:.1f} days ago — {ref} here may be behind "
+            "the real one; `git fetch origin` before trusting any of this")
+
+
+def facts(root: str) -> list[str]:
+    branch = (git(["symbolic-ref", "-q", "--short", "HEAD"], cwd=root) or "").strip()
+    if not branch:
+        return []  # detached: no branch of its own to judge
+    default = default_branch(root)
+    ref = f"origin/{default}"
+    if branch == default or git(["rev-parse", "--verify", "-q", f"refs/remotes/{ref}"], cwd=root) is None:
+        return []
+    out = [line for line in [_standing(root, branch, ref)] if line]
+    n = (git(["rev-list", "--count", f"HEAD..{ref}"], cwd=root) or "").strip()
+    if n.isdigit() and int(n) >= BEHIND_WARN:
+        out.append(f"ℹ {ref} is {n} commits past this branch's fork point — the repo has moved "
+                   "under it; read what changed before relying on your picture of main")
+    if not out:   # a fetch note alone is not worth a session's attention: say it only beside a real fact
+        return []
+    note = _fetch_note(root, ref)
+    return [*out, note] if note else out
 
 
 def main(argv: list[str] | None = None) -> int:

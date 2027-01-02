@@ -127,6 +127,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
@@ -163,7 +164,7 @@ def stops_held() -> Iterator[None]:
     """Keep a stop that arrives inside this block until the block is over, then let it stop the run (TD-449). For
     starting a process: a stop raised inside Popen leaves the process running and nothing to end it by. Held by a
     Python handler, never a signal mask, which the command would inherit; an ignored signal stays ignored. Of several stops one is raised, and one that
-    lands while the handlers are put back may leave another held: main()'s cleanup restores all three, and
+    lands while the handlers are put back may leave another held: _Run's cleanup restores all three, and
     another caller would have to. check_secrets.py's run() does the same job by polling, where it waits in a loop."""
     held: list[int] = []
     was = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
@@ -550,7 +551,7 @@ def post_names(fg: F.GitHub | F.GitLab, n: int | None, sha: str, parts: list[str
     return url
 
 
-def main(argv: list[str] | None = None, since: float | None = None) -> int:  # noqa: C901  [cadence-baseline: C901]
+def _parse(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--pr", type=int)
@@ -562,17 +563,45 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
     ap.add_argument("--fork-ok", action="store_true",
                     help="with --pr: run a fork's PR (refused without it) — the person's, after reading the diff")
     a = ap.parse_args(argv)
-    if a.expect is not None and a.pr is None:
-        ap.error("--expect goes with --pr")
-    if a.fork_ok and a.pr is None:
-        ap.error("--fork-ok goes with --pr")
-    if a.no_reuse and a.pr is None:
-        ap.error("--no-reuse goes with --pr")
+    if a.pr is None:
+        for flag, given in (("--expect", a.expect is not None), ("--fork-ok", a.fork_ok), ("--no-reuse", a.no_reuse)):
+            if given:
+                ap.error(f"{flag} goes with --pr")
+    return a
 
+
+class _Ended(Exception):
+    """The precheck ends before its command runs, having said why; `rc` is its exit code."""
+
+    def __init__(self, rc: int, why: str | None = None) -> None:
+        super().__init__(why)
+        self.rc = rc
+        if why:
+            print(f"precheck: {why}", file=sys.stderr)
+
+
+@dataclass
+class _Job:
+    """What is to be run: the commit, the command, and the pull request it is held against, where there is one."""
+    a: argparse.Namespace
+    root: str
+    cmd: str
+    entries: list[tuple[list[str], str]]   # [precheck-paths]
+    paths_suite: bool   # TD-328: a [precheck-paths] command takes a suite slot too
+    linted: bool
+    what: str = "commit"
+    sha: str = ""
+    fg: F.GitHub | F.GitLab | None = None   # asked only to record: None for a --no-record trial of a commit
+    fork: bool = False
+    based: tuple[str, str] | None = None   # TD-331: the PR's base branch, fetched, and the merge-base
+    narrowed: bool = False   # TD-328: a [precheck-paths] command runs in place of `precheck`
+
+
+def _job(a: argparse.Namespace) -> _Job:
+    """The job the options and the repo's settings name, its commit not looked up yet. Raises _Ended."""
     root = C.repo_root(".")
     if not root:
-        print("precheck: not in a git repository", file=sys.stderr)
-        return 2
+        raise _Ended(2, "not in a git repository")
     try:
         files = C.sources(root)
         cmd, _ = C.resolve("precheck", files)
@@ -580,315 +609,399 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         paths_suite, _ = C.resolve(PATHS_SUITE, files)
         linted = takes_lint_set(files)
     except C.ConfigError as e:
-        print(f"precheck: {e}", file=sys.stderr)
-        return 2
+        raise _Ended(2, str(e)) from e
     if not cmd:
         print("precheck: no `precheck` in docs/cadence.toml — nothing to run; set it to the repo's checks (cadence.md §4.12.11)")
-        return 2
-    cmd = str(cmd)   # resolve() typed it object; a repo key is a checked non-empty string
+        raise _Ended(2)
+    # resolve() typed cmd object; a repo key is a checked non-empty string
+    return _Job(a, root, str(cmd), entries, str(paths_suite or "off").strip().lower() == "on", linted)
 
-    fork = False
-    based: tuple[str, str] | None = None   # TD-331: the PR's base branch, fetched, and the merge-base
-    narrowed = False   # TD-328: a [precheck-paths] command ran in place of `precheck`
-    if a.commit is not None:
-        sha = on_default(root, a.commit)
-        if sha is None:
-            return 2
-        fg = None   # asked only to record: a --no-record trial needs no forge
-        if not a.no_record:
-            try:
-                fg = F.backend(root)
-            except F.ForgeUnreadable as e:
-                print(f"precheck: cannot read the forge: {e}", file=sys.stderr)
-                return 2
-        what = "commit"
-    else:
+
+def _find_commit(job: _Job) -> None:
+    sha = on_default(job.root, job.a.commit)
+    if sha is None:
+        raise _Ended(2)
+    job.sha = sha
+    if not job.a.no_record:
         try:
-            fg = F.backend(root)
+            job.fg = F.backend(job.root)
         except F.ForgeUnreadable as e:
-            print(f"precheck: cannot read PR {a.pr}: {e}", file=sys.stderr)
-            return 2
-        # TD-186: the forge's head lags a push by seconds, and a precheck started in the same breath
-        # would test and pass the previous head. Re-read until the head is the commit we expect.
-        try:
-            expect = None if a.expect is None else F.expected_head(root, a.expect)
-            wait = F.head_wait()
-        except ValueError as e:
-            print(f"precheck: {e}", file=sys.stderr)
-            return 2
-        end = time.monotonic() + wait
-        while True:
-            got = read_head(fg, a.pr, root, a.fork_ok)
-            if isinstance(got, int):
-                return got
-            pr, sha = got
-            if expect is not None:
-                lag = None if F.head_is(sha, expect) else ("--expect", expect)
-            else:
-                lag = F.head_lag(root, pr)
-            if lag is None:
-                break
-            if time.monotonic() >= end:
-                print(f"precheck: PR {a.pr}'s head on the forge is {sha}, but {lag[0]} is {lag[1]} — "
-                      f"the PR has not caught up with that commit after {wait:.0f}s (a push it has not "
-                      "seen, one never made, or a later push); nothing ran. Run it again once they agree (cadence.md §4.12.2)",
-                      file=sys.stderr)
-                return 2
-            time.sleep(F.head_pause(wait))
-        what = f"PR {a.pr}"
-        fork = pr.get("cross_repo") is not False   # only --fork-ok gets here with one
-        if fork:
-            what += " (a fork's head, run under --fork-ok)"
-        got_base = fetch_base(root, pr.get("base"), sha)
-        if isinstance(got_base, tuple):
-            based = got_base
-        elif linted:
-            print(f"precheck: cannot read PR {a.pr}'s base branch {pr.get('base')!r} from origin ({got_base}), and the lint set "
-                  "this repo takes is held against it — nothing ran; run it again (cadence.md §4.12.13)", file=sys.stderr)
-            return 2
-        if entries:
-            paths = changed_files(root, based[0], sha) if based else None
-            hit = narrow(entries, paths)
-            if hit and paths:   # narrow() covers no path with nothing
-                cmd = hit[1]
-                narrowed = True
-                print(f"precheck: every file PR {a.pr} changes ({len(paths)}) matches "
-                      f"[precheck-paths] \"{' '.join(hit[0])}\" — its command runs, not `precheck`")
-            elif paths is None:
-                print(f"precheck: cannot read PR {a.pr}'s changed files — the full `precheck` runs")
-        # TD-245: a head whose tree an earlier head of this PR already passed with this command is recorded
-        # passing on that pass, never run again; a trial (--no-record) and a fork's head always run
-        twin = None if (a.no_reuse or a.no_record or fork or not based) else same_tree_pass(fg, root, pr, sha, cmd, based[1])
-        if twin and based:
-            host, mark = C.host_name(root), lint_mark(twin[1])
-            desc = (f"passed (same tree as {twin[0][:7]}){f' on {host}' if host else ''}{f' {mark}' if mark else ''} "
-                    f"{base_tag(based[1])} {cmd_tag(cmd)}: {cmd}")
-            print(f"precheck: {what} at {sha[:7]} has the tree of {twin[0][:7]}, whose {CONTEXT} passed "
-                  f"({twin[1]}) — recorded passing without running it (TD-245; --no-reuse runs it)")
-            try:
-                fg.set_status(sha, True, CONTEXT, desc)
-            except F.ForgeUnreadable as e:
-                print(f"precheck: the {CONTEXT} status could not be recorded on {sha[:7]}: {e}", file=sys.stderr)
-                return 3
-            print(f"precheck: passed (same tree as {twin[0]}), on {sha}")
-            print(f"precheck: recorded {CONTEXT} = success on {sha}")
-            return 0
+            raise _Ended(2, f"cannot read the forge: {e}") from e
 
-    # TD-210: a stop becomes an exit, so the `finally` below removes the worktree; a signal the caller
-    # already ignores (`nohup`) stays ignored, and each is restored as it was once the worktree is gone
-    stops = Stops()
-    saved = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
-    for sig, was in saved.items():
-        if was is not signal.SIG_IGN:
-            signal.signal(sig, stops)
-    # TD-305: the command is a full suite, and at most N run at a time on this machine; the wait comes first,
-    # before the clean worktree is made, and is said on stderr at once and each minute (suite_slot.py)
-    # TD-328: a [precheck-paths] command is no suite unless the repo says its docs-only command runs tests
-    counted = not narrowed or str(paths_suite or "off").strip().lower() == "on"
-    # TD-360: what the run used, one line beside the slots when it ends; it never raises and changes no verdict
-    use = S.Use(what if a.commit is None else "main", repo_name(root), commit=sha, cmd=cmd_tag(cmd),
-                scope="docs-only" if narrowed else "full")
-    ended: str | None = "not-run"
+
+def _settled_head(fg: F.GitHub | F.GitLab, a: argparse.Namespace, root: str) -> tuple[dict, str]:
+    """(the PR, its head) once the forge's head is the commit expected. Raises _Ended.
+    TD-186: the forge's head lags a push by seconds, and a precheck started in the same breath
+    would test and pass the previous head. Re-read until the head is the commit we expect."""
     try:
+        expect = None if a.expect is None else F.expected_head(root, a.expect)
+        wait = F.head_wait()
+    except ValueError as e:
+        raise _Ended(2, str(e)) from e
+    end = time.monotonic() + wait
+    while True:
+        got = read_head(fg, a.pr, root, a.fork_ok)
+        if isinstance(got, int):
+            raise _Ended(got)
+        pr, sha = got
+        if expect is not None:
+            lag = None if F.head_is(sha, expect) else ("--expect", expect)
+        else:
+            lag = F.head_lag(root, pr)
+        if lag is None:
+            return pr, sha
+        if time.monotonic() >= end:
+            raise _Ended(2, f"PR {a.pr}'s head on the forge is {sha}, but {lag[0]} is {lag[1]} — "
+                            f"the PR has not caught up with that commit after {wait:.0f}s (a push it has not "
+                            "seen, one never made, or a later push); nothing ran. Run it again once they agree (cadence.md §4.12.2)")
+        time.sleep(F.head_pause(wait))
+
+
+def _narrow_job(job: _Job) -> None:
+    """Give the job its [precheck-paths] command where one covers every file the PR changes."""
+    paths = changed_files(job.root, job.based[0], job.sha) if job.based else None
+    hit = narrow(job.entries, paths)
+    if hit and paths:   # narrow() covers no path with nothing
+        job.cmd, job.narrowed = hit[1], True
+        print(f"precheck: every file PR {job.a.pr} changes ({len(paths)}) matches "
+              f"[precheck-paths] \"{' '.join(hit[0])}\" — its command runs, not `precheck`")
+    elif paths is None:
+        print(f"precheck: cannot read PR {job.a.pr}'s changed files — the full `precheck` runs")
+
+
+def _find_pr(job: _Job) -> dict:
+    """Look up the job's PR: its head, its base and the command its files take. The PR as the forge gives it. Raises _Ended."""
+    a = job.a
+    try:
+        job.fg = fg = F.backend(job.root)
+    except F.ForgeUnreadable as e:
+        raise _Ended(2, f"cannot read PR {a.pr}: {e}") from e
+    pr, job.sha = _settled_head(fg, a, job.root)
+    job.fork = pr.get("cross_repo") is not False   # only --fork-ok gets here with one
+    job.what = f"PR {a.pr}" + (" (a fork's head, run under --fork-ok)" if job.fork else "")
+    got_base = fetch_base(job.root, pr.get("base"), job.sha)
+    if isinstance(got_base, tuple):
+        job.based = got_base
+    elif job.linted:
+        raise _Ended(2, f"cannot read PR {a.pr}'s base branch {pr.get('base')!r} from origin ({got_base}), and the lint set "
+                        "this repo takes is held against it — nothing ran; run it again (cadence.md §4.12.13)")
+    if job.entries:
+        _narrow_job(job)
+    return pr
+
+
+def _record_twin(job: _Job, pr: dict) -> bool:
+    """TD-245: whether a head whose tree an earlier head of this PR already passed with this command was recorded
+    passing on that pass, never run again; a trial (--no-record) and a fork's head always run. Raises _Ended."""
+    if job.a.no_reuse or job.a.no_record or job.fork or not job.based or job.fg is None:
+        return False
+    sha, cmd, based = job.sha, job.cmd, job.based
+    twin = same_tree_pass(job.fg, job.root, pr, sha, cmd, based[1])
+    if not twin:
+        return False
+    host, mark = C.host_name(job.root), lint_mark(twin[1])
+    desc = (f"passed (same tree as {twin[0][:7]}){f' on {host}' if host else ''}{f' {mark}' if mark else ''} "
+            f"{base_tag(based[1])} {cmd_tag(cmd)}: {cmd}")
+    print(f"precheck: {job.what} at {sha[:7]} has the tree of {twin[0][:7]}, whose {CONTEXT} passed "
+          f"({twin[1]}) — recorded passing without running it (TD-245; --no-reuse runs it)")
+    try:
+        job.fg.set_status(sha, True, CONTEXT, desc)
+    except F.ForgeUnreadable as e:
+        raise _Ended(3, f"the {CONTEXT} status could not be recorded on {sha[:7]}: {e}") from e
+    print(f"precheck: passed (same tree as {twin[0]}), on {sha}")
+    print(f"precheck: recorded {CONTEXT} = success on {sha}")
+    return True
+
+
+def _kill_group(p: subprocess.Popen[bytes]) -> None:
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
+def _stopped(e: BaseException) -> bool:
+    return isinstance(e, (SystemExit, KeyboardInterrupt))
+
+
+class _Run:
+    """One run of a job's command, from the wait for a suite slot to the removal of its clean worktree, and how it ended."""
+
+    def __init__(self, job: _Job) -> None:
+        self.job = job
+        # TD-210: a stop becomes an exit, so go()'s `finally` removes the worktree; a signal the caller
+        # already ignores (`nohup`) stays ignored, and each is restored as it was once the worktree is gone
+        self.stops = Stops()
+        self.saved = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+        for sig, was in self.saved.items():
+            if was is not signal.SIG_IGN:
+                signal.signal(sig, self.stops)
+        # TD-328: a [precheck-paths] command is no suite unless the repo says its docs-only command runs tests
+        self.counted = not job.narrowed or job.paths_suite
+        # TD-360: what the run used, one line beside the slots when it ends; it never raises and changes no verdict
+        self.use = S.Use(job.what if job.a.commit is None else "main", repo_name(job.root), commit=job.sha, cmd=cmd_tag(job.cmd),
+                         scope="docs-only" if job.narrowed else "full")
+        self.ended: str | None = "not-run"
+        self.slot: S.Slot | W.Held | None = None
+        self.far: W.Held | None = None   # TD-401: the slot, where it is a worker's: the clean worktree is made there
+        self.lost = False   # TD-401: a worker's run that gave no verdict
+        self.said: dict | None = None   # what one that did said
+        self.timed_out = False
+        self.rc = 1
+        self.took = 0.0
+        self.mark = ""
+        self.failures: list[str] = []
+
+    def _restore_signals(self) -> None:
+        for sig, was in self.saved.items():
+            signal.signal(sig, was)
+
+    def go(self, since: float | None) -> bool:
+        """Wait for a slot, run the command in a clean worktree at the commit, and remove that; False, having said why, when
+        nothing ran. The two `try` blocks stand back to back: a stop between them would leave the directory behind."""
+        try:
+            self._take_slot(since)
+            if self._overtaken():
+                return False
+            self._make_dir()
+        except BaseException as e:   # stopped, or no clean worktree to be made: it waited and ran nothing
+            self.use.finish("stopped" if _stopped(e) else self.ended)
+            raise
+        try:
+            if not self._check_out():
+                return False
+            self._command()
+        except (SystemExit, KeyboardInterrupt):
+            self.ended = "stopped"
+            self.use.end(self.ended)   # before the cleanup below, which is no part of the run
+            raise
+        finally:
+            self.stops.ending = True   # first: a second signal must not cut the cleanup short
+            self._clean_up()
+        return True
+
+    def _take_slot(self, since: float | None) -> None:
+        """TD-305: the command is a full suite, and at most N run at a time on this machine; the wait comes first,
+        before the clean worktree is made, and is said on stderr at once and each minute (suite_slot.py)."""
+        if not self.counted:
+            print(f"precheck: a [precheck-paths] command takes no suite slot ({PATHS_SUITE} is not on)",
+                  file=sys.stderr, flush=True)
+            return
+        what, repo = self.use.rec["what"], self.use.rec["repo"] or ""
         try:
             # TD-401: a fork's code was let run on this machine alone. TD-419: a docs-only command reads what only this
             # machine has (`ledger.py --check` looks up other repos' entries in their clones), so on a worker it checks less
-            pool = W.Pool(use.rec["repo"] or "") if counted and not fork and not narrowed else None
-            slot = S.take(use.rec["what"], repo=use.rec["repo"] or "", use=use, pool=pool, since=since) if counted else None
+            pool = W.Pool(repo) if not self.job.fork and not self.job.narrowed else None
+            self.slot = S.take(what, repo=repo, use=self.use, pool=pool, since=since)
         except OSError as e:   # a slot file that cannot be opened or written: the run is never stopped by its count
             print(f"precheck: suite slot: {e} — this suite runs uncounted", file=sys.stderr, flush=True)
-            slot = None
-        if not counted:
-            print(f"precheck: a [precheck-paths] command takes no suite slot ({PATHS_SUITE} is not on)",
-                  file=sys.stderr, flush=True)
-        if slot is not None and slot.waited >= 1:
-            print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
-            # TD-357: the head was read before the wait; a run on a commit since replaced would only hold the slot
-            gone = overtaken(fg, a.pr, sha) if a.pr is not None and fg is not None else None
-            if gone:
-                slot.release()
-                use.finish(ended)
-                for sig, was in saved.items():
-                    signal.signal(sig, was)
-                print(f"precheck: {gone}", file=sys.stderr)
-                return 2
-        # TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are
-        # leftovers: removed here, and the clone's entries for them pruned
+        self.far = self.slot if isinstance(self.slot, W.Held) else None
+
+    def _overtaken(self) -> bool:
+        """TD-357: after a wait for the slot, whether the PR's head, read before it, was replaced: a run on a commit since
+        replaced would only hold the slot, so it is given back, and why is said."""
+        job, slot = self.job, self.slot
+        if slot is None or slot.waited < 1:
+            return False
+        print(f"precheck: took suite slot {slot.n} after waiting {slot.waited:.0f}s", file=sys.stderr, flush=True)
+        gone = overtaken(job.fg, job.a.pr, job.sha) if job.a.pr is not None and job.fg is not None else None
+        if not gone:
+            return False
+        slot.release()
+        self.use.finish(self.ended)
+        self._restore_signals()
+        print(f"precheck: {gone}", file=sys.stderr)
+        return True
+
+    def _make_dir(self) -> None:
+        """Make the directory that holds the clean worktree, and remove those an earlier run left.
+        TD-223: a SIGKILL skips every `finally`, so this user's clean worktrees older than a day are
+        leftovers: removed here, and the clone's entries for them pruned."""
         base, why = tree_dir()
         if why:
             print(f"precheck: {why} — the clean worktree goes in {base}", file=sys.stderr)
         # the temp directory too: a run before TD-306 made its worktree there
         stale = [x for d in dict.fromkeys((base, tempfile.gettempdir())) for x in T.reap(d, ("precheck-*",))[0]]
         if stale:
-            git("worktree", "prune", cwd=root)
+            git("worktree", "prune", cwd=self.job.root)
             print(f"precheck: removed {len(stale)} clean worktree(s) older than a day that an earlier run left",
                   file=sys.stderr)
-        prefix = f"precheck-{a.pr if a.commit is None else sha[:7]}-"
+        prefix = f"precheck-{self.job.a.pr if self.job.a.commit is None else self.job.sha[:7]}-"
         try:
-            tmp = tempfile.mkdtemp(prefix=prefix, dir=base)
+            self.tmp = tempfile.mkdtemp(prefix=prefix, dir=base)
         except OSError as e:   # a directory that cannot take one: the temp directory, as before TD-306
             print(f"precheck: cannot make the clean worktree in {base}: {e.strerror or e} — it goes in "
                   f"{tempfile.gettempdir()}", file=sys.stderr)
-            tmp = tempfile.mkdtemp(prefix=prefix)
-        wt, note, result = Path(tmp) / "head", Path(tmp) / "note", Path(tmp) / "result"
-        far: W.Held | None = None
-        lost, said = False, None   # TD-401: a worker's run that gave no verdict; what one that did said
-    except BaseException as e:   # stopped, or no clean worktree to be made: it waited and ran nothing
-        use.finish("stopped" if isinstance(e, (SystemExit, KeyboardInterrupt)) else ended)
-        raise
-    try:
-        far = slot if isinstance(slot, W.Held) else None   # TD-401: the clean worktree is made on the worker
-        w = git("worktree", "add", "-q", "--detach", str(wt), sha, cwd=root) if far is None else None
-        if w is not None and w.returncode != 0:
-            print(f"precheck: cannot make a worktree at {sha[:7]}: {w.stderr.strip()}", file=sys.stderr)
-            return 2
-        there = f" on worker {far.w['host']}" if far else ""
-        print(f"precheck: {what} at {sha[:7]}{there}: {cmd}", flush=True)
-        t0 = time.monotonic()
-        # the launcher's CADENCE_REPO_ROOT names the checkout this ran from, not the clean worktree: a
-        # suite that inherits it reads the live checkout in place of its fixtures (agent-cadence's own did)
-        # and an outer precheck's PR is not this one (TD-331)
-        # a run on a worker gets none of this: suite_worker.py's RUN sets these variables again, so a new one goes in both
+            self.tmp = tempfile.mkdtemp(prefix=prefix)
+        self.wt, self.note, self.result = Path(self.tmp) / "head", Path(self.tmp) / "note", Path(self.tmp) / "result"
+
+    def _check_out(self) -> bool:
+        if self.far is not None:
+            return True
+        w = git("worktree", "add", "-q", "--detach", str(self.wt), self.job.sha, cwd=self.job.root)
+        if w.returncode != 0:
+            print(f"precheck: cannot make a worktree at {self.job.sha[:7]}: {w.stderr.strip()}", file=sys.stderr)
+        return w.returncode == 0
+
+    def _env(self) -> dict[str, str]:
+        """The command's environment. The launcher's CADENCE_REPO_ROOT names the checkout this ran from, not the clean worktree: a
+        suite that inherits it reads the live checkout in place of its fixtures (agent-cadence's own did);
+        and an outer precheck's PR is not this one (TD-331).
+        A run on a worker gets none of this: suite_worker.py's RUN sets these variables again, so a new one goes in both."""
+        job = self.job
         env = {k: v for k, v in os.environ.items() if k not in ("CADENCE_REPO_ROOT", "CADENCE_PR_BASE", "CADENCE_PR_HEAD", "CADENCE_PRECHECK_NOTE")}
-        if a.commit is None:
-            env.update(CADENCE_PR_HEAD=sha, CADENCE_PRECHECK_NOTE=str(note), **({"CADENCE_PR_BASE": based[0]} if based else {}))
-        if slot is not None:   # a suite run inside this one takes no second slot
-            env.update(slot.env())
-        bound = suite_max() if slot is not None else None
-        timed_out = False
-        # its own session, so a stop takes the command's whole process group with it, never leaving a
-        # grandchild (the suite, a `sleep`) running in a worktree that is about to be removed
-        # TD-227: its output is teed (stderr merged in, every byte still printed) so a red status can
-        # name the failing tests; TD-307: it asks the OOM killer to take it first (oom_first)
-        run = ["bash", "-c", cmd] if far is None else far.argv(root, sha, cmd, result, suite_max(), based, a.commit is None)
-        use.start()   # before the command is: a stop may come before use.begin() (TD-413)
+        if job.a.commit is None:
+            env.update(CADENCE_PR_HEAD=job.sha, CADENCE_PRECHECK_NOTE=str(self.note), **({"CADENCE_PR_BASE": job.based[0]} if job.based else {}))
+        if self.slot is not None:   # a suite run inside this one takes no second slot
+            env.update(self.slot.env())
+        return env
+
+    def _command(self) -> None:
+        """Run the command to its end, its bound or a stop, and take in what it said.
+        It has its own session, so a stop takes its whole process group with it, never leaving a
+        grandchild (the suite, a `sleep`) running in a worktree that is about to be removed."""
+        job, far = self.job, self.far
+        there = f" on worker {far.w['host']}" if far else ""
+        print(f"precheck: {job.what} at {job.sha[:7]}{there}: {job.cmd}", flush=True)
+        t0 = time.monotonic()
+        env = self._env()
+        bound = suite_max() if self.slot is not None else None
+        run = ["bash", "-c", job.cmd] if far is None else \
+            far.argv(job.root, job.sha, job.cmd, self.result, suite_max(), job.based, job.a.commit is None)
+        self.use.start()   # before the command is: a stop may come before use.begin() (TD-413)
         # TD-449: from here a stop ends the command, whose process is bound before one can be raised
         p: subprocess.Popen[bytes] | None = None
         try:
             with stops_held():
                 try:
-                    p = subprocess.Popen(run, cwd=wt if far is None else tmp, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+                    # TD-227: its output is teed (stderr merged in, every byte still printed) so a red status can
+                    # name the failing tests; TD-307: it asks the OOM killer to take it first (oom_first)
+                    p = subprocess.Popen(run, cwd=self.wt if far is None else self.tmp, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
                                          preexec_fn=oom_first if far is None else None,   # a worker's run is an ssh here: ending it frees nothing (TD-417)
                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 except Exception:
-                    use.unstart()
+                    self.use.unstart()
                     raise
-            ended = None   # until it is known: an error of this program's own is no verdict
-            failures: list[str] = []
-
-            def tee(pipe: IO[bytes]) -> None:
-                out = sys.stdout.buffer
-                for raw in iter(pipe.readline, b""):
-                    if out is not None:
-                        try:
-                            out.write(raw)
-                            out.flush()
-                        except OSError:   # our stdout closed (`| head`): keep draining, so the command never blocks
-                            out = None
-                    try:
-                        failures.extend(failed_names(raw.decode("utf-8", errors="replace")))
-                    except Exception as e:   # noqa: BLE001 — a name we cannot read never stops the drain: the red status says so
-                        failures.insert(0, f"(an output line not read: {type(e).__name__})")   # first, so that no long list hides it
-            reader = threading.Thread(target=tee, args=(p.stdout,), daemon=True)
+            self.ended = None   # until it is known: an error of this program's own is no verdict
+            reader = threading.Thread(target=self._tee, args=(p.stdout,), daemon=True)
             reader.start()
-            use.begin(p.pid)
-            try:
-                rc = p.wait(timeout=bound)
-            except subprocess.TimeoutExpired as late:   # TD-305: a slot is never held for good
-                timed_out = True
-                use.look()   # the last sight of what the kill below ends
-                span = f"{late.timeout / 60:.0f}-minute" if late.timeout >= 60 else f"{late.timeout:.0f}-second"
-                print(f"precheck: ended at the {span} bound on a suite slot "
-                      "(CADENCE_SUITE_MAX, seconds: raise it for a longer suite); nothing is recorded (cadence.md §4.12.4)", file=sys.stderr, flush=True)
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                p.wait()
-                rc = 124
-            if far is not None and not timed_out:
-                said = W.read_result(result)
-                lost = said is None
-                rc = said["rc"] if said else 1
-            ended = "bound" if timed_out else None if lost else "passed" if rc == 0 else "failed"
-            use.end(ended)
-            if far is not None:   # what was measured here is the ssh's
-                use.rec.update(cpu_s=round(said["cpu_s"], 1) if said else None, peak_mem=said["peak_mem"] if said else None,
-                               mem_by="cgroup" if said else None, cores=far.w["cpus"], worker=far.w["host"])
+            self.use.begin(p.pid)
+            self._wait(p, bound)
+            self._take_end()
             reader.join(DRAIN)
             if reader.is_alive():   # a grandchild still holds the output open: the command is over, so it goes
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                _kill_group(p)
                 reader.join(DRAIN)
         except BaseException as e:
-            stops.ending = True   # first: no later stop comes between here and the kill (TD-468)
+            self.stops.ending = True   # first: no later stop comes between here and the kill (TD-468)
             if p is None:   # it could not be started
                 raise
-            try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            _kill_group(p)
             p.wait()
-            use.end("stopped" if isinstance(e, (SystemExit, KeyboardInterrupt)) else None)   # before the cleanup below
+            self.use.end("stopped" if _stopped(e) else None)   # before the cleanup in go()
             raise
-        took = time.monotonic() - t0
-        if said and said["note"]:
-            note.write_text(said["note"], encoding="utf-8")
-        mark = read_note(note) if rc == 0 else ""
-    except (SystemExit, KeyboardInterrupt):
-        ended = "stopped"
-        use.end(ended)   # before the cleanup below, which is no part of the run
-        raise
-    finally:
-        stops.ending = True   # first: a second signal must not cut the cleanup short
-        for sig in saved:   # ignored too, so that the cleanup's own commands ignore a Ctrl-C
+        self.took = time.monotonic() - t0
+        if self.said and self.said["note"]:
+            self.note.write_text(self.said["note"], encoding="utf-8")
+        self.mark = read_note(self.note) if self.rc == 0 else ""
+
+    def _tee(self, pipe: IO[bytes]) -> None:
+        """Print the command's output as it comes, and keep the failing tests it names."""
+        out = sys.stdout.buffer
+        for raw in iter(pipe.readline, b""):
+            if out is not None:
+                try:
+                    out.write(raw)
+                    out.flush()
+                except OSError:   # our stdout closed (`| head`): keep draining, so the command never blocks
+                    out = None
+            try:
+                self.failures.extend(failed_names(raw.decode("utf-8", errors="replace")))
+            except Exception as e:   # noqa: BLE001 — a name we cannot read never stops the drain: the red status says so
+                self.failures.insert(0, f"(an output line not read: {type(e).__name__})")   # first, so that no long list hides it
+
+    def _wait(self, p: subprocess.Popen[bytes], bound: float | None) -> None:
+        try:
+            self.rc = p.wait(timeout=bound)
+        except subprocess.TimeoutExpired as late:   # TD-305: a slot is never held for good
+            self.timed_out = True
+            self.use.look()   # the last sight of what the kill below ends
+            span = f"{late.timeout / 60:.0f}-minute" if late.timeout >= 60 else f"{late.timeout:.0f}-second"
+            print(f"precheck: ended at the {span} bound on a suite slot "
+                  "(CADENCE_SUITE_MAX, seconds: raise it for a longer suite); nothing is recorded (cadence.md §4.12.4)", file=sys.stderr, flush=True)
+            _kill_group(p)
+            p.wait()
+            self.rc = 124
+
+    def _take_end(self) -> None:
+        """How the command ended, from its exit code or, on a worker, from the result it left; written to the use line."""
+        far = self.far
+        if far is not None and not self.timed_out:
+            self.said = W.read_result(self.result)
+            self.lost = self.said is None
+            self.rc = self.said["rc"] if self.said else 1
+        self.ended = "bound" if self.timed_out else None if self.lost else "passed" if self.rc == 0 else "failed"
+        self.use.end(self.ended)
+        if far is not None:   # what was measured here is the ssh's
+            said = self.said
+            self.use.rec.update(cpu_s=round(said["cpu_s"], 1) if said else None, peak_mem=said["peak_mem"] if said else None,
+                                mem_by="cgroup" if said else None, cores=far.w["cpus"], worker=far.w["host"])
+
+    def _clean_up(self) -> None:
+        """Remove the clean worktree, free the slot and put the signals back. The caller has set `stops.ending`."""
+        root = self.job.root
+        for sig in self.saved:   # ignored too, so that the cleanup's own commands ignore a Ctrl-C
             signal.signal(sig, signal.SIG_IGN)
-        if far is not None and said is None:   # stopped, out of time or cut off: the suite may be running there still
-            far.stop()
-        if wt.exists():
-            git("worktree", "remove", "--force", str(wt), cwd=root)
+        if self.far is not None and self.said is None:   # stopped, out of time or cut off: the suite may be running there still
+            self.far.stop()
+        if self.wt.exists():
+            git("worktree", "remove", "--force", str(self.wt), cwd=root)
         # stopped inside `git worktree add`, or a remove that gave up on a read-only directory the
         # command left (TD-223): the tree goes writable-first, then the clone's entry is dropped
-        if not T.force_rmtree(tmp):
-            print(f"precheck: could not remove the clean worktree {tmp} — remove it by hand", file=sys.stderr)
+        if not T.force_rmtree(self.tmp):
+            print(f"precheck: could not remove the clean worktree {self.tmp} — remove it by hand", file=sys.stderr)
         git("worktree", "prune", cwd=root)
-        if slot is not None:
-            slot.release()
-        for sig, was in saved.items():
-            signal.signal(sig, was)
-        use.finish(ended)   # it may wait for another run's write, so a stop must count again
+        if self.slot is not None:
+            self.slot.release()
+        self._restore_signals()
+        self.use.finish(self.ended)   # it may wait for another run's write, so a stop must count again
 
-    if timed_out:
-        return 124
-    if lost and far is not None:
-        print(f"precheck: worker {far.w['host']} gave no verdict after {took:.0f}s — nothing is recorded from it, and the run "
-              "starts again on this machine (cadence.md §4.12.16)", file=sys.stderr, flush=True)
-        os.environ[W.ENV_OFF] = "off"   # for this process alone: the second run is this machine's
-        return main(argv, since=far.since)   # in its old place in the line
-    ok = rc == 0
-    verdict = "passed" if ok else f"failed (exit {rc})"
-    print(f"precheck: {verdict} in {took:.0f}s, on {sha}")
-    if a.no_record or fg is None:   # fg is None only under --no-record
-        return 0 if ok else 1
-    names = [] if ok else list(dict.fromkeys(failures))
+
+def _names_url(job: _Job, fg: F.GitHub | F.GitLab, rc: int, names: list[str]) -> str | None:
+    """TD-303: the comment holding the failing names the status has no room for, whole, to link from it; None when it could not be posted."""
+    try:
+        url = post_names(fg, job.a.pr, job.sha, comment_parts(job.sha, rc, names, job.cmd))
+    except F.ForgeUnreadable as e:
+        print(f"precheck: the {len(names)} failing tests do not fit in the status, and their comment could "
+              f"not be posted ({e}) — the status is recorded without it", file=sys.stderr)
+        return None
+    print(f"precheck: all {len(names)} failing tests are listed at {url}")
+    return url
+
+
+def _description(job: _Job, run: _Run, names: list[str], limit: int) -> tuple[str, bool]:
+    """red_desc()'s pair for the run's status."""
+    ok = run.rc == 0
     # $CADENCE_HOST, else host-alias, else no host: never the machine's own name (TD-240); a worker's is its `name`
-    host = C.host_name(root) if far is None else far.w["name"]
+    host = C.host_name(job.root) if run.far is None else run.far.w["name"]
     # TD-245, TD-331: a pass names its command, its merge-base and its lint change past any cut; a failure keeps its room
-    tag = "".join(f" {t}" for t in (mark, base_tag(based[1]) if based else "", cmd_tag(cmd)) if t) if ok else ""
-    head = f"{'passed' if ok else f'exit {rc}'} in {took:.0f}s{f' on {host}' if host else ''}{tag}: "
-    if fork:
+    tag = "".join(f" {t}" for t in (run.mark, base_tag(job.based[1]) if job.based else "", cmd_tag(job.cmd)) if t) if ok else ""
+    head = f"{'passed' if ok else f'exit {run.rc}'} in {run.took:.0f}s{f' on {host}' if host else ''}{tag}: "
+    if job.fork:
         head = f"--fork-ok, a fork's head: {head}"
-    desc, whole = red_desc(head, names, cmd, fg.STATUS_LIMIT)
-    url = None
-    if not whole:   # TD-303: the names the description has no room for, whole and linked from the status
-        try:
-            url = post_names(fg, a.pr, sha, comment_parts(sha, rc, names, cmd))
-            print(f"precheck: all {len(names)} failing tests are listed at {url}")
-        except F.ForgeUnreadable as e:
-            print(f"precheck: the {len(names)} failing tests do not fit in the status, and their comment could "
-                  f"not be posted ({e}) — the status is recorded without it", file=sys.stderr)
+    return red_desc(head, names, job.cmd, limit)
+
+
+def _record(job: _Job, run: _Run) -> int:
+    """Say the run's verdict and record it as the commit's status; the exit code."""
+    ok, sha, fg = run.rc == 0, job.sha, job.fg
+    verdict = "passed" if ok else f"failed (exit {run.rc})"
+    print(f"precheck: {verdict} in {run.took:.0f}s, on {sha}")
+    if job.a.no_record or fg is None:   # fg is None only under --no-record
+        return 0 if ok else 1
+    names = [] if ok else list(dict.fromkeys(run.failures))
+    desc, whole = _description(job, run, names, fg.STATUS_LIMIT)
+    url = None if whole else _names_url(job, fg, run.rc, names)
     try:
         fg.set_status(sha, ok, CONTEXT, desc, url)
     except F.ForgeUnreadable as e:
@@ -897,6 +1010,29 @@ def main(argv: list[str] | None = None, since: float | None = None) -> int:  # n
         return 3 if ok else 1
     print(f"precheck: recorded {CONTEXT} = {'success' if ok else 'failure'} on {sha}")
     return 0 if ok else 1
+
+
+def main(argv: list[str] | None = None, since: float | None = None) -> int:
+    a = _parse(argv)
+    try:
+        job = _job(a)
+        if a.commit is not None:
+            _find_commit(job)
+        elif _record_twin(job, _find_pr(job)):
+            return 0
+    except _Ended as e:
+        return e.rc
+    run = _Run(job)
+    if not run.go(since):
+        return 2
+    if run.timed_out:
+        return 124
+    if run.lost and run.far is not None:
+        print(f"precheck: worker {run.far.w['host']} gave no verdict after {run.took:.0f}s — nothing is recorded from it, and the run "
+              "starts again on this machine (cadence.md §4.12.16)", file=sys.stderr, flush=True)
+        os.environ[W.ENV_OFF] = "off"   # for this process alone: the second run is this machine's
+        return main(argv, since=run.far.since)   # in its old place in the line
+    return _record(job, run)
 
 
 if __name__ == "__main__":
